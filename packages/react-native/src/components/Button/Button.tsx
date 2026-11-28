@@ -46,8 +46,8 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a translucent
    * gray with the same label. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
    * the button's color with the glass rim and sheen of a bar's prominent action (`--button-prominent-glass-shadow`,
-   * `--button-prominent-glass-background` for a fill of a brand's own); disabled, the gray glass
-   * (`--button-disabled-glass`), the same element. Android keeps its flat fill.
+   * `--button-prominent-glass-background` for a fill of a brand's own); disabled, the gray glass of iOS 27.2
+   * (`--button-disabled-glass`), see-through over a light blur, the same element. Android keeps its flat fill.
    */
   mobileMaterial?: "glass" | "flat" | "clear" | "clear-light"
   /** A button as wide and tall: an icon alone. */
@@ -221,6 +221,15 @@ function lighten(theme: Theme, color: string): string {
 function iosPress(theme: Theme, variant: ButtonVariant, colors: Colors): Colors {
   const pressed = variant === "solid" ? lighten(theme, colors.background) : variant === "ghost" ? colors.background : withAlpha(colors.background, 0.7)
   return { ...colors, pressed, pressedText: lighten(theme, colors.text) }
+}
+
+/**
+ * iOS: the gray glass of a disabled prominent glass button (`--button-disabled-glass`), measured on iOS 27.2 over
+ * black, white, gray and the grouped colors: light gray 209 at 65% (white under it reads 225, black 135), dark gray
+ * 106 at 52% (white 178, black 55). It is the same over any screen color: it stands on the content, not on a backing.
+ */
+export function disabledGlass(theme: Theme) {
+  return theme.color("--button-disabled-glass", theme.scheme === "dark" ? "rgba(106, 106, 106, 0.52)" : "rgba(209, 209, 209, 0.65)")
 }
 
 /** iOS: a disabled button's label, the tertiary label unless a brand sets its own (`--button-mobile-disabled-color`). */
@@ -752,9 +761,12 @@ function ButtonBody({
     onPressOut?.(event)
   }
   const inert = disabled || inertProp
+  // Disabled, the prominent glass turns gray glass, as native iOS 27.2 draws a disabled `.glassProminent`: see-through,
+  // the content under it lightly blurred (σ 1) and its label darker than the tertiary
+  const grayGlass = prominentGlass && disabled
   const background = prominentGlass
     ? disabled
-      ? theme.color("--button-disabled-glass", theme.scheme === "dark" ? "rgba(120, 120, 128, 0.36)" : "rgba(120, 120, 128, 0.34)")
+      ? disabledGlass(theme)
       : pressed && !inert
         ? theme.color("--button-prominent-glass-background-active", colors.pressed)
         : theme.color("--button-prominent-glass-background", colors.background)
@@ -762,7 +774,11 @@ function ButtonBody({
       ? colors.pressed
       : colors.background
   // A glass button keeps its own press: only its glass changes
-  const text = pressed && !inert && theme.isIOS && !glass && colors.pressedText ? colors.pressedText : colors.text
+  const text = grayGlass
+    ? theme.color("--button-mobile-disabled-color", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.26)" : "rgba(0, 0, 0, 0.34)")
+    : pressed && !inert && theme.isIOS && !glass && colors.pressedText
+      ? colors.pressedText
+      : colors.text
   // Material 3's disabled label is the on-surface color at 38% (buttonColors), drawn as it is
   const ink = text
   // Android's loading, both ways in 320ms on an ease-out quint: the label rises 24dp, flattens to 60% toward the
@@ -821,6 +837,7 @@ function ButtonBody({
     overflow: prominent || (dot && bar?.inGroup) ? "visible" : "hidden",
     borderCurve: "continuous",
     boxShadow: typeof shadow === "string" ? shadow : undefined,
+    ...(grayGlass && Platform.OS === "web" ? ({ backdropFilter: "blur(1px)", WebkitBackdropFilter: "blur(1px)" } as ViewStyle) : null),
   }
   // The label scales from the button's top edge: on Android its row spans the button's height
   const labelMotion = android

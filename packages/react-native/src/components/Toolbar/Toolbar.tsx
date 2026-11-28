@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   BarBackdrop,
   BarShadow,
+  HardBottomEdge,
+  SoftBarBottomEdge,
   SoftBottomEdge,
   SoftTopEdge,
   ANDROID_FADE_ALPHA,
@@ -42,7 +44,9 @@ export type ToolbarProps = ViewProps & {
   /**
    * How the bar meets content under it: `glass` a translucent blurred bar with a line, `hard` an opaque one, `soft` a
    * veil that fades out (on Android the screen's color over a light blur), `none` nothing. Each shows once
-   * `scrolled` says content is under the bar; a bottom bar's soft edge stays. A `hard` top bar on Android is its
+   * `scrolled` says content is under the bar; a bottom bar's soft edge stays. On iOS a bottom bar's edges are iOS
+   * 27.2's: `soft` the lowest 118pt of the screen veiled and blurred, `hard` the content under the bar blurred under the
+   * screen's color at 53% (60% in dark) with a hairline on top. A `hard` top bar on Android is its
    * classic bar, drawn at all times: 56dp in the cards' color with a 3dp shadow under it, its icons plain in 48dp
    * targets with no circles, the title from the start (72dp in after a back button), 18 over a subtitle of 14.
    * @default "glass" at the top on iOS, "soft" at the bottom and on Android
@@ -543,7 +547,7 @@ function ToolbarRoot({
   const rowEdge = useMemo(() => ({ left: gutter + (safeArea ? insets.left : 0), right: gutter + (safeArea ? insets.right : 0) }), [gutter, safeArea, insets.left, insets.right])
   const veil = withAlpha(canvas, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)
   const edge = top ? "bottom" : "top"
-  // A bottom bar's soft edge covers the content from the items down at all times, as the CSS draws it; the other
+  // A bottom bar's soft edge stays drawn (iOS 27.2's, over the lowest 118pt of the screen); the other
   // backgrounds show once content is under the bar. Android's soft edges: under the top bar the screen's color over
   // the blurred content, eased out toward the bar's bottom (SoftTopEdge); under the bottom bar its fade of the tabs,
   // from 8 above the tab bar's line: the screen's color fading in over 60dp in
@@ -558,9 +562,13 @@ function ToolbarRoot({
     android ? (
       <SoftBottomEdge fill={withAlpha(canvas, ANDROID_FADE_ALPHA)} top={paddingTop - 13 + 60} tail={60} blur={0} stops={ANDROID_FADE_STOPS} />
     ) : (
-      <SoftBottomEdge fill={canvas} top={paddingTop} tail={27} blur={theme.length("--toolbar-edge-blur-small", 3)} />
+      // iOS 27.2's soft edge under a bottom bar: the lowest 118pt of the screen veiled and blurred, whatever the bar's height
+      <SoftBarBottomEdge fill={canvas} />
     )
-  ) : !scrolled || mode === "none" ? null : mode === "hard" ? (
+  ) : !scrolled || mode === "none" ? null : mode === "hard" && !top && !android ? (
+    // iOS 27.2's hard edge under a bottom bar: the content blurred under the screen's color at 53% (60% in dark), a hairline on top
+    <HardBottomEdge fill={canvas} line={theme.color("--page-bar-hard-line")} />
+  ) : mode === "hard" ? (
     // Android's bars draw no line of their own; an opaque bottom bar keeps the light divider of a card's rows, so
     // the content still parts from it
     <BarBackdrop fill={canvas} line={android ? divider(theme) : theme.color("--page-bar-hard-line")} edge={edge} />

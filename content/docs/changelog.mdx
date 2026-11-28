@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.18.0 (2026-11-28)
+
+### Added
+
+- **BottomActions `background="hard"`.** This is the hard edge of an iOS 27.2 bottom bar, as the iCloud+ plan picker stands its Upgrade and Not Now. From the actions' top to the screen's edge, the content is blurred (σ 12) under the screen's color at 53% (60% in dark), with a hairline on top. A bottom Toolbar's `hard` on iOS draws it too.
+
+### Changed
+
+- **A disabled prominent glass button is gray glass.** It is see-through, as iOS 27.2 draws a disabled `.glassProminent` (Health's Next before a choice). The content under it shows through lightly blurred (σ 1) under gray 209 at 65% (106 at 52% in dark). Its label is black at 34% (white at 26% in dark), darker than the tertiary label. BottomActions no longer stands it on `canvasColor`.
+- **The soft edge under a bottom bar is iOS 27.2's.** On iOS, BottomActions and a bottom Toolbar draw the soft edge of a SwiftUI bottom bar, measured over black, white and a black and white step under three bars of different heights. It covers the lowest 118pt of the screen, whatever the bar's height. The content there is veiled in the screen's color, rising to 46% at the edge in light (56% in dark), and blurred more the lower it lies, up to σ 8.5 (the blur on the web). It had been iOS 26's edge: the screen's color, fully opaque from the actions' top.
+- **Glass's side line is a crescent.** On the web, glass's side shadow is offset 0.75 and drawn 0.25 in, so it is 0.5 at the sides and gone before the top and bottom. It is 28% over an 8% ring, with a 1.5% drop shadow, and the dark theme takes the same shape. Integrated around the edge, it lands within 7 levels of the Back button of Notes in every 45° sector; the diagonals had been a quarter too dark.
+
 ## @plexui/react-native 0.17.0 (2026-11-28)
 
 ### Added

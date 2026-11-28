@@ -3,7 +3,7 @@ import { ActionSheet, IconButton, List, ListItem, Toolbar } from '@plexui/react-
 import { CameraPhoto, Copy, EditPencil, Folder, Images, RemoveTrash, Share } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
 import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
-import { usePreviewEmbed } from '../../PreviewEmbed';
+import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { useNativePlatform } from '../platform';
 
@@ -52,13 +52,6 @@ export const Overview = docsDemo(function Overview() {
   const icon = (element: ReactElement) => (android && icons ? element : undefined);
   return (
     <>
-      <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlBoolean name="title" value={title} onChange={setTitle} />
-        <DemoControlBoolean name="message" value={message} onChange={setMessage} />
-        <DemoControlBoolean name="destructive" value={destructive} onChange={setDestructive} />
-        <DemoControlBoolean name="disabled" value={disabled} onChange={setDisabled} />
-        {android && <DemoControlBoolean name="icons" value={icons} onChange={setIcons} />}
-      </div>
       {/* The projects of an app: a project's row asks what to do with it */}
       <RNScreen screen grouped minHeight={420}>
         <AppScreen
@@ -81,6 +74,13 @@ export const Overview = docsDemo(function Overview() {
           ]}
         />
       </RNScreen>
+      <DemoControlsBottom style={controlsTableStyle}>
+        <DemoControlBoolean name="title" value={title} onChange={setTitle} />
+        <DemoControlBoolean name="message" value={message} onChange={setMessage} />
+        <DemoControlBoolean name="destructive" value={destructive} onChange={setDestructive} />
+        <DemoControlBoolean name="disabled" value={disabled} onChange={setDisabled} />
+        {android && <DemoControlBoolean name="icons" value={icons} onChange={setIcons} />}
+      </DemoControlsBottom>
     </>
   );
 });

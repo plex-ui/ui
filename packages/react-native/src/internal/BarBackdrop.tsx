@@ -112,12 +112,15 @@ export function useAndroidGlass(kind: "bar" | "tabs", base?: string): ViewStyle 
 export function BarBackdrop({
   fill,
   blur = 0,
+  saturate = true,
   line,
   edge,
   style,
 }: {
   fill: string
   blur?: number
+  /** The web: the blur lifts the colors under it (180%), as a bar's material does; off for a scroll edge's plain blur */
+  saturate?: boolean
   line?: string
   edge: "top" | "bottom"
   style?: StyleProp<ViewStyle>
@@ -129,7 +132,7 @@ export function BarBackdrop({
       : { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: line }
     : null
   if (Platform.OS === "web") {
-    const filter = blur ? `blur(${blur}px) saturate(180%)` : undefined
+    const filter = blur ? `blur(${blur}px)${saturate ? " saturate(180%)" : ""}` : undefined
     return (
       <View
         pointerEvents="none"
@@ -292,6 +295,86 @@ export function SoftBottomVeil({ fill, top, opacity }: { fill: string; top: numb
       <View style={{ flex: 1, backgroundColor: withAlpha(fill, last[0]) }} />
     </Animated.View>
   )
+}
+
+/**
+ * iOS 27.2's soft scroll edge under a bottom bar (a SwiftUI `.safeAreaBar` at the bottom with its `.soft` edge,
+ * measured 28.11 at 3x over black, white and a black and white step, under a bar of one small button, a shorter one
+ * and two large buttons): it does not follow the bar's height. It stands 118pt above the screen's edge (84 over the
+ * home indicator's inset) and runs to it: a veil of the screen's color easing in to 46% in light and 56% in dark 4
+ * above the edge, over the content blurred the more the lower it lies (σ 0.5 from 106 above the edge, 1 at 86, 1.5
+ * at 70, 2.6 at 54, 5.5 at 38, 8.5 from 22 down; light reads a little wider and dark a little narrower, the average
+ * here). Native draws the veil alone.
+ */
+export const BAR_EDGE_REACH = 118
+/** The veil's strength by `[fraction of the peak, px up from the screen's edge]` */
+const BAR_EDGE_VEIL: readonly [number, number][] = [
+  [1, 0],
+  [1, 4],
+  [0.985, 10],
+  [0.959, 16],
+  [0.926, 22],
+  [0.888, 28],
+  [0.847, 34],
+  [0.789, 40],
+  [0.724, 46],
+  [0.651, 52],
+  [0.572, 58],
+  [0.488, 64],
+  [0.405, 70],
+  [0.318, 76],
+  [0.245, 82],
+  [0.177, 88],
+  [0.115, 94],
+  [0.07, 100],
+  [0.036, 106],
+  [0.01, 112],
+  [0, 118],
+]
+const BAR_EDGE_PEAK = { light: 0.463, dark: 0.561 }
+/** The blur, in layers over one another so their radii add up: each `[σ, px up from the screen's edge where it starts, px where it is whole]` */
+const BAR_EDGE_BLUR: readonly [number, number, number][] = [
+  [1, 110, 86],
+  [1.12, 78, 70],
+  [2.1, 62, 54],
+  [4.9, 46, 38],
+  [6.5, 30, 22],
+]
+
+export function SoftBarBottomEdge({ fill }: { fill: string }) {
+  const theme = useTheme()
+  const peak = BAR_EDGE_PEAK[theme.scheme === "dark" ? "dark" : "light"]
+  const place: ViewStyle = { position: "absolute", left: 0, right: 0, bottom: 0, height: BAR_EDGE_REACH }
+  if (Platform.OS === "web") {
+    const veil = `linear-gradient(to top, ${BAR_EDGE_VEIL.map(([share, at]) => `${black(+(share * peak).toFixed(4))} ${at}px`).join(", ")})`
+    return (
+      <View pointerEvents="none" style={place}>
+        {BAR_EDGE_BLUR.map(([sigma, from, whole]) => {
+          const mask = `linear-gradient(to top, #000 ${whole}px, transparent ${from}px)`
+          return (
+            <View
+              key={sigma}
+              style={[StyleSheet.absoluteFill, { backdropFilter: `blur(${sigma}px)`, WebkitBackdropFilter: `blur(${sigma}px)`, maskImage: mask, WebkitMaskImage: mask } as ViewStyle]}
+            />
+          )
+        })}
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: fill, maskImage: veil, WebkitMaskImage: veil } as ViewStyle]} />
+      </View>
+    )
+  }
+  const gradient = `linear-gradient(to top, ${BAR_EDGE_VEIL.map(([share, at]) => `${withAlpha(fill, +(share * peak).toFixed(4))} ${at}px`).join(", ")})`
+  return <View pointerEvents="none" style={[place, { backgroundImage: gradient } as ViewStyle]} />
+}
+
+/**
+ * iOS 27.2's hard scroll edge under a bottom bar (`.hard`, measured with the soft one): from the bar's top to the
+ * screen's edge, the content blurred (σ 12) under the screen's color at 53% in light and 60% in dark, a hairline of
+ * the bar's line on top. Native draws the color and the line over expo-blur.
+ */
+export function HardBottomEdge({ fill, line }: { fill: string; line: string }) {
+  const theme = useTheme()
+  const veil = withAlpha(fill, theme.scheme === "dark" ? 0.6 : 0.533)
+  return <BarBackdrop fill={veil} blur={12} saturate={false} line={line} edge="top" />
 }
 
 /**

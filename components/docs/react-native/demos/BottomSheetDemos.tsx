@@ -3,7 +3,7 @@ import { BottomSheet, Button, Card, Chip, Input, NavigationButton, Text } from '
 import { View } from 'react-native';
 import { Email } from '@plexui/react-native/icons';
 import { DemoControlBoolean, DemoControlSelect, controlsTableStyle } from '../../ButtonDemos';
-import { usePreviewEmbed } from '../../PreviewEmbed';
+import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { useNativePlatform } from '../platform';
 
@@ -68,12 +68,6 @@ export const Overview = docsDemo(function Overview() {
   const [email, setEmail] = useState('');
   return (
     <>
-      <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlBoolean name="hero" value={hero} onChange={setHero} />
-        {!hero && <DemoControlBoolean name="title" value={title} onChange={setTitle} />}
-        <DemoControlBoolean name="dismissible" value={dismissible} onChange={setDismissible} />
-        <DemoControlSelect name="floating" options={FLOATING} value={floating} onChange={setFloating} />
-      </div>
       <RNScreen screen minHeight={200}>
         <Trigger label="Sign in" hidden={hideTrigger} onPress={() => setOpen(true)} />
         <BottomSheet open={open} onOpenChange={setOpen} title={title ? 'Sign in' : undefined}
@@ -104,6 +98,12 @@ export const Overview = docsDemo(function Overview() {
           </BottomSheet.Footer>
         </BottomSheet>
       </RNScreen>
+      <DemoControlsBottom style={controlsTableStyle}>
+        <DemoControlBoolean name="hero" value={hero} onChange={setHero} />
+        {!hero && <DemoControlBoolean name="title" value={title} onChange={setTitle} />}
+        <DemoControlBoolean name="dismissible" value={dismissible} onChange={setDismissible} />
+        <DemoControlSelect name="floating" options={FLOATING} value={floating} onChange={setFloating} />
+      </DemoControlsBottom>
     </>
   );
 });

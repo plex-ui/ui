@@ -3,10 +3,11 @@ import { BottomActions, Button, List, ListItem, NavigationButton, Text, Toolbar,
 import { CheckMd, Health } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
+import { DemoControlsBottom } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { PhonePage } from './ToolbarDemos';
 
-const BACKGROUNDS = ['soft', 'fade', 'none'] as const;
+const BACKGROUNDS = ['none', 'soft', 'hard', 'fade'] as const;
 type Background = (typeof BACKGROUNDS)[number];
 
 /** The forms of a medication, as the Health app's "Choose the Medication Type" step lists them */
@@ -17,25 +18,26 @@ const MORE_FORMS = ['Cream', 'Device', 'Drops', 'Foam', 'Gel', 'Inhaler', 'Injec
  * A step of a setup flow with every setting, after the iOS 27 Health app's "Choose the Medication Type": the sheet's
  * bar (Back, the medication's name, Close), a symbol 24 under it, the step's title and two lists of choices, Next at the bottom (disabled until a choice is made) and, with `second`, Skip
  * under it (iOS's glass capsule, Android's ghost button). `floating` lays the actions over the lists, which then scroll
- * under them and keep their room at their end; `background` sets the edge under them; `hideOnScroll` moves them away
- * as the lists scroll down (useHideOnScroll) and back on the way up and at the end.
+ * under them and keep their room at their end; `background` sets the edge under them, `none` as Health floats its
+ * Next; `hideOnScroll` moves them away as the lists scroll down (useHideOnScroll) and back on the way up and at the end.
+ * The settings stand under the phone, as what they change is at the bottom of the screen.
  */
 export const Overview = docsDemo(function Overview() {
   const [second, setSecond] = useState(true);
   const [floating, setFloating] = useState(true);
-  const [background, setBackground] = useState<Background>('soft');
+  const [background, setBackground] = useState<Background>('none');
   const [hideOnScroll, setHideOnScroll] = useState(false);
   return (
     <>
-      <div data-demo-controls style={controlsTableStyle}>
+      <RNScreen screen minHeight={640}>
+        <MedicationType second={second} floating={floating} background={background} hideOnScroll={floating && hideOnScroll} />
+      </RNScreen>
+      <DemoControlsBottom style={controlsTableStyle}>
         <DemoControlBoolean name="second" value={second} onChange={setSecond} />
         <DemoControlBoolean name="floating" value={floating} onChange={setFloating} />
         {floating ? <Segments name="background" options={BACKGROUNDS} value={background} onChange={setBackground} /> : null}
         {floating ? <DemoControlBoolean name="hideOnScroll" value={hideOnScroll} onChange={setHideOnScroll} /> : null}
-      </div>
-      <RNScreen screen minHeight={640}>
-        <MedicationType second={second} floating={floating} background={background} hideOnScroll={floating && hideOnScroll} />
-      </RNScreen>
+      </DemoControlsBottom>
     </>
   );
 });

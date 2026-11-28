@@ -1,15 +1,15 @@
 import { Children, cloneElement, isValidElement, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { AccessibilityInfo, Animated, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, SoftBottomEdge, TabBarFade } from "../../internal/BarBackdrop"
+import { ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, HardBottomEdge, SoftBarBottomEdge, SoftBottomEdge, TabBarFade } from "../../internal/BarBackdrop"
 import { curves } from "../../internal/motion"
 import { useTransitionValue } from "../../internal/transition"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
-import { Button, type ButtonProps } from "../Button/Button"
+import { Button, disabledGlass as grayGlassFill, type ButtonProps } from "../Button/Button"
 
 /** What stands between floating actions and the content under them */
-export type BottomActionsBackground = "soft" | "fade" | "none"
+export type BottomActionsBackground = "soft" | "hard" | "fade" | "none"
 
 export type BottomActionsProps = {
   /**
@@ -19,18 +19,20 @@ export type BottomActionsProps = {
    */
   children: ReactNode
   /**
-   * Puts the actions over the content (a scroll view under them), over a soft edge as a bottom Toolbar draws: on iOS
-   * the screen's color fading in over 27pt above the actions, over a light blur; on Android the screen's color fading
-   * in. Off, they take their room at the end of the screen. @default false
+   * Puts the actions over the content (a scroll view under them), over the edge `background` sets (iOS 27.2's soft
+   * edge by default, as a bottom bar's); on Android the screen's color fading in. Off, they take their room at the end
+   * of the screen. @default false
    */
   floating?: boolean
   /**
-   * The edge under floating actions. `soft`: the screen's color in over 27pt above the actions, over a light blur.
-   * `fade`: TabBar's fade, the content running on under the actions, crisp: from the top action's top the screen's
-   * color comes in over 60pt to 85% and holds to the screen's edge; no blur. Android draws its soft edge for both, as
-   * TabBar does. `none`: nothing under the actions, the content running on bare under them, as Apple's own screens
-   * float their actions; a disabled Button still stands on `canvasColor` on iOS, so the rows do not show through its
-   * gray. @default "soft"
+   * The edge under floating actions, as iOS 27.2 draws a bottom bar's. `soft`: its soft edge, the lowest 118pt of
+   * the screen, the content there veiled in the screen's color (to 46% in light, 56% in dark at the edge) and blurred
+   * the more the lower it lies, whatever the actions' height. `hard`: its hard edge, from the actions' top (8 above the
+   * first) to the screen's edge, the content blurred under the screen's color at 53% (60% in dark) and a hairline on
+   * top, as the plan picker of iCloud+ stands its Upgrade and Not Now. `fade`: TabBar's fade, the content running on
+   * under the actions, crisp: from the top action's top the screen's color comes in over 60pt to 85% and holds to the
+   * screen's edge; no blur. `none`: nothing under the actions, the content running on bare under them, as Health
+   * floats its Next. Android draws its soft edge for all but `none`, as TabBar does. @default "soft"
    */
   background?: BottomActionsBackground
   /** The color the floating edge fades into: the screen's (a grouped screen's gray). @default the theme's background */
@@ -135,7 +137,7 @@ export function BottomActions({ children, floating = false, background = "soft",
   const bottom = android ? Math.max(insets.bottom, 0) + 16 : insets.bottom > 0 ? insets.bottom + 2 : 16
   const height = android ? 48 : 52
   const canvas = canvasColor ?? theme.colors.background
-  const disabledGlass = theme.color("--button-disabled-glass", theme.scheme === "dark" ? "rgba(120, 120, 128, 0.36)" : "rgba(120, 120, 128, 0.34)")
+  const disabledGlass = grayGlassFill(theme)
   const paddingTop = 8
   const actions = Children.toArray(children).map((child, index) => {
     if (!isValidElement(child) || child.type !== Button) return child
@@ -147,8 +149,8 @@ export function BottomActions({ children, floating = false, background = "soft",
           ? { variant: "ghost" as const, color: props.color ?? ("secondary" as const) }
           : { variant: "soft" as const, color: props.color ?? ("secondary" as const), mobileMaterial: props.mobileMaterial ?? ("glass" as const) }
         : null
-    // iOS 26's floating action while it cannot be pressed (Health's Next before a choice): gray glass, the gray system
-    // fill over the screen's color (`--button-disabled-glass`), its label gray
+    // A floating action while it cannot be pressed (Health's Next before a choice): iOS 27.2's gray glass
+    // (`--button-disabled-glass`), see-through over a light blur, as Button draws its disabled prominent glass
     const grayGlass = floating && !android && props.disabled
     // A brand's accent button keeps its own height and corners (`--button-accent-height`, `--button-accent-radius`)
     const own = props.color === "accent" && theme.token("--button-accent-height") != null ? theme.length("--button-accent-height") : height
@@ -162,18 +164,8 @@ export function BottomActions({ children, floating = false, background = "soft",
       size: props.size ?? "3xl",
       style: [{ minHeight: own, borderRadius: corner }, grayGlass ? { backgroundColor: disabledGlass } : null, props.style],
     })
-    // A disabled button's fill is see-through (the gray glass above): floating over the content it stands on the
-    // screen's color, so the rows under it do not show through and its face is the gray over that color. The backing stays, clear, while the button is
-    // enabled: the button keeps its place in the tree, and with it focus, a screen reader's place and a press
-    if (!floating || android) return button
-    return (
-      <View
-        key={child.key ?? index}
-        style={{ borderRadius: corner, backgroundColor: props.disabled ? canvas : "transparent", alignSelf: (props.block ?? true) ? "stretch" : "flex-start" }}
-      >
-        {button}
-      </View>
-    )
+    // A disabled one is see-through gray glass: the rows under it show through, softened, as native's do
+    return button
   })
   const motion = floating
     ? {
@@ -198,8 +190,10 @@ export function BottomActions({ children, floating = false, background = "soft",
           <SoftBottomEdge fill={withAlpha(canvas, ANDROID_FADE_ALPHA)} top={paddingTop - 13 + 60} tail={60} blur={0} stops={ANDROID_FADE_STOPS} />
         ) : background === "fade" ? (
           <TabBarFade fill={canvas} top={paddingTop} />
+        ) : background === "hard" ? (
+          <HardBottomEdge fill={canvas} line={theme.color("--page-bar-hard-line")} />
         ) : (
-          <SoftBottomEdge fill={canvas} top={paddingTop} tail={27} blur={theme.length("--toolbar-edge-blur-small", 3)} />
+          <SoftBarBottomEdge fill={canvas} />
         )
       ) : null}
       {actions}
