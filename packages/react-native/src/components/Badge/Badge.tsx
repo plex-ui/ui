@@ -1,16 +1,21 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react"
 import { Animated, StyleSheet, Text as NativeText, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import CloseBold from "../../icons/plex/CloseBold"
+import Disclosure from "../../icons/plex/Disclosure"
+import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { flattenChildren } from "../../internal/children"
+import { mirrored, useRTL } from "../../internal/direction"
+import { Glass } from "../../internal/Glass"
 import { curves } from "../../internal/motion"
+import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, TextColorProvider, type TextProps } from "../Text/Text"
 
 export type BadgeColor = "secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution"
-export type BadgeVariant = "solid" | "soft" | "outline" | "counter"
+export type BadgeVariant = "solid" | "soft" | "outline" | "counter" | "label"
 export type BadgeSize = "sm" | "md" | "lg" | "xl"
 
 export type BadgeProps = {
@@ -18,7 +23,10 @@ export type BadgeProps = {
   /**
    * The fill: `soft`, `solid` or `outline` in the color, or `counter`, a solid capsule of one size, as an unread count
    * (`size` and `pill` do not change it). On Android a counter of a whole number moves as its count changes, and a
-   * count of 0 hides it. @default "soft"
+   * count of 0 hides it. `label`, a label over content (a last seen, a role, New over a card or a picture): a capsule of
+   * one size, 24 tall with 10 at its ends and a 13 Medium label; a `secondary` label is the quiet one, iOS's tertiary
+   * fill with a hairline rim in the secondary label color, any other color its solid fill (see `mobileMaterial` over a
+   * picture). @default "soft"
    */
   variant?: BadgeVariant
   /** 20, 22, 24 or 32 tall (36 on a phone for `xl`). @default "sm" */
@@ -33,6 +41,24 @@ export type BadgeProps = {
   removeLabel?: string
   /** Shows the cross as a mark, for a badge inside a control that takes the press. */
   removable?: boolean
+  /**
+   * A `label` over a picture, a video or a color: `glass`, the platform's glass at the label's size, the label in the
+   * primary label color (a colored label tints it, as a chosen glass filter); `clear`, iOS 26's clear glass with the
+   * kit's #f5f5f5 label in both themes. Android has no glass: `glass` stands on the glass of its bar circles (a
+   * see-through card with a rim), `clear` on a translucent gray. @default "flat"
+   */
+  mobileMaterial?: "flat" | "glass" | "clear"
+  /**
+   * The badge leads somewhere (a member's plan, a profile's progress): a button, with a chevron after its label (the
+   * list's drill-in chevron at the label's size) unless `disclosure` is false. On a phone it takes touches 44 (48 on
+   * Android) tall around it through `hitSlop`, as Button does, so its layout stays the badge's: the reach goes as far as
+   * its parent leaves room (a row of its own 44 tall gives all of it). A pressable badge draws no remove cross.
+   */
+  onPress?: () => void
+  /** The chevron of a pressable badge. @default true with `onPress` */
+  disclosure?: boolean
+  /** A pressable badge's name for screen readers, when its label alone would not say where it leads. */
+  accessibilityLabel?: string
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -43,6 +69,39 @@ export type BadgeProps = {
  */
 const COUNTER = { height: 20.666, padding: 6.333, fontSize: 13 }
 
+/**
+ * The label (`variant="label"`): a capsule 24 tall with 10 at its ends round a Medium 13/18 label, one size, as a label
+ * over content (iOS's footnote size; each a token a brand may set: `--badge-label-size`, `--badge-label-gutter`,
+ * `--badge-label-font-size`).
+ */
+const LABEL = { height: 24, padding: 10, fontSize: 13, lineHeight: 18 }
+
+/** A badge's material: a label's glass over a picture, else its flat fill. */
+type BadgeMaterial = "flat" | "glass" | "clear"
+
+/**
+ * A label's colors. The quiet (`secondary`) one: iOS's tertiary system fill (118 118 128 at 12%, 24% in dark) with a
+ * hairline rim (black at 8%, white at 16% in dark) and the secondary label color, so it reads over a picture as on a
+ * plain screen (`--badge-label-background`, `--badge-label-border`, `--badge-label-color`). A colored one: its solid
+ * fill and text, no rim. Over a picture: the glass draws the fill, the label in the primary label color (a colored one
+ * keeps its solid text over its tinted glass); clear glass takes the kit's #f5f5f5 label (Android: over the clear gray).
+ */
+export function labelBadgeColors(theme: Theme, color: BadgeColor, material: BadgeMaterial = "flat") {
+  const dark = theme.scheme === "dark"
+  const quiet = color === "secondary"
+  const solid = quiet ? null : { background: theme.color(`--color-background-${color}-solid`), text: theme.color(`--color-text-${color}-solid`, "#FFFFFF") }
+  if (material === "clear" && quiet) {
+    return { background: theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"), text: theme.color("--mobile-glass-clear-label", "#f5f5f5"), border: undefined }
+  }
+  if (material !== "flat") return solid ? { ...solid, border: undefined } : { background: "transparent", text: theme.colors.text, border: undefined }
+  if (solid) return { ...solid, border: undefined }
+  return {
+    background: theme.color("--badge-label-background", dark ? "rgba(118, 118, 128, 0.24)" : "rgba(118, 118, 128, 0.12)"),
+    text: theme.color("--badge-label-color", theme.colors.labelSecondary),
+    border: theme.color("--badge-label-border", dark ? "rgba(255, 255, 255, 0.16)" : "rgba(0, 0, 0, 0.08)"),
+  }
+}
+
 export function counterBadgeColors(theme: Theme, color: BadgeColor) {
   const tone = color === "secondary" ? "accent" : color
   return { background: theme.color(`--color-background-${tone}-solid`), text: theme.color(`--color-text-${tone}-solid`, "#FFFFFF"), border: undefined }
@@ -50,6 +109,7 @@ export function counterBadgeColors(theme: Theme, color: BadgeColor) {
 
 export function badgeColors(theme: Theme, variant: BadgeVariant, color: BadgeColor) {
   if (variant === "counter") return counterBadgeColors(theme, color)
+  if (variant === "label") return labelBadgeColors(theme, color)
   // The accent has a solid and a soft step and one text color (styles' accent tokens): soft on the soft fill, the
   // outline's text and line in that text color
   if (color === "accent") {
@@ -71,7 +131,9 @@ export function badgeColors(theme: Theme, variant: BadgeVariant, color: BadgeCol
  * `--badge-font-size-*`, `--badge-gutter-*`. Material 3's badge is a dot or a count on
  * an icon (TabBar draws that), so Android draws the Plex badge too, in the same tokens. With
  * `variant="counter"` a badge is a counter, as an unread count: solid, a capsule, one size (`size` and `pill` aside).
- * On Android a counter of a whole number grows in from 0, shrinks away at 0 and rolls its changed digits.
+ * On Android a counter of a whole number grows in from 0, shrinks away at 0 and rolls its changed digits. With
+ * `variant="label"` it is a label over content (24 tall, 13 Medium, a capsule; the quiet one translucent with a hairline
+ * rim), over a picture in the platform's glass (`mobileMaterial`). With `onPress` it leads somewhere, a chevron after it.
  */
 export function Badge(props: BadgeProps) {
   const theme = useTheme()
@@ -185,94 +247,171 @@ function BadgeView({
   onRemove,
   removeLabel = "Remove",
   removable = false,
+  mobileMaterial = "flat",
+  onPress,
+  disclosure,
+  accessibilityLabel,
   testID,
   style,
   motion,
 }: BadgeProps & { motion?: CountMotion }) {
   const theme = useTheme()
   const counter = variant === "counter"
-  const own = badgeColors(theme, variant, color)
+  const labelBadge = variant === "label"
+  // The counter and the label are the platform's own, one size each: a brand's badge tokens do not reach them
+  const fixed = counter || labelBadge
+  // A label over a picture stands on glass: iOS's (a colored label tints it), Android's bar-circle card, or the clear gray
+  const material: BadgeMaterial = labelBadge ? mobileMaterial : "flat"
+  const quiet = color === "secondary"
+  const iosGlass = theme.isIOS && material !== "flat"
+  const own = labelBadge ? labelBadgeColors(theme, color, material) : badgeColors(theme, variant, color)
   // A brand's badge (a date on a capsule): its fill and words round the badge (`--badge-background`, `--badge-color`)
   const colors = {
     ...own,
-    background: counter ? own.background : theme.color("--badge-background", own.background),
-    text: counter ? own.text : theme.color("--badge-color", own.text),
+    background: fixed ? own.background : theme.color("--badge-background", own.background),
+    text: fixed ? own.text : theme.color("--badge-color", own.text),
   }
   // and its face: `--badge-font-family` (a family, or `mono` for the brand's mono), `--badge-text-transform`,
   // `--badge-letter-spacing`, `--badge-font-weight`
   const family = theme.token("--badge-font-family")
   // `mono` goes through Text's own mono face (its weights and zero tracking); a family is set as it is
-  const mono = !counter && typeof family === "string" && family.trim() === "mono"
+  const mono = !fixed && typeof family === "string" && family.trim() === "mono"
   const face = typeof family === "string" && family.trim() && !mono ? { fontFamily: family.trim().replace(/^["']|["']$/g, "") } : null
   const transform = theme.token("--badge-text-transform")
   const tracking = theme.token("--badge-letter-spacing") != null ? theme.length("--badge-letter-spacing") : undefined
   const weight = theme.token("--badge-font-weight")
-  const height = counter ? COUNTER.height : theme.length(`--badge-size-${size}`, 20)
-  const fontSize = counter ? COUNTER.fontSize : theme.length(`--badge-font-size-${size}`, 12)
-  const iconSize = counter ? COUNTER.fontSize : theme.length(`--badge-icon-font-size-${size}`, 12)
+  const labelFont = theme.length("--badge-label-font-size", LABEL.fontSize)
+  const height = counter ? COUNTER.height : labelBadge ? theme.length("--badge-label-size", LABEL.height) : theme.length(`--badge-size-${size}`, 20)
+  const fontSize = counter ? COUNTER.fontSize : labelBadge ? labelFont : theme.length(`--badge-font-size-${size}`, 12)
+  const lineHeight = labelBadge ? (labelFont * LABEL.lineHeight) / LABEL.fontSize : Math.round(fontSize * 1.34)
+  // A symbol at the label's size: a 13pt SF symbol draws as a 15 Plex icon, as a 17pt one as 20
+  const iconSize = counter ? COUNTER.fontSize : labelBadge ? Math.round((labelFont * 20) / 17) : theme.length(`--badge-icon-font-size-${size}`, 12)
   const gutter = theme.length(`--badge-gutter-${size}`, 6)
   // A capsule stays one when a large text size grows the badge
-  const radius = pill || counter ? 9999 : theme.length(`--badge-radius-${size}`, 4)
-  const paddingHorizontal = counter ? COUNTER.padding : pill ? gutter * theme.length("--control-gutter-pill-scaling", 1.25) : gutter
+  const radius = pill || fixed ? 9999 : theme.length(`--badge-radius-${size}`, 4)
+  const paddingHorizontal = counter ? COUNTER.padding : labelBadge ? theme.length("--badge-label-gutter", LABEL.padding) : pill ? gutter * theme.length("--control-gutter-pill-scaling", 1.25) : gutter
+  const target = theme.isAndroid ? 48 : 44
+  // A pressable badge (not a counter) leads somewhere: a button, with the drill-in chevron after its label
+  const press = onPress != null && !counter
+  const chevron = press && disclosure !== false
   // The cross takes touches 44 (48 on Android) around it, the platform's least target
-  const slop = Math.max(0, ((theme.isAndroid ? 48 : 44) - iconSize) / 2)
+  const slop = Math.max(0, (target - iconSize) / 2)
+  const { ref: chevronRef, rtl } = useRTL<ComponentRef<typeof View>>()
+  const androidGlass = useAndroidGlass("bar")
   // A badge's label scales with the text size up to 130%: past that it would crowd what it labels
   const label: TextProps = {
-    weight: counter ? "medium" : badgeWeight(weight),
+    weight: fixed ? "medium" : badgeWeight(weight),
     mono,
     numberOfLines: 1,
     maxFontSizeMultiplier: 1.3,
     color: colors.text,
     style: [
-      { fontSize, lineHeight: Math.round(fontSize * 1.34), flexShrink: 1 },
+      { fontSize, lineHeight, flexShrink: 1 },
       // A family of the brand's own is set with its weight: Text gives a weight as a family of its own where the fonts
       // come one per weight, which this family replaces
-      counter || !face ? null : { ...face, fontWeight: ({ regular: "400", medium: "500", semibold: "600", bold: "700" } as const)[badgeWeight(weight)] },
-      !counter && (transform === "uppercase" || transform === "lowercase" || transform === "capitalize") ? { textTransform: transform } : null,
-      !counter && tracking != null ? { letterSpacing: tracking } : null,
+      fixed || !face ? null : { ...face, fontWeight: ({ regular: "400", medium: "500", semibold: "600", bold: "700" } as const)[badgeWeight(weight)] },
+      !fixed && (transform === "uppercase" || transform === "lowercase" || transform === "capitalize") ? { textTransform: transform } : null,
+      !fixed && tracking != null ? { letterSpacing: tracking } : null,
     ],
   }
-  const cross = onRemove ? (
-    <Pressable accessibilityRole="button" accessibilityLabel={removeLabel} hitSlop={slop} onPress={onRemove} style={({ pressed }) => [styles.remove, pressed ? styles.pressed : null]}>
-      <CloseBold size={iconSize} color={colors.text} />
-    </Pressable>
-  ) : removable ? (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.remove}>
-      <CloseBold size={iconSize} color={colors.text} />
+  // A pressable badge is one button: no cross of its own inside it
+  const cross =
+    onRemove && !press ? (
+      <Pressable accessibilityRole="button" accessibilityLabel={removeLabel} hitSlop={slop} onPress={onRemove} style={({ pressed }) => [styles.remove, pressed ? styles.pressed : null]}>
+        <CloseBold size={iconSize} color={colors.text} />
+      </Pressable>
+    ) : removable ? (
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.remove}>
+        <CloseBold size={iconSize} color={colors.text} />
+      </View>
+    ) : null
+  // The list's drill-in chevron at the label's size (20 by a 17 label), its ink 4 after the label: the glyph keeps a
+  // third of its box clear at each side, which the margins take back
+  const chevronSize = (fontSize * 20) / 17
+  const chevronMark = chevron ? (
+    <View ref={chevronRef} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ marginHorizontal: -chevronSize / 3 }}>
+      <Disclosure size={chevronSize} color={colors.text} style={mirrored(rtl)} />
     </View>
   ) : null
+  // A label over a picture: iOS's glass under it (a colored one tinted, the quiet one clear when asked), Android's
+  // bar-circle glass under a quiet one
+  const quietGlass = labelBadge && quiet && material === "glass"
+  // The quiet label's rim, a hairline (0.5) laid over its edge, so the label keeps its 10 from the ends
+  const layer = iosGlass ? (
+    <Glass pointerEvents="none" radius={radius} clear={material === "clear" && quiet} tint={quiet ? undefined : own.background} style={StyleSheet.absoluteFill} />
+  ) : theme.isAndroid && quietGlass ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, androidGlass, { borderRadius: radius }]} />
+  ) : labelBadge && colors.border ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 0.5, borderColor: colors.border, borderCurve: "continuous" }]} />
+  ) : null
+  const boxStyle = [
+    styles.badge,
+    // A least height: a large text size grows the badge rather than cutting its label
+    {
+      minHeight: height,
+      minWidth: counter ? height : undefined,
+      justifyContent: counter ? ("center" as const) : undefined,
+      paddingHorizontal,
+      borderRadius: radius,
+      backgroundColor: iosGlass || (theme.isAndroid && quietGlass) ? "transparent" : colors.background,
+    },
+    // The outline's line, 1 (a label's hairline rim is a layer of its own)
+    colors.border && !labelBadge ? { borderWidth: 1, borderColor: colors.border } : null,
+    // Around its center, as it grows in, pulses and shrinks away
+    motion ? { transform: [{ scale: motion.scale }] } : null,
+    style,
+  ]
+  const content = (
+    <TextColorProvider value={colors.text}>
+      <IconDefaultsProvider size={iconSize} color={colors.text}>
+        {motion ? (
+          <RollingCount motion={motion} label={label} />
+        ) : (
+          /* Text runs take the badge's type; a symbol beside them stays a symbol (`<Badge><Star />New</Badge>`), in a
+             View over a glass or a rim: on the web the absolute layer paints over a bare (unpositioned) svg, never over a View */
+          flattenChildren(children).map((child, index) =>
+            typeof child === "string" || typeof child === "number" ? (
+              <Text key={index} {...label}>
+                {child}
+              </Text>
+            ) : layer ? (
+              <View key={index}>{child}</View>
+            ) : (
+              child
+            ),
+          )
+        )}
+      </IconDefaultsProvider>
+    </TextColorProvider>
+  )
+  if (press) {
+    // Touches 44 (48) tall round it; iOS dims it as it is pressed, Android lays its label color over it at 10%
+    const reach = Math.max(0, (target - height) / 2)
+    return (
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        hitSlop={{ top: reach, bottom: reach, left: 4, right: 4 }}
+        onPress={onPress}
+        style={({ pressed }) => [boxStyle, theme.isIOS && pressed ? styles.iosPressed : null]}
+      >
+        {({ pressed }) => (
+          <>
+            {layer}
+            {theme.isAndroid && pressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: withAlpha(colors.text, 0.1) }]} /> : null}
+            {content}
+            {chevronMark}
+          </>
+        )}
+      </Pressable>
+    )
+  }
   const Root = motion ? Animated.View : View
   return (
-    <Root
-      testID={testID}
-      style={[
-        styles.badge,
-        // A least height: a large text size grows the badge rather than cutting its label
-        { minHeight: height, minWidth: counter ? height : undefined, justifyContent: counter ? "center" : undefined, paddingHorizontal, borderRadius: radius, backgroundColor: colors.background },
-        colors.border ? { borderWidth: 1, borderColor: colors.border } : null,
-        // Around its center, as it grows in, pulses and shrinks away
-        motion ? { transform: [{ scale: motion.scale }] } : null,
-        style,
-      ]}
-    >
-      <TextColorProvider value={colors.text}>
-        <IconDefaultsProvider size={iconSize} color={colors.text}>
-          {motion ? (
-            <RollingCount motion={motion} label={label} />
-          ) : (
-            /* Text runs take the badge's type; a symbol beside them stays a symbol (`<Badge><Star />New</Badge>`) */
-            flattenChildren(children).map((child, index) =>
-              typeof child === "string" || typeof child === "number" ? (
-                <Text key={index} {...label}>
-                  {child}
-                </Text>
-              ) : (
-                child
-              ),
-            )
-          )}
-        </IconDefaultsProvider>
-      </TextColorProvider>
+    <Root testID={testID} style={boxStyle}>
+      {layer}
+      {content}
       {cross}
     </Root>
   )
@@ -354,6 +493,7 @@ const styles = StyleSheet.create({
   badge: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 4, maxWidth: "100%", borderCurve: "continuous" },
   remove: { marginEnd: -1, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.6 },
+  iosPressed: { opacity: 0.7 },
   roll: { alignItems: "center", justifyContent: "center" },
   holder: { opacity: 0 },
   layer: { position: "absolute", top: 0, bottom: 0, start: -SPREAD, end: -SPREAD, alignItems: "center", justifyContent: "center" },

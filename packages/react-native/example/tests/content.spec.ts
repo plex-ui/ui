@@ -35,6 +35,61 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByRole("img", { name: "Ada" }).first()).toBeVisible()
   })
 
+  test(`a label: one size, a hairline rim, a chevron when it leads somewhere, glass over a color (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "content" })
+    const quiet = page.getByTestId("label-quiet")
+    await quiet.scrollIntoViewIfNeeded()
+    const geometry = await quiet.evaluate((badge) => {
+      const box = badge.getBoundingClientRect()
+      const text = [...badge.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === "Last seen today")!
+      const style = getComputedStyle(text)
+      // The rim: a layer of its own over the edge, so the label keeps its 10 from the ends
+      const rim = [...badge.children].map((child) => getComputedStyle(child)).find((child) => child.position === "absolute")
+      return {
+        height: box.height,
+        start: text.getBoundingClientRect().left - box.left,
+        // Medium: a weight, or the face's Medium family where the fonts come one per weight
+        font: `${style.fontSize}/${style.lineHeight} ${style.fontWeight === "510" || /medium/i.test(style.fontFamily) ? "medium" : style.fontWeight}`,
+        fill: getComputedStyle(badge).backgroundColor,
+        // A 0.5 line; a browser that snaps lines to whole pixels draws it 1 wide (the headless one here)
+        rim: rim ? `${rim.borderTopWidth === "1px" ? "0.5px" : rim.borderTopWidth} ${rim.borderTopColor}` : null,
+        radius: parseFloat(getComputedStyle(badge).borderTopLeftRadius),
+      }
+    })
+    expect(geometry.height).toBe(24)
+    expect(geometry.start).toBe(10)
+    expect(geometry.font).toBe("13px/18px medium")
+    expect(geometry.fill).toBe("rgba(118, 118, 128, 0.12)")
+    expect(geometry.rim).toBe("0.5px rgba(0, 0, 0, 0.08)")
+    expect(geometry.radius).toBeGreaterThan(100)
+
+    // A label that leads somewhere is a button named by its label, its chevron after it
+    const press = page.getByRole("button", { name: "72% complete" })
+    await expect(press).toHaveAttribute("data-testid", "label-press")
+    const ends = await press.evaluate((badge) => {
+      const box = badge.getBoundingClientRect()
+      const svg = badge.querySelector("svg")!.getBoundingClientRect()
+      const text = [...badge.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === "72% complete")!.getBoundingClientRect()
+      // The glyph's ink starts a third into its box: 4 after the label
+      return { gap: Math.round((svg.left + svg.width / 3 - text.right) * 10) / 10, height: box.height }
+    })
+    expect(ends).toEqual({ gap: 4, height: 24 })
+    await press.click()
+    await expect(page.getByTestId("label-value")).toHaveText("Opened: profile")
+
+    // Over a color: the quiet label on glass (iOS's, or Android's bar-circle glass), its fill see-through
+    const glass = page.getByTestId("label-glass")
+    const glassLook = await glass.evaluate((badge) => {
+      const layer = [...badge.children].map((child) => getComputedStyle(child)).find((child) => child.position === "absolute")
+      return { fill: getComputedStyle(badge).backgroundColor, layer: layer != null, text: getComputedStyle([...badge.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === "2 km away")!).color }
+    })
+    expect(glassLook.fill).toBe("rgba(0, 0, 0, 0)")
+    expect(glassLook.layer).toBe(true)
+    // Clear glass: the kit's #f5f5f5 label in both themes
+    const clearText = await page.getByTestId("label-clear").evaluate((badge) => getComputedStyle([...badge.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === "1/6")!).color)
+    expect(clearText).toBe("rgb(245, 245, 245)")
+  })
+
   test(`a list row opens, a slider and a page control move (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "lists" })
     await page.getByRole("button", { name: "Language, English" }).click()

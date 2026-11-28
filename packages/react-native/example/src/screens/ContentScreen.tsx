@@ -29,6 +29,7 @@ export function ContentScreen() {
   const theme = useTheme()
   const [filters, setFilters] = useState<string[]>(["Nearby"])
   const [tags, setTags] = useState(["Design", "Mobile", "Plex"])
+  const [labelOpened, setLabelOpened] = useState(false)
   const toggle = (name: string) => (on: boolean) => setFilters((list) => (on ? [...list, name] : list.filter((item) => item !== name)))
   return (
     <>
@@ -90,6 +91,30 @@ export function ContentScreen() {
             Design
           </Badge>
         </Row>
+      </Section>
+      <Section title="Labels" note={'variant="label": quiet, accent, leading somewhere; over a color in glass'}>
+        <Row gap={6} style={styles.center}>
+          <Badge variant="label" testID="label-quiet">
+            Last seen today
+          </Badge>
+          <Badge variant="label" color="accent">
+            New
+          </Badge>
+          <Badge variant="label" color="accent" testID="label-press" onPress={() => setLabelOpened(true)}>
+            72% complete
+          </Badge>
+        </Row>
+        <View style={styles.labelsOver}>
+          <Badge variant="label" mobileMaterial="glass" testID="label-glass">
+            2 km away
+          </Badge>
+          <Badge variant="label" mobileMaterial="clear" testID="label-clear">
+            1/6
+          </Badge>
+        </View>
+        <Text variant="footnote" color="secondary" testID="label-value">
+          {labelOpened ? "Opened: profile" : "Opened: none"}
+        </Text>
       </Section>
       <Section title="Gradient avatars, counters" note={'variant="gradient": two initials; variant="counter": an unread count'}>
         <Row gap={10} style={styles.center}>
@@ -170,6 +195,7 @@ export function ContentScreen() {
 }
 
 const styles = StyleSheet.create({
+  labelsOver: { flexDirection: "row", gap: 6, padding: 12, borderRadius: 12, backgroundColor: "#2D5BD0" },
   center: { alignItems: "center" },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: 12, alignSelf: "stretch" },
   skeletonText: { flex: 1, gap: 8 },

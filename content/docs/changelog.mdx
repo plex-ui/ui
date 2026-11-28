@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.20.0 (2026-11-29)
+
+### Added
+
+- **Badge `variant="label"`, a label over content.** It marks a last seen, a role, or New over a card or a picture. It has one size, as the counter does: a capsule 24 tall with 10 at its ends and a 13/18 Medium label (iOS's footnote size). The quiet label (`color="secondary"`) is iOS's tertiary system fill: gray 118 118 128 at 12%, 24% in dark. It has a 0.5 hairline rim, black at 8% or white at 16% in dark, and its text is the secondary label color, so it reads over a picture as on a plain screen. The rim is a layer over the edge, so the label keeps its 10 from the ends. Any other color is that color's solid fill, with no rim. The brand badge tokens leave it as it is. Its own tokens: `--badge-label-size`, `--badge-label-gutter`, `--badge-label-font-size`, `--badge-label-background`, `--badge-label-border` and `--badge-label-color`.
+- **Badge `mobileMaterial`, a label over a picture in glass.** `glass` is the platform's glass at the label's size, with the label in the primary label color; a colored label tints the glass, as a chosen glass filter does. `clear` is iOS 26's clear glass, with the kit's #f5f5f5 label in both themes. Android has no glass: there `glass` stands on the glass of its bar circles, and `clear` on a translucent gray.
+- **Badge `onPress`, a badge that leads somewhere.** It is a button named by its label, or by `accessibilityLabel`. The list's drill-in chevron follows the label at the label's size, its ink 4 after it, unless `disclosure` is false. It takes touches 44 tall around it (48 on Android). iOS dims it while pressed; Android lays its label color over it at 10%. A pressable badge draws no remove cross.
+
 ## @plexui/react-native 0.19.0 (2026-11-28)
 
 ### Added
