@@ -12,6 +12,19 @@
   display: none;
 }
 
+/* Every /preview frame is a phone: the desktop browser's own scroll bar (macOS's overlay bar while scrolling, Windows'
+   gutter) is not part of any phone screen, so no scroller inside the frame draws one (owner, 28.11). Opened on its own
+   in a phone's browser, the phone keeps its own indicator. */
+:global(html:not([data-preview-standalone])):has(.Root) *,
+:global(html:not([data-preview-standalone])):has(.Root) {
+  scrollbar-width: none;
+}
+
+:global(html:not([data-preview-standalone])):has(.Root) *::-webkit-scrollbar,
+:global(html:not([data-preview-standalone])):has(.Root)::-webkit-scrollbar {
+  display: none;
+}
+
 /* Its controls stay on the parent page, above the phone or under it */
 .Root [data-demo-controls] {
   display: none !important;

@@ -6,6 +6,7 @@ import { flattenChildren } from "../../internal/children"
 import { Glass } from "../../internal/Glass"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { useRipple } from "../../internal/ripple"
+import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { curves } from "../../internal/motion"
 import { accentText, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -45,9 +46,10 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * light frost and a #f5f5f5 label, in both themes); `clear-light` is the clear glass over a bright color, a white
    * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a translucent
    * gray with the same label. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
-   * the button's color with the glass rim and sheen of a bar's prominent action (`--button-prominent-glass-shadow`,
-   * `--button-prominent-glass-background` for a fill of a brand's own); disabled, the gray glass of iOS 27.2
-   * (`--button-disabled-glass`), see-through over a light blur, the same element. Android keeps its flat fill.
+   * the button's color as a tinted glass over a blur, as iOS 27.2 draws it: on the web a tenth of what is under it shows
+   * through in light (3% in dark, its near-white fill), with the glass rim and sheen of a bar's prominent action
+   * (`--button-prominent-glass-shadow`, `--button-prominent-glass-background` for a fill of a brand's own); disabled,
+   * the gray glass of iOS 27.2 (`--button-disabled-glass`), the same element. Android keeps its flat fill.
    */
   mobileMaterial?: "glass" | "flat" | "clear" | "clear-light"
   /** A button as wide and tall: an icon alone. */
@@ -230,6 +232,12 @@ function iosPress(theme: Theme, variant: ButtonVariant, colors: Colors): Colors 
  */
 export function disabledGlass(theme: Theme) {
   return theme.color("--button-disabled-glass", theme.scheme === "dark" ? "rgba(106, 106, 106, 0.52)" : "rgba(209, 209, 209, 0.65)")
+}
+
+/** A box-shadow's inset parts (`inset` true) or its outer ones: commas inside a color's parentheses stay */
+function shadowParts(shadow: string, inset: boolean) {
+  const parts = shadow.split(/,(?![^(]*\))/).filter((part) => /\binset\b/.test(part) === inset)
+  return parts.length ? parts.join(",") : undefined
 }
 
 /** iOS: a disabled button's label, the tertiary label unless a brand sets its own (`--button-mobile-disabled-color`). */
@@ -761,9 +769,19 @@ function ButtonBody({
     onPressOut?.(event)
   }
   const inert = disabled || inertProp
+  const reduceTransparency = useReduceTransparency()
   // Disabled, the prominent glass turns gray glass, as native iOS 27.2 draws a disabled `.glassProminent`: see-through,
-  // the content under it lightly blurred (σ 1) and its label darker than the tertiary
+  // its label darker than the tertiary. Native mixes what is under it two ways: most of it blurred away and the rest
+  // barely softened, so a plain area shows through in full (black under it reads 135 in light) while a row's text
+  // stays faint but legible (12 levels under the glass in light, 26 over it in dark). The web lays a 1px blur, a 20px
+  // one at 88% (71% in dark) over it, then the fill; elsewhere, with no blur behind a view, the fill is near opaque
+  // (its alpha × 1.7: solid in light, 88% in dark).
+  // Enabled, it is tinted glass the same way, near opaque: native's #181818 glass reads 44 over white and 6 over black,
+  // a row's text under it faint (5 levels), and a near-white one in dark barely shows what is under it. The web lays
+  // the same blurs under the color at 90% (97% in dark); elsewhere the color stays solid.
+  // With Reduce Transparency on, both are opaque, as the Glass is: the color solid, the gray near opaque.
   const grayGlass = prominentGlass && disabled
+  const glassLayers = prominentGlass && Platform.OS === "web" && !reduceTransparency
   const background = prominentGlass
     ? disabled
       ? disabledGlass(theme)
@@ -829,16 +847,39 @@ function ButtonBody({
     alignSelf: block ? "stretch" : "flex-start",
     // The glass draws its own fill: a background here would cover it
     // An Android bar's glass (with its blur on the web) is laid over this style
-    ...(glass ? null : { backgroundColor: background }),
+    ...(glass ? null : { backgroundColor: glassLayers ? "transparent" : grayGlass ? withAlpha(background, 1.7) : background }),
     ...(opticallyAlign === "start" ? { marginStart: -inset } : opticallyAlign === "end" ? { marginEnd: -inset } : null),
     borderWidth: colors.border ? StyleSheet.hairlineWidth * 2 : 0,
     borderColor: colors.border,
     // The press circle of a group's icon reaches past its slot
     overflow: prominent || (dot && bar?.inGroup) ? "visible" : "hidden",
     borderCurve: "continuous",
-    boxShadow: typeof shadow === "string" ? shadow : undefined,
-    ...(grayGlass && Platform.OS === "web" ? ({ backdropFilter: "blur(1px)", WebkitBackdropFilter: "blur(1px)" } as ViewStyle) : null),
+    // The gray glass's inner highlights go on its fill, over the blur, so the blur does not smear them
+    boxShadow: typeof shadow === "string" ? (glassLayers ? shadowParts(shadow, false) : shadow) : undefined,
   }
+  // Each layer takes the button's corners: a parent's rounded clip does not reach a child's backdrop blur, which would
+  // stand square past the corners
+  const layerShape: ViewStyle = { borderRadius: StyleSheet.flatten(style)?.borderRadius ?? corners, borderCurve: "continuous", overflow: "hidden" }
+  const glassBody = glassLayers ? (
+    <>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: "blur(1px)", WebkitBackdropFilter: "blur(1px)" } as ViewStyle]} />
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", opacity: theme.scheme === "dark" ? 0.71 : 0.88 } as ViewStyle]}
+      />
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          layerShape,
+          {
+            backgroundColor: grayGlass ? background : withAlpha(background, theme.scheme === "dark" ? 0.97 : 0.9),
+            boxShadow: typeof shadow === "string" ? shadowParts(shadow, true) : undefined,
+          },
+        ]}
+      />
+    </>
+  ) : null
   // The label scales from the button's top edge: on Android its row spans the button's height
   const labelMotion = android
     ? {
@@ -894,6 +935,7 @@ function ButtonBody({
       }
       style={[body, card ? androidGlass : null, { borderRadius: corners }, scales ? { transform: [{ scale }] } : null, style]}
     >
+      {glassBody}
       {layer}
       {content}
     </AnimatedPressable>

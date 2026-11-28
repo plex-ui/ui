@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.18.1 (2026-11-28)
+
+### Fixed
+
+- **A prominent glass button is glass.** On iOS a solid button with `mobileMaterial="glass"` outside a bar (BottomActions' main action) was a solid fill. iOS 27.2 draws `.glassProminent` as a tinted glass, measured in the simulator: native's #181818 glass reads 44 over white and 6 over black, and a row's text under it is a faint shade. On the web it is now its color at 90% (97% in dark) over a 1px blur and a 20px blur. Over white it reads 46, and a row's text under it is 5 levels darker, as native's. Off the web, and with Reduce Transparency on, the color stays solid.
+- **The disabled gray glass matches native over text.** 0.18.0's σ 1 blur left a row's text under it too plain. It now lays the same two blurs under the gray 209 at 65% (106 at 52% in dark), the 20px one at 88% (71% in dark). In light a row's text is about 17 levels darker under it, and in dark about 32 lighter; native's are 12 and 26. Off the web the gray is near opaque.
+- **The glass layers keep the button's corners.** In Chromium a child's backdrop blur is not clipped by its parent's rounded corners, so each layer now takes them itself. Before, the corners stood square past the pill.
+- **BottomActions paints a disabled main action once.** Its own gray fill doubled the button's.
+- **ProgressSteps `variant="minimal"` shows the steps to come on a grouped screen.** On iOS they are UIPageControl's other dots, the text color at 25% (`--page-control-dot-color`). The web's gray-100 vanished on a grouped screen's gray.
+- **ProgressSteps `variant="minimal"` segments are 4 thick.** That is the system progress track's thickness, measured in the simulator: UIProgressView on iOS 27.2 is 12px at 3x, and Material 3's linear track is 4dp. Their ends are fully round. They were the web's 3 (`--progress-steps-minimal-mobile-height-md` now; 24 long with 4 between, unchanged).
+
 ## @plexui/react-native 0.18.0 (2026-11-28)
 
 ### Added

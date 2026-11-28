@@ -6,7 +6,7 @@ import { curves } from "../../internal/motion"
 import { useTransitionValue } from "../../internal/transition"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
-import { Button, disabledGlass as grayGlassFill, type ButtonProps } from "../Button/Button"
+import { Button, type ButtonProps } from "../Button/Button"
 
 /** What stands between floating actions and the content under them */
 export type BottomActionsBackground = "soft" | "hard" | "fade" | "none"
@@ -137,7 +137,6 @@ export function BottomActions({ children, floating = false, background = "soft",
   const bottom = android ? Math.max(insets.bottom, 0) + 16 : insets.bottom > 0 ? insets.bottom + 2 : 16
   const height = android ? 48 : 52
   const canvas = canvasColor ?? theme.colors.background
-  const disabledGlass = grayGlassFill(theme)
   const paddingTop = 8
   const actions = Children.toArray(children).map((child, index) => {
     if (!isValidElement(child) || child.type !== Button) return child
@@ -149,9 +148,8 @@ export function BottomActions({ children, floating = false, background = "soft",
           ? { variant: "ghost" as const, color: props.color ?? ("secondary" as const) }
           : { variant: "soft" as const, color: props.color ?? ("secondary" as const), mobileMaterial: props.mobileMaterial ?? ("glass" as const) }
         : null
-    // A floating action while it cannot be pressed (Health's Next before a choice): iOS 27.2's gray glass
-    // (`--button-disabled-glass`), see-through over a light blur, as Button draws its disabled prominent glass
-    const grayGlass = floating && !android && props.disabled
+    // A floating main action that cannot be pressed (Health's Next before a choice) is Button's own gray glass, iOS
+    // 27.2's disabled `.glassProminent`
     // A brand's accent button keeps its own height and corners (`--button-accent-height`, `--button-accent-radius`)
     const own = props.color === "accent" && theme.token("--button-accent-height") != null ? theme.length("--button-accent-height") : height
     const corner = props.color === "accent" && theme.token("--button-accent-radius") != null ? Math.min(theme.length("--button-accent-radius"), own / 2) : own / 2
@@ -162,7 +160,7 @@ export function BottomActions({ children, floating = false, background = "soft",
       ...main,
       block: props.block ?? true,
       size: props.size ?? "3xl",
-      style: [{ minHeight: own, borderRadius: corner }, grayGlass ? { backgroundColor: disabledGlass } : null, props.style],
+      style: [{ minHeight: own, borderRadius: corner }, props.style],
     })
     // A disabled one is see-through gray glass: the rows under it show through, softened, as native's do
     return button

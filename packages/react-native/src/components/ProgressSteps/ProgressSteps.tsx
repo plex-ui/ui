@@ -143,7 +143,9 @@ function colorsOf(theme: Theme, color: Color): Colors {
     titleInactive: theme.color("--progress-steps-title-color-inactive"),
     description: theme.color("--progress-steps-description-color"),
     descriptionInactive: theme.color("--progress-steps-description-color-inactive"),
-    minimalUpcoming: theme.color("--progress-steps-minimal-color-upcoming"),
+    // The steps to come are UIPageControl's other dots, the text color at 25% (`--page-control-dot-color`): the web's
+    // gray-100 vanished on a grouped screen's gray, so four steps read as one
+    minimalUpcoming: theme.color("--page-control-dot-color", theme.colors.labelTertiary),
     minimalCompleted: success ? successFill : theme.color("--progress-steps-minimal-color-completed"),
   }
 }
@@ -187,7 +189,9 @@ export function ProgressSteps({
   if (minimal) {
     const key = size === "lg" ? "lg" : size === "sm" ? "sm" : "md"
     const width = theme.length(`--progress-steps-minimal-width-${key}`, key === "lg" ? 32 : 24)
-    const height = theme.length(`--progress-steps-minimal-height-${key}`, key === "lg" ? 4 : 3)
+    // A phone's segment is as thick as its system progress track, 4 (UIProgressView on iOS 27.2, 12px at 3x; Material
+    // 3's linear track), its ends fully round: the web's 3 is a desktop bar's
+    const height = theme.length(`--progress-steps-minimal-mobile-height-${key}`, 4)
     const gap = theme.length(`--progress-steps-minimal-gap-${key}`, key === "lg" ? 6 : 4)
     return (
       <View
