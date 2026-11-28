@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.19.0 (2026-11-28)
+
+### Added
+
+- **`ListDisclosure`, a row that opens more rows of its section.** On iOS it is SwiftUI's DisclosureGroup in a list, measured on iOS 27.2. Its chevron is the drill-in's glyph and size in the label's color, on the same vertical as the drill-ins' chevrons, and it turns a quarter down when open on SwiftUI's 0.5s spring. Its rows stand 20pt further in, with their hairlines. On Android it is Material 3's expanding list item: expand_more in onSurfaceVariant turns a half turn, and its rows stay in line. The rows fade in where they stand while the rows under the group move down. The iOS springs are filmed from the simulator: the move at ω 20 and the fade at ω 22. Android uses Compose's expandVertically and fadeIn at stiffness 400. With reduced motion it opens at once. `chevron="accordion"` points it down in the drill-in's gray instead and turns it a half turn up, past the start side and on the rows' spring, as the web's Accordion turns with its content. It takes `label`, `description`, `leading`, `value`, `chevron`, `expanded`, `defaultExpanded`, `onExpandedChange` and its rows as children. A screen reader reads the row as a button with its expanded state (`aria-expanded` on the web), not as a hint.
+
+- **`useInSheet()`.** It is true inside a BottomSheet, so chrome of an app's own takes the sheet's look as the kit's does: a search field drawn by hand puts its magnifier in its hint's gray, as Toolbar's search does in a sheet.
+### Changed
+
+- **`ListStack` spaces a List inside a component of the app's own.** Each List now tells the stack its shape: a header, a description or an action over it, and a footer or an error under it. Before, only a direct `List` child was a section, so a wrapped one stood flush against its neighbour. A section whose header is its action alone (a Select all over the rows) takes a header's space. A child that holds several Lists takes its first's header and its last's footer, in the order their views stand, so a section inserted or moved inside it is spaced where it stands. A list in a sheet, a dialog or a menu opened from the stack is no section of it. A ListStack inside such a child tells the outer stack its own first and last sections; give it `end={false}` so the outer stack keeps the room under the last.
+- **A step's text in ProgressSteps is a list row's on a phone.** The title is Body at medium weight: 17/22 on iOS, 16/24 on Android. The description is Subheadline in the secondary color: 15/20, 14/20 on Android. Both were the web's 14/20, so the title read smaller than a row's description beside a 32pt indicator.
+- **ProgressSteps `variant="minimal"` has one size on a phone.** That is the system track's: 24 long, 4 thick, 4 apart. `size` sets the indicators of the default variant only. `lg` drew 32-long segments 6 apart, which no system draws. A brand sets the bar in its tokens (`--progress-steps-minimal-width-md`, `--progress-steps-minimal-gap-md`, `--progress-steps-minimal-mobile-height-md`).
+
+### Fixed
+
+- **A List row whose label wraps keeps room above and below it on iOS.** An iOS 27.2 List row keeps 13.83 over and under a wrapped label: two lines make a 71.67 row, whether a checkmark, a chevron or nothing ends it. A row with a control or a check at its end held its label in a 44 line with 4 over and under it. Two lines filled that line, so they ran the height of a 52 row edge to edge. One line still stands centred in 52.
+
 ## @plexui/react-native 0.18.1 (2026-11-28)
 
 ### Fixed

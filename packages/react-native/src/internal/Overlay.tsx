@@ -5,6 +5,7 @@ import type { Theme } from "../theme/types"
 import { liquidGlassModule } from "./optional"
 import { SheetFloatInsetContext } from "../components/BottomSheet/context"
 import { criticalSpringEasing } from "./motion"
+import { StackSlotContext } from "./stackSlot"
 
 /** How an overlay moves: a dialog, a sheet (a panel that crosses the screen) or a menu. */
 export type OverlayMotion = "dialog" | "sheet" | "menu"
@@ -291,8 +292,11 @@ export function Overlay({ open, onDismiss, scrim = "transparent", dismissible = 
             {...(Platform.OS === "web" ? { onTouchEnd: endTouch as never } : null)}
             testID={testID ? `${testID}-scrim` : undefined}
           />
-          {/* An overlay covers the screen: what it holds stands on the screen's bottom, not a floating sheet's */}
-          <SheetFloatInsetContext.Provider value={0}>{children(progress, show, focus)}</SheetFloatInsetContext.Provider>
+          {/* An overlay covers the screen: what it holds stands on the screen's bottom, not a floating sheet's, and
+              its lists are no sections of a ListStack under it */}
+          <StackSlotContext.Provider value={null}>
+            <SheetFloatInsetContext.Provider value={0}>{children(progress, show, focus)}</SheetFloatInsetContext.Provider>
+          </StackSlotContext.Provider>
         </View>
       ) : null}
     </Modal>

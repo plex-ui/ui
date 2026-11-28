@@ -11,7 +11,7 @@ import { Bolt, Email, Globe, Users } from "@plexui/react-native/icons"
 
 const [variant, setVariant] = useState("default")
 const [current, setCurrent] = useState(2)
-const [size, setSize] = useState("md") // the minimal bar: "md" or "lg"
+const [size, setSize] = useState("md") // the indicators: "sm", "md" or "lg"
 const [color, setColor] = useState("default")
 const [connectorStyle, setConnectorStyle] = useState("solid") // dashes the connectors ahead of current
 const [icons, setIcons] = useState(false)
@@ -26,7 +26,7 @@ const steps = [
 
 // The minimal bar counts its steps with total
 variant === "minimal" ? (
-  <ProgressSteps variant="minimal" current={current} total={steps.length} size={size} color={color} />
+  <ProgressSteps variant="minimal" current={current} total={steps.length} color={color} />
 ) : (
   // A phone shows the steps vertically: four columns cannot hold a description
   <ProgressSteps current={current} orientation="vertical" size={size} color={color} connectorStyle={connectorStyle}>
@@ -81,7 +81,7 @@ const theme = useTheme()
 ### Overview
 
 <ComponentPreview details={<>
-  <p><code>current</code> is the active step, counted from 1: the steps before it are completed and show a check. <code>variant="minimal"</code> draws a compact bar of segments instead, one per step, and takes the count as <code>total</code>; its segments are 4 thick with fully round ends, as the system progress track (UIProgressView on iOS, Material 3's linear track; <code>--progress-steps-minimal-mobile-height-md</code>), 24 long with 4 between them (32 and 6 at <code>lg</code>); on iOS the steps to come are UIPageControl's other dots, the text color at 25% (<code>--page-control-dot-color</code>), so they read on a grouped screen's gray as on white; it has no orientation, connector, icons or text, so those settings are for the default variant, and it draws <code>sm</code> as <code>md</code>, so it offers <code>md</code> and <code>lg</code>. <code>size</code> sets the scale of the indicators, and <code>color</code> the color scheme of completed and active steps. <code>connectorStyle</code> draws the lines ahead of the current step solid or dashed; a completed line is solid, so at the last step the setting is not offered. <code>icon</code> on a <code>ProgressSteps.Step</code> shows a custom icon instead of its number. A step shows a <code>Title</code> and a <code>Description</code>; leave out the description, or show the indicators alone when the step's details are shown elsewhere. Keep the title then for screen readers with <code>visuallyHidden</code>: an icon or a check has no name, and the step takes no room under its indicator.</p>
+  <p><code>current</code> is the active step, counted from 1: the steps before it are completed and show a check. <code>variant="minimal"</code> draws a compact bar of segments instead, one per step, and takes the count as <code>total</code>; its segments are 4 thick with fully round ends, as the system progress track (UIProgressView on iOS, Material 3's linear track; <code>--progress-steps-minimal-mobile-height-md</code>), 24 long with 4 between them, one size on a phone as the system's track (a brand sets it in its tokens, <code>--progress-steps-minimal-width-md</code> and <code>--progress-steps-minimal-gap-md</code>); on iOS the steps to come are UIPageControl's other dots, the text color at 25% (<code>--page-control-dot-color</code>), so they read on a grouped screen's gray as on white; it has no orientation, connector, icons or text, so those settings, and <code>size</code>, are for the default variant. <code>size</code> sets the scale of the indicators, and <code>color</code> the color scheme of completed and active steps. <code>connectorStyle</code> draws the lines ahead of the current step solid or dashed; a completed line is solid, so at the last step the setting is not offered. <code>icon</code> on a <code>ProgressSteps.Step</code> shows a custom icon instead of its number. A step shows a <code>Title</code> and a <code>Description</code>, set as a list row's text on a phone: the title in Body at medium weight (17/22 on iOS, 16/24 on Android), the description in Subheadline in the secondary color (15/20, 14/20 on Android); leave out the description, or show the indicators alone when the step's details are shown elsewhere. Keep the title then for screen readers with <code>visuallyHidden</code>: an icon or a check has no name, and the step takes no room under its indicator.</p>
   <p>On a phone the four columns of a horizontal row cannot hold a step's description, so the steps stand vertically and the example has no <code>orientation</code> setting; <code>orientation="horizontal"</code> (the default) lays them in a row on a tablet. Neither platform has a control for this: iOS draws the Plex steps in the tokens, the ink for completed and active steps; Android draws them in the accent on Material's container gray. A change of step fades the colors in 120ms, at once with reduced motion. On a phone a screen reader reads each step as one element, its title and description, the current one selected. With Navigation shows a compact composition for a phone screen.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="progress-steps/Overview" />

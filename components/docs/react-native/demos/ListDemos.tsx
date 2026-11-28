@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Checkbox, List, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
-import { Calendar, CheckMd, Clock, Globe } from '@plexui/react-native/icons';
+import { Checkbox, List, ListDisclosure, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
+import { Calendar, Clock, Globe } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -96,7 +96,9 @@ export const Overview = docsDemo(function Overview() {
       </div>
       <RNScreen screen grouped={surface === 'grouped'} minHeight={640}>
         {row ? (
-          // The page a row opens: its choices, the current one checked, and Back to the list
+          // The page a row opens: its choices, the current one checked, and Back to the list. A pick moves the check and
+          // stays, as Settings' choice pages; every row keeps the check's room, so a long choice wraps where it did
+          // (owner, 28.11: «место под чекмарку», «разве нужно уходить с экрана автоматом?»)
           <PhonePage
             flush={plainList}
             top={(scrolled, canvas) => (
@@ -113,12 +115,9 @@ export const Overview = docsDemo(function Overview() {
                 <ListItem
                   key={choice}
                   label={choice}
-                  trailing={values[row.id] === choice ? <CheckMd color={theme.colors.accent} /> : undefined}
+                  selected={values[row.id] === choice}
                   disclosure={false}
-                  onPress={() => {
-                    setValues((current) => ({ ...current, [row.id]: choice }));
-                    setOpen(null);
-                  }}
+                  onPress={() => setValues((current) => ({ ...current, [row.id]: choice }))}
                 />
               ))}
             </List>
@@ -185,3 +184,38 @@ export function CountInHeader() {
     </List>
   );
 }
+
+const CHEVRONS = ['disclosure', 'accordion'] as const;
+
+/**
+ * A row that opens more rows of its section (ListDisclosure): DisclosureGroup in a list on iOS, an expanding item on
+ * Android. The rows it opens are the section's own, a switch row among them. `chevron` picks iOS's chevron:
+ * DisclosureGroup's (right, a quarter turn down, in the label's color) or an accordion's (down, a half turn up, gray).
+ */
+export const DisclosureRows = docsDemo(function DisclosureRows() {
+  const android = useNativePlatform() === 'android';
+  const [chevron, setChevron] = useState<(typeof CHEVRONS)[number]>('disclosure');
+  const [advanced, setAdvanced] = useState(false);
+  const [bold, setBold] = useState(false);
+  const [motion, setMotion] = useState(true);
+  return (
+    <>
+      {/* Android ends in expand_more either way */}
+      {!android && (
+        <div data-demo-controls style={controlsTableStyle}>
+          <Segments name="chevron" options={CHEVRONS} value={chevron} onChange={setChevron} />
+        </div>
+      )}
+      <RNScreen grouped headerFirst minHeight={168}>
+        <List header="Display">
+          <ListItem label="Text Size" value="Default" onPress={() => {}} />
+          <ListDisclosure label="Advanced" description="Bold text and motion" chevron={chevron} expanded={advanced} onExpandedChange={setAdvanced}>
+            <ListItem label="Bold Text" checked={bold} onCheckedChange={setBold} />
+            <ListItem label="Reduce Motion" checked={motion} onCheckedChange={setMotion} />
+          </ListDisclosure>
+          <ListItem label="Appearance" value="Automatic" onPress={() => {}} />
+        </List>
+      </RNScreen>
+    </>
+  );
+});

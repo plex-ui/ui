@@ -35,8 +35,6 @@ export const Overview = docsDemo(function Overview() {
   const [icons, setIcons] = useState(false);
   const [text, setText] = useState<(typeof TEXT_OPTIONS)[number]>('full');
   const minimal = variant === 'minimal';
-  const sizeOptions = minimal ? SIZE_OPTIONS.filter((option) => option !== 'sm') : SIZE_OPTIONS;
-  const shownSize = minimal && size === 'sm' ? 'md' : size;
   const connectorShown = !minimal && current < steps.length;
   const shownConnector = connectorShown ? connectorStyle : 'solid';
   return (
@@ -46,7 +44,8 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlRow name="current">
           <SliderValueControl ariaLabel="current" min={1} max={steps.length} step={1} value={current} onChange={setCurrent} width="min(42vw, 340px)" />
         </DemoControlRow>
-        <Segments name="size" options={sizeOptions} value={shownSize} onChange={setSize} />
+        {/* The minimal bar has one size on a phone, as the system's track */}
+        {!minimal && <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} />}
         <Segments name="color" options={COLOR_OPTIONS} value={color} onChange={setColor} />
         {connectorShown && <Segments name="connectorStyle" options={CONNECTOR_OPTIONS} value={connectorStyle} onChange={setConnectorStyle} />}
         {!minimal && <DemoControlBoolean name="icons" value={icons} onChange={setIcons} />}
@@ -55,7 +54,7 @@ export const Overview = docsDemo(function Overview() {
       <RNScreen minHeight={168}>
         {minimal ? (
           <View style={{ alignItems: 'center' }}>
-            <ProgressSteps variant="minimal" current={current} total={steps.length} size={shownSize} color={color} />
+            <ProgressSteps variant="minimal" current={current} total={steps.length} color={color} />
           </View>
         ) : (
           <ProgressSteps current={current} orientation="vertical" size={size} color={color} connectorStyle={shownConnector}>

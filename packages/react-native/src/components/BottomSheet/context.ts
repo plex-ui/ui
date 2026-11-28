@@ -20,3 +20,12 @@ export const SheetFloatInsetContext = createContext(0)
 export function useSheetFloatInset() {
   return useContext(SheetFloatInsetContext)
 }
+
+/**
+ * Whether the caller stands in a BottomSheet. Chrome of an app's own takes the sheet's look there as the kit's does: a
+ * search field drawn by hand puts its magnifier in its hint's gray (`--toolbar-search-sheet-color`), as Toolbar's
+ * search in a sheet, where a bar's magnifier is the text color.
+ */
+export function useInSheet() {
+  return useContext(InSheetContext)
+}

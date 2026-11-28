@@ -5,6 +5,7 @@ import { flattenChildren, textOf } from "../../internal/children"
 import { cssEasing, useColorTransition } from "../../internal/transition"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { typeStyle } from "../../theme/typography"
 import { IconDefaultsProvider } from "../Icon"
 import { Text } from "../Text/Text"
 
@@ -26,7 +27,7 @@ export type ProgressStepsProps = {
   color?: Color
   /** @default "horizontal" */
   orientation?: Orientation
-  /** The size of the step indicators. @default "md" */
+  /** The size of the step indicators. The minimal bar has one size on a phone, as the system's track. @default "md" */
   size?: ProgressStepsSize
   /** @default "solid" */
   connectorStyle?: ConnectorStyle
@@ -54,7 +55,7 @@ export type StepTitleProps = {
 
 export type StepDescriptionProps = { children: ReactNode }
 
-type Metrics = { indicator: number; rowGap: number; contentGap: number; font: number; icon: number; line: number }
+type Metrics = { indicator: number; rowGap: number; contentGap: number; font: number; icon: number; line: number; descriptionLine: number }
 
 type Colors = {
   indicator: Record<StepState, string>
@@ -97,7 +98,10 @@ const metricsOf = (theme: Theme, size: ProgressStepsSize): Metrics => ({
   contentGap: theme.length(`--progress-steps-content-gap-${size}`, { sm: 10, md: 12, lg: 16 }[size]),
   font: theme.length(`--progress-steps-font-size-${size}`, { sm: 12, md: 14, lg: 16 }[size]),
   icon: theme.length(`--progress-steps-icon-size-${size}`, { sm: 14, md: 16, lg: 18 }[size]),
-  line: theme.length("--font-text-sm-line-height", 20),
+  // A step's text is a list row's on a phone: the title in Body (17/22 on iOS, Body Large 16/24 on Android), the
+  // description in Subheadline (15/20, Body Medium 14/20), not the web's 14/20 beside a 32 indicator
+  line: typeStyle(theme.platform, "body").lineHeight,
+  descriptionLine: typeStyle(theme.platform, "subheadline").lineHeight,
 })
 
 /**
@@ -187,12 +191,12 @@ export function ProgressSteps({
   const colors = colorsOf(theme, color)
 
   if (minimal) {
-    const key = size === "lg" ? "lg" : size === "sm" ? "sm" : "md"
-    const width = theme.length(`--progress-steps-minimal-width-${key}`, key === "lg" ? 32 : 24)
+    // One size on a phone, as the system's track: `size` is the indicators'; a brand sets the bar in its tokens
+    const width = theme.length("--progress-steps-minimal-width-md", 24)
     // A phone's segment is as thick as its system progress track, 4 (UIProgressView on iOS 27.2, 12px at 3x; Material
     // 3's linear track), its ends fully round: the web's 3 is a desktop bar's
-    const height = theme.length(`--progress-steps-minimal-mobile-height-${key}`, 4)
-    const gap = theme.length(`--progress-steps-minimal-gap-${key}`, key === "lg" ? 6 : 4)
+    const height = theme.length("--progress-steps-minimal-mobile-height-md", 4)
+    const gap = theme.length("--progress-steps-minimal-gap-md", 4)
     return (
       <View
         accessible
@@ -353,7 +357,7 @@ function Connector({ completed, width }: { completed: boolean; width: number }) 
   )
 }
 
-/** The title of a step: 14/20 medium, beside the indicator's middle in a column, under it in a row. */
+/** The title of a step: Body medium (17/22 on iOS, 16/24 on Android), beside the indicator's middle in a column, under it in a row. */
 function Title({ children, visuallyHidden = false }: StepTitleProps) {
   const { orientation, metrics, colors } = useSteps()
   const step = useContext(StepContext)
@@ -361,14 +365,13 @@ function Title({ children, visuallyHidden = false }: StepTitleProps) {
     // On a phone the step reads its title; on the web it stays in the page for screen readers
     return web ? (
       <View style={styles.visuallyHidden}>
-        <Text size="sm">{children}</Text>
+        <Text>{children}</Text>
       </View>
     ) : null
   }
   const inactive = step?.state === "inactive"
   return (
     <Text
-      size="sm"
       weight="medium"
       color={inactive ? colors.titleInactive : colors.title}
       align={orientation === "horizontal" ? "center" : undefined}
@@ -379,7 +382,7 @@ function Title({ children, visuallyHidden = false }: StepTitleProps) {
   )
 }
 
-/** The description of a step: 14/20, 2 below the title (beside the indicator's middle when it stands alone). */
+/** The description of a step: Subheadline (15/20 on iOS, 14/20 on Android), 2 below the title (beside the indicator's middle when it stands alone). */
 function Description({ children }: StepDescriptionProps) {
   const { orientation, metrics, colors } = useSteps()
   const step = useContext(StepContext)
@@ -388,10 +391,10 @@ function Description({ children }: StepDescriptionProps) {
   const horizontal = orientation === "horizontal"
   return (
     <Text
-      size="sm"
+      variant="subheadline"
       color={inactive ? colors.descriptionInactive : colors.description}
       align={horizontal ? "center" : undefined}
-      style={first ? { paddingTop: horizontal ? 0 : (metrics.indicator - metrics.line) / 2 } : { marginTop: 2 }}
+      style={first ? { paddingTop: horizontal ? 0 : (metrics.indicator - metrics.descriptionLine) / 2 } : { marginTop: 2 }}
     >
       {children}
     </Text>

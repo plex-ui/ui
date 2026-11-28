@@ -105,7 +105,7 @@ export { ScrollEdge, type ScrollEdgeProps } from "./components/ScrollEdge/Scroll
 export { DatePicker, type DatePickerDisplay, type DatePickerMode, type DatePickerProps } from "./components/DatePicker/DatePicker"
 export { ActionSheet, type ActionSheetAction, type ActionSheetProps } from "./components/ActionSheet/ActionSheet"
 export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetProps } from "./components/BottomSheet/BottomSheet"
-export { useSheetFloatInset } from "./components/BottomSheet/context"
+export { useInSheet, useSheetFloatInset } from "./components/BottomSheet/context"
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog/Dialog"
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"
 
@@ -114,7 +114,7 @@ export { Badge, type BadgeColor, type BadgeProps, type BadgeSize, type BadgeVari
 export { BottomActions, useHideOnScroll, type BottomActionsBackground, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
 export { IntroHeader, type IntroHeaderAlign, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
 export { Card, type CardGroupProps, cardColors, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
-export { List, ListItem, ListStack, useListMetrics, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
+export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
 export { Chip, type ChipProps } from "./components/Chip/Chip"
 export { Skeleton, type SkeletonProps } from "./components/Skeleton/Skeleton"
 export { Progress, progressSegments, type ProgressColor, type ProgressProps, type ProgressSegment, type ProgressSize } from "./components/Progress/Progress"

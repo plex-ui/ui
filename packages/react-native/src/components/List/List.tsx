@@ -1,4 +1,4 @@
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type RefObject } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Pressable } from "../../internal/Pressable"
@@ -10,6 +10,7 @@ import DotsVertical from "../../icons/plex/DotsVertical"
 import { describedBy, spaceToggles, useDescription, useHint } from "../../internal/a11y"
 import { useRipple } from "../../internal/ripple"
 import { flattenChildren, textOf } from "../../internal/children"
+import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } from "../../internal/stackSlot"
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
 import { RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, type RowEnd, type RowFrame } from "../../internal/row"
@@ -23,6 +24,8 @@ import { RadioContext, RadioGroup, type RadioGroupContext, type RadioGroupItemPr
 import { Switch, SwitchTrack, type SwitchProps } from "../Switch/Switch"
 import { Text } from "../Text/Text"
 import { Menu } from "../Menu/Menu"
+import { MaterialExpandMore } from "../Icon/material"
+import { stiffSpring } from "../../internal/motion"
 
 export type ListProps = {
   children: ReactNode
@@ -95,6 +98,102 @@ export function useListMetrics(): { rowInset: number; radius: number } {
 type RowPlace = { first: boolean; last: boolean; top: number; bottom: number }
 const PlaceContext = createContext<RowPlace>({ first: true, last: true, top: 0, bottom: 0 })
 
+/** What a ListDisclosure tells its own row: the press opens or closes the group, the chevron turns with `turn` (0 to 1). */
+type DisclosureRow = { expanded: boolean; toggle: () => void; turn: Animated.Value; accordion: boolean }
+const DisclosureRowContext = createContext<DisclosureRow | null>(null)
+
+/** How far a disclosure group's rows stand in from their section's: 20 on iOS (DisclosureGroup's), none on Android. */
+const IndentContext = createContext(0)
+
+const shapeOf = (props: Pick<ListProps, "header" | "description" | "action" | "footer" | "error" | "headerProminence">): SectionShape => ({
+  header: props.header != null || props.description != null || props.action != null,
+  footer: props.footer != null || props.error != null,
+  prominent: props.headerProminence === "increased",
+})
+const sameShape = (a: SectionShape | null, b: SectionShape | null) =>
+  a === b || (a != null && b != null && a.header === b.header && a.footer === b.footer && a.prominent === b.prominent)
+let slotIds = 0
+// The reports of one commit run together (its layout effects), so a slot learns the order its blocks render in now
+let reportPass = 0
+let passOpen = false
+const currentPass = () => {
+  if (!passOpen) {
+    passOpen = true
+    reportPass += 1
+    void Promise.resolve().then(() => {
+      passOpen = false
+    })
+  }
+  return reportPass
+}
+
+/** Tells the ListStack slot around it its ends and its view after every render, so the slot keeps up with where it stands. */
+function useStackSlot(ends: SlotEnds | null, host: RefObject<SlotNode | null>) {
+  const slot = useContext(StackSlotContext)
+  const [id] = useState(() => ++slotIds)
+  const latest = useRef(ends)
+  // Every commit, not only when the ends change: a block moved before another renders in its new place
+  useLayoutEffect(() => {
+    latest.current = ends
+    slot?.(id, ends, host.current)
+  })
+  useLayoutEffect(() => (slot == null ? undefined : () => slot(id, null, null)), [slot, id])
+  // A block moved without rendering (a memoized List of a reordered child) tells again when its view moves (on the web
+  // the stack watches its views for that)
+  const relayout = useCallback(() => slot?.(id, latest.current, host.current), [host, id, slot])
+  return slot == null ? undefined : relayout
+}
+
+/** `Node.DOCUMENT_POSITION_FOLLOWING`: the other node comes after this one. */
+const FOLLOWING = 4
+type Block = [id: number, ends: SlotEnds, node: SlotNode | null]
+type Told = Record<number, Block[]>
+/** A slot's blocks in the order their views stand, where the views tell it (React Native 0.74+ and the web). */
+const byPlace = (blocks: Block[]) =>
+  blocks.length > 1 && blocks.every((entry) => entry[2]?.compareDocumentPosition != null)
+    ? blocks.slice().sort((a, b) => ((a[2] as Required<SlotNode>).compareDocumentPosition(b[2] as never) & FOLLOWING ? -1 : 1))
+    : null
+/**
+ * A slot's blocks after one tells its ends, in the order their views stand (React Native 0.74+ and the web place
+ * views); without that, in the order they rendered when all of them rendered in one commit.
+ */
+function placeBlock(old: Told, index: number, id: number, ends: SlotEnds | null, node: SlotNode | null, order: number[]): Told {
+  const was = old[index] ?? []
+  const at = was.findIndex((entry) => entry[0] === id)
+  if (ends == null) return at < 0 ? old : { ...old, [index]: was.filter((entry) => entry[0] !== id) }
+  let next = was.slice()
+  if (at >= 0) next[at] = [id, ends, node]
+  else {
+    // A new block goes after the one that rendered just before it, else last
+    const before = order[order.indexOf(id) - 1]
+    const after = before == null ? -1 : next.findIndex((entry) => entry[0] === before)
+    next.splice(after < 0 ? next.length : after + 1, 0, [id, ends, node])
+  }
+  const placed = byPlace(next)
+  if (placed != null) next = placed
+  else if (next.length > 1 && next.every((entry) => order.includes(entry[0]))) next.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+  const same =
+    at >= 0 &&
+    was[at][2] === node &&
+    sameShape(was[at][1].first, ends.first) &&
+    sameShape(was[at][1].last, ends.last) &&
+    next.every((entry, i) => entry[0] === was[i][0])
+  return same ? old : { ...old, [index]: next }
+}
+
+/** Every slot's blocks put back in the order their views stand, after views moved without their blocks rendering. */
+function resort(old: Told): Told {
+  let next: Told | null = null
+  for (const [key, blocks] of Object.entries(old)) {
+    const placed = byPlace(blocks)
+    if (placed != null && placed.some((entry, i) => entry[0] !== blocks[i][0])) {
+      next ??= { ...old }
+      next[Number(key)] = placed
+    }
+  }
+  return next ?? old
+}
+
 /**
  * How far a line's baseline stands over the line's bottom: half the leading under the face's box, and its descent.
  * The kit's faces (Inter, SF Pro, Roboto) draw about 1.21 of the size from ascent to descent, 0.24 of it a descent.
@@ -155,6 +254,10 @@ export function List({
   style,
 }: ListProps) {
   const theme = useTheme()
+  // In a ListStack the section tells its place its shape, so a List inside a component of the app's own is spaced too
+  const shape = shapeOf({ header, description, action, footer, error, headerProminence })
+  const host = useRef<ComponentRef<typeof View>>(null)
+  const relayout = useStackSlot({ first: shape, last: shape }, host as RefObject<SlotNode | null>)
   // A Button among the rows is an action row, as the web's ghost Button in a `[data-row]`
   const rows = flattenChildren(children)
     .filter(isValidElement)
@@ -187,7 +290,8 @@ export function List({
     const plain = surface === "plain"
     const band = theme.colors.groupedBackground
     return (
-      <View testID={testID} style={style}>
+      <IndentContext.Provider value={0}>
+      <View ref={host} onLayout={relayout} testID={testID} style={style}>
         <View style={plain ? { backgroundColor: theme.colors.groupedSurface } : [styles.androidCard, { backgroundColor: fill }]}>
           {header == null && action == null ? null : plain ? (
             <View style={[styles.androidBand, action != null ? styles.androidBandRow : null, { backgroundColor: band }]}>
@@ -238,12 +342,15 @@ export function List({
           </Text>
         ) : null}
       </View>
+      </IndentContext.Provider>
     )
   }
   const inset = theme.length("--list-row-inset", 20)
   const footerBox = cssBox(theme, "--field-group-footer-padding", [8, inset, 6, inset])
   return (
-    <View testID={testID} style={style}>
+    // A list starts at its own edge, also one in a sheet opened from a disclosure group's row
+    <IndentContext.Provider value={0}>
+    <View ref={host} onLayout={relayout} testID={testID} style={style}>
       {header != null || description != null || action != null ? (
         <View
           style={{
@@ -318,6 +425,182 @@ export function List({
         </Text>
       ) : null}
     </View>
+    </IndentContext.Provider>
+  )
+}
+
+export type ListDisclosureProps = {
+  /** The row's text. */
+  label: ReactNode
+  /** A line under it, in the secondary label. */
+  description?: ReactNode
+  /** A symbol or a tile before the text, as a ListItem's. */
+  leading?: ReactNode
+  /** The fill of the leading tile; the symbol turns white on it. */
+  leadingColor?: string
+  /** A value at the end, before the chevron. */
+  value?: ReactNode
+  /** Whether the group is open, when the app holds it (with `onExpandedChange`); else the row holds its own. */
+  expanded?: boolean
+  /**
+   * The chevron on iOS: `disclosure` is DisclosureGroup's, as iOS 27.2 draws it, pointing right in the label's color and
+   * a quarter turn down when open; `accordion` points down in the drill-in's tertiary gray and turns a half turn up past
+   * the start side, with the rows (as the web's Accordion).
+   * Android ends in expand_more either way. @default "disclosure"
+   */
+  chevron?: "disclosure" | "accordion"
+  /** Whether the group starts open, when the row holds its own. @default false */
+  defaultExpanded?: boolean
+  onExpandedChange?: (expanded: boolean) => void
+  disabled?: boolean
+  /** The rows it opens (ListItem), in the same section. */
+  children: ReactNode
+  accessibilityLabel?: string
+  accessibilityHint?: string
+  testID?: string
+}
+
+/** The springs of a group opening, as each platform runs them (critically damped). */
+const disclosureSprings = (android: boolean, accordion: boolean) =>
+  android
+    ? // Compose's AnimatedVisibility: expandVertically and fadeIn on a spring of stiffness 400 (MediumLow); the icon's
+      // half turn on animateFloatAsState's default, 1500 (Medium)
+      { height: stiffSpring(400), fade: stiffSpring(400), turn: stiffSpring(1500) }
+    : // Measured on iOS 27.2 (DisclosureGroup in a List, filmed): the rows under it move at ω 20, its rows fade in where
+      // they stand at ω 22, the chevron turns on SwiftUI's default spring (0.5s, ω 12.6). The accordion's half turn
+      // goes with the rows, as the web's Accordion turns its chevron on the content's curve: on ω 12.6 it ended
+      // 300ms after them (owner, 28.11: «ускорение вращения немного странное»).
+      { height: stiffSpring(400), fade: stiffSpring(484), turn: stiffSpring(accordion ? 400 : 158) }
+
+/**
+ * A row of a List that opens more rows under it, in the same section: SwiftUI's DisclosureGroup in a list on iOS,
+ * Material 3's expanding list item on Android. The row is a ListItem with a chevron at its end: on iOS the drill-in's
+ * glyph and size in the label's color (not the tertiary), a quarter turn down when open; on Android expand_more in
+ * onSurfaceVariant, a half turn. Its rows stand 20 further in on iOS, their hairlines with them, as iOS 27.2 draws a
+ * group's rows; on Android in line with the section's. They fade in where they stand while the rows under the group
+ * move down (iOS 27.2 measured: ω 20, the fade ω 22; Android Compose's expandVertically and fadeIn), at once with
+ * reduced motion. A screen reader reads the row as a button and its state as expanded or collapsed (`aria-expanded`
+ * on the web).
+ */
+export function ListDisclosure({ children, expanded: expandedProp, defaultExpanded = false, onExpandedChange, chevron = "disclosure", ...row }: ListDisclosureProps) {
+  const theme = useTheme()
+  const place = useContext(PlaceContext)
+  const indent = useContext(IndentContext)
+  const [own, setOwn] = useState(defaultExpanded)
+  const expanded = expandedProp ?? own
+  const toggle = useCallback(() => {
+    if (expandedProp === undefined) setOwn(!expanded)
+    onExpandedChange?.(!expanded)
+  }, [expanded, expandedProp, onExpandedChange])
+  const rows = flattenChildren(children).filter(isValidElement)
+  const accordion = chevron === "accordion"
+  const springs = disclosureSprings(theme.isAndroid, accordion)
+  const web = Platform.OS === "web"
+  const [turn] = useState(() => new Animated.Value(expanded ? 1 : 0))
+  const [fade] = useState(() => new Animated.Value(expanded ? 1 : 0))
+  const [height] = useState(() => new Animated.Value(0))
+  // The rows are drawn while open or closing; while the group moves its height is held, else it takes the rows'
+  const [shown, setShown] = useState(expanded)
+  const [moving, setMoving] = useState(false)
+  const measured = useRef(0)
+  const pending = useRef(false)
+  const run = useCallback(
+    (open: boolean, to: number) => {
+      Animated.parallel([
+        Animated.spring(height, { toValue: to, ...springs.height, restDisplacementThreshold: 0.5, restSpeedThreshold: 0.5, useNativeDriver: false }),
+        Animated.spring(fade, { toValue: open ? 1 : 0, ...springs.fade, restDisplacementThreshold: 0.005, restSpeedThreshold: 0.005, useNativeDriver: false }),
+      ]).start(({ finished }) => {
+        if (!finished) return
+        setMoving(false)
+        if (!open) setShown(false)
+      })
+    },
+    [fade, height, springs.fade, springs.height],
+  )
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return
+    }
+    if (theme.reducedMotion) {
+      turn.setValue(expanded ? 1 : 0)
+      height.stopAnimation()
+      fade.setValue(expanded ? 1 : 0)
+      pending.current = false
+      setMoving(false)
+      setShown(expanded)
+      return
+    }
+    Animated.spring(turn, { toValue: expanded ? 1 : 0, ...springs.turn, restDisplacementThreshold: 0.002, restSpeedThreshold: 0.002, useNativeDriver: !web }).start()
+    if (expanded) {
+      setMoving(true)
+      if (shown && !pending.current) run(true, measured.current)
+      else {
+        // The rows are measured once drawn, then the group opens to them
+        height.setValue(0)
+        fade.setValue(0)
+        pending.current = true
+        setShown(true)
+      }
+    } else {
+      pending.current = false
+      if (!moving) height.setValue(measured.current)
+      setMoving(true)
+      run(false, 0)
+    }
+    // Only a change of `expanded` moves the group
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expanded])
+  const onRowsLayout = (event: LayoutChangeEvent) => {
+    measured.current = event.nativeEvent.layout.height
+    if (pending.current) {
+      pending.current = false
+      run(true, measured.current)
+    }
+  }
+  const disclosureRow = useMemo<DisclosureRow>(() => ({ expanded, toggle, turn, accordion }), [accordion, expanded, toggle, turn])
+  const headPlace = useMemo<RowPlace>(
+    () => ({ first: place.first, last: place.last && !shown, top: place.top, bottom: shown ? 0 : place.bottom }),
+    [place.bottom, place.first, place.last, place.top, shown],
+  )
+  return (
+    <>
+      <PlaceContext.Provider value={headPlace}>
+        <DisclosureRowContext.Provider value={disclosureRow}>
+          <ListItem {...row} />
+        </DisclosureRowContext.Provider>
+      </PlaceContext.Provider>
+      {shown ? (
+        <Animated.View style={moving ? { height, overflow: "hidden" } : null}>
+          <Animated.View onLayout={onRowsLayout} style={{ opacity: fade }}>
+            <DisclosureRowContext.Provider value={null}>
+              <IndentContext.Provider value={indent + (theme.isAndroid ? 0 : 20)}>
+                {rows.map((child, index) => {
+                  const end = index === rows.length - 1
+                  return (
+                    <PlaceContext.Provider key={child.key ?? index} value={{ first: false, last: place.last && end, top: 0, bottom: end ? place.bottom : 0 }}>
+                      {child}
+                    </PlaceContext.Provider>
+                  )
+                })}
+              </IndentContext.Provider>
+            </DisclosureRowContext.Provider>
+          </Animated.View>
+        </Animated.View>
+      ) : null}
+    </>
+  )
+}
+
+/** Android's expand_more at the end of an expanding item: 24, onSurfaceVariant, a half turn when open. */
+function ExpandMark({ turn, disabled }: { turn: Animated.Value; disabled: boolean }) {
+  const theme = useTheme()
+  const color = theme.material.onSurfaceVariant
+  return (
+    <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] }) }] }}>
+      <MaterialExpandMore size={24} color={disabled ? withAlpha(color, 0.5) : color} />
+    </Animated.View>
   )
 }
 
@@ -328,7 +611,7 @@ export type ListStackProps = {
   gap?: number
   /**
    * Keeps the room under the last section (iOS 35 over the home indicator, Android at least 16 over the system's bar).
-   * Off for a stack that is not the screen's end. @default true
+   * Off for a stack that is not the screen's end, such as one inside another ListStack. @default true
    */
   end?: boolean
   style?: StyleProp<ViewStyle>
@@ -338,28 +621,106 @@ export type ListStackProps = {
 /**
  * Sections one under another, as SwiftUI's Form and the web's stacked FieldGroups space them: on iOS 35 rows to rows,
  * less what a footer's block (17.33) and a header's (18.67, a prominent one 18, after a footer 11.33) take; on Android
- * 12 apart, none after a footer. Blocks that are not sections keep `gap`; the stack ends with the last section's room.
+ * 12 apart, none after a footer. A header counts with its description or its action alone (a Select all over the rows).
+ * Each List tells the stack its shape, so a List inside a component of the app's own is spaced as a direct one (a
+ * child holding several Lists takes its first's header and its last's footer, in the order they render; space them
+ * inside it with a ListStack of their own and `end={false}`, which tells the outer stack its ends).
+ * Blocks that are not sections keep `gap`; the stack ends with the last section's room.
  */
 export function ListStack({ children, gap = 0, end = true, style, testID }: ListStackProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const items = flattenChildren(children)
-  const section = (node: ReactNode): ListProps | null => (isValidElement(node) && node.type === List ? (node.props as ListProps) : null)
-  const space = (before: ListProps | null, after: ListProps | null) => {
-    if (before == null || after == null) return gap
-    const footer = before.footer != null || before.error != null
-    const header = after.header != null || after.description != null || after.action != null
-    if (theme.isAndroid) return footer ? 0 : 12
-    const prominent = after.headerProminence === "increased"
-    return 35 - (footer ? 17.33 : 0) - (header ? (prominent ? 18 : footer ? 11.33 : 18.67) : 0)
+  // Each child's blocks as they told their ends (in the order they render in), else a List child as its props say
+  const [told, setTold] = useState<Told>({})
+  // Each child's place, to tell a section in it from one that only shares its context (a list an app's own Modal holds)
+  const places = useRef<Array<SlotNode | null>>([])
+  // Stable, so a re-render keeps each place set while the sections in it report (an inline ref is unset and set again)
+  const placeRefs = useMemo(
+    () =>
+      items.map((_, index) => (node: SlotNode | null) => {
+        places.current[index] = node
+      }),
+    // A place per child's place
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items.length],
+  )
+  const slots = useMemo(
+    () =>
+      items.map((_, index) => {
+        // The blocks that told their ends in this commit, in the order they rendered
+        let pass = -1
+        let order: number[] = []
+        return (id: number, told: SlotEnds | null, node: SlotNode | null) => {
+          const place = places.current[index]
+          const ends = told != null && node != null && place?.contains != null && !place.contains(node as never) ? null : told
+          if (ends != null) {
+            const now = currentPass()
+            if (now !== pass || order.includes(id)) {
+              pass = now
+              order = []
+            }
+            order.push(id)
+          }
+          const rendered = order.slice()
+          setTold((old) => placeBlock(old, index, id, ends, node, rendered))
+        }
+      }),
+    // A slot per child's place
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [items.length],
+  )
+  // A section that told its slot before the places were set (the stack's first commit) and stands outside its place,
+  // in an app's own Modal, leaves the slot once they are
+  useLayoutEffect(() => {
+    const outside = new Set<number>()
+    for (const [key, blocks] of Object.entries(told)) {
+      const place = places.current[Number(key)]
+      if (place?.contains == null) continue
+      for (const block of blocks) if (block[2] != null && !place.contains(block[2] as never)) outside.add(block[0])
+    }
+    if (outside.size > 0) setTold((old) => Object.fromEntries(Object.entries(old).map(([key, blocks]) => [key, blocks.filter((block) => !outside.has(block[0]))])))
+  }, [told])
+  // A child's first and last sections: the space over it takes the first's header, the space under it the last's footer
+  const ends = (index: number): SlotEnds | null => {
+    const blocks = told[index]
+    if (blocks != null && blocks.length > 0) return { first: blocks[0][1].first, last: blocks[blocks.length - 1][1].last }
+    const node = items[index]
+    if (isValidElement(node) && node.type === List) {
+      const shape = shapeOf(node.props as ListProps)
+      return { first: shape, last: shape }
+    }
+    return null
   }
-  const last = section(items[items.length - 1])
+  const space = (before: SectionShape | null, after: SectionShape | null) => {
+    if (before == null || after == null) return gap
+    if (theme.isAndroid) return before.footer ? 0 : 12
+    return 35 - (before.footer ? 17.33 : 0) - (after.header ? (after.prominent ? 18 : before.footer ? 11.33 : 18.67) : 0)
+  }
+  // A stack inside another's child tells the outer stack its own ends (`end={false}` leaves the room under it to the outer one)
+  const head = items.length > 0 ? (ends(0)?.first ?? null) : null
+  const last = items.length > 0 ? (ends(items.length - 1)?.last ?? null) : null
+  const host = useRef<ComponentRef<typeof View>>(null)
+  const relayout = useStackSlot(head == null && last == null ? null : { first: head, last }, host as RefObject<SlotNode | null>)
+  // On the web a block moved without rendering is seen in the views (native tells it by its layout): the slots sort again
+  useEffect(() => {
+    const Observer = (globalThis as { MutationObserver?: new (callback: () => void) => { observe: (node: unknown, options: object) => void; disconnect: () => void } })
+      .MutationObserver
+    if (Platform.OS !== "web" || Observer == null || host.current == null) return
+    const observer = new Observer(() => setTold(resort))
+    observer.observe(host.current, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [])
   const bottom = !end ? 0 : theme.isAndroid ? Math.max(16, insets.bottom) : last != null ? 35 + insets.bottom : insets.bottom
   return (
-    <View style={[{ paddingBottom: bottom }, style]} testID={testID}>
+    <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, style]} testID={testID}>
       {items.map((child, index) => (
-        <View key={isValidElement(child) && child.key != null ? child.key : index} style={index > 0 ? { marginTop: space(section(items[index - 1]), section(child)) } : null}>
-          {child}
+        <View
+          key={isValidElement(child) && child.key != null ? child.key : index}
+          ref={placeRefs[index] as never}
+          style={index > 0 ? { marginTop: space(ends(index - 1)?.last ?? null, ends(index)?.first ?? null) } : null}
+        >
+          <StackSlotContext.Provider value={slots[index]}>{child}</StackSlotContext.Provider>
         </View>
       ))}
     </View>
@@ -495,6 +856,9 @@ export function ListItem({
 }: ListItemProps) {
   const theme = useTheme()
   const { last, top, bottom } = useContext(PlaceContext)
+  // The row of a ListDisclosure opens and closes its group, and says so to a screen reader as its state
+  const disclosureRow = useContext(DisclosureRowContext)
+  const indent = useContext(IndentContext)
   // A menu opened from the row finds the row (Android lights it over the dim of the screen)
   const frameNode = useRef<unknown>(null)
   const frame = useMemo<RowFrame>(() => ({ node: frameNode, radius: { top, bottom } }), [top, bottom])
@@ -554,7 +918,7 @@ export function ListItem({
   }, [])
   const handed = !switchRow && !onPress && !control && !disabled ? endPress : null
   const menuPress = menu != null && !disabled ? () => showMenu(!menuShown) : undefined
-  const press = switchRow ? toggle : (menuPress ?? onPress ?? control?.toggle ?? handed ?? undefined)
+  const press = disclosureRow != null ? disclosureRow.toggle : switchRow ? toggle : (menuPress ?? onPress ?? control?.toggle ?? handed ?? undefined)
   const hinted = useHint(accessibilityHint)
   // On the web the hint is an unseen text the row's element, or the control that takes its focus, is described by
   const hintNode = hinted.id != null ? <Text nativeID={hinted.id} style={styles.unseen}>{accessibilityHint}</Text> : null
@@ -567,7 +931,7 @@ export function ListItem({
     [controlHint, disabled, hinted.id, longPressLabel, onLongPress],
   )
   // A destructive row is an action, not a page (Settings' Sign Out has no chevron)
-  const chevron = disclosure ?? (!!onPress && !switchRow && trailing == null && !destructive)
+  const chevron = disclosureRow == null && (disclosure ?? (!!onPress && !switchRow && trailing == null && !destructive))
   const name = accessibilityLabel ?? ([textOf(label), textOf(value)].filter(Boolean).join(", ") || undefined)
   // A pressable row reads its description after its name, as a hint (a row that toggles its control is no element)
   const described = useDescription(press && !endOwnsFocus ? description : undefined)
@@ -575,7 +939,7 @@ export function ListItem({
   // iOS lights a held choice row, not a switch row, as the web's phone rows
   const lit = !switchRow && control?.kind !== "switch"
   const row =
-    theme.isAndroid ? styles.androidRow : iosRow(theme, last, description != null || error != null)
+    theme.isAndroid ? styles.androidRow : iosRow(theme, last, description != null || error != null, indent)
   // A finger on the control at the end holds the row, as one on the row's text does
   const [held, setHeld] = useState(false)
   // Android's press is the list selector's ripple from the touch point, clipped to the row (and the card's corners):
@@ -601,13 +965,15 @@ export function ListItem({
       track
     )
     const start = (atStart || checkLeads) && control ? <RowStartContext.Provider value>{control.node}</RowStartContext.Provider> : leading
+    // Android's expanding item ends in expand_more, a half turn open
+    const androidEnd = disclosureRow != null && theme.isAndroid ? <ExpandMark turn={disclosureRow.turn} disabled={disabled} /> : end
     const startColor = atStart || checkLeads ? undefined : leadingColor
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
-          <AndroidContent handPress={handPress} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={value} valuePlacement={valuePlacement} trailing={end} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
+          <AndroidContent handPress={handPress} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={value} valuePlacement={valuePlacement} trailing={androidEnd} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent handPress={handPress} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={value} valuePlacement={valuePlacement} trailing={end} edgeControl={found != null || switchRow} error={error} chevron={chevron} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent handPress={handPress} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={value} valuePlacement={valuePlacement} trailing={end} edgeControl={found != null || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -634,9 +1000,16 @@ export function ListItem({
         tabIndex={endOwnsFocus ? -1 : undefined}
         accessibilityRole={endOwnsFocus ? undefined : switchRow ? "switch" : "button"}
         accessibilityLabel={endOwnsFocus ? undefined : name}
-        accessibilityState={endOwnsFocus ? undefined : switchRow ? { checked, disabled } : { disabled, ...(selected !== undefined ? { selected } : null) }}
+        accessibilityState={
+          endOwnsFocus
+            ? undefined
+            : switchRow
+              ? { checked, disabled }
+              : { disabled, ...(selected !== undefined ? { selected } : null), ...(disclosureRow != null ? { expanded: disclosureRow.expanded } : null) }
+        }
         aria-checked={switchRow ? checked : undefined}
         {...(menu != null ? ({ "aria-haspopup": "menu", "aria-expanded": menuShown } as object) : null)}
+        {...(disclosureRow != null ? ({ "aria-expanded": disclosureRow.expanded } as object) : null)}
         // React Native Web drops a button's selected state: the web reads a chosen row as a pressed button
         {...(Platform.OS === "web" && !endOwnsFocus && !switchRow && selected !== undefined ? ({ "aria-pressed": selected } as object) : null)}
         disabled={disabled || (press == null && onLongPress == null)}
@@ -867,13 +1240,14 @@ function endControl(found: Exclude<FoundControl, { kind: "radio" }>, own: boolea
 const iosMinHeight = (theme: Theme, described: boolean) =>
   described ? theme.length("--field-row-description-min-height", 62) : theme.length("--field-row-min-height", 52)
 
-function iosRow(theme: Theme, last: boolean, described: boolean): ViewStyle {
+function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): ViewStyle {
   const inset = theme.length("--list-row-inset", 20)
   return {
     flexDirection: "row",
     alignItems: "center",
     minHeight: iosMinHeight(theme, described),
-    paddingStart: inset,
+    // A disclosure group's rows stand further in, their hairline with them
+    paddingStart: inset + indent,
     // The press is RowHighlight's, under the content; the row's rounded end clips it to the group's
     borderBottomLeftRadius: last ? theme.length("--field-group-radius", 26) : 0,
     borderBottomRightRadius: last ? theme.length("--field-group-radius", 26) : 0,
@@ -971,7 +1345,8 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
   return ref
 }
 
-function IOSContent({ handPress, valueColor, theme, label, description, descriptionId, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, error, chevron, disabled, destructive, last }: ContentProps & { leadingColor?: string; chevron: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+function IOSContent({ handPress, valueColor, theme, label, description, descriptionId, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+  const chevron = drillIn || turn != null
   const inset = theme.length("--list-row-inset", 20)
   const tile = theme.length("--field-row-icon-size", 28)
   const gap = theme.length("--field-row-gap", 16)
@@ -983,22 +1358,18 @@ function IOSContent({ handPress, valueColor, theme, label, description, descript
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const labelType = { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
   const descriptionLine = theme.length("--field-row-description-line-height", 20)
-  // The text's padding centres one line (or a label and its description) in the row's least height, 12 at least, as the
-  // web's: a row of more lines (a wrapped label, a value below) keeps those 15 (14) above and below
-  // A row with a control at its end is the web's form row (`Field row`): its text keeps the control's 44pt line, 4 above
-  // and below it, or 10 around a description, so a wrapped label or description grows the row by its own lines only
-  const target = theme.length("--control-size-lg", 44)
+  // A label alone stands centred in the row's 52; one that wraps keeps 13.83 above and below, as an iOS 27.2 List row
+  // whose label wraps (71.67 for two lines, with a checkmark at its end, a chevron or nothing; filmed 28.11). It was 4
+  // beside a control, so two lines filled a 52 row edge to edge (owner, 28.11: «сломана высота»).
   const formRow = trailing != null
   // A two-line row keeps 10 over its label and under its description, as Settings (62 in all)
   const descriptionPadding = theme.length("--field-row-description-padding-block", 10)
-  const textPadding = formRow
-    ? description != null
-      ? descriptionPadding
-      : (iosMinHeight(theme, false) - target) / 2
-    : Math.max(
-        description != null ? descriptionPadding : theme.length("--field-row-text-padding-block", 12),
-        (iosMinHeight(theme, description != null) - labelType.lineHeight - (description != null ? descriptionLine : 0)) / 2,
-      )
+  const textPadding =
+    description != null
+      ? formRow
+        ? descriptionPadding
+        : Math.max(descriptionPadding, (iosMinHeight(theme, true) - labelType.lineHeight - descriptionLine) / 2)
+      : Math.max(theme.length("--field-row-text-padding-block", 12), 83 / 6)
   // A field at the end fills the room after the label (`RowEnd.fill`)
   const [fill, setFill] = useState(false)
   // A picture wider than the tile (a photo, an avatar) keeps its own size: it starts at the row's inset, where the
@@ -1075,7 +1446,7 @@ function IOSContent({ handPress, valueColor, theme, label, description, descript
         {probe}
         {line(
           <>
-        <View style={[columns ? styles.column : fill ? styles.iosTextHug : styles.iosText, { paddingVertical: error != null ? 0 : textPadding }, formRow && description == null && error == null ? { minHeight: target, justifyContent: "center" } : null]}>
+        <View style={[columns ? styles.column : fill ? styles.iosTextHug : styles.iosText, { paddingVertical: error != null ? 0 : textPadding }]}>
           <Text color={labelColor} style={labelType}>
             {label}
           </Text>
@@ -1109,7 +1480,31 @@ function IOSContent({ handPress, valueColor, theme, label, description, descript
                 <RowEndContext.Provider value={rowEnd}>{trailing}</RowEndContext.Provider>
               </View>
             ) : null}
-            {chevron ? <Disclosure size={20} color={theme.colors.labelTertiary} style={[styles.disclosure, mirrored(rtl)]} /> : null}
+            {turn != null ? (
+              // DisclosureGroup's chevron, as iOS 27.2 draws it in a list: the drill-in's glyph and size in the label's
+              // color, a quarter turn down when open on SwiftUI's spring (0.5s, ω 12.6); or, as an accordion, down in
+              // the drill-in's gray, a half turn up past the start side with the rows (the web Accordion's turn). It stands on the drill-ins' vertical, turning about it, so open it
+              // ends where a switch does (native sets it 1.67 further out)
+              <Animated.View
+                style={[
+                  styles.disclosure,
+                  {
+                    transform: [
+                      {
+                        rotate: turn.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: accordion ? (rtl ? ["-90deg", "-270deg"] : ["90deg", "270deg"]) : ["0deg", rtl ? "-90deg" : "90deg"],
+                        }),
+                      },
+                    ],
+                  },
+                ]}
+              >
+                <Disclosure size={20} color={disabled || accordion ? theme.colors.labelTertiary : theme.colors.text} style={mirrored(rtl)} />
+              </Animated.View>
+            ) : chevron ? (
+              <Disclosure size={20} color={theme.colors.labelTertiary} style={[styles.disclosure, mirrored(rtl)]} />
+            ) : null}
           </View>
         ) : null}
           </>,
