@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.21.0 (2026-11-29)
+
+### Added
+
+- **A colored soft or ghost button in glass.** `mobileMaterial="glass"` on a soft or ghost Button or IconButton of a color (`accent`, a status color) is iOS's glass with the label in that color, as iOS 27.2 draws `.glass` under a tint: Fitness's Plan Preview over its card, in the app's tint. Before, only `primary` and `secondary` took glass and an accent one kept its soft fill. A selected one keeps its fill; Android keeps its fills.
+- **Button example: Glass over color.** A suggestion card in a gradient with its block glass buttons, one in the tint, and a sheet's Close circle, a glass button and a Done circle in the tint's prominent glass over a dark green, an orange and a lime, after Fitness on iOS 27.2.
+
+### Changed
+
+- **The web's glass takes the color under it, as iOS's does.** Measured on iOS 27.2's own `.glass` buttons over six grays and seven colors in both schemes: in light the glass lifts what is under it toward white (black reads 131 through it, white 246), in dark it draws it toward gray (black 32, white 179), and in both it makes a color more vivid, so over an orange the glass is a lighter or a deeper orange. The web drew a gray frost over everything (rgb(250, 250, 252) at 62%, rgb(52, 52, 56) at 74% at night), 22 and 63 levels from iOS on average; it now draws white at 44% over `blur(8px) contrast(0.8) brightness(1.06) saturate(190%)`, at night rgb(190, 190, 190) at 18% over `blur(8px) contrast(0.8) brightness(0.78) saturate(230%)`, within 3 and 10 levels. Over the page's own background it reads as before. Pressed, the fill a step more opaque. The blur stays 8px: iOS's glass leaves a third of a 16pt pattern under it, as an 8px blur does. A theme that wants the denser glass, a label reading over any photo, sets `--mobile-glass-web-background` and `--mobile-glass-web-backdrop-filter` to the values above. Native iOS and Android do not change.
+
 ## @plexui/react-native 0.20.0 (2026-11-29)
 
 ### Added

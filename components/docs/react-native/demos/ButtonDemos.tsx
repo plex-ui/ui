@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Button, IconButton, NavigationButton, Text, Toolbar } from '@plexui/react-native';
-import { ArrowRightSm, Email, Plus } from '@plexui/react-native/icons';
+import { Button, Card, IconButton, NavigationButton, Text, Toolbar, useTheme } from '@plexui/react-native';
+import { ArrowRightSm, Calendar, CheckLg, Email, Plus, X } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, DemoControlSelect, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -173,3 +173,65 @@ export const Navigation = docsDemo(function Navigation() {
     </>
   );
 });
+
+/** What the glass stands on: the dark green of a Fitness screen, an orange and a lime, flat colors as iOS 27.2 was measured over */
+const BACKDROPS = ['linear-gradient(to bottom, #12332E, #050F0F)', '#F28C33', '#B5F54A'] as const;
+
+/**
+ * Glass over color, after Fitness on iOS 27.2. A suggestion card in a gradient with its two block glass buttons, one
+ * with its label in the tint (`color="accent"`), one in the label color; then over a dark green, an orange and a lime
+ * a sheet's Close circle, a glass button and a Done circle in the tint's prominent glass. The glass takes the color
+ * under it, lifted toward white in light and drawn toward gray in dark, as iOS's own does.
+ */
+export const GlassOverColor = docsDemo(function GlassOverColor() {
+  return (
+    <RNScreen minHeight={620}>
+      <View style={{ alignSelf: 'stretch', gap: 16 }}>
+        <PlanCard />
+        <View style={{ alignSelf: 'stretch', gap: 8 }}>
+          {BACKDROPS.map((backdrop) => (
+            <View
+              key={backdrop}
+              style={[
+                { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingVertical: 16 },
+                backdrop.startsWith('#') ? { backgroundColor: backdrop } : { backgroundImage: backdrop },
+              ]}
+            >
+              <IconButton icon={<X />} variant="soft" color="secondary" mobileMaterial="glass" accessibilityLabel="Close" />
+              <Button variant="soft" color="secondary" mobileMaterial="glass">
+                Edit
+              </Button>
+              <IconButton icon={<CheckLg />} variant="solid" color="accent" mobileMaterial="glass" accessibilityLabel="Done" />
+            </View>
+          ))}
+        </View>
+      </View>
+    </RNScreen>
+  );
+});
+
+/** The suggestion card: its media a gradient, the two block glass buttons over it */
+function PlanCard() {
+  const theme = useTheme();
+  return (
+    <Card variant={theme.isAndroid ? 'elevated' : 'outline'}>
+      <Card.Media
+        size="lg"
+        height={300}
+        fill="linear-gradient(135deg, #2B3A67 0%, #7366CC 55%, #F2B38C 100%)"
+        title="Get Started"
+        description="HIIT, Strength, and Yoga"
+      >
+        <View style={{ gap: 12, marginTop: 16 }}>
+          <Button block size="xl" variant="soft" color="accent" mobileMaterial="glass">
+            <Calendar />
+            Plan Preview
+          </Button>
+          <Button block size="xl" variant="soft" color="secondary" mobileMaterial="glass">
+            Build Your Own
+          </Button>
+        </View>
+      </Card.Media>
+    </Card>
+  );
+}

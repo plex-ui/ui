@@ -89,6 +89,34 @@ export const navigationCode = `import { NavigationButton, Toolbar } from "@plexu
   </Toolbar.Trailing>
 </Toolbar>`
 
+export const glassOverColorCode = `import { Button, Card, IconButton } from "@plexui/react-native"
+import { Calendar, CheckLg, X } from "@plexui/react-native/icons"
+import { View } from "react-native"
+
+<Card>
+  <Card.Media
+    size="lg"
+    height={300}
+    fill="linear-gradient(135deg, #2B3A67 0%, #7366CC 55%, #F2B38C 100%)"
+    title="Get Started"
+    description="HIIT, Strength, and Yoga"
+  >
+    <Button block size="xl" variant="soft" color="accent" mobileMaterial="glass">
+      <Calendar />
+      Plan Preview
+    </Button>
+    <Button block size="xl" variant="soft" color="secondary" mobileMaterial="glass">
+      Build Your Own
+    </Button>
+  </Card.Media>
+</Card>
+
+<View style={{ flexDirection: "row", gap: 12, padding: 16, backgroundColor: "#F28C33" }}>
+  <IconButton icon={<X />} variant="soft" color="secondary" mobileMaterial="glass" accessibilityLabel="Close" />
+  <Button variant="soft" color="secondary" mobileMaterial="glass">Edit</Button>
+  <IconButton icon={<CheckLg />} variant="solid" color="accent" mobileMaterial="glass" accessibilityLabel="Done" />
+</View>`
+
 <UsageBlock>{`import { Button, IconButton, NavigationButton } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
@@ -125,6 +153,15 @@ export const navigationCode = `import { NavigationButton, Toolbar } from "@plexu
   <p>It takes Button's props but <code>children</code>, <code>uniform</code> and <code>block</code>, plus <code>icon</code>, the icon element, and a required <code>accessibilityLabel</code>: an icon alone says nothing to assistive technologies. On Android a <code>selected</code> icon button is a toggle, as a Button is: a <code>soft</code> one fills in solid, and an <code>outline</code> or <code>ghost</code> one keeps its pressed fill.</p>
 </>} code={iconButtonCode} previewMinHeight={168}>
   <RNExample demo="button/IconButtons" />
+</ComponentPreview>
+
+### Glass over color
+
+<ComponentPreview details={<>
+  <p>Glass buttons over color, after Fitness on iOS 27.2: a suggestion card in a gradient with its block buttons, one with its label in the tint, and over a dark green, an orange and a lime a sheet&apos;s Close circle, a glass button and a Done circle in the tint&apos;s prominent glass. iOS&apos;s glass takes the color under it: in light it lifts it toward white, in dark it draws it toward gray, and in both it makes it more vivid, so a glass button over orange is a lighter or a deeper orange, never a gray one.</p>
+  <p>A soft or ghost button with <code>mobileMaterial="glass"</code> is that glass; its label is in the button&apos;s color, as <code>.glass</code> draws its label in the tint: <code>secondary</code> in the label color, <code>accent</code> in the accent (an app sets its tint with <code>ThemeProvider brand=&#123;&#123; colors: &#123; accent, onAccent &#125; &#125;&#125;</code>), a status color in its own. A <code>solid</code> button with it is the prominent glass, the button&apos;s color as a tinted glass. In a browser the glass is a CSS filter of what is under it, measured on iOS 27.2 over grays and colors: within 3 levels of native in light and 10 in dark. A theme that wants a denser glass, a label reading over any photo, sets <code>--mobile-glass-web-background</code> and <code>--mobile-glass-web-backdrop-filter</code>. Android has no glass: the buttons keep their fills.</p>
+</>} code={glassOverColorCode} previewMinHeight={620}>
+  <RNExample demo="button/GlassOverColor" />
 </ComponentPreview>
 
 ## NavigationButton

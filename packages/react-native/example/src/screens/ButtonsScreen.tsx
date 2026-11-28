@@ -122,6 +122,9 @@ export function ButtonsScreen() {
             <Button variant="ghost" mobileMaterial="glass">
               Cancel
             </Button>
+            <Button variant="soft" color="accent" mobileMaterial="glass" testID="glass-tint">
+              Preview
+            </Button>
             <Button variant="soft" mobileMaterial="glass" uniform accessibilityLabel="Add">
               <Plus />
             </Button>

@@ -37,33 +37,43 @@ export type GlassProps = ViewProps & {
 }
 
 /**
- * In a browser the glass is a fill over a CSS blur, which shows far more of what is under it than iOS's own: a menu is
- * almost opaque there, and a chip's label must read over any photo. So on the web the plain glass and the menu take
- * these denser fills and blurs (each a token a theme may set; the shared web tokens stay as they are). A brand that
- * sets the shared token itself keeps it.
+ * In a browser the glass is a fill over a CSS backdrop filter. The plain glass takes the tone of iOS 27.2's own regular
+ * glass, measured on native `.glass` buttons over grays and colors in both schemes: in light it lifts what is under it
+ * toward white (black reads 131 through it, white 246), in dark it draws it toward a middle gray (black 32, white 179),
+ * and in both it makes a color more vivid, so over a color the glass takes that color. On the web a contrast, a
+ * brightness and a saturation over the blur, under a white veil (light) or a gray one (dark): within 3 levels of
+ * native in light and 10 in dark, white held at native's 179 in dark, so a white label reads over a light picture as it
+ * does on iOS. The blur (8px) leaves a third of a 16pt pattern, as iOS's glass does. Pressed, the fill a step more
+ * opaque. A menu is almost opaque there: a CSS blur shows far more of what is under a panel than iOS draws. Each a
+ * token a theme may set (the denser glass of 0.2.19, a label reading over any photo: `--mobile-glass-web-background`
+ * rgba(250, 250, 252, 0.62), rgba(52, 52, 56, 0.74) in dark, and `--mobile-glass-web-backdrop-filter`
+ * `blur(8px) saturate(180%)`); the shared web tokens stay as they are, and a brand that sets the shared token keeps it.
  */
-const WEB_DENSE: Record<string, { fill: string; light: string; dark: string; filter: string; blur: string }> = {
+const WEB_GLASS: Record<string, { fill: string; light: string; dark: string; filter: string; filterLight: string; filterDark: string }> = {
   "--mobile-glass-background": {
     fill: "--mobile-glass-web-background",
-    light: "rgba(250, 250, 252, 0.62)",
-    dark: "rgba(52, 52, 56, 0.74)",
+    light: "rgba(255, 255, 255, 0.44)",
+    dark: "rgba(190, 190, 190, 0.18)",
     filter: "--mobile-glass-web-backdrop-filter",
-    blur: "blur(8px) saturate(180%)",
+    filterLight: "blur(8px) contrast(0.8) brightness(1.06) saturate(190%)",
+    filterDark: "blur(8px) contrast(0.8) brightness(0.78) saturate(230%)",
   },
-  // Pressed, a step deeper, as the shared tokens step from 55% to 75%
+  // Pressed, a step more opaque: grayer in light, lighter in dark
   "--mobile-glass-background-active": {
     fill: "--mobile-glass-web-background-active",
-    light: "rgba(238, 238, 242, 0.8)",
-    dark: "rgba(72, 72, 76, 0.84)",
+    light: "rgba(238, 238, 242, 0.62)",
+    dark: "rgba(190, 190, 190, 0.3)",
     filter: "--mobile-glass-web-backdrop-filter",
-    blur: "blur(8px) saturate(180%)",
+    filterLight: "blur(8px) contrast(0.8) brightness(1.06) saturate(190%)",
+    filterDark: "blur(8px) contrast(0.8) brightness(0.78) saturate(230%)",
   },
   "--menu-mobile-background": {
     fill: "--menu-mobile-web-background",
     light: "rgba(255, 255, 255, 0.9)",
     dark: "rgba(28, 28, 30, 0.9)",
     filter: "--menu-mobile-web-backdrop-filter",
-    blur: "blur(30px)",
+    filterLight: "blur(30px)",
+    filterDark: "blur(30px)",
   },
 }
 
@@ -208,15 +218,17 @@ export function Glass({
   const web = Platform.OS === "web"
   const fillName = fillToken ?? (clear ? "--mobile-glass-clear-background" : "--mobile-glass-background")
   const filterName = filterToken ?? surface?.filter ?? (clear ? "--mobile-glass-clear-backdrop-filter" : "--mobile-glass-backdrop-filter")
-  const dense = web && !theme.isAndroid ? WEB_DENSE[fillName] : undefined
-  const denseFill = dense != null && tint == null && overrides?.[fillName] == null
-  // Glass with a fill of its own and the plain glass's filter (the large segmented control) blurs as the plain glass
-  // does on the web, so a brand's --mobile-glass-web-backdrop-filter reaches it too
-  const plainFilter = web && !theme.isAndroid && dense == null && filterToken == null && filterName === "--mobile-glass-backdrop-filter" && overrides?.[filterName] == null
-  const denseFilter = (dense != null && filterToken == null && overrides?.[filterName] == null) || plainFilter
-  const webFilter = dense ?? WEB_DENSE["--mobile-glass-background"]
-  const fill = tint ?? (denseFill ? theme.color(dense.fill, theme.scheme === "dark" ? dense.dark : dense.light) : theme.color(fillName, clear ? CLEAR_FILL : undefined))
-  const filterValue = denseFilter ? (theme.token(webFilter.filter) ?? webFilter.blur) : theme.token(filterName)
+  const webGlass = web && !theme.isAndroid ? WEB_GLASS[fillName] : undefined
+  const webFill = webGlass != null && tint == null && overrides?.[fillName] == null
+  // Glass with a fill of its own and the plain glass's filter (the large segmented control) takes the plain glass's
+  // tone on the web, so a brand's --mobile-glass-web-backdrop-filter reaches it too
+  const plainFilter = web && !theme.isAndroid && webGlass == null && filterToken == null && filterName === "--mobile-glass-backdrop-filter" && overrides?.[filterName] == null
+  const webFiltered = (webGlass != null && filterToken == null && overrides?.[filterName] == null) || plainFilter
+  const webFilter = webGlass ?? WEB_GLASS["--mobile-glass-background"]
+  const fill = tint ?? (webFill ? theme.color(webGlass.fill, theme.scheme === "dark" ? webGlass.dark : webGlass.light) : theme.color(fillName, clear ? CLEAR_FILL : undefined))
+  const filterValue = webFiltered
+    ? (theme.token(webFilter.filter) ?? (theme.scheme === "dark" ? webFilter.filterDark : webFilter.filterLight))
+    : theme.token(filterName)
   const filter = blur != null ? `blur(${blur}px)` : typeof filterValue === "string" ? filterValue : clear ? CLEAR_FILTER : "blur(12px)"
   const module = web || Platform.OS !== "ios" ? null : blurModule()
   const opaque = reduceTransparency || (!web && module == null)

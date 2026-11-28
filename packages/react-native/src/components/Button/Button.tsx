@@ -42,7 +42,8 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   /** The shape on Android: a pill (default), as newer Android screens draw a button, or 8dp corners. */
   shape?: "round" | "square"
   /**
-   * The glass of iOS 26 for a neutral soft or ghost button, or its clear glass over a photo, a video or a color (a
+   * The glass of iOS 26 for a soft or ghost button (a colored one's label in its color, as `.glass` under a tint), or
+   * its clear glass over a photo, a video or a color (a
    * light frost and a #f5f5f5 label, in both themes); `clear-light` is the clear glass over a bright color, a white
    * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a translucent
    * gray with the same label. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
@@ -666,7 +667,10 @@ function ButtonBody({
       metrics.selectedRadius = corner
     }
   }
-  const barred = barColors(theme, buttonColors(theme, color, variant, disabled, selected), { bar, prominent: accentAction, neutral, disabled, selected, flat: mobileMaterial === "flat" })
+  // iOS buttons show no selected state: a soft or ghost button in glass outside a bar keeps its label's color, and its
+  // surface stays the same element as it is selected (a focused one keeps the focus)
+  const inGlass = theme.isIOS && !bar && mobileMaterial === "glass" && (variant === "soft" || variant === "ghost")
+  const barred = barColors(theme, buttonColors(theme, color, variant, disabled, selected && !inGlass), { bar, prominent: accentAction, neutral, disabled, selected, flat: mobileMaterial === "flat" })
   // Clear glass over a photo, a video or a color: the kit's #f5f5f5 label in both themes, on iOS clear glass and on
   // Android (no glass) its gray at 17%, a little more when pressed
   const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar
@@ -687,8 +691,10 @@ function ButtonBody({
       }
     : barred
   // In a bar every neutral soft or ghost button is glass, as on iOS 26, unless it asks to stay flat or is selected.
-  // A disabled glass button keeps its glass, as the phone CSS's
-  const wantsGlass = bar ? mobileMaterial !== "flat" && neutral && !selected && !bar.inGroup : mobileMaterial === "glass" && neutral
+  // A disabled glass button keeps its glass, as the phone CSS's. Outside a bar a soft or ghost button of a color (the
+  // accent, a status) is glass too, its label in that color, as iOS 27.2 draws `.glass` under a tint (Fitness's Plan
+  // Preview over its card)
+  const wantsGlass = bar ? mobileMaterial !== "flat" && neutral && !selected && !bar.inGroup : inGlass
   const glass = theme.isIOS && (wantsGlass || clear)
   // iOS 26's prominent glass outside a bar: a solid button in its color, the rim and sheen of the bar's prominent action
   const prominentGlass = theme.isIOS && !bar && mobileMaterial === "glass" && variant === "solid"
