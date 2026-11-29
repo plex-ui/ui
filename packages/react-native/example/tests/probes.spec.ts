@@ -95,6 +95,15 @@ for (const platform of ["ios", "android"] as const) {
     expect(label.height).toBeLessThan(30)
   })
 
+  test(`a floating bar of one side is as wide as its items, so a tip at it points at their middle (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const [rateBar, down, up, sendBar, send] = await Promise.all(["rate-bar", "thumb-down", "thumb-up", "send-bar", "send"].map((id) => box(page, id)))
+    expect(rateBar.left).toBeCloseTo(down.left, 0)
+    expect(rateBar.right).toBeCloseTo(up.right, 0)
+    expect(sendBar.left).toBeCloseTo(send.left, 0)
+    expect(sendBar.right).toBeCloseTo(send.right, 0)
+  })
+
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-select-sheet").click()
@@ -174,3 +183,90 @@ for (const platform of ["ios", "android"] as const) {
     await expect.poll(() => cells.evaluateAll((inputs) => inputs.indexOf(document.activeElement as Element))).toBe(next)
   })
 }
+
+/** The popover tip's outline in a browser (its glass's clip-path): its arrow's point and its corners' radii, on the page. */
+async function tipShape(page: Page) {
+  const glass = page.getByTestId("tip-popover-glass")
+  await expect(glass).toBeVisible()
+  return glass.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const path = getComputedStyle(element).clipPath
+    const tokens = path.replace(/^path\(["']?|["']?\)$/g, "").match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []
+    const counts: Record<string, number> = { M: 2, L: 2, C: 6, A: 7, Z: 0 }
+    const points: [number, number][] = []
+    const arcs: number[] = []
+    let command = ""
+    for (let index = 0; index < tokens.length; ) {
+      if (/[A-Za-z]/.test(tokens[index])) command = tokens[index++]
+      const args = tokens.slice(index, index + counts[command]).map(Number)
+      index += counts[command]
+      if (command === "Z") continue
+      if (command === "A") arcs.push(args[0])
+      points.push([args[args.length - 2], args[args.length - 1]])
+    }
+    // The arrow points down from the tip over its control: its point the lowest
+    const point = points.reduce((low, next) => (next[1] > low[1] ? next : low))
+    return { point: { x: rect.left + point[0], y: rect.top + point[1] }, arcs, left: rect.left, right: rect.right, bottom: rect.bottom }
+  })
+}
+
+/** Colors at points of the page (a screenshot read back through a canvas). */
+async function colorsAt(page: Page, points: { x: number; y: number }[]) {
+  const png = (await page.screenshot()).toString("base64")
+  return page.evaluate(
+    async ({ png, points, scale }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${png}`
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext("2d")!
+      context.drawImage(image, 0, 0)
+      return points.map(({ x, y }) => Array.from(context.getImageData(Math.round(x * scale), Math.round(y * scale), 1, 1).data.slice(0, 3)))
+    },
+    { png, points, scale: await page.evaluate(() => window.devicePixelRatio) },
+  )
+}
+
+/**
+ * TipKit's popover tip at a control by the screen's side (iOS 27.2, measured on the simulator): the arrow's point
+ * at the control's middle down to 19 from the tip's side, the corner beside it giving way (full at 57 in).
+ */
+const cornerBeside = (at: number) => 26 * Math.pow(Math.min(1, Math.max(0, (at - 18.8) / 37.96)), 1.4)
+
+test("a tip at a button by the screen's side points at its middle, the corner beside giving way (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-tip-send").click()
+  const send = await box(page, "send")
+  const shape = await tipShape(page)
+  const middle = send.left + send.width / 2
+  expect(shape.point.x).toBeCloseTo(middle, 0)
+  const at = middle - shape.left
+  expect(at).toBeLessThan(57)
+  // The contour's arcs: top left, bottom left (beside the arrow), bottom right, top right
+  expect(shape.arcs[1]).toBeCloseTo(cornerBeside(at), 0)
+  expect(shape.arcs[0]).toBe(26)
+  expect(shape.arcs[2]).toBe(26)
+})
+
+test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-tip-rate").click()
+  const shape = await tipShape(page)
+  // The tip's edge over its control: the arrow (13 tall) stands under it
+  const edge = shape.point.y - 13
+  // Over the stage's color (200 150 110): the arrow by its foot and the tip over it, and a point of the tip away from it
+  const [inArrow, overArrow, body] = await colorsAt(page, [
+    { x: shape.point.x, y: edge + 4 },
+    { x: shape.point.x, y: edge - 4 },
+    { x: shape.left + 40, y: edge - 4 },
+  ])
+  for (let channel = 0; channel < 3; channel++) {
+    expect(Math.abs(inArrow[channel] - overArrow[channel])).toBeLessThanOrEqual(3)
+    expect(Math.abs(body[channel] - overArrow[channel])).toBeLessThanOrEqual(3)
+  }
+  // iOS's popover tip over 200 150 110 reads 248 201 164
+  const native = [248, 201, 164]
+  for (let channel = 0; channel < 3; channel++) expect(Math.abs(body[channel] - native[channel])).toBeLessThanOrEqual(6)
+})

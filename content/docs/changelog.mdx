@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.25.0 (2026-11-29)
+
+### Added
+
+- **`Tip arrowOffset`.** An inline tip's arrow stands where its control is along `arrowEdge`, from the edge's left or top end, not only at the edge's middle. On iOS its point comes as near as 19 to the tip's side and the corner beside it gives way to its foot, as TipKit's does; on Android Material's caret keeps 12 from the corners.
+
+### Changed
+
+- **Tip.Popover on iOS is TipKit's glass.** iOS 27.2's popover tip, measured on the simulator, is the regular Liquid Glass, not the alert's frost: over a photo or a color it lifts it toward white and takes its hue (200 150 110 reads 248 201 164), where the alert's 65% white over a 20px blur read a muddy beige gray. In a browser the tip and its arrow are one shape of one glass, a fill over one backdrop filter clipped to their outline, so the arrow reads as the tip over anything; their shadow is native's faint one (4% under the edge) round the same outline, never under the arrow. Tokens a theme may set: `--tip-popover-mobile-web-background`, `--tip-popover-mobile-web-backdrop-filter`, `--tip-popover-mobile-web-shadow`. With Reduce Transparency the arrow stands on the tip's opaque surface too.
+- **A popover tip's arrow reaches a control by the screen's side** (iOS). It points at the control's middle down to 19 from the tip's side, the corner beside it giving way to its foot, where it kept 26 from the corners and missed a button at the screen's edge by 11.
+
+### Fixed
+
+- **A Toolbar of one side is as wide as its items.** A side kept room for the bar's gap even with no middle and nothing on the other side, so a floating bar of one side's buttons stood 12 wider than them and a tip set at it pointed 6 off their middle. A side keeps the gap only with something beside it.
+- **A popover tip's arrow in a right-to-left app** (native). Its place along the tip is measured from the tip's left, and a phone that swaps left and right read it from the start edge, so the arrow stood mirrored, away from its control; it, the room for it and the corners that give way keep their physical sides now. iOS 26's own glass reads its corners physically already and is left as it is.
+
+### Docs
+
+- **Tip** gains `arrowOffset`; the popover's glass and its arrow by the screen's side.
+
 ## @plexui/react-native 0.24.0 (2026-11-29)
 
 ### Added

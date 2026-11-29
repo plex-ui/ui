@@ -84,7 +84,7 @@ const [open, setOpen] = useState(false)
 
 ### Popover
 
-<ComponentPreview details={<>A popover tip floats next to its control with an arrow that points at it, 300pt wide. On iOS it is the tip's content on the iOS 27 alert's glass with the kit's popover shadow; on Android the popup surface of the Plex Android look with 12dp corners, its level 2 shadow and Material's caret. It does not take the focus. Close, a tap outside the tip, Android's back or the web's Escape closes it, through <code>onOpenChange</code>. Show it when the control appears; here the button shows it.</>} code={popoverCode} previewMinHeight={260}>
+<ComponentPreview details={<>A popover tip floats next to its control with an arrow that points at it, 300pt wide. On iOS it is the tip's content on iOS 27's regular glass, as TipKit's popover tip is: over a photo or a color it lifts it toward white and takes its hue (iOS 26 and later draw their own glass; in a browser the tip and its arrow are one shape of one glass, with a faint shadow round them both). At a control by the screen's side the arrow still points at the control's middle, down to 19 from the tip's side, and the corner beside it gives way to its foot, as TipKit's does. On Android the popup surface of the Plex Android look with 12dp corners, its level 2 shadow and Material's caret. It does not take the focus. Close, a tap outside the tip, Android's back or the web's Escape closes it, through <code>onOpenChange</code>. Show it when the control appears; here the button shows it.</>} code={popoverCode} previewMinHeight={260}>
   <RNExample demo="tip/PopoverTip" />
 </ComponentPreview>
 
@@ -93,7 +93,7 @@ const [open, setOpen] = useState(false)
 | | iOS 26 | Android |
 | --- | --- | --- |
 | Native component | None (TipKit is SwiftUI only: a Plex view drawn as its tips) | None (a Plex view with Material 3's rich tooltip layout) |
-| Look | Inline: the card of a grouped list; popover: the alert's glass with an arrow | Inline: a card with 16dp corners; popover: the popup surface with a caret |
+| Look | Inline: the card of a grouped list; popover: the regular glass with an arrow | Inline: a card with 16dp corners; popover: the popup surface with a caret |
 
 ## API
 
@@ -108,6 +108,7 @@ const [open, setOpen] = useState(false)
   { prop: "onClose", type: "() => void", description: "Shows the Close button; called when it is pressed" },
   { prop: "closeLabel", type: "string", default: '"Close tip"', description: "Accessible name of the Close button" },
   { prop: "arrowEdge", type: '"top" | "bottom" | "left" | "right"', description: "Draws an arrow at this edge, pointing at what the tip explains" },
+  { prop: "arrowOffset", type: "number", default: "the edge's middle", description: "Where the arrow's point stands along arrowEdge, from the edge's left or top end: at a control off the tip's middle. On iOS as near as 19 to the tip's side, the corner beside it giving way to its foot; on Android the caret keeps 12 from the corners" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the tip" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

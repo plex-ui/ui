@@ -616,9 +616,11 @@ function ToolbarRoot({
   const sideStyle = start ? null : styles.side
   // The sides share the row evenly, so the middle stands centered; each keeps at least the width of its items and the
   // bar's gap, so a wider side pushes the middle toward the narrower one (and makes it shrink) rather than spill over
-  // it or touch it, as iOS does
+  // it or touch it, as iOS does. A side with nothing beside it (no middle, the other side empty) keeps no gap: a bar
+  // of one side's items is as wide as they are, so a tip set at the bar points at their middle
   const [sideWidths, setSideWidths] = useState({ leading: 0, trailing: 0 })
-  const sideMin = (width: number) => (sideStyle ? { minWidth: width ? width + slotGap(theme, bar) : 0 } : null)
+  const sideMin = (width: number, other: number) =>
+    sideStyle ? { minWidth: width ? width + (middleKey !== "none" || other > 0 ? slotGap(theme, bar) : 0) : 0 } : null
   const measured = (key: keyof typeof sideWidths, element?: ReactElement) =>
     element && sideStyle
       ? cloneElement(element as ReactElement<ViewProps>, {
@@ -681,7 +683,7 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   const trailingSide = hasTrailing ? (
-    <Animated.View key="trailing" onLayout={track("trailing")} style={[sideStyle, styles.sideEnd, sideMin(sideWidths.trailing), look(searching, true)]}>
+    <Animated.View key="trailing" onLayout={track("trailing")} style={[sideStyle, styles.sideEnd, sideMin(sideWidths.trailing, sideWidths.leading), look(searching, true)]}>
       <Held hold={false}>{measured("trailing", trailing)}</Held>
     </Animated.View>
   ) : leaving?.trailing ? (
@@ -711,7 +713,7 @@ function ToolbarRoot({
             >
               {/* A row set from the start leaves out an empty side, which would push the rest a gap in */}
               {hasLeading ? (
-                <View key="leading" style={[sideStyle, styles.sideStart, sideMin(sideWidths.leading)]}>
+                <View key="leading" style={[sideStyle, styles.sideStart, sideMin(sideWidths.leading, sideWidths.trailing)]}>
                   {measured("leading", leading)}
                 </View>
               ) : null}

@@ -1,17 +1,21 @@
 import { useState } from "react"
 import { View } from "react-native"
-import { Badge, BottomSheet, Button, IconButton, List, ListItem, ListStack, NavigationButton, Switch, Text, ThemeProvider, Toolbar } from "@plexui/react-native"
-import { Heart, Share } from "@plexui/react-native/icons"
+import { Badge, BottomSheet, Button, IconButton, List, ListItem, ListStack, NavigationButton, Switch, Text, ThemeProvider, Tip, Toolbar } from "@plexui/react-native"
+import { Heart, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 /**
  * Measured probes, outside the screenshots: a ListStack with a block between its sections, a pressable label badge, a
- * close and a group in clear glass in a bar over a color, and a sheet whose bar has a word for its action.
+ * close and a group in clear glass in a bar over a color, a sheet whose bar has a word for its action, and popover
+ * tips at floating bars of one side (one at a button by the screen's side), over a page and over a color.
  */
 export function ProbesScreen() {
   const [presses, setPresses] = useState(0)
   const [sheet, setSheet] = useState(false)
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
+  const [tip, setTip] = useState<"send" | "rate" | null>(null)
+  // A floating bar of one side's items, its padding gone as a floating bar sets it, in a box the tip stands at
+  const bare = { paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 }
   return (
     <View style={{ gap: 24 }}>
       <ListStack gap={10} testID="stack">
@@ -77,6 +81,37 @@ export function ProbesScreen() {
           <ListItem label="Sync" checked={sync} onCheckedChange={setSync} testID="switch-row-m3" />
         </List>
       </ThemeProvider>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button size="sm" onPress={() => setTip("send")} testID="open-tip-send">
+          Send tip
+        </Button>
+        <Button size="sm" onPress={() => setTip("rate")} testID="open-tip-rate">
+          Rate tip
+        </Button>
+      </View>
+      <View style={{ height: 220, justifyContent: "flex-end", backgroundColor: "#C8966E" }} testID="tip-stage">
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 8, paddingHorizontal: 16 }}>
+          <Tip.Popover open={tip === "send"} onOpenChange={(open) => setTip(open ? "send" : null)} side="top" title="Send a copy" description="Share it with a friend." testID="tip-send">
+            <View testID="send-box">
+              <Toolbar placement="bottom" background="none" safeArea={false} style={bare} testID="send-bar">
+                <Toolbar.Leading>
+                  <Button testID="send">Send</Button>
+                </Toolbar.Leading>
+              </Toolbar>
+            </View>
+          </Tip.Popover>
+          <Tip.Popover open={tip === "rate"} onOpenChange={(open) => setTip(open ? "rate" : null)} side="top" title="Rate this track" description="Tap a thumb to say what you think." testID="tip-rate">
+            <View testID="rate-box">
+              <Toolbar placement="bottom" background="none" safeArea={false} style={bare} testID="rate-bar">
+                <Toolbar.Trailing>
+                  <IconButton icon={<ThumbDown />} accessibilityLabel="Thumbs down" testID="thumb-down" />
+                  <IconButton icon={<ThumbUp />} accessibilityLabel="Thumbs up" testID="thumb-up" />
+                </Toolbar.Trailing>
+              </Toolbar>
+            </View>
+          </Tip.Popover>
+        </View>
+      </View>
       <Button onPress={() => setSheet(true)} testID="open-select-sheet">
         Choose albums
       </Button>

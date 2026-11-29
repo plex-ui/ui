@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { Animated, I18nManager, Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { useTheme, useThemeOverrides } from "../theme/ThemeProvider"
 import { blurModule, liquidGlassModule } from "./optional"
 import { useReduceTransparency } from "./reduceTransparency"
@@ -7,6 +7,8 @@ import { useReduceTransparency } from "./reduceTransparency"
 export type GlassProps = ViewProps & {
   /** Corner radius of the glass. */
   radius?: number
+  /** A corner's own radius in place of `radius` (a popover tip's corner giving way to its arrow), by its physical corner. */
+  corners?: GlassCorners
   /** `"raised"` casts the deeper shadow of glass that stands over content (a menu, a toast). @default "regular" */
   elevation?: "regular" | "raised"
   /** Tints the glass, as the prominent bar button. */
@@ -35,6 +37,9 @@ export type GlassProps = ViewProps & {
   blur?: number
   style?: StyleProp<ViewStyle>
 }
+
+/** The radii of a glass's corners, each in place of the glass's `radius`. */
+export type GlassCorners = { topLeft?: number; topRight?: number; bottomRight?: number; bottomLeft?: number }
 
 /**
  * In a browser the glass is a fill over a CSS backdrop filter. The plain glass takes the tone of iOS 27.2's own regular
@@ -201,8 +206,26 @@ const intensityOf = (radius: number) => Math.max(0, Math.min(100, Math.round(rad
  * over live content cannot be read (dark glass is white at 12%), and HIG materials turn opaque then. Material 3 has
  * no glass: on Android the components draw their tonal containers instead and do not use this.
  */
+/**
+ * The opaque surface a glass stands on where nothing blurs (Reduce Transparency; no blur module off the web and
+ * off iOS 26's own glass), as `Glass` draws it: null where the glass blurs. A part drawn beside a glass (a tip's
+ * arrow) takes it under the glass's fill.
+ */
+export function useOpaqueGlass(clear = false): string | null {
+  const theme = useTheme()
+  const reduceTransparency = useReduceTransparency()
+  if (liquidGlassModule()) return null
+  const web = Platform.OS === "web"
+  const module = web || Platform.OS !== "ios" ? null : blurModule()
+  if (!reduceTransparency && (web || module != null)) return null
+  return clear
+    ? theme.color("--mobile-glass-clear-opaque-background", CLEAR_OPAQUE)
+    : theme.color("--mobile-surface-elevated-plain-primary", theme.colors.surfaceElevated)
+}
+
 export function Glass({
   radius = 0,
+  corners,
   elevation = "regular",
   tint,
   interactive,
@@ -220,11 +243,21 @@ export function Glass({
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const reduceTransparency = useReduceTransparency()
   const overrides = useThemeOverrides()
-  const shape: ViewStyle = { borderRadius: radius, borderCurve: "continuous" }
+  const native = liquidGlassModule()
+  // The corners are physical. iOS 26's GlassView reads them so; a View on a phone in a right-to-left layout that swaps
+  // left and right reads `left` as the start edge, so they turn there
+  const swapped = native == null && Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
+  const shape: ViewStyle = {
+    borderRadius: radius,
+    borderTopLeftRadius: swapped ? corners?.topRight : corners?.topLeft,
+    borderTopRightRadius: swapped ? corners?.topLeft : corners?.topRight,
+    borderBottomRightRadius: swapped ? corners?.bottomLeft : corners?.bottomRight,
+    borderBottomLeftRadius: swapped ? corners?.bottomRight : corners?.bottomLeft,
+    borderCurve: "continuous",
+  }
   const surface = fillToken ? SURFACES[fillToken] : undefined
   const shadow = theme.token(shadowToken ?? surface?.shadow ?? (clear ? "--mobile-glass-clear-shadow" : elevation === "raised" ? "--mobile-glass-shadow-raised" : "--mobile-glass-shadow"))
   const boxShadow = typeof shadow === "string" ? shadow : undefined
-  const native = liquidGlassModule()
   // iOS 26's own glass turns frostier by itself with Reduce Transparency
   if (native) {
     const { GlassView } = native

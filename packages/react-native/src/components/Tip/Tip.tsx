@@ -1,12 +1,12 @@
 import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react"
-import { ActivityIndicator, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
+import { ActivityIndicator, I18nManager, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Path } from "react-native-svg"
 import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable, textOf } from "../../internal/children"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
-import { Glass } from "../../internal/Glass"
+import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
 import { accentText, barSurface, controlHighlight, dangerText, elevationShadow, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -48,6 +48,12 @@ export type TipProps = TipContentProps & {
   closeLabel?: string
   /** Draws an arrow at this edge, pointing at what the tip explains (TipKit's annotation). */
   arrowEdge?: TipArrowEdge
+  /**
+   * Where the arrow's point stands along `arrowEdge`, from the edge's left or top end: at a control off the tip's
+   * middle. On iOS it comes as near as 19 to the tip's side and the corner beside it gives way to its foot, as
+   * TipKit's does; on Android Material's caret keeps 12 from the corners. @default the edge's middle
+   */
+  arrowOffset?: number
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -94,6 +100,245 @@ function metricsOf(theme: Theme) {
   }
 }
 
+type TipArrowMetrics = ReturnType<typeof metricsOf>["arrow"]
+
+/**
+ * How near a tip's side its arrow's point comes, and how the corner beside it gives way: TipKit's popover tip at a
+ * control by the screen's side (iOS 27.2, measured on the simulator): the point as near as 19 to the side (four
+ * tenths of the 47 arrow: its flat foot runs on past the side), the corner then square, 13 round with the point 44
+ * in, the full 26 from 57 in. Material's caret keeps 12 from the corners, which stay round.
+ */
+function arrowNearest(theme: Theme, arrow: TipArrowMetrics) {
+  return theme.isAndroid ? 12 + arrow.width / 2 : arrow.width * 0.4
+}
+
+function cornerBeside(theme: Theme, radius: number, at: number, arrow: TipArrowMetrics) {
+  if (theme.isAndroid) return radius
+  const nearest = arrowNearest(theme, arrow)
+  const room = Math.min(1, Math.max(0, (at - nearest) / (radius * 1.46)))
+  return radius * Math.pow(room, 1.4)
+}
+
+/** The corners of a tip whose arrow stands `at` along `edge` (of a side `length` long): the two beside it give way. */
+function tipCorners(theme: Theme, edge: TipArrowEdge, at: number, length: number | null, radius: number, arrow: TipArrowMetrics): Required<GlassCorners> {
+  const near = cornerBeside(theme, radius, at, arrow)
+  const far = length == null ? radius : cornerBeside(theme, radius, length - at, arrow)
+  const corners = { topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius }
+  if (edge === "bottom") Object.assign(corners, { bottomLeft: near, bottomRight: far })
+  else if (edge === "top") Object.assign(corners, { topLeft: near, topRight: far })
+  else if (edge === "left") Object.assign(corners, { topLeft: near, bottomLeft: far })
+  else Object.assign(corners, { topRight: near, bottomRight: far })
+  return corners
+}
+
+const cornerStyle = (corners: Required<GlassCorners>): ViewStyle => ({
+  borderTopLeftRadius: corners.topLeft,
+  borderTopRightRadius: corners.topRight,
+  borderBottomRightRadius: corners.bottomRight,
+  borderBottomLeftRadius: corners.bottomLeft,
+})
+
+/**
+ * The tip's measures are physical (an arrow's offset from the tip's left, a left edge on the left); a phone in a
+ * right-to-left layout that swaps left and right reads `left` as the start edge, so they turn back there, as
+ * FloatingPanel turns its own place.
+ */
+const swapsSides = () => Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
+const SWAPPED: Record<string, string> = {
+  left: "right",
+  right: "left",
+  marginLeft: "marginRight",
+  marginRight: "marginLeft",
+  borderTopLeftRadius: "borderTopRightRadius",
+  borderTopRightRadius: "borderTopLeftRadius",
+  borderBottomLeftRadius: "borderBottomRightRadius",
+  borderBottomRightRadius: "borderBottomLeftRadius",
+}
+function physical<T extends ViewStyle>(style: T): T {
+  if (!swapsSides()) return style
+  const turned: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(style)) turned[SWAPPED[key] ?? key] = value
+  return turned as T
+}
+const physicalCorners = (corners: Required<GlassCorners>): Required<GlassCorners> =>
+  swapsSides() ? { topLeft: corners.topRight, topRight: corners.topLeft, bottomRight: corners.bottomLeft, bottomLeft: corners.bottomRight } : corners
+
+type PathSegment = { command: "L" | "C"; points: [number, number][] }
+
+/** An arrow's path (pointing down, from its foot at 0 0) as its segments, and its own size. */
+const parsedArrows = new Map<string, { segments: PathSegment[]; width: number; height: number }>()
+function parseArrow(path: string) {
+  const cached = parsedArrows.get(path)
+  if (cached) return cached
+  const tokens = path.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? []
+  const segments: PathSegment[] = []
+  let command = ""
+  let width = 0
+  let height = 0
+  for (let index = 0; index < tokens.length; ) {
+    if (/[A-Za-z]/.test(tokens[index])) command = tokens[index++].toUpperCase()
+    if (command === "Z") break
+    const count = command === "C" ? 3 : 1
+    const points: [number, number][] = []
+    for (let n = 0; n < count; n++) {
+      const point: [number, number] = [Number(tokens[index++]), Number(tokens[index++])]
+      width = Math.max(width, point[0])
+      height = Math.max(height, point[1])
+      points.push(point)
+    }
+    if (command === "C" || command === "L") segments.push({ command, points })
+  }
+  const parsed = { segments, width, height }
+  parsedArrows.set(path, parsed)
+  return parsed
+}
+
+/**
+ * The outline of a tip and its arrow as one shape, for the glass a browser draws them in (one backdrop filter for
+ * both): the tip's rounded box at `x` `y` in a box that holds the arrow too, its arrow along `edge` with its point
+ * `at`, its foot clamped to the edge's straight run. One contour, counterclockwise.
+ */
+function tipOutline(o: { width: number; height: number; x: number; y: number; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics }) {
+  const { width: w, height: h, x: ox, y: oy, edge, at, arrow } = o
+  const limit = (r: number) => Math.max(0, Math.min(r, w / 2, h / 2))
+  const tl = limit(o.corners.topLeft)
+  const tr = limit(o.corners.topRight)
+  const br = limit(o.corners.bottomRight)
+  const bl = limit(o.corners.bottomLeft)
+  const f = (n: number) => +n.toFixed(2)
+  const length = edge === "top" || edge === "bottom" ? w : h
+  // Along the edge in the contour's direction: the top right to left, the left down, the bottom left to right, the right up
+  const forward = edge === "left" || edge === "bottom"
+  const from = { top: tr, left: tl, bottom: bl, right: br }[edge]
+  const to = length - { top: tl, left: bl, bottom: br, right: tr }[edge]
+  const center = forward ? at : length - at
+  const { segments, width: natural, height: tall } = parseArrow(arrow.path)
+  const sx = arrow.width / (natural || 1)
+  const sy = arrow.height / (tall || 1)
+  const point = (px: number, py: number) => {
+    const u = Math.max(from, Math.min(to, center - arrow.width / 2 + px * sx))
+    const along = forward ? u : length - u
+    const out = py * sy
+    const [x, y] = edge === "bottom" ? [ox + along, oy + h + out] : edge === "top" ? [ox + along, oy - out] : edge === "left" ? [ox - out, oy + along] : [ox + w + out, oy + along]
+    return `${f(x)} ${f(y)}`
+  }
+  const arrowPart = `L${point(0, 0)}` + segments.map((segment) => segment.command + segment.points.map(([px, py]) => point(px, py)).join(" ")).join("")
+  const part = (side: TipArrowEdge) => (side === edge ? arrowPart : "")
+  return (
+    `M${f(ox + w - tr)} ${f(oy)}${part("top")}L${f(ox + tl)} ${f(oy)}A${f(tl)} ${f(tl)} 0 0 0 ${f(ox)} ${f(oy + tl)}` +
+    `${part("left")}L${f(ox)} ${f(oy + h - bl)}A${f(bl)} ${f(bl)} 0 0 0 ${f(ox + bl)} ${f(oy + h)}` +
+    `${part("bottom")}L${f(ox + w - br)} ${f(oy + h)}A${f(br)} ${f(br)} 0 0 0 ${f(ox + w)} ${f(oy + h - br)}` +
+    `${part("right")}L${f(ox + w)} ${f(oy + tr)}A${f(tr)} ${f(tr)} 0 0 0 ${f(ox + w - tr)} ${f(oy)}Z`
+  )
+}
+
+/**
+ * TipKit's popover tip is iOS 27.2's regular Liquid Glass, not the alert's frost: measured on the simulator over
+ * solid colors, light lifts black to 133, gray 128 to 196 and white to 251 and makes a color more vivid (200 150 110
+ * reads 248 201 164, red 255 108 108); dark draws white to 134 and black to 32. In a browser a fill over a contrast,
+ * a brightness and a saturation (light within 2 levels of native, dark within 20 at its lightest and 4 over black),
+ * over a light blur (iOS's leaves about an eighth of an 8pt pattern), and a shadow as faint as native's (4% under
+ * its edge, gone 20 below) round a hairline. Each a token a theme may set.
+ */
+const POPOVER_WEB = {
+  light: {
+    fill: "rgba(241, 241, 241, 0.17)",
+    filter: "blur(4px) contrast(0.4) brightness(1.45) saturate(196%)",
+    shadow: "0 0 0.5px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.06)",
+  },
+  dark: {
+    fill: "rgba(0, 0, 0, 0)",
+    filter: "blur(4px) contrast(0.64) brightness(0.8) saturate(182%)",
+    shadow: "0 0 0.5px rgba(0, 0, 0, 0.6), 0 6px 16px rgba(0, 0, 0, 0.2)",
+  },
+}
+
+/** A box-shadow as CSS drop-shadow filters (no spread, no inset), for a shadow that follows a clipped shape. */
+function dropShadows(boxShadow: string) {
+  const parts: string[] = []
+  let depth = 0
+  let current = ""
+  for (const char of boxShadow) {
+    if (char === "(") depth++
+    if (char === ")") depth--
+    if (char === "," && depth === 0) {
+      parts.push(current)
+      current = ""
+    } else current += char
+  }
+  parts.push(current)
+  return parts
+    .map((part) => part.trim())
+    .filter((part) => part && !/\binset\b/.test(part))
+    .map((part) => {
+      // A color is a whole word of its own (rgb(), hsl(), a hex or a name), never the unit of a length (the px of 16px)
+      const color = /(?:^|\s)(rgba?\([^)]*\)|hsla?\([^)]*\)|#[0-9a-f]{3,8}|[a-z]+)(?=\s|$)/i.exec(part)?.[1]
+      const lengths = (color ? part.replace(color, "") : part).trim().split(/\s+/).filter(Boolean).slice(0, 3)
+      return lengths.length >= 2 ? `drop-shadow(${[...lengths, color ?? "black"].join(" ")})` : ""
+    })
+    .filter(Boolean)
+    .join(" ")
+}
+
+/** The room a shape's shadow has around it, inside the box its mask covers. */
+const SHADOW_ROOM = 64
+
+/**
+ * The popover tip's glass in a browser: the tip and its arrow one shape of one glass (a fill over one backdrop
+ * filter, clipped to their outline), so the arrow reads as the tip does over anything; its shadow follows the same
+ * outline and stays outside it, so nothing darkens the arrow.
+ */
+function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics }) {
+  const theme = useTheme()
+  const scheme = theme.scheme === "dark" ? POPOVER_WEB.dark : POPOVER_WEB.light
+  const fill = theme.color("--tip-popover-mobile-web-background", scheme.fill)
+  const filterToken = theme.token("--tip-popover-mobile-web-backdrop-filter")
+  const filter = typeof filterToken === "string" ? filterToken : scheme.filter
+  const shadowToken = theme.token("--tip-popover-mobile-web-shadow")
+  const shadow = dropShadows(typeof shadowToken === "string" ? shadowToken : scheme.shadow)
+  const { width, height } = size
+  const x = edge === "left" ? arrow.height : 0
+  const y = edge === "top" ? arrow.height : 0
+  const boxWidth = width + (edge === "left" || edge === "right" ? arrow.height : 0)
+  const boxHeight = height + (edge === "top" || edge === "bottom" ? arrow.height : 0)
+  const outline = tipOutline({ width, height, x, y, edge, at, corners, arrow })
+  const room = SHADOW_ROOM
+  const shaded = tipOutline({ width, height, x: x + room, y: y + room, edge, at, corners, arrow })
+  const maskWidth = boxWidth + room * 2
+  const maskHeight = boxHeight + room * 2
+  // The shadow's box with the shape cut out of it: the shadow shows round the shape and never under it
+  const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${maskWidth}" height="${maskHeight}"><path fill-rule="evenodd" d="M0 0H${maskWidth}V${maskHeight}H0Z${shaded}"/></svg>`)}")`
+  const clip = `path('${outline}')`
+  return (
+    <>
+      <View
+        pointerEvents="none"
+        aria-hidden
+        testID="tip-popover-glass"
+        style={[
+          styles.layer,
+          { left: -x, top: -y, width: boxWidth, height: boxHeight, backgroundColor: fill },
+          { backdropFilter: filter, WebkitBackdropFilter: filter, clipPath: clip, WebkitClipPath: clip } as ViewStyle,
+        ]}
+      />
+      {/* Over the glass, so the glass does not blur its own shadow in: the shape is cut out of it */}
+      {shadow ? (
+        <View
+          pointerEvents="none"
+          aria-hidden
+          style={[
+            styles.layer,
+            { left: -x - room, top: -y - room, width: maskWidth, height: maskHeight },
+            { filter: shadow, maskImage: mask, WebkitMaskImage: mask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" } as ViewStyle,
+          ]}
+        >
+          <View style={[styles.layer, { left: room, top: room, width: boxWidth, height: boxHeight, backgroundColor: "#000" }, { clipPath: clip, WebkitClipPath: clip } as ViewStyle]} />
+        </View>
+      ) : null}
+    </>
+  )
+}
+
 type TipBodyProps = TipContentProps & {
   onClose?: () => void
   closeLabel: string
@@ -102,10 +347,11 @@ type TipBodyProps = TipContentProps & {
   role?: "note"
   testID?: string
   style?: StyleProp<ViewStyle>
+  onLayout?: (event: LayoutChangeEvent) => void
   children?: ReactNode
 }
 
-function TipBody({ title, description, icon, actions, mobileActions = "rows", onClose, closeLabel, background, role, testID, style, children }: TipBodyProps) {
+function TipBody({ title, description, icon, actions, mobileActions = "rows", onClose, closeLabel, background, role, testID, style, onLayout, children }: TipBodyProps) {
   const theme = useTheme()
   const android = theme.isAndroid
   const m = metricsOf(theme)
@@ -125,6 +371,7 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
       role={role}
       aria-label={role ? textOf(title) || undefined : undefined}
       testID={testID}
+      onLayout={onLayout}
       style={[
         styles.tip,
         {
@@ -292,8 +539,11 @@ function ActionRow({ item }: { item: ReactNode }) {
   )
 }
 
-/** The arrow of a tip at its edge, in the tip's fill: the kit's 47 by 13 on iOS, Material's 16 by 8 caret on Android. */
-function TipArrow({ edge, color, offset, length }: { edge: TipArrowEdge; color: string; offset?: number; length?: number }) {
+/**
+ * The arrow of a tip at its edge, in the tip's fill (over the opaque surface its glass stands on, `under`, where
+ * nothing blurs): the kit's 47 by 13 on iOS, Material's 16 by 8 caret on Android.
+ */
+function TipArrow({ edge, color, under, offset, length }: { edge: TipArrowEdge; color: string; under?: string | null; offset?: number; length?: number }) {
   const theme = useTheme()
   const { arrow } = metricsOf(theme)
   const rotate = edge === "bottom" ? "0deg" : edge === "top" ? "180deg" : edge === "left" ? "90deg" : "-90deg"
@@ -309,8 +559,9 @@ function TipArrow({ edge, color, offset, length }: { edge: TipArrowEdge; color: 
           ? { top: along != null ? along + shift : "50%", marginTop: along == null ? -arrow.height / 2 : 0, right: "100%", marginRight: -shift }
           : { top: along != null ? along + shift : "50%", marginTop: along == null ? -arrow.height / 2 : 0, left: "100%", marginLeft: -shift }
   return (
-    <View pointerEvents="none" style={[styles.arrow, position, { width: arrow.width, height: arrow.height, transform: [{ rotate }] }]}>
+    <View pointerEvents="none" style={[styles.arrow, physical(position), { width: arrow.width, height: arrow.height, transform: [{ rotate }] }]}>
       <Svg width={arrow.width} height={arrow.height} viewBox={`0 0 ${arrow.width} ${arrow.height}`}>
+        {under ? <Path d={arrow.path} fill={under} /> : null}
         <Path d={arrow.path} fill={color} />
       </Svg>
     </View>
@@ -322,16 +573,43 @@ function TipArrow({ edge, color, offset, length }: { edge: TipArrowEdge; color: 
  * symbol, actions and Close, on the card of a grouped list; `arrowEdge` adds TipKit's annotation arrow. On Android the
  * same card in the Plex Android look, laid out as Material 3's rich tooltip.
  */
-export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, testID, style, ...content }: TipProps) {
+export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset, testID, style, ...content }: TipProps) {
   const theme = useTheme()
-  const { arrow } = metricsOf(theme)
+  const m = metricsOf(theme)
+  const { arrow } = m
   const fill = theme.colors.groupedSurface
+  // The tip's size, for an arrow set off the middle: it keeps clear of the far corner too. Both sides are measured
+  // from the first layout (React Native Web observes a view only from its mount), the edge's length read from the
+  // current edge, so an arrow turned to another edge or given an offset later clamps against the size it has now.
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  const vertical = arrowEdge === "left" || arrowEdge === "right"
+  const length = size == null ? null : vertical ? size.height : size.width
   const room: ViewStyle | null = arrowEdge
-    ? { [arrowEdge === "top" ? "marginTop" : arrowEdge === "bottom" ? "marginBottom" : arrowEdge === "left" ? "marginLeft" : "marginRight"]: arrow.height }
+    ? physical({ [arrowEdge === "top" ? "marginTop" : arrowEdge === "bottom" ? "marginBottom" : arrowEdge === "left" ? "marginLeft" : "marginRight"]: arrow.height })
     : null
+  const nearest = arrowNearest(theme, arrow)
+  const at =
+    arrowEdge && arrowOffset != null
+      ? length != null && length > nearest * 2
+        ? Math.max(nearest, Math.min(arrowOffset, length - nearest))
+        : Math.max(nearest, arrowOffset)
+      : undefined
+  const corners = arrowEdge && at != null ? cornerStyle(physicalCorners(tipCorners(theme, arrowEdge, at, length, m.radius, arrow))) : null
   return (
-    <TipBody {...content} onClose={onClose} closeLabel={closeLabel} role="note" testID={testID} background={fill} style={[room, style]}>
-      {arrowEdge ? <TipArrow edge={arrowEdge} color={fill} /> : null}
+    <TipBody
+      {...content}
+      onClose={onClose}
+      closeLabel={closeLabel}
+      role="note"
+      testID={testID}
+      background={fill}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout
+        setSize((prev) => (prev != null && prev.width === width && prev.height === height ? prev : { width, height }))
+      }}
+      style={[room, corners, style]}
+    >
+      {arrowEdge ? <TipArrow edge={arrowEdge} color={fill} offset={at} /> : null}
     </TipBody>
   )
 }
@@ -392,6 +670,10 @@ function TipPopover({
   const padding = 16
   const width = Math.min(theme.length("--tip-popover-width", 300), window.width - padding * 2)
   const fill = android ? barSurface(theme.material, theme.scheme) : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
+  const under = useOpaqueGlass()
+  // In a browser the tip and its arrow are one glass; elsewhere the glass and the arrow in its fill (iOS 26's own
+  // glass on the tip), and where nothing blurs both on the glass's opaque surface
+  const webGlass = !android && Platform.OS === "web" && under == null
   const body = (
     <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" />
   )
@@ -410,7 +692,7 @@ function TipPopover({
         // Radix adds the arrow's height to the offset: the distance is to the arrow's point
         sideOffset={sideOffset + arrow.height}
         collisionPadding={padding}
-        arrow={{ width: arrow.width, padding: android ? 12 : 26 }}
+        arrow={{ width: arrow.width, padding: arrowNearest(theme, arrow) - arrow.width / 2 }}
         glass={!android}
         autoFocus={false}
         role="dialog"
@@ -418,23 +700,36 @@ function TipPopover({
         testID={testID}
         style={[{ width }, style]}
       >
-        {(placement) => (
-          <>
-            {android ? (
-              <View style={[styles.popupSurface, { backgroundColor: fill, boxShadow: elevationShadow.level2 }]}>{body}</View>
-            ) : (
-              <Glass
-                radius={metricsOf(theme).radius}
-                fillToken="--dialog-alert-background"
-                filterToken="--dialog-alert-backdrop-filter"
-                shadowToken="--tip-popover-shadow"
-              >
+        {(placement) => {
+          const edge = opposite[placement.side]
+          const { radius } = metricsOf(theme)
+          const length = placement.size ? (edge === "top" || edge === "bottom" ? placement.size.width : placement.size.height) : null
+          const corners = placement.size && length != null ? tipCorners(theme, edge, placement.arrow, length, radius, arrow) : undefined
+          if (android) {
+            return (
+              <>
+                <View style={[styles.popupSurface, { backgroundColor: fill, boxShadow: elevationShadow.level2 }]}>{body}</View>
+                <TipArrow edge={edge} color={fill} offset={placement.size ? placement.arrow : undefined} />
+              </>
+            )
+          }
+          if (webGlass) {
+            return (
+              <View style={corners ? cornerStyle(corners) : { borderRadius: radius }}>
+                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} /> : null}
+                {body}
+              </View>
+            )
+          }
+          return (
+            <>
+              <Glass radius={radius} corners={corners} fillToken="--dialog-alert-background" filterToken="--dialog-alert-backdrop-filter" shadowToken="--tip-popover-shadow">
                 {body}
               </Glass>
-            )}
-            <TipArrow edge={opposite[placement.side]} color={fill} offset={placement.size ? placement.arrow : undefined} />
-          </>
-        )}
+              <TipArrow edge={edge} color={fill} under={under} offset={placement.size ? placement.arrow : undefined} />
+            </>
+          )
+        }}
       </FloatingPanel>
     </>
   )
@@ -461,6 +756,7 @@ const styles = StyleSheet.create({
   closeGlyph: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.5 },
   arrow: { position: "absolute" },
+  layer: { position: "absolute" },
   popupSurface: { borderRadius: 12, borderCurve: "continuous" },
 })
 
