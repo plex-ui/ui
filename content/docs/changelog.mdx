@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.0 (2026-11-29)
+
+### Added
+
+- **`Toolbar scrollY`: a large title that goes with the content, as iOS 26's.** Hand a top bar how far the content under it has scrolled (the scroll view's `contentOffset.y`, a number or an animated value, which may run on the native driver). A large title on iOS rides the content up under the bar's controls, and down with it past the top; its rows (a search field, a segmented control) ride with it until they stand 10pt under the controls, and stay there over the content. Once the title has gone under the bar (its bottom at the bar's) the bar shows it inline, 17pt semibold in the middle of the controls' row, the two swapping over 300ms rather than with the scroll, as iOS 27.2 does; scrolled back, the inline title goes and the large one comes down with the content. Until then a `glass` bar draws no background and a `hard` one no line, the large title being the content under the controls; with the inline title they come, the background reaching under the stopped rows. The title gone from sight and the inline one not yet shown are skipped by a screen reader. Touches on the room the title leaves reach the content under it. Content is under the bar once the scroll is past 0, whatever `scrolled` says. A floating bar keeps telling its full height (`useToolbarInset`), where the content starts.
+
+### Docs
+
+- **Toolbar**: the Overview and the search under the title take the list's scroll, so a large title rides it up and turns inline, the field stopping under the controls; `scrollY` in the props.
+
 ## 0.62.15 (2026-11-29)
 
 `@plexui/ui` 0.62.15, `@plexui/vue` 0.42.15 and `@plexui/styles` 0.17.14 (ui and vue need styles ^0.17.14).

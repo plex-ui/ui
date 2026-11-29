@@ -16,7 +16,8 @@ type ToolbarTitleAlign = 'center' | 'start';
 /**
  * A phone page, as the React examples' Page draws one: the top bar over the content, the content scrolling under it 16
  * from the screen's edges, and a bottom bar over the content's end. Each bar is told whether content is under it, for
- * its `scrolled`: under the top bar once the content has scrolled, under the bottom one while it continues below.
+ * its `scrolled`: under the top bar once the content has scrolled, under the bottom one while it continues below. The
+ * top bar is told how far the content has scrolled too, for a large title to go with it (`scrollY`).
  *
  * `largeTitleRows` says the top bar has a large title with rows under it (`search` when the last is a search field).
  * The React Page sets those rows at the start of the content and starts the content 16 under them, 10 under a search
@@ -31,7 +32,7 @@ export function PhonePage({
   flush = false,
   children,
 }: {
-  top?: (scrolled: boolean, canvas?: string) => ReactNode;
+  top?: (scrolled: boolean, canvas?: string, offset?: number) => ReactNode;
   bottom?: (scrolled: boolean, canvas?: string) => ReactNode;
   onScroll?: (event: ScrollEvent) => void;
   largeTitleRows?: 'search' | 'rows';
@@ -82,7 +83,7 @@ export function PhonePage({
       </ScrollView>
       {top ? (
         <View pointerEvents="box-none" onLayout={height(setTopHeight)} style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
-          {top(offset > 0, canvas)}
+          {top(offset > 0, canvas, offset)}
         </View>
       ) : null}
       {bottom ? (
@@ -225,12 +226,13 @@ export const Overview = docsDemo(function Overview() {
       <RNScreen screen grouped minHeight={640}>
         <PhonePage
           largeTitleRows={named && titleStyle === 'large' ? (segmented ? 'rows' : search === 'row' ? 'search' : undefined) : undefined}
-          top={(scrolled, canvas) => (
+          top={(scrolled, canvas, offset) => (
             <Toolbar
               titleStyle={named ? titleStyle : undefined}
               titleAlign={named && (titleStyle === 'inline' || android) ? titleAlignPick : undefined}
               background={topBackground}
               scrolled={scrolled}
+              scrollY={offset}
               canvasColor={canvas}
             >
               {open ? (
@@ -407,7 +409,7 @@ export const SearchUnderTitle = docsDemo(function SearchUnderTitle() {
       <RNScreen screen grouped minHeight={640}>
         <PhonePage
           largeTitleRows={titleStyle === 'large' && !active ? 'search' : undefined}
-          top={(scrolled, canvas) =>
+          top={(scrolled, canvas, offset) =>
             active ? (
               <Toolbar scrolled={scrolled} canvasColor={canvas}>
                 <Toolbar.Content fill>{field(false)}</Toolbar.Content>
@@ -423,7 +425,13 @@ export const SearchUnderTitle = docsDemo(function SearchUnderTitle() {
                 </Toolbar.Trailing>
               </Toolbar>
             ) : (
-              <Toolbar titleStyle={titleStyle} titleAlign={titleStyle === 'inline' ? titleAlign : undefined} scrolled={scrolled} canvasColor={canvas}>
+              <Toolbar
+                titleStyle={titleStyle}
+                titleAlign={titleStyle === 'inline' ? titleAlign : undefined}
+                scrolled={scrolled}
+                scrollY={offset}
+                canvasColor={canvas}
+              >
                 <Toolbar.Title subtitle={subtitle ? '24 orders' : undefined}>Orders</Toolbar.Title>
                 <Toolbar.Trailing>
                   <IconButton icon={android ? <DotsVertical /> : <DotsHorizontal />} accessibilityLabel="More" />

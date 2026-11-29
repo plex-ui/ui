@@ -115,6 +115,7 @@ export function BarBackdrop({
   saturate = true,
   line,
   edge,
+  opacity,
   style,
 }: {
   fill: string
@@ -123,6 +124,11 @@ export function BarBackdrop({
   saturate?: boolean
   line?: string
   edge: "top" | "bottom"
+  /**
+   * How much of it shows, as it fades: set on the blurring element itself, as a browser blurs nothing outside an
+   * ancestor whose opacity is under 1
+   */
+  opacity?: EdgeOpacity
   style?: StyleProp<ViewStyle>
 }) {
   const theme = useTheme()
@@ -134,18 +140,25 @@ export function BarBackdrop({
   if (Platform.OS === "web") {
     const filter = blur ? `blur(${blur}px)${saturate ? " saturate(180%)" : ""}` : undefined
     return (
-      <View
+      <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: fill }, hairline, filter ? ({ backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle) : null, style]}
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: fill },
+          hairline,
+          filter ? ({ backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle) : null,
+          style,
+          opacity == null ? null : { opacity },
+        ]}
       />
     )
   }
   const module = blur && theme.isIOS ? blurModule() : null
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, hairline, style]}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, hairline, style, opacity == null ? null : { opacity }]}>
       {module ? <module.BlurView intensity={40} tint={theme.scheme === "dark" ? "dark" : "light"} style={StyleSheet.absoluteFill} /> : null}
       <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
-    </View>
+    </Animated.View>
   )
 }
 

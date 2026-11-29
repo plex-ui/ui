@@ -56,6 +56,16 @@ export type ToolbarProps = ViewProps & {
   /** Content is under the bar (scrolled under a top bar, running on under a bottom one). */
   scrolled?: boolean
   /**
+   * How far the content under a top bar has scrolled (a scroll view's `contentOffset.y`, as a number or an animated
+   * value), for a large title on iOS to go with it, as iOS 26's does: the title rides the content up under the bar's
+   * controls (down with it past the top), its rows stop 10 under the controls and stay there over the content, and
+   * once the title has gone under the bar the bar shows it inline, the two swapping over 300ms (not with the
+   * scroll). Until then a `glass` bar draws no background and a `hard` one no line: the large title is the content
+   * under the controls. Content is under the bar once it is past 0, whatever `scrolled` says. A floating bar keeps
+   * telling its full height, the content's start.
+   */
+  scrollY?: number | Animated.Value
+  /**
    * The color of the screen under the bar, which its scroll edge takes (a grouped screen's canvas, a sheet's panel).
    * @default the theme's background
    */
@@ -553,7 +563,8 @@ function ToolbarRoot({
   titleStyle = "inline",
   titleAlign: titleAlignProp,
   background,
-  scrolled = false,
+  scrolled: scrolledProp = false,
+  scrollY,
   canvasColor,
   safeArea = true,
   floating = false,
@@ -589,11 +600,20 @@ function ToolbarRoot({
   const bar = { placement, plain }
   // Android's bars keep their title in the row: no large title
   const large = top && titleStyle === "large" && !theme.isAndroid
-  const start = titleAlign === "start" || !!content?.props.fill
+  // A large title that goes with the content's scroll. The heights of the controls' row and of the title, measured on
+  // every iOS top bar from its first frame (a browser tells a size, not a place, and only of a box it watched from
+  // the start), for where the title goes under the bar and where the rows stop
+  const collapsing = large && !!title && scrollY != null
+  const [spots, setSpots] = useState({ row: 0, title: 0 })
+  const spot = (key: keyof typeof spots) => (event: LayoutChangeEvent) => {
+    const height = event.nativeEvent.layout.height
+    setSpots((old) => (old[key] === height ? old : { ...old, [key]: height }))
+  }
+  // The inline title the large one turns into stands centered, as iOS sets it
+  const start = (titleAlign === "start" && !collapsing) || !!content?.props.fill
   // With content under the bar its glass casts the raised shadow, as a scrolled top bar's and a bottom bar's with
   // more below (Toolbar.module.css data-scrolled, data-content-below)
   const canvas = canvasColor ?? theme.colors.background
-  const item = { ...barItem(theme, placement, plain), raised: scrolled, canvas }
   // A landscape phone's cutout and rounded corners: the bar's fill reaches the edges, its items stay clear of them
   const sides = (gutter: number) => physicalPadding(gutter + (safeArea ? insets.left : 0), gutter + (safeArea ? insets.right : 0))
   const android = theme.isAndroid
@@ -622,6 +642,50 @@ function ToolbarRoot({
         ? Math.max(bottomPadding, insets.bottom - sheetLift - 6)
         : bottomPadding
   const gutter = android ? (top ? (plain ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28)
+  // The bar without its title: the controls and the padding under them. The title stands its gap under the controls,
+  // the first row as far under the title as in the bar
+  // The padding the bar stands with: its own, or what its style sets in its place
+  const padTop = paddingOf(style, "top", paddingTop)
+  const padBottom = paddingOf(style, "bottom", paddingBottom)
+  const barEnd = padTop + spots.row + padBottom
+  const titleGap = theme.length("--toolbar-large-title-gap", 13.3)
+  const laidOut = collapsing && spots.row > 0 && spots.title > 0
+  // The title has gone under the bar once its bottom is at the bar's (the web's followLargeTitle); the rows stop 10
+  // under the controls, as in a bar with an inline title
+  const collapseAt = laidOut ? titleGap + spots.title - padBottom : null
+  const pinAt =
+    laidOut && rows.length && title
+      ? Math.max(0, titleGap + spots.title + rowUnderTitle(theme, title.props.subtitle != null) - theme.length("--toolbar-row-gap", 10))
+      : null
+  const phase = useScrollPhase(collapsing ? scrollY : undefined, collapseAt, pinAt)
+  const scrolled = scrolledProp || phase.scrolled
+  // The inline title (and a glass bar's background, a hard one's line) comes as the large one goes under the bar, over
+  // 300ms, and goes as it comes back; the bar's first state is drawn as it is
+  const titleSwap = useRef(new Animated.Value(0)).current
+  const swapSeen = useRef(false)
+  const swapDuration = theme.duration("--toolbar-large-title-swap-duration", 300)
+  // Drawn as it stands once both where the title goes under and where the scroll is are known
+  const swapReady = collapseAt != null && phase.known
+  useEffect(() => {
+    if (!collapsing || !swapReady) {
+      swapSeen.current = false
+      return
+    }
+    const to = phase.collapsed ? 1 : 0
+    if (!swapSeen.current) {
+      swapSeen.current = true
+      titleSwap.setValue(to)
+      return
+    }
+    const animation = Animated.timing(titleSwap, { toValue: to, duration: swapDuration, easing: curves.ease, useNativeDriver: false })
+    animation.start()
+    return () => animation.stop()
+  }, [collapsing, swapReady, phase.collapsed, titleSwap, swapDuration])
+  const titleLeave = useMemo(() => titleSwap.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), [titleSwap])
+  // The large title rides the content; the rows ride it as far as where they stop
+  const titleRide = useMemo(() => (collapsing && scrollY != null ? rideScroll(scrollY) : undefined), [collapsing, scrollY])
+  const rowsRide = useMemo(() => (collapsing && scrollY != null ? rideScroll(scrollY, pinAt ?? 0) : undefined), [collapsing, scrollY, pinAt])
+  const item = { ...barItem(theme, placement, plain), raised: scrolled, canvas }
   // What a row's tabs reach past to stand edge to edge
   const rowEdge = useMemo(() => ({ left: gutter + (safeArea ? insets.left : 0), right: gutter + (safeArea ? insets.right : 0) }), [gutter, safeArea, insets.left, insets.right])
   const veil = withAlpha(canvas, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)
@@ -648,12 +712,25 @@ function ToolbarRoot({
     // iOS 27.2's hard edge under a bottom bar: the content blurred under the screen's color at 53% (60% in dark), a hairline on top
     <HardBottomEdge fill={canvas} line={theme.color("--page-bar-hard-line")} />
   ) : mode === "hard" ? (
-    // Android's bars draw no line of their own; an opaque bottom bar keeps the light divider of a card's rows, so
-    // the content still parts from it
-    <BarBackdrop fill={canvas} line={android ? divider(theme) : theme.color("--page-bar-hard-line")} edge={edge} />
+    collapsing ? (
+      // Under a large title still in sight its line waits for the inline title
+      <>
+        <BarBackdrop fill={canvas} edge={edge} />
+        <Animated.View pointerEvents="none" style={[styles.hardLine, { backgroundColor: theme.color("--page-bar-hard-line"), opacity: titleSwap }]} />
+      </>
+    ) : (
+      // Android's bars draw no line of their own; an opaque bottom bar keeps the light divider of a card's rows, so
+      // the content still parts from it
+      <BarBackdrop fill={canvas} line={android ? divider(theme) : theme.color("--page-bar-hard-line")} edge={edge} />
+    )
   ) : mode === "glass" ? (
-    // On Android the blur alone parts the bar from what scrolls under it, as its bars do
-    <BarBackdrop fill={veil} blur={glassBarBlur(theme)} line={android ? undefined : theme.color("--page-bar-line")} edge={edge} />
+    collapsing ? (
+      // A large title still in sight is the content under the controls: the glass comes with the inline title
+      <BarBackdrop fill={veil} blur={glassBarBlur(theme)} line={theme.color("--page-bar-line")} edge={edge} opacity={titleSwap} />
+    ) : (
+      // On Android the blur alone parts the bar from what scrolls under it, as its bars do
+      <BarBackdrop fill={veil} blur={glassBarBlur(theme)} line={android ? undefined : theme.color("--page-bar-line")} edge={edge} />
+    )
   ) : android ? (
     <SoftTopEdge fill={canvas} blur={6} />
   ) : (
@@ -684,14 +761,14 @@ function ToolbarRoot({
   // where they stood, the title shrinking to 0.95, and the menu (the field and the actions) moves 5dp toward the end;
   // closing runs it back. The parts are keyed, so a part that leaves keeps its state while it fades
   const searching = android && !!content?.props.fill
-  const middleKey = content ? (content.props.fill ? "search" : "content") : title && !large ? "title" : "none"
+  const middleKey = content ? (content.props.fill ? "search" : "content") : title && (!large || collapsing) ? "title" : "none"
   const hasLeading = !!(leading || sideStyle)
   const hasTrailing = !!(trailing || sideStyle)
   // Over a move between screens the move fades the parts: the search swaps at once, keeping no old part to fade
   const swap = useSearchSwap({ searching, middle: middleKey, trailing: hasTrailing, start }, android, theme.reducedMotion || transition != null)
   // A move between screens: the bar draws its own parts coming in (keeping their state), the other bar's are drawn
   // over and under it; a copy of the layers of a move draws only what its BarLayer asks
-  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, canvasColor, safeArea, style, leading, trailing, rows, title, content }, theme) : null
+  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, canvasColor, safeArea, style, leading, trailing, rows, title, content }, theme) : null
   const progress = transition?.progress as Animated.Value | undefined
   // The bar's own parts follow a copy of the move's progress: a move driven natively would otherwise take the bar's own
   // animated values (Android's search swap on the same views) into the native graph for good
@@ -708,6 +785,14 @@ function ToolbarRoot({
   const track = (key: string) => (android ? swap.measure(key) : undefined)
   const titleBox = (alignStart: boolean, hold: boolean) => {
     const drawn = <Held hold={hold}>{title && !hold ? <BarTitle title={title.props} large={false} start={start} plain={plain} afterLeading={!!leading} /> : null}</Held>
+    // The large title's inline turn, unread until it shows
+    if (collapsing) {
+      return (
+        <Animated.View {...unread(!phase.collapsed)} style={[styles.swapTitle, { opacity: titleSwap }]}>
+          {drawn}
+        </Animated.View>
+      )
+    }
     // Android scales the title about its own middle, so it hugs its text
     return android ? (
       <Animated.View style={[{ alignSelf: alignStart ? "flex-start" : "center", maxWidth: "100%" }, { transform: [{ scale: open.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] }) }] }]}>
@@ -756,9 +841,13 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   // The bar's own props, for the layers of a move to draw its screen under a leaving card
-  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled, canvasColor, safeArea, style, children }
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, canvasColor, safeArea, style, children }
   const layers = (which: "under" | "over") =>
     plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
+  // With the title riding the scroll the background ends under the controls, under the rows once they stop there
+  const backdropBox: StyleProp<ViewStyle> = collapsing
+    ? [styles.backdropBox, laidOut && frame ? { height: phase.pinned && pinAt != null ? frame.height - pinAt : barEnd } : { bottom: 0 }]
+    : null
   // One shape with a move or without, so the bar keeps its state (and its told room) as one starts and ends
   return (
     <>
@@ -769,6 +858,8 @@ function ToolbarRoot({
           <View
             accessibilityRole="toolbar"
             {...rest}
+            // A large title riding the scroll leaves its room to the content under it: touches there reach the content
+            pointerEvents={rest.pointerEvents ?? (collapsing ? "box-none" : undefined)}
             onLayout={(event) => {
               rest.onLayout?.(event)
               const laid = event.nativeEvent.layout
@@ -780,9 +871,19 @@ function ToolbarRoot({
           >
             {!layer.backdrop ? null : motion?.backdrop ? (
               // The edge moves with its screen: the backdrop over the bar's box, as it lies in the bar
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, motion.backdrop]}>
-                {backdrop}
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, motion.backdrop, backdropBox ? styles.overTitle : null]}>
+                {backdropBox ? (
+                  <View pointerEvents="none" style={backdropBox}>
+                    {backdrop}
+                  </View>
+                ) : (
+                  backdrop
+                )}
               </Animated.View>
+            ) : backdropBox ? (
+              <View pointerEvents="none" style={[backdropBox, styles.overTitle]}>
+                {backdrop}
+              </View>
             ) : (
               backdrop
             )}
@@ -791,8 +892,8 @@ function ToolbarRoot({
             <>
             <View
               ref={swap.ref}
-              onLayout={android ? swap.onRow : undefined}
-              style={[styles.iosRow, { minHeight: item.height, gap: start || content?.props.fill ? slotGap(theme, bar) : 0 }]}
+              onLayout={android ? swap.onRow : top ? spot("row") : undefined}
+              style={[styles.iosRow, { minHeight: item.height, gap: start || content?.props.fill ? slotGap(theme, bar) : 0 }, collapsing ? styles.overBackdrop : null]}
             >
               {/* A row set from the start leaves out an empty side, which would push the rest a gap in */}
               {hasLeading ? (
@@ -810,28 +911,36 @@ function ToolbarRoot({
               {trailingSide}
             </View>
             {large && title ? (
-              <Animated.View
-                {...unseen(layer.screen)}
-                ref={inertIf(!layer.screen)}
-                style={[{ marginTop: theme.length("--toolbar-large-title-gap", 13.3) }, motion?.screen, unseenStyle(layer.screen)]}
+              <RideScroll
+                ride={titleRide}
+                onLayout={spot("title")}
+                pointerEvents="none"
+                hidden={phase.collapsed}
+                style={{ marginTop: theme.length("--toolbar-large-title-gap", 13.3) }}
               >
-                <BarTitle title={title.props} large start />
-              </Animated.View>
+                <Animated.View {...unseen(layer.screen)} ref={inertIf(!layer.screen)} style={[motion?.screen, unseenStyle(layer.screen)]}>
+                  {/* Gone under the bar it fades as the inline title comes, whatever the bar's background */}
+                  <Animated.View style={collapsing ? { opacity: titleLeave } : null}>
+                    <BarTitle title={title.props} large start />
+                  </Animated.View>
+                </Animated.View>
+              </RideScroll>
             ) : null}
             <RowEdgeContext.Provider value={rowEdge}>
               {rows.map((row, index) => (
-                <Animated.View
+                <RideScroll
                   key={row.key}
-                  {...unseen(layer.screen)}
-                  ref={inertIf(!layer.screen)}
+                  ride={rowsRide}
+                  pointerEvents="box-none"
+                  over
                   style={[
                     { marginTop: android ? 8 : index === 0 && large && title ? rowUnderTitle(theme, title.props.subtitle != null) : theme.length("--toolbar-row-gap", 10) },
-                    motion?.screen,
-                    unseenStyle(layer.screen),
                   ]}
                 >
-                  {row}
-                </Animated.View>
+                  <Animated.View {...unseen(layer.screen)} ref={inertIf(!layer.screen)} style={[motion?.screen, unseenStyle(layer.screen)]}>
+                    {row}
+                  </Animated.View>
+                </RideScroll>
               ))}
             </RowEdgeContext.Provider>
             </>
@@ -933,7 +1042,7 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
 
 function planMove(
   transition: ToolbarTransition,
-  now: Pick<ToolbarProps, "background" | "scrolled" | "canvasColor"> & FrameOf & { leading?: ReactElement; trailing?: ReactElement },
+  now: Pick<ToolbarProps, "background" | "scrolled" | "scrollY" | "canvasColor"> & FrameOf & { leading?: ReactElement; trailing?: ReactElement },
   theme: Theme,
 ): MovePlan {
   const from: ToolbarProps = { ...transition.from.props, floating: false, transition: undefined, testID: undefined, onLayout: undefined }
@@ -944,8 +1053,10 @@ function planMove(
   // A bar draws its items by its place, Android's classic bar (plain icons), content under it (a raised glass) and the
   // screen's color: an action is shared only between bars that draw it alike
   const plain = (background?: ToolbarBackground) => android && top && mode(background) === "hard"
+  // Content is under the bar it comes from as under this one: told, or past 0 of the scroll its large title rides
+  const fromScrolled = !!from.scrolled || (rides(from, android) && offsetOf(from.scrollY) > 0)
   const alike =
-    (from.placement ?? "top") === (now.placement ?? "top") && plain(from.background) === plain(now.background) && !!from.scrolled === !!now.scrolled && from.canvasColor === now.canvasColor
+    (from.placement ?? "top") === (now.placement ?? "top") && plain(from.background) === plain(now.background) && fromScrolled === !!now.scrolled && from.canvasColor === now.canvasColor
   return {
     from,
     fade: android || theme.reducedMotion,
@@ -953,13 +1064,28 @@ function planMove(
     push: (transition.direction ?? "push") === "push",
     keepLeading: alike && sameLook(before.leading, now.leading),
     keepTrailing: alike && sameLook(before.trailing, now.trailing),
+    // A large title riding a scroll sets its background by where the title stands, which each bar knows alone (a shared
+    // background is drawn by a copy that lays out no title): each bar draws its own
     keepBackdrop:
+      !rides(from, android) &&
+      !rides(now, android) &&
       mode(from.background) === mode(now.background) &&
-      !!from.scrolled === !!now.scrolled &&
+      fromScrolled === !!now.scrolled &&
       from.canvasColor === now.canvasColor &&
       (from.placement ?? "top") === (now.placement ?? "top") &&
       sameFrame({ ...from, rows: before.rows, title: before.title, content: before.content }, now, android),
   }
+}
+
+/** Where a scroll stands: a number, or an animated value as last read */
+const offsetOf = (scrollY?: number | Animated.Value) =>
+  typeof scrollY === "number" ? scrollY : scrollY ? ((scrollY as unknown as { __getValue?: () => number }).__getValue?.() ?? 0) : 0
+
+/** A top bar on iOS whose large title rides the scroll (`scrollY`) */
+function rides(bar: Pick<ToolbarProps, "placement" | "titleStyle" | "scrollY"> & { children?: ReactNode; title?: ReactElement }, android: boolean) {
+  // The live bar hands its parts; the bar it comes from, its children
+  const title = "title" in bar ? bar.title : parts(bar.children).title
+  return !android && (bar.placement ?? "top") === "top" && bar.titleStyle === "large" && bar.scrollY != null && title != null
 }
 
 type PartLook = Animated.WithAnimatedValue<ViewStyle>
@@ -1234,6 +1360,112 @@ function rowUnderTitle(theme: Theme, subtitle: boolean) {
     : 16 - theme.length("--toolbar-large-title-descent", 8.3)
 }
 
+/** Where a large title's bar stands over the scroll it rides: content under it, the title gone under it, the rows stopped */
+type ScrollPhase = { scrolled: boolean; collapsed: boolean; pinned: boolean }
+const STILL: ScrollPhase = { scrolled: false, collapsed: false, pinned: false }
+
+/**
+ * The phase of a scroll at a number read as the bar renders, or of an animated value through a listener; `known` once
+ * the value's phase has been read (a value driven natively is read from the native side, after the first frame)
+ */
+function useScrollPhase(scrollY: number | Animated.Value | undefined, collapseAt: number | null, pinAt: number | null): ScrollPhase & { known: boolean } {
+  const phaseOf = useCallback(
+    (y: number): ScrollPhase => ({ scrolled: y > 0, collapsed: collapseAt != null && y >= collapseAt, pinned: pinAt != null && y >= pinAt }),
+    [collapseAt, pinAt],
+  )
+  const animated = scrollY != null && typeof scrollY !== "number" ? scrollY : null
+  // The phase read last, with the value and the thresholds it was read with
+  const [read, setRead] = useState<{ of: Animated.Value | null; at: PhasePoints | null; phase: ScrollPhase }>({ of: null, at: null, phase: STILL })
+  useEffect(() => {
+    if (!animated) return
+    const at = { collapseAt, pinAt }
+    const update = (y: number) => {
+      const next = phaseOf(y)
+      setRead((old) =>
+        old.of === animated &&
+        old.at === at &&
+        old.phase.scrolled === next.scrolled &&
+        old.phase.collapsed === next.collapsed &&
+        old.phase.pinned === next.pinned
+          ? old
+          : { of: animated, at, phase: next },
+      )
+    }
+    const id = animated.addListener(({ value }) => update(value))
+    // A listener hears only what changes: read the value as it stands, from the native side for a value driven there
+    // (`stopAnimation` reads it there; it stops nothing on a value no animation runs, as a scroll's offset)
+    const running = (animated as unknown as { _animation?: unknown })._animation != null
+    if (running) update((animated as unknown as { __getValue?: () => number }).__getValue?.() ?? 0)
+    else animated.stopAnimation(update)
+    return () => animated.removeListener(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [animated, phaseOf])
+  if (typeof scrollY === "number") return { ...phaseOf(scrollY), known: true }
+  if (!animated) return { ...STILL, known: true }
+  // Read with other thresholds (the bar laid out since), it waits for the read with these
+  return { ...read.phase, known: read.of === animated && read.at?.collapseAt === collapseAt && read.at?.pinAt === pinAt }
+}
+
+type PhasePoints = { collapseAt: number | null; pinAt: number | null }
+
+type Ride = [{ translateY: number | Animated.AnimatedInterpolation<number> }]
+
+/** A part that rides the scroll: up with the content (as far as `limit`, held there after), down with it past the top */
+function rideScroll(scrollY: number | Animated.Value, limit?: number): Ride {
+  if (typeof scrollY === "number") return [{ translateY: -(limit == null ? scrollY : Math.min(scrollY, limit)) }]
+  if (limit == null) return [{ translateY: scrollY.interpolate({ inputRange: [0, 1], outputRange: [0, -1] }) }]
+  const reach = Math.max(limit, 0.001)
+  return [{ translateY: scrollY.interpolate({ inputRange: [0, reach], outputRange: [0, -reach], extrapolateRight: "clamp" }) }]
+}
+
+/**
+ * The padding the bar stands with at an edge: its own, which its root sets edge by edge, or a number its style sets for
+ * that edge in its place (a style's `padding` or `paddingVertical` gives way to the root's own, as in the root)
+ */
+function paddingOf(style: StyleProp<ViewStyle>, edge: "top" | "bottom", own: number) {
+  const flat = StyleSheet.flatten([edge === "top" ? { paddingTop: own } : { paddingBottom: own }, style]) ?? {}
+  const value = edge === "top" ? flat.paddingTop : flat.paddingBottom
+  return typeof value === "number" ? value : own
+}
+
+/** A part a screen reader skips while it is out of sight */
+const unread = (hidden: boolean) =>
+  hidden ? { importantForAccessibility: "no-hide-descendants" as const, accessibilityElementsHidden: true, "aria-hidden": true } : null
+
+/**
+ * The box of a part of a bar under its controls (the large title, a row): it takes the part's place in the bar and,
+ * with a large title riding the scroll (`Toolbar scrollY`), moves it and tells where it lies (over the background, for
+ * the rows). One shape whether it rides or not, so a part keeps its state as the bar turns from one title to the other.
+ */
+function RideScroll({
+  ride,
+  onLayout,
+  pointerEvents,
+  hidden = false,
+  over = false,
+  style,
+  children,
+}: {
+  ride?: Ride
+  onLayout?: (event: LayoutChangeEvent) => void
+  pointerEvents?: "none" | "box-none"
+  hidden?: boolean
+  over?: boolean
+  style: StyleProp<ViewStyle>
+  children: ReactNode
+}) {
+  return (
+    <Animated.View
+      onLayout={onLayout}
+      pointerEvents={ride ? pointerEvents : undefined}
+      {...unread(!!ride && hidden)}
+      style={[style, ride && over ? styles.overBackdrop : null, ride ? { transform: ride } : null]}
+    >
+      {children}
+    </Animated.View>
+  )
+}
+
 export const Toolbar = Object.assign(ToolbarRoot, {
   Leading: ToolbarLeading,
   Title: ToolbarTitle,
@@ -1274,4 +1506,10 @@ const styles = StyleSheet.create({
   clip: { position: "absolute", left: 0, right: 0, top: -CLIP_ROOM, bottom: -CLIP_ROOM, overflow: "hidden" },
   awayMiddle: { justifyContent: "center" },
   awayTrailing: { alignItems: "center" },
+  // A large title riding the scroll passes under the bar's background, the controls and the rows over it
+  backdropBox: { position: "absolute", top: 0, left: 0, right: 0 },
+  overTitle: { zIndex: 1 },
+  overBackdrop: { zIndex: 2 },
+  hardLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  swapTitle: { maxWidth: "100%", minWidth: 0 },
 })

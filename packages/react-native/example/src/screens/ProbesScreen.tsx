@@ -23,6 +23,16 @@ export function ProbesScreen() {
   const [held, setHeld] = useState("")
   // A bar whose title gives way to a search field over the move: the move fades its parts, the search swaps at once
   const [searchMove, setSearchMove] = useState(false)
+  // A large title's bar over a scroll held at a point, told as a number or as an animated value
+  const [collapseY, setCollapseY] = useState(0)
+  const [collapseAnimated, setCollapseAnimated] = useState(false)
+  const [collapseValue] = useState(() => new Animated.Value(0))
+  const [collapseInline, setCollapseInline] = useState(false)
+  const [collapseSubtitle, setCollapseSubtitle] = useState(false)
+  const scrollTo = (y: number) => {
+    setCollapseY(y)
+    collapseValue.setValue(y)
+  }
   // A floating bar of one side's items, its padding gone as a floating bar sets it, in a box the tip stands at
   const bare = { paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 }
   // The bar the move comes from, its Share with a tooltip held open: drawn only as copies, which open no overlay
@@ -221,6 +231,34 @@ export function ProbesScreen() {
           ) : (
             <Toolbar.Title>Mail</Toolbar.Title>
           )}
+        </Toolbar>
+      </View>
+      {/* A large title riding a scroll: up under the controls, its row stopping under them, the title turning inline */}
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {[-20, 0, 30, 60, 200].map((y) => (
+          <Button key={y} size="sm" onPress={() => scrollTo(y)} testID={`collapse-${y}`}>
+            {`Y ${y}`}
+          </Button>
+        ))}
+        <Button size="sm" onPress={() => setCollapseAnimated((old) => !old)} testID="collapse-kind">
+          {collapseAnimated ? "Animated" : "Number"}
+        </Button>
+        <Button size="sm" onPress={() => setCollapseInline((old) => !old)} testID="collapse-style">
+          {collapseInline ? "Inline" : "Large"}
+        </Button>
+        <Button size="sm" onPress={() => setCollapseSubtitle((old) => !old)} testID="collapse-subtitle">
+          {collapseSubtitle ? "Subtitle" : "No subtitle"}
+        </Button>
+      </View>
+      <View style={{ height: 240, overflow: "hidden" }} testID="collapse-stage">
+        <Toolbar safeArea={false} titleStyle={collapseInline ? "inline" : "large"} scrollY={collapseAnimated ? collapseValue : collapseY} testID="collapse-bar">
+          <Toolbar.Title subtitle={collapseSubtitle ? "24 orders" : undefined}>Orders</Toolbar.Title>
+          <Toolbar.Trailing>
+            <IconButton icon={<Share />} accessibilityLabel="Share" testID="collapse-share" />
+          </Toolbar.Trailing>
+          <Toolbar.Row>
+            <Input variant="soft" pill placeholder="Search" accessibilityLabel="Search orders" testID="collapse-field" />
+          </Toolbar.Row>
         </Toolbar>
       </View>
       {/* The same tabs with their labels and by their symbols alone */}

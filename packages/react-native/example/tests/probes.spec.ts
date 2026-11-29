@@ -410,8 +410,8 @@ for (const platform of ["ios", "android"] as const) {
     await bar.getByRole("button", { name: "Favorite" }).click()
     await expect(page.getByTestId("move-menu-pin")).toBeVisible()
     const trigger = await rect(bar.getByRole("button", { name: "Favorite" }))
-    const item = await rect(page.getByTestId("move-menu-pin"))
-    expect(Math.abs(item.top - trigger.bottom)).toBeLessThan(120)
+    // Read once the menu has placed itself at the trigger it measured (it shows from its first frame)
+    await expect.poll(async () => Math.abs((await rect(page.getByTestId("move-menu-pin"))).top - trigger.bottom)).toBeLessThan(120)
     await page.keyboard.press("Escape")
   })
 }
@@ -429,4 +429,155 @@ test("a bar's search swaps at once over a move, keeping no old title (android)",
   await expect(page.getByTestId("swap-bar").getByRole("textbox", { name: "Search mail" })).toHaveCount(1)
   // The old bar's trigger, whose menu the new screen lacks, is drawn in its copy, wired to nothing
   await expect(page.getByTestId("swap-bar-from").getByText("Sort", { exact: true })).toHaveCount(1)
+})
+
+/**
+ * iOS 26's large title over a scroll (`Toolbar scrollY`): the title rides the content up under the controls, its row
+ * stops 10 under them, and once the title has gone under the bar (its bottom at the bar's) the bar shows it inline
+ * over 300ms, a glass background with it. Pulled past the top, the title and the row come down with the content.
+ */
+for (const kind of ["Number", "Animated"] as const) {
+  test(`a large title rides the scroll and turns inline under the bar, told as a ${kind.toLowerCase()} (ios)`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+    if (kind === "Animated") await page.getByTestId("collapse-kind").click()
+    await expect(page.getByTestId("collapse-kind")).toHaveText(kind)
+    const bar = page.getByTestId("collapse-bar")
+    // The two titles by their size, each with how much of it shows (its opacity and its ancestors')
+    const titles = () =>
+      bar.evaluate((element) => {
+        const out: Record<string, { top: number; bottom: number; shown: number; hidden: boolean }> = {}
+        for (const node of Array.from(element.querySelectorAll("*"))) {
+          if (node.textContent !== "Orders" || node.children.length) continue
+          const size = parseFloat(getComputedStyle(node).fontSize)
+          let shown = 1
+          let hidden = false
+          for (let up: Element | null = node; up && up !== element.parentElement; up = up.parentElement) {
+            shown *= Number(getComputedStyle(up).opacity)
+            if (up.getAttribute("aria-hidden") === "true") hidden = true
+          }
+          const rect = node.getBoundingClientRect()
+          out[size > 30 ? "large" : "inline"] = { top: rect.top, bottom: rect.bottom, shown, hidden }
+        }
+        return out
+      })
+    // The bar's glass: the box of the blur, and how much of it shows
+    const glass = () =>
+      bar.evaluate((element) => {
+        // As wide as the bar: not the glass of a button
+        const width = element.getBoundingClientRect().width
+        const blur = Array.from(element.querySelectorAll<HTMLElement>("*")).find(
+          (node) => getComputedStyle(node).backdropFilter.includes("blur") && node.getBoundingClientRect().width >= width - 1,
+        )
+        if (!blur) return null
+        let shown = 1
+        for (let up: Element | null = blur; up && up !== element.parentElement; up = up.parentElement) shown *= Number(getComputedStyle(up).opacity)
+        const rect = blur.getBoundingClientRect()
+        return { top: rect.top, bottom: rect.bottom, shown }
+      })
+    const at = async (y: number) => {
+      await page.getByTestId(`collapse-${y}`).click()
+      // The swap's 300ms
+      await page.waitForTimeout(450)
+    }
+    await at(0)
+    const rest = await titles()
+    const field = await box(page, "collapse-field")
+    const share = await box(page, "collapse-share")
+    const frame = await box(page, "collapse-bar")
+    expect(rest.large.shown).toBeCloseTo(1, 2)
+    expect(rest.inline.shown).toBeCloseTo(0, 2)
+    expect(rest.inline.hidden).toBe(true)
+    expect(rest.large.hidden).toBe(false)
+    expect(await glass()).toBeNull()
+
+    // Part way up: the title and the row ride the content, the title still the large one, no glass yet
+    await at(30)
+    const part = await titles()
+    expect(part.large.top - rest.large.top).toBeCloseTo(-30, 0)
+    expect((await box(page, "collapse-field")).top - field.top).toBeCloseTo(-30, 0)
+    expect(part.inline.shown).toBeCloseTo(0, 2)
+    expect((await glass())?.shown ?? 0).toBeCloseTo(0, 2)
+
+    // Past the title's height: the row stops 10 under the controls, the title is inline, the glass reaches under the row
+    await at(60)
+    const gone = await titles()
+    const pinned = await box(page, "collapse-field")
+    expect(gone.large.top - rest.large.top).toBeCloseTo(-60, 0)
+    expect(pinned.top - share.bottom).toBeCloseTo(10, 0)
+    expect(gone.inline.shown).toBeCloseTo(1, 2)
+    expect(gone.inline.hidden).toBe(false)
+    expect(gone.large.hidden).toBe(true)
+    // Gone under the bar the large title fades out, whatever the background
+    expect(gone.large.shown).toBeCloseTo(0, 2)
+    const shownGlass = await glass()
+    expect(shownGlass?.shown).toBeCloseTo(1, 2)
+    expect(shownGlass!.top).toBeCloseTo(frame.top, 0)
+    // The bar's padding under its last row, as under a row in the bar
+    expect(shownGlass!.bottom - pinned.bottom).toBeCloseTo(10, 0)
+    // The inline title stands in the middle of the controls' row, centered
+    expect((gone.inline.top + gone.inline.bottom) / 2).toBeCloseTo((share.top + share.bottom) / 2, 0)
+
+    // Far up the row stays; the title goes on with the content
+    await at(200)
+    expect((await titles()).large.top - rest.large.top).toBeCloseTo(-200, 0)
+    expect((await box(page, "collapse-field")).top).toBeCloseTo(pinned.top, 0)
+
+    // Pulled past the top, both come down with the content
+    await at(-20)
+    const pulled = await titles()
+    expect(pulled.large.top - rest.large.top).toBeCloseTo(20, 0)
+    expect((await box(page, "collapse-field")).top - field.top).toBeCloseTo(20, 0)
+    expect(pulled.inline.shown).toBeCloseTo(0, 2)
+    expect(await glass()).toBeNull()
+  })
+}
+
+/**
+ * The same bar turned inline and back while it rides the scroll, then given a subtitle: its row keeps its text, the
+ * title still turns inline, and the row still stops 10 under the controls as the title grows.
+ */
+test("a large title's bar keeps its row and where it stops as its title changes (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const field = page.getByTestId("collapse-field").locator("input")
+  await field.fill("kim")
+  await page.getByTestId("collapse-style").click()
+  await expect(page.getByTestId("collapse-style")).toHaveText("Inline")
+  await page.getByTestId("collapse-style").click()
+  await expect(page.getByTestId("collapse-style")).toHaveText("Large")
+  // The row was not drawn anew
+  await expect(field).toHaveValue("kim")
+  const pinnedGap = async () => (await box(page, "collapse-field")).top - (await box(page, "collapse-share")).bottom
+  await page.getByTestId("collapse-60").click()
+  await page.waitForTimeout(450)
+  expect(await pinnedGap()).toBeCloseTo(10, 0)
+  // A subtitle makes the title taller: the row goes on standing 10 under the controls, once scrolled past it
+  await page.getByTestId("collapse-subtitle").click()
+  await page.getByTestId("collapse-200").click()
+  await page.waitForTimeout(450)
+  expect(await pinnedGap()).toBeCloseTo(10, 0)
+  await page.getByTestId("collapse-0").click()
+  await page.waitForTimeout(450)
+  // At rest the row stands under the subtitle, as far as in the bar
+  expect(await pinnedGap()).toBeGreaterThan(60)
+})
+
+/** A bar handed a scroll that stands past its title draws its inline title at once, with no swap from the large one */
+test("a large title's bar handed a scrolled animated value starts collapsed (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("collapse-200").click()
+  await page.waitForTimeout(450)
+  await page.getByTestId("collapse-kind").click()
+  await expect(page.getByTestId("collapse-kind")).toHaveText("Animated")
+  // Well inside the swap's 300ms
+  await page.waitForTimeout(60)
+  const inline = await page.getByTestId("collapse-bar").evaluate((element) => {
+    for (const node of Array.from(element.querySelectorAll("*"))) {
+      if (node.textContent !== "Orders" || node.children.length || parseFloat(getComputedStyle(node).fontSize) > 30) continue
+      let shown = 1
+      for (let up: Element | null = node; up && up !== element.parentElement; up = up.parentElement) shown *= Number(getComputedStyle(up).opacity)
+      return shown
+    }
+    return -1
+  })
+  expect(inline).toBeCloseTo(1, 2)
 })
