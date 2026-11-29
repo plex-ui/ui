@@ -184,14 +184,16 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
-/** The popover tip's outline in a browser (its glass's clip-path): its arrow's point and its corners' radii, on the page. */
+/** The popover tip's outline in a browser (its glass's mask): its arrow's point and its corners' radii, on the page. */
 async function tipShape(page: Page) {
   const glass = page.getByTestId("tip-popover-glass")
   await expect(glass).toBeVisible()
   return glass.evaluate((element) => {
     const rect = element.getBoundingClientRect()
-    const path = getComputedStyle(element).clipPath
-    const tokens = path.replace(/^path\(["']?|["']?\)$/g, "").match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []
+    const style = getComputedStyle(element)
+    const mask = decodeURIComponent(style.maskImage || style.getPropertyValue("-webkit-mask-image"))
+    const path = / d="([^"]+)"/.exec(mask)?.[1] ?? ""
+    const tokens = path.match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []
     const counts: Record<string, number> = { M: 2, L: 2, C: 6, A: 7, Z: 0 }
     const points: [number, number][] = []
     const arcs: number[] = []
@@ -262,8 +264,9 @@ test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)"
     { x: shape.point.x, y: edge - 4 },
     { x: shape.left + 40, y: edge - 4 },
   ])
+  // The blur (12, a photo's detail as faint as native's) draws the control under the point a little into the arrow's foot
   for (let channel = 0; channel < 3; channel++) {
-    expect(Math.abs(inArrow[channel] - overArrow[channel])).toBeLessThanOrEqual(3)
+    expect(Math.abs(inArrow[channel] - overArrow[channel])).toBeLessThanOrEqual(8)
     expect(Math.abs(body[channel] - overArrow[channel])).toBeLessThanOrEqual(3)
   }
   // iOS's popover tip over 200 150 110 reads 248 201 164

@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.2 (2026-11-29)
+
+### Fixed
+
+- **`Tip.Popover` on iOS in a browser: the glass keeps to the tip's shape in an iframe.** The glass is masked to the tip and its arrow instead of clipped: Chrome inside an iframe drew the backdrop filter over the whole box a clip-path cut, so a light rectangle with square corners showed round the tip and beside its arrow.
+- **`Tip.Popover` on iOS in a browser: the words read over a photo as over TipKit's glass.** Measured over a photo on the iOS 27.2 simulator, TipKit's popover leaves about a tenth of the photo's fine detail under its words; the web glass's blur goes from 4 to 12px to leave as little (it left 0.16). Its tint and lift over colors are unchanged. Still a token, `--tip-popover-mobile-web-backdrop-filter`.
+
+### Docs
+
+- **Tip**: the popover's glass over a photo.
+
 ## @plexui/react-native 0.28.1 (2026-11-29)
 
 ### Fixed

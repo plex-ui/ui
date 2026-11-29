@@ -238,17 +238,19 @@ function tipOutline(o: { width: number; height: number; x: number; y: number; ed
  * reads 248 201 164, red 255 108 108); dark draws white to 134 and black to 32. In a browser a fill over a contrast,
  * a brightness and a saturation (light within 2 levels of native, dark within 20 at its lightest and 4 over black),
  * over a light blur (iOS's leaves about an eighth of an 8pt pattern), and a shadow as faint as native's (4% under
- * its edge, gone 20 below) round a hairline. Each a token a theme may set.
+ * its edge, gone 20 below) round a hairline. Each a token a theme may set. The blur is measured over a photo (feathers, as
+ * hair or a face, on the iOS 27.2 simulator): native's glass leaves a tenth of its fine detail (0.097 of its pixel
+ * steps; 0.07 in dark), blur(12px) 0.099 (0.10 in dark), the 4px it had 0.16, which read too clear under the words.
  */
 const POPOVER_WEB = {
   light: {
     fill: "rgba(241, 241, 241, 0.17)",
-    filter: "blur(4px) contrast(0.4) brightness(1.45) saturate(196%)",
+    filter: "blur(12px) contrast(0.4) brightness(1.45) saturate(196%)",
     shadow: "0 0 0.5px rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.06)",
   },
   dark: {
     fill: "rgba(0, 0, 0, 0)",
-    filter: "blur(4px) contrast(0.64) brightness(0.8) saturate(182%)",
+    filter: "blur(12px) contrast(0.64) brightness(0.8) saturate(182%)",
     shadow: "0 0 0.5px rgba(0, 0, 0, 0.6), 0 6px 16px rgba(0, 0, 0, 0.2)",
   },
 }
@@ -285,8 +287,9 @@ const SHADOW_ROOM = 64
 
 /**
  * The popover tip's glass in a browser: the tip and its arrow one shape of one glass (a fill over one backdrop
- * filter, clipped to their outline), so the arrow reads as the tip does over anything; its shadow follows the same
- * outline and stays outside it, so nothing darkens the arrow.
+ * filter, masked to their outline), so the arrow reads as the tip does over anything; its shadow follows the same
+ * outline and stays outside it, so nothing darkens the arrow. A mask, not a clip-path: Chrome in an iframe draws a
+ * backdrop filter over the whole box a clip-path cuts (square corners, a band beside the arrow), a mask it keeps to.
  */
 function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics }) {
   const theme = useTheme()
@@ -309,6 +312,8 @@ function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: numbe
   // The shadow's box with the shape cut out of it: the shadow shows round the shape and never under it
   const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${maskWidth}" height="${maskHeight}"><path fill-rule="evenodd" d="M0 0H${maskWidth}V${maskHeight}H0Z${shaded}"/></svg>`)}")`
   const clip = `path('${outline}')`
+  // The glass's own shape: the outline over the glass's box, stretched to it
+  const shape = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${boxWidth}" height="${boxHeight}" viewBox="0 0 ${boxWidth} ${boxHeight}" preserveAspectRatio="none"><path d="${outline}"/></svg>`)}")`
   return (
     <>
       <View
@@ -318,7 +323,16 @@ function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: numbe
         style={[
           styles.layer,
           { left: -x, top: -y, width: boxWidth, height: boxHeight, backgroundColor: fill },
-          { backdropFilter: filter, WebkitBackdropFilter: filter, clipPath: clip, WebkitClipPath: clip } as ViewStyle,
+          {
+            backdropFilter: filter,
+            WebkitBackdropFilter: filter,
+            maskImage: shape,
+            WebkitMaskImage: shape,
+            maskSize: "100% 100%",
+            WebkitMaskSize: "100% 100%",
+            maskRepeat: "no-repeat",
+            WebkitMaskRepeat: "no-repeat",
+          } as ViewStyle,
         ]}
       />
       {/* Over the glass, so the glass does not blur its own shadow in: the shape is cut out of it */}
