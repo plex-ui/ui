@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { FloatingPanel, paddingOf, type CollisionPadding } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass } from "../../internal/Glass"
+import { useStillCopy } from "../../internal/stillCopy"
 import { barSurface, elevationShadow } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { useMenuAnchor, type Measurable, type MenuAnchor } from "../Menu/Menu"
@@ -77,13 +78,27 @@ export type PopoverTriggerProps = {
   children: ReactElement<TriggerChildProps>
 }
 
+/** Whether this part stands in a still copy of a moving bar without its popover (set round the old screen's bar). */
+function useUnwired() {
+  const copy = useStillCopy()
+  const context = useContext(PopoverContext)
+  return copy && context == null
+}
+
 /** The element that toggles the popover; the panel opens at it, and follows it when it moves. */
-function PopoverTrigger({ children }: PopoverTriggerProps) {
+function PopoverTrigger(props: PopoverTriggerProps) {
+  // Without its popover a still copy draws the element, wired to nothing
+  return useUnwired() ? props.children : <WiredPopoverTrigger {...props} />
+}
+
+function WiredPopoverTrigger({ children }: PopoverTriggerProps) {
   const { open, setOpen, setTrigger, place } = usePopover("Popover.Trigger")
+  // A still copy of a moving bar draws its trigger and tells the popover nothing: the live trigger is its anchor
+  const copy = useStillCopy()
   if (!isValidElement(children)) return children
   const { onPress } = children.props
   return cloneElement(children, {
-    ...anchorProps(children.props, setTrigger as never, open ? place : undefined),
+    ...(copy ? null : anchorProps(children.props, setTrigger as never, open ? place : undefined)),
     onPress: (event: GestureResponderEvent) => {
       onPress?.(event)
       setOpen(!open)
@@ -127,7 +142,12 @@ export type PopoverContentProps = {
 }
 
 /** The panel: on iOS the glass of an iPhone popover, on Android the popup surface of the Plex Android look. */
-function PopoverContent({
+function PopoverContent(props: PopoverContentProps) {
+  // A still copy opens nothing: without its popover it draws nothing either
+  return useUnwired() ? null : <WiredPopoverContent {...props} />
+}
+
+function WiredPopoverContent({
   children,
   width = "auto",
   minWidth = 300,

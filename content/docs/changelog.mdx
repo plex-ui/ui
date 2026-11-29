@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.27.0 (2026-11-29)
+
+### Added
+
+- **`Toolbar transition`: one bar over a stack's moves.** Hand the bar the bar of the screen it comes from and the move's progress (0 as it starts, 1 once its own screen is in front; on a back 1 less the leaving card's), with `direction` `push` or `back`, and drop it once the move ends. On iOS it does what iOS 27.2's navigation bar does, measured on the simulator: the glass buttons stand still above the screens; a button both bars have with the same look stays as it is, and one that changes fades out from 40ms to 240ms of the move as its successor fades in from 100ms to 300ms (a new Back too). The title, the large title, the rows and the bar's edge travel with their screens: the incoming ones on the card, the outgoing ones a third as far and covered by it, the incoming title passing under the buttons; a back runs it the other way. The fades are timed for a card that moves as UIKit's does (it leaves 0.81 of its way each frame). On Android the bar stays as Material's fade through runs: its parts fade out over the first 35% and the new ones in over the rest, and what both bars share (Back, the same background) stays drawn. With Reduce Motion the parts crossfade in place, on Android too. The bar draws its own parts in place, so they keep their state and their refs; the other bar (and on an iOS back this bar's screen under the leaving card) is drawn as copies that take no touches, stay unread, leave the elements' refs alone, take no focus and tell nothing to the parts around the bar (a `Menu.Trigger` in a copy leaves the menu its live trigger) and open no overlay (a tooltip held open, a menu); a trigger whose `Menu`, `Popover` or `ContextMenu` stood round the old screen's bar is drawn in its copy wired to nothing. A custom component in the bar keeps its own internal refs and state in each copy. The copies stand at the bar's own level (its style's `zIndex`) and, in a right-to-left app, on its physical side; a bar sized by its parent (a flex, a percent) keeps its laid-out height in them. The background both bars share is drawn once only when the two stand on one frame (the same rows and middle, titles of one shape, the same safe area and height). The progress may run on the native driver. On Android a bar whose title gives way to a search field over the move swaps at once, the move fading its parts. The bar keeps its room and the floating room it tells (`useToolbarInset`) through the move. Type `ToolbarTransition`.
+
+### Docs
+
+- **Toolbar** gains a Between screens example, a stack of three screens under one bar (crossfading with Reduce Motion), and `transition` in the props.
+
 ## @plexui/react-native 0.26.0 (2026-11-29)
 
 ### Added

@@ -312,3 +312,121 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 }
+
+/**
+ * A stack's bar over a move (Toolbar transition). iOS 27.2's push, measured on the simulator: the bar's buttons stand
+ * still, one both bars have as it is, one that changes crossfading (out from 40ms, in from 100ms of a card that leaves
+ * 0.81 of its way each frame); the titles travel with their screens, the incoming on the card, the outgoing a third as
+ * far. Android's bar stays and fades through: the old parts out over the first 35%, the new in over the rest. The bar
+ * draws its own parts in place; the other bar's are copies over and under it that take no touches.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a stack's bar moves its screen's parts and crossfades its items (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const rect = (locator: ReturnType<typeof page.locator>) => locator.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+    // How much of a part shows: its opacity and its ancestors'
+    const seen = (locator: ReturnType<typeof page.locator>) =>
+      locator.evaluate((element) => {
+        let shown = 1
+        for (let node: Element | null = element; node; node = node.parentElement) shown *= Number(getComputedStyle(node).opacity)
+        return shown
+      })
+    const opacity = (id: string) => seen(page.getByTestId(id))
+    // A title's middle: the titles stand centered, each of its own width
+    const title = async (layer: string, text: string) => {
+      const drawn = await rect(page.getByTestId(layer).getByText(text, { exact: true }))
+      return { left: drawn.left + drawn.width / 2 }
+    }
+    const bar = page.getByTestId("move-bar")
+    const still = await title("still-bar", "Inbox")
+    const frame = await box(page, "move-bar")
+    const at = async (value: number) => {
+      await page.getByTestId(`move-${value}`).click()
+      await page.waitForTimeout(50)
+    }
+    // The bar keeps its room
+    expect(frame.height).toBeCloseTo((await box(page, "still-bar")).height, 0)
+    await at(0.5)
+    // The back button both bars have stays as it is, the bar's own
+    expect(await seen(bar.getByRole("button", { name: "Back" }))).toBe(1)
+    if (platform === "ios") {
+      // Half way: the incoming title half a screen in, on the bar itself; the outgoing a sixth of one out, under it
+      expect((await title("move-bar", "Inbox")).left - still.left).toBeCloseTo(frame.width / 2, 0)
+      expect((await title("move-bar-under", "Mail")).left - still.left).toBeCloseTo(-0.15 * frame.width, 0)
+      // The trailing button: the old one part way out (an eased fade from 40ms), the new one not yet in (from 100ms)
+      expect(await opacity("move-bar-from-items")).toBeCloseTo(0.83, 1)
+      // A copy is inert on the web: out of the keyboard's way too
+      expect(await page.getByTestId("move-bar-from-items").evaluate((element) => (element as HTMLElement).inert)).toBe(true)
+      expect(await seen(bar.getByRole("button", { name: "Favorite" }))).toBe(0)
+      await at(1)
+      expect((await title("move-bar", "Inbox")).left).toBeCloseTo(still.left, 0)
+      expect(await seen(bar.getByRole("button", { name: "Favorite" }))).toBe(1)
+      expect(await opacity("move-bar-from-items")).toBe(0)
+      // Nothing of the old bar stands over the new button: a press there reaches it
+      const favorite = await rect(bar.getByRole("button", { name: "Favorite" }))
+      const reached = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Favorite"]') != null,
+        { x: favorite.left + favorite.width / 2, y: favorite.top + favorite.height / 2 },
+      )
+      expect(reached).toBe(true)
+      // A back: the leaving screen rides the card off, the one under comes back from a third of the way
+      await page.getByTestId("move-direction").click()
+      await at(0.5)
+      expect((await title("move-bar-card", "Mail")).left - still.left).toBeCloseTo(frame.width / 2, 0)
+      expect((await title("move-bar-under", "Inbox")).left - still.left).toBeCloseTo(-0.15 * frame.width, 0)
+      expect(await seen(bar.getByRole("button", { name: "Back" }))).toBe(1)
+      // The bar's own screen, hidden under the copy that draws it, is inert meanwhile
+      expect(await bar.getByText("Inbox", { exact: true }).evaluate((element) => element.closest("[inert]") != null)).toBe(true)
+    } else {
+      // The background both bars share lies under the old parts, not over them
+      const order = await page.evaluate(() => {
+        const [kept, old] = ["move-bar-backdrop", "move-bar-from"].map((id) => document.querySelector(`[data-testid="${id}"]`))
+        return kept && old ? kept.compareDocumentPosition(old) & Node.DOCUMENT_POSITION_FOLLOWING : -1
+      })
+      expect(order).toBeGreaterThan(0)
+      // and mounts none of the bar's parts (no button or field of the copy to take a press or the focus)
+      await expect(page.getByTestId("move-bar-backdrop").getByRole("button")).toHaveCount(0)
+      expect((await box(page, "move-bar-backdrop")).height).toBeCloseTo(frame.height, 0)
+      // Half way the old parts are gone, the new ones part way in; nothing moves
+      expect(await opacity("move-bar-from")).toBe(0)
+      expect(await seen(bar.getByText("Inbox", { exact: true }))).toBeCloseTo(0.15 / 0.65, 2)
+      expect((await title("move-bar", "Inbox")).left).toBeCloseTo(still.left, 0)
+      await at(1)
+      expect(await seen(bar.getByText("Inbox", { exact: true }))).toBe(1)
+    }
+    // The old bar's copies are out of reach: no Share to press or read, and its tooltip held open opens no overlay
+    await expect(page.getByTestId("move-stage").getByRole("button", { name: "Share" })).toHaveCount(0)
+    await expect(page.getByTestId("copy-tooltip")).toHaveCount(0)
+    // The copies (this bar's screen under a leaving card, a background both bars share) leave the bar's own refs
+    // alone: once the move ends its Favorite still has its ref
+    if (platform === "android") await page.getByTestId("move-direction").click()
+    await page.getByTestId("move-toggle").click()
+    await page.getByTestId("move-ref").click()
+    await expect(page.getByTestId("move-ref")).toHaveText("ref held")
+    // and its parts are live again
+    expect(await bar.getByText("Inbox", { exact: true }).evaluate((element) => element.closest("[inert]") != null)).toBe(false)
+    // A menu round the bar still opens at its trigger: a copy of the trigger (this bar's screen drawn under the card of
+    // a back) told the menu nothing, so its going left the menu the live trigger
+    await bar.getByRole("button", { name: "Favorite" }).click()
+    await expect(page.getByTestId("move-menu-pin")).toBeVisible()
+    const trigger = await rect(bar.getByRole("button", { name: "Favorite" }))
+    const item = await rect(page.getByTestId("move-menu-pin"))
+    expect(Math.abs(item.top - trigger.bottom)).toBeLessThan(120)
+    await page.keyboard.press("Escape")
+  })
+}
+
+/**
+ * Android: a bar whose title gives way to a search field over a move between screens keeps no old title of its own to
+ * fade out (its own search swap would hold it 150ms): the move fades the old screen's parts, its copy draws them.
+ */
+test("a bar's search swaps at once over a move, keeping no old title (android)", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("move-0.5").click()
+  await page.getByTestId("swap-toggle").click()
+  // Read at once: a held title would stand for 150ms
+  expect(await page.getByTestId("swap-bar").getByText("Mail", { exact: true }).count()).toBe(0)
+  await expect(page.getByTestId("swap-bar").getByRole("textbox", { name: "Search mail" })).toHaveCount(1)
+  // The old bar's trigger, whose menu the new screen lacks, is drawn in its copy, wired to nothing
+  await expect(page.getByTestId("swap-bar-from").getByText("Sort", { exact: true })).toHaveCount(1)
+})

@@ -1,6 +1,6 @@
-import { useState } from "react"
-import { View } from "react-native"
-import { Badge, BottomSheet, Button, IconButton, List, ListItem, ListStack, NavigationButton, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar } from "@plexui/react-native"
+import { useRef, useState, type ComponentRef } from "react"
+import { Animated, View } from "react-native"
+import { Badge, BottomSheet, Button, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 /**
@@ -14,8 +14,31 @@ export function ProbesScreen() {
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
   const [tip, setTip] = useState<"send" | "rate" | null>(null)
+  // A stack's bar held part way through a move, for the layers to be measured
+  const [move] = useState(() => new Animated.Value(0.5))
+  const [direction, setDirection] = useState<"push" | "back">("push")
+  const [moving, setMoving] = useState(true)
+  // The bar's own Favorite keeps its ref through a move and after it
+  const favorite = useRef<ComponentRef<typeof View>>(null)
+  const [held, setHeld] = useState("")
+  // A bar whose title gives way to a search field over the move: the move fades its parts, the search swaps at once
+  const [searchMove, setSearchMove] = useState(false)
   // A floating bar of one side's items, its padding gone as a floating bar sets it, in a box the tip stands at
   const bare = { paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 }
+  // The bar the move comes from, its Share with a tooltip held open: drawn only as copies, which open no overlay
+  const mailBar = (
+    <Toolbar safeArea={false}>
+      <Toolbar.Leading>
+        <NavigationButton action="back" />
+      </Toolbar.Leading>
+      <Toolbar.Title>Mail</Toolbar.Title>
+      <Toolbar.Trailing>
+        <Tooltip content="Share the mailbox" forceOpen testID="copy-tooltip">
+          <IconButton icon={<Share />} accessibilityLabel="Share" />
+        </Tooltip>
+      </Toolbar.Trailing>
+    </Toolbar>
+  )
   return (
     <View style={{ gap: 24 }}>
       <ListStack gap={10} testID="stack">
@@ -111,6 +134,94 @@ export function ProbesScreen() {
             </View>
           </Tip.Popover>
         </View>
+      </View>
+      {/* A stack's bar over a move from Mail to Inbox: the back stays, the trailing button crossfades, the titles move */}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {[0, 0.5, 1].map((value) => (
+          <Button key={value} size="sm" onPress={() => move.setValue(value)} testID={`move-${value}`}>
+            {`At ${value}`}
+          </Button>
+        ))}
+        <Button size="sm" onPress={() => setDirection((old) => (old === "push" ? "back" : "push"))} testID="move-direction">
+          {direction}
+        </Button>
+        <Button size="sm" onPress={() => setMoving((old) => !old)} testID="move-toggle">
+          {moving ? "Moving" : "Still"}
+        </Button>
+        <Button size="sm" onPress={() => setHeld(favorite.current ? "ref held" : "ref lost")} testID="move-ref">
+          {held || "Ref"}
+        </Button>
+      </View>
+      {/* A menu round the bar, its trigger in the bar: the bar's copies leave the trigger it measures alone */}
+      <View style={{ height: 80, overflow: "hidden" }} testID="move-stage">
+        <Menu>
+          <Toolbar
+            safeArea={false}
+            testID="move-bar"
+            transition={moving ? { from: mailBar, progress: move, direction } : undefined}
+          >
+            <Toolbar.Leading>
+              <NavigationButton action="back" />
+            </Toolbar.Leading>
+            <Toolbar.Title>Inbox</Toolbar.Title>
+            <Toolbar.Trailing>
+              <Menu.Trigger>
+                <IconButton ref={favorite} icon={<Heart />} accessibilityLabel="Favorite" />
+              </Menu.Trigger>
+            </Toolbar.Trailing>
+          </Toolbar>
+          <Menu.Content>
+            <Menu.Item testID="move-menu-pin">Pin</Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </View>
+      <View style={{ height: 80 }}>
+        <Toolbar safeArea={false} testID="still-bar">
+          <Toolbar.Leading>
+            <NavigationButton action="back" />
+          </Toolbar.Leading>
+          <Toolbar.Title>Inbox</Toolbar.Title>
+          <Toolbar.Trailing>
+            <IconButton icon={<Heart />} accessibilityLabel="Favorite" />
+          </Toolbar.Trailing>
+        </Toolbar>
+      </View>
+      <Button size="sm" onPress={() => setSearchMove((old) => !old)} testID="swap-toggle">
+        {searchMove ? "Search" : "Title"}
+      </Button>
+      <View style={{ height: 80, overflow: "hidden" }}>
+        <Toolbar
+          safeArea={false}
+          testID="swap-bar"
+          transition={
+            searchMove
+              ? {
+                  from: (
+                    // A trigger whose menu the old screen set round its bar: the new screen has none
+                    <Toolbar safeArea={false}>
+                      <Toolbar.Title>Mail</Toolbar.Title>
+                      <Toolbar.Trailing>
+                        <Menu.Trigger>
+                          <Button size="sm" variant="ghost">
+                            Sort
+                          </Button>
+                        </Menu.Trigger>
+                      </Toolbar.Trailing>
+                    </Toolbar>
+                  ),
+                  progress: move,
+                }
+              : undefined
+          }
+        >
+          {searchMove ? (
+            <Toolbar.Content fill>
+              <Input variant="soft" pill placeholder="Search" accessibilityLabel="Search mail" />
+            </Toolbar.Content>
+          ) : (
+            <Toolbar.Title>Mail</Toolbar.Title>
+          )}
+        </Toolbar>
       </View>
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (

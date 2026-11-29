@@ -164,6 +164,32 @@ const field = (row: boolean) => (
   </Toolbar>
 )}`
 
+export const stackCode = `import { IconButton, NavigationButton, Toolbar } from "@plexui/react-native"
+import { Animated } from "react-native"
+
+// One bar over a stack. A move hands it the bar of the screen it comes from and the move's progress:
+// 0 as the move starts, 1 once the new screen is in front (on a back, 1 less the leaving card's progress)
+const progress = useRef(new Animated.Value(1)).current
+const [move, setMove] = useState(null) // { from: "Mailboxes", direction: "push" }
+
+const bar = (screen) => [
+  screen !== "Mailboxes" && (
+    <Toolbar.Leading key="leading">
+      <NavigationButton action="back" onPress={back} />
+    </Toolbar.Leading>
+  ),
+  <Toolbar.Title key="title">{screen}</Toolbar.Title>,
+  <Toolbar.Trailing key="trailing">
+    <IconButton icon={<Filter />} accessibilityLabel="Filter" />
+  </Toolbar.Trailing>,
+]
+
+<Toolbar
+  transition={move ? { from: <Toolbar>{bar(move.from)}</Toolbar>, progress, direction: move.direction } : undefined}
+>
+  {bar(current)}
+</Toolbar>`
+
 export const disabledCode = `const [disabled, setDisabled] = useState(true)
 
 <Toolbar>
@@ -280,6 +306,12 @@ Move between an app's top-level sections with a [Tab Bar](/react-native/componen
   <RNExample demo="toolbar/Disabled" />
 </ComponentPreview>
 
+### Between screens
+
+<ComponentPreview details={<>One bar stays over a stack while its screens move: <code>transition</code> hands it the bar of the screen it comes from and the move&apos;s progress, 0 as the move starts and 1 once its own screen is in front (on a back, 1 less the leaving card&apos;s progress), with <code>direction</code> <code>push</code> or <code>back</code>. Drop it once the move ends. On iOS the bar does what iOS 27.2&apos;s navigation bar does on a push, measured on the simulator: its glass buttons stand still above the screens; a button both bars have, the same look, stays as it is (Back on the second push here), and one that changes fades out from 40ms to 240ms of the move as its successor fades in from 100ms to 300ms (Back on the first push, the trailing action each time). The title, the large title, the rows and the bar&apos;s edge travel with their screens: the incoming ones on the card, the outgoing ones a third as far, covered by it, the incoming title passing under the buttons; a back runs it the other way. The fades are timed for a card that moves as UIKit&apos;s does, most of its way in the first 100ms. On Android the bar stays as Material&apos;s fade through runs: its parts fade out over the first 35% of the move and the new ones in over the rest, and what both bars share, Back and the bar&apos;s background, stays drawn. With Reduce Motion the parts crossfade in place, and here the screens too. The other bar, and on an iOS back this bar&apos;s screen under the leaving card, are drawn as copies over and under the bar, which take no touches and stay unread: their elements&apos; refs stay with the bar&apos;s own, a menu opens at the live bar&apos;s trigger, their fields take no focus, and a copy starts from its parts&apos; first state. Tap a mailbox, then a message.</>} code={stackCode} previewMinHeight={168}>
+  <RNExample demo="toolbar/Stack" />
+</ComponentPreview>
+
 ## Platforms
 
 | | iOS 26 | Android |
@@ -304,6 +336,7 @@ iOS calls only the bottom bar a toolbar; here `Toolbar` is both bars, and `place
   { prop: "canvasColor", type: "string", default: "the theme's background", description: "The color of the screen under the bar, which its scroll edge takes (a grouped screen's canvas)" },
   { prop: "safeArea", type: "boolean", default: "true", description: "Pads the bar for the status bar or the home indicator" },
   { prop: "floating", type: "boolean", default: "false", description: "The bar lies over the content at its edge, the content running on under it. Inside a ToolbarInsetProvider it tells its height to useToolbarInset() ({ top, bottom }), for the content's padding so it starts under the bar" },
+  { prop: "transition", type: '{ from: ReactElement<ToolbarProps>; progress: Animated.Value | Animated.AnimatedInterpolation<number>; direction?: "push" | "back" }', description: "A move between the screens of a stack that the bar stays over: the bar it comes from and the move's progress (0 at its start, 1 once this bar's screen is in front). On iOS the buttons stand still, a shared one as it is and one that changes crossfading, and the titles, rows and edge travel with their screens; on Android the bar's parts fade through. Drop it once the move ends" },
   { prop: "children", type: "ReactNode", description: "The parts of the bar" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the bar (all of View's props pass through)" },
 ]} />

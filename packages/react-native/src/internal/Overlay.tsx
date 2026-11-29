@@ -6,6 +6,7 @@ import { liquidGlassModule } from "./optional"
 import { SheetFloatInsetContext } from "../components/BottomSheet/context"
 import { criticalSpringEasing } from "./motion"
 import { StackSlotContext } from "./stackSlot"
+import { useStillCopy } from "./stillCopy"
 
 /** How an overlay moves: a dialog, a sheet (a panel that crosses the screen) or a menu. */
 export type OverlayMotion = "dialog" | "sheet" | "menu"
@@ -186,9 +187,15 @@ export type OverlayFocus = { tabIndex?: -1; onBlur?: (event: BlurEvent) => void;
 
 /**
  * The layer of every overlay (dialog, sheet, menu): a transparent RN `Modal` over the app with an optional scrim that
- * fades with the overlay. One host for all of them, so focus, the back button and the screen reader behave alike.
+ * fades with the overlay. One host for all of them, so focus, the back button and the screen reader behave alike. A
+ * still copy of a part (a stack's bar drawn on the screen it leaves) opens none: its overlays are the live part's, and
+ * a Modal would stand outside the copy, in reach and read.
  */
-export function Overlay({ open, onDismiss, scrim = "transparent", dismissible = true, motion, enter, exit, onExited, scrimOpacity, testID, children }: OverlayProps) {
+export function Overlay(props: OverlayProps) {
+  return useStillCopy() ? null : <OverlayLayer {...props} />
+}
+
+function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, motion, enter, exit, onExited, scrimOpacity, testID, children }: OverlayProps) {
   const theme = useTheme()
   // On iOS an overlay that opens while another one leaves waits for it: a Modal presented while another is dismissed
   // is presented from it, and UIKit takes it away with it (a menu item that opens a dialog showed no dialog). It looks

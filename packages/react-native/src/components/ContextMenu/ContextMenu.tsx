@@ -1,5 +1,6 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Dimensions, Platform, View, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from "react-native"
+import { useStillCopy } from "../../internal/stillCopy"
 import { useTheme } from "../../theme/ThemeProvider"
 import { Menu, MenuSurface, hasCheckedItems, measure, type MenuAnchor, type MenuContentProps, type Measurable } from "../Menu/Menu"
 
@@ -119,9 +120,23 @@ export type ContextMenuTriggerProps = {
   shape?: ContextMenuPreviewShape
 }
 
-function ContextMenuTrigger({ children, style, radius, shape = "card" }: ContextMenuTriggerProps) {
+/** Whether this part stands in a still copy of a moving bar without its menu (set round the old screen's bar). */
+function useUnwired() {
+  const copy = useStillCopy()
+  const context = useContext(ContextMenuContext)
+  return copy && context == null
+}
+
+function ContextMenuTrigger(props: ContextMenuTriggerProps) {
+  // Without its menu a still copy draws the element, wired to nothing
+  return useUnwired() ? <View style={props.style}>{props.children}</View> : <WiredContextMenuTrigger {...props} />
+}
+
+function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: ContextMenuTriggerProps) {
   const theme = useTheme()
   const { setOpen, setTarget, open, anchor } = useContextMenu("ContextMenu.Trigger")
+  // A still copy of a moving bar draws the element and tells the menu nothing: the live element is its target
+  const copy = useStillCopy()
   const child = isValidElement<Holdable>(children) ? children : null
   const own = child?.props
   // The element's own long press gets its event, then the menu opens
@@ -145,7 +160,7 @@ function ContextMenuTrigger({ children, style, radius, shape = "card" }: Context
   const web = Platform.OS === "web"
   return (
     <View
-      ref={(next: unknown) => setTarget(next as Measurable | null, preview, { radius, shape })}
+      ref={copy ? undefined : (next: unknown) => setTarget(next as Measurable | null, preview, { radius, shape })}
       collapsable={false}
       // On iOS the element hides under its lifted preview while the menu is open, so it is not drawn twice; Android
       // keeps it lit in its place
@@ -169,6 +184,11 @@ export type ContextMenuContentProps = Omit<MenuContentProps, "align">
 
 /** The menu: Menu's items, 250 wide on iOS. */
 function ContextMenuContent(props: ContextMenuContentProps) {
+  // A still copy opens nothing: without its menu it draws nothing either
+  return useUnwired() ? null : <WiredContextMenuContent {...props} />
+}
+
+function WiredContextMenuContent(props: ContextMenuContentProps) {
   const theme = useTheme()
   const { open, setOpen, anchor, preview, look } = useContextMenu("ContextMenu.Content")
   // The preview keeps a row's corners to half its height, else the kit's 30 (--context-menu-preview-radius); a

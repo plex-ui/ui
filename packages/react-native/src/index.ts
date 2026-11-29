@@ -43,6 +43,7 @@ export {
   type ToolbarTitleAlign,
   type ToolbarTitleProps,
   type ToolbarTitleStyle,
+  type ToolbarTransition,
   ToolbarInsetProvider,
   useToolbarInset,
   type ToolbarInset,

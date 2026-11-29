@@ -13,6 +13,7 @@ import { isRTL, mirrored } from "../../internal/direction"
 import { curves } from "../../internal/motion"
 import { useRipple } from "../../internal/ripple"
 import { RowFrameContext, type RowFrame } from "../../internal/row"
+import { useStillCopy } from "../../internal/stillCopy"
 import { Glass } from "../../internal/Glass"
 import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, Overlay, overlayTiming } from "../../internal/Overlay"
 import { androidGray, androidSelector, barSurface, withAlpha, dangerText } from "../../theme/material"
@@ -150,26 +151,46 @@ function useMenu(part: string) {
   return context
 }
 
-/** The menu's place: a trigger or an anchor in a List row tells the menu its row, one in a bar that it is the bar's */
+/**
+ * The menu's place: a trigger or an anchor in a List row tells the menu its row, one in a bar that it is the bar's. A
+ * still copy of one (a stack's bar drawn on the screen it leaves) tells the menu nothing: the live one stands for it.
+ */
 function useMenuPlace(part: string) {
   const menu = useMenu(part)
   const { setRowFrame, setHeader } = menu
+  const copy = useStillCopy()
   // A trigger in a List row tells the menu its row; one in a bar that it is the bar's (Android's header menu)
   const frame = useContext(RowFrameContext)
   const inBar = useContext(BarItemContext) != null
   useLayoutEffect(() => {
+    if (copy) return
     setRowFrame(frame)
     return () => setRowFrame(null)
-  }, [frame, setRowFrame])
+  }, [copy, frame, setRowFrame])
   useLayoutEffect(() => {
+    if (copy) return
     setHeader(inBar)
     return () => setHeader(false)
-  }, [inBar, setHeader])
-  return menu
+  }, [copy, inBar, setHeader])
+  return copy ? { ...menu, setTrigger: undefined, place: undefined } : menu
+}
+
+type MenuTriggerProps = { children: ReactElement<{ onPress?: (event: GestureResponderEvent) => void }>; style?: StyleProp<ViewStyle> }
+
+/** Whether this part stands in a still copy of a moving bar without its menu (set round the old screen's bar). */
+function useUnwired() {
+  const copy = useStillCopy()
+  const context = useContext(MenuContext)
+  return copy && context == null
 }
 
 /** The element that opens the menu: a Button or anything with `onPress`. */
-function MenuTrigger({ children, style }: { children: ReactElement<{ onPress?: (event: GestureResponderEvent) => void }>; style?: StyleProp<ViewStyle> }) {
+function MenuTrigger(props: MenuTriggerProps) {
+  // A still copy of a moving bar holding the trigger without its menu (set round the old screen's bar) draws the element
+  return useUnwired() ? <View style={[styles.trigger, props.style]}>{props.children}</View> : <WiredMenuTrigger {...props} />
+}
+
+function WiredMenuTrigger({ children, style }: MenuTriggerProps) {
   const { open, setOpen, setTrigger, place } = useMenuPlace("Menu.Trigger")
   const onPress = isValidElement(children) ? children.props.onPress : undefined
   const child = isValidElement(children)
@@ -184,7 +205,7 @@ function MenuTrigger({ children, style }: { children: ReactElement<{ onPress?: (
     : children
   return (
     // A trigger that moves while its menu is open takes the menu with it
-    <View ref={setTrigger as never} collapsable={false} onLayout={open ? place : undefined} style={[styles.trigger, style]}>
+    <View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style]}>
       {child}
     </View>
   )
@@ -196,10 +217,14 @@ MenuTrigger.displayName = "Menu.Trigger"
  * drawn at the end as a mark, not a button (a button inside the row's button would be a second control). The menu
  * stands at the anchor as at a trigger.
  */
-function MenuAnchorPoint({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+function MenuAnchorPoint(props: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return useUnwired() ? <View style={[styles.trigger, props.style]}>{props.children}</View> : <WiredMenuAnchor {...props} />
+}
+
+function WiredMenuAnchor({ children, style }: { children?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { open, setTrigger, place } = useMenuPlace("Menu.Anchor")
   return (
-    <View ref={setTrigger as never} collapsable={false} onLayout={open ? place : undefined} style={[styles.trigger, style]}>
+    <View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style]}>
       {children}
     </View>
   )
@@ -232,6 +257,11 @@ export type MenuContentProps = {
 }
 
 function MenuContent(props: MenuContentProps) {
+  // A still copy opens nothing: without its menu it draws nothing either
+  return useUnwired() ? null : <WiredMenuContent {...props} />
+}
+
+function WiredMenuContent(props: MenuContentProps) {
   const menu = useMenu("Menu.Content")
   // A menu whose items say `checked` (true or false) is a set of options: it keeps the checkmark's column, as Select's
   return <MenuSurface {...props} check={hasCheckedItems(props.children)} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} onClose={() => menu.setOpen(false)} />

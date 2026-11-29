@@ -1,5 +1,5 @@
-import { cloneElement, createContext, isValidElement, memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { cloneElement, createContext, createElement, isValidElement, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { Animated, I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type LayoutRectangle, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   BarBackdrop,
@@ -14,6 +14,7 @@ import {
   useAndroidGlass,
 } from "../../internal/BarBackdrop"
 import { physicalPadding, useRTL } from "../../internal/direction"
+import { StillCopyContext } from "../../internal/stillCopy"
 import { Glass, useAndroidClear } from "../../internal/Glass"
 import { curves } from "../../internal/motion"
 import { divider, withAlpha } from "../../theme/material"
@@ -67,8 +68,35 @@ export type ToolbarProps = ViewProps & {
    * scroll view's top or bottom padding, each page of a Pager).
    */
   floating?: boolean
+  /**
+   * A move between the screens of a stack that the bar stays over: the bar of the screen it comes from and the move's
+   * progress. iOS 27.2's push, measured on the simulator: the glass buttons stand still above the screens, an item
+   * both bars have (the same look) as it is, one that changes fading out (40–240ms) as its successor fades in
+   * (100–300ms); the title, the large title, the rows and the bar's edge travel with their screens, the incoming ones
+   * on the card, the outgoing ones a third as far and covered by it, the incoming title passing under the buttons.
+   * Android's bar stays as Material's fade through runs: its parts fade out over the first 35% of the move and the
+   * new ones in over the rest; what both bars share (a back button, the same background) stays drawn. With Reduce
+   * Motion the parts crossfade in place. Drop it once the move ends. The other bar, and on an iOS back this bar's screen
+   * under the leaving card, are drawn as copies: their elements' refs are left out and their fields take no focus, but
+   * a component that sets a ref of its own (one from a context, say) sets it in a copy too, and a copy starts from its
+   * parts' first state.
+   */
+  transition?: ToolbarTransition
   style?: StyleProp<ViewStyle>
   children?: ReactNode
+}
+
+/** A move between the screens of a stack, for `Toolbar transition`. */
+export type ToolbarTransition = {
+  /** The bar of the screen this one takes over from: the one under it on a push, the one leaving on a back. */
+  from: ReactElement<ToolbarProps>
+  /**
+   * 0 as the move starts, 1 once this bar's screen is in front: the incoming card's progress on a push, 1 less the
+   * leaving card's on a back (a gesture's too). The fades are timed for a card that moves as UIKit's (τ ≈ 78ms).
+   */
+  progress: Animated.Value | Animated.AnimatedInterpolation<number>
+  /** `push`: this bar's screen comes in over the other; `back`: the other leaves, uncovering this one. @default "push" */
+  direction?: "push" | "back"
 }
 
 /** The room the floating bars of a screen take at its top and bottom. */
@@ -98,6 +126,20 @@ const NO_INSET: ToolbarInset = { top: 0, bottom: 0 }
 
 type Placement = { placement: ToolbarPlacement; plain?: boolean }
 const ToolbarContext = createContext<Placement>({ placement: "top" })
+
+/**
+ * Which parts of a bar one layer of its transition draws: its background, its screen's parts (the title, the large
+ * title, the middle and the rows) and each side's items. A part left out keeps its room unseen, so every layer of a
+ * bar lays out the same.
+ */
+type BarLayer = { backdrop: boolean; screen: boolean; leading: boolean; trailing: boolean }
+const BAR_LAYERS: Record<string, BarLayer> = {}
+const barLayer = (backdrop: boolean, screen: boolean, leading: boolean, trailing: boolean) =>
+  (BAR_LAYERS[`${+backdrop}${+screen}${+leading}${+trailing}`] ??= { backdrop, screen, leading, trailing })
+const EVERY_PART = barLayer(true, true, true, true)
+/** A copy of a bar's background alone (one both bars share): it mounts none of the bar's parts */
+const BACKDROP_ONLY = barLayer(true, false, false, false)
+const BarLayerContext = createContext<BarLayer>(EVERY_PART)
 
 /** The leading items: a back button. */
 function ToolbarLeading({ children, style, ...rest }: ViewProps) {
@@ -515,11 +557,15 @@ function ToolbarRoot({
   canvasColor,
   safeArea = true,
   floating = false,
+  transition,
   style,
   children,
   ...rest
 }: ToolbarProps) {
   const theme = useTheme()
+  // The bar's place among its siblings, kept in step, for the layers of a move to lie over it from its first frame
+  const [frame, setFrame] = useState<LayoutRectangle | null>(null)
+  const outerLayer = useContext(BarLayerContext)
   const insetStore = useContext(InsetContext)
   const setInset = insetStore?.set
   // The bar's height as last laid out: a bar turned floating (or moved) without a new size tells no new layout
@@ -641,7 +687,17 @@ function ToolbarRoot({
   const middleKey = content ? (content.props.fill ? "search" : "content") : title && !large ? "title" : "none"
   const hasLeading = !!(leading || sideStyle)
   const hasTrailing = !!(trailing || sideStyle)
-  const swap = useSearchSwap({ searching, middle: middleKey, trailing: hasTrailing, start }, android, theme.reducedMotion)
+  // Over a move between screens the move fades the parts: the search swaps at once, keeping no old part to fade
+  const swap = useSearchSwap({ searching, middle: middleKey, trailing: hasTrailing, start }, android, theme.reducedMotion || transition != null)
+  // A move between screens: the bar draws its own parts coming in (keeping their state), the other bar's are drawn
+  // over and under it; a copy of the layers of a move draws only what its BarLayer asks
+  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, canvasColor, safeArea, style, leading, trailing, rows, title, content }, theme) : null
+  const progress = transition?.progress as Animated.Value | undefined
+  // The bar's own parts follow a copy of the move's progress: a move driven natively would otherwise take the bar's own
+  // animated values (Android's search swap on the same views) into the native graph for good
+  const mirrored = useMirror(progress)
+  const motion = plan && mirrored ? liveMotion(plan, mirrored, frame?.width ?? 0, swap.rtl) : null
+  const layer = motion ? motion.layer : outerLayer
   const { open, leaving } = swap
   const shut = open.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })
   const toEnd = swap.rtl ? -MENU_SHIFT : MENU_SHIFT
@@ -668,7 +724,9 @@ function ToolbarRoot({
       <Animated.View
         key={middleKey}
         onLayout={track(middleKey)}
-        style={[(middleKey === "title" ? start : middleKey === "search") ? styles.grow : styles.middle, look(middleKey === "search", middleKey === "search")]}
+        {...unseen(layer.screen)}
+        ref={inertIf(!layer.screen)}
+        style={[(middleKey === "title" ? start : middleKey === "search") ? styles.grow : styles.middle, look(middleKey === "search", middleKey === "search"), motion?.screen, unseenStyle(layer.screen)]}
       >
         {middleKey === "title" ? titleBox(start, false) : <Held hold={false}>{content}</Held>}
       </Animated.View>
@@ -677,21 +735,34 @@ function ToolbarRoot({
     <Animated.View
       key={leaving.middle.key}
       {...LEFT_BEHIND}
-      style={[away(leaving.middle.place), styles.awayMiddle, look(leaving.middle.key === "search", leaving.middle.key === "search")]}
+      style={[away(leaving.middle.place), styles.awayMiddle, look(leaving.middle.key === "search", leaving.middle.key === "search"), motion?.screen, unseenStyle(layer.screen)]}
     >
       {leaving.middle.key === "title" ? titleBox(leaving.middle.start, true) : <Held hold>{null}</Held>}
     </Animated.View>
   ) : null
   const trailingSide = hasTrailing ? (
-    <Animated.View key="trailing" onLayout={track("trailing")} style={[sideStyle, styles.sideEnd, sideMin(sideWidths.trailing, sideWidths.leading), look(searching, true)]}>
+    <Animated.View
+      key="trailing"
+      onLayout={track("trailing")}
+      {...unseen(layer.trailing)}
+      ref={inertIf(!layer.trailing)}
+      style={[sideStyle, styles.sideEnd, sideMin(sideWidths.trailing, sideWidths.leading), look(searching, true), motion?.trailing, unseenStyle(layer.trailing)]}
+    >
       <Held hold={false}>{measured("trailing", trailing)}</Held>
     </Animated.View>
   ) : leaving?.trailing ? (
-    <Animated.View key="trailing" {...LEFT_BEHIND} style={[away(leaving.trailing), styles.sideEnd, styles.awayTrailing, look(!searching, true)]}>
+    <Animated.View key="trailing" {...LEFT_BEHIND} style={[away(leaving.trailing), styles.sideEnd, styles.awayTrailing, look(!searching, true), motion?.trailing, unseenStyle(layer.trailing)]}>
       <Held hold>{null}</Held>
     </Animated.View>
   ) : null
+  // The bar's own props, for the layers of a move to draw its screen under a leaving card
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled, canvasColor, safeArea, style, children }
+  const layers = (which: "under" | "over") =>
+    plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
+  // One shape with a move or without, so the bar keeps its state (and its told room) as one starts and ends
   return (
+    <>
+    {layers("under")}
     <ToolbarContext.Provider value={bar}>
       <BarItemContext.Provider value={item}>
         <BarFieldContext.Provider value={field}>
@@ -700,12 +771,24 @@ function ToolbarRoot({
             {...rest}
             onLayout={(event) => {
               rest.onLayout?.(event)
+              const laid = event.nativeEvent.layout
+              setFrame((old) => (old && old.x === laid.x && old.y === laid.y && old.width === laid.width && old.height === laid.height ? old : laid))
               measuredHeight.current = event.nativeEvent.layout.height
               if (floating) setInset?.(top ? "top" : "bottom", event.nativeEvent.layout.height)
             }}
             style={[{ paddingTop, paddingBottom }, sides(gutter), floating ? (top ? styles.floatTop : styles.floatBottom) : null, style]}
           >
-            {backdrop}
+            {!layer.backdrop ? null : motion?.backdrop ? (
+              // The edge moves with its screen: the backdrop over the bar's box, as it lies in the bar
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, motion.backdrop]}>
+                {backdrop}
+              </Animated.View>
+            ) : (
+              backdrop
+            )}
+            {/* A copy of the background alone is given the bar's height and mounts none of its parts */}
+            {layer === BACKDROP_ONLY ? null : (
+            <>
             <View
               ref={swap.ref}
               onLayout={android ? swap.onRow : undefined}
@@ -713,33 +796,352 @@ function ToolbarRoot({
             >
               {/* A row set from the start leaves out an empty side, which would push the rest a gap in */}
               {hasLeading ? (
-                <View key="leading" style={[sideStyle, styles.sideStart, sideMin(sideWidths.leading, sideWidths.trailing)]}>
+                <Animated.View
+                  key="leading"
+                  {...unseen(layer.leading)}
+                  ref={inertIf(!layer.leading)}
+                  style={[sideStyle, styles.sideStart, sideMin(sideWidths.leading, sideWidths.trailing), motion?.leading, unseenStyle(layer.leading)]}
+                >
                   {measured("leading", leading)}
-                </View>
+                </Animated.View>
               ) : null}
               {leavingMiddle}
               {middle}
               {trailingSide}
             </View>
             {large && title ? (
-              <View style={{ marginTop: theme.length("--toolbar-large-title-gap", 13.3) }}>
+              <Animated.View
+                {...unseen(layer.screen)}
+                ref={inertIf(!layer.screen)}
+                style={[{ marginTop: theme.length("--toolbar-large-title-gap", 13.3) }, motion?.screen, unseenStyle(layer.screen)]}
+              >
                 <BarTitle title={title.props} large start />
-              </View>
+              </Animated.View>
             ) : null}
             <RowEdgeContext.Provider value={rowEdge}>
               {rows.map((row, index) => (
-                <View key={row.key} style={{ marginTop: android ? 8 : index === 0 && large && title ? rowUnderTitle(theme, title.props.subtitle != null) : theme.length("--toolbar-row-gap", 10) }}>
+                <Animated.View
+                  key={row.key}
+                  {...unseen(layer.screen)}
+                  ref={inertIf(!layer.screen)}
+                  style={[
+                    { marginTop: android ? 8 : index === 0 && large && title ? rowUnderTitle(theme, title.props.subtitle != null) : theme.length("--toolbar-row-gap", 10) },
+                    motion?.screen,
+                    unseenStyle(layer.screen),
+                  ]}
+                >
                   {row}
-                </View>
+                </Animated.View>
               ))}
             </RowEdgeContext.Provider>
+            </>
+            )}
           </View>
         </BarFieldContext.Provider>
       </BarItemContext.Provider>
     </ToolbarContext.Provider>
+    {layers("over")}
+    </>
   )
 }
 ToolbarRoot.displayName = "Toolbar"
+
+/**
+ * Two parts of bars look the same: the same elements with the same props, whatever their handlers (a back button
+ * both screens have, its press closing a different screen).
+ */
+function sameLook(a: unknown, b: unknown, depth = 0): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a === "function" && typeof b === "function") return true
+  if (depth > 10 || a == null || b == null || typeof a !== "object" || typeof b !== "object") return false
+  if (isValidElement(a) || isValidElement(b)) {
+    // A side's own key is its place among the bar's parts, which a bar with a title and one without number apart
+    return isValidElement(a) && isValidElement(b) && a.type === b.type && (depth === 0 || a.key === b.key) && sameLook(a.props, b.props, depth + 1)
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((value, index) => sameLook(value, b[index], depth + 1))
+  }
+  // An instance of a class (an animated value) is the same only as itself
+  if (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype) return false
+  const keys = Object.keys(a)
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameLook((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], depth + 1))
+  )
+}
+
+/** iOS 27.2's push: the card leaves 0.81 of its way each frame (τ ≈ 78ms), so its progress at a time of the move. */
+const pushedAt = (ms: number) => 1 - Math.exp(-ms / 78)
+/** An item that changes fades out from 40ms to 240ms, easing out, and blurs as it goes. */
+const OLD_ITEM = { inputRange: [0, 40, 80, 120, 160, 200, 240].map(pushedAt), outputRange: [1, 1, 0.64, 0.36, 0.16, 0.04, 0], extrapolate: "clamp" as const }
+/** Its successor (a new back button too) fades in from 100ms to 300ms. */
+const NEW_ITEM = { inputRange: [0, 100, 300].map(pushedAt), outputRange: [0, 0, 1], extrapolate: "clamp" as const }
+/** Material's fade through: the old parts out over the first 35% of the move, the new ones in over the rest. */
+const FADE_OUT = { inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: "clamp" as const }
+const FADE_IN = { inputRange: [0.35, 1], outputRange: [0, 1], extrapolate: "clamp" as const }
+/** How far a layer's clip reaches above and below the bar, for the edges drawn past it and a taller bar. */
+const CLIP_ROOM = 400
+
+/** Reduce Motion on iOS: the parts crossfade over the whole move. */
+const CROSSFADE_OUT = { inputRange: [0, 1], outputRange: [1, 0] }
+const CROSSFADE_IN = { inputRange: [0, 1], outputRange: [0, 1] }
+
+/** What a move asks of a bar: the bar it comes from, how it moves and what the two bars share. */
+type MovePlan = {
+  from: ToolbarProps
+  /** Android's fade through, or Reduce Motion's crossfade: nothing moves */
+  fade: boolean
+  /** Android's fade through (the old parts out by 35%, the new in from there); Reduce Motion crossfades on both */
+  fadeThrough: boolean
+  push: boolean
+  keepLeading: boolean
+  keepTrailing: boolean
+  /** The same background under both bars (where nothing moves, it stays drawn) */
+  keepBackdrop: boolean
+}
+
+type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "style"> & {
+  rows: ReactElement[]
+  title?: ReactElement<ToolbarTitleProps>
+  content?: ReactElement<ToolbarContentProps>
+}
+
+/**
+ * Whether two bars stand on one frame: the same middle of the row and the same rows (drawn alike, as they set the bar's
+ * height), titles of one shape (large or inline, a subtitle, a picture, its lines), the same safe area and the same
+ * height in their styles. A background is shared only between bars of one frame, or the live one would draw it at its
+ * own height under the old bar's parts.
+ */
+function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
+  const top = (now.placement ?? "top") === "top"
+  const large = (bar: FrameOf) => top && !android && bar.titleStyle === "large"
+  // A title's text is the screen's own; its shape sets the row's height
+  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image })
+  const size = (style: StyleProp<ViewStyle>) => {
+    const flat = StyleSheet.flatten(style) ?? {}
+    return [flat.height, flat.minHeight, flat.maxHeight, flat.paddingTop, flat.paddingBottom, flat.paddingVertical, flat.padding].join()
+  }
+  return (
+    sameLook(from.content, now.content) &&
+    sameLook(from.rows, now.rows) &&
+    sameLook(shape(from), shape(now)) &&
+    large(from) === large(now) &&
+    (from.safeArea ?? true) === (now.safeArea ?? true) &&
+    size(from.style) === size(now.style)
+  )
+}
+
+function planMove(
+  transition: ToolbarTransition,
+  now: Pick<ToolbarProps, "background" | "scrolled" | "canvasColor"> & FrameOf & { leading?: ReactElement; trailing?: ReactElement },
+  theme: Theme,
+): MovePlan {
+  const from: ToolbarProps = { ...transition.from.props, floating: false, transition: undefined, testID: undefined, onLayout: undefined }
+  const before = parts(from.children)
+  const android = theme.isAndroid
+  const top = (now.placement ?? "top") === "top"
+  const mode = (background?: ToolbarBackground) => background ?? (top && !android ? "glass" : "soft")
+  // A bar draws its items by its place, Android's classic bar (plain icons), content under it (a raised glass) and the
+  // screen's color: an action is shared only between bars that draw it alike
+  const plain = (background?: ToolbarBackground) => android && top && mode(background) === "hard"
+  const alike =
+    (from.placement ?? "top") === (now.placement ?? "top") && plain(from.background) === plain(now.background) && !!from.scrolled === !!now.scrolled && from.canvasColor === now.canvasColor
+  return {
+    from,
+    fade: android || theme.reducedMotion,
+    fadeThrough: android && !theme.reducedMotion,
+    push: (transition.direction ?? "push") === "push",
+    keepLeading: alike && sameLook(before.leading, now.leading),
+    keepTrailing: alike && sameLook(before.trailing, now.trailing),
+    keepBackdrop:
+      mode(from.background) === mode(now.background) &&
+      !!from.scrolled === !!now.scrolled &&
+      from.canvasColor === now.canvasColor &&
+      (from.placement ?? "top") === (now.placement ?? "top") &&
+      sameFrame({ ...from, rows: before.rows, title: before.title, content: before.content }, now, android),
+  }
+}
+
+type PartLook = Animated.WithAnimatedValue<ViewStyle>
+type LiveMotion = { layer: BarLayer; screen?: PartLook; backdrop?: PartLook; leading?: PartLook; trailing?: PartLook }
+
+/**
+ * How the bar draws its own parts through a move, in place, so they keep their state: on an iOS push its screen's parts
+ * and its edge ride the card and the items that change fade in; on a back its screen lies under the leaving card,
+ * drawn clipped under the bar (TransitionLayers), and only its items are its own; where nothing moves its new parts
+ * fade in. What both bars share stays as it is.
+ */
+function liveMotion(plan: MovePlan, progress: Animated.Value, width: number, rtl: boolean): LiveMotion {
+  if (plan.fade) {
+    const comeIn = { opacity: progress.interpolate(plan.fadeThrough ? FADE_IN : CROSSFADE_IN) }
+    // A shared background is drawn under the old parts (TransitionLayers), so the bar leaves its own out
+    return {
+      layer: plan.keepBackdrop ? barLayer(false, true, true, true) : EVERY_PART,
+      screen: comeIn,
+      backdrop: plan.keepBackdrop ? undefined : comeIn,
+      leading: plan.keepLeading ? undefined : comeIn,
+      trailing: plan.keepTrailing ? undefined : comeIn,
+    }
+  }
+  const comeIn = { opacity: progress.interpolate(NEW_ITEM) }
+  const items = { leading: plan.keepLeading ? undefined : comeIn, trailing: plan.keepTrailing ? undefined : comeIn }
+  if (!plan.push) return { layer: barLayer(false, false, true, true), ...items }
+  const card = { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [(rtl ? -1 : 1) * width, 0] }) }] }
+  return { layer: EVERY_PART, screen: card, backdrop: card, ...items }
+}
+
+/**
+ * The props of a bar's style that place it among its siblings: a layer of a move already lies on the bar's frame. A
+ * size in points stays (a bar of a set height lays out its items in it); one of the bar's parent (a percent, a flex)
+ * gives way to the height the bar was laid out at.
+ */
+const PLACING = new Set(["position", "top", "bottom", "left", "right", "start", "end", "flex", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "zIndex", "transform", "display", "aspectRatio"])
+const SIZING = new Set(["width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight"])
+const innerStyle = (style: StyleProp<ViewStyle>, height: number) => {
+  const flat = StyleSheet.flatten(style) ?? {}
+  const kept = Object.fromEntries(
+    Object.entries(flat).filter(([key, value]) => !PLACING.has(key) && !key.startsWith("margin") && !key.startsWith("inset") && !(SIZING.has(key) && typeof value !== "number")),
+  ) as ViewStyle
+  // A bar sized by its parent (filling it, or a percent of it) keeps the height it was laid out at, the bar's frame
+  const grows = (value: unknown) => typeof value === "number" && value > 0
+  const byParent =
+    grows(flat.flex) ||
+    grows(flat.flexGrow) ||
+    (flat.flexBasis != null && flat.flexBasis !== "auto") ||
+    [flat.height, flat.minHeight, flat.maxHeight].some((value) => value != null && typeof value !== "number")
+  return byParent ? { ...kept, height } : kept
+}
+
+/** What a copy's elements leave off: a field taking the focus, a menu or a popover open over the screen. */
+const QUIET: Record<string, false> = { autoFocus: false, open: false, defaultOpen: false, visible: false }
+
+/**
+ * A bar's parts for a copy of it: the same elements without their refs, which stay with the bar's own children (a
+ * copy that attached one would clear it as it goes), in their children and in the props that hold elements (a title's
+ * image, a subtitle), with no field taking the focus and no menu, popover or tip open (its overlay would stand outside
+ * the copy, over the screen).
+ */
+function copied(node: ReactNode): ReactNode {
+  if (Array.isArray(node)) return node.map(copied)
+  if (!isValidElement(node)) return node
+  const { ref: _ref, ...props } = node.props as Record<string, unknown>
+  for (const [key, value] of Object.entries(props)) {
+    if (key in QUIET && value) props[key] = QUIET[key]
+    // A single child stays single and a render function stays as it is
+    else if (isValidElement(value) || Array.isArray(value)) props[key] = copied(value as ReactNode)
+  }
+  // An element with no key keeps none (a key of null would read as the key "null")
+  return createElement(node.type, node.key == null ? props : { ...props, key: node.key })
+}
+
+/**
+ * On the web a copy, and a part of the bar a move hides, is inert: out of the keyboard's way as well as the pointer's
+ * and the screen reader's. A part shown again is not (one callback for each, so a part's ref changes only with it).
+ */
+const inertAs = (inert: boolean) => (node: unknown) => {
+  if (Platform.OS === "web" && node) (node as { inert?: boolean }).inert = inert
+}
+const INERT = inertAs(true)
+const LIVE = inertAs(false)
+const inertIf = (inert: boolean) => (inert ? INERT : LIVE)
+const inertOnWeb = INERT
+
+/** A JS-driven copy of a move's progress, kept in step with it from before the first frame. */
+function useMirror(progress: Animated.Value | undefined) {
+  const [mirror] = useState(() => new Animated.Value(0))
+  useLayoutEffect(() => {
+    if (!progress) return
+    // Animated's own reading of the value as last known to JS
+    mirror.setValue((progress as unknown as { __getValue?: () => number }).__getValue?.() ?? 0)
+    const id = progress.addListener(({ value }) => mirror.setValue(value))
+    return () => progress.removeListener(id)
+  }, [progress, mirror])
+  return progress ? mirror : undefined
+}
+
+/**
+ * The other bar's parts through a move (and, on an iOS back, this bar's screen under the leaving card), as copies over
+ * the bar's frame that take no touches and stay unread. Under the bar: on iOS the screen under the card, a third as far,
+ * its clip moving with the card's edge, and on a back the leaving card's screen; where nothing moves the old parts
+ * fading out. Over it, on iOS: the old items that change, fading out over the new ones, the incoming title passing under
+ * them.
+ */
+function TransitionLayers({
+  which,
+  plan,
+  to,
+  progress,
+  frame,
+  rtl,
+  floating,
+  testID,
+}: {
+  which: "under" | "over"
+  plan: MovePlan
+  to: ToolbarProps
+  progress: Animated.Value
+  frame: LayoutRectangle | null
+  rtl: boolean
+  floating: boolean
+  testID?: string
+}) {
+  if (!frame) return null
+  const { from } = plan
+  const sign = rtl ? -1 : 1
+  const width = frame.width
+  const top = (to.placement ?? "top") === "top"
+  const layer = (key: string, props: ToolbarProps, drawn: BarLayer, look: Animated.WithAnimatedValue<StyleProp<ViewStyle>>) => (
+    <Animated.View key={key} ref={inertOnWeb} testID={testID ? `${testID}-${key}` : undefined} {...LEFT_BEHIND} style={[top ? styles.layerTop : styles.layerBottom, look]}>
+      <BarLayerContext.Provider value={drawn}>
+        {/* A copy tells nothing to the parts around the bar (a menu its trigger): the live bar does */}
+        <StillCopyContext.Provider value>
+          {/* A background alone takes the bar's height, having no parts to lay out */}
+          <ToolbarRoot {...props} style={[innerStyle(props.style, frame.height), drawn === BACKDROP_ONLY ? { height: frame.height } : null]} floating={false}>
+            {copied(props.children)}
+          </ToolbarRoot>
+        </StillCopyContext.Provider>
+      </BarLayerContext.Provider>
+    </Animated.View>
+  )
+  const layers: ReactElement[] = []
+  if (which === "under") {
+    if (plan.fade) {
+      // The background both bars share stays under the old parts and the new ones (an opaque one would hide the old)
+      if (plan.keepBackdrop) layers.push(layer("backdrop", to, BACKDROP_ONLY, null))
+      const old = barLayer(!plan.keepBackdrop, true, !plan.keepLeading, !plan.keepTrailing)
+      layers.push(layer("from", from, old, { opacity: progress.interpolate(plan.fadeThrough ? FADE_OUT : CROSSFADE_OUT) }))
+    } else {
+      const screen = barLayer(true, true, false, false)
+      // The screen under the card goes a third as far, covered by it: its clip moves with the card's edge
+      const clip = progress.interpolate({ inputRange: [0, 1], outputRange: plan.push ? [0, -sign * width] : [-sign * width, 0] })
+      const under = progress.interpolate({ inputRange: [0, 1], outputRange: plan.push ? [0, 0.7 * sign * width] : [0.7 * sign * width, 0] })
+      layers.push(
+        <Animated.View key="under" pointerEvents="none" style={[styles.clip, { transform: [{ translateX: clip }] }]}>
+          {layer("under", plan.push ? from : to, screen, [top ? { top: CLIP_ROOM } : { bottom: CLIP_ROOM }, { transform: [{ translateX: under }] }])}
+        </Animated.View>,
+      )
+      // On a back the leaving card carries its screen's parts off
+      if (!plan.push) layers.push(layer("card", from, screen, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, sign * width] }) }] }))
+    }
+  } else if (!plan.fade && (!plan.keepLeading || !plan.keepTrailing)) {
+    layers.push(layer("from-items", from, barLayer(false, false, !plan.keepLeading, !plan.keepTrailing), { opacity: progress.interpolate(OLD_ITEM) }))
+  }
+  if (!layers.length) return null
+  // The frame is measured from the parent's left; a phone in a right-to-left layout reads `left` as the start edge
+  const horizontal = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL ? { right: frame.x } : { left: frame.x }
+  // Under the bar it stands at the bar's own level (its style's zIndex, or a floating bar's), drawn before it; over it,
+  // at that level or a raised one, drawn after it
+  const level = StyleSheet.flatten(to.style)?.zIndex ?? (floating ? RAISED : undefined)
+  const zIndex = which === "over" ? Math.max(level ?? 0, RAISED) : level
+  return (
+    <View pointerEvents="none" style={[styles.layers, horizontal, { top: frame.y, width: frame.width, height: frame.height, zIndex }]}>
+      {layers}
+    </View>
+  )
+}
+
+/** A floating bar's level over its screen, and the least a move's layers over a bar stand at. */
+const RAISED = 2
 
 /** Android's swap of its bar and its search: 150ms, accelerating then decelerating. */
 const SEARCH_SWAP = { duration: 150, easing: curves.accelerateDecelerate }
@@ -758,6 +1160,9 @@ const Held = memo(
 )
 
 const LEFT_BEHIND = { pointerEvents: "none", "aria-hidden": true, accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants" } as const
+/** A part a layer of a transition leaves out keeps its room, unseen, untouchable and unread. */
+const unseen = (drawn: boolean) => (drawn ? null : LEFT_BEHIND)
+const unseenStyle = (drawn: boolean) => (drawn ? null : styles.unseen)
 
 /** A part of the row from its start edge, so it reads the same in a right-to-left row. */
 type Place = { start: number; width: number }
@@ -860,8 +1265,13 @@ const styles = StyleSheet.create({
   middle: { flexShrink: 1, alignItems: "center", minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
   groupGlass: { position: "absolute", top: 0, bottom: 0, end: 0 },
-  floatTop: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 2 },
-  floatBottom: { position: "absolute", bottom: 0, left: 0, right: 0, zIndex: 2 },
+  floatTop: { position: "absolute", top: 0, left: 0, right: 0, zIndex: RAISED },
+  floatBottom: { position: "absolute", bottom: 0, left: 0, right: 0, zIndex: RAISED },
+  unseen: { opacity: 0 },
+  layers: { position: "absolute" },
+  layerTop: { position: "absolute", top: 0, left: 0, right: 0 },
+  layerBottom: { position: "absolute", bottom: 0, left: 0, right: 0 },
+  clip: { position: "absolute", left: 0, right: 0, top: -CLIP_ROOM, bottom: -CLIP_ROOM, overflow: "hidden" },
   awayMiddle: { justifyContent: "center" },
   awayTrailing: { alignItems: "center" },
 })

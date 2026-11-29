@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton, Input, List, ListItem, NavigationButton, SegmentedControl, Toolbar, useTheme } from '@plexui/react-native';
 import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, PlusLg, Search, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
-import { I18nManager, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
 import { ORDER_FORM, orderDetail, ordersIn, type OrderView } from '../../toolbarOrders';
@@ -10,7 +10,7 @@ import { useNativePlatform } from '../platform';
 
 // The docs see react-native and @plexui/react-native untyped (types/plexui-react-native.d.ts): the shapes used here
 type ScrollEvent = { nativeEvent: { contentOffset: { y: number } } };
-type LayoutEvent = { nativeEvent: { layout: { height: number } } };
+type LayoutEvent = { nativeEvent: { layout: { height: number; width: number } } };
 type ToolbarTitleAlign = 'center' | 'start';
 
 /**
@@ -581,3 +581,132 @@ export const OpaqueBar = docsDemo(function OpaqueBar() {
     </>
   );
 });
+
+type StackScreen = 'Mailboxes' | 'Inbox' | 'Message';
+const STACK_ROWS: Record<StackScreen, { label: string; next?: StackScreen }[]> = {
+  Mailboxes: [{ label: 'Inbox', next: 'Inbox' }, { label: 'VIP' }, { label: 'Flagged' }, { label: 'Drafts' }],
+  Inbox: [{ label: 'Quarterly report', next: 'Message' }, { label: 'Team offsite' }, { label: 'Invoice 2041' }],
+  Message: [{ label: 'From', next: undefined }, { label: 'To' }, { label: 'Attachments' }],
+};
+/** iOS 27.2's push: the card leaves 0.81 of its way each frame (τ ≈ 78ms), over about half a second */
+const PUSH_MS = 500;
+const pushEasing = (t: number) => (1 - Math.exp((-t * PUSH_MS) / 78)) / (1 - Math.exp(-PUSH_MS / 78));
+/** Material's fade through: 300ms on its standard curve */
+const FADE_THROUGH_MS = 300;
+
+/**
+ * A stack under one bar: Mailboxes, an inbox and a message, each a tap deeper, with Back to return. The bar stays over
+ * the moves (`transition`, the bar it comes from and the move's progress): on iOS the titles travel with their screens
+ * and the buttons stand still, Back fading in on the first push and staying on the second, the trailing button
+ * crossfading; on Android the bar stays as its parts fade through with the screens.
+ */
+export const Stack = docsDemo(function Stack() {
+  return (
+    <RNScreen screen grouped minHeight={640}>
+      <StackStage />
+    </RNScreen>
+  );
+});
+
+/** The stack itself, inside the phone's screen, where its theme and its canvas color are */
+function StackStage() {
+  const theme = useTheme();
+  const android = theme.isAndroid;
+  // With Reduce Motion the screens crossfade in place, as the bar does
+  const reduced = theme.reducedMotion;
+  // A right-to-left screen pushes from the left, as the bar does
+  const sign = I18nManager.isRTL || (typeof document !== 'undefined' && document.documentElement.dir === 'rtl') ? -1 : 1;
+  const canvas = useScreenCanvas();
+  const [stack, setStack] = useState<StackScreen[]>(['Mailboxes']);
+  const [move, setMove] = useState<{ from: StackScreen; to: StackScreen; direction: 'push' | 'back' } | null>(null);
+  const [progress] = useState(() => new Animated.Value(1));
+  const [width, setWidth] = useState(0);
+  const [barHeight, setBarHeight] = useState(0);
+  const current = stack[stack.length - 1];
+  const run = (from: StackScreen, to: StackScreen, direction: 'push' | 'back', next: StackScreen[]) => {
+    if (move) return;
+    setStack(next);
+    setMove({ from, to, direction });
+    progress.setValue(0);
+    Animated.timing(progress, {
+      toValue: 1,
+      duration: android || reduced ? FADE_THROUGH_MS : PUSH_MS,
+      easing: reduced ? Easing.linear : android ? Easing.bezier(0.2, 0, 0, 1) : pushEasing,
+      useNativeDriver: false,
+    }).start(() => setMove(null));
+  };
+  const back = () => run(current, stack[stack.length - 2], 'back', stack.slice(0, -1));
+  // A screen's bar: Back below the first, the screen's title, its own trailing action
+  const parts = (screen: StackScreen) => [
+    screen === 'Mailboxes' ? null : (
+      <Toolbar.Leading key="leading">
+        <NavigationButton action="back" onPress={back} />
+      </Toolbar.Leading>
+    ),
+    screen === 'Message' ? null : <Toolbar.Title key="title">{screen}</Toolbar.Title>,
+    <Toolbar.Trailing key="trailing">
+      {screen === 'Mailboxes' ? (
+        <IconButton icon={android ? <DotsVertical /> : <DotsHorizontal />} accessibilityLabel="More" />
+      ) : screen === 'Inbox' ? (
+        <IconButton icon={<Filter />} accessibilityLabel="Filter" />
+      ) : (
+        <IconButton icon={android ? <ShareAndroid /> : <Share />} accessibilityLabel="Share" />
+      )}
+    </Toolbar.Trailing>,
+  ];
+  const page = (screen: StackScreen, style?: object) => (
+    <Animated.View key={screen} style={[StyleSheet.absoluteFill, { backgroundColor: canvas }, style]}>
+      <ScrollView contentContainerStyle={{ paddingTop: barHeight + (android ? 12 : 16), paddingHorizontal: android ? 12 : 16 }}>
+        <List>
+          {STACK_ROWS[screen].map((row) => (
+            <ListItem
+              key={row.label}
+              label={row.label}
+              chevron={row.next ? 'disclosure' : undefined}
+              onPress={row.next ? () => run(screen, row.next!, 'push', [...stack, row.next!]) : undefined}
+            />
+          ))}
+        </List>
+      </ScrollView>
+    </Animated.View>
+  );
+  // The screens of a move: on iOS the card over the screen under it, which goes a third as far; on Android the old
+  // one fading out over the first 35% and the new one in over the rest from 92% of its size
+  const pages = !move
+    ? [page(current)]
+    : reduced
+      ? [
+          page(move.from, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }),
+          page(move.to, { opacity: progress }),
+        ]
+      : android
+      ? [
+          page(move.from, { opacity: progress.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' }) }),
+          page(move.to, {
+            opacity: progress.interpolate({ inputRange: [0.35, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [{ scale: progress.interpolate({ inputRange: [0.35, 1], outputRange: [0.92, 1], extrapolate: 'clamp' }) }],
+          }),
+        ]
+      : move.direction === 'push'
+        ? [
+            page(move.from, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, -0.3 * sign * width] }) }] }),
+            page(move.to, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [sign * width, 0] }) }] }),
+          ]
+        : [
+            page(move.to, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [-0.3 * sign * width, 0] }) }] }),
+            page(move.from, { transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [0, sign * width] }) }] }),
+          ];
+  return (
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} onLayout={(event: LayoutEvent) => setWidth(event.nativeEvent.layout.width)}>
+      {pages}
+      <View pointerEvents="box-none" onLayout={(event: LayoutEvent) => setBarHeight(event.nativeEvent.layout.height)} style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+        <Toolbar
+          canvasColor={canvas}
+          transition={move ? { from: <Toolbar canvasColor={canvas}>{parts(move.from)}</Toolbar>, progress, direction: move.direction } : undefined}
+        >
+          {parts(current)}
+        </Toolbar>
+      </View>
+    </View>
+  );
+}
