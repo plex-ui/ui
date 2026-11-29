@@ -51,6 +51,7 @@ export {
   TabBar,
   useTabBarMetrics, useTabBarMinimize,
   type TabBarBackground,
+  type TabBarLabels,
   type TabBarBadgeColor,
   type TabBarItemProps,
   type TabBarProminent,

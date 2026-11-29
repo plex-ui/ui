@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.26.0 (2026-11-29)
+
+### Added
+
+- **`TabBar labels="hidden"`.** The tabs by their symbols alone, as a UITabBar whose items have no titles and Material 3's navigation bar without labels. Measured on iOS 27.2's simulator: the capsule keeps its 62pt, each symbol stands in its middle (7 lower than over a label), and the badges and the selected pill stay where they were. On Android the symbol is centered in its 48dp pill, the badge goes down with it, and the tabs are of one width. A tab's label stays its accessible name, its badge read after it; no tooltip on a long press, as neither system shows one. The search and prominent tabs draw no label either. `labels="visible"` is the default.
+
+### Docs
+
+- **Tab Bar** gains `labels` in the props and as a setting of the Overview.
+
 ## @plexui/react-native 0.25.0 (2026-11-29)
 
 ### Added

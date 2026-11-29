@@ -270,3 +270,45 @@ test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)"
   const native = [248, 201, 164]
   for (let channel = 0; channel < 3; channel++) expect(Math.abs(body[channel] - native[channel])).toBeLessThanOrEqual(6)
 })
+
+/**
+ * A tab bar of symbols alone (labels="hidden"). iOS 27.2's UITabBar with no titles, measured on the simulator: the
+ * capsule keeps its height, each symbol stands in its middle (7 lower than over a label), the badge and the selected
+ * pill stay where they were. Android: the symbol in its pill's middle, the badge with it (8 lower), the tabs of one width.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a tab bar of symbols alone centers each symbol and keeps its name (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const symbol = (id: string) => page.getByTestId(id).locator("svg").first().evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+    const middle = (rect: DOMRect) => rect.top + rect.height / 2
+    const [barShown, barHidden, tabShown, tabHidden, iconShown, iconHidden] = await Promise.all([
+      box(page, "tabs-visible"),
+      box(page, "tabs-hidden"),
+      box(page, "tab-home-visible"),
+      box(page, "tab-home-hidden"),
+      symbol("tab-home-visible"),
+      symbol("tab-home-hidden"),
+    ])
+    // The bar and its tabs keep their size; the symbol moves to its tab's middle
+    expect(barHidden.height).toBeCloseTo(barShown.height, 0)
+    expect(tabHidden.height).toBeCloseTo(tabShown.height, 0)
+    expect(middle(iconHidden) - tabHidden.top).toBeCloseTo(tabHidden.height / 2, 0)
+    expect(middle(iconHidden) - tabHidden.top - (middle(iconShown) - tabShown.top)).toBeCloseTo(platform === "ios" ? 7 : 8, 0)
+    // No label drawn, the name kept
+    await expect(page.getByTestId("tabs-hidden").getByText("Home", { exact: true })).toHaveCount(0)
+    // (Android also lays the labels out once, out of sight, to give its tabs their widths)
+    expect(await page.getByTestId("tabs-visible").getByText("Home", { exact: true }).count()).toBeGreaterThan(0)
+    await expect(page.getByRole("tab", { name: "Alerts, 3" })).toHaveCount(2)
+    // The badge: in place on iOS, with the symbol on Android
+    const badgeTop = async (labels: string) => {
+      const tab = await box(page, `tab-alerts-${labels}`)
+      const badge = await page.getByTestId(`tab-alerts-${labels}`).getByText("3", { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+      return middle(badge) - tab.top
+    }
+    expect((await badgeTop("hidden")) - (await badgeTop("visible"))).toBeCloseTo(platform === "ios" ? 0 : 8, 0)
+    if (platform === "android") {
+      const widths = await Promise.all(["home", "alerts", "find", "settings"].map(async (tab) => (await box(page, `tab-${tab}-hidden`)).width))
+      for (const width of widths) expect(width).toBeCloseTo(widths[0], 0)
+    }
+  })
+}

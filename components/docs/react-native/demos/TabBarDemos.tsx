@@ -71,11 +71,14 @@ function NowPlaying() {
 }
 
 type MinimizeBehavior = 'never' | 'onScrollDown';
+/** The docs read @plexui/react-native untyped (types/plexui-react-native.d.ts), so TabBar's labels type is spelled here */
+type TabBarLabels = 'visible' | 'hidden';
 const BADGE_COLORS = ['default', 'danger', 'accent'] as const;
 type BadgeColorPick = (typeof BADGE_COLORS)[number];
 
-function Screen({ tabs, search, prominent, badges, badgeColor, accessory, minimizeBehavior, toolbarBackground, background }: {
+function Screen({ tabs, labels, search, prominent, badges, badgeColor, accessory, minimizeBehavior, toolbarBackground, background }: {
   tabs: Tab[];
+  labels: TabBarLabels;
   search: boolean;
   prominent: boolean;
   badges: boolean;
@@ -104,6 +107,7 @@ function Screen({ tabs, search, prominent, badges, badgeColor, accessory, minimi
         <TabBar
           value={current.value}
           onValueChange={setTab}
+          labels={labels}
           search={search ? { value: 'search' } : undefined}
           prominent={prominent ? STORE : undefined}
           minimized={minimize && minimized}
@@ -125,6 +129,7 @@ function Screen({ tabs, search, prominent, badges, badgeColor, accessory, minimi
 }
 
 const COUNTS = ['2', '3', '4', '5'] as const;
+const LABELS = ['visible', 'hidden'] as const;
 const MINIMIZE: MinimizeBehavior[] = ['never', 'onScrollDown'];
 
 /** Five tabs at most, the search and prominent circles counted: with a circle the capsule keeps four */
@@ -138,6 +143,7 @@ const tabBarMaxTabs = (search: boolean, prominent: boolean) => 5 - Number(search
 export const Overview = docsDemo(function Overview() {
   const android = useNativePlatform() === 'android';
   const [count, setCount] = useState<(typeof COUNTS)[number]>('4');
+  const [labels, setLabels] = useState<TabBarLabels>('visible');
   const [search, setSearch] = useState(false);
   const [prominent, setProminent] = useState(false);
   const [badges, setBadges] = useState(false);
@@ -158,6 +164,7 @@ export const Overview = docsDemo(function Overview() {
       <RNScreen screen grouped minHeight={640}>
         <Screen
           tabs={TABS.slice(0, Number(shownCount))}
+          labels={labels}
           search={search}
           prominent={prominent}
           badges={badges}
@@ -187,6 +194,7 @@ export const Overview = docsDemo(function Overview() {
             ))}
           </SegmentedControl>
         </DemoControlRow>
+        <Segments name="labels" options={LABELS} value={labels} onChange={setLabels} />
         <DemoControlBoolean name="search" value={search} onChange={setSearch} />
         <DemoControlBoolean name="prominent" value={prominent} onChange={setProminent} />
         <DemoControlBoolean name="badge" value={badges} onChange={setBadges} />

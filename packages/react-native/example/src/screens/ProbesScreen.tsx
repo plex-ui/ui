@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { View } from "react-native"
-import { Badge, BottomSheet, Button, IconButton, List, ListItem, ListStack, NavigationButton, Switch, Text, ThemeProvider, Tip, Toolbar } from "@plexui/react-native"
-import { Heart, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
+import { Badge, BottomSheet, Button, IconButton, List, ListItem, ListStack, NavigationButton, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar } from "@plexui/react-native"
+import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 /**
  * Measured probes, outside the screenshots: a ListStack with a block between its sections, a pressable label badge, a
@@ -112,6 +112,15 @@ export function ProbesScreen() {
           </Tip.Popover>
         </View>
       </View>
+      {/* The same tabs with their labels and by their symbols alone */}
+      {(["visible", "hidden"] as const).map((labels) => (
+        <TabBar key={labels} labels={labels} background="none" safeArea={false} defaultValue="home" aria-label={`Tabs ${labels}`} testID={`tabs-${labels}`}>
+          <TabBar.Item value="home" label="Home" icon={<Home />} testID={`tab-home-${labels}`} />
+          <TabBar.Item value="alerts" label="Alerts" icon={<Bell />} badge={3} testID={`tab-alerts-${labels}`} />
+          <TabBar.Item value="find" label="Find" icon={<Search />} testID={`tab-find-${labels}`} />
+          <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} testID={`tab-settings-${labels}`} />
+        </TabBar>
+      ))}
       <Button onPress={() => setSheet(true)} testID="open-select-sheet">
         Choose albums
       </Button>

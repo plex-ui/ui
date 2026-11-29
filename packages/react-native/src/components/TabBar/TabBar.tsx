@@ -17,6 +17,7 @@ import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, textStyle } from "../Text/Text"
 
 export type TabBarBackground = "soft" | "fade" | "glass" | "hard" | "none"
+export type TabBarLabels = "visible" | "hidden"
 
 export type TabBarSearch = {
   /** The value of the search tab. */
@@ -79,6 +80,14 @@ export type TabBarProps = Omit<ViewProps, "children"> & {
   badgeColor?: TabBarBadgeColor
   /** Pads the bar for the home indicator. @default true */
   safeArea?: boolean
+  /**
+   * `hidden` draws the tabs by their symbols alone, as an app shows its tabs by their symbols (iOS 27.2's UITabBar
+   * with no titles, measured: the capsule keeps its 62pt, each symbol stands in its middle, 7 lower than over a
+   * label, the badges and the selected pill where they were; on Android the symbol centered in its pill, as Material's
+   * bar with no labels, the badge with it, the tabs of one width). Each label stays the tab's accessible name; the
+   * search and prominent tabs draw none either. @default "visible"
+   */
+  labels?: TabBarLabels
   /** Accessible name of the navigation. @default "Tabs" */
   "aria-label"?: string
   /** `TabBar.Item` elements. */
@@ -89,7 +98,7 @@ export type TabBarProps = Omit<ViewProps, "children"> & {
 export type TabBarItemProps = {
   /** The value of the tab. */
   value: string
-  /** The label under the symbol, and the accessible name of the tab. */
+  /** The label under the symbol, and the accessible name of the tab (its only name with `labels="hidden"`). */
   label: string
   /** The symbol, a Plex UI icon. */
   icon: ReactNode
@@ -111,6 +120,8 @@ export type TabBarBadgeColor = "danger" | "accent"
 
 type TabBarContextValue = {
   value: string | undefined
+  /** The tabs show their symbols alone (`labels="hidden"`). */
+  labelsHidden: boolean
   badgeColor?: TabBarBadgeColor
   minimized: boolean
   select: (value: string) => void
@@ -172,12 +183,17 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
       : selected
         ? theme.color("--tab-bar-item-color-selected")
         : theme.color("--tab-bar-item-color")
-  const showLabel = !hideLabel && !collapsed && !circle
+  const showLabel = !hideLabel && !collapsed && !circle && !context.labelsHidden
+  const tabWidth = theme.length("--tab-bar-item-width", 85)
+  const tabHeight = theme.length("--tab-bar-item-height", 54)
   const size: ViewStyle = circle
     ? { width: "100%", height: "100%", justifyContent: "center", paddingVertical: 0 }
     : collapsed
       ? { width: minimizedSize - 2 * capsulePadding, height: minimizedSize - 2 * capsulePadding, justifyContent: "center", paddingVertical: 0 }
-      : { width: theme.length("--tab-bar-item-width", 85), height: theme.length("--tab-bar-item-height", 54), paddingTop: 6, paddingBottom: 7 }
+      : showLabel
+        ? { width: tabWidth, height: tabHeight, paddingTop: 6, paddingBottom: 7 }
+        : // A symbol alone stands in the middle of its tab (UITabBar with no titles); the badge stays where it was
+          { width: tabWidth, height: tabHeight, justifyContent: "center", paddingVertical: 0 }
   const pillOutset = theme.length("--tab-bar-pill-outset", 6)
   // The pill reaches 6 past a tab and stands 4 inside a circle; a minimized tab has none
   const pill: ViewStyle = circle ? { top: capsulePadding, bottom: capsulePadding, left: capsulePadding, right: capsulePadding } : { top: 0, bottom: 0, left: -pillOutset, right: -pillOutset }
@@ -271,7 +287,7 @@ const COUNT_SLIDE = 3
  * behind it). `true` draws a dot of the accent there. It scales in and out about that point (the center of a dot or a
  * one-digit count), staying drawn as it shrinks away.
  */
-function AndroidBadge({ badge, ring, color }: { badge: ReactNode; ring: string | Animated.AnimatedInterpolation<string>; color?: TabBarBadgeColor }) {
+function AndroidBadge({ badge, ring, color, lower = 0 }: { badge: ReactNode; ring: string | Animated.AnimatedInterpolation<string>; color?: TabBarBadgeColor; lower?: number }) {
   const theme = useTheme()
   const m = theme.material
   const reduced = theme.reducedMotion
@@ -303,7 +319,7 @@ function AndroidBadge({ badge, ring, color }: { badge: ReactNode; ring: string |
   const shown = visible ? badge : last
   const dot = shown === true
   return (
-    <Animated.View pointerEvents="none" style={[styles.androidBadgeFrame, { transform: [{ scale }] }]}>
+    <Animated.View pointerEvents="none" style={[styles.androidBadgeFrame, lower ? { top: 10 + lower } : null, { transform: [{ scale }] }]}>
       <Animated.View style={[dot ? styles.androidDot : styles.androidBadge, { backgroundColor: color === "danger" ? m.error : m.primary, borderColor: ring }]}>
         {dot ? null : <BadgeCount value={shown} color={color === "danger" ? m.onError : m.onPrimary} reduced={reduced} />}
       </Animated.View>
@@ -451,6 +467,7 @@ function AndroidTab({
   const iconFrom = disabled ? off : m.onSurface
   const text = disabled ? off : shown.interpolate({ inputRange: [0, 1], outputRange: [m.onSurface, theme.scheme === "dark" ? m.primary : theme.colors.textAccent] })
   const card = barSurface(m, theme.scheme)
+  const showLabel = !context.labelsHidden
   return (
     <Pressable
       {...context.keys({ value, disabled })}
@@ -478,14 +495,17 @@ function AndroidTab({
       />
       <AndroidTabIcon icon={icon} shown={shown} selected={selected} from={iconFrom} to={iconTo} />
       {/* An Animated text, so its color can blend: the face, size and tracking of the kit's Text */}
-      <Animated.Text
-        numberOfLines={1}
-        style={[textStyle(theme, { weight: selected ? "bold" : "medium" }), { fontSize, lineHeight: 16, letterSpacing: theme.tracking(fontSize), maxWidth: "100%", color: text }]}
-      >
-        {label}
-      </Animated.Text>
-      {/* The ring takes the pill's color as the pill fades in under it */}
-      <AndroidBadge badge={badge} color={badgeColor ?? context.badgeColor} ring={shown.interpolate({ inputRange: [0, 1], outputRange: [card, mix(m.primary, card, 0.09)], easing: DECELERATE })} />
+      {showLabel ? (
+        <Animated.Text
+          numberOfLines={1}
+          style={[textStyle(theme, { weight: selected ? "bold" : "medium" }), { fontSize, lineHeight: 16, letterSpacing: theme.tracking(fontSize), maxWidth: "100%", color: text }]}
+        >
+          {label}
+        </Animated.Text>
+      ) : null}
+      {/* The ring takes the pill's color as the pill fades in under it; with no label the badge keeps to the symbol,
+          which stands 8 lower, in the pill's middle, as Material's badge stays on its icon */}
+      <AndroidBadge badge={badge} color={badgeColor ?? context.badgeColor} lower={showLabel ? 0 : 8} ring={shown.interpolate({ inputRange: [0, 1], outputRange: [card, mix(m.primary, card, 0.09)], easing: DECELERATE })} />
     </Pressable>
   )
 }
@@ -591,8 +611,10 @@ function AndroidBar({
   // The room for the tabs: the bar less its sides, the circle beside the capsule and the capsule's 4dp padding
   const sideInsets = safeArea ? insets.left + insets.right : 0
   const room = width - 2 * ANDROID_SIDE - sideInsets - (circle ? 56 + ANDROID_GAP : 0) - 8
-  const measured = width > 0 && tabs.every((tab) => labels[tab.value] != null)
-  const layout = measured ? androidTabWidths(tabs.map((tab) => labels[tab.value] ?? 0), room) : null
+  // Symbols alone: the tabs share the room evenly, as they would with labels of no width
+  const hidden = context.labelsHidden
+  const measured = width > 0 && (hidden || tabs.every((tab) => labels[tab.value] != null))
+  const layout = measured ? androidTabWidths(tabs.map((tab) => (hidden ? 0 : (labels[tab.value] ?? 0))), room) : null
   const onLabel = useCallback((value: string, next: number) => setLabels((prev) => (prev[value] === next ? prev : { ...prev, [value]: next })), [])
   const canvas = canvasColor ?? theme.colors.background
   const glass = useAndroidGlass("tabs", canvas)
@@ -623,17 +645,19 @@ function AndroidBar({
     >
       {backdrop}
       {/* The labels' own widths at 12sp, out of sight, for the widths of the tabs */}
-      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.measureBox}>
-        <View style={styles.measureRow}>
-          {tabs.map((tab) => (
-            <View key={tab.value} onLayout={(event: LayoutChangeEvent) => onLabel(tab.value, event.nativeEvent.layout.width)}>
-              <Text numberOfLines={1} weight="medium" style={{ fontSize: 12, lineHeight: 16 }}>
-                {tab.label}
-              </Text>
-            </View>
-          ))}
+      {hidden ? null : (
+        <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.measureBox}>
+          <View style={styles.measureRow}>
+            {tabs.map((tab) => (
+              <View key={tab.value} onLayout={(event: LayoutChangeEvent) => onLabel(tab.value, event.nativeEvent.layout.width)}>
+                <Text numberOfLines={1} weight="medium" style={{ fontSize: 12, lineHeight: 16 }}>
+                  {tab.label}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
-      </View>
+      )}
       {accessory ? <View style={[styles.androidAccessory, glass]}>{accessory}</View> : null}
       <View accessibilityRole="tablist" aria-label={ariaLabel} pointerEvents="box-none" style={styles.androidRow}>
         <View style={[styles.androidCapsule, glass]}>
@@ -673,6 +697,7 @@ function TabBarRoot({
   accessory,
   safeArea = true,
   badgeColor,
+  labels = "visible",
   "aria-label": ariaLabel = "Tabs",
   children,
   style,
@@ -723,6 +748,7 @@ function TabBarRoot({
       : undefined
   const context: TabBarContextValue = {
     value,
+    labelsHidden: labels === "hidden",
     badgeColor,
     minimized,
     select,
