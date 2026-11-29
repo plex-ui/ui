@@ -7045,8 +7045,8 @@
         },
         {
           "name": "Popover",
-          "code": "const [open, setOpen] = useState(false)\n\n<Tip.Popover\nopen={open}\nonOpenChange={setOpen}\nside=\"bottom\"\ncloseButton\nicon={<Filter />}\ntitle=\"Filter the list\"\ndescription=\"Show only the items from the last week, month or year.\"\nactions={\n  <>\n    <Button color=\"secondary\" variant=\"soft\" size=\"sm\" pill onClick={() => setOpen(false)}>Not now</Button>\n    <Button color=\"primary\" variant=\"solid\" size=\"sm\" pill onClick={() => setOpen(false)}>Show filters</Button>\n  </>\n}\nmobileActions=\"rows\"\n>\n<Button color=\"secondary\" variant=\"soft\" onClick={() => setOpen(!open)}>\n  <Filter />\n  Filter\n</Button>\n</Tip.Popover>",
-          "details": "A popover tip floats next to its control with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through onOpenChange. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in icon, actions (on a phone rows of text in the accent, or with mobileActions=\"buttons\" the buttons as given), and Close, which closeButton hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does."
+          "code": "const [open, setOpen] = useState(false)\n\n<Tip.Popover\nopen={open}\nonOpenChange={setOpen}\nside=\"bottom\"\ncloseButton\nicon={<Filter />}\ntitle=\"Filter the list\"\ndescription=\"Show only the items from the last week, month or year.\"\nactions={\n  <>\n    <Button color=\"secondary\" variant=\"soft\" size=\"sm\" pill onClick={() => setOpen(false)}>Not now</Button>\n    <Button color=\"primary\" variant=\"solid\" size=\"sm\" pill onClick={() => setOpen(false)}>Show filters</Button>\n  </>\n}\nmobileActions=\"rows\"\nmaterial=\"glass\" // or \"solid\", on a phone\n>\n<Button color=\"secondary\" variant=\"soft\" onClick={() => setOpen(!open)}>\n  <Filter />\n  Filter\n</Button>\n</Tip.Popover>",
+          "details": "A popover tip floats next to its control with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through onOpenChange. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in icon, actions (on a phone rows of text in the accent, or with mobileActions=\"buttons\" the buttons as given), and Close, which closeButton hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does. On a phone material=\"solid\" sets the tip and its arrow on the opaque elevated surface iOS draws the tip on with Reduce Transparency, in the same shape and shadow: for a tip over a photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's glass does."
         }
       ],
       "subComponents": [
@@ -7093,6 +7093,12 @@
               "type": "boolean",
               "default": "true",
               "description": "Shows the Close button"
+            },
+            {
+              "name": "material",
+              "type": "\"glass\" | \"solid\"",
+              "default": "\"glass\"",
+              "description": "The tip's surface on a phone: iOS's glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo"
             },
             {
               "name": "className",
@@ -7565,5 +7571,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-11-29T22:09:03.927Z"
+  "generatedAt": "2026-11-29T22:40:17.233Z"
 }

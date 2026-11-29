@@ -67,6 +67,7 @@ export const popover = `<div class="flex min-h-[440px] w-full flex-col items-cen
     v-model:open="open"
     :side="side"
     :close-button="closeButton"
+    :material="material"
     :mobile-actions="actions === 'none' ? undefined : mobileActions"
     title="Filter the list"
     description="Show only the items from the last week, month or year."
@@ -89,6 +90,7 @@ export const popoverControls = [ // every setting of a popover tip; a phone offe
   { name: "actions", type: "select", options: ["none", "one", "two"], default: "none" },
   { name: "mobileActions", type: "select", options: ["rows", "buttons"], default: "rows", when: { actions: ["one", "two"] }, phoneOnly: true },
   { name: "side", type: "select", options: ["top", "right", "bottom", "left"], phoneOptions: ["top", "bottom"], default: "bottom" },
+  { name: "material", type: "select", options: ["glass", "solid"], default: "glass", phoneOnly: true },
 ]
 
 export const popoverCode = `<script setup lang="ts">
@@ -103,6 +105,7 @@ const closeButton = ref(true);
 const actions = ref<"none" | "one" | "two">("none");
 const mobileActions = ref<"rows" | "buttons">("rows"); // a phone only: rows of text, or the buttons
 const side = ref<"top" | "right" | "bottom" | "left">("bottom"); // a phone: top or bottom
+const material = ref<"glass" | "solid">("glass"); // a phone only: glass, or the opaque surface
 </script>
 
 <template>
@@ -132,7 +135,7 @@ ${popover}
 
 <ComponentPreview language="vue" details={<>
   <p>A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through <code>v-model:open</code>. Show it when the control appears; here the button shows it.</p>
-  <p>It takes an inline tip's content: a symbol in the <code>icon</code> slot, the <code>actions</code> slot (on a phone rows of text in the accent, or with <code>mobile-actions="buttons"</code> the buttons as given), and Close, which <code>:close-button="false"</code> hides. <code>side</code> sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does.</p>
+  <p>It takes an inline tip's content: a symbol in the <code>icon</code> slot, the <code>actions</code> slot (on a phone rows of text in the accent, or with <code>mobile-actions="buttons"</code> the buttons as given), and Close, which <code>:close-button="false"</code> hides. <code>side</code> sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does. On a phone <code>material="solid"</code> sets the tip and its arrow on the opaque elevated surface iOS draws the tip on with Reduce Transparency, in the same shape and shadow: for a tip over a photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's glass does.</p>
 </>} code={popoverCode} previewMinHeight={440}>
   <VueDemo template={popover} state={{ open: false }} phoneState={{ open: true }} controls={popoverControls} stageClassName={stage} />
 </ComponentPreview>
@@ -162,6 +165,7 @@ Takes `title`, `description` and the slots as Tip does; the default slot is the 
   { prop: "align", type: '"start" | "center" | "end"', default: '"center"', description: "The alignment against the control" },
   { prop: "side-offset", type: "number", default: "4", description: "The distance from the control to the arrow's point, in pixels" },
   { prop: "close-button", type: "boolean", default: "true", description: "Shows the Close button" },
+  { prop: "material", type: '"glass" | "solid"', default: '"glass"', description: "The tip's surface on a phone: iOS's glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo" },
 ]} />
 
 **Events**: `update:open` when the tip opens or closes. `class` lands on the popover around the tip and its arrow.

@@ -419,7 +419,7 @@
 
   /* On the popover's glass a gray action (a soft primary or secondary one, an outline one, iOS's Gray) takes the
      alert's fill, see-through as the Dialog's alert actions, its press that fill faded as a soft button's */
-  .Popover > .Tip[data-mobile-actions="buttons"] > .Actions > :is([data-variant="soft"]:where([data-color="primary"], [data-color="secondary"]), [data-variant="outline"]):not([data-disabled]):not(:where([data-platform="android"] *)) {
+  .Popover:not([data-material="solid"]) > .Tip[data-mobile-actions="buttons"] > .Actions > :is([data-variant="soft"]:where([data-color="primary"], [data-color="secondary"]), [data-variant="outline"]):not([data-disabled]):not(:where([data-platform="android"] *)) {
     --button-background-color: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
     --button-background-color-hover: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
     --button-background-color-active: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
@@ -430,6 +430,17 @@
     background: var(--dialog-alert-background, var(--tip-popover-background));
     -webkit-backdrop-filter: var(--dialog-alert-backdrop-filter, none);
     backdrop-filter: var(--dialog-alert-backdrop-filter, none);
+  }
+
+  /* material="solid": the tip and its arrow on the opaque elevated surface iOS draws the tip on with Reduce
+     Transparency, nothing blurred under them (a tip over a photo); a gray action keeps its own fill */
+  .Popover[data-material="solid"]:not(:where([data-platform="android"] *)) {
+    & > .Tip,
+    & .Arrow {
+      background: var(--tip-popover-background);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 }
 

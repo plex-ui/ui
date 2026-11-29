@@ -7769,6 +7769,7 @@ Props:
     - align ("start" | "center" | "end") default: "center" — The alignment against the control
     - sideOffset (number) default: 4 — The distance from the control to the arrow's point, in pixels
     - closeButton (boolean) default: true — Shows the Close button
+    - material ("glass" | "solid") default: "glass" — The tip's surface on a phone: iOS's glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo
     - className (string) — CSS classes applied to the popover around the tip and its arrow
 
 ### Overview
@@ -7814,7 +7815,7 @@ const control = arrowEdge !== "none" && (
 ```
 
 ### Popover
-A popover tip floats next to its control with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through onOpenChange. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in icon, actions (on a phone rows of text in the accent, or with mobileActions="buttons" the buttons as given), and Close, which closeButton hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does.
+A popover tip floats next to its control with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through onOpenChange. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in icon, actions (on a phone rows of text in the accent, or with mobileActions="buttons" the buttons as given), and Close, which closeButton hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does. On a phone material="solid" sets the tip and its arrow on the opaque elevated surface iOS draws the tip on with Reduce Transparency, in the same shape and shadow: for a tip over a photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's glass does.
 ```tsx
 const [open, setOpen] = useState(false)
 
@@ -7833,6 +7834,7 @@ actions={
   </>
 }
 mobileActions="rows"
+material="glass" // or "solid", on a phone
 >
 <Button color="secondary" variant="soft" onClick={() => setOpen(!open)}>
   <Filter />

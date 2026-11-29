@@ -220,6 +220,13 @@ export const TipPopover = defineComponent({
     sideOffset: { type: Number, default: 4 },
     /** Shows the Close button. @default true */
     closeButton: { type: Boolean, default: true },
+    /**
+     * The tip's surface on a phone: `glass`, TipKit's Liquid Glass, or `solid`, the opaque elevated surface iOS draws
+     * the tip on with Reduce Transparency (`--tip-popover-background`, the same shape, arrow and shadow), for a tip over
+     * a photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's does.
+     * @default "glass"
+     */
+    material: { type: String as PropType<"glass" | "solid">, default: "glass" },
   },
   emits: {
     /** Close, Escape or a press outside closes the tip. */
@@ -305,6 +312,7 @@ export const TipPopover = defineComponent({
                               "forceMount": true,
                               "as": TipPopoverElement,
                               "class": clsx(s.Popover, attrs.class as string),
+                              "data-material": props.material,
                               "side": props.side,
                               "align": props.align,
                               "sideOffset": props.sideOffset,

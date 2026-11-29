@@ -292,12 +292,13 @@ const SHADOW_ROOM = 64
  * outline and stays outside it, so nothing darkens the arrow. A mask, not a clip-path: Chrome in an iframe draws a
  * backdrop filter over the whole box a clip-path cuts (square corners, a band beside the arrow), a mask it keeps to.
  */
-function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics }) {
+function PopoverGlass({ size, edge, at, corners, arrow, solid = false }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; solid?: boolean }) {
   const theme = useTheme()
   const scheme = theme.scheme === "dark" ? POPOVER_WEB.dark : POPOVER_WEB.light
-  const fill = theme.color("--tip-popover-mobile-web-background", scheme.fill)
+  // A solid tip is the same shape and shadow on the opaque elevated surface, with nothing blurred under it
+  const fill = solid ? theme.color("--tip-popover-background", theme.colors.surfaceElevated) : theme.color("--tip-popover-mobile-web-background", scheme.fill)
   const filterToken = theme.token("--tip-popover-mobile-web-backdrop-filter")
-  const filter = typeof filterToken === "string" ? filterToken : scheme.filter
+  const filter = solid ? undefined : typeof filterToken === "string" ? filterToken : scheme.filter
   const shadowToken = theme.token("--tip-popover-mobile-web-shadow")
   const shadow = dropShadows(typeof shadowToken === "string" ? shadowToken : scheme.shadow)
   const { width, height } = size
@@ -666,6 +667,13 @@ export type TipPopoverProps = TipContentProps & {
   closeButton?: boolean
   /** The Close button's label. @default "Close tip" */
   closeLabel?: string
+  /**
+   * The tip's surface on iOS: `glass`, TipKit's Liquid Glass, or `solid`, the opaque elevated surface iOS draws the
+   * tip on with Reduce Transparency (`--tip-popover-background`, the same shape, arrow and shadow), for a tip over a
+   * photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's does.
+   * Android's tip is always Material's solid surface. @default "glass"
+   */
+  material?: "glass" | "solid"
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -685,6 +693,7 @@ function TipPopover({
   sideOffset = 4,
   closeButton = true,
   closeLabel = "Close tip",
+  material = "glass",
   testID,
   style,
   ...content
@@ -704,12 +713,15 @@ function TipPopover({
   const width = Math.min(theme.length("--tip-popover-width", 300), window.width - padding * 2)
   const fill = android ? barSurface(theme.material, theme.scheme) : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
   const under = useOpaqueGlass()
-  // In a browser the tip and its arrow are one glass; elsewhere the glass and the arrow in its fill (iOS 26's own
-  // glass on the tip), and where nothing blurs both on the glass's opaque surface
-  const webGlass = !android && Platform.OS === "web" && under == null
+  const solid = !android && material === "solid"
+  const solidFill = theme.color("--tip-popover-background", theme.colors.surfaceElevated)
+  // In a browser the tip and its arrow are one glass (or one solid shape); elsewhere the glass and the arrow in its
+  // fill (iOS 26's own glass on the tip), and where nothing blurs both on the glass's opaque surface
+  const webGlass = !android && Platform.OS === "web" && (solid || under == null)
   const body = (
-    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!android} />
+    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!android && !solid} />
   )
+  const solidShadow = theme.token("--tip-popover-shadow")
   return (
     <>
       {/* The control keeps its place in the layout; the tip stands at it and follows it */}
@@ -726,7 +738,7 @@ function TipPopover({
         sideOffset={sideOffset + arrow.height}
         collisionPadding={padding}
         arrow={{ width: arrow.width, padding: arrowNearest(theme, arrow) - arrow.width / 2 }}
-        glass={!android}
+        glass={!android && !solid}
         autoFocus={false}
         role="dialog"
         aria-label={textOf(content.title) || undefined}
@@ -749,9 +761,20 @@ function TipPopover({
           if (webGlass) {
             return (
               <View style={corners ? cornerStyle(corners) : { borderRadius: radius }}>
-                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} /> : null}
+                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} solid={solid} /> : null}
                 {body}
               </View>
+            )
+          }
+          if (solid) {
+            // The corners are physical: a phone in a right-to-left layout that swaps sides turns them back
+            return (
+              <>
+                <View testID="tip-popover-solid" style={[corners ? physical(cornerStyle(corners)) : { borderRadius: radius }, { backgroundColor: solidFill, boxShadow: typeof solidShadow === "string" ? solidShadow : undefined }]}>
+                  {body}
+                </View>
+                <TipArrow edge={edge} color={solidFill} offset={placement.size ? placement.arrow : undefined} />
+              </>
             )
           }
           return (

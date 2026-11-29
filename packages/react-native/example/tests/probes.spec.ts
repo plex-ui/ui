@@ -270,6 +270,35 @@ test("a tip's shadow is cast from its glass's own mask, so its rim stays even at
   expect(layers.hole).toMatch(/viewBox="0 0 [\d.]+ [\d.]+" preserveAspectRatio="none"/)
 })
 
+for (const scheme of ["light", "dark"] as const) {
+  test(`a solid tip is the opaque elevated surface over a color, the same shape and shadow (ios, ${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    await page.getByTestId("open-tip-solid").click()
+    const glass = page.getByTestId("tip-popover-glass")
+    await expect(glass).toBeVisible()
+    const look = await glass.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { fill: style.backgroundColor, filter: style.backdropFilter || style.getPropertyValue("-webkit-backdrop-filter"), mask: style.maskImage || style.getPropertyValue("-webkit-mask-image"), shadow: getComputedStyle(element.nextElementSibling!).filter }
+    })
+    // --tip-popover-background: the elevated surface, white in light, the dark one at night
+    expect(look.fill).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(48, 48, 48)")
+    expect(look.filter).toBe("none")
+    expect(look.mask).toContain("svg")
+    expect(look.shadow).toContain("drop-shadow")
+    // Nothing of the color under it shows through: inside the tip by its top left corner, the fill itself
+    await expect.poll(async () => {
+      const tip = await box(page, "tip-popover-glass")
+      const [inside, outside] = await colorsAt(page, [
+        { x: tip.left + 10, y: tip.top + 10 },
+        { x: tip.left + tip.width / 2, y: tip.top - 24 },
+      ])
+      // Over the stage's color, which shows round it (the shadow's tail a level at most)
+      outside.forEach((channel, at) => expect(Math.abs(channel - [200, 150, 110][at])).toBeLessThanOrEqual(2))
+      return inside
+    }).toEqual(scheme === "light" ? [255, 255, 255] : [48, 48, 48])
+  })
+}
+
 test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("open-tip-rate").click()

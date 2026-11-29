@@ -1029,6 +1029,7 @@ Props:
     - align ("start" | "center" | "end") default: "center" — The alignment against the control
     - side-offset (number) default: 4 — The distance from the control to the arrow's point, in pixels
     - close-button (boolean) default: true — Shows the Close button
+    - material ("glass" | "solid") default: "glass" — The tip's surface on a phone: iOS's glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo
 Examples: Overview, Popover
 
 ## Toast

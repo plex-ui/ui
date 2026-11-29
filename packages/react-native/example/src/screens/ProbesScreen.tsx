@@ -41,7 +41,7 @@ export function ProbesScreen() {
   const [sheetTitle, setSheetTitle] = useState("Albums")
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
-  const [tip, setTip] = useState<"send" | "rate" | "ask" | null>(null)
+  const [tip, setTip] = useState<"send" | "rate" | "ask" | "solid" | null>(null)
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
   const [theme, setTheme] = useState("Light")
@@ -208,6 +208,12 @@ export function ProbesScreen() {
                 </Toolbar.Leading>
               </Toolbar>
             </View>
+          </Tip.Popover>
+          {/* A solid tip over the color: the opaque elevated surface, nothing blurred under it */}
+          <Tip.Popover open={tip === "solid"} onOpenChange={(open) => setTip(open ? "solid" : null)} side="top" material="solid" title="Pick a filter" description="Show only what you want to see." testID="tip-solid">
+            <Button size="sm" onPress={() => setTip("solid")} testID="open-tip-solid">
+              Solid
+            </Button>
           </Tip.Popover>
           <Tip.Popover open={tip === "rate"} onOpenChange={(open) => setTip(open ? "rate" : null)} side="top" title="Rate this track" description="Tap a thumb to say what you think." testID="tip-rate">
             <View testID="rate-box">

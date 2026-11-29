@@ -6637,6 +6637,7 @@ Props:
     - align ("start" | "center" | "end") default: "center" — The alignment against the control
     - side-offset (number) default: 4 — The distance from the control to the arrow's point, in pixels
     - close-button (boolean) default: true — Shows the Close button
+    - material ("glass" | "solid") default: "glass" — The tip's surface on a phone: iOS's glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo
 
 ### Overview
 A tip teaches a feature people might not find on their own: a title that names it and a sentence or two on how to use it. Show one tip at a time, close to what it explains, and stop showing it once the feature is used or the tip is closed. A tip is not for errors or for news about a task: use an Alert or a Toast. It follows the TipKit kit, the macOS Mini Tip on a desktop and on a phone TipKit's own tip, a gray card over the screen or, for a popover tip, in the iOS 27 alert's glass. Apple's apps also draw cards of their own, with a large image, a centered layout or capsule buttons; build those from a Card and Buttons. An inline tip takes its place in the layout. A symbol in the icon slot leads the message in the secondary color; on-close shows Close in the trailing corner. On a phone the tip is TipKit's own card: the label color at 5% (10% at night) over the screen, 242 on white as iOS 27.2 draws it, with its hairline rim, so it reads on a plain and on a grouped background alike. Actions in the actions slot sit side by side below the message, each as wide as the others; use small pill buttons, as the kit does. On a phone each action is a row of text under a separator in the accent, as iOS writes a tip's text actions (red for a danger action), one under another, starting under the text, as iOS cards show them. With mobile-actions="buttons" they keep their buttons there, each in its own color and variant (a color="secondary" variant="soft" one is the gray capsule with the words in the text color): on iOS TipKit's actions, capsules side by side 8px apart, 48px tall with a 17px label; TipKit's own look is an accent action (color="accent") beside iOS's Gray (variant="outline"). On a popover's glass a gray action takes the alert's fill, as a Dialog alert's actions. The Android look stands each across the tip. Use it for a card that asks for a permission, with one soft primary button. It changes nothing on a desktop, so only the Phone preview offers it, and only with actions. With arrow-edge the tip points at what it explains with the kit's arrow, centered on that edge, and leaves room for the arrow on that side. On a phone the card's rim leaves the arrow's foot open, so no line parts the card from its arrow, and the tip stands over or under its control, as TipKit's inline tip does: no iOS screen sets a control beside a card of a grouped list, so the Phone preview offers no sideways arrow.
@@ -6684,7 +6685,7 @@ const arrowEdge = ref<"none" | "top" | "bottom" | "left" | "right">("none"); // 
 ```
 
 ### Popover
-A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through v-model:open. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in the icon slot, the actions slot (on a phone rows of text in the accent, or with mobile-actions="buttons" the buttons as given), and Close, which :close-button="false" hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does.
+A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through v-model:open. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in the icon slot, the actions slot (on a phone rows of text in the accent, or with mobile-actions="buttons" the buttons as given), and Close, which :close-button="false" hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does. On a phone material="solid" sets the tip and its arrow on the opaque elevated surface iOS draws the tip on with Reduce Transparency, in the same shape and shadow: for a tip over a photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's glass does.
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
@@ -6698,6 +6699,7 @@ const closeButton = ref(true);
 const actions = ref<"none" | "one" | "two">("none");
 const mobileActions = ref<"rows" | "buttons">("rows"); // a phone only: rows of text, or the buttons
 const side = ref<"top" | "right" | "bottom" | "left">("bottom"); // a phone: top or bottom
+const material = ref<"glass" | "solid">("glass"); // a phone only: glass, or the opaque surface
 </script>
 
 <template>
@@ -6706,6 +6708,7 @@ const side = ref<"top" | "right" | "bottom" | "left">("bottom"); // a phone: top
     v-model:open="open"
     :side="side"
     :close-button="closeButton"
+    :material="material"
     :mobile-actions="actions === 'none' ? undefined : mobileActions"
     title="Filter the list"
     description="Show only the items from the last week, month or year."

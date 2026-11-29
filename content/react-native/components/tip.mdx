@@ -66,6 +66,7 @@ const [open, setOpen] = useState(true)
     </>
   }
   mobileActions="rows" // or "buttons"
+  material="glass" // or "solid"
 >
   <Button color="secondary" variant="soft" onPress={() => setOpen(!open)}>
     <Filter />
@@ -96,7 +97,7 @@ const [open, setOpen] = useState(true)
 
 <ComponentPreview details={<>
   <p>A popover tip floats next to its control with an arrow that points at it, 300pt wide. On iOS it is the tip's content on iOS 27's regular glass, as TipKit's popover tip is: over a photo or a color it lifts it toward white and takes its hue (iOS 26 and later draw their own glass; in a browser the tip and its arrow are one shape of one glass, which blurs a photo under it as much as TipKit's does, so the words read over it, with a faint shadow round them both). At a control by the screen's side the arrow still points at the control's middle, down to 19 from the tip's side, and the corner beside it gives way to its foot, as TipKit's does. On Android the popup surface of the Plex Android look with 12dp corners, its level 2 shadow and Material's caret. It does not take the focus. Close, a tap outside the tip, Android's back or the web's Escape closes it, through <code>onOpenChange</code>. Show it when the control appears; here it is shown at first and the button shows and hides it.</p>
-  <p>It takes an inline tip's content: a symbol in <code>icon</code>, <code>actions</code> (on iOS rows of text in the tint, or with <code>mobileActions="buttons"</code> the buttons as given), and Close, which <code>closeButton</code> hides. <code>side</code> puts it over or under its control, as TipKit does, turned when it does not fit.</p>
+  <p>It takes an inline tip's content: a symbol in <code>icon</code>, <code>actions</code> (on iOS rows of text in the tint, or with <code>mobileActions="buttons"</code> the buttons as given), and Close, which <code>closeButton</code> hides. <code>side</code> puts it over or under its control, as TipKit does, turned when it does not fit. <code>material="solid"</code> sets it on iOS on the opaque elevated surface iOS draws the tip on with Reduce Transparency (<code>--tip-popover-background</code>), in the same shape, arrow and shadow: for a tip over a photo or anything busy, where a browser's glass cannot turn its words light or dark to the picture as iOS's glass does. Android's tip is always Material's solid surface.</p>
 </>} code={popoverCode} previewMinHeight={440}>
   <RNExample demo="tip/PopoverTip" />
 </ComponentPreview>
@@ -138,6 +139,7 @@ Takes `title`, `description`, `icon`, `actions` and `mobileActions` as Tip does,
   { prop: "align", type: '"start" | "center" | "end"', default: '"center"', description: "The alignment against the control" },
   { prop: "sideOffset", type: "number", default: "4", description: "The distance from the control to the arrow's point" },
   { prop: "closeButton", type: "boolean", default: "true", description: "Shows the Close button" },
+  { prop: "material", type: '"glass" | "solid"', default: '"glass"', description: "The tip's surface on iOS: the glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo; Android's is always solid" },
   { prop: "closeLabel", type: "string", default: '"Close tip"', description: "Accessible name of the Close button" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the popover around the tip" },
   { prop: "testID", type: "string", description: "Test id" },

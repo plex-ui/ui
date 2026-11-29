@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.18 (2026-11-29)
+
+`@plexui/ui` 0.62.18, `@plexui/vue` 0.42.17 and `@plexui/styles` 0.17.17 (the solid popover tip is in styles 0.17.17, for ui and vue).
+
+### Added
+
+- **`material` on Tip.Popover** (React, Vue, React Native): `"glass"` (the default) or `"solid"`. A solid tip and its arrow stand on the opaque elevated surface iOS draws a tip on with Reduce Transparency (`--tip-popover-background`), in the same shape and shadow, with nothing blurred under them. It is for a tip over a photo or anything busy: iOS's own glass turns its words light or dark to suit the picture, and a browser's glass cannot. In React and Vue it changes the phone's look only; on Android in React Native the tip is always Material's solid surface. Docs: a `material` setting in each Popover example.
+
+## @plexui/react-native 0.28.9 (2026-11-29)
+
+### Added
+
+- **`material="solid"` on Tip.Popover**: the tip and its arrow on the opaque elevated surface (`--tip-popover-background`), as iOS draws them with Reduce Transparency. On iOS 26 it is drawn without the glass. In a browser it keeps its single shape and faint shadow, with no backdrop filter; a gray action keeps its own fill. Example: a solid tip over a color, tested in light and dark.
+
 ## @plexui/react-native 0.28.8 (2026-11-29)
 
 ### Added

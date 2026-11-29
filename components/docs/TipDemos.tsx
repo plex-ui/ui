@@ -113,6 +113,8 @@ export function TipOverviewDemo() {
 const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 // TipKit's popover tip stands over or under its control on a phone
 const PHONE_SIDES = ['top', 'bottom'] as const;
+// A phone's tip on glass, or on the opaque surface iOS draws it on with Reduce Transparency
+const MATERIALS = ['glass', 'solid'] as const;
 
 /**
  * The Popover, with every setting of a popover tip (owner 29.11: «тут настроек не будет???»): a symbol, Close, the
@@ -128,6 +130,7 @@ export function TipPopoverDemo() {
   const [actions, setActions] = useState<(typeof ACTIONS)[number]>('none');
   const [mobileActions, setMobileActions] = useState<(typeof MOBILE_ACTIONS)[number]>('rows');
   const [side, setSide] = useState<(typeof SIDES)[number]>('bottom');
+  const [material, setMaterial] = useState<(typeof MATERIALS)[number]>('glass');
   // Only the Phone preview opens it by itself: the page's own breakpoint reads narrow until it has measured, and a
   // desktop page would show the tip before the button is pressed
   const preview = usePhoneViewport();
@@ -144,6 +147,7 @@ export function TipPopoverDemo() {
         <Segments name="actions" options={ACTIONS} value={actions} onChange={setActions} />
         {actions !== 'none' && <Segments name="mobileActions" options={MOBILE_ACTIONS} value={mobileActions} onChange={setMobileActions} phoneOnly />}
         <Segments name="side" options={phone ? PHONE_SIDES : SIDES} value={shownSide} onChange={setSide} />
+        <Segments name="material" options={MATERIALS} value={material} onChange={setMaterial} phoneOnly />
       </div>
       <div data-demo-stage className="flex-1 flex flex-col items-center justify-center py-12 w-full min-h-[440px]">
         <Tip.Popover
@@ -151,6 +155,7 @@ export function TipPopoverDemo() {
           onOpenChange={setOpen}
           side={shownSide}
           closeButton={closeButton}
+          material={material}
           icon={icon ? <Filter /> : undefined}
           title="Filter the list"
           description="Show only the items from the last week, month or year."

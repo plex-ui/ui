@@ -96,6 +96,8 @@ export const Overview = docsDemo(function Overview() {
 
 // TipKit's popover tip stands over or under its control
 const SIDES = ['top', 'bottom'] as const;
+// The tip on iOS's glass, or on the opaque surface iOS draws it on with Reduce Transparency
+const MATERIALS = ['glass', 'solid'] as const;
 
 /**
  * The React page's Popover, with every setting of a popover tip (owner 29.11: «тут настроек не будет???»): a symbol,
@@ -114,6 +116,7 @@ export const PopoverTip = docsDemo(function PopoverTip() {
   const [actions, setActions] = useState<(typeof ACTIONS)[number]>('none');
   const [mobileActions, setMobileActions] = useState<(typeof MOBILE_ACTIONS)[number]>('rows');
   const [side, setSide] = useState<(typeof SIDES)[number]>('bottom');
+  const [material, setMaterial] = useState<(typeof MATERIALS)[number]>('glass');
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
@@ -122,6 +125,7 @@ export const PopoverTip = docsDemo(function PopoverTip() {
         <Segments name="actions" options={ACTIONS} value={actions} onChange={setActions} />
         {actions !== 'none' && <Segments name="mobileActions" options={MOBILE_ACTIONS} value={mobileActions} onChange={setMobileActions} />}
         <Segments name="side" options={SIDES} value={side} onChange={setSide} />
+        <Segments name="material" options={MATERIALS} value={material} onChange={setMaterial} />
       </div>
       <RNScreen minHeight={440}>
         <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
@@ -130,6 +134,7 @@ export const PopoverTip = docsDemo(function PopoverTip() {
             onOpenChange={setOpen}
             side={side}
             closeButton={closeButton}
+            material={material}
             icon={icon ? <Filter /> : undefined}
             title="Filter the list"
             description="Show only the items from the last week, month or year."
