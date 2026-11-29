@@ -55,7 +55,8 @@ test('the search narrows the countries to the names that hold it, sections witho
   expect(filterRegions('zzz')).toEqual([]);
 });
 
-for (const framework of ['React', 'Vue'] as const) describe(`${framework} long choice in a sheet`, () => {
+// A sheet of some 200 countries opens, filters and closes in each test: well under 5s here, past it on a shared CI runner
+for (const framework of ['React', 'Vue'] as const) describe(`${framework} long choice in a sheet`, { timeout: 20_000 }, () => {
   test('the row opens the sheet with the chosen country checked; a tap chooses, closes and the row shows it', async () => {
     const ui = await mount(framework);
     const trigger = ui.getByRole('button', { name: 'Region: Spain' });

@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import { Button, EmptyMessage, Toolbar } from '@plexui/react-native';
-import { AllProductsExplore, Plus } from '@plexui/react-native/icons';
+import { AllProductsExplore, PlusLg } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -74,7 +74,7 @@ export const Overview = docsDemo(function Overview() {
             {actions !== 'none' && (
               <EmptyMessage.ActionRow>
                 <Button color="primary" size={buttonSize}>
-                  <Plus />
+                  <PlusLg />
                   New project
                 </Button>
                 {actions === 'two' && (

@@ -7,7 +7,7 @@ import { DateInput } from '@plexui/ui/components/DateInput';
 import { Field } from '@plexui/ui/components/Field';
 import { FieldGroup } from '@plexui/ui/components/FieldGroup';
 
-import { controlsTableStyle, DemoControlBoolean, DemoControlRow, Segments } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, DemoControlRow, Segments, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
 import { SliderValueControl } from './SliderValueControl';
 
@@ -87,7 +87,7 @@ export function DateInputOverviewDemo() {
         {!phone && (
           <>
             <Segments name="variant" options={['outline', 'soft'] as const} value={variant} onChange={setVariant} />
-            <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} />
+            <DemoControlSelect name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} />
             <DemoControlBoolean name="pill" value={pill} onChange={setPill} />
           </>
         )}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BottomSheet, Button, Card, Chip, Input, NavigationButton, Text } from '@plexui/react-native';
 import { View } from 'react-native';
 import { Email } from '@plexui/react-native/icons';
-import { DemoControlBoolean, DemoControlSelect, controlsTableStyle } from '../../ButtonDemos';
+import { DemoControlBoolean, controlsTableStyle, Segments } from '../../ButtonDemos';
 import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { useNativePlatform } from '../platform';
@@ -102,7 +102,7 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="hero" value={hero} onChange={setHero} />
         {!hero && <DemoControlBoolean name="title" value={title} onChange={setTitle} />}
         <DemoControlBoolean name="dismissible" value={dismissible} onChange={setDismissible} />
-        <DemoControlSelect name="floating" options={FLOATING} value={floating} onChange={setFloating} />
+        <Segments name="floating" options={FLOATING} value={floating} onChange={setFloating} />
       </DemoControlsBottom>
     </>
   );

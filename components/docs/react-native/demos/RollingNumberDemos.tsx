@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, RollingNumber, Text, useTheme } from '@plexui/react-native';
 import { View } from 'react-native';
-import { DemoControlSelect, controlsTableStyle } from '../../ButtonDemos';
+import { controlsTableStyle, Segments } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
 
 const FORMATS = ['number', 'currency', 'percent'] as const;
@@ -29,8 +29,8 @@ export const Overview = docsDemo(function Overview() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlSelect name="format" options={FORMATS} value={format} onChange={setFormat} />
-        <DemoControlSelect name="animation" options={ANIMATIONS} value={animation} onChange={setAnimation} />
+        <Segments name="format" options={FORMATS} value={format} onChange={setFormat} />
+        <Segments name="animation" options={ANIMATIONS} value={animation} onChange={setAnimation} />
       </div>
       <RNScreen minHeight={240}>
         <View style={{ alignItems: 'center', gap: 24 }}>

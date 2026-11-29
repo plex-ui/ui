@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Avatar, AvatarGroup } from '@plexui/react-native';
 import { Robot } from '@plexui/react-native/icons';
 import { View } from 'react-native';
-import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle } from '../../ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle, DemoControlSelect } from '../../ButtonDemos';
 import { SliderValueControl } from '../../SliderValueControl';
 import { RNScreen, docsDemo } from '../RNScreen';
 
@@ -40,7 +40,7 @@ export const Overview = docsDemo(function Overview() {
         <Segments name="type" options={TYPES} value={type} onChange={setType} />
         {type === 'overflow' && <SliderRow name="overflowCount" min={1} max={999} step={1} value={overflowCount} onChange={setOverflowCount} />}
         <SliderRow name="size" min={14} max={80} step={2} value={size} onChange={setSize} />
-        {colored && <Segments name="color" options={COLORS} value={color} onChange={setColor} />}
+        {colored && <DemoControlSelect name="color" options={COLORS} value={color} onChange={setColor} />}
         {colored && <Segments name="variant" options={VARIANTS} value={variant} onChange={setVariant} />}
         <DemoControlBoolean name="onPress" value={onPress} onChange={setOnPress} />
       </div>

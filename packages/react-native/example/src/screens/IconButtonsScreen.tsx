@@ -1,5 +1,5 @@
 import { IconButton, useTheme, type ButtonColor, type ButtonVariant, type ControlSize, type IconComponent } from "@plexui/react-native"
-import { Bell, EditPencil, Heart, HeartFilled, InfoCircle, Plus, RemoveTrash, Search, Share } from "@plexui/react-native/icons"
+import { Bell, EditPencil, Heart, HeartFilled, InfoCircle, PlusLg, RemoveTrash, Search, Share } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Backdrop, Labeled, MoreIcon, Row, Section } from "../demo"
 
@@ -7,7 +7,7 @@ const VARIANTS: ButtonVariant[] = ["ghost", "solid", "soft", "outline"]
 const SIZES: ControlSize[] = ["sm", "md", "xl"]
 /** An action that suits each color: its symbol and its name. */
 const COLORS: { color: ButtonColor; Icon: IconComponent; label: string }[] = [
-  { color: "primary", Icon: Plus, label: "Add" },
+  { color: "primary", Icon: PlusLg, label: "Add" },
   { color: "secondary", Icon: EditPencil, label: "Edit" },
   { color: "danger", Icon: RemoveTrash, label: "Delete" },
   { color: "info", Icon: InfoCircle, label: "Details" },
@@ -43,7 +43,7 @@ export function IconButtonsScreen() {
               <IconButton variant={variant} disabled icon={<Share />} accessibilityLabel="Share" />
             </Labeled>
             <Labeled label="loading">
-              <IconButton variant={variant} loading icon={<Plus />} accessibilityLabel="Add" />
+              <IconButton variant={variant} loading icon={<PlusLg />} accessibilityLabel="Add" />
             </Labeled>
           </Row>
         ))}
@@ -70,7 +70,7 @@ export function IconButtonsScreen() {
         <Backdrop>
           <Row gap={16}>
             <IconButton variant="soft" mobileMaterial="glass" icon={<Search />} accessibilityLabel="Search" />
-            <IconButton variant="soft" mobileMaterial="glass" size="xl" icon={<Plus />} accessibilityLabel="Add" />
+            <IconButton variant="soft" mobileMaterial="glass" size="xl" icon={<PlusLg />} accessibilityLabel="Add" />
             <IconButton variant="ghost" mobileMaterial="glass" icon={<MoreIcon />} accessibilityLabel="More" />
           </Row>
         </Backdrop>

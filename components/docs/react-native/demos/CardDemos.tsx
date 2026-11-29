@@ -178,7 +178,7 @@ export const Suggestion = docsDemo(function Suggestion() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlSelect name="fill" options={FILLS} value={fill} onChange={setFill} />
+        <Segments name="fill" options={FILLS} value={fill} onChange={setFill} />
       </div>
       <RNScreen screen grouped minHeight={620}>
         <GroupedScreen bar={page}>

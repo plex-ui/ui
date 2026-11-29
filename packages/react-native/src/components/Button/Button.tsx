@@ -678,7 +678,17 @@ function ButtonBody({
   // (`--mobile-glass-clear-light-background`) and a dark label (`--mobile-glass-clear-light-label`)
   const bright = clear && mobileMaterial === "clear-light"
   const clearLabel = !clear ? "" : bright ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)") : theme.color("--mobile-glass-clear-label", "#f5f5f5")
-  const colors: typeof barred = clear
+  // `.glass` under a tint draws its label in the tint itself, not the lighter label a soft button takes in dark (iOS
+  // 27.2 Fitness: Plan Preview is #BAFD4F on its glass, the fill of its Done circle)
+  const glassTint =
+    inGlass && !neutral && !disabled
+      ? color === "accent"
+        ? theme.color("--color-background-accent-solid", theme.colors.accent)
+        : theme.color(`--color-background-${color}-solid`)
+      : null
+  const colors: typeof barred = glassTint
+    ? { ...barred, text: glassTint }
+    : clear
     ? {
         ...barred,
         text: disabled ? withAlpha(clearLabel, 0.4) : clearLabel,

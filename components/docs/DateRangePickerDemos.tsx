@@ -10,7 +10,7 @@ import {
 import { Field } from '@plexui/ui/components/Field';
 import { FieldGroup } from '@plexui/ui/components/FieldGroup';
 import { Select } from '@plexui/ui/components/Select';
-import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle } from './ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, phoneCalendarSecondRowStageClassName, usePhoneRows } from './PhoneRows';
 import { SliderValueControl } from './SliderValueControl';
 
@@ -140,7 +140,7 @@ export function DateRangePickerOverviewDemo() {
         {!phone && (
           <>
             <Segments name="variant" options={VARIANT_OPTIONS} value={variant} onChange={setVariant} />
-            <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} />
+            <DemoControlSelect name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} />
             <DemoControlBoolean name="pill" value={pill} onChange={setPill} />
             <DemoControlBoolean name="block" value={block} onChange={setBlock} />
             <DemoControlBoolean name="clearable" value={clearable} onChange={setClearable} />

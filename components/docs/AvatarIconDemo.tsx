@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Avatar } from '@plexui/ui/components/Avatar';
 import { Robot } from '@plexui/ui/components/Icon';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
-import { DemoControlBoolean, DemoControlRow, controlsTableStyle } from './ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, controlsTableStyle, DemoControlSelect } from './ButtonDemos';
 import { SliderValueControl } from './SliderValueControl';
 
 const IconRobot = Robot as React.ComponentType<SVGProps<SVGSVGElement>>;
@@ -67,9 +67,9 @@ export function AvatarOverviewDemo() {
         <Segments name="type" options={TYPE_OPTIONS} value={type} onChange={setType} />
         {type === 'overflow' && <SizeSlider name="overflowCount" min={1} max={999} step={1} value={overflowCount} onChange={setOverflowCount} />}
         <SizeSlider name="size" min={14} max={80} step={2} value={size} onChange={setSize} />
-        {colored && <Segments name="color" options={COLOR_OPTIONS} value={color} onChange={setColor} />}
+        {colored && <DemoControlSelect name="color" options={COLOR_OPTIONS} value={color} onChange={setColor} />}
         {colored && <Segments name="variant" options={VARIANT_OPTIONS} value={variant} onChange={setVariant} />}
-        <Segments name="roundness" options={ROUNDNESS_OPTIONS} value={roundness} onChange={setRoundness} />
+        <DemoControlSelect name="roundness" options={ROUNDNESS_OPTIONS} value={roundness} onChange={setRoundness} />
         <DemoControlBoolean name="onClick" value={onClick} onChange={setOnClick} />
       </div>
       <div data-demo-stage className="flex-1 w-full py-12 flex items-center justify-center">

@@ -6,7 +6,7 @@ import { FieldGroup } from '@plexui/ui/components/FieldGroup';
 import { Page } from '@plexui/ui/components/Page';
 import { SegmentedControl, type SegmentedControlBadgeProp } from '@plexui/ui/components/SegmentedControl';
 import { Toolbar } from '@plexui/ui/components/Toolbar';
-import { DemoControlBoolean, DemoControlRow, controlsTableStyle } from './ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, controlsTableStyle, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, useDesktopOnlyState, usePhoneRows } from './PhoneRows';
 import pageStyles from './PageDemos.module.css';
 import toolbarStyles from './ToolbarDemos.module.css';
@@ -187,7 +187,7 @@ export function TabsOverviewDemo() {
         <Segments name="variant" options={VARIANT_OPTIONS} value={shownVariant} onChange={setVariant} desktopOnly />
         <Segments name="orientation" options={ORIENTATION_OPTIONS} value={orientation} onChange={setOrientation} />
         {horizontal && <Segments name="placement" options={PLACEMENT_OPTIONS} value={placement} onChange={setPlacement} phoneOnly />}
-        <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
+        <DemoControlSelect name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
         {inContent && <Segments name="phoneSize" label="size" options={PHONE_SIZE_OPTIONS} value={phoneSize} onChange={setPhoneSize} phoneOnly />}
         {variant === 'segmented' && <DemoControlBoolean name="pill" desktopOnly value={shownPill} onChange={setPill} />}
         {variant === 'underline' && <DemoControlBoolean name="flush" desktopOnly value={shownFlush} onChange={setFlush} />}

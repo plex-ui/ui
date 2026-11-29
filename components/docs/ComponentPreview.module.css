@@ -199,7 +199,8 @@ html.dark :is(.PreviewInner, .PhoneControls) {
   gap: 154px;
   height: 62px;
   padding: 21px 24px 19px;
-  color: var(--color-text);
+  /* The screen's own ink (ComponentPreview's statusInk), else the site's */
+  color: var(--phone-status-ink, var(--color-text));
 }
 
 .PhoneTime {
@@ -767,7 +768,7 @@ html.dark .CodeBlockWrap [data-rehype-pretty-code-figure],
   justify-content: space-between;
   height: 52px;
   padding: 4px 26px 0 30px;
-  color: var(--color-text);
+  color: var(--phone-status-ink, var(--color-text));
   pointer-events: none;
 }
 

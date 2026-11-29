@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Card, Reveal, Text } from '@plexui/react-native';
 import { View } from 'react-native';
-import { DemoControlSelect, controlsTableStyle } from '../../ButtonDemos';
+import { controlsTableStyle, Segments } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
 
 const TIMINGS = ['stagger', 'one by one'] as const;
@@ -25,8 +25,8 @@ export const Overview = docsDemo(function Overview() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlSelect name="timing" options={TIMINGS} value={timing} onChange={setTiming} />
-        <DemoControlSelect name="order" options={ORDERS} value={order} onChange={setOrder} />
+        <Segments name="timing" options={TIMINGS} value={timing} onChange={setTiming} />
+        <Segments name="order" options={ORDERS} value={order} onChange={setOrder} />
       </div>
       <RNScreen grouped minHeight={420}>
         <View style={{ gap: 16 }}>

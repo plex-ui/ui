@@ -51,7 +51,7 @@ export const opticalCode = `// The label starts where the text above it does, 40
 </View>`
 
 export const iconButtonCode = `import { IconButton } from "@plexui/react-native"
-import { Plus } from "@plexui/react-native/icons"
+import { PlusLg } from "@plexui/react-native/icons"
 
 const [variant, setVariant] = useState<"solid" | "soft" | "outline" | "ghost">("soft")
 const [size, setSize] = useState<"sm" | "md" | "xl">("md")
@@ -59,7 +59,7 @@ const [disabled, setDisabled] = useState(false)
 const [selected, setSelected] = useState(false) // Android
 
 <IconButton
-  icon={<Plus />}
+  icon={<PlusLg />}
   variant={variant}
   size={size}
   disabled={disabled}
@@ -89,33 +89,64 @@ export const navigationCode = `import { NavigationButton, Toolbar } from "@plexu
   </Toolbar.Trailing>
 </Toolbar>`
 
-export const glassOverColorCode = `import { Button, Card, IconButton } from "@plexui/react-native"
-import { Calendar, CheckLg, X } from "@plexui/react-native/icons"
+export const glassOverColorCode = `import { IconButton, NavigationButton, Text, ThemeProvider, Toolbar } from "@plexui/react-native"
+import { Share } from "@plexui/react-native/icons"
 import { View } from "react-native"
 
-<Card>
-  <Card.Media
-    size="lg"
-    height={300}
-    fill="linear-gradient(135deg, #2B3A67 0%, #7366CC 55%, #F2B38C 100%)"
-    title="Get Started"
-    description="HIIT, Strength, and Yoga"
-  >
-    <Button block size="xl" variant="soft" color="accent" mobileMaterial="glass">
-      <Calendar />
-      Plan Preview
-    </Button>
-    <Button block size="xl" variant="soft" color="secondary" mobileMaterial="glass">
-      Build Your Own
-    </Button>
-  </Card.Media>
-</Card>
+// backdrop: a Fitness session's dark green, #F28C33 or #2E5CD1
+<ThemeProvider scheme="dark">
+  <View style={{ flex: 1, backgroundImage: "linear-gradient(to bottom, #12332E 0%, #0F2421 35%, #020303 75%)" }}>
+    <Toolbar background="none">
+      <Toolbar.Leading>
+        <NavigationButton action="back" accessibilityLabel="Back to sessions" />
+      </Toolbar.Leading>
+      <Toolbar.Trailing>
+        <IconButton icon={<Share />} accessibilityLabel="Share" />
+      </Toolbar.Trailing>
+    </Toolbar>
+    <View style={{ paddingHorizontal: 16, paddingTop: 120, gap: 4 }}>
+      <Text variant="title1" weight="bold">Mindfulness</Text>
+      <Text variant="subheadline" color="secondary">1 November 2026, 06:11–06:14</Text>
+    </View>
+  </View>
+</ThemeProvider>`
 
-<View style={{ flexDirection: "row", gap: 12, padding: 16, backgroundColor: "#F28C33" }}>
-  <IconButton icon={<X />} variant="soft" color="secondary" mobileMaterial="glass" accessibilityLabel="Close" />
-  <Button variant="soft" color="secondary" mobileMaterial="glass">Edit</Button>
-  <IconButton icon={<CheckLg />} variant="solid" color="accent" mobileMaterial="glass" accessibilityLabel="Done" />
-</View>`
+export const glassInCardCode = `import { Button, Card, ThemeProvider } from "@plexui/react-native"
+import { Calendar } from "@plexui/react-native/icons"
+import { View } from "react-native"
+
+// Fitness's tint, and its dark appearance
+<ThemeProvider scheme="dark" brand={{ colors: { accent: "#BAFD4F", onAccent: "#000000" } }}>
+  <View style={{ gap: 16 }}>
+    <Card>
+      <Card.Media
+        size="lg"
+        height={204}
+        fill="linear-gradient(135deg, #24364F 0%, #6160AB 50%, #F2B38C 100%)"
+        title="Get Started"
+        description="HIIT, Strength, and Yoga"
+      >
+        <Button block size="xl" variant="soft" color="accent" mobileMaterial="glass">
+          <Calendar />
+          Plan Preview
+        </Button>
+      </Card.Media>
+    </Card>
+    <Card>
+      <Card.Media
+        size="lg"
+        height={204}
+        fill="linear-gradient(135deg, #7E6D47 0%, #86693E 40%, #A28B5C 70%, #3B3428 100%)"
+        title="Custom Plan"
+        description="Your activities, workout length, days of the week, trainers and music."
+      >
+        <Button block size="xl" variant="soft" color="accent" mobileMaterial="glass">
+          Build Your Own
+        </Button>
+      </Card.Media>
+    </Card>
+  </View>
+</ThemeProvider>`
 
 <UsageBlock>{`import { Button, IconButton, NavigationButton } from "@plexui/react-native"`}</UsageBlock>
 
@@ -158,10 +189,18 @@ import { View } from "react-native"
 ### Glass over color
 
 <ComponentPreview details={<>
-  <p>Glass buttons over color, after Fitness on iOS 27.2: a suggestion card in a gradient with its block buttons, one with its label in the tint, and over a dark green, an orange and a lime a sheet&apos;s Close circle, a glass button and a Done circle in the tint&apos;s prominent glass. iOS&apos;s glass takes the color under it: in light it lifts it toward white, in dark it draws it toward gray, and in both it makes it more vivid, so a glass button over orange is a lighter or a deeper orange, never a gray one.</p>
-  <p>A soft or ghost button with <code>mobileMaterial="glass"</code> is that glass; its label is in the button&apos;s color, as <code>.glass</code> draws its label in the tint: <code>secondary</code> in the label color, <code>accent</code> in the accent (an app sets its tint with <code>ThemeProvider brand=&#123;&#123; colors: &#123; accent, onAccent &#125; &#125;&#125;</code>), a status color in its own. A <code>solid</code> button with it is the prominent glass, the button&apos;s color as a tinted glass. In a browser the glass is a CSS filter of what is under it, measured on iOS 27.2 over grays and colors: within 3 levels of native in light and 10 in dark. A theme that wants a denser glass, a label reading over any photo, sets <code>--mobile-glass-web-background</code> and <code>--mobile-glass-web-backdrop-filter</code>. Android has no glass: the buttons keep their fills.</p>
-</>} code={glassOverColorCode} previewMinHeight={620}>
+  <p>Glass buttons over a color, after a Fitness session on iOS 27.2: the screen stands on a color, and its top bar&apos;s Back and Share circles are glass over it. <code>backdrop</code> sets the color: the dark green of a Fitness screen, or an orange and a blue the glass of iOS 27.2 was measured over. iOS&apos;s glass takes the color under it: in dark it draws it toward gray, in light it lifts it toward white, and in both it makes it more vivid, so a glass circle over orange is a deeper or a lighter orange, never a gray one. Fitness keeps the dark appearance (<code>ThemeProvider scheme="dark"</code>), so the example does too, whatever the page&apos;s theme.</p>
+  <p>In a Toolbar a neutral soft or ghost button is that glass; outside a bar <code>mobileMaterial="glass"</code> on a soft or ghost button gives it. In a browser the glass is a CSS filter of what is under it, measured on iOS 27.2 over grays and colors: within 3 levels of native in light and 10 in dark. A theme that wants a denser glass, a label reading over any photo, sets <code>--mobile-glass-web-background</code> and <code>--mobile-glass-web-backdrop-filter</code>. Android has no glass: the bar&apos;s icons stand on the color.</p>
+</>} code={glassOverColorCode} previewMinHeight={360}>
   <RNExample demo="button/GlassOverColor" />
+</ComponentPreview>
+
+### Glass in a card
+
+<ComponentPreview details={<>
+  <p>Glass buttons in a card, after Fitness&apos;s plans on iOS 27.2: each plan is a card in a gradient with a block glass button at its foot. A soft or ghost button with <code>mobileMaterial="glass"</code> draws its label in its color, as <code>.glass</code> draws it in the tint: <code>accent</code> in the app&apos;s tint, <code>secondary</code> in the label color, a status color in its own. Fitness tints the app lime, so its buttons read Plan Preview and Build Your Own in lime; the example sets that tint with <code>ThemeProvider brand=&#123;&#123; colors: &#123; accent, onAccent &#125; &#125;&#125;</code>. With Plex UI&apos;s own accent the label is blue. A <code>solid</code> button with <code>mobileMaterial="glass"</code> is the prominent glass, the button&apos;s color as a tinted glass. On Android the words stand under the picture and the button keeps its soft fill.</p>
+</>} code={glassInCardCode} previewMinHeight={460}>
+  <RNExample demo="button/GlassInCard" />
 </ComponentPreview>
 
 ## NavigationButton

@@ -52,7 +52,7 @@ import {
   FileDocument,
   XSquare,
 } from '@plexui/ui/components/Icon';
-import { DemoControlBoolean, DemoControlRow, DemoControlSelect, controlsTableStyle } from './ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, controlsTableStyle, Segments } from './ButtonDemos';
 import { menuPhoneTitle } from './menuPhone';
 import { usePreviewEmbed } from './PreviewEmbed';
 import p from './PageDemos.module.css';
@@ -150,7 +150,7 @@ export function MenuBaseDemo() {
         {/* Without the selection rows the menu is the folder's actions alone, with no checkmark column */}
         <DemoControlBoolean name="selection" value={selection} onChange={setSelection} />
         {/* A desktop marks the chosen option with a checkmark or a radio circle; a phone draws the iOS checkmark */}
-        <DemoControlSelect name="indicatorVariant" options={['check', 'radio']} value={indicatorVariant} onChange={(value) => setIndicatorVariant(value as 'check' | 'radio')} desktopOnly />
+        <Segments name="indicatorVariant" options={['check', 'radio']} value={indicatorVariant} onChange={(value) => setIndicatorVariant(value as 'check' | 'radio')} desktopOnly />
         {/* A phone menu is the iOS panel either way: touch.css gives pill the plain menu's corner and spacing */}
         <DemoControlBoolean name="pill" value={pill} onChange={setPill} desktopOnly />
       </div>

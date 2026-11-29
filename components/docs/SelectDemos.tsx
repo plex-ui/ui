@@ -7,7 +7,7 @@ import { Select } from '@plexui/ui/components/Select';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
 import { Field } from '@plexui/ui/components/Field';
 import { FieldGroup } from '@plexui/ui/components/FieldGroup';
-import { DemoControlBoolean, DemoControlRow, controlsTableStyle } from './ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, controlsTableStyle, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
 
 // On a phone a select is the value of a row in a FieldGroup, a pop-up button at the row's end, as in the
@@ -253,7 +253,7 @@ export function SelectOverviewDemo() {
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="variant" options={SELECT_VARIANT_OPTIONS} value={variant} onChange={setVariant} desktopOnly />
-        <Segments name="size" options={OVERVIEW_SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
+        <DemoControlSelect name="size" options={OVERVIEW_SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
         <DemoControlBoolean name="pill" value={pill} onChange={setPill} desktopOnly />
         <DemoControlBoolean name="block" value={block} onChange={setBlock} desktopOnly />
         <Segments name="dropdownIconType" options={DROPDOWN_ICON_OPTIONS} value={dropdownIconType} onChange={setDropdownIconType} desktopOnly />

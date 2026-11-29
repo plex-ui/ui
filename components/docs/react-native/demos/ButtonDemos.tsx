@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Button, Card, IconButton, NavigationButton, Text, Toolbar, useTheme } from '@plexui/react-native';
-import { ArrowRightSm, Calendar, CheckLg, Email, Plus, X } from '@plexui/react-native/icons';
+import { useState, type ReactNode } from 'react';
+import { Button, Card, IconButton, NavigationButton, Text, ThemeProvider, Toolbar, useTheme } from '@plexui/react-native';
+import { ArrowRightSm, Calendar, Email, PlusLg, Share, ShareAndroid } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, DemoControlSelect, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -43,9 +43,9 @@ export const Overview = docsDemo(function Overview() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlSelect name="color" options={COLORS} value={color} onChange={setColor} />
+        <Segments name="color" options={COLORS} value={color} onChange={setColor} />
         <Segments name="variant" options={VARIANTS} value={variant} onChange={setVariant} />
-        <DemoControlSelect name="size" options={SIZES} value={size} onChange={setSize} />
+        <Segments name="size" options={SIZES} value={size} onChange={setSize} />
         {android && <Segments name="shape" options={SHAPES} value={shape} onChange={setShape} />}
         {!android && translucent && <Segments name="mobileMaterial" options={MATERIALS} value={material} onChange={setMaterial} />}
         <Segments name="icon" options={ICONS} value={icon} onChange={setIcon} />
@@ -132,7 +132,7 @@ export const IconButtons = docsDemo(function IconButtons() {
       <RNScreen minHeight={200}>
         <View style={{ alignSelf: 'center' }}>
           <IconButton
-            icon={<Plus />}
+            icon={<PlusLg />}
             variant={variant}
             size={size}
             disabled={disabled}
@@ -174,61 +174,94 @@ export const Navigation = docsDemo(function Navigation() {
   );
 });
 
-/** What the glass stands on: the dark green of a Fitness screen, an orange and a lime, flat colors as iOS 27.2 was measured over */
-const BACKDROPS = ['linear-gradient(to bottom, #12332E, #050F0F)', '#F28C33', '#B5F54A'] as const;
+/** What a Fitness screen stands on: its dark green, and two colors the glass of iOS 27.2 was measured over */
+const BACKDROPS = {
+  green: 'linear-gradient(to bottom, #12332E 0%, #0F2421 35%, #020303 75%)',
+  orange: '#F28C33',
+  blue: '#2E5CD1',
+} as const;
+const BACKDROP_OPTIONS = ['green', 'orange', 'blue'] as const;
 
 /**
- * Glass over color, after Fitness on iOS 27.2. A suggestion card in a gradient with its two block glass buttons, one
- * with its label in the tint (`color="accent"`), one in the label color; then over a dark green, an orange and a lime
- * a sheet's Close circle, a glass button and a Done circle in the tint's prominent glass. The glass takes the color
- * under it, lifted toward white in light and drawn toward gray in dark, as iOS's own does.
+ * Glass over color, after a Fitness session on iOS 27.2: the screen stands on a color, and its top bar's Back and Share
+ * circles are glass over it. `backdrop` sets the color; the glass takes it, as iOS's own does. Fitness keeps the dark
+ * appearance, so the example does too.
  */
 export const GlassOverColor = docsDemo(function GlassOverColor() {
+  const [backdrop, setBackdrop] = useState<(typeof BACKDROP_OPTIONS)[number]>('green');
+  const android = useNativePlatform() === 'android';
+  const fill = BACKDROPS[backdrop];
   return (
-    <RNScreen minHeight={620}>
-      <View style={{ alignSelf: 'stretch', gap: 16 }}>
-        <PlanCard />
-        <View style={{ alignSelf: 'stretch', gap: 8 }}>
-          {BACKDROPS.map((backdrop) => (
-            <View
-              key={backdrop}
-              style={[
-                { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, paddingVertical: 16 },
-                backdrop.startsWith('#') ? { backgroundColor: backdrop } : { backgroundImage: backdrop },
-              ]}
-            >
-              <IconButton icon={<X />} variant="soft" color="secondary" mobileMaterial="glass" accessibilityLabel="Close" />
-              <Button variant="soft" color="secondary" mobileMaterial="glass">
-                Edit
-              </Button>
-              <IconButton icon={<CheckLg />} variant="solid" color="accent" mobileMaterial="glass" accessibilityLabel="Done" />
-            </View>
-          ))}
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <Segments name="backdrop" options={BACKDROP_OPTIONS} value={backdrop} onChange={setBackdrop} />
+      </div>
+      <RNScreen screen scheme="dark" minHeight={360}>
+        <View style={[{ flex: 1 }, fill.startsWith('#') ? { backgroundColor: fill } : { backgroundImage: fill }]}>
+          <Toolbar background="none">
+            <Toolbar.Leading>
+              <NavigationButton action="back" accessibilityLabel="Back to sessions" />
+            </Toolbar.Leading>
+            <Toolbar.Trailing>
+              <IconButton icon={android ? <ShareAndroid /> : <Share />} accessibilityLabel="Share" />
+            </Toolbar.Trailing>
+          </Toolbar>
+          <View style={{ paddingHorizontal: 16, paddingTop: 120, paddingBottom: 24, gap: 4 }}>
+            <Text variant="title1" weight="bold">
+              Mindfulness
+            </Text>
+            <Text variant="subheadline" color="secondary">
+              1 November 2026, 06:11–06:14
+            </Text>
+          </View>
         </View>
-      </View>
+      </RNScreen>
+    </>
+  );
+});
+
+/** Fitness's tint, measured on its glass labels and its Done circle (iOS 27.2) */
+const FITNESS_TINT = { colors: { accent: '#BAFD4F', onAccent: '#000000' } };
+
+/**
+ * Glass in a card, after Fitness's plans on iOS 27.2: each plan is a card in a gradient, its block glass button over it
+ * with the label in the app's tint (`color="accent"`). Fitness tints the app lime, set here with ThemeProvider's
+ * `brand`; with Plex UI's own accent the label is blue. Fitness keeps the dark appearance, so the example does too.
+ */
+export const GlassInCard = docsDemo(function GlassInCard() {
+  return (
+    <RNScreen scheme="dark" minHeight={460}>
+      <ThemeProvider brand={FITNESS_TINT}>
+        <View style={{ alignSelf: 'stretch', gap: 16 }}>
+          <PlanCard
+            fill="linear-gradient(135deg, #24364F 0%, #6160AB 50%, #F2B38C 100%)"
+            title="Get Started"
+            description="HIIT, Strength, and Yoga"
+            icon={<Calendar />}
+            action="Plan Preview"
+          />
+          <PlanCard
+            fill="linear-gradient(135deg, #7E6D47 0%, #86693E 40%, #A28B5C 70%, #3B3428 100%)"
+            title="Custom Plan"
+            description="Your activities, workout length, days of the week, trainers and music."
+            action="Build Your Own"
+          />
+        </View>
+      </ThemeProvider>
     </RNScreen>
   );
 });
 
-/** The suggestion card: its media a gradient, the two block glass buttons over it */
-function PlanCard() {
+/** A plan: its media a gradient, a block glass button over it with the label in the tint */
+function PlanCard({ fill, title, description, icon, action }: { fill: string; title: string; description: string; icon?: ReactNode; action: string }) {
   const theme = useTheme();
   return (
     <Card variant={theme.isAndroid ? 'elevated' : 'outline'}>
-      <Card.Media
-        size="lg"
-        height={300}
-        fill="linear-gradient(135deg, #2B3A67 0%, #7366CC 55%, #F2B38C 100%)"
-        title="Get Started"
-        description="HIIT, Strength, and Yoga"
-      >
-        <View style={{ gap: 12, marginTop: 16 }}>
+      <Card.Media size="lg" height={204} fill={fill} title={title} description={description}>
+        <View style={{ marginTop: 16 }}>
           <Button block size="xl" variant="soft" color="accent" mobileMaterial="glass">
-            <Calendar />
-            Plan Preview
-          </Button>
-          <Button block size="xl" variant="soft" color="secondary" mobileMaterial="glass">
-            Build Your Own
+            {icon}
+            {action}
           </Button>
         </View>
       </Card.Media>

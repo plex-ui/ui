@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { controlsTableStyle, DemoControlBoolean, DemoControlSelect } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, Segments } from './ButtonDemos';
 import { FormScreen } from './FormRowsDemos';
 import { ScreenPresentationControls, useScreenPresentation } from './ScreenPresentationControls';
 import { ChoiceCombos, FooterCombos, OrderCombos, PictureCombos, RowsCombos, SliderCombos, type IconStyle } from './SettingsCombos';
@@ -50,7 +50,7 @@ export function SettingsOrderDemo() {
   return <>
     <div data-demo-controls style={controlsTableStyle}><ScreenPresentationControls {...presentation} />
       <DemoControlBoolean name="handles" value={handles} onChange={setHandles} />
-      <DemoControlSelect name="handlePlacement" options={['start', 'end'] as const} value={placement} onChange={setPlacement} />
+      <Segments name="handlePlacement" options={['start', 'end'] as const} value={placement} onChange={setPlacement} />
     </div>
     <FormScreen title="Order" {...presentation} onDialogChange={presentation.setDialog}>
       <OrderCombos value={value} onChange={setValue} handles={handles} handlePlacement={placement} />
@@ -64,7 +64,7 @@ export function SettingsPicturesDemo() {
   const [value, setValue] = useState(initialPictures);
   return <>
     <div data-demo-controls style={controlsTableStyle}><ScreenPresentationControls {...presentation} />
-      <DemoControlSelect name="iconStyle" options={['tile', 'outline', 'plain'] as const} value={iconStyle} onChange={setIconStyle} />
+      <Segments name="iconStyle" options={['tile', 'outline', 'plain'] as const} value={iconStyle} onChange={setIconStyle} />
     </div>
     <FormScreen title="Pictures" {...presentation} onDialogChange={presentation.setDialog}>
       <PictureCombos value={value} onChange={setValue} iconStyle={iconStyle} />

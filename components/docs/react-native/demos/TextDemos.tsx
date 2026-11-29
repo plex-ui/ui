@@ -64,7 +64,7 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlSelect name="size" options={SIZES} value={size} onChange={setSize} />
         {/* A size of the Plex UI scale takes the place of the platform style */}
         {size === 'auto' && <DemoControlSelect name="variant" options={VARIANTS} value={variant} onChange={setVariant} />}
-        <DemoControlSelect name="weight" options={WEIGHTS} value={weight} onChange={setWeight} />
+        <Segments name="weight" options={WEIGHTS} value={weight} onChange={setWeight} />
         <DemoControlSelect name="color" options={COLORS} value={color} onChange={setColor} />
         <Segments name="align" options={ALIGNS} value={align} onChange={setAlign} />
         <DemoControlBoolean name="mono" value={mono} onChange={setMono} />

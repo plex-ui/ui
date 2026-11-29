@@ -7,7 +7,7 @@ import { FieldGroup } from '@plexui/ui/components/FieldGroup';
 import { Textarea } from '@plexui/ui/components/Textarea';
 
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
-import { controlsTableStyle, DemoControlBoolean, DemoControlRow } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, DemoControlRow, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
 import { SliderValueControl } from './SliderValueControl';
 
@@ -101,8 +101,8 @@ export function TextareaOverviewDemo() {
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="variant" options={VARIANT_OPTIONS} value={variant} onChange={setVariant} desktopOnly />
-        <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
-        <Segments name="gutterSize" options={GUTTER_OPTIONS} value={gutterSize} onChange={setGutterSize} desktopOnly />
+        <DemoControlSelect name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
+        <DemoControlSelect name="gutterSize" options={GUTTER_OPTIONS} value={gutterSize} onChange={setGutterSize} desktopOnly />
         <Range name="rows" value={rows} onChange={setRows} />
         <Range name="maxRows" value={maxRows} onChange={setMaxRows} />
         <DemoControlBoolean name="autoResize" value={autoResize} onChange={setAutoResize} />

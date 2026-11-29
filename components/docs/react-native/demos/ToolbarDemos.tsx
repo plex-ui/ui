@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton, Input, List, ListItem, NavigationButton, SegmentedControl, Toolbar, useTheme } from '@plexui/react-native';
-import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, Plus, PlusLg, Search, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
+import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, PlusLg, Search, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
 import { I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
@@ -335,7 +335,7 @@ export const Overview = docsDemo(function Overview() {
                       ) : (
                         <Toolbar.Content fill>
                           <Button color="primary" block>
-                            <Plus />
+                            <PlusLg />
                             New order
                           </Button>
                         </Toolbar.Content>

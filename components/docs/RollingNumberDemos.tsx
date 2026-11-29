@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@plexui/ui/components/Button';
 import { RollingNumber } from '@plexui/ui/components/RollingNumber';
-import { controlsTableStyle, DemoControlSelect } from './ButtonDemos';
+import { controlsTableStyle, Segments } from './ButtonDemos';
 
 const FORMATS = ['number', 'currency', 'percent'] as const;
 type Format = (typeof FORMATS)[number];
@@ -24,7 +24,7 @@ export function RollingNumberOverviewDemo() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <DemoControlSelect name="format" options={FORMATS} value={format} onChange={setFormat} />
+        <Segments name="format" options={FORMATS} value={format} onChange={setFormat} />
       </div>
       <div data-demo-stage className="flex w-full flex-1 flex-col items-center justify-center gap-6 py-12">
         <RollingNumber value={shown} locales="en-US" format={FORMAT_OPTIONS[format]} className="text-4xl font-semibold" />

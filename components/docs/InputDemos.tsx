@@ -9,7 +9,7 @@ import { FieldGroup } from '@plexui/ui/components/FieldGroup';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
 import { Eye, EyeOff } from '@plexui/ui/components/Icon';
 import { FieldError } from '@plexui/ui/components/FieldError';
-import { controlsTableStyle, DemoControlBoolean, DemoControlRow, Segments } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, DemoControlRow, Segments, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
 
 const SIZE_OPTIONS = ['3xs', '2xs', 'xs', 'sm', 'md', 'lg', 'xl', '2xl', '3xl'] as const;
@@ -72,8 +72,8 @@ export function InputOverviewDemo() {
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="variant" options={OVERVIEW_VARIANTS} value={variant} onChange={setVariant} desktopOnly />
-        <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
-        <Segments name="gutterSize" options={GUTTER_OPTIONS} value={gutterSize} onChange={setGutterSize} desktopOnly />
+        <DemoControlSelect name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
+        <DemoControlSelect name="gutterSize" options={GUTTER_OPTIONS} value={gutterSize} onChange={setGutterSize} desktopOnly />
         <DemoControlBoolean name="pill" value={pill} onChange={setPill} desktopOnly />
         <Segments name="orientation" options={ORIENTATION_OPTIONS} value={orientation} onChange={setOrientation} phoneOnly />
         {!vertical && <DemoControlBoolean name="columns" value={columns} onChange={setColumns} phoneOnly />}

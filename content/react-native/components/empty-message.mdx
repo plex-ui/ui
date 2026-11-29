@@ -7,7 +7,7 @@ metaDescription: What a screen shows when it has nothing to show, with a symbol,
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Button, EmptyMessage } from "@plexui/react-native"
-import { AllProductsExplore, Plus } from "@plexui/react-native/icons"
+import { AllProductsExplore, PlusLg } from "@plexui/react-native/icons"
 import { Platform, View } from "react-native"
 
 const [fill, setFill] = useState("static") // or "absolute", "none"
@@ -39,7 +39,7 @@ const buttonSize = Platform.OS === "android" ? undefined : size === "sm" ? "md" 
     {actions !== "none" && (
       <EmptyMessage.ActionRow>
         <Button color="primary" size={buttonSize}>
-          <Plus />
+          <PlusLg />
           New project
         </Button>
         {actions === "two" && (

@@ -42,6 +42,11 @@ export type RNScreenProps = {
   minHeight?: number;
   /** The phone's keyboard comes up under a focused field (off for an example that draws its own) */
   keyboard?: boolean;
+  /**
+   * The appearance the example's app keeps, whatever the site's theme (Fitness is always dark, as an app that sets
+   * `ThemeProvider scheme="dark"`); unset, the example follows the site's light or dark theme
+   */
+  scheme?: 'light' | 'dark';
 };
 
 /** An example that brings its own controls (a docs component around RNScreen), so RNExample renders it as is. */
@@ -242,14 +247,14 @@ function useFrameInsets(embed: boolean): Insets {
  * An example runs in a React root of its own, as a React Native app does (AppRegistry), outside the page's Strict
  * Mode: its doubled effects left react-native-web's animations detached, so an overlay stayed at its closed frame.
  */
-export function RNScreen({ children, screen = false, grouped = false, headerFirst = false, bare = false, minHeight = 160, keyboard = true }: RNScreenProps) {
+export function RNScreen({ children, screen = false, grouped = false, headerFirst = false, bare = false, minHeight = 160, keyboard = true, scheme: appScheme }: RNScreenProps) {
   const id = useId();
   const embed = usePreviewEmbed() !== null;
   // On a wide page the example is drawn in the phone preview; the page keeps its controls only
   const phoneHost = useContext(DemoControlHostContext) !== null && !embed;
   const platform = useNativePlatform();
   const { resolvedTheme } = useSiteTheme();
-  const scheme = resolvedTheme === 'dark' ? 'dark' : 'light';
+  const scheme = appScheme ?? (resolvedTheme === 'dark' ? 'dark' : 'light');
   const { page, title } = useContext(NativeScreenTitleContext);
   const layout: Layout = embed ? (screen || !page ? 'screen' : bare ? 'bare' : 'page') : screen ? 'screen' : 'inline';
   const insets = useFrameInsets(embed);

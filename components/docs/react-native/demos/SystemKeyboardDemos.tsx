@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import { Field, Input, List, SystemKeyboard, Text, Toolbar } from '@plexui/react-native';
 import { StyleSheet, View } from 'react-native';
-import { Segments, controlsTableStyle } from '../../ButtonDemos';
+import { Segments, controlsTableStyle, DemoControlSelect } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { useNativePlatform } from '../platform';
@@ -75,8 +75,8 @@ export const Overview = docsDemo(function Overview() {
       </RNScreen>
       {/* Under the phone, by the keyboard they set */}
       <DemoControlsBottom style={controlsTableStyle}>
-        <Segments name="kind" options={KINDS} value={kind} onChange={pickKind} />
-        <Segments name="returnKey" options={RETURNS} value={returnKey} onChange={setReturnKey} />
+        <DemoControlSelect name="kind" options={KINDS} value={kind} onChange={pickKind} />
+        <DemoControlSelect name="returnKey" options={RETURNS} value={returnKey} onChange={setReturnKey} />
         {LETTERS.includes(kind) ? <Segments name="caps" options={CAPS} value={caps} onChange={setCaps} /> : null}
         <Segments name="mode" options={MODES} value={mode} onChange={setMode} />
       </DemoControlsBottom>

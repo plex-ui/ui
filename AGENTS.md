@@ -350,6 +350,8 @@ Keep the header short, so the first example is near the top: `description` is on
 
 React Native pages (`content/react-native/components/*.mdx`) take the same skeleton without `## Styling`, plus `## Platforms` right before `## API`: a table of the component's native name and look on iOS 26 and Android, and a sentence or two where a name clashes between them (Android's Navigation bar is the Tab Bar, iOS's is the top Toolbar). The React Native index keeps the full table of names.
 
+🔴 **An example's settings take their control by the count of their options, the same on every page**: up to five options are a row of segments (`Segments`), six and more a menu (`DemoControlSelect`), as Storybook's controls cut an enum. A `size` of three is segments in every example; a `size` of nine is a menu. Options that change with the platform or the viewport count at their most. `node scripts/check-demo-controls.mjs` lists each control of the wrong kind (owner 29.11: «везде по разному будешь делать?»).
+
 ---
 
 ## No inline code (backticks) in headings

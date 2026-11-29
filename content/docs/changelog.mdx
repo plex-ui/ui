@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.21.1 (2026-11-29)
+
+0.21.0 did not reach npm (its release stopped on a slow test); 0.21.1 carries its changes.
+
+### Fixed
+
+- **A colored button in glass draws its label in the tint itself.** A soft or ghost Button or IconButton of a color with `mobileMaterial="glass"` took the label of a soft button, which a dark theme lightens; iOS 27.2's `.glass` under a tint draws the label in the tint, the color of the tint's own filled button (Fitness's Plan Preview is #BAFD4F on its glass, the fill of its Done circle). It now takes the color's solid: the accent, or a status color's solid fill.
+
+### Docs
+
+- **Button: Glass over color and Glass in a card, two screens of Fitness.** Glass over color is a session screen standing on a color, its Back and Share circles glass over it; `backdrop` sets the color (the dark green of Fitness, an orange, a blue). Glass in a card is Fitness's plans, each card a gradient with a block glass button in the app's tint, Fitness's lime set with `ThemeProvider brand`. Both keep Fitness's dark appearance on a light page too, and the phone frame's status bar turns white over a dark screen. The card and the bands of 0.21.0 were one invented screen.
+- **A plus on a phone is the large plus.** The Button, Toolbar and Empty Message examples draw PlusLg, as the rest of the phone examples do.
+- **Every example's setting takes its control by its count of options.** Up to five options are segments, six and more a menu, the same on every page: the Button example's `size` of three was a menu beside IconButton's segments. `scripts/check-demo-controls.mjs` checks it.
+
 ## @plexui/react-native 0.21.0 (2026-11-29)
 
 ### Added

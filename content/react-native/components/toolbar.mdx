@@ -7,7 +7,7 @@ metaDescription: "The top and bottom bars of a phone screen: navigation, a title
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Button, IconButton, Input, NavigationButton, SegmentedControl, Toolbar } from "@plexui/react-native"
-import { DotsHorizontal, Filter, Plus, PlusLg, Search, SearchSm, Share } from "@plexui/react-native/icons"
+import { DotsHorizontal, Filter, PlusLg, Search, SearchSm, Share } from "@plexui/react-native/icons"
 
 const [search, setSearch] = useState("none") // where the search waits: "row" (a field under the controls) or "button" (in the bar)
 const [searching, setSearching] = useState(false) // a tap opens it: its field in place of the title, with Close
@@ -119,7 +119,7 @@ const closeSearch = <NavigationButton action="close" accessibilityLabel="Close s
 {!below && shownBottom === "action" && (
   <Toolbar placement="bottom" background={bottomBackground} scrolled={continuesBelow} style={{ position: "absolute", left: 0, right: 0, bottom: 0 }}>
     <Toolbar.Content fill>
-      <Button color="primary" block><Plus /> New order</Button>
+      <Button color="primary" block><PlusLg /> New order</Button>
     </Toolbar.Content>
   </Toolbar>
 )}`

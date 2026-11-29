@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Card, ProgressScale, Text, ThemeProvider } from '@plexui/react-native';
 import { View } from 'react-native';
-import { DemoControlBoolean, DemoControlRow, DemoControlSelect, controlsTableStyle } from '../../ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, controlsTableStyle, Segments } from '../../ButtonDemos';
 import { SliderValueControl } from '../../SliderValueControl';
 import { RNScreen, docsDemo } from '../RNScreen';
 
@@ -41,8 +41,8 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlRow name="value">
           <SliderValueControl ariaLabel="value" min={0} max={100} step={1} value={value} onChange={setValue} width="min(42vw, 340px)" />
         </DemoControlRow>
-        <DemoControlSelect name="marker" options={MARKERS} value={marker} onChange={setMarker} />
-        <DemoControlSelect name="animated" options={MOTIONS} value={motion} onChange={setMotion} />
+        <Segments name="marker" options={MARKERS} value={marker} onChange={setMarker} />
+        <Segments name="animated" options={MOTIONS} value={motion} onChange={setMotion} />
         <DemoControlBoolean name="labels" value={labels} onChange={setLabels} />
       </div>
       <RNScreen grouped minHeight={240}>

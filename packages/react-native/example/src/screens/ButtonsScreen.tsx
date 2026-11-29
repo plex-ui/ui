@@ -1,5 +1,5 @@
 import { Button, Text, useTheme, type ButtonColor, type ButtonVariant, type ControlSize } from "@plexui/react-native"
-import { ArrowRightSm, Plus, Search } from "@plexui/react-native/icons"
+import { ArrowRightSm, PlusLg, Search } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Backdrop, Labeled, Row, Section } from "../demo"
 
@@ -51,7 +51,7 @@ export function ButtonsScreen() {
           <Row key={size}>
             <Button size={size}>Download</Button>
             <Button size={size} variant="soft" uniform accessibilityLabel="Add">
-              <Plus />
+              <PlusLg />
             </Button>
             <Text variant="footnote" color="tertiary">
               {size}
@@ -70,7 +70,7 @@ export function ButtonsScreen() {
             <ArrowRightSm />
           </Button>
           <Button variant="outline" color="info">
-            <Plus />
+            <PlusLg />
             New folder
           </Button>
         </Row>
@@ -126,7 +126,7 @@ export function ButtonsScreen() {
               Preview
             </Button>
             <Button variant="soft" mobileMaterial="glass" uniform accessibilityLabel="Add">
-              <Plus />
+              <PlusLg />
             </Button>
           </Row>
         </Backdrop>

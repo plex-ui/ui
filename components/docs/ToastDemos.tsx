@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@plexui/ui/components/Button';
 import { Toaster, toast, compact as compactOptions } from '@plexui/ui/components/Toast';
-import { controlsTableStyle, DemoControlBoolean, Segments } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, Segments, DemoControlSelect } from './ButtonDemos';
 import { TOAST_MESSAGES } from './toastMessages';
 
 export function ToastDemosHost() {
@@ -71,7 +71,7 @@ export function ToastOverviewDemo() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <Segments name="type" options={TYPE_OPTIONS} value={type} onChange={setType} />
+        <DemoControlSelect name="type" options={TYPE_OPTIONS} value={type} onChange={setType} />
         {type !== 'default' && type !== 'promise' && <DemoControlBoolean name="icon" value={icon} onChange={setIcon} />}
         <Segments name="description" options={DESCRIPTION_OPTIONS} value={description} onChange={setDescription} />
         <Segments name="action" options={ACTION_OPTIONS} value={action} onChange={setAction} />

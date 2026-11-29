@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { Progress, Text, useTheme } from '@plexui/react-native';
 import { View } from 'react-native';
-import { DemoControlBoolean, DemoControlRow, DemoControlSelect, controlsTableStyle } from '../../ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, DemoControlSelect, controlsTableStyle, Segments as SegmentsControl } from '../../ButtonDemos';
 import { SliderValueControl } from '../../SliderValueControl';
 import { RNScreen, docsDemo } from '../RNScreen';
 
@@ -41,7 +41,7 @@ export const Overview = docsDemo(function Overview() {
         </DemoControlRow>
         <DemoControlBoolean name="indeterminate" value={indeterminate} onChange={setIndeterminate} />
         <DemoControlBoolean name="label" value={label} onChange={setLabel} />
-        <DemoControlSelect name="size" options={PROGRESS_SIZES} value={size} onChange={setSize} />
+        <SegmentsControl name="size" options={PROGRESS_SIZES} value={size} onChange={setSize} />
         <DemoControlSelect name="color" options={PROGRESS_COLORS} value={color} onChange={setColor} />
       </div>
       <RNScreen minHeight={168}>

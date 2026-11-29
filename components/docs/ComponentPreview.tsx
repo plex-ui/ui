@@ -449,7 +449,7 @@ function PhonePreview({
       </div>}
       <div className={s.PhoneContainer} data-dialog-open={(dialogOpen || !ready) || undefined} data-status-bar-scrim={(statusBarScrim || !ready) || undefined} style={{ minHeight: previewMinHeight ?? 168 }}>
         <div ref={deviceRef} className={s.AndroidDevice}>
-          <div className={s.AndroidScreen} style={{ '--phone-screen-background': screenBackground } as React.CSSProperties} aria-busy={!loaded || undefined}>
+          <div className={s.AndroidScreen} style={{ '--phone-screen-background': screenBackground, ...statusInk(screenBackground) } as React.CSSProperties} aria-busy={!loaded || undefined}>
             <AndroidStatusBar />
             {frame}
             {loading}
@@ -472,7 +472,7 @@ function PhonePreview({
     <div className={s.PhoneContainer} data-dialog-open={(dialogOpen || !ready) || undefined} data-status-bar-scrim={(statusBarScrim || !ready) || undefined} style={{ minHeight: previewMinHeight ?? 168 }}>
       <div ref={deviceRef} className={s.PhoneDevice}>
         <div className={s.PhoneCanvas}>
-          <div className={s.PhoneScreen} style={{ '--phone-screen-background': screenBackground } as React.CSSProperties} aria-busy={!loaded || undefined}>
+          <div className={s.PhoneScreen} style={{ '--phone-screen-background': screenBackground, ...statusInk(screenBackground) } as React.CSSProperties} aria-busy={!loaded || undefined}>
             <div className={s.PhoneStatusBar} aria-hidden="true">
               <span className={s.PhoneTime}>9:41</span>
               <span className={s.PhoneStatusIcons}>
@@ -491,6 +491,19 @@ function PhonePreview({
     </div>
     </>
   );
+}
+
+/**
+ * The status bar's ink over the screen: white over a dark screen, black over a light one, as iOS and Android draw it
+ * over a dark or a light interface. It follows the screen, not the site: an app that keeps the dark appearance (Fitness)
+ * shows a white status bar on a light page too. A screen that reports no opaque color keeps the site's ink.
+ */
+function statusInk(background: string | undefined): React.CSSProperties {
+  const channels = background?.match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+))?/);
+  if (!channels || (channels[4] !== undefined && Number(channels[4]) < 0.5)) return {};
+  const [red, green, blue] = channels.slice(1, 4).map(Number);
+  const dark = 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128;
+  return { '--phone-status-ink': dark ? '#fff' : '#000', '--phone-status-icon-invert': dark ? 1 : 0 } as React.CSSProperties;
 }
 
 /** The screen of the Android phone frame: a Pixel 9's 412 by 923 dp, as Google draws its own apps on it. */

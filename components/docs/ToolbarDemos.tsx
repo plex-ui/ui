@@ -335,7 +335,7 @@ export function ToolbarSearchPlacementDemo() {
   return (
     <>
     <div data-demo-controls style={controlsTableStyle}>
-      <DemoControlSelect name="search" options={SEARCH_PLACEMENTS} value={placement} onChange={setPlacement} />
+      <Segments name="search" options={SEARCH_PLACEMENTS} value={placement} onChange={setPlacement} />
     </div>
     <Frame>
       <Page surface="grouped" width="column">
@@ -453,7 +453,7 @@ export function ToolbarSheetDemo() {
   return (
     <>
     <div data-demo-controls style={controlsTableStyle}>
-      <DemoControlSelect name="titleStyle" options={['inline', 'large'] as const} value={titleStyle} onChange={setTitleStyle} />
+      <Segments name="titleStyle" options={['inline', 'large'] as const} value={titleStyle} onChange={setTitleStyle} />
     </div>
     <div data-demo-stage className="py-10 flex justify-center">
       <Dialog open={phonePreview || open} onOpenChange={setOpen}>

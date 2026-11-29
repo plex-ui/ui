@@ -9,7 +9,7 @@ import { Menu } from '@plexui/ui/components/Menu';
 import { SelectControl } from '@plexui/ui/components/SelectControl';
 
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
-import { controlsTableStyle, DemoControlBoolean, DemoControlRow } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, DemoControlRow, DemoControlSelect } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
 
 const PERIODS = ['Today', 'Last week', 'Last month', 'Last 3 months'];
@@ -84,7 +84,7 @@ export function SelectControlOverviewDemo() {
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="variant" options={VARIANT_OPTIONS} value={variant} onChange={setVariant} desktopOnly />
-        <Segments name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
+        <DemoControlSelect name="size" options={SIZE_OPTIONS} value={size} onChange={setSize} desktopOnly />
         <DemoControlBoolean name="pill" value={pill} onChange={setPill} desktopOnly />
         <DemoControlBoolean name="startIcon" value={startIcon} onChange={setStartIcon} desktopOnly />
         <Segments name="dropdownIconType" options={DROPDOWN_ICON_OPTIONS} value={dropdownIconType} onChange={setDropdownIconType} desktopOnly />

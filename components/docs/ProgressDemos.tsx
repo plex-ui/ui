@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 import { Progress, type ProgressColor, type ProgressSize } from '@plexui/ui/components/Progress';
 import { Label } from '@plexui/ui/components/Label';
-import { controlsTableStyle, DemoControlBoolean, DemoControlRow, DemoControlSelect } from './ButtonDemos';
+import { controlsTableStyle, DemoControlBoolean, DemoControlRow, DemoControlSelect, Segments } from './ButtonDemos';
 import { SliderValueControl } from './SliderValueControl';
 import { usePhoneRows } from './PhoneRows';
 
@@ -33,7 +33,7 @@ export function ProgressOverviewDemo() {
         </DemoControlRow>
         <DemoControlBoolean name="indeterminate" value={indeterminate} onChange={setIndeterminate} />
         <DemoControlBoolean name="label" value={label} onChange={setLabel} />
-        <DemoControlSelect name="size" options={PROGRESS_SIZES} value={size} onChange={setSize} />
+        <Segments name="size" options={PROGRESS_SIZES} value={size} onChange={setSize} />
         <DemoControlSelect name="color" options={PROGRESS_COLORS} value={color} onChange={setColor} />
       </div>
       <div data-demo-stage className="flex-1 flex items-center justify-center py-12 px-4 w-full">
