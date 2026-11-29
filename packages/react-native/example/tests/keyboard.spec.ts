@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import native from "./keyboard-native.json"
+import languageFrames from "./keyboard-languages.json"
 import { openGallery } from "./gallery"
 
 // The drawn keyboard against the native ones: every key's frame within 1pt of the iOS 26.2 simulator's (iPhone 17 Pro,
@@ -174,3 +175,31 @@ test("no keyboard is drawn on a touch screen", async ({ browser }) => {
   await expect(page.getByTestId("keyboard")).toHaveCount(0)
   await context.close()
 })
+
+// Each language's letters against the native keyboards with that language (iOS 26.2 simulator, Gboard on the Pixel 9
+// emulator): the three rows of letters, shift and delete, every frame within 1pt; iOS names the language on its space bar
+const languages = languageFrames as unknown as Record<"ios" | "android", { device: Native["device"]; layouts: Record<string, Frame[]> }>
+const CODES: Record<string, string> = { fr: "FR", de: "DE", es: "ES", pt: "PT", "fr-CA": "FR", "fr-CH": "FR" }
+for (const platform of ["ios", "android"] as const) {
+  const reference = languages[platform]
+  for (const [tag, expected] of Object.entries(reference.layouts) as [string, Frame[]][]) {
+    test(`the keyboard lays out the phone's language: ${platform} ${tag}`, async ({ page }) => {
+      await page.setViewportSize({ width: Math.round(reference.device.width), height: Math.round(reference.device.height) })
+      await openGallery(page, { platform, scheme: "light", screen: "keyboard" })
+      await page.getByTestId(`keyboard-language-${tag}`).click()
+      await page.getByLabel("Name", { exact: true }).focus()
+      await expect.poll(async () => (await drawnKeys(page)).bottom).toBe(0)
+      const drawn = (await drawnKeys(page)).keys.filter((key) => key.y < 200 && key.h > 40)
+      expect(drawn).toHaveLength(expected.length)
+      const off = expected.flatMap((key) => {
+        const mine = drawn.reduce((best, k) => (Math.hypot(k.x - key.x, k.y - key.y) < Math.hypot(best.x - key.x, best.y - key.y) ? k : best))
+        const distance = Math.max(Math.abs(mine.x - key.x), Math.abs(mine.y - key.y), Math.abs(mine.w - key.w), Math.abs(mine.h - key.h))
+        return distance > 1 ? [`native ${JSON.stringify(key)} drawn ${JSON.stringify(mine)}`] : []
+      })
+      expect(off).toEqual([])
+      const corner = page.getByTestId("keyboard-space").getByText(CODES[tag], { exact: true })
+      if (platform === "ios") await expect(corner).toBeVisible()
+      else await expect(corner).toHaveCount(0)
+    })
+  }
+}

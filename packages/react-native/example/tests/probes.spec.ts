@@ -943,3 +943,17 @@ for (const scheme of ["light", "dark"] as const) {
     expect((await look("tint-plain-0")).shadow).not.toContain("0.67px")
   })
 }
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a bar's prominent action takes the app's --toolbar-prominent-* (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    // The fill is the button's own or a layer inside it; the glyph takes the prominent color
+    const look = await page.getByTestId("prominent-ink").evaluate((button) => {
+      const fills = [button, ...button.querySelectorAll("*")].map((node) => getComputedStyle(node).backgroundColor)
+      const ink = [...button.querySelectorAll("svg *")].map((node) => getComputedStyle(node).stroke + " " + getComputedStyle(node).fill + " " + getComputedStyle(node).color)
+      return { fills, ink: ink.join(" ") }
+    })
+    expect(look.fills).toContain("rgb(18, 52, 86)")
+    expect(look.ink).toContain("rgb(254, 220, 186)")
+  })
+}

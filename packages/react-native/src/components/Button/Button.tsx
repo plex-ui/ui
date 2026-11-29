@@ -358,14 +358,19 @@ function barColors(
 ): Colors {
   if (!bar) return colors
   if (theme.isAndroid && bar.plain) {
-    // An opaque bar's items are plain: the glyph or label in the text color, the prominent one in the accent
-    const ink = disabled ? withAlpha(theme.material.onSurface, 0.38) : prominent ? theme.material.primary : theme.material.onSurface
+    // An opaque bar's items are plain: the glyph or label in the text color, the prominent one in the prominent
+    // action's color (the accent, unless the app sets --toolbar-prominent-background)
+    const ink = disabled ? withAlpha(theme.material.onSurface, 0.38) : prominent ? theme.color("--toolbar-prominent-background") : theme.material.onSurface
     return neutral || prominent ? { background: "transparent", pressed: "transparent", text: ink } : colors
   }
   if (theme.isAndroid) {
-    // The bar's prominent action is in the accent, as iOS sets it
-    // in the accent capsule: not the neutral ink of a solid primary button elsewhere
-    if (prominent && !disabled) return { ...colors, background: theme.material.primary, pressed: theme.material.primary, text: theme.material.onPrimary }
+    // The bar's prominent action is in the accent capsule, as iOS sets it, not the neutral ink of a solid primary button
+    // elsewhere: the same tokens as iOS's (--toolbar-prominent-background and -color), so an app that sets its actions
+    // in its ink sets both. Its press is Material's, a layer of its label's color over the fill
+    if (prominent && !disabled) {
+      const background = theme.color("--toolbar-prominent-background")
+      return { ...colors, background, pressed: background, text: theme.color("--toolbar-prominent-color") }
+    }
     // Android's bar buttons: the glyph in the text color on the card of the circle (drawn by Button) or of a group;
     // a disabled prominent action goes back to the card, its glyph dimmed
     if ((neutral && !selected && (bar.inGroup || !flat)) || (prominent && disabled)) {

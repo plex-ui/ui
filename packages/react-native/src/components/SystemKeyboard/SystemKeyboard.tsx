@@ -105,21 +105,22 @@ const GLYPHS: Record<KeyboardPlatform, Record<string, [IconComponent, number]>> 
 /** The keyboards' own colors: they are the system's, not the app's, so the theme's tokens do not reach them */
 const COLORS: Record<KeyboardPlatform, Record<"light" | "dark", Palette>> = {
   ios: {
-    light: { panel: "#E2E4E8", key: "#FFFFFF", mod: "#FFFFFF", accent: "#007AFF", ink: "#000000", onAccent: "#FFFFFF", onMod: "#000000", muted: "#3C3C43", hint: "#3C3C43", dim: "#3C3C43", nav: "#3C3C43", divider: "#C2C4C9", suggestion: "#36383B" },
-    dark: { panel: "#171717", key: "#3D3D3D", mod: "#3D3D3D", accent: "#0A84FF", ink: "#FFFFFF", onAccent: "#FFFFFF", onMod: "#FFFFFF", muted: "#EBEBF5", hint: "#EBEBF5", dim: "#EBEBF5", nav: "#EBEBF5", divider: "#3A3A3C", suggestion: "#ACACAC" },
+    light: { panel: "#E2E4E8", key: "#FFFFFF", mod: "#FFFFFF", accent: "#007AFF", ink: "#000000", onAccent: "#FFFFFF", onMod: "#000000", muted: "#3C3C43", hint: "#3C3C43", dim: "#3C3C43", nav: "#3C3C43", divider: "#C2C4C9", suggestion: "#36383B", corner: "#CCCCCC" },
+    dark: { panel: "#171717", key: "#3D3D3D", mod: "#3D3D3D", accent: "#0A84FF", ink: "#FFFFFF", onAccent: "#FFFFFF", onMod: "#FFFFFF", muted: "#EBEBF5", hint: "#EBEBF5", dim: "#EBEBF5", nav: "#EBEBF5", divider: "#3A3A3C", suggestion: "#ACACAC", corner: "#787878" },
   },
   android: {
-    light: { panel: "#EEEDF4", key: "#FFFFFF", mod: "#DCE2F9", accent: "#DCE2F9", ink: "#1A1B20", onAccent: "#404659", onMod: "#404659", muted: "#74777F", hint: "#44464F", dim: "#9E9EA4", nav: "#666666", divider: "#C4C6D0", suggestion: "#1A1B20" },
-    dark: { panel: "#1E1F25", key: "#33343A", mod: "#404659", accent: "#404659", ink: "#E2E2E9", onAccent: "#DCE2F9", onMod: "#DCE2F9", muted: "#8E9099", hint: "#C5C6D0", dim: "#68686F", nav: "#FFFFFF", divider: "#44474F", suggestion: "#E2E2E9" },
+    light: { panel: "#EEEDF4", key: "#FFFFFF", mod: "#DCE2F9", accent: "#DCE2F9", ink: "#1A1B20", onAccent: "#404659", onMod: "#404659", muted: "#74777F", hint: "#44464F", dim: "#9E9EA4", nav: "#666666", divider: "#C4C6D0", suggestion: "#1A1B20", corner: "#74777F" },
+    dark: { panel: "#1E1F25", key: "#33343A", mod: "#404659", accent: "#404659", ink: "#E2E2E9", onAccent: "#DCE2F9", onMod: "#DCE2F9", muted: "#8E9099", hint: "#C5C6D0", dim: "#68686F", nav: "#FFFFFF", divider: "#44474F", suggestion: "#E2E2E9", corner: "#8E9099" },
   },
 }
 
 /**
- * `suggestion`: the words of iOS's suggestion bar, a little softer than the keys' (the simulator's 54,56,59 and 172).
+ * `suggestion`: the words of iOS's suggestion bar, a little softer than the keys' (the simulator's 54,56,59 and 172);
+ * `corner`: the language's code on iOS's space bar (204 on white, 120 on the dark key).
  * Gboard's: `onMod` its function keys' glyphs (slate on their blue), `hint` the digits over its top row and the phone
  * pad's letters, `dim` a tool it cannot offer, `nav` the navigation bar's chevron (the emulator's)
  */
-type Palette = Record<"panel" | "key" | "mod" | "accent" | "ink" | "onAccent" | "onMod" | "muted" | "hint" | "dim" | "nav" | "divider" | "suggestion", string>
+type Palette = Record<"panel" | "key" | "mod" | "accent" | "ink" | "onAccent" | "onMod" | "muted" | "hint" | "dim" | "nav" | "divider" | "suggestion" | "corner", string>
 
 /** The focused field, as the keyboard reads it */
 export type KeyboardField = {
@@ -140,6 +141,12 @@ export type SystemKeyboardProps = {
   mode?: "auto" | "hidden"
   /** Draws the keyboard for this field with no field focused (a still of the keyboard) */
   field?: Partial<KeyboardField>
+  /**
+   * The phone's language, a BCP 47 tag (`fr`, `de-CH`, `pt-BR`): the letters its keyboard lays out, as iOS 26 and Gboard
+   * do (French AZERTY, German QWERTZ, Spanish Ñ, Portuguese QWERTY; French in Canada and Switzerland their own), and on
+   * iOS its code in the space bar's corner. Any other language draws English's. @default the page's `lang`, else English
+   */
+  language?: string
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -421,6 +428,7 @@ function Key({ spec, platform, palette, dark }: { spec: KeySpec; platform: Keybo
     <View testID={`keyboard-${spec.id}`} style={[styles.key, frame(spec), { backgroundColor: fill, borderRadius: spec.radius }]}>
       {spec.icon ? <KeyGlyph spec={spec} platform={platform} color={glyphColor} dark={dark} /> : <KeyLabel spec={spec} platform={platform} palette={palette} />}
       {spec.hint ? <Text style={[styles.hint, theme.font("medium"), { color: palette.hint }]}>{spec.hint}</Text> : null}
+      {spec.corner ? <Text style={[styles.corner, theme.font("regular"), { color: palette.corner }]}>{spec.corner}</Text> : null}
     </View>
   )
 }
@@ -491,7 +499,7 @@ function sameField(a: KeyboardField, b: KeyboardField | null) {
  * is drawn there; on iOS and Android the system's keyboard stands in its place and this draws nothing. One keyboard
  * draws on a page however many are mounted; a hidden one keeps the others from drawing.
  */
-export function SystemKeyboard({ mode = "auto", field: still }: SystemKeyboardProps): ReactNode {
+export function SystemKeyboard({ mode = "auto", field: still, language: own }: SystemKeyboardProps): ReactNode {
   const theme = useTheme()
   const web = Platform.OS === "web"
   const [id] = useState(() => Symbol("keyboard"))
@@ -521,7 +529,10 @@ export function SystemKeyboard({ mode = "auto", field: still }: SystemKeyboardPr
   const window = useWindowDimensions().width
   const [boxWidth, setBoxWidth] = useState(0)
   const width = local ? boxWidth : window
-  const layout = drawn && width > 0 ? keyboardLayout({ platform: theme.isAndroid ? "android" : "ios", width, ...drawn }) : null
+  // The page's language stands in for the phone's when none is given
+  const [pageLanguage] = useState(() => (globalThis as { document?: { documentElement?: { lang?: string } } }).document?.documentElement?.lang || undefined)
+  const language = own ?? pageLanguage
+  const layout = drawn && width > 0 ? keyboardLayout({ platform: theme.isAndroid ? "android" : "ios", width, language, ...drawn }) : null
   const inset = layout ? layout.height - layout.navigationBar : 0
   const full = layout ? layout.height : 0
   // The inset follows the keys, as the system's keyboard layout guide and inset animation move a screen with them
@@ -595,4 +606,7 @@ const styles = StyleSheet.create({
   gboardPhonePlus: { position: "absolute" },
   // Gboard's digit over a letter of its top row, in its corner
   hint: { position: "absolute", top: 2.94, right: 1.2, fontSize: 11.5, lineHeight: 13 },
+  // iOS's language code on the space bar: capitals 9.33 tall in a narrow face, their ends 6 from the key's right and
+  // bottom edges (the simulator's); Inter narrowed to the code's width, from its right edge
+  corner: { position: "absolute", right: 6, bottom: 3.25, fontSize: 12.8, lineHeight: 12.8, letterSpacing: 0, transform: [{ scaleX: 0.62 }], transformOrigin: "right" },
 })

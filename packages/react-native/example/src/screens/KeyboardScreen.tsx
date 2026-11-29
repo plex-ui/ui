@@ -1,5 +1,6 @@
-import { Input, SystemKeyboard, Text, useTheme } from "@plexui/react-native"
-import { StyleSheet, View } from "react-native"
+import { useState } from "react"
+import { Input, SegmentedControl, SystemKeyboard, Text, useTheme } from "@plexui/react-native"
+import { ScrollView, StyleSheet, View } from "react-native"
 import { Section } from "../demo"
 
 /**
@@ -8,8 +9,22 @@ import { Section } from "../demo"
  */
 export function KeyboardScreen() {
   const theme = useTheme()
+  // The phone's language: the letters its keyboard lays out
+  const [language, setLanguage] = useState("en")
   return (
     <>
+      <Section title="Language" note="The phone's keyboard in its language">
+        {/* Seven tags run past a phone's width: the control scrolls */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <SegmentedControl aria-label="Language" value={language} onChange={setLanguage} testID="keyboard-language">
+            {["en", "fr", "de", "es", "pt", "fr-CA", "fr-CH"].map((tag) => (
+              <SegmentedControl.Tab key={tag} value={tag} testID={`keyboard-language-${tag}`}>
+                {tag}
+              </SegmentedControl.Tab>
+            ))}
+          </SegmentedControl>
+        </ScrollView>
+      </Section>
       <Section title="Fields" note={theme.isAndroid ? "Gboard for each kind of field" : "The iOS 26 keyboard for each kind of field"}>
         <View style={styles.stack}>
           <Input placeholder="Name" accessibilityLabel="Name" testID="keyboard-field-text" />
@@ -28,7 +43,7 @@ export function KeyboardScreen() {
         </View>
       </Section>
       <View style={styles.room} />
-      <SystemKeyboard />
+      <SystemKeyboard language={language} />
     </>
   )
 }

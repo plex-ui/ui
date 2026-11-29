@@ -11,6 +11,9 @@ type Kind = (typeof KINDS)[number];
 const RETURNS = ['default', 'go', 'search', 'send', 'next', 'done'] as const;
 type ReturnKey = (typeof RETURNS)[number];
 const MODES = ['auto', 'hidden'] as const;
+/** The phone's language: the letters its keyboard lays out (French in France, Canada and Switzerland apart) */
+const LANGUAGES = ['en', 'fr', 'de', 'es', 'pt', 'fr-CA', 'fr-CH'] as const;
+type Language = (typeof LANGUAGES)[number];
 type Mode = (typeof MODES)[number];
 /** The shift: off, on for the next capital, or Caps Lock */
 const CAPS = [
@@ -45,6 +48,7 @@ export const Overview = docsDemo(function Overview() {
   const [returnKey, setReturnKey] = useState<ReturnKey>('default');
   const [caps, setCaps] = useState<Caps>('on');
   const [mode, setMode] = useState<Mode>('auto');
+  const [language, setLanguage] = useState<Language>('en');
   // A new kind starts as its field does: a name capitalizes its first letter, an address or a password does not
   const pickKind = (next: Kind) => {
     setKind(next);
@@ -71,13 +75,14 @@ export const Overview = docsDemo(function Overview() {
             </Field>
           )}
         </View>
-        <SystemKeyboard mode={mode} field={{ kind, returnKey, caps: caps === 'lock' ? 'lock' : caps === 'on' }} />
+        <SystemKeyboard mode={mode} language={language} field={{ kind, returnKey, caps: caps === 'lock' ? 'lock' : caps === 'on' }} />
       </RNScreen>
       {/* Under the phone, by the keyboard they set */}
       <DemoControlsBottom style={controlsTableStyle}>
         <DemoControlSelect name="kind" options={KINDS} value={kind} onChange={pickKind} />
         <DemoControlSelect name="returnKey" options={RETURNS} value={returnKey} onChange={setReturnKey} />
         {LETTERS.includes(kind) ? <Segments name="caps" options={CAPS} value={caps} onChange={setCaps} /> : null}
+        {LETTERS.includes(kind) ? <DemoControlSelect name="language" options={LANGUAGES} value={language} onChange={setLanguage} /> : null}
         <Segments name="mode" options={MODES} value={mode} onChange={setMode} />
       </DemoControlsBottom>
     </>

@@ -58,6 +58,8 @@ export type KeySpec = {
   size?: number
   /** A tool Gboard cannot offer here, drawn dimmed */
   dim?: boolean
+  /** iOS's space bar: the keyboard's language, its code in the key's corner (FR, DE, EN) */
+  corner?: string
 }
 
 export type KeyboardLayout = {
@@ -83,9 +85,60 @@ export type KeyboardLayoutOptions = {
   autocorrect?: boolean
   /** The field takes several lines: its default return key is a new line (Android's single-line default is Done) */
   multiline?: boolean
+  /**
+   * The phone's language, a BCP 47 tag: the letters its keyboard lays out (French AZERTY, German QWERTZ, Spanish Ñ,
+   * Portuguese and English QWERTY), and on iOS its code in the space bar's corner. @default "en"
+   */
+  language?: string
 }
 
-const LETTER_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"]
+/**
+ * Each language's letter rows, as the iOS 26.2 simulator and Gboard (Android 16, Pixel 9 emulator) lay them out on a
+ * phone with that keyboard: a row of ten keys stands as wide as the top row, of nine half a key in, and the third row's
+ * letters between shift and delete. French (France) is AZERTY, its M ending the second row; Gboard adds an apostrophe
+ * after its N. French (Canada) is QWERTY, iOS ending its second row with the acute accent; French (Switzerland) is QWERTZ,
+ * iOS with the acute accent, Gboard's Suisse with È, É and À in rows of eleven. German is QWERTZ, its umlauts under
+ * their vowels' long press; Spanish ends the second row with Ñ; Portuguese is English's QWERTY, its accents under a
+ * long press. Any other language takes English's.
+ */
+type Letters = { rows: [string[], string[], string[]]; code: string }
+
+const split = (...rows: string[]) => rows.map((row) => Array.from(row)) as Letters["rows"]
+const QWERTY = split("qwertyuiop", "asdfghjkl", "zxcvbnm")
+const QWERTZ = split("qwertzuiop", "asdfghjkl", "yxcvbnm")
+
+export function keyboardLetters(platform: KeyboardPlatform, language = "en"): Letters {
+  const [base = "en", ...subtags] = language.toLowerCase().split(/[-_]/)
+  // The region stands before any extension or private use (a singleton: `fr-u-ca-gregory` is French with a calendar,
+  // not Canada's), after the language and its script
+  let region: string | undefined
+  for (const tag of subtags) {
+    if (tag.length === 1) break
+    if (/^[a-z]{2}$|^\d{3}$/.test(tag)) {
+      region = tag
+      break
+    }
+  }
+  const code = base.toUpperCase()
+  const android = platform === "android"
+  switch (base) {
+    case "fr":
+      if (region === "ca") return { rows: android ? QWERTY : split("qwertyuiop", "asdfghjkl´", "zxcvbnm"), code }
+      if (region === "ch") return { rows: android ? split("qwertzuiopè", "asdfghjkléà", "yxcvbnm") : split("qwertzuiop", "asdfghjkl´", "yxcvbnm"), code }
+      return { rows: split("azertyuiop", "qsdfghjklm", android ? "wxcvbn'" : "wxcvbn"), code }
+    case "de":
+      return { rows: QWERTZ, code }
+    case "es":
+      return { rows: split("qwertyuiop", "asdfghjklñ", "zxcvbnm"), code }
+    case "pt":
+      return { rows: QWERTY, code }
+    default:
+      return { rows: QWERTY, code: "EN" }
+  }
+}
+
+/** Where a row of `count` keys starts, as wide as the top row's ten or half a key in for nine */
+const rowStart = (count: number, side: number, pitch: number) => (count >= 10 ? side : side + pitch / 2)
 const PAD_LETTERS = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"]
 
 /** The return keys iOS 26 tints and the glyph each draws; the others stay a plain key */
@@ -148,7 +201,7 @@ const HIDE_RISE = 24.1
 const HIDE_X = 43.05
 const GBOARD_PAD_SYMBOL = { size: 30, nudge: -0.6 }
 
-function iosText({ kind, returnKey = "default", width, caps, autocorrect }: KeyboardLayoutOptions): KeyboardLayout {
+function iosText({ kind, returnKey = "default", width, caps, autocorrect, language }: KeyboardLayoutOptions): KeyboardLayout {
   const { side, gap, rowTop, rowPitch, rowHeight: h, radius } = IOS
   const k = (width - 2 * side - 9 * gap) / 10
   const scale = k / 33.5
@@ -156,10 +209,12 @@ function iosText({ kind, returnKey = "default", width, caps, autocorrect }: Keyb
   const y = (row: number) => rowTop + row * rowPitch
   const letter = (char: string, x: number, row: number) =>
     keys.push(key({ id: `key-${char}`, role: "letter", x, y: y(row), w: k, h, fill: "key", radius, label: caps ? char.toUpperCase() : char }))
-  Array.from(LETTER_ROWS[0]).forEach((char, i) => letter(char, side + i * (k + gap), 0))
-  Array.from(LETTER_ROWS[1]).forEach((char, i) => letter(char, side + (k + gap) / 2 + i * (k + gap), 1))
-  const third = 7 * k + 6 * gap
-  Array.from(LETTER_ROWS[2]).forEach((char, i) => letter(char, (width - third) / 2 + i * (k + gap), 2))
+  const { rows, code } = keyboardLetters("ios", language)
+  rows[0].forEach((char, i) => letter(char, side + i * (k + gap), 0))
+  rows[1].forEach((char, i) => letter(char, rowStart(rows[1].length, side, k + gap) + i * (k + gap), 1))
+  // The third row's letters stand in the middle, six of AZERTY's as seven of QWERTY's
+  const third = rows[2].length * k + (rows[2].length - 1) * gap
+  rows[2].forEach((char, i) => letter(char, (width - third) / 2 + i * (k + gap), 2))
   const shift = 45.5 * scale
   keys.push(key({ id: "shift", role: "shift", x: side, y: y(2), w: shift, h, fill: "key", radius, icon: shiftGlyph(caps) }))
   keys.push(key({ id: "delete", role: "delete", x: width - side - shift, y: y(2), w: shift, h, fill: "key", radius, icon: "delete" }))
@@ -189,7 +244,9 @@ function iosText({ kind, returnKey = "default", width, caps, autocorrect }: Keyb
           ? [{ id: "dot", label: ".", w: k, nudge: DOT_NUDGE }]
           : []
   const extrasWidth = extras.reduce((sum, extra) => sum + extra.w + gap, 0)
-  if (kind !== "url") keys.push(key({ id: "space", role: "space", x: spaceX, y: y(3), w: spaceEnd - spaceX - extrasWidth, h, fill: "key", radius }))
+  // The space bar names the keyboard's language in its corner, as iOS 26 does on a phone with more than one keyboard
+  // (the globe under the keys)
+  if (kind !== "url") keys.push(key({ id: "space", role: "space", x: spaceX, y: y(3), w: spaceEnd - spaceX - extrasWidth, h, fill: "key", radius, corner: code }))
   let at = kind === "url" ? spaceX : spaceEnd - extrasWidth + gap
   for (const extra of extras) {
     keys.push(key({ id: `key-${extra.id}`, role: "symbol", x: at, y: y(3), w: extra.w, h, fill: "key", radius, label: extra.label, nudge: extra.nudge }))
@@ -232,7 +289,7 @@ function iosPad({ kind, width }: KeyboardLayoutOptions): KeyboardLayout {
   return { platform: "ios", height: IOS_PAD.height, navigationBar: 0, radius: IOS.panel, keys }
 }
 
-function gboardText({ kind, returnKey = "default", width, caps }: KeyboardLayoutOptions): KeyboardLayout {
+function gboardText({ kind, returnKey = "default", width, caps, language }: KeyboardLayoutOptions): KeyboardLayout {
   const { side, gap, rowTop, rowPitch, rowHeight: h, radius } = GBOARD
   const k = (width - 2 * side - 9 * gap) / 10
   const scale = k / 35.43
@@ -241,12 +298,35 @@ function gboardText({ kind, returnKey = "default", width, caps }: KeyboardLayout
   const letter = (char: string, x: number, row: number, hint?: string) =>
     keys.push(key({ id: `key-${char}`, role: "letter", x, y: y(row), w: k, h, fill: "key", radius, label: caps ? char.toUpperCase() : char, hint }))
   const password = kind === "password"
-  Array.from(LETTER_ROWS[0]).forEach((char, i) => letter(char, side + i * (k + gap), 0, password ? undefined : String((i + 1) % 10)))
-  Array.from(LETTER_ROWS[1]).forEach((char, i) => letter(char, side + (k + gap) / 2 + i * (k + gap), 1))
+  const { rows } = keyboardLetters("android", language)
+  // Rows of eleven (Suisse) take narrower keys, a side's width apart
+  const eleven = (row: string[], index: number, hints: boolean) => {
+    const narrow = (width - 12 * side) / 11
+    row.forEach((char, i) =>
+      keys.push(key({ id: `key-${char}`, role: "letter", x: side + i * (narrow + side), y: y(index), w: narrow, h, fill: "key", radius, label: caps ? char.toUpperCase() : char, hint: hints && i < 10 ? String((i + 1) % 10) : undefined })),
+    )
+  }
+  if (rows[0].length > 10) eleven(rows[0], 0, !password)
+  else rows[0].forEach((char, i) => letter(char, side + i * (k + gap), 0, password ? undefined : String((i + 1) % 10)))
+  if (rows[1].length > 10) eleven(rows[1], 1, false)
+  else rows[1].forEach((char, i) => letter(char, rowStart(rows[1].length, side, k + gap) + i * (k + gap), 1))
   const wide = 55.62 * scale
-  Array.from(LETTER_ROWS[2]).forEach((char, i) => letter(char, side + wide + gap + i * (k + gap), 2))
-  keys.push(key({ id: "shift", role: "shift", x: side, y: y(2), w: wide, h, fill: "mod", radius, icon: shiftGlyph(caps) }))
-  keys.push(key({ id: "delete", role: "delete", x: width - side - wide, y: y(2), w: wide, h, fill: "mod", radius, icon: "delete" }))
+  if (rows[0].length > 10) {
+    // Under rows of eleven the third row's keys stand a side apart too: its seven letters 36.08 of the 365.73 the gaps
+    // leave on the emulator, shift and delete the rest
+    const room = width - 10 * side
+    const third = (room * 36.08) / 365.73
+    const ends = (room - 7 * third) / 2
+    rows[2].forEach((char, i) =>
+      keys.push(key({ id: `key-${char}`, role: "letter", x: side + ends + side + i * (third + side), y: y(2), w: third, h, fill: "key", radius, label: caps ? char.toUpperCase() : char })),
+    )
+    keys.push(key({ id: "shift", role: "shift", x: side, y: y(2), w: ends, h, fill: "mod", radius, icon: shiftGlyph(caps) }))
+    keys.push(key({ id: "delete", role: "delete", x: width - side - ends, y: y(2), w: ends, h, fill: "mod", radius, icon: "delete" }))
+  } else {
+    rows[2].forEach((char, i) => letter(char, side + wide + gap + i * (k + gap), 2))
+    keys.push(key({ id: "shift", role: "shift", x: side, y: y(2), w: wide, h, fill: "mod", radius, icon: shiftGlyph(caps) }))
+    keys.push(key({ id: "delete", role: "delete", x: width - side - wide, y: y(2), w: wide, h, fill: "mod", radius, icon: "delete" }))
+  }
   // ?123, the field's symbol, emoji (not for a password), the space, the period, return
   keys.push(key({ id: "layout", role: "layout", x: side, y: y(3), w: wide, h, fill: "mod", radius: h / 2, label: "?123" }))
   let x = side + wide + gap

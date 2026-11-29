@@ -496,6 +496,17 @@ export function ProbesScreen() {
           }
         />
       </List>
+      {/* An app whose actions are its ink: the bar's prominent action takes --toolbar-prominent-* on both platforms */}
+      <ThemeProvider
+        brand={{ tokens: { "--toolbar-prominent-background": "#123456", "--toolbar-prominent-background-active": "#123456", "--toolbar-prominent-color": "#fedcba" } }}
+      >
+        <Toolbar safeArea={false}>
+          <Toolbar.Title>Notes</Toolbar.Title>
+          <Toolbar.Trailing>
+            <IconButton variant="solid" icon={<Heart />} accessibilityLabel="Love" testID="prominent-ink" />
+          </Toolbar.Trailing>
+        </Toolbar>
+      </ThemeProvider>
       {/* Tinted glass: chosen glass chips (the label's color and the accent) on white, the grouped gray and black, as
           iOS 27.2's .glassEffect(.regular.tint(_:)) capsules over the same grounds; a row that scrolls past its edge */}
       {(["#ffffff", "#f2f2f7", "#000000"] as const).map((ground, index) => (

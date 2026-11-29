@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.8 (2026-11-29)
+
+### Added
+
+- **SystemKeyboard lays out the phone's language**: `language`, a BCP 47 tag, or else the page's `lang`. Each layout was read on the iOS 26.2 simulator and on Gboard (Pixel 9 emulator), and every key stands within 1pt of the native one.
+  - French is AZERTY: its second row ends with M, its third has six letters, and Gboard adds an apostrophe after the N.
+  - French (Canada) is QWERTY; on iOS the acute accent ends the second row.
+  - French (Switzerland) is QWERTZ: iOS adds the acute accent, and Gboard's Suisse has È, É and À in rows of eleven.
+  - German is QWERTZ, Spanish ends its second row with Ñ, and Portuguese is QWERTY. Any other language draws English's.
+  - On iOS the space bar names the language in its right corner (FR, DE, EN), as iOS 26 does on a phone with more than one keyboard: 9.33pt capitals, 6pt from the key's edges, gray 204 on white and 120 on the dark key.
+  - Docs: a `language` setting in System Keyboard's Overview.
+  - Example: a language switch on the keyboard screen, and the native frames of each language as a test.
+
+### Changed
+
+- **A bar's prominent action on Android reads `--toolbar-prominent-*`**, as iOS does: `--toolbar-prominent-background` and `--toolbar-prominent-color`, and on an opaque bar its ink. Its press stays Material's, a layer of its label's color. By default these tokens are the accent, so nothing changes. An app that sets its actions in its ink can now set them once, in its brand's `tokens`, for both platforms.
+
 ## @plexui/react-native 0.28.7 (2026-11-29)
 
 ### Fixed
