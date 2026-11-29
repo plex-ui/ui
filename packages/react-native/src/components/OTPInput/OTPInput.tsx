@@ -133,7 +133,8 @@ function cellLook(theme: Theme, state: CellState) {
       width: IOS.width,
       minWidth: IOS.minWidth,
       height: IOS.height,
-      borderRadius: theme.length("--floating-input-border-radius", 9999),
+      // A cell narrower than tall is an oval as a capsule: `--otp-input-border-radius` rounds it as a box instead
+      borderRadius: theme.length("--otp-input-border-radius", theme.length("--floating-input-border-radius", 9999)),
       borderWidth: 1,
       borderColor: border,
       // A phone screen fills its fields with its own plain surface (`--floating-input-background` is
@@ -338,9 +339,10 @@ export function OTPInput({
       writeIndex += 1
     }
     commitDigits(nextDigits)
-    // The cell after the typed digits
+    // The next empty cell after the typed digit (a code partly filled skips the digits it has), else the next cell
     if (typed.length === 1) {
-      if (index < length - 1) focusCell(index + 1)
+      const empty = nextDigits.findIndex((digit, at) => at > index && !digit)
+      if (index < length - 1) focusCell(empty > index ? empty : index + 1)
     } else {
       focusCell(Math.min(writeIndex, length - 1))
     }

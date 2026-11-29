@@ -63,9 +63,74 @@ for (const platform of ["ios", "android"] as const) {
     await expect.poll(async () => {
       const [frame, title] = await Promise.all([
         sheet.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
-        sheet.getByText("Genders", { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+        sheet.getByText("Albums", { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
       ])
       return Math.round(Math.abs(title.left + title.width / 2 - (frame.left + frame.width / 2)))
     }).toBeLessThanOrEqual(1)
+  })
+}
+
+test("an app on Material 3's switch takes its 52x32 track on Android, the compact one by default", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const sizes = await page.getByTestId("switch-m3").evaluate((element) =>
+    [element, ...element.querySelectorAll("*")].map((node) => {
+      const rect = node.getBoundingClientRect()
+      return `${Math.round(rect.width)}x${Math.round(rect.height)}`
+    }),
+  )
+  expect(sizes).toContain("52x32")
+})
+
+test("a held switch row holds its Material 3 switch: the 28dp handle", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("switch-row-m3")
+  const handles = () =>
+    row.evaluate((element) =>
+      [...element.querySelectorAll("*")].filter((node) => {
+        const rect = node.getBoundingClientRect()
+        return Math.round(rect.width) === 28 && Math.round(rect.height) === 28 && getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)"
+      }).length,
+    )
+  expect(await handles()).toBe(0)
+  await row.scrollIntoViewIfNeeded()
+  const frame = (await row.boundingBox())!
+  await page.mouse.move(frame.x + 40, frame.y + frame.height / 2)
+  await page.mouse.down()
+  await expect.poll(handles).toBe(1)
+  await page.mouse.up()
+  await expect.poll(handles).toBe(0)
+})
+
+test("a primary Material 3 switch keeps its handle readable on its track at night", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "dark", screen: "probes" })
+  const colors = await page.getByTestId("switch-m3-primary").evaluate((element) => {
+    const of = (w: number, h: number) =>
+      [element, ...element.querySelectorAll("*")]
+        .filter((node) => {
+          const rect = node.getBoundingClientRect()
+          return Math.round(rect.width) === w && Math.round(rect.height) === h
+        })
+        .map((node) => getComputedStyle(node).backgroundColor)
+        .find((color) => color !== "rgba(0, 0, 0, 0)") ?? ""
+    return [of(52, 32), of(24, 24)]
+  })
+  const level = (color: string) => {
+    const [r, g, b] = (color.match(/[\d.]+/g) ?? []).map(Number)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  expect(colors.every(Boolean), colors.join(" / ")).toBe(true)
+  expect(Math.abs(level(colors[0]) - level(colors[1])), colors.join(" / ")).toBeGreaterThan(120)
+})
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a typed digit moves the focus to the next empty cell (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "fields" })
+    const cells = page.getByTestId("otp-code").locator("input")
+    const filled = await cells.evaluateAll((inputs) => (inputs as HTMLInputElement[]).map((input) => input.value !== ""))
+    await cells.first().click()
+    await page.keyboard.type("1")
+    const next = filled.findIndex((full, at) => at > 0 && !full)
+    expect(next).toBeGreaterThan(1)
+    await expect.poll(() => cells.evaluateAll((inputs) => inputs.indexOf(document.activeElement as Element))).toBe(next)
   })
 }

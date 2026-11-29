@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.23.0 (2026-11-29)
+
+### Added
+
+- **`Toaster topOffset`** (iOS): the height of a bar at the top of the screen (a Toolbar, from the screen's edge, its safe area included). The banners stand 16 under it, so a banner leaves the bar's back button and title readable, as Android's card stands over `bottomOffset`.
+- **Material 3's switch on Android.** An app on Material 3 sets it once in its brand, `ThemeProvider brand={{ tokens: { "--switch-android-style": "material3" } }}`: a 52x32dp track; off, its container color (surfaceContainerHighest) inside a 2dp outline with a 16dp handle in the outline color; on, the selection color under a 24dp handle in the label color on it (onPrimary for the accent, the primary's own for primary, so the handle stays readable at night); held (the switch or its list row), a 28dp handle. Without the token Android keeps the kit's compact switch.
+- **`--otp-input-border-radius`** rounds an OTPInput cell as a box. By default an iOS cell stays a capsule, as an iOS 26 field is, an oval while it is narrower than tall.
+
+### Changed
+
+- **A typed digit moves the focus to the next empty cell** of an OTPInput: a code partly filled skips the digits it has; with none empty after it, the focus goes to the next cell.
+- **ProgressSteps minimal on Android draws the steps to come in Material 3's track color**, secondaryContainer (the linear progress indicator's track), which reads on a page of surfaceContainer where surfaceContainerHighest faded into it. A brand's `--progress-steps-minimal-color-upcoming` and `--progress-steps-minimal-color-completed` now color the segments on both platforms, as the web's tokens do.
+- **The alert blurs what is under it harder**, with `@plexui/styles` 0.17.13 (now the lowest it takes).
+
+## @plexui/styles 0.17.13 (2026-11-29)
+
+### Changed
+
+- **An alert blurs what is under it at 20px** (`--dialog-alert-backdrop-filter`, was 10px). A SwiftUI alert on the iOS 27.2 simulator over a page half black and half white (dimmed by the 20% scrim to 0 and 204) reads 133 and 232 and smears the halves' edge over some 50pt, a blur of about 20pt: no line under it reads through, where 10px left the rows legible. The scrim (20% black) already matched the native alert, and the fill (white at 65%) was already denser than its some 52%.
+
 ## @plexui/react-native 0.22.0 (2026-11-29)
 
 ### Added

@@ -103,5 +103,6 @@ Neither platform's system toast is used: on Android the toast is a view of the a
 <PropsTable data={[
   { prop: "visibleToasts", type: "number", default: "3", description: "How many toasts stand at once on iOS; on Android a new toast replaces the one shown" },
   { prop: "bottomOffset", type: "number", default: "0", description: "Android: the height of a bar at the bottom (a TabBar, a bottom Toolbar, from the screen's edge) that the toast stands 8dp above" },
+  { prop: "topOffset", type: "number", default: "0", description: "iOS: the height of a bar at the top (a Toolbar, from the screen's edge, its safe area included) that the banners stand 16 under, so the bar's back button and title stay readable" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

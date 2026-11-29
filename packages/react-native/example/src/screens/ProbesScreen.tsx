@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { View } from "react-native"
-import { Badge, BottomSheet, Button, List, ListItem, ListStack, NavigationButton, Text, Toolbar } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, List, ListItem, ListStack, NavigationButton, Switch, Text, ThemeProvider, Toolbar } from "@plexui/react-native"
 
 /**
  * Measured probes, outside the screenshots: a ListStack with a block between its sections, a pressable label badge, a
@@ -9,6 +9,8 @@ import { Badge, BottomSheet, Button, List, ListItem, ListStack, NavigationButton
 export function ProbesScreen() {
   const [presses, setPresses] = useState(0)
   const [sheet, setSheet] = useState(false)
+  const [on, setOn] = useState(false)
+  const [sync, setSync] = useState(false)
   return (
     <View style={{ gap: 24 }}>
       <ListStack gap={10} testID="stack">
@@ -43,13 +45,22 @@ export function ProbesScreen() {
       <Text variant="footnote" color="secondary" testID="badge-presses">
         {`Pressed ${presses}`}
       </Text>
+      <ThemeProvider brand={{ tokens: { "--switch-android-style": "material3" } }}>
+        <View style={{ flexDirection: "row", gap: 16 }}>
+          <Switch checked={on} onCheckedChange={setOn} accessibilityLabel="Confirm" testID="switch-m3" />
+          <Switch checked color="primary" accessibilityLabel="Confirmed" testID="switch-m3-primary" />
+        </View>
+        <List>
+          <ListItem label="Sync" checked={sync} onCheckedChange={setSync} testID="switch-row-m3" />
+        </List>
+      </ThemeProvider>
       <Button onPress={() => setSheet(true)} testID="open-select-sheet">
-        Choose genders
+        Choose albums
       </Button>
       <BottomSheet
         open={sheet}
         onOpenChange={setSheet}
-        title="Genders"
+        title="Albums"
         action={
           <Button variant="ghost" color="primary" testID="select-all">
             Select All
@@ -58,8 +69,8 @@ export function ProbesScreen() {
         testID="select-sheet"
       >
         <List>
-          <ListItem label="Woman" />
-          <ListItem label="Man" />
+          <ListItem label="Recents" />
+          <ListItem label="Favorites" />
         </List>
       </BottomSheet>
     </View>

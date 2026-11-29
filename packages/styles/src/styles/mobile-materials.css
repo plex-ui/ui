@@ -92,10 +92,12 @@
     /* An Alert is glass in both themes, as native iOS alerts are. Light: Files (iOS-menu, Screenshot 18.22.08,
        08.11) shows 237 over a page dimmed to 204, as white at 65% does; kit iOS 27 (Alerts 65:57149) comes to
        235, an older frame to 233 (iOS2 IMG_5533). Dark: 34 to 45 over a page dimmed to 0 to 14 (IMG_5532). The
-       backdrop is blurred. The shadow is the raised glass one: 16 levels under the alert, gone within 33pt,
+       backdrop is blurred hard: a SwiftUI alert on the iOS 27.2 simulator over a page half black, half white (dimmed
+       to 0 and 204, the scrim 20%) reads 133 and 232, and smears the halves' edge over some 50pt, a blur of about
+       20pt, so no line under it reads through (blur(10px) left the rows legible). The shadow is the raised glass one: 16 levels under the alert, gone within 33pt,
        with the light rim along its edge (Files). */
     --dialog-alert-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));
-    --dialog-alert-backdrop-filter: blur(10px);
+    --dialog-alert-backdrop-filter: blur(20px);
     --dialog-alert-shadow: var(--mobile-glass-shadow-raised);
     /* Native frames take precedence over the kit (plan 162): the message is the secondary label under a primary
        title, as Files shows it (125 on 237) and iOS 26 did (IMG_5532, 5533); kit iOS 27 draws it primary. In dark

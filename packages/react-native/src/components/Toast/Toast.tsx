@@ -115,6 +115,12 @@ export type ToasterProps = {
    * @default 0 (the toast card stands 8dp over the safe area)
    */
   bottomOffset?: number
+  /**
+   * iOS: the height of a bar at the top of the screen the banners stand 16 under (a Toolbar, from the top edge, its
+   * safe area included), so a banner leaves the bar's back button and title readable, as Android's card stands over
+   * `bottomOffset`. @default 0 (16 under the safe area)
+   */
+  topOffset?: number
   testID?: string
 }
 
@@ -128,7 +134,7 @@ export type ToasterProps = {
  * it; it springs up from under its place, a sideways swipe takes it away, and a touch holds its time. It is a view of
  * the app's own: a Dialog or a sheet, a Modal of its own, stands over it.
  */
-export function Toaster({ visibleToasts = 3, bottomOffset = 0, testID }: ToasterProps) {
+export function Toaster({ visibleToasts = 3, bottomOffset = 0, topOffset = 0, testID }: ToasterProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   useToasterHost()
@@ -143,8 +149,8 @@ export function Toaster({ visibleToasts = 3, bottomOffset = 0, testID }: Toaster
       testID={testID}
       style={[
         styles.host,
-        // The web's mobile offsets: 16 under the safe area, 14 beside it (Toaster.tsx)
-        { top: insets.top + 16, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 },
+        // The web's mobile offsets: 16 under the safe area (or under a bar, `topOffset`), 14 beside it (Toaster.tsx)
+        { top: Math.max(insets.top, topOffset) + 16, paddingLeft: insets.left + 14, paddingRight: insets.right + 14 },
       ]}
     >
       {shown.map((item, index) => (

@@ -36,6 +36,12 @@ export function selectionColor(theme: Theme, color?: SelectionColor) {
   return theme.color(tone === "accent" ? "--color-background-accent-solid" : "--color-background-primary-solid")
 }
 
+/** The label color on the selection color (a Material 3 handle on its track): the accent's onPrimary, or the primary's. */
+export function selectionLabelColor(theme: Theme, color?: SelectionColor) {
+  const tone = color ?? theme.selectionColor
+  return theme.color(tone === "accent" ? "--color-text-accent-solid" : "--color-text-primary-solid")
+}
+
 /**
  * The checkmark of an iOS list row (a chosen radio, a ghost checkbox): the text color, as the web's
  * (`--radio-group-checkmark-color`), or the accent, the iOS tint, when the ThemeProvider's `selectionColor` is the accent.
@@ -111,7 +117,7 @@ export function Switch({
   const control = (pressed: boolean) =>
     theme.isAndroid ? (
       <View style={[disabled ? styles.dim : null, rowEnd && !hasText ? styles.androidRowEnd : null]}>
-        <AndroidTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} />
+        <AndroidTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} held={pressed && !disabled} />
       </View>
     ) : (
       <IOSTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} held={pressed && !disabled} />
@@ -151,13 +157,14 @@ export function Switch({
  * preference): no press or accessibility of its own. `pressed` is the row's press; Android's switch draws none of
  * its own (its thumb ripple is opt-in), so the row's press is all there is.
  */
-export function SwitchTrack({ checked, disabled = false, color }: { checked: boolean; disabled?: boolean; pressed?: boolean; color?: "primary" | "accent" }) {
+export function SwitchTrack({ checked, disabled = false, pressed = false, color }: { checked: boolean; disabled?: boolean; pressed?: boolean; color?: "primary" | "accent" }) {
   const theme = useTheme()
   const progress = useSwitchProgress(theme, checked)
   const rowEnd = useContext(RowEndContext) != null
   return theme.isAndroid ? (
     <View style={[disabled ? styles.dim : null, rowEnd ? styles.androidRowEnd : null]}>
-      <AndroidTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} />
+      {/* A held row holds its switch too, as Android passes a press to a child that takes none of its own */}
+      <AndroidTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} held={pressed && !disabled} />
     </View>
   ) : (
     <IOSTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} />
@@ -217,7 +224,7 @@ function IOSTrack({ theme, checked, disabled, color, progress, held = false }: T
 }
 
 /**
- * Android's switch: its view 37x20dp, the track 31x14 in it, the 20.6dp thumb (a 2dp ring) reaching 3dp past the
+ * Android's switch (the Plex Android look's; `--switch-android-style: material3` takes Material 3's): its view 37x20dp, the track 31x14 in it, the 20.6dp thumb (a 2dp ring) reaching 3dp past the
  * track's ends, its center 7.3 to 23.7 along the track (the reference: 31.2x14.1, a 20.6 thumb with a 1.9 ring).
  */
 const ANDROID_VIEW = { width: 37, height: 20 }
@@ -226,7 +233,46 @@ const ANDROID_START = (ANDROID_VIEW.width - ANDROID_TRACK.width) / 2
 const ANDROID_THUMB = 20.6
 const ANDROID_RING = 2
 
-function AndroidTrack({ theme, color, progress }: TrackProps) {
+function AndroidTrack(props: TrackProps) {
+  // An app on Material 3's switch sets it once in its brand: `tokens: { "--switch-android-style": "material3" }`
+  return props.theme.token("--switch-android-style") === "material3" ? <Material3Track {...props} /> : <CompactTrack {...props} />
+}
+
+/**
+ * Material 3's switch: a 52x32dp track; off, its container color (surfaceContainerHighest) inside a 2dp outline with a
+ * 16dp handle in the outline color; on, the selection color under a 24dp handle in onPrimary; held, a 28dp handle.
+ */
+const M3_SWITCH = { width: 52, height: 32, outline: 2, off: 16, on: 24, held: 28 }
+
+function Material3Track({ theme, color, progress, held }: TrackProps) {
+  const m = theme.material
+  const on = selectionColor(theme, color)
+  const track = progress.interpolate({ inputRange: [0, 1], outputRange: [m.surfaceContainerHighest, on] })
+  const outline = progress.interpolate({ inputRange: [0, 1], outputRange: [m.outline, on] })
+  // On, the handle takes the label color of the track's own palette, so a primary track (light at night) keeps a dark one
+  const fill = progress.interpolate({ inputRange: [0, 1], outputRange: [m.outline, selectionLabelColor(theme, color)] })
+  const size = held ? M3_SWITCH.held : progress.interpolate({ inputRange: [0, 1], outputRange: [M3_SWITCH.off, M3_SWITCH.on] })
+  // The handle's center: half the track's height from its start off, from its end on (mirrored right to left)
+  const center = progress.interpolate({ inputRange: [0, 1], outputRange: [M3_SWITCH.height / 2, M3_SWITCH.width - M3_SWITCH.height / 2] })
+  const half = Animated.divide(size, 2)
+  return (
+    <Animated.View style={[styles.m3Track, { backgroundColor: track, borderColor: outline }]}>
+      <Animated.View
+        style={{
+          position: "absolute",
+          start: Animated.subtract(Animated.subtract(center, half), M3_SWITCH.outline),
+          top: Animated.subtract(Animated.subtract(M3_SWITCH.height / 2, half), M3_SWITCH.outline),
+          width: size,
+          height: size,
+          borderRadius: Animated.divide(size, 2),
+          backgroundColor: fill,
+        }}
+      />
+    </Animated.View>
+  )
+}
+
+function CompactTrack({ theme, color, progress }: TrackProps) {
   // The knob is the card's color (the white of a card); the track off the gray of an off switch, on the selection
   // color (the switch's own, or the ThemeProvider's)
   const card = theme.colors.groupedSurface
@@ -251,6 +297,7 @@ const styles = StyleSheet.create({
   dim: { opacity: 0.5 },
   // The row ends 21dp in; Android's switch stands 22dp in
   androidRowEnd: { marginEnd: ANDROID_SWITCH_END - ANDROID_ROW_END },
+  m3Track: { width: M3_SWITCH.width, height: M3_SWITCH.height, borderRadius: M3_SWITCH.height / 2, borderWidth: M3_SWITCH.outline },
   androidView: { width: ANDROID_VIEW.width, height: ANDROID_VIEW.height, justifyContent: "center" },
   androidTrack: { position: "absolute", start: ANDROID_START, top: (ANDROID_VIEW.height - ANDROID_TRACK.height) / 2, width: ANDROID_TRACK.width, height: ANDROID_TRACK.height, borderRadius: ANDROID_TRACK.height / 2 },
   androidThumb: {

@@ -3,7 +3,7 @@ import { Animated, Platform, StyleSheet, View, type LayoutChangeEvent, type Styl
 import CheckMd from "../../icons/plex/CheckMd"
 import { flattenChildren, textOf } from "../../internal/children"
 import { cssEasing, useColorTransition } from "../../internal/transition"
-import { useTheme } from "../../theme/ThemeProvider"
+import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { typeStyle } from "../../theme/typography"
 import { IconDefaultsProvider } from "../Icon"
@@ -126,7 +126,9 @@ function colorsOf(theme: Theme, color: Color): Colors {
       titleInactive: m.onSurfaceVariant,
       description: m.onSurfaceVariant,
       descriptionInactive: m.onSurfaceVariant,
-      minimalUpcoming: m.surfaceContainerHighest,
+      // The steps to come are Material 3's track, secondaryContainer (md.comp.linear-progress-indicator.track.color),
+      // which reads on a page of surfaceContainer, where surfaceContainerHighest fades into it
+      minimalUpcoming: m.secondaryContainer,
       minimalCompleted: fill,
     }
   }
@@ -188,7 +190,15 @@ export function ProgressSteps({
     }),
     [theme],
   )
-  const colors = colorsOf(theme, color)
+  // A brand's minimal segments, as the web's tokens (`--progress-steps-minimal-color-upcoming`, `-completed`)
+  const overrides = useThemeOverrides()
+  const own = (name: string) => (overrides?.[name] != null ? theme.color(name) : null)
+  const platformColors = colorsOf(theme, color)
+  const colors = {
+    ...platformColors,
+    minimalUpcoming: own("--progress-steps-minimal-color-upcoming") ?? platformColors.minimalUpcoming,
+    minimalCompleted: color === "success" ? platformColors.minimalCompleted : (own("--progress-steps-minimal-color-completed") ?? platformColors.minimalCompleted),
+  }
 
   if (minimal) {
     // One size on a phone, as the system's track: `size` is the indicators'; a brand sets the bar in its tokens
