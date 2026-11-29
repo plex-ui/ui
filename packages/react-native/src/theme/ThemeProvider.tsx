@@ -338,3 +338,13 @@ export function useThemeOverrides(): Readonly<Record<string, string>> | undefine
 export function useTheme(): Theme {
   return useContext(ThemeContext) ?? defaultTheme()
 }
+
+/**
+ * A part of the screen on a surface of its own, whose grouped cards take `groupedSurface` (a grouped sheet: iOS's
+ * elevated grouped background under its cards, as a sheet presents a grouped List). Internal.
+ */
+export function GroupedSurfaceProvider({ surface, children }: { surface: string; children: ReactNode }) {
+  const theme = useTheme()
+  const value = useMemo(() => ({ ...theme, colors: { ...theme.colors, groupedSurface: surface } }), [theme, surface])
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+}

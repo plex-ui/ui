@@ -8,7 +8,7 @@ import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { iosDim, Overlay, ANDROID_DIM } from "../../internal/Overlay"
 import { BarBackdrop, SoftBottomEdge } from "../../internal/BarBackdrop"
 import { withAlpha } from "../../theme/material"
-import { useTheme } from "../../theme/ThemeProvider"
+import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { NavigationButton } from "../NavigationButton/NavigationButton"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -78,6 +78,13 @@ export type BottomSheetProps = {
    * Close's side taking the word's width.
    */
   action?: ReactNode
+  /**
+   * The sheet holds grouped Lists, as a settings sheet: on iOS the elevated grouped background (light gray, the
+   * elevated dark gray at night) under white cards (a lighter gray at night); on Android the container surface under
+   * the lowest one's cards (a higher one at night).
+   * @default false
+   */
+  grouped?: boolean
 }
 
 export type BottomSheetFooterProps = {
@@ -267,6 +274,7 @@ export function BottomSheetBase({
   detent = "content",
   floating: floatingProp,
   action,
+  grouped = false,
   exit,
   onExited,
   androidClose = true,
@@ -307,11 +315,21 @@ export function BottomSheetBase({
   const radius = android ? 35 : theme.length("--dialog-sheet-radius", 38)
   // iOS: the panel of the phone layer, --mobile-surface-elevated-plain-primary (Dialog.module.css), white in light and
   // the elevated near-black in dark
-  const background = android
-    ? theme.scheme === "dark"
+  const background = grouped
+    ? android
       ? m.surfaceContainer
+      : theme.color("--mobile-surface-elevated-grouped-primary", theme.colors.groupedBackground)
+    : android
+      ? theme.scheme === "dark"
+        ? m.surfaceContainer
+        : m.surfaceContainerLowest
+      : theme.color("--mobile-surface-elevated-plain-primary", theme.color("--color-surface-elevated", theme.colors.background))
+  // A grouped sheet's cards: white on iOS's gray (the elevated cell's gray at night), Android's lowest container
+  const cards = android
+    ? theme.scheme === "dark"
+      ? m.surfaceContainerHigh
       : m.surfaceContainerLowest
-    : theme.color("--mobile-surface-elevated-plain-primary", theme.color("--color-surface-elevated", theme.colors.background))
+    : theme.color("--mobile-surface-elevated-grouped-secondary", theme.colors.groupedSurface)
   // Android's sheet title: 17/22 Medium, centered in its bar, as iOS's
   const titleType = android ? { fontSize: 17, lineHeight: 22 } : { fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }
   const titleId = useId()
@@ -569,7 +587,7 @@ export function BottomSheetBase({
               bounces={false}
             >
               {hero ? <SheetHero hero={hero} id={titleId} /> : null}
-              {content}
+              {grouped ? <GroupedSurfaceProvider surface={cards}>{content}</GroupedSurfaceProvider> : content}
             </ScrollView>
             {/* Android's bar stands over the content, which scrolls under it */}
             {androidBar ? header : null}

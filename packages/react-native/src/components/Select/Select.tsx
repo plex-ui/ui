@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react"
+import { Fragment, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react"
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Path } from "react-native-svg"
@@ -10,9 +10,12 @@ import { androidSelector, withAlpha } from "../../theme/material"
 import { MaterialArrowDropDown } from "../Icon/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { ControlSize } from "../Button/Button"
+import { BottomSheet } from "../BottomSheet/BottomSheet"
 import { ChoiceDialog } from "../Dialog/Dialog"
 import { FieldOutline, fieldLook, type InputVariant } from "../Input/Input"
-import { Menu, menuKeyDown, MenuSurface, useMenuAnchor } from "../Menu/Menu"
+import { List, ListItem, ListStack } from "../List/List"
+import { NavigationButton } from "../NavigationButton/NavigationButton"
+import { Menu, menuKeyDown, MenuRadioItems, MenuSurface, useMenuAnchor } from "../Menu/Menu"
 import { selectionColor } from "../Switch/Switch"
 import { Text } from "../Text/Text"
 
@@ -21,11 +24,31 @@ export type SelectOption<V extends string = string> = {
   label: string
   description?: ReactNode
   disabled?: boolean
+  /**
+   * With `multiple`: the key of the group the option belongs to, of which one option is chosen at a time (choosing it
+   * takes the place of the group's other); `groups` heads the group or puts it behind a row of its own. A group's
+   * options stand together in `options`.
+   */
+  group?: string
+}
+
+/** How the menu shows a group of options (`SelectOption.group`) of a `multiple` select. */
+export type SelectGroup = {
+  /** The `group` of its options. */
+  key: string
+  /** A heading over the group's options; for a `submenu`, the label of the row that opens it. */
+  label?: string
+  /**
+   * The options open from a row of their own, its `label` with the chosen option under it: a submenu over the menu on
+   * iOS, a page of the popup with Back on Android.
+   */
+  submenu?: boolean
 }
 
 type SingleSelectProps<T extends SelectOption> = {
   /** Several options can be chosen. @default false */
   multiple?: false
+  groups?: undefined
   /** The value of the chosen option. */
   value: T["value"] | null | undefined
   /** Called with the option a person chooses, as on the web. */
@@ -39,6 +62,12 @@ type MultipleSelectProps<T extends SelectOption> = {
   value: readonly T["value"][]
   /** Called with the options chosen, in the options' order, as on the web. */
   onChange: (options: T[]) => void
+  /**
+   * How the menu shows the groups of the options (`SelectOption.group`): their headings, and which open as a submenu.
+   * The menu parts each group from the next (a separator on iOS, an 8dp band on Android). A group not listed shows
+   * its options without a heading.
+   */
+  groups?: readonly SelectGroup[]
 }
 
 export type SelectProps<T extends SelectOption> = (SingleSelectProps<T> | MultipleSelectProps<T>) & {
@@ -56,14 +85,17 @@ export type SelectProps<T extends SelectOption> = (SingleSelectProps<T> | Multip
   block?: boolean
   "aria-label"?: string
   /**
-   * Android: what a press opens. `dialog`, Android's choice dialog: the setting's name over a row for each option, and
-   * Cancel; with one choice a row has a radio and a press on it chooses it and closes the dialog, a `multiple` select's
-   * rows have a checkbox and OK applies the rows checked. `menu`, the popup of the options from the field (in a List
-   * row, the row's menu, as the web's), a check at the end of each chosen one. iOS always opens its menu.
-   * @default "dialog", or "menu" for a `multiple` select
+   * What a press opens. `menu`, the menu of the options from the field (in a List row, the row's menu, as the web's),
+   * a check at each chosen one. `sheet`, a bottom sheet of the options: the setting's name in its bar, the options as
+   * rows of grouped Lists (a group's options a section under its label) with the check of a chosen one, a draft that
+   * the bar's confirm applies and Close leaves (the confirm off until something changed). Android: `dialog`, Android's
+   * choice dialog: the setting's name over a row for each option, and Cancel; with one choice a row has a radio and a
+   * press on it chooses it and closes the dialog, a `multiple` select's rows have a checkbox and OK applies the rows
+   * checked. iOS has no choice dialog: `dialog` opens its menu. Options in groups never open the dialog.
+   * @default "dialog" on Android ("menu" for a `multiple` select), "menu" on iOS
    */
-  picker?: "dialog" | "menu"
-  /** Android: the title of the picker dialog (`picker="dialog"`), the setting's name. @default the `aria-label` */
+  picker?: "dialog" | "menu" | "sheet"
+  /** The title of the picker dialog or sheet (`picker` "dialog" or "sheet"), the setting's name. @default the `aria-label` */
   title?: string
   /** Android: the button that closes the picker dialog (`picker="dialog"`) with no change. @default "Cancel" */
   cancelLabel?: string
@@ -71,6 +103,14 @@ export type SelectProps<T extends SelectOption> = (SingleSelectProps<T> | Multip
   okLabel?: string
   /** The field's text when a `multiple` select has every option chosen. @default "All selected" */
   allSelectedLabel?: string
+  /**
+   * The field's text for several choices: `summary`, the one label, the count ("3 selected") or `allSelectedLabel`;
+   * `labels`, the chosen labels joined by " · " ("Messages · Calls"). In a List row that places its value
+   * (`valuePlacement` "below" or "auto") the text is the row's value: under the label when "below", or when "auto"
+   * and it does not fit beside the label, the select's mark staying at the row's end. @default "summary", or
+   * "labels" when the options have groups
+   */
+  valueDisplay?: "summary" | "labels"
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -85,7 +125,11 @@ export type SelectProps<T extends SelectOption> = (SingleSelectProps<T> | Multip
  * and Cancel. Choosing a row closes it. With `picker="menu"` Android opens the popup of the options instead: under the
  * field, or from a List row the row's menu (the screen dimmed around the lit row), its chosen row checked at the end.
  * A `multiple` select opens the menu, where each press checks or unchecks an option and the menu stays open; on
- * Android `picker="dialog"` opens the dialog of checkbox rows instead, whose OK applies them.
+ * Android `picker="dialog"` opens the dialog of checkbox rows instead, whose OK applies them. Its options can stand in
+ * groups (`SelectOption.group`, shown as `groups` says), one chosen in each: a separator between groups, a heading
+ * over one, or its options behind a submenu row with the choice under its label. `valueDisplay="labels"` writes the
+ * chosen labels; at a row's end they are the row's value, under its label once they do not fit beside it.
+ * `picker="sheet"` opens a bottom sheet of rows on either platform.
  */
 export function Select<T extends SelectOption>(props: SelectProps<T>) {
   const {
@@ -100,6 +144,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
     block = true,
     "aria-label": ariaLabel,
     picker = multiple ? "menu" : "dialog",
+    valueDisplay = props.multiple && props.options.some((option) => option.group != null) ? "labels" : "summary",
     title,
     cancelLabel = "Cancel",
     okLabel = "OK",
@@ -113,12 +158,18 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   if (disabled && open) setOpen(false)
   const shown = open && !disabled
   const android = theme.isAndroid
+  // Options in groups part them in the menu, of which each holds one choice: they always open the menu
+  const grouped = multiple && options.some((option) => option.group != null)
   // Android's dialog stands in the middle of the screen: only a menu (iOS's, Android's `picker="menu"`) follows the field
-  const dialog = android && picker !== "menu"
-  const { anchor, row: menuRow, place, setTrigger, setRowFrame } = useMenuAnchor(shown && !dialog)
+  const sheet = picker === "sheet"
+  const dialog = android && picker === "dialog" && !grouped
+  // The dialog and the sheet stand apart from the field: only a menu follows it
+  const apart = dialog || sheet
+  const { anchor, row: menuRow, place, setTrigger, setRowFrame } = useMenuAnchor(shown && !dialog && !sheet)
   const values: readonly string[] = props.multiple ? props.value : props.value != null ? [props.value] : []
   const chosenOptions = options.filter((option) => values.includes(option.value))
-  // A multiple select's dialog keeps its checked rows here from its opening until OK applies them
+  // A multiple select's dialog, and the sheet, keep their checked rows here from their opening until OK or the sheet's
+  // confirm applies them
   const [checked, setChecked] = useState<readonly string[]>([])
   const [wasShown, setWasShown] = useState(shown)
   if (wasShown !== shown) {
@@ -128,22 +179,44 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   const apply = (next: readonly string[]) => {
     if (props.multiple) props.onChange(options.filter((option) => next.includes(option.value)))
   }
+  // The choices after a press on an option: a multiple select's option checks or unchecks itself; one of a group takes
+  // the place of the group's other, and stays chosen when pressed again; a single select's is the one choice
+  const pressed = (from: readonly string[], option: T): readonly string[] => {
+    if (!props.multiple) return [option.value]
+    if (option.group != null) {
+      const others = new Set(options.filter((other) => other.group === option.group).map((other) => other.value))
+      return [...from.filter((item) => !others.has(item)), option.value]
+    }
+    return from.includes(option.value) ? from.filter((item) => item !== option.value) : [...from, option.value]
+  }
   const choose = (option: T) => {
     if (disabled || option.disabled) return
-    // A multiple select's option checks or unchecks itself
-    if (props.multiple) apply(values.includes(option.value) ? values.filter((item) => item !== option.value) : [...values, option.value])
+    if (props.multiple) apply(pressed(values, option))
     else props.onChange(option)
   }
-  // The field's text, the web's: the chosen label; for several, the one label, "3 selected", or every one chosen
+  // The sheet's confirm applies its draft; it stays off while the draft is the value
+  const changed = checked.length !== values.length || checked.some((item) => !values.includes(item))
+  const confirm = () => {
+    if (props.multiple) apply(checked)
+    else {
+      const option = options.find((item) => item.value === checked[0])
+      if (option != null && option.value !== props.value) props.onChange(option)
+    }
+    setOpen(false)
+  }
+  // The field's text, the web's: the chosen label; for several, the one label, "3 selected", or every one chosen; or
+  // the chosen labels in a line (`valueDisplay="labels"`)
   const shownLabel = !multiple
     ? chosenOptions[0]?.label
-    : chosenOptions.length && chosenOptions.length >= options.length
-      ? allSelectedLabel
-      : chosenOptions.length === 0
-        ? undefined
-        : chosenOptions.length === 1
-          ? chosenOptions[0].label
-          : `${chosenOptions.length} selected`
+    : chosenOptions.length === 0
+      ? undefined
+      : valueDisplay === "labels"
+        ? chosenOptions.map((option) => option.label).join(" · ")
+        : chosenOptions.length >= options.length
+          ? allSelectedLabel
+          : chosenOptions.length === 1
+            ? chosenOptions[0].label
+            : `${chosenOptions.length} selected`
   const look = fieldLook(theme, { variant, size, pill }, { focused: open, filled: shownLabel != null, disabled, invalid })
   const row = useContext(RowEndContext)
   const hold = useContext(RowHoldContext)
@@ -161,39 +234,53 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   const handRow = rowEnd && !disabled ? row?.press : undefined
   useEffect(() => {
     if (!handRow) return
-    handRow(dialog ? () => setOpen(true) : () => place(() => setOpen(true)))
+    handRow(apart ? () => setOpen(true) : () => place(() => setOpen(true)))
     return () => handRow(null)
-  }, [handRow, dialog, place])
+  }, [handRow, apart, place])
   // Android's menu from a List row is the row's: it dims the screen around the row and stands under it
   const frame = useContext(RowFrameContext)
-  const rowMenu = !dialog && androidRow ? frame : null
+  const rowMenu = !apart && androidRow ? frame : null
   useLayoutEffect(() => {
     setRowFrame(rowMenu)
     return () => setRowFrame(null)
   }, [rowMenu, setRowFrame])
+  // The chosen labels are the row's value (beside its label while they fit, else under it), the select keeping its
+  // mark at the row's end; on Android nothing of its own, the row opening it
+  const handValue = row?.value
+  const listing = multiple && valueDisplay === "labels"
+  const handed = handValue != null && listing && shownLabel != null
+  const handedText = handed ? shownLabel : null
+  useEffect(() => {
+    if (handValue == null) return
+    handValue(handedText)
+    return () => handValue(null)
+  }, [handValue, handedText])
   const tertiary = theme.colors.labelTertiary
   const m = theme.material
   return (
     // A field that moves while its menu is open takes the menu with it
-    <View ref={setTrigger as never} collapsable={false} onLayout={shown && !dialog ? () => place() : undefined} style={[block ? styles.block : styles.hug, style]}>
+    <View ref={setTrigger as never} collapsable={false} onLayout={shown && !apart ? () => place() : undefined} style={[block ? styles.block : styles.hug, style]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={ariaLabel ? `${ariaLabel}, ${shownLabel ?? placeholder}` : undefined}
+        // Its text handed to the row, it still names its value
+        accessibilityLabel={ariaLabel ? `${ariaLabel}, ${shownLabel ?? placeholder}` : handed ? (shownLabel ?? undefined) : undefined}
         {...(row != null ? rowHint(rowAction, { props: {} }) : null)}
         accessibilityState={{ disabled, expanded: open }}
-        aria-haspopup={dialog ? "dialog" : "menu"}
+        aria-haspopup={apart ? "dialog" : "menu"}
         aria-expanded={open}
         disabled={disabled}
         {...rowHold(hold)}
-        onPress={() => (dialog ? setOpen(true) : place(() => setOpen(true)))}
+        onPress={() => (apart ? setOpen(true) : place(() => setOpen(true)))}
         // A row's value takes the presses of the row's height (where the row does not hand it its own)
         hitSlop={androidRow && !row?.press ? ROW_SLOP : undefined}
         testID={testID}
         // The arrow sits in Compose's trailing icon slot, 12 from the edge
-        style={[styles.box, inRow ? styles.row : androidRow ? null : [look.box, { gap: look.gap }], android && !androidRow ? { paddingEnd: 12 } : null, stacked ? styles.stacked : null]}
+        // With its text handed to an Android row it keeps a target of its own at the row's end, which a screen reader
+        // reaches and a row with its own press leaves to it
+        style={[styles.box, inRow ? styles.row : androidRow ? null : [look.box, { gap: look.gap }], android && !androidRow ? { paddingEnd: 12 } : null, stacked ? styles.stacked : null, handed && androidRow ? styles.handedTarget : null]}
       >
         {android && !androidRow ? <FieldOutline frame={look.frame} /> : null}
-        {androidRow ? (
+        {handed && (androidRow || inRow) ? null : androidRow ? (
           // A value row's value: 16sp in the accent, the placeholder in the hint's gray, faded to half when disabled
           <Text
             numberOfLines={1}
@@ -267,6 +354,42 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
             />
           ))}
         </ChoiceDialog>
+      ) : sheet ? (
+        <BottomSheet
+          open={shown}
+          onOpenChange={setOpen}
+          title={title ?? ariaLabel}
+          aria-label={title ?? ariaLabel}
+          // Close leaves the value as it was; the confirm applies the rows checked since the sheet opened
+          action={<NavigationButton action="confirm" disabled={!changed} onPress={confirm} testID={testID ? `${testID}-confirm` : undefined} />}
+          grouped
+          testID={testID ? `${testID}-sheet` : undefined}
+        >
+          <ListStack end={false}>
+            {sections(options, grouped).map((section, index) => {
+              const shape = section.group != null && props.multiple ? props.groups?.find((group) => group.key === section.group) : undefined
+              return (
+                <List key={section.group != null ? `group-${section.group}-${index}` : `options-${index}`} header={shape?.label}>
+                  {section.options.map((option) => (
+                    <ListItem
+                      key={option.value}
+                      label={option.label}
+                      description={option.description}
+                      selected={checked.includes(option.value)}
+                      disabled={disabled || option.disabled}
+                      onPress={() => {
+                        if (disabled || option.disabled || !shown) return
+                        // A row checks itself in the sheet's draft (one of a group in place of the other)
+                        setChecked((from) => pressed(from, option))
+                      }}
+                      testID={testID ? `${testID}-option-${option.value}` : undefined}
+                    />
+                  ))}
+                </List>
+              )
+            })}
+          </ListStack>
+        </BottomSheet>
       ) : (
         <MenuSurface
           open={shown}
@@ -282,22 +405,62 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
           aria-label={ariaLabel}
           testID={testID ? `${testID}-menu` : undefined}
         >
-          {options.map((option) => (
-            <Menu.Item
-              key={option.value}
-              checked={values.includes(option.value)}
-              disabled={disabled || option.disabled}
-              description={option.description}
-              onSelect={() => choose(option)}
-              testID={testID ? `${testID}-option-${option.value}` : undefined}
-            >
-              {option.label}
-            </Menu.Item>
-          ))}
+          {sections(options, grouped).map((section, index) => {
+            const items = section.options.map((option) => (
+              <Menu.Item
+                key={option.value}
+                checked={values.includes(option.value)}
+                disabled={disabled || option.disabled}
+                description={option.description}
+                onSelect={() => choose(option)}
+                testID={testID ? `${testID}-option-${option.value}` : undefined}
+              >
+                {option.label}
+              </Menu.Item>
+            ))
+            if (section.group == null) return <Fragment key={`options-${index}`}>{index > 0 ? <Menu.Separator /> : null}{items}</Fragment>
+            const shape = props.multiple ? props.groups?.find((group) => group.key === section.group) : undefined
+            const chosen = section.options.find((option) => values.includes(option.value))
+            return (
+              <Fragment key={`group-${section.group}-${index}`}>
+                {index > 0 ? <Menu.Separator /> : null}
+                {shape?.submenu ? (
+                  <Menu.Sub>
+                    <Menu.SubTrigger description={chosen?.label} disabled={disabled} testID={testID ? `${testID}-group-${section.group}` : undefined}>
+                      {shape.label ?? section.group}
+                    </Menu.SubTrigger>
+                    <Menu.SubContent>
+                      <MenuRadioItems>{items}</MenuRadioItems>
+                    </Menu.SubContent>
+                  </Menu.Sub>
+                ) : (
+                  <>
+                    {shape?.label != null ? <Menu.Label>{shape.label}</Menu.Label> : null}
+                    <MenuRadioItems>{items}</MenuRadioItems>
+                  </>
+                )}
+              </Fragment>
+            )
+          })}
         </MenuSurface>
       )}
     </View>
   )
+}
+
+/**
+ * The menu's parts: a group's options (`SelectOption.group`) together, the options of no group between them; one part
+ * of every option where nothing is grouped.
+ */
+function sections<T extends SelectOption>(options: readonly T[], grouped: boolean): { group?: string; options: T[] }[] {
+  if (!grouped) return [{ options: [...options] }]
+  const parts: { group?: string; options: T[] }[] = []
+  for (const option of options) {
+    const last = parts[parts.length - 1]
+    if (last != null && last.group === option.group) last.options.push(option)
+    else parts.push({ group: option.group, options: [option] })
+  }
+  return parts
 }
 
 type ChoiceRowProps = { option: SelectOption; check: boolean; chosen: boolean; disabled: boolean; onChoose: () => void; testID?: string }
@@ -365,6 +528,7 @@ function ChoiceRow({ option, check, chosen, disabled, onChoose, testID }: Choice
 const ROW_SLOP = { top: 15, bottom: 15, left: 8, right: 8 }
 
 const styles = StyleSheet.create({
+  handedTarget: { minWidth: 24, minHeight: 24 },
   turned: { transform: [{ rotate: "180deg" }] },
   block: { alignSelf: "stretch" },
   hug: { alignSelf: "flex-start" },

@@ -1,7 +1,33 @@
 import { useRef, useState, type ComponentRef } from "react"
 import { Animated, View } from "react-native"
-import { Badge, BottomSheet, Button, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
+
+const ALERTS = [
+  { value: "messages", label: "Messages" },
+  { value: "mentions", label: "Mentions" },
+  { value: "reactions", label: "Reactions" },
+  { value: "calls", label: "Calls" },
+]
+const LOOK = [
+  { value: "light", label: "Light", group: "theme" },
+  { value: "dark", label: "Dark", group: "theme" },
+  { value: "automatic", label: "Automatic", group: "theme" },
+  { value: "small", label: "Small", group: "size" },
+  { value: "default", label: "Default", group: "size" },
+  { value: "large", label: "Large", group: "size" },
+  { value: "en", label: "English", group: "language" },
+  { value: "fr", label: "Français", group: "language" },
+  { value: "de", label: "Deutsch", group: "language" },
+]
+const LOOK_GROUPS = [
+  { key: "size", label: "Text size" },
+  { key: "language", label: "Language", submenu: true },
+]
+const CURRENCIES = [
+  { value: "usd", label: "US Dollar" },
+  { value: "eur", label: "Euro" },
+]
 
 /**
  * Measured probes, outside the screenshots: a ListStack with a block between its sections, a pressable label badge, a
@@ -19,6 +45,11 @@ export function ProbesScreen() {
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
   const [theme, setTheme] = useState("Light")
+  // Selects at a row's end: the picks written as labels, options in groups, and the pickers in a sheet
+  const [alerts, setAlerts] = useState(["messages"])
+  const [look, setLook] = useState(["automatic", "default", "en"])
+  const [sheetAlerts, setSheetAlerts] = useState(["messages"])
+  const [currency, setCurrency] = useState("usd")
   // A stack's bar held part way through a move, for the layers to be measured
   const [move] = useState(() => new Animated.Value(0.5))
   const [direction, setDirection] = useState<"push" | "back">("push")
@@ -390,6 +421,78 @@ export function ProbesScreen() {
             <Menu.Content>
               <Menu.Item onSelect={() => undefined}>Rename</Menu.Item>
             </Menu.Content>
+          }
+        />
+      </List>
+      {/* Selects at a row's end: the picks as labels (under the label once they do not fit), groups, a sheet */}
+      <List testID="select-rows">
+        <ListItem
+          label="Alerts"
+          testID="alerts-row"
+          trailing={
+            <Select
+              multiple
+              aria-label="Alerts"
+              options={ALERTS}
+              value={alerts}
+              onChange={(options) => setAlerts(options.map((option) => option.value))}
+              valueDisplay="labels"
+              placeholder="None"
+              variant="ghost"
+              block={false}
+              testID="pick-alerts"
+            />
+          }
+        />
+        <ListItem
+          label="Look"
+          testID="look-row"
+          trailing={
+            <Select
+              multiple
+              aria-label="Look"
+              options={LOOK}
+              groups={LOOK_GROUPS}
+              value={look}
+              onChange={(options) => setLook(options.map((option) => option.value))}
+              variant="ghost"
+              block={false}
+              testID="pick-look"
+            />
+          }
+        />
+        <ListItem
+          label="Sheet"
+          testID="sheet-row"
+          trailing={
+            <Select
+              multiple
+              picker="sheet"
+              aria-label="Sheet alerts"
+              title="Alerts"
+              options={ALERTS}
+              value={sheetAlerts}
+              onChange={(options) => setSheetAlerts(options.map((option) => option.value))}
+              variant="ghost"
+              block={false}
+              testID="pick-sheet"
+            />
+          }
+        />
+        <ListItem
+          label="Currency"
+          testID="currency-row"
+          trailing={
+            <Select
+              picker="sheet"
+              aria-label="Currency"
+              options={CURRENCIES}
+              value={currency}
+              onChange={(option) => setCurrency(option.value)}
+              variant="ghost"
+              block={false}
+              testID="pick-currency"
+            />
           }
         />
       </List>

@@ -840,3 +840,85 @@ test("ticks hold the thumb and it glides to each new step on a spring (ios)", as
   await page.waitForTimeout(600)
   expect(Math.abs(await center())).toBeLessThan(0.01)
 })
+
+/**
+ * A Select at a row's end. With `valueDisplay="labels"` the picks are the row's value: beside the label while they fit,
+ * under it once they do not, the chevrons (iOS) at the row's end. A multiple menu stays open as options are picked;
+ * options in groups take one pick each, a submenu group shows its pick under its row's label. `picker="sheet"` opens a
+ * bottom sheet of rows: one pick closes it, several leave it open.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a select's picks as labels move under the row's label once they do not fit; groups take one pick each (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const row = page.getByTestId("alerts-row")
+    // The row's own text, after the unseen copy that measures it on one line
+    const box = async (text: string) => (await row.getByText(text, { exact: true }).last().boundingBox())!
+    const label = await box("Alerts")
+    const one = await box("Messages")
+    // One pick fits beside the label
+    expect(Math.abs(one.y + one.height / 2 - (label.y + label.height / 2))).toBeLessThan(2)
+    await page.getByTestId("alerts-row").click()
+    const menu = page.getByTestId("pick-alerts-menu")
+    for (const name of ["Mentions", "Reactions", "Calls"]) {
+      await menu.getByRole("menuitemcheckbox", { name }).click()
+      await expect(menu).toBeVisible()
+    }
+    await page.keyboard.press("Escape")
+    await expect(menu).toHaveCount(0)
+    // Read together: the row's press scrolled the screen
+    const all = await box("Messages · Mentions · Reactions · Calls")
+    const under = await box("Alerts")
+    expect(all.y).toBeGreaterThanOrEqual(under.y + under.height - 1)
+
+    await page.getByTestId("look-row").click()
+    const look = page.getByTestId("pick-look-menu")
+    await look.getByRole("menuitemradio", { name: "Dark" }).click()
+    await expect(look).toBeVisible()
+    await expect(look.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true")
+    await expect(look.getByRole("menuitemradio", { name: "Automatic" })).toHaveAttribute("aria-checked", "false")
+    await expect(look.getByText("Text size", { exact: true })).toBeVisible()
+    const language = page.getByTestId("pick-look-group-language")
+    await expect(language.getByText("English", { exact: true })).toBeVisible()
+    await language.click()
+    await page.getByRole("menuitemradio", { name: "Français" }).click()
+    await expect(page.getByRole("menuitemradio", { name: "English" })).toHaveAttribute("aria-checked", "false")
+    await page.keyboard.press("Escape")
+    if (await look.count()) await page.keyboard.press("Escape")
+    await expect(look).toHaveCount(0)
+    await expect(page.getByTestId("look-row").getByText("Dark · Default · Français", { exact: true }).last()).toBeVisible()
+  })
+
+  test(`a select's sheet picker: its rows are a draft, the confirm applies them and Close leaves the value (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("currency-row").click()
+    const sheet = page.getByTestId("pick-currency-sheet")
+    await expect(sheet).toBeVisible()
+    const confirm = page.getByTestId("pick-currency-confirm")
+    await expect(confirm).toBeDisabled()
+    await page.getByTestId("pick-currency-option-eur").click()
+    // The row checks itself in the draft; the sheet stays open until the confirm
+    await expect(page.getByTestId("pick-currency-option-eur")).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByTestId("pick-currency-option-usd")).toHaveAttribute("aria-pressed", "false")
+    await expect(confirm).toBeEnabled()
+    await confirm.click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.getByTestId("currency-row").getByText("Euro", { exact: true })).toBeVisible()
+
+    await page.getByTestId("sheet-row").click()
+    const several = page.getByTestId("pick-sheet-sheet")
+    await expect(several).toBeVisible()
+    await page.getByTestId("pick-sheet-option-calls").click()
+    await expect(page.getByTestId("pick-sheet-option-calls")).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByTestId("pick-sheet-option-messages")).toHaveAttribute("aria-pressed", "true")
+    // Close leaves the value as it was
+    await several.getByRole("button", { name: "Close" }).click()
+    await expect(several).toHaveCount(0)
+    await expect(page.getByTestId("sheet-row").getByText("Messages", { exact: true })).toBeVisible()
+    await page.getByTestId("sheet-row").click()
+    await expect(page.getByTestId("pick-sheet-option-calls")).toHaveAttribute("aria-pressed", "false")
+    await page.getByTestId("pick-sheet-option-calls").click()
+    await page.getByTestId("pick-sheet-confirm").click()
+    await expect(several).toHaveCount(0)
+    await expect(page.getByTestId("sheet-row").getByText("2 selected", { exact: true })).toBeVisible()
+  })
+}

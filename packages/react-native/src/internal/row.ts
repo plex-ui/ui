@@ -26,6 +26,12 @@ export type RowEnd = {
   stacked?: boolean
   /** The row's value color, which a select at its end takes for its value. @default the platform's */
   valueColor?: "secondary" | "accent"
+  /**
+   * A row with no `value` of its own takes the chosen labels of a select at its end (`valueDisplay="labels"`) as its
+   * value: beside the label while they fit on one line, else under it (`auto`, or the row's own placement), the select
+   * keeping only its mark at the row's end. The select hands its text, or `null` to take it back.
+   */
+  value?: (text: string | null) => void
 }
 
 /**

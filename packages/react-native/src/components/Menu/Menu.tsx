@@ -51,7 +51,7 @@ type MenuContextValue = {
 const MenuContext = createContext<MenuContextValue | null>(null)
 
 /** Closes the menu once an item is chosen; also used by Select. */
-const SurfaceContext = createContext<{ close: () => void; check: boolean; multiple?: boolean; openSub?: (sub: OpenSub) => void; refreshSub?: (owner: object, items: ReactNode) => void; subOpen?: boolean; header?: boolean }>({ close: () => {}, check: false })
+const SurfaceContext = createContext<{ close: () => void; check: boolean; multiple?: boolean; radio?: boolean; openSub?: (sub: OpenSub) => void; refreshSub?: (owner: object, items: ReactNode) => void; subOpen?: boolean; header?: boolean }>({ close: () => {}, check: false })
 
 export type MenuProps = {
   children: ReactNode
@@ -269,7 +269,7 @@ function WiredMenuContent(props: MenuContentProps) {
 
 export function hasCheckedItems(children: ReactNode): boolean {
   return Children.toArray(children).some((child) =>
-    isValidElement<{ checked?: boolean; children?: ReactNode }>(child) ? child.props.checked !== undefined || (child.type === Fragment && hasCheckedItems(child.props.children)) : false,
+    isValidElement<{ checked?: boolean; children?: ReactNode }>(child) ? child.props.checked !== undefined || ((child.type === Fragment || child.type === MenuRadioItems) && hasCheckedItems(child.props.children)) : false,
   )
 }
 MenuContent.displayName = "Menu.Content"
@@ -1176,12 +1176,13 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
     if (disabled) return
     if (stay) return stay()
     onSelect?.()
-    // An option of a multiple choice checks or unchecks itself and the menu stays open
+    // An option of a multiple choice checks or unchecks itself (one of a group takes its group's place) and the menu
+    // stays open
     if (!(surface.multiple && option)) surface.close()
   }
   const semantics = {
     ...(Platform.OS === "web"
-      ? { role: (option ? (surface.multiple ? "menuitemcheckbox" : "menuitemradio") : "menuitem") as "menuitem", "aria-checked": option ? !!checked : undefined }
+      ? { role: (option ? (surface.multiple && !surface.radio ? "menuitemcheckbox" : "menuitemradio") : "menuitem") as "menuitem", "aria-checked": option ? !!checked : undefined }
       : { accessibilityRole: "menuitem" as const }),
     accessibilityState: { disabled, checked: option ? !!checked : undefined, expanded: opens ? !!expanded : undefined },
     ...(opens ? { "aria-haspopup": "menu" as const, "aria-expanded": !!expanded } : null),
@@ -1357,10 +1358,13 @@ function MenuSub({ children }: { children: ReactNode }) {
 }
 MenuSub.displayName = "Menu.Sub"
 
-export type MenuSubTriggerProps = Pick<MenuItemProps, "children" | "icon" | "disabled" | "testID">
+export type MenuSubTriggerProps = Pick<MenuItemProps, "children" | "icon" | "description" | "disabled" | "testID">
 
-/** The row that opens a submenu: the item's look with a chevron at its end. */
-function MenuSubTrigger({ children, icon, disabled, testID }: MenuSubTriggerProps) {
+/**
+ * The row that opens a submenu: the item's look with a chevron at its end. A `description` under its label can name
+ * the submenu's choice, as UIKit writes a single-selection submenu's chosen item under its title.
+ */
+function MenuSubTrigger({ children, icon, description, disabled, testID }: MenuSubTriggerProps) {
   const sub = useContext(SubContext)
   const surface = useContext(SurfaceContext)
   const row = useRef<unknown>(null)
@@ -1375,7 +1379,7 @@ function MenuSubTrigger({ children, icon, disabled, testID }: MenuSubTriggerProp
     if (subOpen) refreshSub?.(row, items)
   }, [items, subOpen, refreshSub])
   return (
-    <MenuRow icon={icon} disabled={disabled} testID={testID} rowRef={row} stay={open} opens expanded={surface.subOpen}>
+    <MenuRow icon={icon} description={description} disabled={disabled} testID={testID} rowRef={row} stay={open} opens expanded={surface.subOpen}>
       {children}
     </MenuRow>
   )
@@ -1385,6 +1389,15 @@ MenuSubTrigger.displayName = "Menu.SubTrigger"
 /** The items of a submenu; they show in the menu's panel once its trigger is pressed. */
 const MenuSubContent: ((props: MenuSubContentProps) => null) & { displayName?: string } = () => null
 MenuSubContent.displayName = "Menu.SubContent"
+
+/**
+ * Options of a multiple choice of which one is chosen (Select's `group`): radio items, read as such, in a menu that
+ * stays open. Not on `Menu`: Select draws it.
+ */
+export function MenuRadioItems({ children }: { children: ReactNode }) {
+  const surface = useContext(SurfaceContext)
+  return <SurfaceContext.Provider value={{ ...surface, radio: true }}>{children}</SurfaceContext.Provider>
+}
 
 export function MenuSeparator() {
   const theme = useTheme()

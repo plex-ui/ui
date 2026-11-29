@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.5 (2026-11-29)
+
+### Added
+
+- **`valueDisplay` on Select**: how a `multiple` select writes its choices, `"summary"` (the one label, 3 selected or `allSelectedLabel`, as before) or `"labels"` (the chosen labels joined by a middle dot). At a List row's end the labels are the row's value: beside the row's label while both fit on one line, under it once they do not, the chevrons staying at the row's end (Android: the row's second line).
+- **Option groups in a `multiple` Select**: an option's `group`, one chosen in each group (a choice takes the place of the group's other), and `groups` (`{ key, label?, submenu? }`) to head a group or put its options behind a submenu row with the choice under its label (iOS a submenu over the menu, Android a page of the popup with Back). The menu parts the groups (a separator on iOS, an 8dp band on Android) and stays open as the choices are made.
+- **`picker="sheet"` on Select**, on iOS and Android: a bottom sheet named by `title`, its options as rows of grouped Lists, the chosen ones checked in the accent. The rows are a draft: the bar's confirm applies them (off until something changed), Close leaves the value as it was. `picker` now acts on iOS too (`menu` or `sheet`); Android keeps `dialog` as its default.
+- **`grouped` on BottomSheet**: a sheet of grouped Lists, on iOS the elevated grouped background under white cards (a lighter gray at night), on Android the container surface under the lowest one's cards.
+
+### Fixed
+
+- **A submenu of checked items reads them as choices** when they stand in a radio group of their own.
+
+### Docs
+
+- Select: one Overview with every setting (`multiple`, `valueDisplay`, `groups`, `descriptions`, `picker` per platform, `disabled`); With descriptions, Android picker and the groups are its settings now (their anchors kept). SelectGroup in the API.
+
 ## 0.62.17 (2026-11-29)
 
 `@plexui/ui` 0.62.17, `@plexui/vue` 0.42.16 and `@plexui/styles` 0.17.16 (the slider's ticks and marks are in styles 0.17.16, for ui and vue).

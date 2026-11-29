@@ -782,7 +782,9 @@ export type ListItemProps = {
    * Where the value stands: at the `end` of the row, `below` the label at the full width of the text, or `auto`: at
    * the end while the label and the value fit beside each other on one line, otherwise below (as Calendar sets a long
    * value; the web's NavigationRow). Below the label it is in the secondary label, before the description; on Android
-   * it is the 13sp gray second line of a detail row. @default "end"
+   * it is the 13sp gray second line of a detail row. The chosen labels of a Select at the row's end
+   * (`valueDisplay="labels"`) are the row's value, placed `auto` unless the row sets a placement, the select keeping its
+   * mark at the row's end. @default "end"
    */
   valuePlacement?: "end" | "below" | "auto"
   /**
@@ -862,7 +864,7 @@ export function ListItem({
   leadingColor,
   leadingSize,
   value,
-  valuePlacement = "end",
+  valuePlacement: placement,
   valueColor,
   trailing: trailingProp,
   selected,
@@ -947,6 +949,13 @@ export function ListItem({
     if (open != null) setEndHands(true)
   }, [])
   const handed = !switchRow && !onPress && !control && !disabled ? endPress : null
+  // A row with no value of its own takes the chosen labels of a select at its end as its value, placed `auto` unless
+  // the row says otherwise: beside the label while they fit, else under it (a row set to `end` leaves them to the select)
+  const [endValue, setEndValue] = useState<string | null>(null)
+  const takesValue = placement !== "end" && value == null
+  const handValue = takesValue ? setEndValue : undefined
+  const rowValue = value ?? (takesValue && endValue != null ? endValue : undefined)
+  const valuePlacement = placement ?? (rowValue != null && value == null ? "auto" : "end")
   const menuPress = menu != null && !disabled ? () => showMenu(!menuShown) : undefined
   const press = disclosureRow != null ? disclosureRow.toggle : switchRow ? toggle : (menuPress ?? onPress ?? control?.toggle ?? handed ?? undefined)
   const hinted = useHint(accessibilityHint)
@@ -1001,9 +1010,9 @@ export function ListItem({
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
-          <AndroidContent handPress={handPress} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={value} valuePlacement={valuePlacement} trailing={androidEnd} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
+          <AndroidContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} trailing={androidEnd} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent handPress={handPress} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={value} valuePlacement={valuePlacement} trailing={end} edgeControl={found != null || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} trailing={end} edgeControl={found != null || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -1354,6 +1363,8 @@ type ContentProps = Pick<ListItemProps, "label" | "description" | "leading" | "l
   destructive: boolean
   descriptionId?: string
   valuePlacement: NonNullable<ListItemProps["valuePlacement"]>
+  /** Offered to a select at the row's end when the row places its value itself (`RowEnd.value`) */
+  handValue?: RowEnd["value"]
 }
 
 type Widths = { row: number; label: number; value: number; trailing: number }
@@ -1369,6 +1380,7 @@ function useValueBelow(
   value: ReactNode,
   type: { label: StyleProp<TextStyle>; value: StyleProp<TextStyle> },
   fits: (widths: Widths) => boolean,
+  watch = false,
 ) {
   const [widths, setWidths] = useState<Widths>({ row: 0, label: 0, value: 0, trailing: 0 })
   const measure = (key: keyof Widths) => (event: LayoutChangeEvent) => {
@@ -1387,7 +1399,10 @@ function useValueBelow(
       </Text>
     </View>
   ) : null
-  return { below, probe, onRowLayout: auto ? measure("row") : undefined, onTrailingLayout: auto ? measure("trailing") : undefined }
+  // A row a select may hand its value to (`watch`) measures itself from its first frame: a layout handler set once the
+  // value comes hears nothing until the row's size changes, and the row would read 0 wide
+  const measuring = auto || watch
+  return { below, probe, onRowLayout: measuring ? measure("row") : undefined, onTrailingLayout: measuring ? measure("trailing") : undefined }
 }
 
 /**
@@ -1408,7 +1423,7 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
   return ref
 }
 
-function IOSContent({ handPress, valueColor, theme, label, description, descriptionId, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
   const chevron = drillIn || turn != null
   const inset = theme.length("--list-row-inset", 20)
   const tile = theme.length("--field-row-icon-size", 28)
@@ -1455,7 +1470,7 @@ function IOSContent({ handPress, valueColor, theme, label, description, descript
   // A switch, a checkbox and a radio stay at the row's edge
   const columns = useContext(ListOptionsContext)?.columns === true && trailing != null
   const startsColumn = columns && !edgeControl
-  const rowEnd = useMemo<RowEnd>(() => ({ fill: setFill, press: handPress, align: startsColumn ? "start" : "end", valueColor }), [handPress, startsColumn, valueColor])
+  const rowEnd = useMemo<RowEnd>(() => ({ fill: setFill, press: handPress, align: startsColumn ? "start" : "end", valueColor, value: handValue }), [handPress, startsColumn, valueColor, handValue])
   const errorOffset = theme.length("--mobile-field-error-offset", 4)
   const errorLine = theme.length("--mobile-field-error-line-height", 20)
   // With an error the label and the control stand on a line of their own over it
@@ -1465,7 +1480,7 @@ function IOSContent({ handPress, valueColor, theme, label, description, descript
     const room = widths.row - inset
     const end = widths.value + (trailing != null ? disclosureGap + widths.trailing : 0) + (chevron ? disclosureGap + 10 : 0)
     return end <= room * 0.6 + 0.5 && widths.label + gap + end <= room + 0.5
-  })
+  }, handValue != null)
   return (
     <>
       {leading != null ? (
@@ -1594,6 +1609,7 @@ const errorColor = (theme: Theme) => theme.color("--field-error-color", theme.co
 
 function AndroidContent({
   handPress,
+  handValue,
   valueColor,
   theme,
   label,
@@ -1643,12 +1659,12 @@ function AndroidContent({
   const { below, probe, onRowLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: styles.androidLabel, value: styles.androidLabel }, (widths) => {
     const end = 16 + widths.value + (trailing != null ? 16 + widths.trailing : 0)
     return widths.value <= (widths.row - 2 * ANDROID_INSET) * 0.5 + 0.5 && widths.label + end <= widths.row - textStart - valueEnd + 0.5
-  })
+  }, handValue != null)
   // A field at the end fills the room after the label, as on iOS; a select opens from the whole row
   const [fill, setFill] = useState(false)
   const columns = useContext(ListOptionsContext)?.columns === true && trailing != null
   const startsColumn = columns && !edgeControl
-  const rowEnd = useMemo<RowEnd>(() => ({ fill: setFill, press: handPress, align: startsColumn ? "start" : "end", valueColor }), [handPress, startsColumn, valueColor])
+  const rowEnd = useMemo<RowEnd>(() => ({ fill: setFill, press: handPress, align: startsColumn ? "start" : "end", valueColor, value: handValue }), [handPress, startsColumn, valueColor, handValue])
   const parts = (
     <>
       {leading == null ? null : leadingMark ? (
