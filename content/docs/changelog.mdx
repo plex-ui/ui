@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.1 (2026-11-29)
+
+### Fixed
+
+- **An iOS `BottomSheet`'s title stands on one line, as a `UINavigationBar` sets an inline title.** It stays in the bar's middle while it fits there; a longer one moves toward Close as far as it must to end 8pt before the trailing action, and only a title too long for the room between Close and the action is cut with an ellipsis. It wrapped onto a second line under a wide action before.
+
+### Docs
+
+- **Bottom Sheet**: where the title stands on iOS.
+
 ## @plexui/react-native 0.28.0 (2026-11-29)
 
 ### Added

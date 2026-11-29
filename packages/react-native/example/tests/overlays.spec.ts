@@ -36,7 +36,7 @@ for (const platform of ["ios", "android"] as const) {
     await page.setViewportSize(PHONE)
     await openGallery(page, { platform, scheme: "light", screen: "overlays" })
     await page.getByTestId("open-sheet").click()
-    await expect(page.getByTestId("sheet").getByText("Share", { exact: true })).toBeVisible()
+    await expect(page.getByTestId("sheet").getByRole("heading", { name: "Share", exact: true })).toBeVisible()
     await expectOverlay(page, `sheet-${platform}-light.png`)
     // A tap on the dim closes it
     await page.getByTestId("sheet-scrim").click({ position: { x: 20, y: 40 } })

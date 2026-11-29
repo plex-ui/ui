@@ -364,6 +364,12 @@ export function BottomSheetBase({
   const onTrailingLayout = (event: LayoutChangeEvent) => setTrailingWidth(event.nativeEvent.layout.width)
   const leadingWidth = (circle: number, inline: number, gap: number) =>
     Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - TITLE_ROOM))
+  // iOS: the title's width on one line, for where it stands as a navigation bar sets an inline title: in the bar's
+  // middle when it fits there, moved toward the leading side as far as it must when it does not (up to the trailing
+  // action), and cut only once the room between Close and the action is too narrow
+  const [iosTitleWidth, setIosTitleWidth] = useState(0)
+  const iosLeadingWidth = (circle: number, inline: number, gap: number) =>
+    Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - Math.ceil(iosTitleWidth)))
   // Android's sheet has no handle: the whole sheet takes the drag. With a title its bar is the reference's sheet bar,
   // over the content: Close in a 46dp glass circle 12 under the top edge and 12 from the side (in line with the
   // content's cards), concentric with the sheet's corner, the title 17/22 Medium centered between the circles' places
@@ -416,16 +422,29 @@ export function BottomSheetBase({
       {scrolled ? (
         <BarBackdrop fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)} blur={theme.length("--page-bar-soft-blur", 10)} edge="bottom" />
       ) : null}
-      <View style={{ width: leadingWidth(closeSize, IOS_BAR_INSET, 8), height: closeSize }}>
+      <View style={{ width: iosLeadingWidth(closeSize, IOS_BAR_INSET, 8), height: closeSize }}>
         {dismissible ? <NavigationButton action="close" accessibilityLabel={closeLabel} onPress={close} /> : null}
       </View>
       <View style={[styles.iosHeading, { minHeight: closeSize }]}>
         {title != null ? (
-          <Text nativeID={titleId} accessibilityRole="header" weight="semibold" align="center" style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
+          <Text nativeID={titleId} accessibilityRole="header" weight="semibold" align="center" numberOfLines={1} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
             {title}
           </Text>
         ) : null}
       </View>
+      {title != null ? (
+        // The title's own width on one line, unseen and unread
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden style={styles.measure}>
+          <Text
+            weight="semibold"
+            numberOfLines={1}
+            onLayout={(event) => setIosTitleWidth(event.nativeEvent.layout.width)}
+            style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}
+          >
+            {title}
+          </Text>
+        </View>
+      ) : null}
       <View onLayout={onTrailingLayout} style={[styles.iosTrailing, { minWidth: closeSize }]}>
         {action ? <BarItemContext.Provider value={iosBarItem}>{action}</BarItemContext.Provider> : null}
       </View>
@@ -730,7 +749,9 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 0, flexShrink: 1 },
   grow: { flexGrow: 1 },
   iosBar: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
-  iosHeading: { flex: 1, alignItems: "center", justifyContent: "center" },
+  iosHeading: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
+  // A box as wide as the bar, out of sight, where a text takes its width on one line
+  measure: { position: "absolute", top: 0, left: 0, right: 0, opacity: 0, alignItems: "flex-start" },
   scrimTarget: { position: "absolute", top: 0, left: 0, right: 0 },
   // The bar: 46dp circles 12 under the top edge and 12 from the sides, 11 under them; with no title the top 8 of the
   // sheet's padding

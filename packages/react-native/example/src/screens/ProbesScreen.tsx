@@ -11,6 +11,8 @@ import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } fro
 export function ProbesScreen() {
   const [presses, setPresses] = useState(0)
   const [sheet, setSheet] = useState(false)
+  // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
+  const [sheetTitle, setSheetTitle] = useState("Albums")
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
   const [tip, setTip] = useState<"send" | "rate" | null>(null)
@@ -270,13 +272,29 @@ export function ProbesScreen() {
           <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} testID={`tab-settings-${labels}`} />
         </TabBar>
       ))}
-      <Button onPress={() => setSheet(true)} testID="open-select-sheet">
-        Choose albums
-      </Button>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {[
+          ["Albums", "open-select-sheet"],
+          ["Recently Deleted", "open-sheet-long"],
+          ["Albums Shared With Your Family and Friends", "open-sheet-longer"],
+        ].map(([name, id]) => (
+          <Button
+            key={id}
+            size="sm"
+            onPress={() => {
+              setSheetTitle(name)
+              setSheet(true)
+            }}
+            testID={id}
+          >
+            {name.split(" ")[0]}
+          </Button>
+        ))}
+      </View>
       <BottomSheet
         open={sheet}
         onOpenChange={setSheet}
-        title="Albums"
+        title={sheetTitle}
         action={
           <Button variant="ghost" color="primary" testID="select-all">
             Select All

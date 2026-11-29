@@ -112,7 +112,7 @@ for (const platform of ["ios", "android"] as const) {
     await expect.poll(async () => {
       const [frame, title] = await Promise.all([
         sheet.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
-        sheet.getByText("Albums", { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+        sheet.getByRole("heading", { name: "Albums", exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
       ])
       return Math.round(Math.abs(title.left + title.width / 2 - (frame.left + frame.width / 2)))
     }).toBeLessThanOrEqual(1)
@@ -581,3 +581,53 @@ test("a large title's bar handed a scrolled animated value starts collapsed (ios
   })
   expect(inline).toBeCloseTo(1, 2)
 })
+
+/**
+ * iOS: a sheet's title stands on one line as UINavigationBar sets an inline title: in the bar's middle when it fits
+ * there, moved toward Close as far as it must when it does not (up to the action, 8 from it), and cut only once the
+ * room between Close and the action is too narrow.
+ */
+for (const [id, name, way] of [
+  ["open-select-sheet", "Albums", "middle"],
+  ["open-sheet-long", "Recently Deleted", "moved"],
+  ["open-sheet-longer", "Albums Shared With Your Family and Friends", "cut"],
+] as const) {
+  test(`a sheet's title stands on one line, ${way} (ios)`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+    await page.getByTestId(id).click()
+    const sheet = page.getByTestId("select-sheet")
+    await expect(sheet.getByTestId("select-all")).toBeVisible()
+    const heading = sheet.getByRole("heading", { name, exact: true })
+    const read = () =>
+      Promise.all([
+        sheet.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+        heading.evaluate((element) => ({ ...(element.getBoundingClientRect().toJSON() as DOMRect), cut: element.scrollWidth > element.clientWidth + 1 })),
+        sheet.getByRole("button", { name: "Close" }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+        sheet.getByTestId("select-all").evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect),
+      ])
+    // Settled once the bar has measured the title
+    await page.waitForTimeout(300)
+    const [frame, title, close, action] = await read()
+    // One line: the title's line box, 22
+    expect(title.height).toBeLessThan(23)
+    // Clear of Close and of the action
+    expect(title.left).toBeGreaterThanOrEqual(close.right + 8 - 0.5)
+    expect(title.right).toBeLessThanOrEqual(action.left - 8 + 0.5)
+    const middle = frame.left + frame.width / 2
+    const center = title.left + title.width / 2
+    if (way === "middle") {
+      expect(title.cut).toBe(false)
+      expect(Math.abs(center - middle)).toBeLessThanOrEqual(1)
+    } else if (way === "moved") {
+      // Whole, off the middle toward Close, against the action
+      expect(title.cut).toBe(false)
+      expect(center).toBeLessThan(middle - 1)
+      expect(title.right).toBeCloseTo(action.left - 8, 0)
+    } else {
+      // Cut, filling the room between them
+      expect(title.cut).toBe(true)
+      expect(title.left).toBeCloseTo(close.right + 8, 0)
+      expect(title.right).toBeCloseTo(action.left - 8, 0)
+    }
+  })
+}
