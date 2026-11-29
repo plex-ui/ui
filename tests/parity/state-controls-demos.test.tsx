@@ -82,6 +82,16 @@ const dateRangePicker = {
   stageClassName: 'flex-1 flex items-center justify-center py-12 w-full',
 };
 const interact = async (action: () => void) => { await act(async () => { action(); await flushVue(); }); };
+// A setting is a segmented radiogroup up to five options and a menu from six (scripts/check-demo-controls.mjs)
+type Page = ReturnType<typeof within>;
+const settingOf = (page: Page, name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('button', { name, exact: true });
+async function chooseSetting(page: Page, name: string, option: string) {
+  const group = page.queryByRole('radiogroup', { name });
+  if (group) return interact(() => fireEvent.click(within(group).getByRole('radio', { name: option, exact: true })));
+  await interact(() => fireEvent.click(page.getByRole('button', { name, exact: true })));
+  const list = await within(document.body).findByRole('listbox');
+  await interact(() => fireEvent.click(within(list).getByRole('option', { name: option, exact: true })));
+}
 // A viewport that can turn from a desktop into a phone and back, firing the media queries' change listeners
 function viewport() {
   let wide = true;
@@ -138,7 +148,7 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
     await interact(() => {});
     const page = within(view.container);
     const send = () => view.container.querySelector<HTMLButtonElement>('[data-demo-stage] button')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const offered = (name: string) => view.container.querySelector(`[data-demo-controls] [aria-label="${name}"]`) !== null;
     // Where the icon stands: before the label, after it, or none
@@ -243,9 +253,9 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
     await interact(() => {});
     const page = within(view.container);
     const trigger = () => view.container.querySelector<HTMLElement>('#date-picker-base')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const offered = (name: string) => page.queryByRole('radiogroup', { name }) !== null || page.queryByRole('slider', { name }) !== null;
+    const offered = (name: string) => settingOf(page, name) !== null || page.queryByRole('slider', { name }) !== null;
     const calendar = () => within(document.body);
     const open = async () => { await interact(() => fireEvent.click(trigger())); await waitFor(() => calendar().getByRole('button', { name: 'Next month' })); };
     const close = () => interact(() => fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }));
@@ -353,7 +363,7 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
     await interact(() => {});
     const page = within(view.container);
     const trigger = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-slot="select-control"]')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const calendar = () => within(document.body);
     const open = async () => { await interact(() => fireEvent.click(trigger())); await waitFor(() => calendar().getAllByRole('button', { name: /^Next month/ })); };
@@ -402,11 +412,11 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
     const rows = [...view.container.querySelectorAll('[data-slot="field"][data-row]')].map((row) => row.querySelector('label')?.textContent?.trim());
     expect(rows).toEqual(['Period', 'Dates']);
     for (const name of ['variant', 'size', 'pill', 'block', 'clearable', 'triggerShowIcon', 'dropdownIconType', 'triggerDateFormat', 'side', 'sideOffset', 'align']) {
-      const control = page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true }) ?? page.queryByRole('slider', { name });
+      const control = settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true }) ?? page.queryByRole('slider', { name });
       expect(!control || !!control.closest('[data-demo-desktop-only]'), name).toBe(true);
     }
     for (const name of ['triggerStepperUnit', 'shortcuts', 'limits', 'maxRangeDays', 'weekStartsOn', 'disabled']) {
-      expect(page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true }), name).not.toBeNull();
+      expect(settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true }), name).not.toBeNull();
     }
     // The Period row disables a shortcut the limits rule out, as the calendar does
     await choose('maxRangeDays', '7 days');
@@ -428,16 +438,16 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
     const trigger = () => view.container.querySelector<HTMLElement>('#date-picker-base')!;
     expect(trigger().closest('[data-slot="field"]')?.hasAttribute('data-row')).toBe(true);
     for (const name of ['variant', 'size', 'pill', 'block', 'triggerShowIcon', 'dropdownIconType', 'triggerDateFormat', 'side', 'sideOffset', 'align']) {
-      const control = page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true }) ?? page.queryByRole('slider', { name });
+      const control = settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true }) ?? page.queryByRole('slider', { name });
       expect(!control || !!control.closest('[data-demo-desktop-only]')).toBe(true);
     }
     for (const name of ['clearable', 'showTime', 'captionLayout', 'limits', 'disabled']) {
-      expect(page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true })).not.toBeNull();
+      expect(settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true })).not.toBeNull();
     }
     // No calendar icon: the date leads the capsule
     expect(trigger().firstElementChild?.tagName.toLowerCase()).not.toBe('svg');
     await interact(() => fireEvent.click(page.getByRole('switch', { name: 'showTime', exact: true })));
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'triggerTimeFormat' })).getByRole('radio', { name: 'h:mm a', exact: true })));
+    await chooseSetting(page, 'triggerTimeFormat', 'h:mm a');
     await interact(() => fireEvent.click(trigger()));
     const selected = DateTime.local().set({ day: 15 });
     const day = await waitFor(() => within(document.body).getByRole('button', { name: selected.toLocaleString(DateTime.DATE_HUGE), exact: true }));
@@ -453,8 +463,8 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
     const page = within(view.container);
     const trigger = () => view.container.querySelector<HTMLElement>('#date-picker-base')!;
     const frame = () => [trigger().dataset.variant, trigger().dataset.size, trigger().firstElementChild?.tagName.toLowerCase() === 'svg'];
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'variant' })).getByRole('radio', { name: 'soft', exact: true })));
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'size' })).getByRole('radio', { name: 'sm', exact: true })));
+    await chooseSetting(page, 'variant', 'soft');
+    await chooseSetting(page, 'size', 'sm');
     expect(frame()).toEqual(['soft', 'sm', true]);
     await show('phone');
     expect(trigger().closest('[data-slot="field"]')?.hasAttribute('data-row')).toBe(true);

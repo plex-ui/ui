@@ -16,7 +16,7 @@ export const overviewControls = [
   { name: "required", type: "boolean", default: true },
   { name: "disabled", type: "boolean", default: false },
   { name: "labelAction", type: "boolean", default: false, when: { layout: ["above", "columns"] } },
-  { name: "size", type: "select", options: ["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl"], default: "md", desktopOnly: true, menu: true },
+  { name: "size", type: "select", options: ["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl"], default: "md", desktopOnly: true },
   { name: "pill", type: "boolean", default: false, desktopOnly: true, when: { layout: ["above", "columns", "hidden"] } },
   { name: "opticallyAlign", type: "boolean", default: false, desktopOnly: true, when: { layout: ["above", "columns", "hidden"] } },
 ]

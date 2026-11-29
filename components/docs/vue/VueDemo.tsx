@@ -58,12 +58,17 @@ export type VueDemoControl = {
    * `limit`: numeric options stay at most `total` less the boolean controls named in `taken` that are on;
    * the others are disabled, and a value over the limit shows as the largest option that fits.
    */
-  | { type: 'select'; options: readonly VueDemoOption[]; phoneOptions?: readonly VueDemoOption[]; default: string | boolean; phoneDefault?: string | boolean | null; limit?: { total: number; taken: readonly string[] };
-      /** A menu rather than a row of segments: more options than the row shows whole (eight colors), as React's DemoControlSelect */
-      menu?: boolean }
+  | { type: 'select'; options: readonly VueDemoOption[]; phoneOptions?: readonly VueDemoOption[]; default: string | boolean; phoneDefault?: string | boolean | null; limit?: { total: number; taken: readonly string[] } }
   /** `phoneDefault: null`: on a phone the template gets no value, and the component takes its own */
   | { type: 'range'; min: number; max: number; step: number; default: number; phoneDefault?: number | null }
 );
+
+/**
+ * A setting takes its control by its count of options, as React's do (AGENTS.md, scripts/check-demo-controls.mjs): up
+ * to five a row of segments, six and more a menu (DemoControlSelect). A phone's own options count too, at their most.
+ */
+const asMenu = (control: { options: readonly VueDemoOption[]; phoneOptions?: readonly VueDemoOption[] }) =>
+  Math.max(control.options.length, control.phoneOptions?.length ?? 0) > 5;
 
 const optionsOf = (options: readonly VueDemoOption[]) =>
   options.map((option): Exclude<VueDemoOption, string> => (typeof option === 'string' ? { value: option, label: option } : option));
@@ -354,7 +359,7 @@ function VueDemoView({
           width="min(42vw, 340px)"
         />
       </DemoControlRow>
-    ) : control.menu ? (
+    ) : asMenu(control) ? (
       <DemoControlSelect
         key={control.name}
         name={control.name}

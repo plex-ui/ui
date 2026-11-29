@@ -29,7 +29,7 @@ export const overview = `<Alert
 
 {/* An alert needs a title or a description; actionsPlacement and mobileActions act only on actions, on a desktop and on a phone; a solid alert has no buttons, which do not read on its color (owner 11.11) */}
 export const overviewControls = [
-  { name: "color", type: "select", options: ["primary", "success", "danger", "warning", "caution", "info", "discovery"], default: "primary", menu: true },
+  { name: "color", type: "select", options: ["primary", "success", "danger", "warning", "caution", "info", "discovery"], default: "primary" },
   { name: "variant", type: "select", options: ["solid", "soft", "outline"], default: "outline" },
   { name: "title", type: "boolean", default: true },
   { name: "description", type: "boolean", default: true, when: { title: true } },

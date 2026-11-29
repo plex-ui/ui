@@ -51,15 +51,15 @@ export const overviewPhone = `<div class="flex w-full flex-col items-center gap-
 </div>`
 
 export const overviewControls = [
-  { name: "color", type: "select", options: ["primary", "secondary", "danger", "info", "discovery", "success", "caution", "warning"], phoneOptions: ["primary", "secondary", "danger"], default: "primary", menu: true },
+  { name: "color", type: "select", options: ["primary", "secondary", "danger", "info", "discovery", "success", "caution", "warning"], phoneOptions: ["primary", "secondary", "danger"], default: "primary" },
   { name: "variant", type: "select", options: ["solid", "soft", "outline", "ghost"], default: "solid" },
   // On a phone a button takes one of the three heights of iOS buttons, small 28, medium 34 and large 50
-  { name: "size", type: "select", options: ["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl"], phoneOptions: ["sm", "md", "xl"], default: "md", menu: true },
+  { name: "size", type: "select", options: ["3xs", "2xs", "xs", "sm", "md", "lg", "xl", "2xl", "3xl"], phoneOptions: ["sm", "md", "xl"], default: "md" },
   { name: "pill", type: "boolean", default: false, desktopOnly: true },
   { name: "icon", type: "select", options: ["none", "start", "end", "only"], default: "none" },
   { name: "uniform", type: "boolean", default: false, desktopOnly: true, when: { icon: "only" } },
-  { name: "iconSize", type: "select", options: ["auto", "sm", "md", "lg", "xl", "2xl"], default: "auto", menu: true, when: { icon: ["start", "end", "only"] } },
-  { name: "gutterSize", type: "select", options: ["auto", "2xs", "xs", "sm", "md", "lg", "xl"], default: "auto", menu: true, desktopOnly: true, when: [{ icon: ["none", "start", "end"] }, { uniform: false }] },
+  { name: "iconSize", type: "select", options: ["auto", "sm", "md", "lg", "xl", "2xl"], default: "auto", when: { icon: ["start", "end", "only"] } },
+  { name: "gutterSize", type: "select", options: ["auto", "2xs", "xs", "sm", "md", "lg", "xl"], default: "auto", desktopOnly: true, when: [{ icon: ["none", "start", "end"] }, { uniform: false }] },
   { name: "block", type: "boolean", default: false },
   { name: "disabled", type: "boolean", default: false },
   { name: "loading", type: "boolean", default: false },

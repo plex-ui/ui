@@ -32,7 +32,7 @@ const copyable = ref(true);
 </template>`
 
 export const overviewControls = [
-  { name: "language", type: "select", options: ["javascript", "typescript", "tsx", "python", "json", "shell", "css", "sql", "go"], default: "javascript", menu: true },
+  { name: "language", type: "select", options: ["javascript", "typescript", "tsx", "python", "json", "shell", "css", "sql", "go"], default: "javascript" },
   { name: "collapsible", type: "boolean", default: false },
   { name: "defaultExpanded", type: "boolean", default: false, when: { collapsible: true } },
   { name: "collapsedHeight", type: "select", options: ["60", "140"], default: "140", when: { collapsible: true, defaultExpanded: false } },

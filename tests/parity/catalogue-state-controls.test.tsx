@@ -341,6 +341,20 @@ const progressSteps = [
 ];
 const interact = async (action: () => void) => { await act(async () => { action(); await flushVue(); }); };
 
+/**
+ * A setting's control: up to five options are a row of segments (a radiogroup), six and more a menu whose trigger is a
+ * button named by the setting (AGENTS.md, scripts/check-demo-controls.mjs)
+ */
+type Page = ReturnType<typeof within>;
+const settingOf = (page: Page, name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('button', { name, exact: true });
+async function chooseSetting(page: Page, name: string, option: string) {
+  const group = page.queryByRole('radiogroup', { name });
+  if (group) return interact(() => fireEvent.click(within(group).getByRole('radio', { name: option, exact: true })));
+  await interact(() => fireEvent.click(page.getByRole('button', { name, exact: true })));
+  const list = await within(document.body).findByRole('listbox');
+  await interact(() => fireEvent.click(within(list).getByRole('option', { name: option, exact: true })));
+}
+
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   // A desktop page: demos with desktop-only controls (Tabs size and pill) ask for the viewport
@@ -354,8 +368,8 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await interact(() => {});
     const page = within(view.container);
     const shown = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-color]')!;
-    const group = (name: string) => page.queryByRole('radiogroup', { name });
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(group(name)!).getByRole('radio', { name: option, exact: true })));
+    const group = (name: string) => settingOf(page, name);
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     // An initial of the name; the count is offered only for an overflow avatar
     expect(shown().textContent).toBe('T');
     expect(page.queryByRole('slider', { name: 'overflowCount' })).toBeNull();
@@ -373,7 +387,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(shown().querySelector('img')?.getAttribute('src')).toContain('gravatar.com');
     // They keep their choice for the next type
     await choose('type', 'icon');
-    expect(within(group('color')!).getByRole('radio', { name: 'danger' }).getAttribute('aria-checked')).toBe('true');
+    expect(group('color')!.textContent).toContain('danger');
     expect([shown().dataset.color, shown().dataset.variant]).toEqual(['danger', 'solid']);
     expect(shown().querySelector('svg')).not.toBeNull();
     await choose('roundness', 'lg');
@@ -406,7 +420,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
       const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
       const offered = () => [...view.container.querySelectorAll('[data-demo-controls] [role="radiogroup"], [data-demo-controls] [role="slider"], [data-demo-controls] [role="switch"]')]
         .map((control) => control.getAttribute('aria-label') ?? control.id);
-      const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+      const choose = (name: string, option: string) => chooseSetting(page, name, option);
       const wait = (ms: number) => act(async () => { vi.advanceTimersByTime(ms); await flushVue(); });
       // The spinner: its size, stroke, text color and turn; it does not restart
       expect(offered()).toEqual(['indicator', 'size', 'strokeWidth', 'color', 'duration']);
@@ -466,7 +480,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
     expect(stage().querySelector<HTMLElement>('[class*="LoadingIndicator"]')?.style.getPropertyValue('--indicator-stroke')).toBe('');
     expect(page.getByRole('slider', { name: 'strokeWidth' }).closest('[data-demo-desktop-only]')).not.toBeNull();
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'indicator' })).getByRole('radio', { name: 'CircularProgress', exact: true })));
+    await chooseSetting(page, 'indicator', 'CircularProgress');
     expect(page.getByRole('slider', { name: 'strokeWidth' }).closest('[data-demo-desktop-only]')).toBeNull();
     expect(stage().querySelector<HTMLElement>('[class*="Container"]')?.style.getPropertyValue('--circular-progress-stroke')).toBe('2px');
   });
@@ -477,7 +491,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const shown = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-actions-placement]')!;
     const indicator = () => shown().querySelector(':scope > [class*="Indicator"]');
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const dismiss = () => page.queryAllByRole('button', { name: 'Dismiss' });
     expect(shown().textContent).toContain('Scheduled maintenance');
@@ -500,12 +514,12 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await choose('indicator', 'none');
     expect(indicator()).toBeNull();
     // Where the actions stand and their size on a phone are offered only with actions, on a desktop and on a phone
-    expect(page.queryByRole('radiogroup', { name: 'actionsPlacement' })).toBeNull();
-    expect(page.queryByRole('radiogroup', { name: 'mobileActions' })).toBeNull();
+    expect(settingOf(page, 'actionsPlacement')).toBeNull();
+    expect(settingOf(page, 'mobileActions')).toBeNull();
     await toggle('actions');
     expect(page.getByRole('button', { name: 'Set reminder' })).toBeTruthy();
-    expect(page.getByRole('radiogroup', { name: 'actionsPlacement' }).closest('[data-demo-desktop-only]')).not.toBeNull();
-    expect(page.getByRole('radiogroup', { name: 'mobileActions' }).closest('[data-demo-phone-only]')).not.toBeNull();
+    expect(settingOf(page, 'actionsPlacement')!.closest('[data-demo-desktop-only]')).not.toBeNull();
+    expect(settingOf(page, 'mobileActions')!.closest('[data-demo-phone-only]')).not.toBeNull();
     await choose('actionsPlacement', 'bottom');
     expect(shown().dataset.actionsPlacement).toBe('bottom');
     await choose('mobileActions', 'own');
@@ -515,7 +529,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     // A solid alert has no buttons, which do not read on its color: actions and onDismiss go, and keep their choice
     await choose('variant', 'solid');
     for (const name of ['actions', 'onDismiss']) expect(page.queryByRole('switch', { name, exact: true })).toBeNull();
-    expect(page.queryByRole('radiogroup', { name: 'actionsPlacement' })).toBeNull();
+    expect(settingOf(page, 'actionsPlacement')).toBeNull();
     expect(page.queryByRole('button', { name: 'Set reminder' })).toBeNull();
     expect(dismiss()).toHaveLength(0);
     expect(shown().dataset.actionsPlacement).toBe('end');
@@ -540,7 +554,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     // Without actions, their settings go and the alert gets their defaults
     await toggle('actions');
     expect(page.queryByRole('button', { name: 'Set reminder' })).toBeNull();
-    expect(page.queryByRole('radiogroup', { name: 'mobileActions' })).toBeNull();
+    expect(settingOf(page, 'mobileActions')).toBeNull();
     expect(shown().dataset.mobileActions).toBeUndefined();
     expect(shown().dataset.actionsPlacement).toBe('end');
   });
@@ -551,7 +565,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const paragraph = () => view.container.querySelector<HTMLElement>('[data-demo-stage] p')!;
     const links = () => [...paragraph().querySelectorAll<HTMLAnchorElement>('a')];
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     expect(links().map((link) => link.textContent?.trim())).toEqual(['responses endpoint', 'official SDKs']);
     expect(paragraph().className).toBe('');
@@ -591,7 +605,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await interact(() => {});
     const page = within(view.container);
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const offered = (name: string) => page.queryByRole('switch', { name, exact: true }) !== null;
     const options = (name: string) => within(page.getByRole('radiogroup', { name })).getAllByRole('radio').map((option) => option.textContent);
@@ -642,9 +656,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
     const block = () => stage().querySelector<HTMLElement>('pre')!.parentElement!;
     const code = () => stage().querySelector('code')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const offered = (name: string) => page.queryByRole('switch', { name, exact: true }) !== null || page.queryByRole('radiogroup', { name }) !== null;
+    const offered = (name: string) => page.queryByRole('switch', { name, exact: true }) !== null || settingOf(page, name) !== null;
     const pick = async (name: string, option: string) => {
       await interact(() => fireEvent.click(page.getByRole('button', { name: new RegExp(`^${name}`) })));
       const list = await within(document.body).findByRole('listbox');
@@ -700,9 +714,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
     const input = () => stage().querySelector<HTMLInputElement>('input')!;
     const root = () => input().closest<HTMLElement>('[data-slot="input"]')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const control = (name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+    const control = (name: string) => settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
     // On a desktop: left out, or marked for the stylesheet
     const offered = (name: string) => !!control(name) && !control(name)!.closest('[data-demo-phone-only]');
     const buttons = () => within(stage()).queryAllByRole('button').map((button) => button.getAttribute('aria-label'));
@@ -756,9 +770,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
     const input = () => stage().querySelector<HTMLInputElement>('input')!;
     const field = () => input().closest<HTMLElement>('[data-slot="field"]')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const control = (name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+    const control = (name: string) => settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
     // On a phone: left out, or marked for the stylesheet
     const offered = (name: string) => !!control(name) && !control(name)!.closest('[data-demo-desktop-only]');
     expect(field().hasAttribute('data-row')).toBe(true);
@@ -788,9 +802,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
     const groups = () => [...stage().querySelectorAll<HTMLElement>('[data-slot="input-group"]')];
     const addons = (group: HTMLElement) => [...group.querySelectorAll<HTMLElement>('[data-slot="input-group-addon"]')];
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const control = (name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+    const control = (name: string) => settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
     const offered = (name: string) => !!control(name) && !control(name)!.closest('[data-demo-phone-only]');
     for (const name of ['size', 'variant', 'pill', 'align', 'loading', 'disabled', 'invalid']) expect(offered(name), name).toBe(true);
     // A search with its results, an address between a prefix and a suffix, an amount with its caption, a prompt with a
@@ -828,7 +842,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const row = (label: string) => rows().find((field) => field.textContent?.includes(label))!;
     const addons = (field: HTMLElement) => [...field.querySelectorAll<HTMLElement>('[data-slot="input-group-addon"]')];
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const control = (name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+    const control = (name: string) => settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
     const offered = (name: string) => !!control(name) && !control(name)!.closest('[data-demo-desktop-only]');
     for (const name of ['size', 'variant', 'pill', 'align']) expect(offered(name), name).toBe(false);
     for (const name of ['loading', 'disabled', 'invalid']) expect(offered(name), name).toBe(true);
@@ -855,9 +869,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const trigger = () => within(view.container.querySelector<HTMLElement>('[data-demo-stage]')!).getByRole('button', { name: 'Generate' });
     const panel = () => document.body.querySelector<HTMLElement>('[role="dialog"][data-state="open"]');
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const control = (name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+    const control = (name: string) => settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
     const offered = (name: string) => !!control(name) && !control(name)!.closest('[data-demo-phone-only]');
     const open = async () => {
       await interact(() => fireEvent.click(trigger()));
@@ -888,8 +902,8 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const trigger = () => within(view.container.querySelector<HTMLElement>('[data-demo-stage]')!).getByRole('button', { name: 'Generate' });
     const panel = () => document.body.querySelector<HTMLElement>('[role="dialog"][data-state="open"]');
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
-    const control = (name: string) => page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
+    const control = (name: string) => settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
     const offered = (name: string) => !!control(name) && !control(name)!.closest('[data-demo-desktop-only]');
     for (const name of ['side', 'align', 'showOnHover']) expect(offered(name), name).toBe(false);
     for (const name of ['minWidth', 'translucent']) expect(offered(name), name).toBe(true);
@@ -905,7 +919,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const nav = () => view.container.querySelector<HTMLElement>('[data-demo-stage] nav')!;
     // Every item carries a separator before it, hidden from assistive technology; CSS hides the first one
     const separators = () => [...nav().querySelectorAll<HTMLElement>('li > [aria-hidden="true"]')];
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     expect(nav().getAttribute('aria-label')).toBe('Breadcrumb');
     expect(nav().dataset.size).toBe('md');
     expect(within(nav()).getByText('Members').getAttribute('aria-current')).toBe('page');
@@ -918,8 +932,8 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await choose('size', 'sm');
     expect(nav().dataset.size).toBe('sm');
     // size is a desktop setting: on a phone both sizes take the same text
-    expect(page.getByRole('radiogroup', { name: 'size' }).closest('[data-demo-desktop-only]')).not.toBeNull();
-    expect(page.getByRole('radiogroup', { name: 'separator' }).closest('[data-demo-desktop-only]')).toBeNull();
+    expect(settingOf(page, 'size')!.closest('[data-demo-desktop-only]')).not.toBeNull();
+    expect(settingOf(page, 'separator')!.closest('[data-demo-desktop-only]')).toBeNull();
   });
 
   test('page control: one Overview carries pages and background (row 33)', async () => {
@@ -930,7 +944,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const control = () => within(stage()).getByRole('slider');
     // The pages the control scrolls, the element its aria-controls names
     const slides = () => stage().querySelector(`[id="${control().getAttribute('aria-controls')}"]`)!.children.length;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     expect(control().getAttribute('aria-valuemax')).toBe('5');
     expect(slides()).toBe(5);
     // The pages of an onboarding, each a symbol, a title and a line
@@ -955,7 +969,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(well.container);
     const wells = () => ['Tint', 'Highlight'].map((name) => page.getByRole('button', { name }));
     expect(wells().map((button) => button.dataset.size)).toEqual(['sm', 'sm']);
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'size' })).getByRole('radio', { name: 'lg', exact: true })));
+    await chooseSetting(page, 'size', 'lg');
     expect(wells().map((button) => button.dataset.size)).toEqual(['lg', 'lg']);
     expect(wells().map((button) => (button as HTMLButtonElement).disabled)).toEqual([false, false]);
     await interact(() => fireEvent.click(page.getByRole('switch', { name: 'disabled', exact: true })));
@@ -978,7 +992,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const group = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-stack]')!;
     const avatars = () => [...group().children] as HTMLElement[];
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     // A photo, an initial, an icon and a count of the rest; the first lies on top (last in the DOM, drawn last)
     expect(group().dataset.stack).toBe('start');
     expect(avatars()).toHaveLength(4);
@@ -1041,7 +1055,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const stage = () => view.container.querySelector<HTMLElement>('[data-demo-stage]')!;
     const switches = () => within(stage()).getAllByRole('switch');
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const disabled = (element: HTMLElement) => element.hasAttribute('disabled') || element.hasAttribute('data-disabled');
     // Two labelled switches, one on and one off, named for a form
@@ -1075,9 +1089,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const root = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-fill]')!;
     const part = (name: string) => root().querySelector<HTMLElement>(`:scope > [class*="${name}"]`);
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const offered = (name: string) => page.queryByRole('radiogroup', { name }) !== null;
+    const offered = (name: string) => settingOf(page, name) !== null;
     const buttons = () => [...root().querySelectorAll('button')].map((button) => button.textContent?.trim());
     expect(root().dataset.fill).toBe('static');
     expect(part('Title')?.textContent).toBe('No projects yet');
@@ -1140,9 +1154,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const input = () => view.container.querySelector<HTMLInputElement>('[data-demo-stage] input')!;
     const frame = () => input().closest<HTMLElement>('[data-variant]')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
-    const offered = (name: string) => page.queryByRole('radiogroup', { name }) !== null || page.queryByRole('slider', { name }) !== null;
+    const offered = (name: string) => settingOf(page, name) !== null || page.queryByRole('slider', { name }) !== null;
     const width = () => [...input().closest('[data-demo-stage]')!.querySelectorAll<HTMLElement>('div')].find((div) => /w-\[\d+px\]/.test(div.className))?.className;
     expect(input().placeholder).toBe('DD.MM.YYYY');
     expect(width()).toBe('w-[200px]');
@@ -1245,7 +1259,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     // The badge, not the Show again button that takes its place
     const badge = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-color]:not(button)');
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     expect([badge()?.dataset.color, badge()?.dataset.variant, badge()?.dataset.size, badge()?.textContent?.trim()]).toEqual(['info', 'soft', 'md', 'New']);
     // color, of seven options, is a menu
@@ -1278,7 +1292,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
       : <><VueToastDemo {...example('toast', 'overview')} /><VueToastDemosHost /></>);
     await interact(() => {});
     const page = within(view.container);
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const offered = (name: string) => page.queryByRole('switch', { name, exact: true }) !== null;
     const show = async () => {
@@ -1351,10 +1365,10 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(input().closest('[data-slot="field"]')?.hasAttribute('data-row')).toBe(true);
     expect(input().closest('[data-slot="field"]')?.textContent).toContain('Date');
     for (const name of ['variant', 'size', 'pill', 'invalid']) {
-      const control = page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name, exact: true });
+      const control = settingOf(page, name) ?? page.queryByRole('switch', { name, exact: true });
       expect(!control || !!control.closest('[data-demo-desktop-only]')).toBe(true);
     }
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'timeMode' })).getByRole('radio', { name: 'HH:MM', exact: true })));
+    await chooseSetting(page, 'timeMode', 'HH:MM');
     expect(input().placeholder).toBe('DD.MM.YYYY, HH:MM');
   });
 
@@ -1389,7 +1403,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     for (const item of boxes()) expect(item.closest('[data-orientation]')?.getAttribute('data-orientation')).toBe('right');
     await toggle('label');
     expect(page.queryByRole('switch', { name: 'description' })).toBeNull();
-    expect(page.queryByRole('radiogroup', { name: 'orientation' })).toBeNull();
+    expect(settingOf(page, 'orientation')).toBeNull();
     expect(page.queryByText('Photos')).toBeNull();
     expect(page.queryByText('Back up photos and videos over Wi-Fi.')).toBeNull();
     expect(box('Photos').getAttribute('aria-label')).toBe('Photos');
@@ -1537,7 +1551,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(frame()?.getAttribute('data-variant')).toBe('outline');
     expect(frame()?.getAttribute('data-size')).toBe('md');
     await interact(() => fireEvent.click(page.getByRole('radio', { name: 'soft' })));
-    await interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name: 'size' })).getByRole('radio', { name: 'lg' })));
+    await chooseSetting(page, 'size', 'lg');
     expect(frame()?.getAttribute('data-variant')).toBe('soft');
     expect(frame()?.getAttribute('data-size')).toBe('lg');
     // rows and maxRows: sliders of one scale, 1 to 10 by one
@@ -1565,7 +1579,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const view = render(framework === 'React' ? <SelectControlOverviewDemo /> : <VueSelectDemo {...selectControlOverview} />);
     await interact(() => {});
     const page = within(view.container);
-    const control = () => view.container.querySelector<HTMLElement>('[data-slot="select-control"]')!;
+    const control = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-slot="select-control"]')!;
     const group = (name: string) => within(page.getByRole('radiogroup', { name }));
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name })));
     const pick = async (period: string) => {
@@ -1592,7 +1606,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(page.getByRole('button', { name: 'Period Today' })).toBe(control());
     expect(page.queryByRole('button', { name: 'Clear current value' })).toBeNull();
     // Optical alignment offsets a ghost control by its gutter; a framed control keeps it, and `end` needs block
-    expect(page.queryByRole('radiogroup', { name: 'opticallyAlign' })).toBeNull();
+    expect(settingOf(page, 'opticallyAlign')).toBeNull();
     await interact(() => fireEvent.click(group('variant').getByRole('radio', { name: 'ghost' })));
     expect(group('opticallyAlign').queryByRole('radio', { name: 'end' })).toBeNull();
     await interact(() => fireEvent.click(group('opticallyAlign').getByRole('radio', { name: 'start' })));
@@ -1606,9 +1620,9 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(control().hasAttribute('data-optically-align')).toBe(false);
     await interact(() => fireEvent.click(group('opticallyAlign').getByRole('radio', { name: 'start' })));
     await interact(() => fireEvent.click(group('variant').getByRole('radio', { name: 'soft' })));
-    expect(page.queryByRole('radiogroup', { name: 'opticallyAlign' })).toBeNull();
+    expect(settingOf(page, 'opticallyAlign')).toBeNull();
     expect(control().hasAttribute('data-optically-align')).toBe(false);
-    await interact(() => fireEvent.click(group('size').getByRole('radio', { name: 'lg' })));
+    await chooseSetting(page, 'size', 'lg');
     expect(control().getAttribute('data-variant')).toBe('soft');
     expect(control().getAttribute('data-size')).toBe('lg');
     await interact(() => fireEvent.click(group('dropdownIconType').getByRole('radio', { name: 'chevronDown' })));
@@ -1637,10 +1651,11 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const view = render(framework === 'React' ? <SelectControlOverviewDemo /> : <VueSelectDemo {...selectControlOverview} />);
     await interact(() => {});
     const page = within(view.container);
-    const control = () => view.container.querySelector<HTMLElement>('[data-slot="select-control"]')!;
+    const control = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-slot="select-control"]')!;
     // A desktop-only row is left out, or hidden on a phone (React marks it for the stylesheet)
     const offered = (role: string, name: string) => { const row = page.queryByRole(role, { name }); return !!row && !row.closest('[data-demo-desktop-only]'); };
-    for (const name of ['variant', 'size', 'dropdownIconType', 'opticallyAlign']) expect(offered('radiogroup', name)).toBe(false);
+    for (const name of ['variant', 'dropdownIconType', 'opticallyAlign']) expect(offered('radiogroup', name)).toBe(false);
+    expect(offered('button', 'size')).toBe(false);
     for (const name of ['pill', 'startIcon', 'block']) expect(offered('switch', name)).toBe(false);
     for (const name of ['clearable', 'loading', 'invalid', 'disabled']) expect(page.getByRole('switch', { name })).toBeTruthy();
     expect(page.getByRole('button', { name: 'Period None' })).toBe(control());
@@ -1660,7 +1675,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const view = render(framework === 'React' ? <SelectOverviewDemo /> : <VueSelectDemo {...selectOverview} />);
     await interact(() => {});
     const page = within(view.container);
-    const control = () => view.container.querySelector<HTMLElement>('[data-slot="select-control"]')!;
+    const control = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-slot="select-control"]')!;
     const group = (name: string) => within(page.getByRole('radiogroup', { name }));
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name })));
     // The Currency field's trigger, named by its label and its value
@@ -1668,7 +1683,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(control().getAttribute('data-variant')).toBe('outline');
     expect(control().getAttribute('data-size')).toBe('md');
     expect(control().hasAttribute('data-block')).toBe(true);
-    for (const name of ['variant', 'size', 'dropdownIconType', 'checkPosition', 'side']) expect(page.getByRole('radiogroup', { name })).toBeTruthy();
+    for (const name of ['variant', 'size', 'dropdownIconType', 'checkPosition', 'side']) expect(settingOf(page, name), name).toBeTruthy();
     for (const name of ['pill', 'block', 'clearable', 'multiple', 'loading', 'disabled']) expect(page.getByRole('switch', { name })).toBeTruthy();
     // The list follows checkPosition and side
     const list = async (check: (listbox: HTMLElement) => void) => {
@@ -1687,7 +1702,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await interact(() => fireEvent.click(group('side').getByRole('radio', { name: 'top' })));
     await list((listbox) => expect(listbox.closest('[data-side]')?.getAttribute('data-side')).toBe('top'));
     // A block list takes the trigger's width, so align is offered only without block, where the list is 240px
-    expect(page.queryByRole('radiogroup', { name: 'align' })).toBeNull();
+    expect(settingOf(page, 'align')).toBeNull();
     await toggle('block');
     expect(control().hasAttribute('data-block')).toBe(false);
     await interact(() => fireEvent.click(group('align').getByRole('radio', { name: 'end' })));
@@ -1696,19 +1711,19 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
       expect(listbox.closest<HTMLElement>('[style*="--select-list-min-width"]')?.style.getPropertyValue('--select-list-min-width')).toBe('240px');
     });
     // Optical alignment only for ghost, and `end` only with block
-    expect(page.queryByRole('radiogroup', { name: 'opticallyAlign' })).toBeNull();
+    expect(settingOf(page, 'opticallyAlign')).toBeNull();
     await interact(() => fireEvent.click(group('variant').getByRole('radio', { name: 'ghost' })));
     expect(group('opticallyAlign').queryByRole('radio', { name: 'end' })).toBeNull();
     await interact(() => fireEvent.click(group('opticallyAlign').getByRole('radio', { name: 'start' })));
     expect(control().getAttribute('data-optically-align')).toBe('start');
     await toggle('block');
-    expect(page.queryByRole('radiogroup', { name: 'align' })).toBeNull();
+    expect(settingOf(page, 'align')).toBeNull();
     await interact(() => fireEvent.click(group('opticallyAlign').getByRole('radio', { name: 'end' })));
     expect(control().getAttribute('data-optically-align')).toBe('end');
     await interact(() => fireEvent.click(group('variant').getByRole('radio', { name: 'soft' })));
-    expect(page.queryByRole('radiogroup', { name: 'opticallyAlign' })).toBeNull();
+    expect(settingOf(page, 'opticallyAlign')).toBeNull();
     expect(control().hasAttribute('data-optically-align')).toBe(false);
-    await interact(() => fireEvent.click(group('size').getByRole('radio', { name: '2xl' })));
+    await chooseSetting(page, 'size', '2xl');
     expect(control().getAttribute('data-variant')).toBe('soft');
     expect(control().getAttribute('data-size')).toBe('2xl');
     await interact(() => fireEvent.click(group('dropdownIconType').getByRole('radio', { name: 'chevronDown' })));
@@ -1729,10 +1744,11 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const view = render(framework === 'React' ? <SelectOverviewDemo /> : <VueSelectDemo {...selectOverview} />);
     await interact(() => {});
     const page = within(view.container);
-    const control = () => view.container.querySelector<HTMLElement>('[data-slot="select-control"]')!;
+    const control = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-slot="select-control"]')!;
     // A desktop-only row is left out, or hidden on a phone (React marks it for the stylesheet)
     const offered = (role: string, name: string) => { const row = page.queryByRole(role, { name }); return !!row && !row.closest('[data-demo-desktop-only]'); };
-    for (const name of ['variant', 'size', 'dropdownIconType', 'side', 'align', 'opticallyAlign']) expect(offered('radiogroup', name)).toBe(false);
+    for (const name of ['variant', 'dropdownIconType', 'side', 'align', 'opticallyAlign']) expect(offered('radiogroup', name)).toBe(false);
+    expect(offered('button', 'size')).toBe(false);
     for (const name of ['pill', 'block']) expect(offered('switch', name)).toBe(false);
     for (const name of ['clearable', 'multiple', 'loading', 'disabled']) expect(page.getByRole('switch', { name })).toBeTruthy();
     // The checkmark leads every row: checkPosition is start or none there
@@ -1768,7 +1784,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(list().getAttribute('data-connector')).toBe('dashed');
     // At the last step every connector is completed and solid: the setting is not offered
     await interact(() => { fireEvent.keyDown(current, { key: 'ArrowRight' }); });
-    expect(page.queryByRole('radiogroup', { name: 'connectorStyle' })).toBeNull();
+    expect(settingOf(page, 'connectorStyle')).toBeNull();
     expect(list().getAttribute('data-connector')).toBe('solid');
     await interact(() => { fireEvent.keyDown(current, { key: 'ArrowLeft' }); });
     expect(list().getAttribute('data-connector')).toBe('dashed');
@@ -1804,7 +1820,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const view = render(framework === 'React' ? <ProgressStepsOverviewDemo /> : <VueDemo {...progressOverview} phone state={{ steps: progressSteps }} />);
     await interact(() => {});
     const page = within(view.container);
-    const row = page.queryByRole('radiogroup', { name: 'orientation' });
+    const row = settingOf(page, 'orientation');
     expect(!!row && !row.closest('[data-demo-desktop-only]')).toBe(false);
     expect(view.container.querySelector('[data-demo-stage] ol')?.getAttribute('data-orientation')).toBe('vertical');
   });
@@ -1891,8 +1907,8 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const root = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-surface]')!;
     const bars = () => [...view.container.querySelectorAll<HTMLElement>('[data-demo-stage] [data-background]')];
-    const group = (name: string) => page.queryByRole('radiogroup', { name });
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(group(name)!).getByRole('radio', { name: option, exact: true })));
+    const group = (name: string) => settingOf(page, name);
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const where = pageControlPlace;
     const text = (name: string) => page.queryByText(name) !== null;
@@ -1946,7 +1962,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const page = within(view.container);
     const root = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-surface]')!;
     const header = () => view.container.querySelector<HTMLElement>('[data-demo-stage] [data-background]')!;
-    const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option, exact: true })));
+    const choose = (name: string, option: string) => chooseSetting(page, name, option);
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name, exact: true })));
     const divider = () => page.getByRole('switch', { name: 'divider', exact: true });
     // The hidden controls stay mounted (the preview hides them): a choice made there does not reach the phone
@@ -2011,7 +2027,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(page.queryByRole('switch', { name: 'resetValue' })).toBeNull();
     // A range keeps a step of 1, as a coarse step would leave thumbs kept apart no room to move: a step of 25 chosen
     // with one thumb leaves a range moving by one, and comes back with the one thumb
-    expect(page.queryByRole('radiogroup', { name: 'step' })).toBeNull();
+    expect(settingOf(page, 'step')).toBeNull();
     await choose('thumbs', 'one');
     await choose('step', '25');
     await choose('thumbs', 'two');
@@ -2260,7 +2276,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await toggle('icon');
     expect(tip()!.querySelectorAll('svg')).toHaveLength(symbols - 1);
     await toggle('icon');
-    expect([tip()!.hasAttribute('data-arrow-edge'), bell(), page.queryByRole('radiogroup', { name: 'mobileActions' })]).toEqual([false, null, null]);
+    expect([tip()!.hasAttribute('data-arrow-edge'), bell(), settingOf(page, 'mobileActions')]).toEqual([false, null, null]);
     await press('Close tip');
     expect(tip()).toBeNull();
     await press('Show the tip again');
@@ -2273,7 +2289,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await choose('actions', 'two');
     expect(actions()).toEqual(['Not now soft', 'Turn on solid']);
     // How a phone draws them is offered only there, and only with actions
-    expect(page.getByRole('radiogroup', { name: 'mobileActions' }).closest('[data-demo-phone-only]')).toBeTruthy();
+    expect(settingOf(page, 'mobileActions')!.closest('[data-demo-phone-only]')).toBeTruthy();
     // The arrow points at the control the tip explains, on that side
     await choose('arrowEdge', 'top');
     expect(tip()!.dataset.arrowEdge).toBe('top');
@@ -2297,7 +2313,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await choose('mobileActions', 'buttons');
     expect(tip()!.dataset.mobileActions).toBe('buttons');
     await choose('actions', 'none');
-    expect([tip()!.hasAttribute('data-mobile-actions'), page.queryByRole('radiogroup', { name: 'mobileActions' })]).toEqual([false, null]);
+    expect([tip()!.hasAttribute('data-mobile-actions'), settingOf(page, 'mobileActions')]).toEqual([false, null]);
     await show('desktop');
     // The code sample lays the tip out as the demo does
     const code = readFileSync(framework === 'React' ? 'content/components/tip.mdx' : 'content/vue/components/tip.mdx', 'utf8');
@@ -2312,7 +2328,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     const top = () => bar('top')!;
     const choose = (name: string, option: string) => interact(() => fireEvent.click(within(page.getByRole('radiogroup', { name })).getByRole('radio', { name: option })));
     const toggle = (name: string) => interact(() => fireEvent.click(page.getByRole('switch', { name })));
-    const offered = (name: string) => !!(page.queryByRole('radiogroup', { name }) ?? page.queryByRole('switch', { name }));
+    const offered = (name: string) => !!(settingOf(page, name) ?? page.queryByRole('switch', { name }));
     const buttons = (element: HTMLElement) => within(element).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent?.trim());
     const options = (name: string) => within(page.getByRole('radiogroup', { name })).getAllByRole('radio').map((radio) => radio.textContent);
     // Back, the title and More in a glass bar, and no bottom bar: its control stands under the preview
@@ -2320,7 +2336,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     expect(buttons(top())).toEqual(['Back', 'More']);
     expect(within(top()).getByText('Orders')).toBeTruthy();
     expect(bar('bottom')).toBeNull();
-    expect(page.getByRole('radiogroup', { name: 'bottom' }).closest('[data-demo-controls="bottom"]')).toBeTruthy();
+    expect(settingOf(page, 'bottom')!.closest('[data-demo-controls="bottom"]')).toBeTruthy();
     expect(offered('background (bottom)')).toBe(false);
     // An inline title aligns and takes a subtitle; a large one keeps Back and More, a compact one the Back button's place
     await choose('titleAlign', 'start');

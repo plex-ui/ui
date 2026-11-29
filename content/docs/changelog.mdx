@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.21.2 (2026-11-29)
+
+0.21.1 did not reach npm either: its parity tests still looked for segments where a setting of six options is now a menu. 0.21.2 carries the changes of 0.21.0 and 0.21.1.
+
+### Docs
+
+- **The Vue examples take their control by the count of options too.** A Vue example no longer marks a setting as a menu by hand: up to five options are segments and six and more a menu, as in the React examples.
+
+### Tests
+
+- **The parity tests find a setting by either control.** They choose an option from the segments or from the menu, whichever the count gives.
+
 ## @plexui/react-native 0.21.1 (2026-11-29)
 
 0.21.0 did not reach npm (its release stopped on a slow test); 0.21.1 carries its changes.
