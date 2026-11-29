@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.15 (2026-11-29)
+
+`@plexui/ui` 0.62.15, `@plexui/vue` 0.42.15 and `@plexui/styles` 0.17.14 (ui and vue need styles ^0.17.14).
+
+### Fixed
+
+- **A search at the top closes with a close on iOS** (`Toolbar.Content search="top"`, React and Vue). Open, the field now stands before a glass close, as iOS 26's Podcasts and Files set it, and a leading action stays beside it (Files' More); the close grows in where the title and the trailing actions shrink away. It had kept the Plex Android look's back arrow before the field, which on iOS read as Back. The Plex Android look keeps the back arrow. The close, the back arrow or Escape closes the search, clears the field and gives the focus back to the search button.
+
 ## @plexui/react-native 0.27.0 (2026-11-29)
 
 ### Added

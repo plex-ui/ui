@@ -34,7 +34,8 @@ export type ToolbarPlacement = "top" | "bottom"
  * - `"bottom"`: the field itself, in the bar it is written in: in a bottom bar, in reach of the thumb, as iOS 26 places a
  *   screen's search
  * - `"top"`: a search button first among the top bar's trailing actions; pressed, it grows into the field over the bar,
- *   the bar's leading action turns into a back arrow that closes it, and a Sheet goes full screen on Android
+ *   which a glass close after it closes on iOS (iOS 26 Podcasts, Files), and in the Plex Android look the bar's leading
+ *   action turning into a back arrow, a Sheet going full screen
  * - `"auto"`: the platform's place, the bottom on iOS and the top in the Plex Android look (`data-platform="android"`)
  */
 export type ToolbarSearchPlacement = "auto" | "top" | "bottom"
@@ -448,10 +449,44 @@ function followSearchButton({ bar, button, layer }: SearchPlaces, field: HTMLEle
     : bar.clientWidth - (Number.parseFloat(style.paddingRight) || 0) - left - button.offsetWidth
   layer.style.setProperty("--toolbar-search-from-end", `${end}px`)
   layer.style.setProperty("--toolbar-search-from-size", `${button.offsetWidth}px`)
+  // The leading actions an open field on iOS stands after (a Back, a Cancel, more than one): how far they reach in from
+  // the bar's content start
+  const leading = Array.from(bar.children).find((child): child is HTMLElement => child.classList.contains(s.Leading) && child.childElementCount > 0)
+  if (leading) {
+    let start = 0
+    for (let node: HTMLElement | null = leading; node && node !== bar; node = node.offsetParent as HTMLElement | null) start += node.offsetLeft
+    const reach = style.direction === "rtl"
+      ? bar.clientWidth - (Number.parseFloat(style.paddingRight) || 0) - start
+      : start + leading.offsetWidth - (Number.parseFloat(style.paddingLeft) || 0)
+    layer.style.setProperty("--toolbar-search-leading", `${reach}px`)
+  } else {
+    layer.style.removeProperty("--toolbar-search-leading")
+  }
   if (!field) return
   field.style.transition = "none"
   void field.offsetWidth
   field.style.transition = ""
+}
+
+/**
+ * While a search at the top is open the bar's leading actions may change (a Back turning into a Cancel, one more): the
+ * open field on iOS keeps standing after them. Returns the release.
+ */
+function followLeading(places: SearchPlaces) {
+  const measure = () => followSearchButton(places, null)
+  const sizes = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : undefined
+  const follow = () => {
+    sizes?.disconnect()
+    for (const child of Array.from(places.bar.children)) if (child.classList.contains(s.Leading)) sizes?.observe(child)
+    measure()
+  }
+  const parts = typeof MutationObserver !== "undefined" ? new MutationObserver(follow) : undefined
+  parts?.observe(places.bar, { childList: true })
+  follow()
+  return () => {
+    sizes?.disconnect()
+    parts?.disconnect()
+  }
 }
 
 /** Closing the search clears its field, as a search closed on Android or canceled on iOS does: the field's own input event. */
@@ -466,9 +501,11 @@ function clearSearchField(field: HTMLElement | null) {
  * Custom middle content: a search field, a segmented control or a single centered action (React `Toolbar.Content`).
  * With `search` it is the screen's search field, where its placement puts it. At the bottom it is the field in its bar.
  * At the top a search button stands first among the top bar's trailing actions, in the capsule of the icon buttons next
- * to it; pressed, it grows into the field over the bar (from after a back circle to the bar's end) as the title and the
- * actions fade, and the leading action becomes a back arrow. Back, or Escape, closes it, clears the field and gives the
- * button its focus back; a Sheet on Android stands at the full screen while it is open (Dialog.module.css).
+ * to it; pressed, it grows into the field over the bar as the title and the actions fade. On iOS the field stands before
+ * a glass close, a leading action staying beside it (iOS 26 Files); in the Plex Android look it runs
+ * from after a back circle to the bar's end, the leading action becoming the back arrow. The close, the back arrow or
+ * Escape closes it, clears the field and gives the button its focus back; a Sheet on Android stands at the full screen
+ * while it is open (Dialog.module.css).
  */
 export const ToolbarContent = defineComponent({
   name: "ToolbarContent",
@@ -515,6 +552,10 @@ export const ToolbarContent = defineComponent({
     watch(places, (value) => {
       if (value) followSearchButton(value, field.value)
       else open.value = false
+    }, { flush: "post" })
+    // Open, the field follows the bar's leading actions as they change
+    watch([places, open], ([value, isOpen], _, onCleanup) => {
+      if (value && isOpen) onCleanup(followLeading(value))
     }, { flush: "post" })
     watch([places, open], ([value, isOpen]) => {
       if (!value) return
@@ -565,14 +606,22 @@ export const ToolbarContent = defineComponent({
           "data-toolbar-search-trigger": "",
           "onClick": openSearch,
         }, () => h(Search))]),
+        // Android closes it with a back arrow before the field, iOS with a close after it: both stand in the layer, the
+        // other platform's hidden, so the field never moves (its text and its focus stay) as the platform changes
         h(Teleport, { to: place.layer }, [
-          h("div", { class: [s.Leading, s.SearchBack] }, [h(NavigationButton, {
+          h("div", { key: "back", class: [s.Leading, s.SearchBack], hidden: !android.value }, [h(NavigationButton, {
             "action": "back",
             "aria-label": "Close search",
             "tabindex": open.value ? undefined : -1,
             "onClick": closeSearch,
           })]),
-          h("div", { ...attrs, "ref": field, "class": [s.Content, s.SearchField, attrs.class], "data-fill": "" }, children),
+          h("div", { ...attrs, "key": "field", "ref": field, "class": [s.Content, s.SearchField, attrs.class], "data-fill": "" }, children),
+          h("div", { key: "close", class: [s.Trailing, s.SearchClose], hidden: android.value }, [h(NavigationButton, {
+            "action": "close",
+            "aria-label": "Close search",
+            "tabindex": open.value ? undefined : -1,
+            "onClick": closeSearch,
+          })]),
         ]),
       ]
     }

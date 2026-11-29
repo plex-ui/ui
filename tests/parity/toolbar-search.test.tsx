@@ -147,6 +147,46 @@ describe("Toolbar.Content search", () => {
     unmount()
   })
 
+  test.each(["React", "Vue"] as const)("%s: on iOS a close after the field closes it, in the Plex Android look a back arrow before it", async (framework) => {
+    for (const android of [false, true]) {
+      setAndroid(android)
+      const unmount = await mount(framework, "top")
+      fireEvent.click(trigger()!)
+      await settle(framework)
+      const layer = document.querySelector("[data-toolbar-search-layer]")!
+      const actions = Array.from(layer.querySelectorAll(":not([hidden]) > [data-navigation-action]"), (button) => button.getAttribute("data-navigation-action"))
+      expect(actions).toEqual([android ? "back" : "close"])
+      const close = layer.querySelector<HTMLButtonElement>(':not([hidden]) > button[aria-label="Close search"]')!
+      // The close stands after the field, the back arrow before it
+      const after = !!(field()!.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(after).toBe(!android)
+      fireEvent.click(close)
+      await settle(framework)
+      expect(topBar()?.hasAttribute("data-search-open")).toBe(false)
+      expect(document.activeElement).toBe(trigger())
+      unmount()
+    }
+  })
+
+  test.each(["React", "Vue"] as const)("%s: an open search keeps its field, its text and the focus as the platform changes", async (framework) => {
+    setAndroid(false)
+    const unmount = await mount(framework, "top")
+    fireEvent.click(trigger()!)
+    await settle(framework)
+    const input = field()!
+    fireEvent.input(input, { target: { value: "ann" } })
+    await settle(framework)
+    setAndroid(true)
+    await settle(framework)
+    await settle(framework)
+    expect(field()).toBe(input)
+    expect(input.value).toBe("ann")
+    expect(document.activeElement).toBe(input)
+    const layer = document.querySelector("[data-toolbar-search-layer]")!
+    expect(Array.from(layer.querySelectorAll(":not([hidden]) > [data-navigation-action]"), (button) => button.getAttribute("data-navigation-action"))).toEqual(["back"])
+    unmount()
+  })
+
   test.each(["React", "Vue"] as const)("%s: Escape closes the open search first", async (framework) => {
     setAndroid(true)
     const unmount = await mount(framework, true)

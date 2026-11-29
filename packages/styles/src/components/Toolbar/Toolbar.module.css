@@ -1409,9 +1409,17 @@
   out of the button to the bar's end, from after a back circle in the leading place (the gutter, the circle and the
   gap: 6 + 46 + 6 = 58 to the width less 6 on a full screen, as the reference messenger's), while the title fades out
   to 0.94 of its size and the trailing actions to 0.7, the leading action gives way to the back arrow, and the text
-  comes in. Back reverses it. All of it runs 380ms on the reference's EASE_OUT_QUINT (android.css); a Sheet stands at
+  comes in. Back reverses it. On iOS the field stands before a glass close instead, the leading action staying beside
+  it (iOS 26 Podcasts and Files). All of it runs 380ms on the reference's
+  EASE_OUT_QUINT (android.css); a Sheet stands at
   the full screen meanwhile (Dialog.module.css), its bar 5 under the status bar and 6 from the sides, as a page's.
 ============================================= */
+/* The other platform's way out stands hidden in the layer, so the field never moves as the platform changes; a slot sets
+   its own display, so the hidden one is taken out here, at any width (with no Tailwind preflight too) */
+.SearchLayer > :is(.SearchBack, .SearchClose)[hidden] {
+  display: none;
+}
+
 @media (max-width: 767px) {
   .Toolbar[data-toolbar][data-search][data-placement="top"] {
     --toolbar-search-duration: var(--android-search-duration, 380ms);
@@ -1469,17 +1477,18 @@
     scale: 0.7;
   }
 
-  .Toolbar[data-toolbar][data-search-open][data-placement="top"] > .Leading {
+  /* The Plex Android look's back circle takes the leading place; iOS keeps its leading action beside the field. */
+  .Toolbar[data-toolbar][data-search-open][data-placement="top"]:is([data-platform="android"] *) > .Leading {
     visibility: hidden;
   }
 
-  .Toolbar[data-toolbar][data-search][data-placement="top"]:not(:has(> .Leading [data-navigation-action="back"])) > .Leading svg {
+  .Toolbar[data-toolbar][data-search][data-placement="top"]:is([data-platform="android"] *):not(:has(> .Leading [data-navigation-action="back"])) > .Leading svg {
     transition:
       opacity var(--toolbar-search-duration) var(--toolbar-search-easing),
       rotate var(--toolbar-search-duration) var(--toolbar-search-easing);
   }
 
-  .Toolbar[data-toolbar][data-search-open][data-placement="top"]:not(:has(> .Leading [data-navigation-action="back"])) > .Leading svg {
+  .Toolbar[data-toolbar][data-search-open][data-placement="top"]:is([data-platform="android"] *):not(:has(> .Leading [data-navigation-action="back"])) > .Leading svg {
     opacity: 0;
     rotate: 45deg;
   }
@@ -1610,6 +1619,56 @@
     & > [data-slot="input"] > input {
       opacity: 1;
     }
+  }
+
+  /* iOS 26 (Podcasts, Files): the open field stands before a glass close, the close growing in where the trailing
+     actions shrink away; a leading action stays beside the field (Files' More), else the field starts at the gutter. */
+  .Toolbar[data-search-open]:not([data-platform="android"] *) > .SearchLayer > .SearchField {
+    right: calc(var(--toolbar-gutter) + var(--toolbar-item-size) + var(--toolbar-item-gap));
+    left: var(--toolbar-gutter);
+
+    &:dir(rtl) {
+      right: var(--toolbar-gutter);
+      left: calc(var(--toolbar-gutter) + var(--toolbar-item-size) + var(--toolbar-item-gap));
+    }
+  }
+
+  /* After the leading actions as far as they reach (Toolbar.tsx measures them: a Back, a Cancel, more than one) */
+  .Toolbar[data-search-open]:not([data-platform="android"] *):has(> .Leading > *) > .SearchLayer > .SearchField {
+    left: calc(var(--toolbar-gutter) + var(--toolbar-search-leading, var(--toolbar-item-size)) + var(--toolbar-item-gap));
+
+    &:dir(rtl) {
+      right: calc(var(--toolbar-gutter) + var(--toolbar-search-leading, var(--toolbar-item-size)) + var(--toolbar-item-gap));
+      left: calc(var(--toolbar-gutter) + var(--toolbar-item-size) + var(--toolbar-item-gap));
+    }
+  }
+
+  .SearchClose {
+    position: absolute;
+    top: 0;
+    right: var(--toolbar-gutter);
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.7;
+    transition:
+      opacity var(--toolbar-search-duration) var(--toolbar-search-easing),
+      scale var(--toolbar-search-duration) var(--toolbar-search-easing),
+      visibility 0s var(--toolbar-search-duration);
+
+    &:dir(rtl) {
+      right: auto;
+      left: var(--toolbar-gutter);
+    }
+  }
+
+  .Toolbar[data-search-open] > .SearchLayer > .SearchClose {
+    visibility: visible;
+    opacity: 1;
+    scale: 1;
+    transition:
+      opacity var(--toolbar-search-duration) var(--toolbar-search-easing),
+      scale var(--toolbar-search-duration) var(--toolbar-search-easing),
+      visibility 0s;
   }
 
   /* A Sheet's bar at the full screen: 5 under the status bar and 6 from the sides, as a page's. */
