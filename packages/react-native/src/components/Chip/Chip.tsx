@@ -223,7 +223,7 @@ export function Chip({
   const radius = 999
   const [pressed, setPressed] = useState(false)
   // iOS's glass filter: a glass capsule (its rim and sheen), filled with the accent once chosen
-  // a chosen one stays glass, tinted with its color: the same rim, the bands lighter in the color, as Maps' chosen filter
+  // a chosen one stays glass, tinted with its color: the color with a faint rim of its own, as Maps' chosen filter
   const glassLayer = glass ? (
     <Glass pointerEvents="none" radius={radius} tint={selected ? fill : undefined} style={[StyleSheet.absoluteFill, { top: inset, bottom: inset }]} />
   ) : null

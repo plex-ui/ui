@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react"
-import { Animated, View } from "react-native"
-import { Badge, BottomSheet, Button, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
+import { Animated, ScrollView, View } from "react-native"
+import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 const ALERTS = [
@@ -496,6 +496,26 @@ export function ProbesScreen() {
           }
         />
       </List>
+      {/* Tinted glass: chosen glass chips (the label's color and the accent) on white, the grouped gray and black, as
+          iOS 27.2's .glassEffect(.regular.tint(_:)) capsules over the same grounds; a row that scrolls past its edge */}
+      {(["#ffffff", "#f2f2f7", "#000000"] as const).map((ground, index) => (
+        <ScrollView key={ground} horizontal testID={`tint-row-${index}`} style={{ backgroundColor: ground }} contentContainerStyle={{ padding: 12, gap: 8 }}>
+          <Chip appearance="glass" selected selectionColor="primary" onSelectedChange={() => {}} testID={`tint-primary-${index}`}>
+            Austin
+          </Chip>
+          <Chip appearance="glass" selected onSelectedChange={() => {}} testID={`tint-accent-${index}`}>
+            Austin
+          </Chip>
+          <Chip appearance="glass" onSelectedChange={() => {}} testID={`tint-plain-${index}`}>
+            Any
+          </Chip>
+          {["Nearby", "Open now", "Top rated", "Coffee", "Parking"].map((name) => (
+            <Chip key={name} appearance="glass" onSelectedChange={() => {}}>
+              {name}
+            </Chip>
+          ))}
+        </ScrollView>
+      ))}
     </View>
   )
 }

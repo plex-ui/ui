@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.7 (2026-11-29)
+
+### Fixed
+
+- **Tinted glass on the web draws a faint rim of its own** (a chosen glass Chip in the accent or `selectionColor="primary"`, a tinted Badge, a prominent glass Button), as iOS 27.2 draws `.glassEffect(.regular.tint(_:))` and `.glassProminent`, read on the simulator over white, the grouped gray and black in light and dark. It is the color with white at 25% along its top and bottom edge, gone within 1.3pt and thinning to nothing at its sides, inside a hairline a little darker than the color, and a 4% lift over its top and bottom 5pt. It used to take the plain glass's rim, a solid white line along its top, and bands up to 34%, which drew a gray stripe over a dark tint. New tokens: `--mobile-glass-web-tint-shadow`, `--mobile-glass-web-tint-shadow-raised`; `--mobile-glass-web-tint-sheen` is now 4%.
+
+- **A closing iOS menu's glass fades with Reduce Transparency on the web**: the opaque glass drawn in its place took no animated style, so it stayed whole until the menu went. Opaque glass is now an animated view, as the web's glass is.
+
 ## @plexui/react-native 0.28.6 (2026-11-29)
 
 ### Changed

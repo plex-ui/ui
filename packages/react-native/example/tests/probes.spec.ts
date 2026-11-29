@@ -922,3 +922,24 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("sheet-row").getByText("2 selected", { exact: true })).toBeVisible()
   })
 }
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a tinted glass chip draws a faint rim of its own, no white line and no gray bands (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    // iOS 27.2's .glassEffect(.regular.tint(_:)) capsule: white at 25% at its top and bottom edge, gone in 1.3pt, and a
+    // 4% lift over 5pt; the plain glass beside it keeps its bright rim
+    const look = (id: string) =>
+      page.getByTestId(id).evaluate((element) => {
+        const glass = [...element.querySelectorAll("*")].find((node) => getComputedStyle(node).backgroundImage.includes("gradient"))
+        const style = glass ? getComputedStyle(glass) : null
+        return { shadow: style?.boxShadow ?? "", bands: style?.backgroundImage ?? "" }
+      })
+    for (const id of ["tint-primary-0", "tint-accent-0"]) {
+      const { shadow, bands } = await look(id)
+      expect(shadow).toContain("rgba(255, 255, 255, 0.12) 0px 0.67px 0px 0px inset")
+      expect(shadow).not.toMatch(/rgb\(255, 255, 255\) 0px 1px/)
+      expect([...bands.matchAll(/rgba\(255, 255, 255, ([\d.]+)\)/g)].every((match) => Number(match[1]) <= 0.04)).toBe(true)
+    }
+    expect((await look("tint-plain-0")).shadow).not.toContain("0.67px")
+  })
+}

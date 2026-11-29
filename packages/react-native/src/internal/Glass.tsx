@@ -102,11 +102,13 @@ const WEB_LIQUID = {
       "linear-gradient(to bottom, rgb(255 255 255 / 75%), rgb(255 255 255 / 0) 7px), linear-gradient(to top, rgb(255 255 255 / 55%), rgb(255 255 255 / 0) 6px), linear-gradient(to bottom, rgb(0 0 0 / 2.5%), rgb(0 0 0 / 0) 30%)",
     dark: "linear-gradient(to bottom, rgb(255 255 255 / 14%), rgb(255 255 255 / 0) 7px), linear-gradient(to top, rgb(255 255 255 / 12%), rgb(255 255 255 / 0) 6px)",
   },
-  // A tinted glass (a chosen filter): the same bands, fainter, so the color stays its own under them
+  // A tinted glass (a chosen filter, a prominent button) is its color with a faint light of its own, as iOS 27.2 draws
+  // `.glassEffect(.regular.tint(_:))` and `.glassProminent` (read on the simulator, a black, a blue and a light gray
+  // capsule over white, the grouped gray and black): a soft lift of 4% over its top and bottom 5pt
   tintSheen: {
     token: "--mobile-glass-web-tint-sheen",
-    light: "linear-gradient(to bottom, rgb(255 255 255 / 34%), rgb(255 255 255 / 0) 5px), linear-gradient(to top, rgb(255 255 255 / 24%), rgb(255 255 255 / 0) 4px)",
-    dark: "linear-gradient(to bottom, rgb(255 255 255 / 24%), rgb(255 255 255 / 0) 4px), linear-gradient(to top, rgb(255 255 255 / 16%), rgb(255 255 255 / 0) 3px)",
+    light: "linear-gradient(to bottom, rgb(255 255 255 / 4%), rgb(255 255 255 / 0) 5px), linear-gradient(to top, rgb(255 255 255 / 4%), rgb(255 255 255 / 0) 5px)",
+    dark: "linear-gradient(to bottom, rgb(255 255 255 / 4%), rgb(255 255 255 / 0) 6px), linear-gradient(to top, rgb(255 255 255 / 4%), rgb(255 255 255 / 0) 6px)",
   },
   shadow: {
     token: "--mobile-glass-web-shadow",
@@ -119,6 +121,19 @@ const WEB_LIQUID = {
     light:
       "-0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 40px rgb(0 0 0 / 12%), inset 0 1px 0 rgb(255 255 255), inset 0 -1px 0 rgb(255 255 255 / 85%)",
     dark: "-0.75px 0 0 -0.25px rgb(0 0 0 / 70%), 0.75px 0 0 -0.25px rgb(0 0 0 / 70%), 0 0 0 0.5px rgb(0 0 0 / 26%), 0 8px 40px rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 -1px 0 rgb(255 255 255 / 30%)",
+  },
+  // and a thin rim: a light line along its top and bottom edges, white at 25% at the edge, 12% a point in and gone at
+  // 1.3pt (two lines of 12%), thinning to nothing at its sides as the edge turns upright, inside a hairline a little
+  // darker than the color; a white line would outline a dark tint. Its shadow is the plain glass's
+  tintShadow: {
+    token: "--mobile-glass-web-tint-shadow",
+    light: "0 0 0 0.5px rgb(0 0 0 / 8%), 0 6px 16px rgb(0 0 0 / 1.5%), inset 0 0 0 0.5px rgb(0 0 0 / 12%), inset 0 0.67px 0 rgb(255 255 255 / 12%), inset 0 1.33px 0 rgb(255 255 255 / 12%), inset 0 -0.67px 0 rgb(255 255 255 / 12%), inset 0 -1.33px 0 rgb(255 255 255 / 12%)",
+    dark: "0 0 0 0.5px rgb(0 0 0 / 26%), 0 6px 16px rgb(0 0 0 / 20%), inset 0 0 0 0.5px rgb(0 0 0 / 12%), inset 0 0.67px 0 rgb(255 255 255 / 12%), inset 0 1.33px 0 rgb(255 255 255 / 12%), inset 0 -0.67px 0 rgb(255 255 255 / 12%), inset 0 -1.33px 0 rgb(255 255 255 / 12%)",
+  },
+  tintShadowRaised: {
+    token: "--mobile-glass-web-tint-shadow-raised",
+    light: "0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 40px rgb(0 0 0 / 12%), inset 0 0 0 0.5px rgb(0 0 0 / 12%), inset 0 0.67px 0 rgb(255 255 255 / 12%), inset 0 1.33px 0 rgb(255 255 255 / 12%), inset 0 -0.67px 0 rgb(255 255 255 / 12%), inset 0 -1.33px 0 rgb(255 255 255 / 12%)",
+    dark: "0 0 0 0.5px rgb(0 0 0 / 26%), 0 8px 40px rgb(0 0 0 / 30%), inset 0 0 0 0.5px rgb(0 0 0 / 12%), inset 0 0.67px 0 rgb(255 255 255 / 12%), inset 0 1.33px 0 rgb(255 255 255 / 12%), inset 0 -0.67px 0 rgb(255 255 255 / 12%), inset 0 -1.33px 0 rgb(255 255 255 / 12%)",
   },
   lens: { token: "--mobile-glass-web-lens-filter", value: "none" },
 }
@@ -304,9 +319,14 @@ export function Glass({
       return typeof value === "string" ? value : part[scheme]
     }
     const ownShadow = shadowToken == null && surface == null && overrides?.["--mobile-glass-shadow"] == null && overrides?.["--mobile-glass-shadow-raised"] == null
-    const liquidShadow = liquid && ownShadow ? own(elevation === "raised" ? WEB_LIQUID.shadowRaised : WEB_LIQUID.shadow) : boxShadow
-    // A see-through tint (a popover's own surface) takes no bands
-    const sheen = !liquid || tint === "transparent" ? undefined : own(tint == null ? WEB_LIQUID.sheen : WEB_LIQUID.tintSheen)
+    // A see-through tint (a popover's own surface) is the plain glass, with its own shadow
+    const tinted = tint != null && tint !== "transparent"
+    const liquidShadow =
+      liquid && ownShadow
+        ? own(tinted ? (elevation === "raised" ? WEB_LIQUID.tintShadowRaised : WEB_LIQUID.tintShadow) : elevation === "raised" ? WEB_LIQUID.shadowRaised : WEB_LIQUID.shadow)
+        : boxShadow
+    // A see-through tint takes no bands
+    const sheen = !liquid || tint === "transparent" ? undefined : own(tinted ? WEB_LIQUID.tintSheen : WEB_LIQUID.sheen)
     const lensToken = theme.token(WEB_LIQUID.lens.token)
     const lensFilter = typeof lensToken === "string" ? lensToken : WEB_LIQUID.lens.value
     const mask = size != null && size.width > 0 && size.height > 0 ? lensMask(size.width, size.height, radius) : undefined
@@ -353,7 +373,8 @@ export function Glass({
   }
   const radiusPx = Number(/blur\(\s*([\d.]+)px\s*\)/.exec(filter)?.[1] ?? 12)
   return (
-    <View {...rest} style={[shape, { boxShadow }, style]}>
+    // An Animated.View as the web's glass is, so a panel's animated style reaches the opaque glass as well
+    <Animated.View {...rest} style={[shape, { boxShadow }, style]}>
       <View style={[StyleSheet.absoluteFill, shape, { overflow: "hidden" }]} pointerEvents="none">
         {opaque ? (
           // Clear glass carries a light label over a photo or a color: opaque, it stands on a dark gray so the label reads
@@ -368,6 +389,6 @@ export function Glass({
         <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
       </View>
       {children}
-    </View>
+    </Animated.View>
   )
 }
