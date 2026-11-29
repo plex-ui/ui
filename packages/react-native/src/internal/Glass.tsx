@@ -91,6 +91,19 @@ const WEB_GLASS: Record<string, { fill: string; light: string; dark: string; fil
     filterLight: "blur(8px) contrast(0.8) brightness(1.06) saturate(190%)",
     filterDark: "blur(8px) contrast(0.8) brightness(0.78) saturate(230%)",
   },
+  // The large segmented control's track, iOS 27.2's in a bar over a ground (ref-app seg-ground, 30.11, @3x): in light
+  // black reads 130 through it, 28 144, gray 192, white 249, pink 255 132 167; in dark black 31, 28 58, gray 132, white
+  // 182, pink 255 56 99. A linear map with the saturation last, so Safari and Chrome clamp alike (light 130 to 248 from
+  // black to white, dark 33 to 211: dark grounds first, the 28 of a sheet 56). Its own tokens, apart from the bars'
+  // glass, so a brand that tints the bars keeps the control's gray
+  "--segmented-control-mobile-glass-background": {
+    fill: "--segmented-control-mobile-web-background",
+    light: "rgba(254, 254, 254, 0.35)",
+    dark: "rgba(238, 238, 238, 0.06)",
+    filter: "--segmented-control-mobile-web-backdrop-filter",
+    filterLight: "blur(8px) contrast(0.592) brightness(1.212) saturate(160%)",
+    filterDark: "blur(8px) contrast(0.823) brightness(0.879) saturate(140%)",
+  },
   "--menu-mobile-background": {
     fill: "--menu-mobile-web-background",
     filter: "--menu-mobile-web-backdrop-filter",
@@ -333,7 +346,8 @@ export function Glass({
   if (web && !opaque) {
     // The plain glass (bars, bar buttons, the tab bar, the large segmented control) reads as Liquid Glass with its rim
     // and lens; a menu is clear glass of its own tone (WEB_GLASS), toasts and alerts keep their frosted panels
-    const liquid = !theme.isAndroid && (fillName === "--mobile-glass-background" || fillName === "--mobile-glass-background-active" || plainFilter)
+    const liquid =
+      !theme.isAndroid && (fillName === "--mobile-glass-background" || fillName === "--mobile-glass-background-active" || fillName === "--segmented-control-mobile-glass-background" || plainFilter)
     const scheme = theme.scheme === "dark" ? "dark" : "light"
     const own = (part: { token: string; light: string; dark: string }) => {
       const value = theme.token(part.token)

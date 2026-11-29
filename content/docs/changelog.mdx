@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.20 (2026-11-29)
+
+`@plexui/ui` 0.62.20, `@plexui/vue` 0.42.19 and `@plexui/styles` 0.17.19 (the dark thumb is in styles 0.17.19, for ui and vue).
+
+### Changed
+
+- **A phone's large segmented control: its thumb stays darker than the track in dark mode** (React, Vue). `--segmented-control-mobile-thumb-background` in dark was a gray of its own (33), which stood lighter than the glass track over black (31). iOS 27.2 draws the thumb under the track on every ground (10 on 31 over black, 33 on 58 over a sheet's 28, 142 on 182 over white; a Picker in a bar). It is now black at 50%, which stays under the track on any ground. Light keeps black at 8%.
+
 ## 0.62.19 (2026-11-29)
 
 `@plexui/ui` 0.62.19, `@plexui/vue` 0.42.18 and `@plexui/styles` 0.17.18 (the glass, its filter and the menu's edge are in styles 0.17.18, for ui and vue).
@@ -27,6 +35,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 ### Added
 
 - **`material` on Tip.Popover** (React, Vue, React Native): `"glass"` (the default) or `"solid"`. A solid tip and its arrow stand on the opaque elevated surface iOS draws a tip on with Reduce Transparency (`--tip-popover-background`), in the same shape and shadow, with nothing blurred under them. It is for a tip over a photo or anything busy: iOS's own glass turns its words light or dark to suit the picture, and a browser's glass cannot. In React and Vue it changes the phone's look only; on Android in React Native the tip is always Material's solid surface. Docs: a `material` setting in each Popover example.
+
+## @plexui/react-native 0.28.11 (2026-11-29)
+
+### Changed
+
+- **The large segmented control in a browser is iOS 27.2's over any ground** (measured with a Picker in a bar over black, a sheet's 28, gray, white and colors, both schemes):
+  - Its track is a glass of its own, apart from the bars' glass, so a brand that tints its bars keeps the control gray. Light is white at 35% over `blur(8px) contrast(0.592) brightness(1.212) saturate(160%)`, within 4 levels of native from black to white. Dark is 238 at 6% over `blur(8px) contrast(0.823) brightness(0.879) saturate(140%)`, a linear map that Safari and Chrome draw alike: black reads 33 (native 31) and a sheet's 28 reads 52 (native 58).
+  - Its thumb has no gray of its own: it darkens what shows through the glass under it (`brightness(0.82) contrast(1.404)` in light, `brightness(0.771) contrast(1.133) saturate(140%)` in dark). So it stands under the track on every ground, 12 on 33 over black, and a color under it turns deeper, as iOS's does (pink 255 12 56, native 254 17 70). It is a layer beside the glass, not inside it, since a browser's backdrop filter inside another one sees that one alone.
+  - Tokens: `--segmented-control-mobile-web-background`, `--segmented-control-mobile-web-backdrop-filter`, `--segmented-control-mobile-web-thumb-backdrop-filter` and `--segmented-control-mobile-web-thumb-background` (a fill over the thumb's filter). A brand that sets `--segmented-control-mobile-thumb-background` keeps its own fill.
+  - On a phone the dark thumb is black at 50%, as for React.
+  - Docs: the browser's track and thumb. Example: a control over grounds, tested in light and dark; the dark segmented screen's snapshot.
 
 ## @plexui/react-native 0.28.10 (2026-11-29)
 

@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react"
 import { Animated, ScrollView, View } from "react-native"
-import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 const ALERTS = [
@@ -36,6 +36,7 @@ const CURRENCIES = [
  */
 export function ProbesScreen() {
   const [presses, setPresses] = useState(0)
+  const [segment, setSegment] = useState("day")
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
@@ -262,6 +263,13 @@ export function ProbesScreen() {
         </Button>
       </View>
       {/* A menu over a ground a test colors: the tone of its clear glass over a color */}
+      {/* The large control's glass and its thumb over a ground the test sets */}
+      <View style={{ height: 150, backgroundColor: "#000000", paddingTop: 50, alignItems: "center" }} testID="seg-glass-stage">
+        <SegmentedControl aria-label="Time of day" value={segment} onChange={setSegment} testID="seg-glass">
+          <SegmentedControl.Tab value="day">Day</SegmentedControl.Tab>
+          <SegmentedControl.Tab value="night">Night</SegmentedControl.Tab>
+        </SegmentedControl>
+      </View>
       {/* The trigger far from the stage's sides, so the glass blurs the ground alone; the menu stands on it and hides it */}
       <View style={{ height: 400, backgroundColor: "#000000", paddingTop: 80 }} testID="menu-glass-stage">
         <Menu>

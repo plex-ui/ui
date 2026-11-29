@@ -1612,7 +1612,8 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
     expect(block).not.toContain("mobile-label-secondary")
     expect(block).not.toMatch(/:\s*light-dark\(/)
     const tokens = read("styles/variables-components.css")
-    expect(tokens).toContain("--segmented-control-mobile-thumb-background: light-dark(var(--alpha-08), var(--gray-200));")
+    // Darker than the track on every ground in dark, as iOS 27.2's (ref-app seg-ground): black at 50%, not a gray of its own
+    expect(tokens).toContain("--segmented-control-mobile-thumb-background: light-dark(var(--alpha-08), rgb(0 0 0 / 50%));")
     expect(tokens).toContain("--segmented-control-mobile-glass-background: light-dark(alpha(var(--gray-0), 40%), var(--alpha-12));")
     const css = read("components/Tabs/Tabs.module.css")
     const phone = css.slice(css.indexOf("@media (max-width: 767px)"))

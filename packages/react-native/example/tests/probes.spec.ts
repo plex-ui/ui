@@ -355,6 +355,48 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
+// The large control over a ground, iOS 27.2's in a bar (ref-app seg-ground, @3x): the track, then the thumb, which darkens
+// what shows through the glass under it. Light within a few levels of native over any ground; dark is a linear map
+// (dark grounds first), so it is checked where the app's grounds are: black and a sheet's 28
+const SEGMENT_GLASS = {
+  light: [
+    ["rgb(0, 0, 0)", [130, 130, 130], [98, 98, 98]],
+    ["rgb(255, 255, 255)", [249, 249, 249], [235, 235, 235]],
+    ["rgb(255, 46, 84)", [255, 132, 167], [244, 98, 140]],
+  ],
+  dark: [
+    ["rgb(0, 0, 0)", [31, 31, 31], [10, 10, 10]],
+    ["rgb(28, 28, 28)", [58, 58, 58], [33, 33, 33]],
+  ],
+} as const
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a large segmented control's thumb darkens what shows through its glass, over any ground (ios, ${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    const stage = page.getByTestId("seg-glass-stage")
+    await stage.scrollIntoViewIfNeeded()
+    // Above the labels: the selected segment over the thumb, the other over the track
+    const points = await page.getByTestId("seg-glass").evaluate((root) => {
+      const tabs = [...root.querySelectorAll('[role="tab"]')]
+      const at = (tab: Element) => {
+        const r = tab.getBoundingClientRect()
+        return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 9) }
+      }
+      return { thumb: at(tabs.find((tab) => tab.getAttribute("aria-selected") === "true")!), track: at(tabs.find((tab) => tab.getAttribute("aria-selected") !== "true")!) }
+    })
+    for (const [ground, track, thumb] of SEGMENT_GLASS[scheme]) {
+      await stage.evaluate((element, color) => ((element as HTMLElement).style.backgroundColor = color), ground)
+      await expect
+        .poll(async () => {
+          const [onTrack, onThumb] = await colorsAt(page, [points.track, points.thumb])
+          const near = (color: readonly number[], want: readonly number[]) => color.every((channel, index) => Math.abs(channel - want[index]) <= 8)
+          return near(onTrack, track) && near(onThumb, thumb) && onThumb[1] < onTrack[1]
+        })
+        .toBe(true)
+    }
+  })
+}
+
 test("a button the menu stands on is not drawn while the menu is open, and is back once it has closed (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const trigger = page.getByTestId("open-menu-glass")

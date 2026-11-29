@@ -8,7 +8,7 @@ import { Glass } from "../../internal/Glass"
 import { curves } from "../../internal/motion"
 import { useTabKeys } from "../../internal/tabKeys"
 import { barShadow, barSurface, withAlpha } from "../../theme/material"
-import { useTheme } from "../../theme/ThemeProvider"
+import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarItemContext, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -293,6 +293,17 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   // back on a tap)
   const largeGlass = look.glass && look.height >= 40
   const [held, setHeld] = useState<string | null>(null)
+  // In a browser the large control's thumb darkens what shows through the glass under it, as iOS 27.2's does over any
+  // ground (THUMB_FILTER), unless a brand sets the thumb's fill
+  const overrides = useThemeOverrides()
+  const webThumb = Platform.OS === "web" && largeGlass && overrides?.["--segmented-control-mobile-thumb-background"] == null
+  const thumbToken = webThumb ? theme.token("--segmented-control-mobile-web-thumb-backdrop-filter") : undefined
+  const thumbFilter = typeof thumbToken === "string" ? thumbToken : THUMB_FILTER[theme.scheme === "dark" ? "dark" : "light"]
+  const thumbFill = (
+    webThumb
+      ? { backgroundColor: theme.color("--segmented-control-mobile-web-thumb-background", "transparent"), backdropFilter: thumbFilter, WebkitBackdropFilter: thumbFilter }
+      : { backgroundColor: look.thumb }
+  ) as ViewStyle
   // The thumb's place from the segments in their order, so a reorder moves it even when no box changes size
   const index = options.findIndex((option) => option.value === value)
   const measured = index >= 0 && options.slice(0, index + 1).every((option) => widths[option.value] != null)
@@ -348,7 +359,7 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
           duration={look.duration}
           easing="cubic-bezier(0.25, 0.1, 0.25, 1)"
           still={theme.reducedMotion || follow}
-          style={[styles.thumb, { top: look.gutter, bottom: look.gutter, borderRadius: optionRadius, backgroundColor: look.thumb }]}
+          style={[styles.thumb, { top: look.gutter, bottom: look.gutter, borderRadius: optionRadius }, thumbFill]}
         />
       ) : selected ? (
         <Animated.View
@@ -413,20 +424,39 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
       })}
     </>
   )
+  if (largeGlass) {
+    // The glass a layer under the segments, not around them: in a browser a backdrop filter inside another one sees that
+    // one alone, so the thumb beside it filters what shows through the glass, the ground as well
+    return (
+      <View style={[track, block ? styles.stretch : null]}>
+        <Glass radius={look.height / 2} fillToken="--segmented-control-mobile-glass-background" pointerEvents="none" style={StyleSheet.absoluteFill} />
+        {content}
+      </View>
+    )
+  }
   if (look.glass) {
     // The glass keeps the control's fill over it: one flat layer, no sheen (touch.css)
     return (
-      <Glass
-        radius={look.height / 2}
-        fillToken={look.height >= 40 ? "--segmented-control-mobile-glass-background" : undefined}
-        style={[track, block ? styles.stretch : null]}
-      >
-        {look.height < 40 && look.fill ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: look.height / 2, backgroundColor: look.fill }]} /> : null}
+      <Glass radius={look.height / 2} style={[track, block ? styles.stretch : null]}>
+        {look.fill ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: look.height / 2, backgroundColor: look.fill }]} /> : null}
         {content}
       </Glass>
     )
   }
   return <View style={[track, { backgroundColor: look.fill }, block ? styles.stretch : null]}>{content}</View>
+}
+
+/**
+ * The large control's thumb in a browser: a filter over what shows through the glass, as iOS 27.2 darkens it over any
+ * ground (ref-app seg-ground, 30.11, the bar's control @3x, track to thumb): in light 130 to 98, 144 to 114, 192 to 169,
+ * 249 to 235 (about 1.151 × the track − 52), in dark 31 to 10, 58 to 33, 132 to 99, 182 to 142 (0.874 × − 17), a color
+ * more vivid in dark (pink 255 56 99 to 254 17 70). The brightness first, so no step but the last overflows.
+ * `--segmented-control-mobile-web-thumb-backdrop-filter` sets it, `--segmented-control-mobile-web-thumb-background` a
+ * fill over it.
+ */
+const THUMB_FILTER = {
+  light: "brightness(0.82) contrast(1.404)",
+  dark: "brightness(0.771) contrast(1.133) saturate(140%)",
 }
 
 /** The height of Android's segmented capsule under its bar (36dp, measured), a step smaller and larger by size. */

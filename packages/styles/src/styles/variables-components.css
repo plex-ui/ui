@@ -793,8 +793,11 @@
     --segmented-control-mobile-plain-background: light-dark(var(--alpha-06), var(--alpha-12));
     --segmented-control-mobile-plain-thumb-background: light-dark(var(--gray-0), var(--alpha-25));
     /* Phone, in a bar: the thumb on the glass track, as native frames show it: about 8% black in light (228 on a
-       247 track, Calendar IMG_5433/5434) and darker than the track in dark (32-34 on 54-58, IMG_5522/5523). */
-    --segmented-control-mobile-thumb-background: light-dark(var(--alpha-08), var(--gray-200));
+       247 track, Calendar IMG_5433/5434) and darker than the track in dark, over any ground (iOS 27.2, ref-app
+       seg-ground, 30.11: 10 on a 31 track over black, 33 on 58 over a sheet's 28, 142 on 182 over white). A gray of
+       its own (33) stood lighter than the track over black; black at 50% stays under it on every ground (16 on 31,
+       29 on 58). In a browser React Native's thumb filters what shows through the glass instead. */
+    --segmented-control-mobile-thumb-background: light-dark(var(--alpha-08), rgb(0 0 0 / 50%));
     /* Phone, the large control's glass (touch.css): lighter than the screen under it. Native iOS 27.2 draws the track
        247/247/252 on the 242/242/247 sheet (Xcode segmented-sheet, Calendar IMG_5433), +5, where the shared button
        glass (gray-75 at 55%) comes to the page's own 243 and the control was lost on it (owner 10.11: «цвет фона
