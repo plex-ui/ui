@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.24.0 (2026-11-29)
+
+### Added
+
+- **`Toolbar.Group mobileMaterial`.** `clear` sets a bar's capsule of actions (a step's ring, Share, More) in iOS 26's clear glass over a photo, a video or a color, as a bar's Close in clear glass: its buttons and its `Toolbar.Label` draw in the clear glass's #f5f5f5 in both themes, a press the label at 8%, a selected one the label over a fill of it at 16%. `clear-light` is the clear glass over a bright color, a white frost and dark labels. Android has no glass: the clear button's translucent gray, over a light blur in a browser. An opaque Android bar keeps its plain icons.
+
+### Docs
+
+- **Toolbar** gains the `Toolbar.Group` props; NavigationButton's `mobileMaterial` lists `clear` and `clear-light`.
+
 ## @plexui/react-native 0.23.1 (2026-11-29)
 
 0.23.0 did not reach npm: its parity tests failed twice on the CI runner, on a timeout and on a frame race, neither in the changes. 0.23.1 carries 0.23.0, and `@plexui/styles` 0.17.13 goes out with it.

@@ -131,6 +131,12 @@ export type BarItemStyle = {
    * with an ellipsis, as an iOS bar item does, rather than running under the edges' buttons.
    */
   middle?: boolean
+  /**
+   * The material of the Toolbar.Group whose capsule the item is in: `clear` is iOS 26's clear glass over a photo, a
+   * video or a color, `clear-light` the clear glass over a bright color. A neutral item takes its label (#f5f5f5, dark
+   * over a bright color), the capsule being the group's.
+   */
+  material?: "clear" | "clear-light"
 }
 
 export const BarItemContext = createContext<BarItemStyle | null>(null)
@@ -681,10 +687,14 @@ function ButtonBody({
   // Android (no glass) its gray at 17%, a little more when pressed. A bar's circle or capsule takes it too (a close
   // over a glow, as the Camera's controls stand in clear glass), not an item in a group's capsule, which is the glass
   const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar?.inGroup
+  // In a group's capsule of clear glass (Toolbar.Group's `mobileMaterial`) a neutral item takes the clear label, its
+  // press the label at 8% as a group's item does, and selected its fill the label at 16% (a ghost's active fill), so
+  // it reads over what is under the glass; the glass is the group's
+  const groupClear = bar?.inGroup && neutral ? (bar.material ?? null) : null
   // Over a bright color (a glow, a light gradient) iOS 26's clear glass turns light and its glyph dark: a white frost
   // (`--mobile-glass-clear-light-background`) and a dark label (`--mobile-glass-clear-light-label`)
-  const bright = clear && mobileMaterial === "clear-light"
-  const clearLabel = !clear ? "" : bright ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)") : theme.color("--mobile-glass-clear-label", "#f5f5f5")
+  const bright = clear ? mobileMaterial === "clear-light" : groupClear === "clear-light"
+  const clearLabel = !clear && !groupClear ? "" : bright ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)") : theme.color("--mobile-glass-clear-label", "#f5f5f5")
   // `.glass` under a tint draws its label in the tint itself, not the lighter label a soft button takes in dark (iOS
   // 27.2 Fitness: Plan Preview is #BAFD4F on its glass, the fill of its Done circle)
   const glassTint =
@@ -695,6 +705,15 @@ function ButtonBody({
       : null
   const colors: typeof barred = glassTint
     ? { ...barred, text: glassTint }
+    : groupClear
+    ? {
+        ...barred,
+        text: disabled ? withAlpha(clearLabel, 0.4) : clearLabel,
+        pressedText: undefined,
+        background: selected ? withAlpha(clearLabel, 0.16) : barred.background,
+        pressed: theme.isAndroid ? barred.pressed : withAlpha(clearLabel, selected ? 0.16 : 0.08),
+        border: undefined,
+      }
     : clear
     ? {
         ...barred,

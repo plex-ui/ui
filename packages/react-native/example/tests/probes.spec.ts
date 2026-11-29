@@ -55,6 +55,30 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 
+  test(`a group in clear glass takes the clear glass, its items its label and no glass of their own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const layers = (id: string) =>
+      page.getByTestId(id).evaluate((element) =>
+        [element, ...element.querySelectorAll("*")].map((node) => {
+          const style = getComputedStyle(node)
+          return `${style.backdropFilter || style.getPropertyValue("-webkit-backdrop-filter")} ${style.backgroundColor}`
+        }),
+      )
+    expect((await layers("group-clear")).some((layer) => layer.includes("blur(4px)") && layer.includes("rgba(153, 153, 153, 0.17)"))).toBe(true)
+    expect((await layers("group-clear-share")).some((layer) => layer.includes("blur("))).toBe(false)
+    const label = await page.getByTestId("group-clear").getByText("3 of 10").evaluate((element) => getComputedStyle(element).color)
+    expect(label).toBe("rgb(245, 245, 245)")
+    const glyph = await page.getByTestId("group-clear-share").evaluate((element) => element.querySelector("path")?.getAttribute("fill"))
+    expect(glyph?.toLowerCase()).toBe("#f5f5f5")
+    // Selected, it keeps the clear label over a fill of it
+    const selected = await page.getByTestId("group-clear-selected").evaluate((element) => ({
+      fill: element.querySelector("path")?.getAttribute("fill")?.toLowerCase(),
+      background: getComputedStyle(element).backgroundColor,
+    }))
+    expect(selected.fill).toBe("#f5f5f5")
+    expect(selected.background).toBe("rgba(245, 245, 245, 0.16)")
+  })
+
   test(`a bar's middle button gives way to its edges and cuts its label (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const [close, middle, confirm] = await Promise.all(["narrow-close", "narrow-middle", "narrow-confirm"].map((id) => box(page, id)))

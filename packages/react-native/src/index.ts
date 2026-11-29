@@ -37,6 +37,7 @@ export {
   Toolbar,
   type ToolbarBackground,
   type ToolbarContentProps,
+  type ToolbarGroupProps,
   type ToolbarPlacement,
   type ToolbarProps,
   type ToolbarTitleAlign,

@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { View } from "react-native"
-import { Badge, BottomSheet, Button, List, ListItem, ListStack, NavigationButton, Switch, Text, ThemeProvider, Toolbar } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, IconButton, List, ListItem, ListStack, NavigationButton, Switch, Text, ThemeProvider, Toolbar } from "@plexui/react-native"
+import { Heart, Share } from "@plexui/react-native/icons"
 
 /**
  * Measured probes, outside the screenshots: a ListStack with a block between its sections, a pressable label badge, a
- * close in clear glass in a bar over a color, and a sheet whose bar has a word for its action.
+ * close and a group in clear glass in a bar over a color, and a sheet whose bar has a word for its action.
  */
 export function ProbesScreen() {
   const [presses, setPresses] = useState(0)
@@ -37,6 +38,13 @@ export function ProbesScreen() {
           <Toolbar.Leading>
             <NavigationButton action="close" mobileMaterial="clear" testID="close-clear" />
           </Toolbar.Leading>
+          <Toolbar.Trailing>
+            <Toolbar.Group mobileMaterial="clear" testID="group-clear">
+              <Toolbar.Label>3 of 10</Toolbar.Label>
+              <IconButton icon={<Share />} accessibilityLabel="Share" testID="group-clear-share" />
+              <IconButton icon={<Heart />} accessibilityLabel="Favorite" selected testID="group-clear-selected" />
+            </Toolbar.Group>
+          </Toolbar.Trailing>
         </Toolbar>
         <Badge variant="label" mobileMaterial="clear" onPress={() => setPresses((count) => count + 1)} accessibilityLabel="7 days left" testID="badge-press">
           7d left

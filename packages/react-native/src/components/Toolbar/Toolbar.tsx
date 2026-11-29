@@ -14,7 +14,7 @@ import {
   useAndroidGlass,
 } from "../../internal/BarBackdrop"
 import { physicalPadding, useRTL } from "../../internal/direction"
-import { Glass } from "../../internal/Glass"
+import { Glass, useAndroidClear } from "../../internal/Glass"
 import { curves } from "../../internal/motion"
 import { divider, withAlpha } from "../../theme/material"
 import { textOf } from "../../internal/children"
@@ -151,7 +151,10 @@ const GROUP_PADDING = 4
  */
 function AndroidGroup({ item, children, style, onLayout, ...rest }: ViewProps & { item: BarItemStyle }) {
   const theme = useTheme()
-  const glass = useAndroidGlass("bar", item.canvas)
+  const barGlass = useAndroidGlass("bar", item.canvas)
+  // Clear, Android has no glass: the clear button's translucent gray (over a light blur on the web)
+  const clearStyle = useAndroidClear(item.material != null, item.material === "clear-light")
+  const glass = item.material ? [{ backgroundColor: clearFill(theme, item.material) }, clearStyle] : barGlass
   const [width] = useState(() => new Animated.Value(0))
   const [opacity] = useState(() => new Animated.Value(1))
   const filled = useRef<boolean | null>(null)
@@ -187,12 +190,30 @@ function AndroidGroup({ item, children, style, onLayout, ...rest }: ViewProps & 
   )
 }
 
+/** The clear glass's fill: gray 153 at 17%, a white frost over a bright color. */
+const clearFill = (theme: Theme, material: NonNullable<BarItemStyle["material"]>) =>
+  material === "clear-light"
+    ? theme.color("--mobile-glass-clear-light-background", "rgba(255, 255, 255, 0.42)")
+    : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)")
+
+export type ToolbarGroupProps = ViewProps & {
+  /**
+   * The capsule's material. `clear` is iOS 26's clear glass over a photo, a video or a color, as a bar's circle in
+   * `mobileMaterial="clear"`: a light frost, its items' labels #f5f5f5 in both themes; `clear-light` the clear glass
+   * over a bright color, a white frost and dark labels. Android has no glass: the clear button's translucent gray.
+   * An opaque Android bar keeps its plain icons. @default "glass"
+   */
+  mobileMaterial?: "glass" | "clear" | "clear-light"
+}
+
 /** Buttons that share one capsule: of glass on iOS, of the glass of a bar's circles on Android (the bar's action group). */
-function ToolbarGroup({ children, style, ...rest }: ViewProps) {
+function ToolbarGroup({ mobileMaterial = "glass", children, style, ...rest }: ToolbarGroupProps) {
   const theme = useTheme()
   const bar = useContext(ToolbarContext)
   const { placement } = bar
-  const item = useContext(BarItemContext)
+  const parent = useContext(BarItemContext)
+  const material = mobileMaterial === "glass" ? undefined : mobileMaterial
+  const item = useMemo(() => (parent && !parent.plain ? { ...parent, material } : parent), [parent, material])
   // An opaque Android bar sets its icons side by side, plain, with no capsule
   if (theme.isAndroid && item?.plain) {
     return (
@@ -221,6 +242,8 @@ function ToolbarGroup({ children, style, ...rest }: ViewProps) {
       <Glass
         accessibilityRole="toolbar"
         {...rest}
+        clear={material != null}
+        tint={material === "clear-light" ? clearFill(theme, material) : undefined}
         elevation={item.raised ? "raised" : "regular"}
         radius={item.height / 2}
         style={[
@@ -252,8 +275,16 @@ export type ToolbarLabelProps = ViewProps & {
 function ToolbarLabel({ children, style, ...rest }: ToolbarLabelProps) {
   const theme = useTheme()
   const item = useContext(BarItemContext)
+  // In a group of clear glass, the clear glass's label
+  const clearLabel =
+    item?.inGroup && item.material
+      ? item.material === "clear-light"
+        ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)")
+        : theme.color("--mobile-glass-clear-label", "#f5f5f5")
+      : undefined
   const text = (
     <Text
+      color={clearLabel}
       weight={theme.isAndroid ? "medium" : "semibold"}
       tabularNums
       numberOfLines={1}
