@@ -432,10 +432,7 @@ export function ToolbarDisabledDemo() {
               <Button color="primary" pill disabled={disabled}>Place order</Button>
             </Toolbar.Content>
             <Toolbar.Trailing>
-              <Toolbar.Group aria-label="Order actions">
-                <Button color="secondary" variant="soft" uniform pill aria-label="Share" disabled={disabled}><Share /></Button>
-                <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
-              </Toolbar.Group>
+              <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
             </Toolbar.Trailing>
           </Toolbar>
         </Page>

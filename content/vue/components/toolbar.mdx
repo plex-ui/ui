@@ -234,10 +234,7 @@ export const disabledCode = `<Page surface="grouped">
       <Button color="primary" pill disabled>Place order</Button>
     </ToolbarContent>
     <ToolbarTrailing>
-      <ToolbarGroup aria-label="Order actions">
-        <Button color="secondary" variant="soft" uniform pill aria-label="Share" disabled><Share /></Button>
-        <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
-      </ToolbarGroup>
+      <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
     </ToolbarTrailing>
   </Toolbar>
 </Page>`
@@ -331,7 +328,7 @@ export const sheetCode = sheet.replace(list, "...").replace(':title-style="title
 
 ### Disabled
 
-<ComponentPreview phoneOnly language="vue" details={<>A disabled bar button keeps its glass capsule and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do. Inside <code>ToolbarGroup</code> the capsule belongs to the group, so the enabled actions next to it keep their look. A prominent action, <code>NavigationButton action="confirm"</code> or a solid primary Button, drops its color for a gray capsule, with a white label in light and a dim one in dark. Cancel and More stay enabled.</>} code={disabledCode}>
+<ComponentPreview phoneOnly language="vue" details={<>A disabled bar button keeps its glass capsule and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do. A prominent action, <code>NavigationButton action="confirm"</code> or a solid primary Button, drops its color for a gray capsule, with a white label in light and a dim one in dark. Cancel and More stay enabled. The bottom bar is iOS's: a round button at each side and the main action in the middle, as the system lays out three items between flexible spacers.</>} code={disabledCode}>
   <VueDemo stageClassName={STAGE} state={{ form: ORDER_FORM }} controls={[
     { name: "disabled", type: "boolean", default: true },
   ]} template={frame(`  <Page surface="grouped">
@@ -355,10 +352,7 @@ export const sheetCode = sheet.replace(list, "...").replace(':title-style="title
         <Button color="primary" pill :disabled="disabled">Place order</Button>
       </ToolbarContent>
       <ToolbarTrailing>
-        <ToolbarGroup aria-label="Order actions">
-          <Button color="secondary" variant="soft" uniform pill aria-label="Share" :disabled="disabled"><Share /></Button>
-          <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
-        </ToolbarGroup>
+        <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
       </ToolbarTrailing>
     </Toolbar>
   </Page>`)} />

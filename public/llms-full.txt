@@ -8157,7 +8157,7 @@ search on Toolbar.Content marks the screen's search field and sets where it stan
 ```
 
 ### Disabled
-A disabled bar button keeps its glass capsule and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do. Inside Toolbar.Group the capsule belongs to the group, so the enabled actions next to it keep their look. A prominent action, NavigationButton action="confirm" or a solid primary Button, drops its color for a gray capsule, with a white label in light and a dim one in dark. Cancel and More stay enabled.
+A disabled bar button keeps its glass capsule and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do. A prominent action, NavigationButton action="confirm" or a solid primary Button, drops its color for a gray capsule, with a white label in light and a dim one in dark. Cancel and More stay enabled. The bottom bar is iOS's: a round button at each side and the main action in the middle, as the system lays out three items between flexible spacers.
 ```tsx
 <Page surface="grouped">
 <Toolbar>
@@ -8178,10 +8178,7 @@ A disabled bar button keeps its glass capsule and draws its symbol or label in t
     <Button color="primary" pill disabled>Place order</Button>
   </Toolbar.Content>
   <Toolbar.Trailing>
-    <Toolbar.Group aria-label="Order actions">
-      <Button color="secondary" variant="soft" uniform pill aria-label="Share" disabled><Share /></Button>
-      <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
-    </Toolbar.Group>
+    <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
   </Toolbar.Trailing>
 </Toolbar>
 </Page>

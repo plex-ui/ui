@@ -184,10 +184,7 @@ export const disabledCode = `const [disabled, setDisabled] = useState(true)
     <Button color="primary" disabled={disabled}>Place order</Button>
   </Toolbar.Content>
   <Toolbar.Trailing>
-    <Toolbar.Group aria-label="Order actions">
-      <IconButton icon={<Share />} accessibilityLabel="Share" disabled={disabled} />
-      <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" />
-    </Toolbar.Group>
+    <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" />
   </Toolbar.Trailing>
 </Toolbar>`
 
@@ -279,7 +276,7 @@ Move between an app's top-level sections with a [Tab Bar](/react-native/componen
 
 ### Disabled
 
-<ComponentPreview details={<>A disabled bar button keeps its glass capsule on iOS and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do; on Android it keeps its glass circle and dims its symbol or label to 38%. Inside <code>Toolbar.Group</code> the capsule belongs to the group, so the enabled actions next to it keep their look. A prominent action, <code>NavigationButton action="confirm"</code> or a solid primary Button, drops its color for a gray capsule on iOS and the glass one on Android. On Android a form goes Back and confirms with Save, a label in a glass capsule with no accent, and keeps one wide main action at the bottom, so the Android example does that where iOS writes Cancel and shows the check. Cancel, Back and More stay enabled.</>} code={disabledCode} previewMinHeight={168}>
+<ComponentPreview details={<>A disabled bar button keeps its glass capsule on iOS and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do; on Android it keeps its glass circle and dims its symbol or label to 38%. A prominent action, <code>NavigationButton action="confirm"</code> or a solid primary Button, drops its color for a gray capsule on iOS and the glass one on Android. On Android a form goes Back and confirms with Save, a label in a glass capsule with no accent, and keeps one wide main action at the bottom, so the Android example does that where iOS writes Cancel and shows the check. Cancel, Back and More stay enabled. The iOS bottom bar is the system's: a round button at each side and the main action in the middle, as it lays out three items between flexible spacers.</>} code={disabledCode} previewMinHeight={168}>
   <RNExample demo="toolbar/Disabled" />
 </ComponentPreview>
 

@@ -7350,8 +7350,8 @@
         },
         {
           "name": "Disabled",
-          "code": "<Page surface=\"grouped\">\n<Toolbar>\n  <Toolbar.Leading>\n    <Button color=\"secondary\" variant=\"soft\" pill>Cancel</Button>\n  </Toolbar.Leading>\n  <Toolbar.Title>New order</Toolbar.Title>\n  <Toolbar.Trailing>\n    <NavigationButton action=\"confirm\" label=\"Done\" disabled />\n  </Toolbar.Trailing>\n</Toolbar>\n<Page.Content>...</Page.Content>\n<Toolbar placement=\"bottom\">\n  <Toolbar.Leading>\n    <Button color=\"secondary\" variant=\"soft\" uniform pill aria-label=\"Add discount\" disabled><Tag /></Button>\n  </Toolbar.Leading>\n  <Toolbar.Content>\n    <Button color=\"primary\" pill disabled>Place order</Button>\n  </Toolbar.Content>\n  <Toolbar.Trailing>\n    <Toolbar.Group aria-label=\"Order actions\">\n      <Button color=\"secondary\" variant=\"soft\" uniform pill aria-label=\"Share\" disabled><Share /></Button>\n      <Button color=\"secondary\" variant=\"soft\" uniform pill aria-label=\"More\"><DotsHorizontal /></Button>\n    </Toolbar.Group>\n  </Toolbar.Trailing>\n</Toolbar>\n</Page>",
-          "details": "A disabled bar button keeps its glass capsule and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do. Inside Toolbar.Group the capsule belongs to the group, so the enabled actions next to it keep their look. A prominent action, NavigationButton action=\"confirm\" or a solid primary Button, drops its color for a gray capsule, with a white label in light and a dim one in dark. Cancel and More stay enabled."
+          "code": "<Page surface=\"grouped\">\n<Toolbar>\n  <Toolbar.Leading>\n    <Button color=\"secondary\" variant=\"soft\" pill>Cancel</Button>\n  </Toolbar.Leading>\n  <Toolbar.Title>New order</Toolbar.Title>\n  <Toolbar.Trailing>\n    <NavigationButton action=\"confirm\" label=\"Done\" disabled />\n  </Toolbar.Trailing>\n</Toolbar>\n<Page.Content>...</Page.Content>\n<Toolbar placement=\"bottom\">\n  <Toolbar.Leading>\n    <Button color=\"secondary\" variant=\"soft\" uniform pill aria-label=\"Add discount\" disabled><Tag /></Button>\n  </Toolbar.Leading>\n  <Toolbar.Content>\n    <Button color=\"primary\" pill disabled>Place order</Button>\n  </Toolbar.Content>\n  <Toolbar.Trailing>\n    <Button color=\"secondary\" variant=\"soft\" uniform pill aria-label=\"More\"><DotsHorizontal /></Button>\n  </Toolbar.Trailing>\n</Toolbar>\n</Page>",
+          "details": "A disabled bar button keeps its glass capsule and draws its symbol or label in the tertiary label color, as the iOS 26 bar buttons do. A prominent action, NavigationButton action=\"confirm\" or a solid primary Button, drops its color for a gray capsule, with a white label in light and a dim one in dark. Cancel and More stay enabled. The bottom bar is iOS's: a round button at each side and the main action in the middle, as the system lays out three items between flexible spacers."
         },
         {
           "name": "Sheet",
@@ -7554,5 +7554,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-11-29T08:38:00.453Z"
+  "generatedAt": "2026-11-29T08:58:38.807Z"
 }

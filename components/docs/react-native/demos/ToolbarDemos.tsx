@@ -486,10 +486,7 @@ export const Disabled = docsDemo(function Disabled() {
                   </Button>
                 </Toolbar.Content>
                 <Toolbar.Trailing>
-                  <Toolbar.Group aria-label="Order actions">
-                    <IconButton icon={<Share />} accessibilityLabel="Share" disabled={disabled} />
-                    <IconButton icon={android ? <DotsVertical /> : <DotsHorizontal />} accessibilityLabel="More" />
-                  </Toolbar.Group>
+                  <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" />
                 </Toolbar.Trailing>
               </Toolbar>
             )
