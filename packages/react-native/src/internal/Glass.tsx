@@ -154,6 +154,32 @@ const CLEAR_FILL = "rgba(153, 153, 153, 0.17)"
 const CLEAR_FILTER = "blur(4px) brightness(1.08)"
 /** Clear glass with no blur (Reduce Transparency, no blur module): a dark gray, as the clear glass over a dark photo. */
 const CLEAR_OPAQUE = "#3a3a3c"
+/** The clear glass over a bright color with no blur: a light gray under its dark label. */
+const CLEAR_LIGHT_OPAQUE = "#e5e5ea"
+
+/**
+ * Android's clear material, drawn by a control itself (Android has no glass): on the web the light blur of the clear
+ * glass under its gray (`--mobile-glass-clear-backdrop-filter`), so a line under it (a photo's rim, its edge) goes
+ * soft behind the label; with Reduce Transparency the clear glass's dark opaque fill (`bright`, the clear glass over a
+ * bright color, a light one under its dark label). Native Android draws the gray
+ * alone (no backdrop blur there); iOS takes Glass. Null elsewhere.
+ */
+export function useAndroidClear(active: boolean, bright = false): ViewStyle | null {
+  const theme = useTheme()
+  const reduce = useReduceTransparency()
+  if (!active || !theme.isAndroid) return null
+  if (reduce) {
+    return {
+      backgroundColor: bright
+        ? theme.color("--mobile-glass-clear-light-opaque-background", CLEAR_LIGHT_OPAQUE)
+        : theme.color("--mobile-glass-clear-opaque-background", CLEAR_OPAQUE),
+    }
+  }
+  if (Platform.OS !== "web") return null
+  const token = theme.token("--mobile-glass-clear-backdrop-filter")
+  const filter = typeof token === "string" ? token : CLEAR_FILTER
+  return { backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle
+}
 
 /** The filter and the shadow of the glass surfaces of the phone layer, by their fill (mobile-materials.css, touch.css). */
 const SURFACES: Record<string, { filter: string; shadow: string }> = {

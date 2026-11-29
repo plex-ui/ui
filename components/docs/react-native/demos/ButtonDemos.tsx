@@ -187,23 +187,28 @@ const BACKDROP_OPTIONS = ['green', 'orange', 'blue'] as const;
  * circles are glass over it. `backdrop` sets the color; the glass takes it, as iOS's own does. Fitness keeps the dark
  * appearance, so the example does too.
  */
+/** The bar's glass, or iOS 26's clear glass for controls over a photo, a video or a color */
+const MATERIAL_OPTIONS = ['glass', 'clear'] as const;
+
 export const GlassOverColor = docsDemo(function GlassOverColor() {
   const [backdrop, setBackdrop] = useState<(typeof BACKDROP_OPTIONS)[number]>('green');
+  const [material, setMaterial] = useState<(typeof MATERIAL_OPTIONS)[number]>('glass');
   const android = useNativePlatform() === 'android';
   const fill = BACKDROPS[backdrop];
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="backdrop" options={BACKDROP_OPTIONS} value={backdrop} onChange={setBackdrop} />
+        <Segments name="material" options={MATERIAL_OPTIONS} value={material} onChange={setMaterial} />
       </div>
       <RNScreen screen scheme="dark" minHeight={360}>
         <View style={[{ flex: 1 }, fill.startsWith('#') ? { backgroundColor: fill } : { backgroundImage: fill }]}>
           <Toolbar background="none">
             <Toolbar.Leading>
-              <NavigationButton action="back" accessibilityLabel="Back to sessions" />
+              <NavigationButton action="back" accessibilityLabel="Back to sessions" mobileMaterial={material} />
             </Toolbar.Leading>
             <Toolbar.Trailing>
-              <IconButton icon={android ? <ShareAndroid /> : <Share />} accessibilityLabel="Share" />
+              <IconButton icon={android ? <ShareAndroid /> : <Share />} accessibilityLabel="Share" mobileMaterial={material} />
             </Toolbar.Trailing>
           </Toolbar>
           <View style={{ paddingHorizontal: 16, paddingTop: 120, paddingBottom: 24, gap: 4 }}>

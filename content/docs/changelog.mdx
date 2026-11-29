@@ -7,6 +7,27 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.22.0 (2026-11-29)
+
+### Added
+
+- **Clear glass in a bar.** `mobileMaterial="clear"` (and `clear-light`) now works on a button in a bar too, so an `IconButton` and a `NavigationButton` (back, close) stand in iOS 26's clear glass in a Toolbar and outside it, as the Camera sets its controls over a picture: a close over a photo or a glow matches the clear buttons and labels around it. An item in a group's capsule keeps the capsule's glass. On Android a clear button in a bar is the clear gray, not the bar's glass circle.
+- **`ListStack end="room"`** keeps the room under the last block without the home indicator's inset, for a screen that already stands its content over the inset (a scroll view or a floating action that pads it).
+- **A word in a sheet's bar.** `BottomSheet action` takes a `<Button variant="ghost">` (Select All, Edit) as well as a confirm: on iOS a glass capsule in the label color, on Android the bar's glass pill. The title stays in the bar's middle: Close's side takes the word's width while the title keeps 96 between them, past which it moves off the middle (Android's confirm pill, wider than a circle, no longer pushes the title aside either).
+
+### Changed
+
+- **ListStack spaces a block beside a section as a section, and ends as a Form,** measured on iOS 27.2's Form on the simulator. A view outside a Section is a section of its own there, 35 from its neighbors, so a note, a button or a picture beside a List now takes the sections' step (35 less a footer's and a header's blocks; Android 12, none after a footer) and only two such blocks keep `gap`. The content ends 20 under the last rows, none past a footer, whose block takes it, where ListStack left 35: the room under the last block is now iOS 20 (0 after a footer) over the home indicator, Android 16.
+
+### Fixed
+
+- **A pressable label takes touches 44 tall in a browser** (48 on Android). A browser takes no `hitSlop`: a `Badge variant="label"` with `onPress` lays a clear layer that far round its 24 capsule.
+- **Android's clear stands over a light blur in a browser.** A clear Button, IconButton or label Badge on Android draws its gray at 17% over the clear glass's light blur (`--mobile-glass-clear-backdrop-filter`), so a line under it (a photo's rim at its edge) goes soft behind the label; with Reduce Transparency the clear glass's opaque fill. Native Android keeps the gray alone.
+
+### Docs
+
+- **Button: Glass over color** gains `material`: the bar's glass, or clear glass on both circles.
+
 ## @plexui/react-native 0.21.2 (2026-11-29)
 
 0.21.1 did not reach npm either: its parity tests still looked for segments where a setting of six options is now a menu. 0.21.2 carries the changes of 0.21.0 and 0.21.1.

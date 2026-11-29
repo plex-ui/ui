@@ -58,12 +58,15 @@ const FULL: Record<string, Omit<State, "screen">[]> = {
   ],
 }
 
+/** Screens of measured probes, checked by probes.spec.ts rather than drawn. */
+const PROBES = ["probes"]
+
 test("every screen of the gallery has screenshots", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "theme" })
   const tabs = await page.locator('[data-testid^="screen-tab-"]').evaluateAll((elements) =>
     elements.map((element) => element.getAttribute("data-testid")!.replace("screen-tab-", "")),
   )
-  expect(tabs).toEqual(SCREENS)
+  expect(tabs).toEqual([...SCREENS, ...PROBES])
 })
 
 for (const screen of SCREENS) {

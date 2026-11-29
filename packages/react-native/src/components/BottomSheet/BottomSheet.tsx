@@ -73,6 +73,9 @@ export type BottomSheetProps = {
    * The bar's trailing action, across from Close: a `NavigationButton action="confirm"` that applies the sheet's
    * draft, as Maps' filter panels. In the bar a confirm is its prominent action: on iOS the accent circle, the bar's
    * gray glass while `disabled` (nothing changed yet), the same element as it turns on.
+   * Or a word that acts on the list under it, a `<Button variant="ghost">` (Select All, Edit, as a bar's text item):
+   * on iOS a glass capsule in the label color, on Android the bar's glass pill. The title stays in the bar's middle,
+   * Close's side taking the word's width.
    */
   action?: ReactNode
 }
@@ -353,6 +356,14 @@ export function BottomSheetBase({
   const [footerTop, setFooterTop] = useState(0)
   // iOS: the bar and the footer stand over the content, which scrolls under them (iOS 26's sheets)
   const [iosBarHeight, setIosBarHeight] = useState(0)
+  // The trailing action's width: a word (Select All, Edit) is wider than a circle, and the leading place takes as much,
+  // so the title stays in the bar's middle, as a navigation bar centers it, while the title keeps its room between
+  // them; past that the leading place gives way and the title moves off the middle
+  const [trailingWidth, setTrailingWidth] = useState(0)
+  const [barWidth, setBarWidth] = useState(0)
+  const onTrailingLayout = (event: LayoutChangeEvent) => setTrailingWidth(event.nativeEvent.layout.width)
+  const leadingWidth = (circle: number, inline: number, gap: number) =>
+    Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - TITLE_ROOM))
   // Android's sheet has no handle: the whole sheet takes the drag. With a title its bar is the reference's sheet bar,
   // over the content: Close in a 46dp glass circle 12 under the top edge and 12 from the side (in line with the
   // content's cards), concentric with the sheet's corner, the title 17/22 Medium centered between the circles' places
@@ -368,9 +379,9 @@ export function BottomSheetBase({
   const androidBar = android && (title != null || (dismissible && androidClose) || action != null)
   const header = android ? (
     androidBar ? (
-      <View onStartShouldSetResponderCapture={gesture.chrome} onLayout={(event) => setAndroidBarHeight(Math.max(ANDROID_BAR_HEIGHT, event.nativeEvent.layout.height))} style={[styles.androidBar, { paddingHorizontal: androidInline }]}>
+      <View onStartShouldSetResponderCapture={gesture.chrome} onLayout={(event) => (setBarWidth(event.nativeEvent.layout.width), setAndroidBarHeight(Math.max(ANDROID_BAR_HEIGHT, event.nativeEvent.layout.height)))} style={[styles.androidBar, { paddingHorizontal: androidInline }]}>
         <SheetBarFade fill={background} shown={scrolled} />
-        <View style={styles.androidCircle}>
+        <View style={[styles.androidCircle, { width: leadingWidth(46, androidInline, 6) }]}>
           {dismissible ? (
             <BarItemContext.Provider value={barItem}>
               <NavigationButton action="close" accessibilityLabel={closeLabel} onPress={close} />
@@ -383,7 +394,7 @@ export function BottomSheetBase({
           </Text>}
         </View>
         {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle */}
-        <View style={styles.androidTrailing}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</View>
+        <View onLayout={onTrailingLayout} style={styles.androidTrailing}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</View>
       </View>
     ) : (
       <View onStartShouldSetResponderCapture={gesture.chrome} style={styles.androidGrip} />
@@ -395,14 +406,17 @@ export function BottomSheetBase({
     // under a soft Toolbar
     <View
       {...responder.panHandlers}
-      onLayout={(event) => setIosBarHeight(event.nativeEvent.layout.height)}
+      onLayout={(event) => {
+        setBarWidth(event.nativeEvent.layout.width)
+        setIosBarHeight(event.nativeEvent.layout.height)
+      }}
       // iOS 26's sheets set Close and Back 20 from the top and the sides (Health, Files, Apple Account)
       style={[styles.iosBar, { paddingTop: IOS_BAR_INSET, paddingBottom: theme.length("--toolbar-padding-bottom", 10), paddingHorizontal: IOS_BAR_INSET }]}
     >
       {scrolled ? (
         <BarBackdrop fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)} blur={theme.length("--page-bar-soft-blur", 10)} edge="bottom" />
       ) : null}
-      <View style={{ width: closeSize, height: closeSize }}>
+      <View style={{ width: leadingWidth(closeSize, IOS_BAR_INSET, 8), height: closeSize }}>
         {dismissible ? <NavigationButton action="close" accessibilityLabel={closeLabel} onPress={close} /> : null}
       </View>
       <View style={[styles.iosHeading, { minHeight: closeSize }]}>
@@ -412,7 +426,7 @@ export function BottomSheetBase({
           </Text>
         ) : null}
       </View>
-      <View style={[styles.iosTrailing, { minWidth: closeSize }]}>
+      <View onLayout={onTrailingLayout} style={[styles.iosTrailing, { minWidth: closeSize }]}>
         {action ? <BarItemContext.Provider value={iosBarItem}>{action}</BarItemContext.Provider> : null}
       </View>
     </View>
@@ -643,6 +657,9 @@ function SheetHero({ hero, id }: { hero: BottomSheetHero; id: string }) {
     </View>
   )
 }
+
+/** The least room of a sheet's title between its bar's places, before the leading one stops mirroring the trailing. */
+const TITLE_ROOM = 96
 
 /** iOS 26's bottom action of a sheet: 36 from the sides, as BottomActions on a screen. */
 const IOS_ACTION_SIDE = 36

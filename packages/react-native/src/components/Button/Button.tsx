@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, View, type G
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Circle } from "react-native-svg"
 import { flattenChildren } from "../../internal/children"
-import { Glass } from "../../internal/Glass"
+import { Glass, useAndroidClear } from "../../internal/Glass"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
@@ -43,7 +43,7 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   shape?: "round" | "square"
   /**
    * The glass of iOS 26 for a soft or ghost button (a colored one's label in its color, as `.glass` under a tint), or
-   * its clear glass over a photo, a video or a color (a
+   * its clear glass over a photo, a video or a color, in a bar or outside it (a
    * light frost and a #f5f5f5 label, in both themes); `clear-light` is the clear glass over a bright color, a white
    * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a translucent
    * gray with the same label. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
@@ -672,8 +672,9 @@ function ButtonBody({
   const inGlass = theme.isIOS && !bar && mobileMaterial === "glass" && (variant === "soft" || variant === "ghost")
   const barred = barColors(theme, buttonColors(theme, color, variant, disabled, selected && !inGlass), { bar, prominent: accentAction, neutral, disabled, selected, flat: mobileMaterial === "flat" })
   // Clear glass over a photo, a video or a color: the kit's #f5f5f5 label in both themes, on iOS clear glass and on
-  // Android (no glass) its gray at 17%, a little more when pressed
-  const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar
+  // Android (no glass) its gray at 17%, a little more when pressed. A bar's circle or capsule takes it too (a close
+  // over a glow, as the Camera's controls stand in clear glass), not an item in a group's capsule, which is the glass
+  const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar?.inGroup
   // Over a bright color (a glow, a light gradient) iOS 26's clear glass turns light and its glyph dark: a white frost
   // (`--mobile-glass-clear-light-background`) and a dark label (`--mobile-glass-clear-light-label`)
   const bright = clear && mobileMaterial === "clear-light"
@@ -710,8 +711,10 @@ function ButtonBody({
   const prominentGlass = theme.isIOS && !bar && mobileMaterial === "glass" && variant === "solid"
   // On Android the same button stands on a glass of its own, as the Android bar circles: a see-through card with a
   // rim and a soft shadow (the glass of a plain bar)
-  const card = theme.isAndroid && !!bar && !bar.plain && (wantsGlass || (accentAction && disabled && !bar.inGroup))
+  const card = theme.isAndroid && !!bar && !bar.plain && !clear && (wantsGlass || (accentAction && disabled && !bar.inGroup))
   const androidGlass = useAndroidGlass("bar", bar?.canvas)
+  // Android's clear gray, over a light blur on the web
+  const androidClear = useAndroidClear(clear, bright)
   if (glass && !bar) {
     // The Liquid Glass text button of the iOS 27 kit: Medium (`--button-glass-font-weight`), 17/22 at md and lg, 12 a side
     const glassWeight = theme.length("--button-glass-font-weight", 510)
@@ -949,7 +952,7 @@ function ButtonBody({
       android_ripple={
         nativeRipple ? { color: pressLayer, foreground: true, ...(dot ? { borderless: true, radius: dot / 2 } : null) } : undefined
       }
-      style={[body, card ? androidGlass : null, { borderRadius: corners }, scales ? { transform: [{ scale }] } : null, style]}
+      style={[body, card ? androidGlass : androidClear, { borderRadius: corners }, scales ? { transform: [{ scale }] } : null, style]}
     >
       {glassBody}
       {layer}

@@ -105,6 +105,9 @@ const DisclosureRowContext = createContext<DisclosureRow | null>(null)
 /** How far a disclosure group's rows stand in from their section's: 20 on iOS (DisclosureGroup's), none on Android. */
 const IndentContext = createContext(0)
 
+/** A block in a ListStack that is not a section, spaced as a section with no header and no footer. */
+const BLOCK: SectionShape = { header: false, footer: false, prominent: false }
+
 const shapeOf = (props: Pick<ListProps, "header" | "description" | "action" | "footer" | "error" | "headerProminence">): SectionShape => ({
   header: props.header != null || props.description != null || props.action != null,
   footer: props.footer != null || props.error != null,
@@ -607,13 +610,16 @@ function ExpandMark({ turn, disabled }: { turn: Animated.Value; disabled: boolea
 export type ListStackProps = {
   /** The sections (`List`) and any blocks between them (a note, a button). */
   children: ReactNode
-  /** The space between two blocks that are not both sections, as the screen's own. @default 0 */
+  /** The space between two blocks that are neither of them a section, as the screen's own. @default 0 */
   gap?: number
   /**
-   * Keeps the room under the last section (iOS 35 over the home indicator, Android at least 16 over the system's bar).
-   * Off for a stack that is not the screen's end, such as one inside another ListStack. @default true
+   * The room under the last block, as a Form ends (iOS 27.2 measured: 20 under the rows, none past a footer, whose
+   * block takes it; Android 16), over the home indicator or the system's bar (`true`: iOS 20 + the inset, Android at
+   * least 16 over it). `"room"` keeps the room alone, for a screen that already stands its content over the inset (a
+   * scroll view or a floating action that pads it). Off for a stack that is not the screen's end, such as one inside
+   * another ListStack. @default true
    */
-  end?: boolean
+  end?: boolean | "room"
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -625,7 +631,9 @@ export type ListStackProps = {
  * Each List tells the stack its shape, so a List inside a component of the app's own is spaced as a direct one (a
  * child holding several Lists takes its first's header and its last's footer, in the order they render; space them
  * inside it with a ListStack of their own and `end={false}`, which tells the outer stack its ends).
- * Blocks that are not sections keep `gap`; the stack ends with the last section's room.
+ * A block that is not a section (a note, a button, a picture) beside a section is spaced as a section with no header
+ * and no footer, as a Form sets a view outside a Section in a section of its own (iOS 27.2: 35 from its neighbors);
+ * two such blocks keep `gap`. The stack ends with the room of a Form (`end`).
  */
 export function ListStack({ children, gap = 0, end = true, style, testID }: ListStackProps) {
   const theme = useTheme()
@@ -693,7 +701,10 @@ export function ListStack({ children, gap = 0, end = true, style, testID }: List
     return null
   }
   const space = (before: SectionShape | null, after: SectionShape | null) => {
-    if (before == null || after == null) return gap
+    if (before == null && after == null) return gap
+    // A block beside a section: a section of its own, with no header and no footer
+    before ??= BLOCK
+    after ??= BLOCK
     if (theme.isAndroid) return before.footer ? 0 : 12
     return 35 - (before.footer ? 17.33 : 0) - (after.header ? (after.prominent ? 18 : before.footer ? 11.33 : 18.67) : 0)
   }
@@ -711,7 +722,10 @@ export function ListStack({ children, gap = 0, end = true, style, testID }: List
     observer.observe(host.current, { childList: true, subtree: true })
     return () => observer.disconnect()
   }, [])
-  const bottom = !end ? 0 : theme.isAndroid ? Math.max(16, insets.bottom) : last != null ? 35 + insets.bottom : insets.bottom
+  // A Form's end (iOS 27.2: 20 from the last rows to the content's end, a footer's block in it; Android 16), over the
+  // inset unless the screen stands it already
+  const room = items.length === 0 ? 0 : theme.isAndroid ? 16 : last?.footer ? 0 : 20
+  const bottom = !end ? 0 : end === "room" ? room : theme.isAndroid ? Math.max(room, insets.bottom) : room + insets.bottom
   return (
     <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, style]} testID={testID}>
       {items.map((child, index) => (

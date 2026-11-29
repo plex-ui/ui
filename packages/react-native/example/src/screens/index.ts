@@ -11,6 +11,7 @@ import { KeyboardScreen } from "./KeyboardScreen"
 import { ListsScreen } from "./ListsScreen"
 import { MessagesScreen } from "./MessagesScreen"
 import { OverlaysScreen } from "./OverlaysScreen"
+import { ProbesScreen } from "./ProbesScreen"
 import { ProgressScreen } from "./ProgressScreen"
 import { SegmentedScreen } from "./SegmentedScreen"
 import { SignInScreen } from "./SignInScreen"
@@ -41,4 +42,5 @@ export const screens: Screen[] = [
   { id: "lists", title: "Lists & cards", stage: 4, grouped: true, Component: ListsScreen },
   { id: "progress", title: "Progress", stage: 4, Component: ProgressScreen },
   { id: "messages", title: "Messages", stage: 4, Component: MessagesScreen },
+  { id: "probes", title: "Probes", stage: 4, Component: ProbesScreen },
 ]

@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react"
-import { Animated, StyleSheet, Text as NativeText, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { Animated, Platform, StyleSheet, Text as NativeText, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import CloseBold from "../../icons/plex/CloseBold"
 import Disclosure from "../../icons/plex/Disclosure"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { flattenChildren } from "../../internal/children"
 import { mirrored, useRTL } from "../../internal/direction"
-import { Glass } from "../../internal/Glass"
+import { Glass, useAndroidClear } from "../../internal/Glass"
 import { curves } from "../../internal/motion"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -298,6 +298,8 @@ function BadgeView({
   const slop = Math.max(0, (target - iconSize) / 2)
   const { ref: chevronRef, rtl } = useRTL<ComponentRef<typeof View>>()
   const androidGlass = useAndroidGlass("bar")
+  // Android's clear gray over a light blur on the web: a line under the label (a photo's rim) goes soft
+  const androidClear = useAndroidClear(labelBadge && quiet && material === "clear")
   // A badge's label scales with the text size up to 130%: past that it would crowd what it labels
   const label: TextProps = {
     weight: fixed ? "medium" : badgeWeight(weight),
@@ -355,6 +357,7 @@ function BadgeView({
       borderRadius: radius,
       backgroundColor: iosGlass || (theme.isAndroid && quietGlass) ? "transparent" : colors.background,
     },
+    androidClear,
     // The outline's line, 1 (a label's hairline rim is a layer of its own)
     colors.border && !labelBadge ? { borderWidth: 1, borderColor: colors.border } : null,
     // Around its center, as it grows in, pulses and shrinks away
@@ -398,6 +401,8 @@ function BadgeView({
       >
         {({ pressed }) => (
           <>
+            {/* A browser takes no hitSlop: the touch area is a clear layer reaching as far round the badge */}
+            {Platform.OS === "web" ? <View aria-hidden pointerEvents="auto" style={[styles.reach, { top: -reach, bottom: -reach }]} /> : null}
             {layer}
             {theme.isAndroid && pressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: withAlpha(colors.text, 0.1) }]} /> : null}
             {content}
@@ -494,6 +499,7 @@ const styles = StyleSheet.create({
   remove: { marginEnd: -1, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.6 },
   iosPressed: { opacity: 0.7 },
+  reach: { position: "absolute", left: -4, right: -4 },
   roll: { alignItems: "center", justifyContent: "center" },
   holder: { opacity: 0 },
   layer: { position: "absolute", top: 0, bottom: 0, start: -SPREAD, end: -SPREAD, alignItems: "center", justifyContent: "center" },

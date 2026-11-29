@@ -11,7 +11,9 @@ export type IconButtonProps = Omit<ButtonProps, "children" | "uniform" | "block"
 
 /**
  * A button with an icon alone, as wide as it is tall: a circle on iOS (in glass with `mobileMaterial="glass"`, as
- * the bar buttons of iOS 26), a circle on Android too, in Android's button colors (the bar's glass circle in a
+ * the bar buttons of iOS 26, or in clear glass with `mobileMaterial="clear"` over a photo, a video or a color, the
+ * Camera's controls; `clear-light` over a bright one), a circle on Android too (clear: the translucent gray, over a
+ * light blur on the web), in Android's button colors (the bar's glass circle in a
  * Toolbar), with a 48dp touch target.
  * @default variant "ghost"
  */

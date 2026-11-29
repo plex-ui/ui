@@ -44,6 +44,8 @@ const LABELS: Record<NavigationAction, string> = { back: "Back", close: "Close",
  * buttons. Confirm on Android is the glass text pill of a top bar (outside a bar too): a short word, its `label` (Done
  * by default), 15/20 Bold in the text color, 16 in from its ends and cut short past 160; in a bottom bar it keeps the
  * accent circle.
+ * Over a photo, a video or a glow, `mobileMaterial="clear"` sets back and close in iOS 26's clear glass (`clear-light`
+ * over a bright one), as Button's and IconButton's clear, in a bar and outside it; on Android the clear gray.
  * Back points the way the screen reads: right to left it turns over.
  */
 export function NavigationButton({ action, color, variant, mobileMaterial, size = "lg", accessibilityLabel, label, ...rest }: NavigationButtonProps) {

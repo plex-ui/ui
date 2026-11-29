@@ -171,12 +171,12 @@ On Android a footer stands 13dp into the card's width, as in the Settings app; a
 
 ### ListStack
 
-Sections one under another, spaced as SwiftUI's Form and the web's stacked FieldGroups: on iOS 35pt rows to rows, less what a footer's block and a header's take (a header counts with its description or its action alone, such as a Select all over the rows); on Android 12dp apart, none after a footer. Each List tells the stack its shape, so a List inside a component of the app's own is spaced as a direct one, and a ListDisclosure's rows stay in its section. It ends with the last section's room.
+Sections one under another, spaced as SwiftUI's Form and the web's stacked FieldGroups: on iOS 35pt rows to rows, less what a footer's block and a header's take (a header counts with its description or its action alone, such as a Select all over the rows); on Android 12dp apart, none after a footer. Each List tells the stack its shape, so a List inside a component of the app's own is spaced as a direct one, and a ListDisclosure's rows stay in its section. A block that is not a section (a note, a button, a picture) beside a section is spaced as a section with no header and no footer, as a Form sets a view outside a Section in a section of its own (iOS 27.2: 35pt from its neighbors); two such blocks keep <code>gap</code>. It ends as a Form ends, measured on iOS 27.2: 20pt under the last rows, none past a footer, whose block takes it; on Android 16dp.
 
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The sections (List) and any blocks between them" },
-  { prop: "gap", type: "number", default: "0", description: "The space between two blocks that are not both sections" },
-  { prop: "end", type: "boolean", default: "true", description: "Keeps the room under the last section: iOS 35pt over the home indicator, Android at least 16dp over the system's bar" },
+  { prop: "gap", type: "number", default: "0", description: "The space between two blocks that are neither of them a section" },
+  { prop: "end", type: 'boolean | "room"', default: "true", description: "The room under the last block: iOS 20pt (none past a footer) over the home indicator, Android at least 16dp over the system's bar. room keeps the room alone, for a screen that already stands its content over the inset (a scroll view or a floating action that pads it); false for a stack that is not the screen's end, such as one inside another ListStack" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the stack" },
 ]} />
