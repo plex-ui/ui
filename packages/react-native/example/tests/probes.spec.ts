@@ -55,6 +55,22 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 
+  test(`a bar's middle button gives way to its edges and cuts its label (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const [close, middle, confirm] = await Promise.all(["narrow-close", "narrow-middle", "narrow-confirm"].map((id) => box(page, id)))
+    expect(middle.left).toBeGreaterThanOrEqual(close.right)
+    expect(middle.right).toBeLessThanOrEqual(confirm.left)
+    // One line, cut with an ellipsis
+    const label = await page.getByTestId("narrow-middle").getByText(/^Configurar/).evaluate((element) => ({
+      cut: element.scrollWidth > element.clientWidth,
+      overflow: getComputedStyle(element).textOverflow,
+      height: element.getBoundingClientRect().height,
+    }))
+    expect(label.cut).toBe(true)
+    expect(label.overflow).toBe("ellipsis")
+    expect(label.height).toBeLessThan(30)
+  })
+
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-select-sheet").click()

@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.23.1 (2026-11-29)
+
+0.23.0 did not reach npm: its parity tests failed twice on the CI runner, on a timeout and on a frame race, neither in the changes. 0.23.1 carries 0.23.0, and `@plexui/styles` 0.17.13 goes out with it.
+
+### Fixed
+
+- **A bar's middle button gives way to its edges.** A Button with words in a `Toolbar.Content` shrinks to the room between the bar's leading and trailing buttons and ends a one-line label in an ellipsis, as an iOS bar item does, where a long label (a timer's "Configurar temporizador") ran under both. With `labelLines` above 1 it wraps instead.
+
+### Tests
+
+- **The Phone form control parity tests take 20s on CI**, where one timed out at 5s.
+- **The Menu pointerdown parity test lets the enter go active before its snapshot**, where Vue was a frame behind React once.
+
 ## @plexui/react-native 0.23.0 (2026-11-29)
 
 ### Added

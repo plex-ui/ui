@@ -44,7 +44,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe.each(["React", "Vue"])("%s Phone form control defaults", (framework) => {
+// Two previews mounted and switched across modes: slow on CI runners (one timed out at 5s there)
+describe.each(["React", "Vue"])("%s Phone form control defaults", { timeout: 20_000 }, (framework) => {
   test("publishes the Phone default from a desktop parent and preserves an explicit override across mode changes", async () => {
     const parent = render(<PreviewViewportProvider>
       <ViewportControls />

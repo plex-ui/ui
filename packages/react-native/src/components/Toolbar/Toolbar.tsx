@@ -129,9 +129,11 @@ export type ToolbarContentProps = ViewProps & {
 /** Custom middle content: a segmented control, a single centered action, a search field. */
 function ToolbarContent({ fill = false, children, style, ...rest }: ToolbarContentProps) {
   const theme = useTheme()
+  const bar = useContext(BarItemContext)
   return (
     <View {...rest} style={[styles.slot, styles.content, { gap: slotGap(theme, useContext(ToolbarContext)) }, fill ? styles.fill : null, style]}>
-      {children}
+      {/* Between the edges a button with words gives way to them and cuts its label, as an iOS bar item does */}
+      {bar ? <BarItemContext.Provider value={{ ...bar, middle: true }}>{children}</BarItemContext.Provider> : children}
     </View>
   )
 }

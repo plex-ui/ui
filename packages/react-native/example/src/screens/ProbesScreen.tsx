@@ -42,6 +42,21 @@ export function ProbesScreen() {
           7d left
         </Badge>
       </View>
+      <View style={{ width: 300 }}>
+        <Toolbar placement="bottom" background="none" testID="narrow-bar">
+          <Toolbar.Leading>
+            <NavigationButton action="close" testID="narrow-close" />
+          </Toolbar.Leading>
+          <Toolbar.Content>
+            <Button variant="soft" color="secondary" testID="narrow-middle">
+              Configurar el temporizador de la foto
+            </Button>
+          </Toolbar.Content>
+          <Toolbar.Trailing>
+            <NavigationButton action="confirm" testID="narrow-confirm" />
+          </Toolbar.Trailing>
+        </Toolbar>
+      </View>
       <Text variant="footnote" color="secondary" testID="badge-presses">
         {`Pressed ${presses}`}
       </Text>

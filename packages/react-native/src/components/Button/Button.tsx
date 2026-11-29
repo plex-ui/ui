@@ -126,6 +126,11 @@ export type BarItemStyle = {
   plain?: boolean
   /** A bottom bar's item (Android: a confirm there keeps its circle, not a top bar's text pill). */
   bottom?: boolean
+  /**
+   * In a Toolbar.Content, between the bar's edges: a button with words gives way to them and cuts a one-line label
+   * with an ellipsis, as an iOS bar item does, rather than running under the edges' buttons.
+   */
+  middle?: boolean
 }
 
 export const BarItemContext = createContext<BarItemStyle | null>(null)
@@ -445,7 +450,7 @@ function Spinner({ color }: { color: string }) {
 }
 
 /** Strings and numbers in a row make one label ("Pressed {count}"); an element (an icon) stands on its own. */
-function renderChildren(children: ReactNode, metrics: Metrics, lines = 1) {
+function renderChildren(children: ReactNode, metrics: Metrics, lines = 1, yields = false) {
   const out: ReactNode[] = []
   let label: (string | number)[] = []
   const flush = () => {
@@ -456,7 +461,8 @@ function renderChildren(children: ReactNode, metrics: Metrics, lines = 1) {
         numberOfLines={lines}
         weight={metrics.weight}
         // A label on more lines than one shrinks to the button and centers its lines
-        style={[{ fontSize: metrics.fontSize, lineHeight: metrics.lineHeight }, lines > 1 ? styles.wraps : null]}
+        // A label that gives way to the bar's edges cuts its line
+        style={[{ fontSize: metrics.fontSize, lineHeight: metrics.lineHeight }, lines > 1 ? styles.wraps : yields ? styles.cuts : null]}
       >
         {label.join("")}
       </Text>,
@@ -853,7 +859,10 @@ function ButtonBody({
   const hitSlop = Math.max(0, (minTarget - metrics.height) / 2)
   // Button.module.css: the gutter, or for an icon alone the space beside its icon
   const inset = uniform ? (metrics.height - metrics.iconSize) / 2 : metrics.gutter
+  // A labeled button between a bar's edges gives way to them (BarItemStyle.middle)
+  const yields = !!bar?.middle && !uniform && !block
   const body: ViewStyle = {
+    ...(yields ? styles.shrinks : null),
     // A least height, not a fixed one: a label at a large text size grows the button rather than being cut
     minHeight: metrics.height,
     minWidth: width,
@@ -918,7 +927,7 @@ function ButtonBody({
   const content = (
     <TextColorProvider value={ink}>
       <IconDefaultsProvider size={metrics.iconSize} color={ink}>
-        <Animated.View style={[styles.row, android ? styles.fromTop : null, labelLines > 1 ? styles.shrinks : null, { gap: metrics.gap }, labelMotion]}>{renderChildren(children, metrics, labelLines)}</Animated.View>
+        <Animated.View style={[styles.row, android ? styles.fromTop : null, labelLines > 1 || yields ? styles.shrinks : null, { gap: metrics.gap }, labelMotion]}>{renderChildren(children, metrics, labelLines, yields)}</Animated.View>
         {spinner}
       </IconDefaultsProvider>
     </TextColorProvider>
@@ -938,7 +947,7 @@ function ButtonBody({
   }
   if (glass) {
     return (
-      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, style]}>
+      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, style]}>
         <Glass interactive={!inert} clear={clear} tint={bright ? (pressed && !inert ? colors.pressed : colors.background) : undefined} elevation={bar?.raised ? "raised" : "regular"} radius={metrics.radius} fillToken={pressed && !inert ? (clear ? "--mobile-glass-clear-background-active" : "--mobile-glass-background-active") : undefined} style={[body, { borderRadius: metrics.radius }]}>
           {content}
         </Glass>
@@ -969,4 +978,5 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1, flexShrink: 1 },
   wraps: { flexShrink: 1, minWidth: 0, textAlign: "center" },
   shrinks: { flexShrink: 1, minWidth: 0, maxWidth: "100%" },
+  cuts: { flexShrink: 1, minWidth: 0 },
 })

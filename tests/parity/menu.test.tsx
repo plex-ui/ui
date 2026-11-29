@@ -751,6 +751,9 @@ describe("Menu behaviour parity", () => {
     animation.disabled = disabled
     const result = await walk({}, async (snap) => {
       await pointerDown(trigger())
+      // With animations the enter goes active a frame later: both frameworks reach it before the snapshot (on a busy
+      // CI runner Vue was a frame behind React once)
+      if (!disabled) await settle(50)
       snap()
       await pointerDown(trigger())
       // With animations focus and unmounting wait for the exit
