@@ -1,6 +1,6 @@
 {
   "name": "@plexui/react-native",
-  "version": "0.28.5",
+  "version": "0.28.6",
   "description": "Plex UI components for React Native and Expo: iOS 26 and Material 3, on the shared @plexui/styles tokens",
   "license": "MIT",
   "homepage": "https://plexui.com",
@@ -79,7 +79,7 @@
   "scripts": {
     "build:icons": "node ./scripts/build-icons.mjs",
     "build": "npm run build:icons && rm -rf dist && tsc -p tsconfig.build.json",
-    "typecheck": "npm run build:icons && tsc -p tsconfig.json --noEmit",
+    "typecheck": "npm run build:icons && tsc -p tsconfig.json --noEmit && tsc -p tsconfig.dom.json --noEmit",
     "lint": "eslint src scripts example/App.tsx example/src example/tests example/metro.config.js example/playwright.config.ts",
     "test": "npm run typecheck && npm run lint && npm run test:web --prefix example"
   },

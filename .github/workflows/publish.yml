@@ -184,6 +184,8 @@ jobs:
         run: |
           npm ci --prefix packages/react-native/example
           npm run build --prefix packages/react-native
+          # The package ships its source, which a web app compiles with the DOM's types: its casts must hold there too
+          (cd packages/react-native && npx tsc -p tsconfig.dom.json --noEmit)
           if [ "$DRY_RUN" = "true" ] && [ "$STYLES" = "publish" ]; then
             echo "Dry run: the new @plexui/styles is not on npm, so check-styles-published is skipped."
           else

@@ -10,7 +10,7 @@ import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { lastInputKeyboard, spaceToggles } from "../../internal/a11y"
 import { textOf } from "../../internal/children"
 import { isRTL, mirrored } from "../../internal/direction"
-import { curves } from "../../internal/motion"
+import { curves, springEasing, springKickEasing, type Spring } from "../../internal/motion"
 import { useRipple } from "../../internal/ripple"
 import { RowFrameContext, type RowFrame } from "../../internal/row"
 import { useStillCopy } from "../../internal/stillCopy"
@@ -307,6 +307,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // The submenu's height, measured off the screen before it shows; its step (0 to 1) moves it in and the menu back
   const [subHeight, setSubHeight] = useState<number | null>(null)
   const [step] = useState(() => new Animated.Value(0))
+  // The morph's clocks (MORPH), each 0 to 1 at an even pace: the opening's, and the closing's, which starts from where
+  // the menu stood as it closed (mid-opening as well)
+  const [clock] = useState(() => new Animated.Value(0))
+  const [back] = useState(() => new Animated.Value(0))
+  const [closing, setClosing] = useState<MorphFrom | null>(null)
   const [wasOpen, setWasOpen] = useState(open)
   // Each opening lays the panel out anew: a menu opened again while it still leaves keeps its view, whose size does
   // not change, so it would report no layout and stay where it is measured, off the screen
@@ -320,6 +325,8 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
       setSub(null)
       // A menu closed over its submenu comes back whole
       step.setValue(0)
+      clock.setValue(0)
+      setClosing(null)
     }
   }
   const box = anchor ?? { x: window.width / 2, y: window.height / 2, width: 0, height: 0 }
@@ -422,12 +429,41 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const content = <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>
   const subItems = sub != null ? <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple }}>{sub.items}</SurfaceContext.Provider> : null
   const scale = !theme.reducedMotion && canTransformGlass
+  // A menu grows out of its trigger and goes back into it (MORPH); a context menu lifts its element and scales in by it,
+  // and with reduced motion a menu fades in place
+  const morph = !theme.reducedMotion && context == null
+  const seed: Frame = { x: centre - MORPH.seed / 2, y: box.y + box.height / 2 - MORPH.seed / 2, width: MORPH.seed, height: MORPH.seed }
+  const final: Frame = { x: left, y: top, width: panelWidth, height }
   // The web's keyboard, as the WAI-ARIA menu pattern: focus starts at the chosen item (else the first), the arrows
   // move to the next one and stop at the ends, Home and End go to the first and the last
   const panel = useRef<unknown>(null)
   const subPanel = useRef<unknown>(null)
   const web = Platform.OS === "web"
   const placed = size != null
+  // The opening runs once the panel is placed, from the seed on the trigger
+  useEffect(() => {
+    if (!morph || !open || !placed) return
+    clock.setValue(0)
+    const run = Animated.timing(clock, { toValue: 1, duration: MORPH.open.duration, easing: Easing.linear, useNativeDriver: false })
+    run.start()
+    return () => run.stop()
+  }, [morph, open, placed, clock])
+  // The closing starts from where the opening has got to
+  useEffect(() => {
+    if (!morph || open || !placed) return
+    clock.stopAnimation((at) => {
+      back.setValue(0)
+      setClosing({ ...morphAt(MORPH.open, seed, final, at), rows: MORPH.open.rows(Math.min(at, 1)) })
+    })
+    // Only as it closes: the frames are the ones it closes from
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+  useEffect(() => {
+    if (closing == null) return
+    const run = Animated.timing(back, { toValue: 1, duration: MORPH.close.duration, easing: Easing.linear, useNativeDriver: false })
+    run.start()
+    return () => run.stop()
+  }, [closing, back])
   useEffect(() => {
     if (!web || !open || !placed) return
     // Opened from the keyboard (a key was the last input and the trigger's focus is visible) the focus goes to the
@@ -461,13 +497,34 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const gutter = theme.length("--menu-gutter", 10)
   const stepBack = { transformOrigin: "50% 0", transform: [{ scale: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.968] }) }] }
   const glass = { radius: theme.length("--menu-radius", 34), elevation: "raised" as const, fillToken: "--menu-mobile-background" }
+  // Off the screen until the panel is measured; then the opening's frames, or the closing's from where it stood
+  const side = swap ? "right" : "left"
+  const morphing = morph && placed ? (closing ? morphStyle(back, MORPH.close, closing, seed) : morphStyle(clock, MORPH.open, seed, final)) : null
+  const morphFrame = morphing ? { [side]: morphing.x, top: morphing.y, width: morphing.width, height: morphing.height } : { [side]: 0, top: -window.height - 1000, width: panelWidth, height: 1 }
+  const morphRows =
+    morphing == null
+      ? { [side]: 0, top: 0 }
+      : {
+          [side]: Animated.subtract(final.x, morphing.x),
+          top: Animated.subtract(final.y, morphing.y),
+          opacity: closing ? back.interpolate({ inputRange: [0, 1], outputRange: [closing.rows, 0], easing: MORPH.close.rows }) : clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.rows }),
+          // Closing, the rows go into the trigger with the glass: down to a fifth about the seed's middle
+          ...(closing
+            ? {
+                transformOrigin: `${seed.x + seed.width / 2 - final.x}px ${seed.y + seed.height / 2 - final.y}px`,
+                transform: [{ scale: back.interpolate({ inputRange: [0, 1], outputRange: [1, MORPH.rowsEnd], easing: MORPH.close.rows }) }],
+              }
+            : null),
+        }
+  // The glass fades as it ends on the seed, where the trigger shows again
+  const glassFade = closing ? back.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }) : 1
   // The submenu's heading row covers the row that opened it (its top a gutter above), inside the screen
   const subTop =
     sub == null || subHeight == null
       ? -window.height - 1000
       : Math.max(topEdge, Math.min(sub.y - gutter, window.height - bottomEdge - subHeight))
   return (
-    <Overlay open={open} onDismiss={onClose} motion="menu" testID={testID}>
+    <Overlay open={open} onDismiss={onClose} motion="menu" enter={morph ? MORPH.open.duration : undefined} exit={morph ? MORPH.close.duration + 30 : undefined} testID={testID}>
       {(progress, opening) => (
         <>
           {context ? (
@@ -503,44 +560,77 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
               </View>
             </>
           ) : null}
-          <Animated.View
-            key={openings}
-            ref={panel as never}
-            // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
-            {...(web ? { tabIndex: -1 as const } : null)}
-            accessibilityRole="menu"
-            aria-label={ariaLabel}
-            {...keysOf(panel)}
-            onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
-            style={[
-              styles.surface,
-              horizontal,
-              {
-                top,
-                width: panelWidth,
-                maxHeight,
-                opacity: glassOpacity(progress, opening),
-                // With reduced motion it fades in place
-                transformOrigin: opensUp ? "50% 100%" : "50% 0",
-                transform: scale ? [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] : undefined,
-              },
-            ]}
-          >
-            {/* While a submenu stands over it the menu steps back from its top: 0.968 of its size, its rows at half
-                strength, and a press on it goes back */}
-            <Animated.View style={[styles.shrink, scale ? stepBack : null]}>
-              {/* On the web the glass scales itself: a transform above it would stop its blur */}
-              <Glass {...glass} style={[styles.shrink, { padding: gutter }, !scale && web && !theme.reducedMotion ? (stepBack as ViewStyle) : null]}>
-                {/* A long menu scrolls inside the screen */}
-                <ScrollView style={styles.scroll} bounces={false}>
-                  <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
-                    {content}
-                  </Animated.View>
-                </ScrollView>
-              </Glass>
+          {morph ? (
+            // The glass grows from the seed to the panel, its rows stand where they end and fade in, clipped to it
+            <Animated.View key={openings} style={[styles.surface, morphFrame, scale ? stepBack : null]}>
+              {web ? (
+                // On the web the glass and the clip step back by themselves: a transform above the glass would stop its blur
+                <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: glassFade } as unknown as ViewStyle, !scale ? (stepBack as ViewStyle) : null]} />
+              ) : (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glassFade }]}>
+                  <Glass {...glass} style={StyleSheet.absoluteFill} />
+                </Animated.View>
+              )}
+              <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: glass.radius }, web && !scale ? stepBack : null]}>
+                <Animated.View
+                  ref={panel as never}
+                  {...(web ? { tabIndex: -1 as const } : null)}
+                  accessibilityRole="menu"
+                  aria-label={ariaLabel}
+                  {...keysOf(panel)}
+                  // The rows move as the glass grows, which a phone reports as layouts: only a new size measures again
+                  onLayout={(event) => setSize(sameSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height }))}
+                  style={[styles.surface, morphRows, { width: panelWidth, maxHeight, padding: gutter }]}
+                >
+                  <ScrollView style={styles.scroll} bounces={false}>
+                    <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
+                      {content}
+                    </Animated.View>
+                  </ScrollView>
+                </Animated.View>
+              </Animated.View>
               {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
             </Animated.View>
-          </Animated.View>
+          ) : (
+            <Animated.View
+              key={openings}
+              ref={panel as never}
+              // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
+              {...(web ? { tabIndex: -1 as const } : null)}
+              accessibilityRole="menu"
+              aria-label={ariaLabel}
+              {...keysOf(panel)}
+              onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+              style={[
+                styles.surface,
+                horizontal,
+                {
+                  top,
+                  width: panelWidth,
+                  maxHeight,
+                  opacity: glassOpacity(progress, opening),
+                  // With reduced motion it fades in place
+                  transformOrigin: opensUp ? "50% 100%" : "50% 0",
+                  transform: scale ? [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] : undefined,
+                },
+              ]}
+            >
+              {/* While a submenu stands over it the menu steps back from its top: 0.968 of its size, its rows at half
+                  strength, and a press on it goes back */}
+              <Animated.View style={[styles.shrink, scale ? stepBack : null]}>
+                {/* On the web the glass scales itself: a transform above it would stop its blur */}
+                <Glass {...glass} style={[styles.shrink, { padding: gutter }, !scale && web && !theme.reducedMotion ? (stepBack as ViewStyle) : null]}>
+                  {/* A long menu scrolls inside the screen */}
+                  <ScrollView style={styles.scroll} bounces={false}>
+                    <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
+                      {content}
+                    </Animated.View>
+                  </ScrollView>
+                </Glass>
+                {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
+              </Animated.View>
+            </Animated.View>
+          )}
           {sub ? (
             <Animated.View
               ref={subPanel as never}
@@ -585,6 +675,57 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
 }
 
 type Size = { width: number; height: number }
+type Frame = { x: number; y: number; width: number; height: number }
+/** Where a closing menu starts from: its frame and its rows' opacity as it closed. */
+type MorphFrom = Frame & { rows: number }
+
+type MorphPhase = ReturnType<typeof morphPhase>
+const morphPhase = (duration: number, across: Spring, tall: Spring, middle: Spring & { kick: number }, rows: Spring) => ({
+  duration,
+  across: springEasing(across, duration),
+  tall: springEasing(tall, duration),
+  middle: springEasing(middle, duration),
+  push: springKickEasing(middle, duration),
+  kick: middle.kick,
+  rows: springEasing(rows, duration),
+})
+
+/**
+ * iOS 27.2's menu grows out of its trigger, as UIKit morphs a button into its menu (the presentation layers read frame
+ * by frame on the simulator, a toolbar button's menu of four rows): its glass grows from an 18pt square on the trigger's
+ * middle to the panel, across on one spring (the left edge and the width, ζ 0.75 at ω 18) and down on another (the
+ * height, ζ 0.78 at ω 19.2), its middle 26ms later on a softer one pushed on toward the panel (ζ 0.58 at ω 18.2, at 21.8
+ * times its way a second): so the glass drops past its place and comes back. Its rows stand where they end and fade in
+ * (no bounce, ω 15.8), clipped to the glass. Closing, the glass goes back to the square (ζ 0.8 at ω 12.9 across,
+ * ζ 0.78 at ω 12.2 down), its middle pushed away from the trigger first (ζ 0.85 at ω 17.1, at 26.1 times its way a
+ * second), and the rows go down to a fifth about the square's middle as they fade (ζ 0.85 at ω 18.2). No dim.
+ */
+const MORPH = {
+  seed: 18,
+  rowsEnd: 0.2,
+  open: morphPhase(560, { zeta: 0.751, omega: 17.99 }, { zeta: 0.778, omega: 19.22 }, { zeta: 0.577, omega: 18.21, delay: 26, kick: 21.8 }, { zeta: 1, omega: 15.8 }),
+  close: morphPhase(350, { zeta: 0.801, omega: 12.86 }, { zeta: 0.777, omega: 12.16 }, { zeta: 0.845, omega: 17.1, delay: 15, kick: -26.1 }, { zeta: 0.85, omega: 18.2 }),
+}
+
+/** The morph's frame at its clock, from one frame to another. */
+function morphStyle(clock: Animated.Value, phase: MorphPhase, from: Frame, to: Frame) {
+  const lerp = (a: number, b: number, easing: (x: number) => number) => clock.interpolate({ inputRange: [0, 1], outputRange: [a, b], easing })
+  const fromMiddle = from.y + from.height / 2
+  const toMiddle = to.y + to.height / 2
+  const height = lerp(from.height, to.height, phase.tall)
+  const middle = Animated.add(lerp(fromMiddle, toMiddle, phase.middle), lerp(0, phase.kick * (toMiddle - fromMiddle), phase.push))
+  return { x: lerp(from.x, to.x, phase.across), y: Animated.subtract(middle, Animated.multiply(height, 0.5)), width: lerp(from.width, to.width, phase.across), height }
+}
+
+/** The same frame as numbers, at a point of the clock. */
+function morphAt(phase: MorphPhase, from: Frame, to: Frame, at: number): Frame {
+  const lerp = (a: number, b: number, easing: (x: number) => number) => a + (b - a) * easing(at)
+  const fromMiddle = from.y + from.height / 2
+  const toMiddle = to.y + to.height / 2
+  const height = lerp(from.height, to.height, phase.tall)
+  const middle = lerp(fromMiddle, toMiddle, phase.middle) + phase.kick * (toMiddle - fromMiddle) * phase.push(at)
+  return { x: lerp(from.x, to.x, phase.across), y: middle - height / 2, width: lerp(from.width, to.width, phase.across), height }
+}
 const sameSize = (next: Size) => (current: Size | null) => (current && current.width === next.width && current.height === next.height ? current : next)
 
 /**
@@ -1482,6 +1623,8 @@ const styles = StyleSheet.create({
   preview: { position: "absolute", overflow: "hidden" },
   trigger: { alignSelf: "flex-start" },
   surface: { position: "absolute", outlineWidth: 0, outlineStyle: "none" as "solid" },
+  // The morph's clip: the glass's own shape, which a small frame turns round
+  clip: { overflow: "hidden", borderCurve: "continuous" },
   shrink: { flexShrink: 1 },
   scroll: { flexGrow: 0 },
   // Android's popup: 12dp corners, the items flush with its edges, a soft shadow

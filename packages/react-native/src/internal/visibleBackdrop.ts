@@ -92,7 +92,7 @@ export function useVisibleBackdrop(enabled: boolean, radius: number) {
   const web = Platform.OS === "web" && enabled
   useEffect(() => {
     const own = node.current
-    const view = (globalThis as { window?: DomWindow }).window
+    const view = (globalThis as unknown as { window?: DomWindow }).window
     if (!web || own == null || view == null || typeof own.getBoundingClientRect !== "function") return
     const clips = scrollers(own, view)
     if (clips.length === 0) return

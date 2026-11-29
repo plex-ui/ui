@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.6 (2026-11-29)
+
+### Changed
+
+- **An iOS menu grows out of its trigger**, as iOS 27.2 morphs a button into its menu (UIKit's frames read one by one on the simulator). Its glass grows from an 18pt round on the trigger's middle to the panel, on its own spring across (ζ 0.75, ω 18) and down (ζ 0.78, ω 19.2). Its middle follows on a softer spring pushed on toward the panel, so the glass drops past its place and comes back. Its rows stand where they end, clipped to the glass, and fade in (ω 15.8). Closing, the glass goes back into the trigger (ζ 0.8, ω 12.9), first pushed away from it, while the rows shrink to a fifth about the trigger's middle as they fade. A menu closed mid-opening goes back from where it stood. No transform touches the glass, so the web's blur stays on throughout. A context menu keeps its lift, and with reduced motion a menu fades in place.
+
+### Fixed
+
+- **The source type-checks in an app with the DOM's types**: `strict` `tsc` stopped at a cast of `globalThis` in the web glass's scroller clip (`visibleBackdrop.ts`), which `skipLibCheck` does not cover since the package ships its source. The release now checks the source against the DOM's types as well.
+
 ## @plexui/react-native 0.28.5 (2026-11-29)
 
 ### Added

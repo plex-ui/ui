@@ -1,0 +1,6 @@
+{
+  // A web app compiles the package's source with the DOM's types: its casts must hold against them too
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"] },
+  "include": ["src/**/*.ts", "src/**/*.tsx"]
+}
