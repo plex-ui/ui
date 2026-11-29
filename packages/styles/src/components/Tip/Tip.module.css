@@ -219,7 +219,7 @@
 
 /* iPhone (plan 171, owner 08.11, comments 46 to 50). Apple's cards differ from app to app (IMG_5723, 5725,
    5726, 5728, 5729, 5730); a tip takes the shape TipKit's own tip and most of them share. It is the card of a
-   grouped list: opaque as a grouped cell, 26 corners, no shadow (white on 242,242,246), its content at the iOS
+   grouped list in shape, 26 corners, no shadow, its content at the iOS
    layout margin (20 at 430pt). The symbol is a 36 tile at the margin and the text starts 12 after it (IMG_5726);
    the title line starts 14 down, the 15/20 description right under it in the secondary label, and the whole
    message stops short of Close. Close is a bare 12pt glyph in the tertiary label (197,197,199), its center 28
@@ -241,8 +241,39 @@
     --tip-close-offset: 17px;
     --tip-close-icon-size: 22px;
     border-radius: 26px;
-    background: var(--mobile-surface-grouped-secondary, var(--tip-background));
+    /* TipKit's own card (TipView, iOS 27.2 on the simulator): 242,242,247 on a white screen (28,28,30 on black), the
+       label color at 5% (10% at night) over the screen, so it reads on a plain and on a grouped background alike
+       (owner 29.11: a white card «почти сливается» with the grouped gray), and its hairline rim, the label color at 5%
+       fading inward over 1pt (230 at the edge in light, 38 in dark) */
+    background: var(--tip-mobile-background);
+    box-shadow: inset 0 0 1px 0.5px var(--tip-mobile-rim-color);
   }
+
+  /* With an arrow the rim leaves the arrow's foot open, so no line parts the card from its arrow (owner 29.11:
+     «появилась полоска между карточкой и клювом/стрелкой тултипа»): it is drawn over the card, the foot masked out */
+  .Tip[data-arrow-edge]:not(:where([data-platform="android"] *)) {
+    --tip-arrow-foot: var(--tip-arrow-width);
+    --tip-arrow-foot-position: 50% 100%;
+    --tip-arrow-foot-size: var(--tip-arrow-foot) 2px;
+    box-shadow: none;
+
+    &::after {
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 0 1px 0.5px var(--tip-mobile-rim-color);
+      content: "";
+      pointer-events: none;
+      mask:
+        linear-gradient(#000 0 0),
+        linear-gradient(#000 0 0) var(--tip-arrow-foot-position) / var(--tip-arrow-foot-size) no-repeat;
+      mask-composite: exclude;
+    }
+  }
+
+  .Tip[data-arrow-edge="top"] { --tip-arrow-foot-position: 50% 0; }
+  .Tip[data-arrow-edge="left"] { --tip-arrow-foot-position: 0 50%; --tip-arrow-foot-size: 2px var(--tip-arrow-foot); }
+  .Tip[data-arrow-edge="right"] { --tip-arrow-foot-position: 100% 50%; --tip-arrow-foot-size: 2px var(--tip-arrow-foot); }
 
   .Icon {
     margin-inline-start: 0;
@@ -346,35 +377,32 @@
     max-width: none;
   }
 
-  /* On iOS a tip with button actions is TipKit's mini tip (its kit's Hint View): 22 over the title, 4 between the
-     title and the message, 22 from the words to the action and 16 under it; the action a 50 capsule across the tip,
-     its 17 Semibold label in the action's color (the accent for a primary one) on that color at 8% over the gray
-     at 8% (rgba 116 116 128). The Android look keeps the Button as given. */
+  /* On iOS a tip with button actions is TipKit's (TipView on iOS 26 and 27.2, measured on the simulator): 22 over
+     the title, 4 between the title and the message, 22 from the words to the actions and 16 under them; the actions
+     capsules side by side, 8 apart, 48 tall with a 17/22 label, each its Button's own color and variant. TipKit's own
+     look is an accent action (`color="accent"`) beside iOS's Gray (`variant="outline"`, or a soft secondary one with
+     the words in the text color). The Android look keeps them across the tip. */
   .Tip[data-mobile-actions="buttons"]:has(> .Actions):not(:where([data-platform="android"] *)) {
     --tip-padding-top: 22px;
     --tip-gap: 22px;
     --tip-description-gap: 4px;
 
-    & > .Actions > [data-variant][data-color] {
-      --tip-mini-ink: var(--tip-action-color, var(--color-accent));
-      --button-size: 50px;
+    & > .Actions {
+      flex-direction: row;
+      gap: 8px;
+    }
+
+    /* A label too long for its half wraps to a second line and its capsule grows, as the native tip's words do */
+    & > .Actions > [data-variant] {
       --button-gutter: 20px;
-      --button-font-size: 17px;
-      --button-line-height: 18px;
-      --button-font-weight: var(--font-weight-semibold);
-      font-weight: var(--font-weight-semibold);
-    }
-
-    /* The colors for an action that takes presses: a disabled one keeps the Button's disabled look */
-    & > .Actions > [data-variant][data-color]:not([data-disabled]) {
-      --button-text-color: var(--tip-mini-ink);
-      --button-text-color-hover: var(--tip-mini-ink);
-      --button-background-color: color-mix(in srgb, var(--tip-mini-ink) 8%, rgb(116 116 128 / 0.08));
-      --button-background-color-hover: var(--button-background-color);
-    }
-
-    & > .Actions > [data-color="primary"] {
-      --tip-action-color: var(--color-accent);
+      flex: 1 1 0;
+      width: auto;
+      height: auto;
+      min-height: var(--button-size);
+      padding-block: calc((var(--button-size) - var(--button-line-height)) / 2);
+      text-align: center;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   }
 
@@ -387,6 +415,15 @@
       -webkit-backdrop-filter: var(--dialog-alert-backdrop-filter, none);
       backdrop-filter: var(--dialog-alert-backdrop-filter, none);
     }
+  }
+
+  /* On the popover's glass a gray action (a soft primary or secondary one, an outline one, iOS's Gray) takes the
+     alert's fill, see-through as the Dialog's alert actions, its press that fill faded as a soft button's */
+  .Popover > .Tip[data-mobile-actions="buttons"] > .Actions > :is([data-variant="soft"]:where([data-color="primary"], [data-color="secondary"]), [data-variant="outline"]):not([data-disabled]):not(:where([data-platform="android"] *)) {
+    --button-background-color: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
+    --button-background-color-hover: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
+    --button-background-color-active: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
+    --button-outline-context-background: var(--dialog-alert-fill, var(--color-background-primary-soft-alpha));
   }
 
   .Arrow {
@@ -417,6 +454,8 @@
     --tip-description-gap: 2px;
     column-gap: 16px;
     border-radius: 16px;
+    background: var(--mobile-surface-grouped-secondary, var(--tip-background));
+    box-shadow: none;
   }
 
   [data-platform="android"] .Tip .Title {

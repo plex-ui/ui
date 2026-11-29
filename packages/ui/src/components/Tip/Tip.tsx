@@ -28,7 +28,8 @@ type TipContentProps = {
   actions?: ReactNode
   /**
    * How the actions show at 767px and below: rows of text under a separator, as iOS tips show them, or the buttons
-   * as given, each a full-width capsule under the message, as an iOS card that asks for a permission.
+   * as given, in their own color and variant: on iOS capsules side by side under the message, as TipKit's actions
+   * (a gray one takes the alert's fill on a popover's glass), across the tip on Android.
    * @default "rows"
    */
   mobileActions?: TipMobileActions

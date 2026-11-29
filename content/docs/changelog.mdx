@@ -7,6 +7,42 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.16 (2026-11-29)
+
+`@plexui/ui` 0.62.16 and `@plexui/styles` 0.17.15 (the Tip's look is in styles 0.17.15, for ui and vue).
+
+### Changed
+
+- **A tip's button actions on an iPhone stand side by side in their own colors** (`mobileActions="buttons"`, React and Vue). Each is its Button in its own color and variant, as TipKit's actions on iOS 26 and 27.2 (measured on the simulator): capsules 8px apart, 48px tall with a 17px label, not the tinted capsule of one style they had. A `color="secondary" variant="soft"` action is the gray capsule with the words in the text color; TipKit's own look is `color="accent"` beside `variant="outline"`. On a popover tip's glass a gray action takes the alert's fill (`--dialog-alert-fill`), as a Dialog alert's actions.
+- **An inline tip on an iPhone is TipKit's card**: the label color at 5% (10% at night) over the screen, 242 on white and 28 on black as iOS 27.2 draws a TipView, with its hairline rim (`--tip-mobile-background`, `--tip-mobile-rim-color`). The white card it was nearly vanished on the grouped gray; it now reads on a plain and a grouped background alike.
+
+### Fixed
+
+- **No line parts a phone tip's card from its arrow.** With `arrowEdge` the card's hairline rim leaves the arrow's foot open; it ran across it, a gray stripe between the card and the arrow.
+- **A long action label wraps in a phone tip** (`mobileActions="buttons"`): it goes to a second line and its capsule grows, as the native tip's words do, instead of spilling out of a half-width capsule.
+- **An outline action on a phone popover tip's glass is the gray capsule** as a soft one: it takes the alert's fill (`--dialog-alert-fill`); it stayed see-through.
+
+### Docs
+
+- Tip: the actions' look and TipKit's card; in the Overview (React and Vue) the button the tip points at keeps its place as the tip moves to its other side.
+
+## @plexui/react-native 0.28.3 (2026-11-29)
+
+### Changed
+
+- **A Tip's button actions keep their Button's look on iOS** (`mobileActions="buttons"`). Each is its Button in its own color and variant, as TipKit's actions on iOS 26 and 27.2 (measured on the simulator): capsules side by side 8 apart, 48pt tall with a 17/22 label, two lines at most, not the tinted capsule of one style they had. A `color="secondary" variant="soft"` action is the gray capsule with the words in the text color; TipKit's own look is `color="accent"` beside `variant="outline"` (iOS's Gray). On a `Tip.Popover`'s glass a gray action takes the alert's fill (`--dialog-alert-fill`), as a Dialog alert's actions. Android keeps them across the tip.
+- **An inline Tip on iOS is TipKit's card**: the label color at 5% (10% at night) over the screen, 242 on white and 28 on black as iOS 27.2 draws a TipView, with its hairline rim (`--tip-mobile-background`, `--tip-mobile-rim-color`). The white card it was nearly vanished on the grouped gray; it now reads on a plain and a grouped background alike.
+
+### Fixed
+
+- **A soft Button reads on any screen.** Its fill is the web's, the color at a low alpha (`--color-background-*-soft-alpha`), so a gray one darkens a grouped background as iOS's Gray fill does; the opaque tint it had was nearly the grouped gray itself (237 on 243). An outline one on iOS, iOS's Gray, the same.
+- **An inline Tip with an arrow on iOS is one shape**, as TipKit draws it: the card and its arrow are one fill with the hairline rim round both. The arrow stood apart from the see-through card, and the card's rim ran across its foot, a gray stripe between them.
+- **A `Tip.Popover` opened from a toolbar's slot or a List header's action keeps its actions out of their look**: they are the tip's capsules in their own colors, not the bar's glass buttons or the header's tinted action.
+
+### Docs
+
+- Tip: the actions' look and TipKit's card; in the Overview the button the tip points at stands in the screen's middle and keeps its place as the tip shows, closes or moves to its other side.
+
 ## @plexui/react-native 0.28.2 (2026-11-29)
 
 ### Fixed

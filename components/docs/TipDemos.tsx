@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { Button } from '@plexui/ui/components/Button';
 import { Bell, Filter } from '@plexui/ui/components/Icon';
 import { Tip } from '@plexui/ui/components/Tip';
 import { controlsTableStyle, DemoControlBoolean, Segments } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
 
-// On a phone an inline tip is the opaque card of a grouped list, so it sits on the grouped surface (as in Wallet)
+// On a phone the preview stands on the grouped surface; an inline tip is TipKit's gray card, which reads on it too
 function Stage({ children }: { children: ReactElement }) {
   const phone = usePhoneRows();
   return phone ? (
@@ -48,6 +48,35 @@ export function TipOverviewDemo() {
       <Bell />
     </Button>
   );
+  // The tip's height, kept while it is closed: the room on each side of the button
+  const [tipHeight, setTipHeight] = useState(0);
+  const observer = useRef<ResizeObserver | null>(null);
+  const measure = useCallback((node: HTMLDivElement | null) => {
+    observer.current?.disconnect();
+    if (!node) return;
+    observer.current = new ResizeObserver(() => setTipHeight(Math.round(node.getBoundingClientRect().height)));
+    observer.current.observe(node);
+  }, []);
+  const card = (className: string) => (
+    <Tip
+      icon={icon ? <Bell /> : undefined}
+      title="Turn on notifications"
+      description="Get a message when someone replies to your post or mentions you."
+      onClose={onClose ? () => setShown(false) : undefined}
+      actions={actions === 'none' ? undefined : (
+        <>
+          {actions === 'two' && <Button color="secondary" variant="soft" size="sm" pill>Not now</Button>}
+          <Button color="primary" variant={actions === 'two' ? 'solid' : 'soft'} size="sm" pill>Turn on</Button>
+        </>
+      )}
+      mobileActions={actions === 'none' ? undefined : mobileActions}
+      arrowEdge={edge === 'none' ? undefined : edge}
+      className={className}
+    />
+  );
+  const again = <Button color="secondary" variant="soft" onClick={() => setShown(true)}>Show the tip again</Button>;
+  // Over or under the button the tip is measured, so the rooms keep its height while it is closed
+  const tip = shown ? <div ref={measure} className="w-full">{card('w-full')}</div> : again;
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
@@ -58,29 +87,23 @@ export function TipOverviewDemo() {
         <Segments name="arrowEdge" options={phone ? PHONE_ARROW_EDGES : ARROW_EDGES} value={edge} onChange={setArrowEdge} />
       </div>
       <Stage>
-        <div className={`flex w-full md:max-w-[360px] items-center gap-1 ${sideways ? 'flex-row' : 'flex-col'}`}>
-          {before && control}
-          {shown ? (
-            <Tip
-              icon={icon ? <Bell /> : undefined}
-              title="Turn on notifications"
-              description="Get a message when someone replies to your post or mentions you."
-              onClose={onClose ? () => setShown(false) : undefined}
-              actions={actions === 'none' ? undefined : (
-                <>
-                  {actions === 'two' && <Button color="primary" variant="soft" size="sm" pill>Not now</Button>}
-                  <Button color="primary" variant={actions === 'two' ? 'solid' : 'soft'} size="sm" pill>Turn on</Button>
-                </>
-              )}
-              mobileActions={actions === 'none' ? undefined : mobileActions}
-              arrowEdge={edge === 'none' ? undefined : edge}
-              className={sideways ? 'min-w-0 flex-1' : 'w-full'}
-            />
-          ) : (
-            <Button color="secondary" variant="soft" onClick={() => setShown(true)}>Show the tip again</Button>
-          )}
-          {!before && control}
-        </div>
+        {sideways ? (
+          <div className="flex w-full md:max-w-[360px] flex-row items-center gap-1">
+            {before && control}
+            {shown ? card('min-w-0 flex-1') : again}
+            {!before && control}
+          </div>
+        ) : edge === 'none' ? (
+          <div className="flex w-full md:max-w-[360px] flex-col items-center">{shown ? card('w-full') : again}</div>
+        ) : (
+          // The button stays in its place (owner 29.11: «почему не по центру экрана показать, чтобы не прыгала?»):
+          // the room over it and under it are as tall as the tip, which stands in one of them
+          <div className="flex w-full md:max-w-[360px] flex-col items-center">
+            <div className="flex w-full flex-col items-center justify-end pb-1" style={{ minHeight: tipHeight + 4 }}>{edge === 'bottom' && tip}</div>
+            {control}
+            <div className="flex w-full flex-col items-center justify-start pt-1" style={{ minHeight: tipHeight + 4 }}>{edge === 'top' && tip}</div>
+          </div>
+        )}
       </Stage>
     </>
   );

@@ -141,7 +141,7 @@ function canvasBody(layout: Layout, background: string, minHeight: number, title
     return (
       <View style={{ flex: 1, backgroundColor: background }}>
         <Toolbar background="none">{title ? <Toolbar.Title>{title}</Toolbar.Title> : null}</Toolbar>
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: inset, paddingTop: top, paddingBottom: bottom + inset, gap }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, paddingHorizontal: inset, paddingTop: top, paddingBottom: bottom + inset, gap }}>
           {children}
         </ScrollView>
       </View>

@@ -46,3 +46,5 @@ export const Polygon = shape('polygon');
 export const Defs = shape('defs');
 export const LinearGradient = shape('linearGradient');
 export const Stop = shape('stop');
+// A clip: the rim inside an inline tip's outline
+export const ClipPath = shape('clipPath');

@@ -162,6 +162,13 @@ export const BarFieldContext = createContext<{
 export type ListAction = "header" | "row"
 export const ListActionContext = createContext<ListAction | null>(null)
 
+/**
+ * iOS: buttons that stand on a surface of glass, as a popover tip's actions: a gray button there (a soft primary or
+ * secondary one, or an outline one, which is iOS's Gray) takes the fill of an alert's actions (`--dialog-alert-fill`,
+ * about 13% of the label color), see-through over the glass as the Dialog's alert sets it, not a screen's opaque gray.
+ */
+export const GlassSurfaceContext = createContext(false)
+
 /** The control icon size a button size falls back to (Button.module.css). */
 const CONTROL_ICON: Record<ControlSize, string> = { "3xs": "xs", "2xs": "sm", xs: "sm", sm: "md", md: "md", lg: "md", xl: "md", "2xl": "lg", "3xl": "lg" }
 
@@ -285,14 +292,16 @@ export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVa
       case "soft":
         return selected
           ? { background: c(`background-${color}-solid`), pressed: c(`background-${color}-solid-active`), text: c(`text-${color}-solid`) }
-          : { background: c(`background-${color}-soft`), pressed: c(`background-${color}-soft-active`), text: c(`text-${color}-soft`) }
+          : // The web's soft fill: the color at a low alpha, so a soft button reads on any screen (a gray one on the
+            // grouped gray darkens it as iOS's Gray fill does), not an opaque tint that nearly matches it
+            { background: c(`background-${color}-soft-alpha`), pressed: c(`background-${color}-soft-alpha-active`), text: c(`text-${color}-soft`) }
       case "outline":
         // iOS has no outlined button: its styles are Filled, Tinted, Gray and Plain. An outline button is the Gray
         // one there, the neutral soft fill with the label in the button's color
         if (theme.isIOS) {
           return {
-            background: selected ? c(`background-${color}-outline-active`) : c("background-secondary-soft"),
-            pressed: c("background-secondary-soft-active"),
+            background: selected ? c(`background-${color}-outline-active`) : c("background-secondary-soft-alpha"),
+            pressed: c("background-secondary-soft-alpha-active"),
             text: c(`text-${color}-outline`),
           }
         }
@@ -331,7 +340,7 @@ function accentColors(theme: Theme, variant: ButtonVariant, selected: boolean): 
     case "soft":
       return selected ? solid : { background: theme.color("--color-background-accent-soft"), pressed: layer, text: ink }
     case "outline":
-      if (theme.isIOS) return { background: selected ? layer : theme.color("--color-background-secondary-soft"), pressed: theme.color("--color-background-secondary-soft-active"), text: ink }
+      if (theme.isIOS) return { background: selected ? layer : theme.color("--color-background-secondary-soft-alpha"), pressed: theme.color("--color-background-secondary-soft-alpha-active"), text: ink }
       return { background: selected ? layer : "transparent", pressed: layer, text: ink, border: accent }
     case "ghost":
       return { background: selected ? layer : "transparent", pressed: layer, text: ink }
@@ -625,6 +634,7 @@ function ButtonBody({
 }: ButtonProps) {
   const theme = useTheme()
   const bar = useContext(BarItemContext)
+  const onGlass = useContext(GlassSurfaceContext)
   const sized = buttonMetrics(theme, size, shape, uniform)
   const base: Metrics = {
     ...sized,
@@ -703,7 +713,14 @@ function ButtonBody({
         ? theme.color("--color-background-accent-solid", theme.colors.accent)
         : theme.color(`--color-background-${color}-solid`)
       : null
-  const colors: typeof barred = glassTint
+  // A gray button on a surface of glass (GlassSurfaceContext): the alert's fill, its press the fill at 70% as a soft one's
+  const alertFill =
+    onGlass && theme.isIOS && !bar && !disabled && mobileMaterial == null && (variant === "outline" || (variant === "soft" && !selected && (color === "primary" || color === "secondary")))
+      ? theme.color("--dialog-alert-fill", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.15)")
+      : null
+  const colors: typeof barred = alertFill
+    ? { ...barred, background: alertFill, pressed: withAlpha(alertFill, 0.7) }
+    : glassTint
     ? { ...barred, text: glassTint }
     : groupClear
     ? {

@@ -1,16 +1,16 @@
-import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react"
-import { ActivityIndicator, I18nManager, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react"
+import { I18nManager, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
-import Svg, { Path } from "react-native-svg"
+import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
 import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable, textOf } from "../../internal/children"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
-import { accentText, barSurface, controlHighlight, dangerText, elevationShadow, withAlpha } from "../../theme/material"
+import { accentText, barSurface, controlHighlight, dangerText, elevationShadow } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { Button, type ButtonColor, type ButtonProps } from "../Button/Button"
+import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { useMenuAnchor } from "../Menu/Menu"
 import { Text, TextColorProvider } from "../Text/Text"
@@ -35,8 +35,9 @@ type TipContentProps = {
   actions?: ReactNode
   /**
    * `rows`: each action a row of text in its button's color under a separator, as iOS tips show them (text buttons on
-   * Android); `buttons`: each Button as given, a full-width capsule under the message, as an iOS card that asks for a
-   * permission. @default "rows"
+   * Android); `buttons`: each Button as given, in its own color and variant: on iOS capsules side by side under the
+   * message, as TipKit's actions (a gray one takes the alert's fill on a popover's glass), across the tip on Android.
+   * @default "rows"
    */
   mobileActions?: TipMobileActions
 }
@@ -358,6 +359,8 @@ type TipBodyProps = TipContentProps & {
   closeLabel: string
   /** The card's fill; transparent over the popover's glass. */
   background?: string
+  /** The tip stands on glass (a popover on iOS): a gray action takes the alert's fill. */
+  glass?: boolean
   role?: "note"
   testID?: string
   style?: StyleProp<ViewStyle>
@@ -365,7 +368,7 @@ type TipBodyProps = TipContentProps & {
   children?: ReactNode
 }
 
-function TipBody({ title, description, icon, actions, mobileActions = "rows", onClose, closeLabel, background, role, testID, style, onLayout, children }: TipBodyProps) {
+function TipBody({ title, description, icon, actions, mobileActions = "rows", onClose, closeLabel, background, glass = false, role, testID, style, onLayout, children }: TipBodyProps) {
   const theme = useTheme()
   const android = theme.isAndroid
   const m = metricsOf(theme)
@@ -422,10 +425,18 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
         <View
           style={[
             styles.actions,
-            buttons ? styles.buttons : android ? [styles.androidActions, { marginStart: textStart - ANDROID_TEXT_BUTTON_INSET }] : { paddingStart: textStart },
+            buttons ? (android ? styles.buttons : styles.tipKitButtons) : android ? [styles.androidActions, { marginStart: textStart - ANDROID_TEXT_BUTTON_INSET }] : { paddingStart: textStart },
           ]}
         >
-          {items.map((item, index) => (buttons ? <ActionButton key={index} item={item} /> : <ActionRow key={index} item={item} />))}
+          {/* A tip opened from a toolbar's slot or a list header's action keeps its actions out of the bar's and the
+              header's look, on the tip's glass or card */}
+          <BarItemContext.Provider value={null}>
+            <ListActionContext.Provider value={null}>
+              <GlassSurfaceContext.Provider value={glass}>
+                {items.map((item, index) => (buttons ? <ActionButton key={index} item={item} /> : <ActionRow key={index} item={item} />))}
+              </GlassSurfaceContext.Provider>
+            </ListActionContext.Provider>
+          </BarItemContext.Provider>
         </View>
       ) : null}
       {closable ? (
@@ -447,66 +458,19 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
 }
 
 /**
- * An action as a capsule across the tip. On iOS it is TipKit's action (the kit's Hint View): 50 tall, a 17 Semibold
- * label in the action's color (the accent for a primary one) on that color at 8% over the gray fill at 8%. On Android
- * the Button keeps its color and variant, a 40dp capsule.
+ * An action as a capsule, its Button's own color and variant. On iOS TipKit's actions (TipView on iOS 26 and 27.2,
+ * measured on the simulator): capsules side by side, 8 apart, 48 tall with a 17/22 label, two lines at most; TipKit's
+ * own look is an accent one (`color="accent"`) beside iOS's Gray (`variant="outline"`, or `color="secondary"
+ * variant="soft"` with the words in the text color). On a popover's glass a gray one takes the alert's fill. On Android
+ * a 40dp capsule across the tip.
  */
 function ActionButton({ item }: { item: ReactNode }) {
   const theme = useTheme()
   if (!isValidElement(item) || item.type !== Button) return <>{item}</>
   const button = item as ReactElement<ButtonProps>
   if (theme.isAndroid) return cloneElement(button, { size: "lg", pill: true, block: true })
-  // The Button's look props stay here; its handlers, ref and accessibility props pass on to the capsule
-  /* eslint-disable @typescript-eslint/no-unused-vars */
-  const {
-    color = "primary",
-    children,
-    disabled = false,
-    loading = false,
-    inert: inertProp = loading,
-    variant,
-    size,
-    pill,
-    shape,
-    mobileMaterial,
-    uniform,
-    block,
-    labelLines,
-    selected,
-    iconSize,
-    gutterSize,
-    opticallyAlign,
-    style,
-    accessibilityState,
-    ...pressable
-  } = button.props
-  /* eslint-enable @typescript-eslint/no-unused-vars */
-  // As the Button: a loading or inert action takes no presses and keeps its look; a disabled one dims
-  const inert = disabled || inertProp
-  const ink = color === "primary" || color === "accent" ? theme.colors.accent : theme.color(`--color-text-${color}-ghost`, theme.colors.accent)
-  return (
-    <Pressable
-      accessibilityRole="button"
-      {...pressable}
-      accessibilityState={{ ...accessibilityState, disabled: inert, busy: loading }}
-      aria-busy={loading}
-      disabled={inert}
-      style={({ pressed }) => [styles.miniAction, { backgroundColor: MINI_GRAY, opacity: disabled ? 0.4 : 1 }, pressed && !inert ? styles.pressed : null]}
-    >
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.miniActionTint, { backgroundColor: withAlpha(ink, 0.08) }]} />
-      {loading ? (
-        <ActivityIndicator color={ink} />
-      ) : (
-        <Text variant="body" weight="semibold" numberOfLines={2} style={styles.miniLabel} color={ink}>
-          {children as ReactNode}
-        </Text>
-      )}
-    </Pressable>
-  )
+  return cloneElement(button, { size: "xl", pill: true, block: true, labelLines: button.props.labelLines ?? 2, style: [styles.tipKitAction, button.props.style] })
 }
-
-/** The gray under a TipKit action's tint: the kit's rgba(116, 116, 128, 0.08). */
-const MINI_GRAY = "rgba(116, 116, 128, 0.08)"
 
 /**
  * An action as a row of text in its Button's color under a separator, 46 tall, as iOS tips list them; on Android a
@@ -583,6 +547,38 @@ function TipArrow({ edge, color, under, offset, length }: { edge: TipArrowEdge; 
 }
 
 /**
+ * An inline tip's card and its arrow as one shape on iOS, as TipKit draws them: the card is see-through, so an arrow
+ * of its own beside it would part from it, and its rim would run across the arrow's foot (owner 29.11: «появилась
+ * полоска между карточкой и клювом/стрелкой тултипа»). One fill, and the hairline rim round the whole outline inside
+ * it, the label color at 5% fading inward over 1pt as the card's own (two strokes, each half of it, 1/3 and 2/3 deep).
+ */
+function TipShape({ size, edge, at, corners, arrow, fill, rim }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; fill: string; rim: string }) {
+  const clip = `tip-rim-${useId().replace(/[^\w-]/g, "")}`
+  const { width, height } = size
+  const x = edge === "left" ? arrow.height : 0
+  const y = edge === "top" ? arrow.height : 0
+  const boxWidth = width + (edge === "left" || edge === "right" ? arrow.height : 0)
+  const boxHeight = height + (edge === "top" || edge === "bottom" ? arrow.height : 0)
+  const outline = tipOutline({ width, height, x, y, edge, at, corners, arrow })
+  return (
+    <View pointerEvents="none" aria-hidden testID="tip-shape" style={[styles.layer, physical({ left: -x, top: -y }), { width: boxWidth, height: boxHeight }]}>
+      <Svg width={boxWidth} height={boxHeight} viewBox={`0 0 ${boxWidth} ${boxHeight}`}>
+        <Defs>
+          <ClipPath id={clip}>
+            <Path d={outline} />
+          </ClipPath>
+        </Defs>
+        <Path d={outline} fill={fill} />
+        <G clipPath={`url(#${clip})`}>
+          <Path d={outline} fill="none" stroke={rim} strokeOpacity={0.5} strokeWidth={4 / 3} />
+          <Path d={outline} fill="none" stroke={rim} strokeOpacity={0.5} strokeWidth={2 / 3} />
+        </G>
+      </Svg>
+    </View>
+  )
+}
+
+/**
  * A tip inside the page, as @plexui/ui's Tip on a phone (TipKit's inline tip): a title, a description, an optional
  * symbol, actions and Close, on the card of a grouped list; `arrowEdge` adds TipKit's annotation arrow. On Android the
  * same card in the Plex Android look, laid out as Material 3's rich tooltip.
@@ -591,7 +587,11 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
   const theme = useTheme()
   const m = metricsOf(theme)
   const { arrow } = m
-  const fill = theme.colors.groupedSurface
+  // iOS: TipKit's own card (TipView, iOS 27.2): the label color at 5% (10% at night) over the screen, 242 on white and
+  // 28 on black, so it reads on a plain and a grouped background alike, with its hairline rim (the label color at 5%
+  // fading inward over 1pt); Android the card of the screen's cells
+  const fill = theme.isAndroid ? theme.colors.groupedSurface : theme.color("--tip-mobile-background", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(13, 13, 13, 0.05)")
+  const rimColor = theme.color("--tip-mobile-rim-color", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(13, 13, 13, 0.05)")
   // The tip's size, for an arrow set off the middle: it keeps clear of the far corner too. Both sides are measured
   // from the first layout (React Native Web observes a view only from its mount), the edge's length read from the
   // current edge, so an arrow turned to another edge or given an offset later clamps against the size it has now.
@@ -609,6 +609,13 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
         : Math.max(nearest, arrowOffset)
       : undefined
   const corners = arrowEdge && at != null ? cornerStyle(physicalCorners(tipCorners(theme, arrowEdge, at, length, m.radius, arrow))) : null
+  // iOS draws a tip with an arrow as one shape once it is measured (till then its card and arrow, without the rim);
+  // one without an arrow keeps its card's rim
+  const shape =
+    !theme.isAndroid && arrowEdge && size != null && length != null ? (
+      <TipShape size={size} edge={arrowEdge} at={at ?? length / 2} corners={tipCorners(theme, arrowEdge, at ?? length / 2, length, m.radius, arrow)} arrow={arrow} fill={fill} rim={rimColor} />
+    ) : null
+  const rim: ViewStyle | null = theme.isAndroid || arrowEdge ? null : { boxShadow: `inset 0 0 1px 0.5px ${rimColor}` }
   return (
     <TipBody
       {...content}
@@ -616,14 +623,14 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
       closeLabel={closeLabel}
       role="note"
       testID={testID}
-      background={fill}
+      background={shape ? "transparent" : fill}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout
         setSize((prev) => (prev != null && prev.width === width && prev.height === height ? prev : { width, height }))
       }}
-      style={[room, corners, style]}
+      style={[room, corners, rim, style]}
     >
-      {arrowEdge ? <TipArrow edge={arrowEdge} color={fill} offset={at} /> : null}
+      {shape ?? (arrowEdge ? <TipArrow edge={arrowEdge} color={fill} offset={at} /> : null)}
     </TipBody>
   )
 }
@@ -689,7 +696,7 @@ function TipPopover({
   // glass on the tip), and where nothing blurs both on the glass's opaque surface
   const webGlass = !android && Platform.OS === "web" && under == null
   const body = (
-    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" />
+    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!android} />
   )
   return (
     <>
@@ -760,9 +767,8 @@ const styles = StyleSheet.create({
   actions: { flexBasis: "100%", flexGrow: 1, flexDirection: "column" },
   buttons: { gap: 10 },
   miniDescription: { marginTop: 4 },
-  miniAction: { minHeight: 50, paddingHorizontal: 20, paddingVertical: 14, borderRadius: 25, borderCurve: "continuous", alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  miniActionTint: { borderRadius: 25 },
-  miniLabel: { lineHeight: 18, textAlign: "center" },
+  tipKitButtons: { flexDirection: "row", gap: 8 },
+  tipKitAction: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 48 },
   androidActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { minHeight: 46, paddingVertical: 12, borderTopWidth: 1, justifyContent: "center" },
   androidRow: { alignSelf: "flex-start", minHeight: 40, paddingHorizontal: 12, borderRadius: 20, justifyContent: "center" },

@@ -2294,7 +2294,7 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     await choose('arrowEdge', 'top');
     expect(tip()!.dataset.arrowEdge).toBe('top');
     expect(bell()!.compareDocumentPosition(tip()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const order = () => [bell()!.compareDocumentPosition(tip()!) & Node.DOCUMENT_POSITION_FOLLOWING ? 'control first' : 'tip first', tip()!.parentElement!.className.includes('flex-row') ? 'row' : 'column'];
+    const order = () => [bell()!.compareDocumentPosition(tip()!) & Node.DOCUMENT_POSITION_FOLLOWING ? 'control first' : 'tip first', tip()!.parentElement!.closest('.flex-row, .flex-col, .grid')!.className.includes('flex-row') ? 'row' : 'column'];
     await choose('arrowEdge', 'left');
     expect([tip()!.dataset.arrowEdge, ...order()]).toEqual(['left', 'control first', 'row']);
     await choose('arrowEdge', 'bottom');

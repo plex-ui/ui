@@ -757,6 +757,9 @@
     --tip-arrow-width: 47px;
     --tip-arrow-height: 13px;
     --tip-background: var(--alpha-05);
+    /* A tip on a phone (iOS): TipKit's card, 242 on white and 28 on black as iOS 27.2 draws it, and its rim */
+    --tip-mobile-background: light-dark(var(--alpha-05), var(--alpha-10));
+    --tip-mobile-rim-color: var(--alpha-05);
     --tip-popover-background: var(--color-surface-elevated);
     --tip-popover-shadow: 0 10px 30px rgb(0 0 0 / 20%);
 

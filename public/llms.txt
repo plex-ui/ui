@@ -1355,7 +1355,7 @@ Props:
   - description (ReactNode) — One or two sentences on how to use it
   - icon (ReactNode) — A symbol or image that leads the message
   - actions (ReactNode) — Buttons for the tip's actions, side by side below the message
-  - mobileActions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, each a full-width capsule
+  - mobileActions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
   - onClose (() => void) — Shows the Close button; called when it is clicked
   - arrowEdge ("top" | "bottom" | "left" | "right") — Draws an arrow at this edge, pointing at what the tip explains
   - className (string) — CSS classes applied to the tip

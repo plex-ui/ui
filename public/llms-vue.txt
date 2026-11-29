@@ -1020,7 +1020,7 @@ Props:
   - description (string) — One or two sentences on how to use it (or the description slot)
   - on-close (() => void) — Shows the Close button; called when it is clicked
   - arrow-edge ("top" | "bottom" | "left" | "right") — Draws an arrow at this edge, pointing at what the tip explains
-  - mobile-actions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, each a full-width capsule
+  - mobile-actions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
   TipPopover:
     - open (boolean) — Shows the tip (controlled); bind with v-model:open
     - default-open (boolean) default: false — Shows the tip at first (uncontrolled)

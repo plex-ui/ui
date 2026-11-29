@@ -634,3 +634,39 @@ for (const [id, name, way] of [
     }
   })
 }
+
+/** A color's alpha (1 for an opaque one), from the browser's rgb()/rgba() */
+const alphaOf = (color: string) => {
+  const parts = color.match(/[\d.]+/g)?.map(Number) ?? []
+  return parts.length === 4 ? parts[3] : parts.length === 3 ? 1 : NaN
+}
+
+/**
+ * TipKit's tip with buttons (TipView on iOS 26 and 27.2, measured on the simulator): its card the label color at 5%
+ * over the screen with a hairline rim, the actions capsules side by side 8 apart and 48 tall, each its Button's own
+ * look (a soft secondary one the gray at a low alpha); on a popover's glass that gray is the alert's fill.
+ */
+test("a tip's buttons stand side by side in their own colors, a gray one on the glass the alert's fill (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const card = await page.getByTestId("tip-inline").evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { background: style.backgroundColor, shadow: style.boxShadow }
+  })
+  expect(alphaOf(card.background)).toBeCloseTo(0.05, 2)
+  expect(card.shadow).toContain("inset")
+  const later = await box(page, "inline-later")
+  const on = await box(page, "inline-on")
+  expect(later.top).toBeCloseTo(on.top, 0)
+  expect(later.height).toBeCloseTo(48, 0)
+  expect(on.height).toBeCloseTo(48, 0)
+  expect(later.width).toBeCloseTo(on.width, 0)
+  expect(on.left - (later.left + later.width)).toBeCloseTo(8, 0)
+  const fill = (testID: string) => page.getByTestId(testID).evaluate((element) => getComputedStyle(element).backgroundColor)
+  // A soft secondary button: the gray at a low alpha, so it darkens the card under it as iOS's Gray does
+  expect(alphaOf(await fill("inline-later"))).toBeCloseTo(0.08, 2)
+  await page.getByTestId("open-tip-ask").click()
+  await expect(page.getByTestId("ask-later")).toBeVisible()
+  // The alert's fill (`--dialog-alert-fill`, black at 15% in light)
+  expect(alphaOf(await fill("ask-later"))).toBeCloseTo(0.15, 2)
+  expect(alphaOf(await fill("ask-on"))).toBe(1)
+})

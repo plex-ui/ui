@@ -1311,6 +1311,8 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--tip-arrow-width": "47px",
       "--tip-arrow-height": "13px",
       "--tip-background": "var(--alpha-05)",
+      "--tip-mobile-background": "light-dark(var(--alpha-05), var(--alpha-10))",
+      "--tip-mobile-rim-color": "var(--alpha-05)",
       "--tip-popover-background": "var(--color-surface-elevated)",
       "--tip-popover-shadow": "0 10px 30px rgb(0 0 0 / 20%)",
       "--radio-group-col-gap": "spacing(2.5)",
@@ -1681,7 +1683,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1497,
+    "order": 1499,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1713,7 +1715,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1518,
+    "order": 1520,
     "when": {
       "maxWidth": 767
     },
@@ -1745,7 +1747,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1534,
+    "order": 1536,
     "when": {
       "maxWidth": 767
     },
@@ -1791,7 +1793,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1564,
+    "order": 1566,
     "when": {
       "maxWidth": 767
     },
@@ -1808,7 +1810,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1591,
+    "order": 1593,
     "when": {
       "maxWidth": 767
     },
@@ -2284,7 +2286,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2144,
+    "order": 2146,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2302,7 +2304,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2145,
+    "order": 2147,
     "when": {
       "maxWidth": 575
     },
@@ -4004,6 +4006,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--tip-icon-frame-height": 54,
     "--tip-icon-frame-width": 44,
     "--tip-icon-size": 40,
+    "--tip-mobile-background": "rgba(13, 13, 13, 0.05)",
+    "--tip-mobile-rim-color": "rgba(13, 13, 13, 0.05)",
     "--tip-padding-bottom": 16,
     "--tip-padding-inline": 16,
     "--tip-padding-top": 22,
@@ -5795,6 +5799,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--tip-icon-frame-height": 54,
     "--tip-icon-frame-width": 44,
     "--tip-icon-size": 40,
+    "--tip-mobile-background": "rgba(255, 255, 255, 0.1)",
+    "--tip-mobile-rim-color": "rgba(255, 255, 255, 0.05)",
     "--tip-padding-bottom": 16,
     "--tip-padding-inline": 16,
     "--tip-padding-top": 22,

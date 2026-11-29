@@ -15,7 +15,7 @@ export function ProbesScreen() {
   const [sheetTitle, setSheetTitle] = useState("Albums")
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
-  const [tip, setTip] = useState<"send" | "rate" | null>(null)
+  const [tip, setTip] = useState<"send" | "rate" | "ask" | null>(null)
   // A stack's bar held part way through a move, for the layers to be measured
   const [move] = useState(() => new Animated.Value(0.5))
   const [direction, setDirection] = useState<"push" | "back">("push")
@@ -123,6 +123,29 @@ export function ProbesScreen() {
         <Button size="sm" onPress={() => setTip("rate")} testID="open-tip-rate">
           Rate tip
         </Button>
+        {/* A popover tip with buttons: a soft secondary one on its glass takes the alert's fill */}
+        <Tip.Popover
+          open={tip === "ask"}
+          onOpenChange={(open) => setTip(open ? "ask" : null)}
+          title="Turn on notifications"
+          description="Get a message when someone replies."
+          mobileActions="buttons"
+          actions={
+            <>
+              <Button color="secondary" variant="soft" testID="ask-later">
+                Not now
+              </Button>
+              <Button color="accent" testID="ask-on">
+                Turn on
+              </Button>
+            </>
+          }
+          testID="tip-ask"
+        >
+          <Button size="sm" onPress={() => setTip("ask")} testID="open-tip-ask">
+            Ask tip
+          </Button>
+        </Tip.Popover>
       </View>
       <View style={{ height: 220, justifyContent: "flex-end", backgroundColor: "#C8966E" }} testID="tip-stage">
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 8, paddingHorizontal: 16 }}>
@@ -147,6 +170,23 @@ export function ProbesScreen() {
           </Tip.Popover>
         </View>
       </View>
+      {/* An inline tip with buttons: TipKit's card and its actions side by side, each its Button's own look */}
+      <Tip
+        title="Turn on notifications"
+        description="Get a message when someone replies."
+        mobileActions="buttons"
+        actions={
+          <>
+            <Button color="secondary" variant="soft" testID="inline-later">
+              Not now
+            </Button>
+            <Button color="accent" testID="inline-on">
+              Turn on
+            </Button>
+          </>
+        }
+        testID="tip-inline"
+      />
       {/* A stack's bar over a move from Mail to Inbox: the back stays, the trailing button crossfades, the titles move */}
       <View style={{ flexDirection: "row", gap: 8 }}>
         {[0, 0.5, 1].map((value) => (

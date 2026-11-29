@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Tip } from '@plexui/react-native';
 import { Bell, Filter } from '@plexui/react-native/icons';
 import { View } from 'react-native';
@@ -12,9 +12,10 @@ const MOBILE_ACTIONS = ['rows', 'buttons'] as const;
 const ARROW_EDGES = ['none', 'top', 'bottom'] as const;
 
 /**
- * The React page's Overview: the kit's notifications tip with every setting, on the grouped background (an inline tip
- * is the card of a grouped list). With an arrow, the button it points at stands on that side; closed, a button shows
- * it again.
+ * The React page's Overview: the kit's notifications tip with every setting, on the grouped background. With an arrow,
+ * the button it points at stands in the screen's middle and stays there (owner 29.11: «почему не по центру экрана
+ * показать, чтобы не прыгала?»): the room over it and under it are as tall as the tip, which stands in one of them,
+ * and closed, a button shows it again in the same room.
  */
 export const Overview = docsDemo(function Overview() {
   const [icon, setIcon] = useState(true);
@@ -23,10 +24,46 @@ export const Overview = docsDemo(function Overview() {
   const [mobileActions, setMobileActions] = useState<(typeof MOBILE_ACTIONS)[number]>('rows');
   const [arrowEdge, setArrowEdge] = useState<(typeof ARROW_EDGES)[number]>('none');
   const [shown, setShown] = useState(true);
-  const control = arrowEdge !== 'none' && (
-    <Button color="secondary" variant="soft" uniform pill accessibilityLabel="Notifications" style={{ alignSelf: 'center' }}>
-      <Bell />
+  // The tip's height, kept while it is closed: the room on each side of the button
+  const [tipHeight, setTipHeight] = useState(0);
+  const tip = shown ? (
+    <View
+      style={{ alignSelf: 'stretch' }}
+      onLayout={(event: { nativeEvent: { layout: { height: number } } }) => {
+        const height = Math.round(event.nativeEvent.layout.height);
+        setTipHeight((prev) => (prev === height ? prev : height));
+      }}
+    >
+      <Tip
+        icon={icon ? <Bell /> : undefined}
+        title="Turn on notifications"
+        description="Get a message when someone replies to your post or mentions you."
+        onClose={onClose ? () => setShown(false) : undefined}
+        actions={
+          actions === 'none' ? undefined : (
+            <>
+              {actions === 'two' && (
+                <Button color="secondary" variant="soft" size="sm" pill>
+                  Not now
+                </Button>
+              )}
+              <Button color="primary" variant={actions === 'two' ? 'solid' : 'soft'} size="sm" pill>
+                Turn on
+              </Button>
+            </>
+          )
+        }
+        mobileActions={actions === 'none' ? undefined : mobileActions}
+        arrowEdge={arrowEdge === 'none' ? undefined : arrowEdge}
+      />
+    </View>
+  ) : (
+    <Button color="secondary" variant="soft" onPress={() => setShown(true)} style={{ alignSelf: 'center' }}>
+      Show the tip again
     </Button>
+  );
+  const room = (side: 'over' | 'under', content: ReactNode) => (
+    <View style={{ alignSelf: 'stretch', alignItems: 'center', minHeight: tipHeight + 4, justifyContent: side === 'over' ? 'flex-end' : 'flex-start', [side === 'over' ? 'paddingBottom' : 'paddingTop']: 4 }}>{content}</View>
   );
   return (
     <>
@@ -38,37 +75,18 @@ export const Overview = docsDemo(function Overview() {
         <Segments name="arrowEdge" options={ARROW_EDGES} value={arrowEdge} onChange={setArrowEdge} />
       </div>
       <RNScreen grouped>
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          {arrowEdge === 'top' && control}
-          {shown ? (
-            <Tip
-              icon={icon ? <Bell /> : undefined}
-              title="Turn on notifications"
-              description="Get a message when someone replies to your post or mentions you."
-              onClose={onClose ? () => setShown(false) : undefined}
-              actions={
-                actions === 'none' ? undefined : (
-                  <>
-                    {actions === 'two' && (
-                      <Button color="primary" variant="soft" size="sm" pill>
-                        Not now
-                      </Button>
-                    )}
-                    <Button color="primary" variant={actions === 'two' ? 'solid' : 'soft'} size="sm" pill>
-                      Turn on
-                    </Button>
-                  </>
-                )
-              }
-              mobileActions={actions === 'none' ? undefined : mobileActions}
-              arrowEdge={arrowEdge === 'none' ? undefined : arrowEdge}
-            />
+        <View style={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
+          {arrowEdge === 'none' ? (
+            tip
           ) : (
-            <Button color="secondary" variant="soft" onPress={() => setShown(true)} style={{ alignSelf: 'center' }}>
-              Show the tip again
-            </Button>
+            <>
+              {room('over', arrowEdge === 'bottom' ? tip : null)}
+              <Button color="secondary" variant="soft" uniform pill accessibilityLabel="Notifications" style={{ alignSelf: 'center' }}>
+                <Bell />
+              </Button>
+              {room('under', arrowEdge === 'top' ? tip : null)}
+            </>
           )}
-          {arrowEdge === 'bottom' && control}
         </View>
       </RNScreen>
     </>

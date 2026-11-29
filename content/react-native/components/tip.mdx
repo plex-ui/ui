@@ -33,7 +33,7 @@ const control = arrowEdge !== "none" && (
       onClose={onClose ? () => setShown(false) : undefined}
       actions={actions === "none" ? undefined : (
         <>
-          {actions === "two" && <Button color="primary" variant="soft" size="sm" pill>Not now</Button>}
+          {actions === "two" && <Button color="secondary" variant="soft" size="sm" pill>Not now</Button>}
           <Button color="primary" variant={actions === "two" ? "solid" : "soft"} size="sm" pill>Turn on</Button>
         </>
       )}
@@ -75,9 +75,9 @@ const [open, setOpen] = useState(false)
 
 <ComponentPreview details={<>
   <p>A tip teaches a feature people might not find on their own: a title that names it and a sentence or two on how to use it. Show one tip at a time, close to what it explains, and stop showing it once the feature is used or the tip is closed. A tip is not for errors or for news about a task: use an <a href="/react-native/components/alert">Alert</a> or a <a href="/react-native/components/toast">Toast</a>.</p>
-  <p>An inline tip takes its place in the layout, on the opaque card of a grouped list, so place it on a grouped background. A symbol in <code>icon</code> leads the message in the secondary color; <code>onClose</code> shows Close in the trailing corner. On iOS it is TipKit's tip as the web draws it on a phone: 26pt corners, a 36pt symbol 12 from the text, the title at 17/22 semibold over the description at 15/20, and a bare cross in the tertiary label. On Android the card of the Plex Android look takes Material 3's rich tooltip layout: 16dp corners and padding, a 24dp symbol, the title in Title Medium over Body Medium, and the cross in a 48dp target.</p>
-  <p><code>actions</code> stand under the message. By default each action is a row of text in its button's color under a separator, 46pt tall, starting under the text, as iOS cards show them; on Android they are Material's text buttons in the accent, side by side. With <code>mobileActions="buttons"</code> each is a capsule as wide as the tip, for a card that asks for a permission: on iOS TipKit's mini tip, a 50pt capsule with a 17 Semibold label in the action's color (the accent for a primary one) on that color at 8% over a light gray, the tip 22 from its top to the title, 4 between the title and the message and 22 from the words to the action; on Android the Button keeps its color and variant, a 40dp capsule.</p>
-  <p>With <code>arrowEdge</code> the tip points at what it explains with an arrow centered on that edge (TipKit's 47 by 13 arrow on iOS, Material's 16 by 8 caret on Android) and leaves room for it on that side. A tip stands over or under its control, as TipKit's inline tip does: the preview offers no sideways arrow, as the React page's Phone preview does not.</p>
+  <p>An inline tip takes its place in the layout. On iOS it is TipKit's own card: the label color at 5% (10% at night) over the screen, 242 on white as iOS 27.2 draws it, with its hairline rim, so it reads on a plain and on a grouped background alike. A symbol in <code>icon</code> leads the message in the secondary color; <code>onClose</code> shows Close in the trailing corner. On iOS it is TipKit's tip as the web draws it on a phone: 26pt corners, a 36pt symbol 12 from the text, the title at 17/22 semibold over the description at 15/20, and a bare cross in the tertiary label. On Android the card of the Plex Android look takes Material 3's rich tooltip layout: 16dp corners and padding, a 24dp symbol, the title in Title Medium over Body Medium, and the cross in a 48dp target.</p>
+  <p><code>actions</code> stand under the message. By default each action is a row of text in its button's color under a separator, 46pt tall, starting under the text, as iOS cards show them; on Android they are Material's text buttons in the accent, side by side. With <code>mobileActions="buttons"</code> each is its Button as given, in its own color and variant (a <code>color="secondary" variant="soft"</code> one is the gray capsule with the words in the text color), for a card that asks for a permission: on iOS TipKit's actions, capsules side by side 8 apart, 48pt tall with a 17/22 label, the tip 22 from its top to the title, 4 between the title and the message and 22 from the words to the actions; TipKit's own look is an accent action (<code>color="accent"</code>) beside iOS's Gray (<code>variant="outline"</code>). On a popover's glass a gray action takes the alert's fill, as a Dialog alert's actions. On Android each is a 40dp capsule across the tip.</p>
+  <p>With <code>arrowEdge</code> the tip points at what it explains with an arrow centered on that edge (TipKit's 47 by 13 arrow on iOS, Material's 16 by 8 caret on Android) and leaves room for it on that side. On iOS the card and its arrow are one shape, as TipKit draws them, its hairline rim round both and none across the arrow's foot. A tip stands over or under its control, as TipKit's inline tip does: the preview offers no sideways arrow, as the React page's Phone preview does not.</p>
 </>} code={overviewCode} previewMinHeight={240}>
   <RNExample demo="tip/Overview" />
 </ComponentPreview>
@@ -93,7 +93,7 @@ const [open, setOpen] = useState(false)
 | | iOS 26 | Android |
 | --- | --- | --- |
 | Native component | None (TipKit is SwiftUI only: a Plex view drawn as its tips) | None (a Plex view with Material 3's rich tooltip layout) |
-| Look | Inline: the card of a grouped list; popover: the regular glass with an arrow | Inline: a card with 16dp corners; popover: the popup surface with a caret |
+| Look | Inline: TipKit's card, a gray over the screen with a hairline rim; popover: the regular glass with an arrow | Inline: a card with 16dp corners; popover: the popup surface with a caret |
 
 ## API
 
@@ -104,7 +104,7 @@ const [open, setOpen] = useState(false)
   { prop: "description", type: "ReactNode", description: "One or two sentences on how to use it" },
   { prop: "icon", type: "ReactNode", description: "A symbol that leads the message" },
   { prop: "actions", type: "ReactNode", description: "Buttons for the tip's actions, below the message" },
-  { prop: "mobileActions", type: '"rows" | "buttons"', default: '"rows"', description: "Rows of text under a separator (text buttons on Android), or the buttons as given, each a full-width capsule" },
+  { prop: "mobileActions", type: '"rows" | "buttons"', default: '"rows"', description: "Rows of text under a separator (text buttons on Android), or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android" },
   { prop: "onClose", type: "() => void", description: "Shows the Close button; called when it is pressed" },
   { prop: "closeLabel", type: "string", default: '"Close tip"', description: "Accessible name of the Close button" },
   { prop: "arrowEdge", type: '"top" | "bottom" | "left" | "right"', description: "Draws an arrow at this edge, pointing at what the tip explains" },
