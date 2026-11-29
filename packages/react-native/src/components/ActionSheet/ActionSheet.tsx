@@ -251,7 +251,6 @@ export function ActionSheet({ open, onOpenChange, title, message, actions, cance
             radius={theme.length("--popover-radius", 34)}
             elevation="raised"
             fillToken="--popover-mobile-background"
-            filterToken="--popover-mobile-backdrop-filter"
             shadowToken="--menu-shadow"
             style={styles.iosPanel}
           >

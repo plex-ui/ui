@@ -166,6 +166,8 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   // The dialog and the sheet stand apart from the field: only a menu follows it
   const apart = dialog || sheet
   const { anchor, row: menuRow, place, setTrigger, setRowFrame } = useMenuAnchor(shown && !dialog && !sheet)
+  // iOS's menu covering the field whole (a capsule): the field is not drawn until the menu has gone back into it
+  const [covered, setCovered] = useState(false)
   const values: readonly string[] = props.multiple ? props.value : props.value != null ? [props.value] : []
   const chosenOptions = options.filter((option) => values.includes(option.value))
   // A multiple select's dialog, and the sheet, keep their checked rows here from their opening until OK or the sheet's
@@ -259,7 +261,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   const m = theme.material
   return (
     // A field that moves while its menu is open takes the menu with it
-    <View ref={setTrigger as never} collapsable={false} onLayout={shown && !apart ? () => place() : undefined} style={[block ? styles.block : styles.hug, style]}>
+    <View ref={setTrigger as never} collapsable={false} onLayout={shown && !apart ? () => place() : undefined} style={[block ? styles.block : styles.hug, style, covered ? styles.covered : null]}>
       <Pressable
         accessibilityRole="button"
         // Its text handed to the row, it still names its value
@@ -395,6 +397,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
           open={shown}
           anchor={anchor}
           onClose={() => setOpen(false)}
+          onCover={setCovered}
           check
           multiple={multiple}
           cover={inRow}
@@ -532,6 +535,7 @@ const styles = StyleSheet.create({
   turned: { transform: [{ rotate: "180deg" }] },
   block: { alignSelf: "stretch" },
   hug: { alignSelf: "flex-start" },
+  covered: { opacity: 0 },
   box: { flexDirection: "row", alignItems: "center" },
   grow: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },

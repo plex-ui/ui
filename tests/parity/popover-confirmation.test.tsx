@@ -144,11 +144,12 @@ describe("a phone popover takes the iOS 27.2 popover material (ref-app popovers,
     const phone = touch.slice(touch.indexOf("@media (max-width: 767px) {"), touch.indexOf("@media (min-width: 414px)"))
     expect(phone).toContain("--popover-radius: 34px;")
     const materials = read("packages/styles/src/styles/mobile-materials.css")
-    // A 27.2 popover is the glass of the menus in light too: 250 to 253 over the grouped 242 and white cells. The
-    // pair is written out, so a nested [data-theme] root flips it as it flips the menus'
-    expect(materials).toContain("--popover-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));")
-    expect(materials).toContain("--menu-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));")
-    expect(materials).toContain("--popover-mobile-backdrop-filter: var(--menu-mobile-backdrop-filter);")
+    // A 27.2 popover is the clear glass of the menus (ref-app menu-glass, 30.11). The pair is written out, so a nested
+    // [data-theme] root flips it as it flips the menus', and so is each scheme's filter
+    expect(materials).toContain("--popover-mobile-background: light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%));")
+    expect(materials).toContain("--menu-mobile-background: light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%));")
+    expect(materials).toContain("--popover-mobile-backdrop-filter: blur(12px) contrast(0.59) brightness(1.37) saturate(193%);")
+    expect(materials).toContain("--popover-mobile-backdrop-filter: blur(12px) contrast(0.53) brightness(0.7) saturate(293%);")
     // No popover shadow on the root: the panel falls back to the menus' --menu-shadow, as Menu and Select read it
     expect(materials).not.toContain("--popover-mobile-shadow:")
     expect(read("packages/styles/src/styles/variables-components.css")).toContain("--popover-radius: var(--radius-xl);")

@@ -28,6 +28,9 @@ const ROOT_SELECTORS = new Map([
   [":root", [[0, 1, 0], {}]],
   [":where(:root), :where([data-theme=\"light\"])", [[0, 0, 0], {}]],
   [":where([data-theme=\"dark\"])", [[0, 0, 0], { scheme: "dark" }]],
+  // A scheme's own value but the Android look's (mobile-materials.css, the menus' glass filter)
+  [":where(:root, [data-theme=\"light\"]):not(:where([data-platform=\"android\"], [data-platform=\"android\"] *))", [[0, 0, 0], {}]],
+  [":where([data-theme=\"dark\"]):not(:where([data-platform=\"android\"], [data-platform=\"android\"] *))", [[0, 0, 0], { scheme: "dark" }]],
   ["html:root", [[0, 1, 1], {}]],
   ["@theme static", [[0, 1, 0], {}]],
 ])

@@ -70,9 +70,17 @@
        gone. A blur of 10 left the page's text at 1.5 to 3:1 against its background, readable (plan 176).
        Light menus are glass too in iOS 27.2 (ref-app menus, block 8, @3x): 254 over a white page, 249 to 252 over
        the grouped 242, 227 to 236 over the 194 of a context menu's dimming; white at 65% comes to 255, 250 and 234,
-       as the glass Alert does. The page under them is blurred the same. */
-    --menu-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));
-    --menu-mobile-backdrop-filter: blur(18px);
+       as the glass Alert does. The page under them is blurred the same.
+       Measured again over colors (ref-app menu-glass, iOS 27.2, @3x: a Menu over white, black, gray 128, green, pink,
+       blue and a black|white edge, both schemes), a menu is iOS's regular glass, clear: in light black reads 136
+       through it, gray 203, white 254, a color paler and more vivid (green 51 199 89 reads 110 255 148); in dark white
+       reads 122, gray 116, black 32 and a strong color keeps itself (pink 255 46 84 reads 255 49 90), and the black|white
+       edge smears with a sigma of 12pt. A contrast, a brightness and a saturation over blur(12px): under white at 35%
+       in light, within 4 levels in Safari (the iOS 27.2 simulator) and Chrome alike; in dark under white at 6%, a
+       linear map both draw alike (Safari composes a filter's steps, Chrome clamps each, so a curve that leans on a
+       clamp reads differently in each), which cannot bend as iOS's does: black reads 54, the 28 sheet 63 (native 56),
+       gray 98 (116), white 143 (122), a strong color itself (pink 251 38 77). The filter is a scheme's own (below). */
+    --menu-mobile-background: light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%));
     /* A popover is the glass of the menus in both themes, as iOS 27.2 draws one and an action sheet from its source
        (ref-app popover, popover-row, popover-swiftui, actionsheet-source, block 14, @3x): in light 250 to 253 over
        the grouped 242 and the white cells, as white at 65% comes to; in dark 54 over a cell of 28 and 35 over black,
@@ -81,13 +89,12 @@
        [data-theme] root. The shadow and the edge are the menus' (--menu-shadow, touch.css, which the panel falls back
        to in Popover.module.css; declared on the root, it keeps the root's theme as the menus' does): 20 levels
        under the panel on a white cell, gone within 38pt. */
-    --popover-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));
-    --popover-mobile-backdrop-filter: var(--menu-mobile-backdrop-filter);
+    --popover-mobile-background: light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%));
     /* A toast is glass as the system's own messages at the top of the screen are (ref-app banner-*, iOS 27.2
        simulator, @3x): in light 247 to 248 over the grouped 242, in dark 37 to 41 over black and the cells, about
        what the menus' glass comes to; the raised glass shadow, as it stands over the page. Written out, as above. */
     --toast-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));
-    --toast-mobile-backdrop-filter: var(--menu-mobile-backdrop-filter);
+    --toast-mobile-backdrop-filter: blur(18px);
     --toast-mobile-shadow: var(--mobile-glass-shadow-raised);
     /* An Alert is glass in both themes, as native iOS alerts are. Light: Files (iOS-menu, Screenshot 18.22.08,
        08.11) shows 237 over a page dimmed to 204, as white at 65% does; kit iOS 27 (Alerts 65:57149) comes to
@@ -108,4 +115,19 @@
     /* A soft action and a field share one fill: Files 203 on 237 in light, 15% of black; dark 73 on 46. */
     --dialog-alert-fill: light-dark(var(--alpha-15), var(--alpha-12));
   }
+}
+
+/* The menus' and the popovers' glass filter on a phone, a scheme's own (a filter has no light-dark()): light lifts what
+   is under it toward white, dark draws it down toward a middle gray and keeps a strong color. Zero specificity, so a
+   brand's own value wins; a nested [data-theme] root takes its own scheme's, and the Android look none. Outside the
+   phone query, as only a phone's menu reads it: a PhoneLayout on a wide screen inherits it from the root it stands
+   in (the selectors are known to scripts/tokens-layers.mjs). */
+:where(:root, [data-theme="light"]):not(:where([data-platform="android"], [data-platform="android"] *)) {
+  --menu-mobile-backdrop-filter: blur(12px) contrast(0.59) brightness(1.37) saturate(193%);
+  --popover-mobile-backdrop-filter: blur(12px) contrast(0.59) brightness(1.37) saturate(193%);
+}
+
+:where([data-theme="dark"]):not(:where([data-platform="android"], [data-platform="android"] *)) {
+  --menu-mobile-backdrop-filter: blur(12px) contrast(0.53) brightness(0.7) saturate(293%);
+  --popover-mobile-backdrop-filter: blur(12px) contrast(0.53) brightness(0.7) saturate(293%);
 }

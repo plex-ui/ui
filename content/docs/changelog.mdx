@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.19 (2026-11-29)
+
+`@plexui/ui` 0.62.19, `@plexui/vue` 0.42.18 and `@plexui/styles` 0.17.18 (the glass, its filter and the menu's edge are in styles 0.17.18, for ui and vue).
+
+### Changed
+
+- **A phone's menus and popovers are clear glass, as iOS 27.2 draws them** (React, Vue). They were frosted white at 65% over a blur of 18. They are now iOS's regular glass, measured over white, black, gray, green, pink and blue in both schemes: the page under them shows through, lit toward white in light and drawn toward a middle gray in dark, and a strong color keeps itself.
+  - The fill is `--menu-mobile-background` (and `--popover-mobile-background`): white at 35% in light, 238 at 6% in dark.
+  - The filter is a scheme's own, `--menu-mobile-backdrop-filter` and `--popover-mobile-backdrop-filter`: a blur of 12 with a contrast, a brightness and a saturation. In light it reads within 4 levels of native in Safari and Chrome alike. In dark it is a linear map that both draw alike, since Safari and Chrome compose a filter's steps differently: black reads 54 (native 32) and white 143 (native 122).
+  - A PhoneLayout on a wide screen takes it from the root it stands in. The Android look keeps no filter.
+  - A toast keeps its frosted glass (`--toast-mobile-backdrop-filter`, a blur of 18).
+- **A menu's edge has no notch at its corners** (React, Vue, React Native). The sides of `--menu-shadow` were lines with a negative spread, which drew a tighter corner than the panel's and left a dark notch at each one. The edge is now a ring of a third of a point outside and inside, plus shadows moved sideways on the sides. A moved shadow keeps the panel's corner, so the side line thins to nothing round it, as native's does. Over white it reads within a few levels of iOS 27.2: the sides 195 and 158 (native 199 and 158), the top 226 and 219 (native 231 and 220). In dark the sides draw a dark line too, as iOS's do over a light ground.
+
 ## 0.62.18 (2026-11-29)
 
 `@plexui/ui` 0.62.18, `@plexui/vue` 0.42.17 and `@plexui/styles` 0.17.17 (the solid popover tip is in styles 0.17.17, for ui and vue).
@@ -14,6 +27,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 ### Added
 
 - **`material` on Tip.Popover** (React, Vue, React Native): `"glass"` (the default) or `"solid"`. A solid tip and its arrow stand on the opaque elevated surface iOS draws a tip on with Reduce Transparency (`--tip-popover-background`), in the same shape and shadow, with nothing blurred under them. It is for a tip over a photo or anything busy: iOS's own glass turns its words light or dark to suit the picture, and a browser's glass cannot. In React and Vue it changes the phone's look only; on Android in React Native the tip is always Material's solid surface. Docs: a `material` setting in each Popover example.
+
+## @plexui/react-native 0.28.10 (2026-11-29)
+
+### Changed
+
+- **The menu glass in a browser is iOS 27.2's** (Menu, Select, Popover, ActionSheet): the clear regular glass described above for React, with its fill and filter written into the component, so `--menu-mobile-web-background` and `--menu-mobile-web-backdrop-filter` (and the popover's) still set them. Example: a menu over black, pink, blue and white, tested in light and dark.
+- **A button the menu stands on is hidden while the menu is open** (iOS): UIKit turns a button into its menu, so the end of a capsule never shows past the panel's rounder corner, nor its glass through the panel's. It comes back once the menu has gone back into it, at the end of the closing morph. A trigger no wider than the panel and no taller than a field is hidden; a row wider than the panel, a tile and a context menu's element stay. Select hides its field the same way when its menu covers it (a row's value). Example: a test of the trigger hidden and back.
+- **A menu's edge has no notch at its corners** (`--menu-shadow`, as for React).
 
 ## @plexui/react-native 0.28.9 (2026-11-29)
 

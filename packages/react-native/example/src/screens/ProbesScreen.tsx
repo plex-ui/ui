@@ -261,6 +261,22 @@ export function ProbesScreen() {
           {held || "Ref"}
         </Button>
       </View>
+      {/* A menu over a ground a test colors: the tone of its clear glass over a color */}
+      {/* The trigger far from the stage's sides, so the glass blurs the ground alone; the menu stands on it and hides it */}
+      <View style={{ height: 400, backgroundColor: "#000000", paddingTop: 80 }} testID="menu-glass-stage">
+        <Menu>
+          <Menu.Trigger style={{ alignSelf: "center" }}>
+            <Button size="sm" testID="open-menu-glass">
+              Glass menu
+            </Button>
+          </Menu.Trigger>
+          <Menu.Content testID="menu-glass">
+            <Menu.Item>Camera</Menu.Item>
+            <Menu.Item>Photo Library</Menu.Item>
+            <Menu.Item>Files</Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </View>
       {/* A menu round the bar, its trigger in the bar: the bar's copies leave the trigger it measures alone */}
       <View style={{ height: 80, overflow: "hidden" }} testID="move-stage">
         <Menu>

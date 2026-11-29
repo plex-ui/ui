@@ -42,6 +42,14 @@ export type GlassProps = ViewProps & {
 /** The radii of a glass's corners, each in place of the glass's `radius`. */
 export type GlassCorners = { topLeft?: number; topRight?: number; bottomRight?: number; bottomLeft?: number }
 
+/** The clear glass of the menus and the popovers in a browser (WEB_GLASS below). */
+const MENU_GLASS = {
+  light: "rgba(254, 254, 254, 0.35)",
+  dark: "rgba(238, 238, 238, 0.06)",
+  filterLight: "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
+  filterDark: "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
+}
+
 /**
  * In a browser the glass is a fill over a CSS backdrop filter. The plain glass takes the tone of iOS 27.2's own regular
  * glass, measured on native `.glass` buttons over grays and colors in both schemes: in light it lifts what is under it
@@ -50,7 +58,17 @@ export type GlassCorners = { topLeft?: number; topRight?: number; bottomRight?: 
  * brightness and a saturation over the blur, under a white veil (light) or a gray one (dark): within 3 levels of
  * native in light and 10 in dark, white held at native's 179 in dark, so a white label reads over a light picture as it
  * does on iOS. The blur (8px) leaves a third of a 16pt pattern, as iOS's glass does. Pressed, the fill a step more
- * opaque. A menu is almost opaque there: a CSS blur shows far more of what is under a panel than iOS draws. Each a
+ * opaque. A menu is iOS 27.2's regular glass as its menus draw it (ref-app menu-glass, a Menu over white, black, gray
+ * 128, green, pink, blue and a black|white edge in both schemes, @3x), clear, so a picture's colors show through it
+ * blurred and lit: in light black reads 136 through it, gray 203, white 254, and a color turns paler and more vivid
+ * (green 51 199 89 reads 110 255 148); in dark white reads 122, gray 116, black 32, and a strong color keeps itself
+ * (pink 255 46 84 reads 255 49 90, blue 0 122 255 reads 0 123 255), as dark glass draws light content down to a
+ * middle gray and leaves the color. The edge smears with a sigma of 12pt. On the web a contrast, a brightness and a
+ * saturation over blur(12px): under white at 35% in light, within 4 levels of native in Safari and Chrome alike; in
+ * dark under white at 6%, a linear map both draw alike (Safari composes the filter's steps, Chrome clamps each, so a
+ * curve that leans on a clamp reads differently in each), which cannot bend as iOS's does: black reads 54, the 28
+ * sheet 63 (native 56), gray 98 (116), white 143 (122), and a strong color keeps itself (pink 251 38 77). A popover
+ * (and an action sheet from its source) is the same glass, as iOS 27.2 draws one. Each a
  * token a theme may set (the denser glass of 0.2.19, a label reading over any photo: `--mobile-glass-web-background`
  * rgba(250, 250, 252, 0.62), rgba(52, 52, 56, 0.74) in dark, and `--mobile-glass-web-backdrop-filter`
  * `blur(8px) saturate(180%)`); the shared web tokens stay as they are, and a brand that sets the shared token keeps it.
@@ -75,11 +93,13 @@ const WEB_GLASS: Record<string, { fill: string; light: string; dark: string; fil
   },
   "--menu-mobile-background": {
     fill: "--menu-mobile-web-background",
-    light: "rgba(255, 255, 255, 0.9)",
-    dark: "rgba(28, 28, 30, 0.9)",
     filter: "--menu-mobile-web-backdrop-filter",
-    filterLight: "blur(30px)",
-    filterDark: "blur(30px)",
+    ...MENU_GLASS,
+  },
+  "--popover-mobile-background": {
+    fill: "--popover-mobile-web-background",
+    filter: "--popover-mobile-web-backdrop-filter",
+    ...MENU_GLASS,
   },
 }
 
@@ -205,6 +225,7 @@ export function useAndroidClear(active: boolean, bright = false): ViewStyle | nu
 /** The filter and the shadow of the glass surfaces of the phone layer, by their fill (mobile-materials.css, touch.css). */
 const SURFACES: Record<string, { filter: string; shadow: string }> = {
   "--menu-mobile-background": { filter: "--menu-mobile-backdrop-filter", shadow: "--menu-shadow" },
+  "--popover-mobile-background": { filter: "--popover-mobile-backdrop-filter", shadow: "--menu-shadow" },
   "--toast-mobile-background": { filter: "--toast-mobile-backdrop-filter", shadow: "--toast-mobile-shadow" },
   "--dialog-alert-background": { filter: "--dialog-alert-backdrop-filter", shadow: "--dialog-alert-shadow" },
 }
@@ -310,8 +331,8 @@ export function Glass({
   const module = web || Platform.OS !== "ios" ? null : blurModule()
   const opaque = reduceTransparency || (!web && module == null)
   if (web && !opaque) {
-    // The plain glass (bars, bar buttons, the tab bar, the large segmented control) reads as Liquid Glass; menus,
-    // toasts and alerts keep their frosted panels
+    // The plain glass (bars, bar buttons, the tab bar, the large segmented control) reads as Liquid Glass with its rim
+    // and lens; a menu is clear glass of its own tone (WEB_GLASS), toasts and alerts keep their frosted panels
     const liquid = !theme.isAndroid && (fillName === "--mobile-glass-background" || fillName === "--mobile-glass-background-active" || plainFilter)
     const scheme = theme.scheme === "dark" ? "dark" : "light"
     const own = (part: { token: string; light: string; dark: string }) => {

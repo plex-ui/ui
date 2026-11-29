@@ -231,7 +231,6 @@ function WiredPopoverContent({
             radius={radius}
             elevation="raised"
             fillToken="--popover-mobile-background"
-            filterToken="--popover-mobile-backdrop-filter"
             shadowToken="--menu-shadow"
             style={[styles.surface, style]}
           >

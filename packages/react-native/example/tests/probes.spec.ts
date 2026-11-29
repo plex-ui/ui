@@ -299,6 +299,82 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
+/**
+ * A menu's clear glass over a ground (iOS 27.2's menus on the simulator, ref-app menu-glass): light reads black 136,
+ * pink 255 140 177; dark is a linear map Safari and Chrome draw alike, black 54 and white 143 (native 32 and 122, which
+ * no CSS filter bends to without a clamp only Chrome applies), pink 251 38 77.
+ */
+const MENU_GLASS = {
+  light: [
+    ["rgb(0, 0, 0)", [136, 136, 136]],
+    ["rgb(255, 46, 84)", [255, 140, 177]],
+    ["rgb(0, 122, 255)", [89, 208, 255]],
+  ],
+  dark: [
+    ["rgb(0, 0, 0)", [54, 54, 54]],
+    ["rgb(255, 255, 255)", [143, 143, 143]],
+    ["rgb(255, 46, 84)", [251, 38, 77]],
+  ],
+} as const
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a menu is clear glass: what is under it shows through, lit as iOS 27.2's (ios, ${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    const stage = page.getByTestId("menu-glass-stage")
+    await stage.scrollIntoViewIfNeeded()
+    for (const [ground, want] of MENU_GLASS[scheme]) {
+      await stage.evaluate((element, color) => ((element as HTMLElement).style.backgroundColor = color), ground)
+      await page.getByTestId("open-menu-glass").click()
+      const menu = page.getByRole("menu")
+      await expect(menu).toBeVisible()
+      // The panel's glass, once it has grown out of the trigger: the element under the menu's middle that blurs
+      const find = () => menu.evaluate((root) => {
+        const m = root.getBoundingClientRect()
+        const y = m.top + m.height / 2
+        const glass = [...document.querySelectorAll("*")].find((node) => {
+          const r = node.getBoundingClientRect()
+          return /blur/.test(getComputedStyle(node).backdropFilter) && r.left <= m.left + 1 && r.right >= m.right - 1 && r.top <= y && r.bottom >= y && r.width < 400
+        })
+        if (!glass) return null
+        const r = glass.getBoundingClientRect()
+        // Beside the words and 40 in from the edge: Chrome's blur thins out near a glass's edge, where what is under it
+        // shows through unfiltered (Safari's does not)
+        return { x: r.right - 40, y: r.top + r.height / 2 }
+      })
+      await expect.poll(find).not.toBeNull()
+      const at = (await find())!
+      await expect
+        .poll(async () => {
+          const [color] = await colorsAt(page, [at])
+          return color.every((channel, index) => Math.abs(channel - want[index]) <= 6)
+        })
+        .toBe(true)
+      await page.keyboard.press("Escape")
+      await expect(menu).toBeHidden()
+    }
+  })
+}
+
+test("a button the menu stands on is not drawn while the menu is open, and is back once it has closed (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const trigger = page.getByTestId("open-menu-glass")
+  await trigger.scrollIntoViewIfNeeded()
+  // What the button shows: its own opacity times its parents'
+  const shown = () =>
+    trigger.evaluate((element) => {
+      let opacity = 1
+      for (let node: Element | null = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+      return opacity
+    })
+  expect(await shown()).toBe(1)
+  await trigger.click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await expect.poll(shown).toBe(0)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect.poll(shown).toBe(1)
+})
+
 test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("open-tip-rate").click()
@@ -446,7 +522,9 @@ for (const platform of ["ios", "android"] as const) {
       expect((await title("move-bar", "Inbox")).left).toBeCloseTo(still.left, 0)
       expect(await seen(bar.getByRole("button", { name: "Favorite" }))).toBe(1)
       expect(await opacity("move-bar-from-items")).toBe(0)
-      // Nothing of the old bar stands over the new button: a press there reaches it
+      // Nothing of the old bar stands over the new button: a press there reaches it (in the window, where a point is
+      // looked up)
+      await bar.getByRole("button", { name: "Favorite" }).scrollIntoViewIfNeeded()
       const favorite = await rect(bar.getByRole("button", { name: "Favorite" }))
       const reached = await page.evaluate(
         ({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Favorite"]') != null,

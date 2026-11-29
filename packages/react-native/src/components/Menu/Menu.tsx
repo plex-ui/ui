@@ -47,6 +47,9 @@ type MenuContextValue = {
   setRowFrame: (frame: RowFrame | null) => void
   /** Measures the trigger again, as it moves while the menu is open. */
   place: () => void
+  /** The panel covers the trigger whole (iOS): the trigger is not drawn until the menu has gone back into it. */
+  covered: boolean
+  setCovered: (covered: boolean) => void
 }
 const MenuContext = createContext<MenuContextValue | null>(null)
 
@@ -129,6 +132,7 @@ function MenuRoot({ children, open: openProp, onOpenChange }: MenuProps) {
   // A menu opened from outside (the controlled `open`) is placed at its trigger too
   const { anchor, row, place, setTrigger, setRowFrame } = useMenuAnchor(open)
   const [header, setHeader] = useState(false)
+  const [covered, setCovered] = useState(false)
   // Listens for the input from the start, so a menu opened from the keyboard knows it (the web)
   useEffect(() => {
     lastInputKeyboard()
@@ -141,7 +145,7 @@ function MenuRoot({ children, open: openProp, onOpenChange }: MenuProps) {
     if (next) place(apply)
     else apply()
   }
-  return <MenuContext.Provider value={{ open, setOpen, anchor, row, header, setHeader, setTrigger, setRowFrame, place: () => place() }}>{children}</MenuContext.Provider>
+  return <MenuContext.Provider value={{ open, setOpen, anchor, row, header, setHeader, setTrigger, setRowFrame, place: () => place(), covered, setCovered }}>{children}</MenuContext.Provider>
 }
 MenuRoot.displayName = "Menu"
 
@@ -191,7 +195,7 @@ function MenuTrigger(props: MenuTriggerProps) {
 }
 
 function WiredMenuTrigger({ children, style }: MenuTriggerProps) {
-  const { open, setOpen, setTrigger, place } = useMenuPlace("Menu.Trigger")
+  const { open, setOpen, setTrigger, place, covered } = useMenuPlace("Menu.Trigger")
   const onPress = isValidElement(children) ? children.props.onPress : undefined
   const child = isValidElement(children)
     ? cloneElement(children, {
@@ -205,7 +209,9 @@ function WiredMenuTrigger({ children, style }: MenuTriggerProps) {
     : children
   return (
     // A trigger that moves while its menu is open takes the menu with it
-    <View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style]}>
+    // A trigger the panel covers whole is not drawn while the menu stands on it (iOS), as UIKit turns a button into its
+    // menu: the end of a capsule would show past the panel's rounder corner, and its glass through the panel's
+    <View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style, covered ? styles.gone : null]}>
       {child}
     </View>
   )
@@ -264,7 +270,7 @@ function MenuContent(props: MenuContentProps) {
 function WiredMenuContent(props: MenuContentProps) {
   const menu = useMenu("Menu.Content")
   // A menu whose items say `checked` (true or false) is a set of options: it keeps the checkmark's column, as Select's
-  return <MenuSurface {...props} check={hasCheckedItems(props.children)} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} onClose={() => menu.setOpen(false)} />
+  return <MenuSurface {...props} check={hasCheckedItems(props.children)} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} onClose={() => menu.setOpen(false)} onCover={menu.setCovered} />
 }
 
 export function hasCheckedItems(children: ReactNode): boolean {
@@ -288,6 +294,12 @@ type SurfaceProps = MenuContentProps & {
    * over the dimming as its lifted `preview`, and the menu stands 16 from it, by the third of the screen it is in.
    */
   context?: { preview: ReactNode; radius: number; bare?: boolean }
+  /**
+   * Told on iOS whether the panel covers its trigger whole once it is placed, and false once the menu has gone back
+   * into it: the trigger is hidden meanwhile, as UIKit turns a button into its menu. A row, a field and a context
+   * menu's element stay.
+   */
+  onCover?: (covered: boolean) => void
 }
 
 /** The floating panel of a menu, placed under its anchor (over it when the screen ends first). */
@@ -297,7 +309,7 @@ export function MenuSurface(props: SurfaceProps) {
 }
 
 /** iOS 26's pop-up menu: glass, a submenu over the menu at its row while the menu steps back. */
-function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, multiple = false, cover, context, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
+function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, multiple = false, cover, context, onCover, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
@@ -434,6 +446,17 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const morph = !theme.reducedMotion && context == null
   const seed: Frame = { x: centre - MORPH.seed / 2, y: box.y + box.height / 2 - MORPH.seed / 2, width: MORPH.seed, height: MORPH.seed }
   const final: Frame = { x: left, y: top, width: panelWidth, height }
+  // A button the menu stands on is hidden while it does (a glass button, a capsule, a row's value): no wider than the
+  // panel nor taller than a field, and under it. A row wider than the panel, a tile and a context menu's element stay
+  const covers =
+    context == null && anchor != null && size != null && anchor.width > 0 && anchor.width <= panelWidth + 0.5 && anchor.height <= 60 &&
+    anchor.x < left + panelWidth && anchor.x + anchor.width > left && anchor.y < top + height && anchor.y + anchor.height > top
+  useEffect(() => {
+    if (open && size != null) onCover?.(covers)
+  }, [open, size, covers, onCover])
+  // A surface taken away before it has gone back (Menu.Content unmounted while open, a theme turned to Android's) gives
+  // the trigger back
+  useEffect(() => () => onCover?.(false), [onCover])
   // The web's keyboard, as the WAI-ARIA menu pattern: focus starts at the chosen item (else the first), the arrows
   // move to the next one and stop at the ends, Home and End go to the first and the last
   const panel = useRef<unknown>(null)
@@ -524,7 +547,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
       ? -window.height - 1000
       : Math.max(topEdge, Math.min(sub.y - gutter, window.height - bottomEdge - subHeight))
   return (
-    <Overlay open={open} onDismiss={onClose} motion="menu" enter={morph ? MORPH.open.duration : undefined} exit={morph ? MORPH.close.duration + 30 : undefined} testID={testID}>
+    <Overlay open={open} onDismiss={onClose} motion="menu" enter={morph ? MORPH.open.duration : undefined} exit={morph ? MORPH.close.duration + 30 : undefined} onExited={() => onCover?.(false)} testID={testID}>
       {(progress, opening) => (
         <>
           {context ? (

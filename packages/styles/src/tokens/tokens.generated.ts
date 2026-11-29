@@ -1776,18 +1776,49 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--mobile-switch-knob-lens-scale": "calc(58 / 37) calc(38 / 24)",
       "--mobile-knob-lens-background": "rgb(255 255 255 / 9%)",
       "--mobile-knob-lens-shadow": "0 4.5px 8px rgb(0 0 0 / 12%), 0 0 0 0.33px rgb(0 0 0 / 20%), inset 0 0.5px 0 rgb(255 255 255 / 16%), inset 0 -0.5px 0 rgb(255 255 255 / 16%)",
-      "--menu-mobile-background": "light-dark(rgb(255 255 255 / 65%), var(--alpha-12))",
-      "--menu-mobile-backdrop-filter": "blur(18px)",
-      "--popover-mobile-background": "light-dark(rgb(255 255 255 / 65%), var(--alpha-12))",
-      "--popover-mobile-backdrop-filter": "var(--menu-mobile-backdrop-filter)",
+      "--menu-mobile-background": "light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%))",
+      "--popover-mobile-background": "light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%))",
       "--toast-mobile-background": "light-dark(rgb(255 255 255 / 65%), var(--alpha-12))",
-      "--toast-mobile-backdrop-filter": "var(--menu-mobile-backdrop-filter)",
+      "--toast-mobile-backdrop-filter": "blur(18px)",
       "--toast-mobile-shadow": "var(--mobile-glass-shadow-raised)",
       "--dialog-alert-background": "light-dark(rgb(255 255 255 / 65%), var(--alpha-12))",
       "--dialog-alert-backdrop-filter": "blur(20px)",
       "--dialog-alert-shadow": "var(--mobile-glass-shadow-raised)",
       "--dialog-alert-message-color": "var(--mobile-label-secondary, var(--color-text-secondary))",
       "--dialog-alert-fill": "light-dark(var(--alpha-15), var(--alpha-12))"
+    }
+  },
+  {
+    "id": "mobile-materials@000",
+    "source": "mobile-materials.css",
+    "rank": 1,
+    "specificity": [
+      0,
+      0,
+      0
+    ],
+    "order": 1570,
+    "tokens": {
+      "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
+      "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)"
+    }
+  },
+  {
+    "id": "mobile-materials:scheme=dark@000",
+    "source": "mobile-materials.css",
+    "rank": 1,
+    "specificity": [
+      0,
+      0,
+      0
+    ],
+    "order": 1572,
+    "when": {
+      "scheme": "dark"
+    },
+    "tokens": {
+      "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
+      "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)"
     }
   },
   {
@@ -1799,7 +1830,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1572,
+    "order": 1574,
     "when": {
       "maxWidth": 767
     },
@@ -1816,7 +1847,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1599,
+    "order": 1601,
     "when": {
       "maxWidth": 767
     },
@@ -1926,7 +1957,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--menu-default-width": "250px",
       "--menu-default-min-width": "250px",
       "--menu-padding-inline": "16px",
-      "--menu-shadow": "0 8px 40px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 8%)), 1.25px 0 0 -0.75px light-dark(rgb(0 0 0 / 16%), transparent), -1.25px 0 0 -0.75px light-dark(rgb(0 0 0 / 16%), transparent), 0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), transparent), inset 0 0.67px 0 var(--mobile-glass-rim, transparent), inset 0 -0.67px 0 var(--mobile-glass-rim, transparent)",
+      "--menu-shadow": "0 8px 40px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 8%)), 0 0 0 0.33px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 22%)), 0.33px 0 0 light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%)), -0.33px 0 0 light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%)), inset 0 0 0 0.33px light-dark(rgb(0 0 0 / 14%), transparent), inset 0.33px 0 0 light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 60%)), inset -0.33px 0 0 light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 60%)), inset 0 0.67px 0 var(--mobile-glass-rim, transparent), inset 0 -0.67px 0 var(--mobile-glass-rim, transparent)",
       "--menu-radius": "34px",
       "--menu-radius-pill": "34px",
       "--popover-radius": "34px",
@@ -2306,7 +2337,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2166,
+    "order": 2168,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2324,7 +2355,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2167,
+    "order": 2169,
     "when": {
       "maxWidth": 575
     },
@@ -3388,8 +3419,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--menu-leading-icon-size": 20,
     "--menu-leading-icon-slot": 36,
     "--menu-line-height": 20,
-    "--menu-mobile-backdrop-filter": "blur(18px)",
-    "--menu-mobile-background": "rgba(255, 255, 255, 0.65)",
+    "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
+    "--menu-mobile-background": "rgba(254, 254, 254, 0.35)",
     "--menu-padding-inline": 16,
     "--menu-pill-gutter": 10,
     "--menu-pill-item-padding": "10px 8px 10px 6px",
@@ -3405,7 +3436,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--menu-search-gutter": 12,
     "--menu-separator-background-color": "rgba(13, 13, 13, 0.1)",
     "--menu-separator-gutter": "10px 8px",
-    "--menu-shadow": "0 8px 40px rgba(0, 0, 0, 0.12), 1.25px 0 0 -0.75px rgba(0, 0, 0, 0.16), -1.25px 0 0 -0.75px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.12), inset 0 0.67px 0 #ffffff, inset 0 -0.67px 0 #ffffff",
+    "--menu-shadow": "0 8px 40px rgba(0, 0, 0, 0.12), 0 0 0 0.33px rgba(0, 0, 0, 0.08), 0.33px 0 0 rgba(0, 0, 0, 0.12), -0.33px 0 0 rgba(0, 0, 0, 0.12), inset 0 0 0 0.33px rgba(0, 0, 0, 0.14), inset 0.33px 0 0 rgba(0, 0, 0, 0.28), inset -0.33px 0 0 rgba(0, 0, 0, 0.28), inset 0 0.67px 0 #ffffff, inset 0 -0.67px 0 #ffffff",
     "--mobile-accessory-secondary": "rgba(13, 13, 13, 0.5)",
     "--mobile-field-error-font-size": 15,
     "--mobile-field-error-font-weight": 400,
@@ -3549,8 +3580,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--pink-a300": "rgba(255, 102, 173, 0.76)",
     "--pink-a50": "rgba(255, 102, 173, 0.16)",
     "--pink-a75": "rgba(255, 102, 173, 0.28)",
-    "--popover-mobile-backdrop-filter": "blur(18px)",
-    "--popover-mobile-background": "rgba(255, 255, 255, 0.65)",
+    "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
+    "--popover-mobile-background": "rgba(254, 254, 254, 0.35)",
     "--popover-radius": 34,
     "--progress-height": 4,
     "--progress-height-lg": 8,
@@ -5194,8 +5225,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--menu-leading-icon-size": 20,
     "--menu-leading-icon-slot": 36,
     "--menu-line-height": 20,
-    "--menu-mobile-backdrop-filter": "blur(18px)",
-    "--menu-mobile-background": "rgba(255, 255, 255, 0.12)",
+    "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
+    "--menu-mobile-background": "rgba(238, 238, 238, 0.06)",
     "--menu-padding-inline": 16,
     "--menu-pill-gutter": 10,
     "--menu-pill-item-padding": "10px 8px 10px 6px",
@@ -5211,7 +5242,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--menu-search-gutter": 12,
     "--menu-separator-background-color": "rgba(255, 255, 255, 0.12)",
     "--menu-separator-gutter": "10px 8px",
-    "--menu-shadow": "0 8px 40px rgba(0, 0, 0, 0.08), 1.25px 0 0 -0.75px rgba(0, 0, 0, 0), -1.25px 0 0 -0.75px rgba(0, 0, 0, 0), 0 0 0 0.5px rgba(0, 0, 0, 0), inset 0 0.67px 0 rgba(255, 255, 255, 0.24), inset 0 -0.67px 0 rgba(255, 255, 255, 0.24)",
+    "--menu-shadow": "0 8px 40px rgba(0, 0, 0, 0.08), 0 0 0 0.33px rgba(0, 0, 0, 0.22), 0.33px 0 0 rgba(0, 0, 0, 0.3), -0.33px 0 0 rgba(0, 0, 0, 0.3), inset 0 0 0 0.33px rgba(0, 0, 0, 0), inset 0.33px 0 0 rgba(0, 0, 0, 0.6), inset -0.33px 0 0 rgba(0, 0, 0, 0.6), inset 0 0.67px 0 rgba(255, 255, 255, 0.24), inset 0 -0.67px 0 rgba(255, 255, 255, 0.24)",
     "--mobile-accessory-secondary": "rgba(255, 255, 255, 0.5)",
     "--mobile-field-error-font-size": 15,
     "--mobile-field-error-font-weight": 400,
@@ -5355,8 +5386,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--pink-a300": "rgba(255, 102, 173, 0.76)",
     "--pink-a50": "rgba(255, 102, 173, 0.16)",
     "--pink-a75": "rgba(255, 102, 173, 0.28)",
-    "--popover-mobile-backdrop-filter": "blur(18px)",
-    "--popover-mobile-background": "rgba(255, 255, 255, 0.12)",
+    "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
+    "--popover-mobile-background": "rgba(238, 238, 238, 0.06)",
     "--popover-radius": 34,
     "--progress-height": 4,
     "--progress-height-lg": 8,

@@ -317,8 +317,8 @@ Additionally, `esc` keypresses are handled independently as a stacking order.
 Popover reads these component tokens. Override them at any scope to restyle it:
 
 - `--popover-radius`: radius (default `var(--radius-xl)`, `34px` at 767px and below, the corner of an iOS 27.2 popover)
-- `--popover-mobile-background`: panel surface at 767px and below (default `light-dark(rgb(255 255 255 / 65%), var(--alpha-12))`: the glass of the phone menus, as iOS 27.2 draws a popover)
-- `--popover-mobile-backdrop-filter`: blur behind the panel at 767px and below (default `--menu-mobile-backdrop-filter`, `blur(18px)`)
+- `--popover-mobile-background`: panel surface at 767px and below (default `light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%))`: the clear glass of the phone menus, as iOS 27.2 draws a popover)
+- `--popover-mobile-backdrop-filter`: what the panel does to the page under it at 767px and below (default the menus' filter, the light and the dark scheme's own, each over `blur(12px)`)
 - `--popover-mobile-shadow`: shadow and edge of the panel at 767px and below (unset; the panel then takes `--menu-shadow`, the phone menus' raised shadow and edge)
 
 A `translucent` panel keeps its own surface and shadow on phones.

@@ -1931,14 +1931,18 @@ describe("phone submenus (owner, plan 176)", () => {
 describe("phone menus are glass (dark: iOS2 IMG_5524, 5525, 5528; light: iOS 27.2 ref-app, block 8)", () => {
   const read = (path: string) => readFileSync(`${process.cwd()}/packages/styles/src/${path}`, "utf8")
 
-  test("the pair lives on the root tokens: white at 65% in light, the button glass alpha-12 in dark", () => {
+  test("the pair lives on the root tokens: iOS 27.2's clear regular glass, a scheme's own filter", () => {
     const materials = read("styles/mobile-materials.css")
-    expect(materials).toContain("--menu-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));")
-    // The page under a menu does not read through: a blur of 18, as a switch under a native one spreads
-    // (IMG_5524 to IMG_5525); 10 left its text at 1.5 to 3:1 (plan 176)
-    expect(materials).toContain("--menu-mobile-backdrop-filter: blur(18px);")
+    // Measured over white, black, gray and colors (ref-app menu-glass, 30.11): white at 35% in light, 238 at 6% in dark
+    expect(materials).toContain("--menu-mobile-background: light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%));")
+    // What is under a menu shows through, blurred by 12 and lit toward white (light) or drawn toward a middle gray
+    // (dark), each scheme's filter on zero specificity, but the Android look's
+    expect(materials).toMatch(/:where\(:root, \[data-theme="light"\]\):not\(:where\(\[data-platform="android"\], \[data-platform="android"\] \*\)\) \{\s*--menu-mobile-backdrop-filter: blur\(12px\) contrast\(0\.59\) brightness\(1\.37\) saturate\(193%\);/)
+    expect(materials).toMatch(/:where\(\[data-theme="dark"\]\):not\(:where\(\[data-platform="android"\], \[data-platform="android"\] \*\)\) \{\s*--menu-mobile-backdrop-filter: blur\(12px\) contrast\(0\.53\) brightness\(0\.7\) saturate\(293%\);/)
+    // A toast keeps its frosted glass
+    expect(materials).toContain("--toast-mobile-backdrop-filter: blur(18px);")
     // A popover is the same glass in iOS 27.2 (block 14)
-    expect(materials).toContain("--popover-mobile-background: light-dark(rgb(255 255 255 / 65%), var(--alpha-12));")
+    expect(materials).toContain("--popover-mobile-background: light-dark(rgb(254 254 254 / 35%), rgb(238 238 238 / 6%));")
     expect(read("styles/touch.css")).not.toContain("--menu-mobile-background")
   })
 
@@ -1947,10 +1951,14 @@ describe("phone menus are glass (dark: iOS2 IMG_5524, 5525, 5528; light: iOS 27.
     expect(css).toMatch(/@media \(max-width: 767px\) \{[^@]*?\.MenuList \{\s*background: var\(--menu-mobile-background, var\(--color-surface-elevated\)\);\s*-webkit-backdrop-filter: var\(--menu-mobile-backdrop-filter, none\);\s*backdrop-filter: var\(--menu-mobile-backdrop-filter, none\);\s*\}/)
   })
 
-  test("a phone menu has the edge of iOS 27.2 glass: a dark line, darker sides, the light rim", () => {
+  test("a phone menu has the edge of iOS 27.2 glass: a ring, darker sides that thin round the corners, the light rim", () => {
     const touch = read("styles/touch.css")
-    expect(touch).toContain("0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), transparent),")
-    expect(touch).toContain("1.25px 0 0 -0.75px light-dark(rgb(0 0 0 / 16%), transparent),")
+    expect(touch).toContain("0 0 0 0.33px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 22%)),")
+    expect(touch).toContain("inset 0 0 0 0.33px light-dark(rgb(0 0 0 / 14%), transparent),")
+    // The sides are shadows moved sideways, with no spread: they keep the panel's corner, so no notch at it
+    expect(touch).toContain("0.33px 0 0 light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%)),")
+    expect(touch).toContain("inset -0.33px 0 0 light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 60%)),")
+    expect(touch).not.toMatch(/--menu-shadow:[^;]*-0\.75px/)
     expect(touch).toContain("inset 0 0.67px 0 var(--mobile-glass-rim, transparent),")
   })
 })

@@ -254,16 +254,22 @@
     --menu-default-width: 250px;
     --menu-default-min-width: 250px;
     --menu-padding-inline: 16px;
-    /* A menu is glass with an edge, as iOS 27.2 draws one (ref-app menus-full, block 8, @3x): in light a dark line
-       all round, 21% at the top and the bottom and 22 to 38% along the sides, the bottom lit white inside; in dark
-       no line but a light rim along the top and the bottom (93 to 62 on a 35 panel) and none on the sides. That is
-       the raised glass of the bar buttons (mobile-materials.css) with the darker outline of the glass Alert
-       (Dialog.module.css): their 9% all round left the panel's edge invisible on a white page, and 18% drew the
-       top and the bottom at 192, darker than native's 202. */
+    /* A menu is glass with an edge, as iOS 27.2 draws one (ref-app menu-glass, 30.11, @3x, from the ground to the
+       panel): its sides darkest, a line of two pixels, 199 and 158 between a 241 ground and a 250 panel over white
+       in light, 129 and 40 between 233 and 119 in dark; its top and its bottom a lighter line, 231 and 220 over white
+       in light, the top's 178 and 170 in dark. Over a gray ground every line is darker still (the sides 83 and 46
+       in light), so these are white's with a little of gray's. The lines are a ring of a third of a point all
+       round, outside and inside, and on the sides shadows moved sideways by as much: a moved shadow keeps the
+       panel's corner, so its line thins to nothing round the corner as native's does, where the old side lines
+       with a negative spread drew a tighter corner and left a dark notch on each one. Light's white rim, inside
+       the top and the bottom, stays under them (220, then 255). */
     --menu-shadow: 0 8px 40px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 8%)),
-      1.25px 0 0 -0.75px light-dark(rgb(0 0 0 / 16%), transparent),
-      -1.25px 0 0 -0.75px light-dark(rgb(0 0 0 / 16%), transparent),
-      0 0 0 0.5px light-dark(rgb(0 0 0 / 12%), transparent),
+      0 0 0 0.33px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 22%)),
+      0.33px 0 0 light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%)),
+      -0.33px 0 0 light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%)),
+      inset 0 0 0 0.33px light-dark(rgb(0 0 0 / 14%), transparent),
+      inset 0.33px 0 0 light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 60%)),
+      inset -0.33px 0 0 light-dark(rgb(0 0 0 / 28%), rgb(0 0 0 / 60%)),
       inset 0 0.67px 0 var(--mobile-glass-rim, transparent),
       inset 0 -0.67px 0 var(--mobile-glass-rim, transparent);
     /* A menu has the corner of the iOS 27 kit Menu (Menus: r34), as a popover on a phone does. */
