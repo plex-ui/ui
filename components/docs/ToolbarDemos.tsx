@@ -5,7 +5,7 @@ import { flushSync } from 'react-dom';
 import { Button, NavigationButton } from '@plexui/ui/components/Button';
 import { Dialog } from '@plexui/ui/components/Dialog';
 import { FieldGroup } from '@plexui/ui/components/FieldGroup';
-import { DotsHorizontal, Filter, Plus, PlusLg, Search, SearchSm, Share, Tag } from '@plexui/ui/components/Icon';
+import { DotsHorizontal, Filter, Plus, PlusLg, SearchLg, SearchSm, Share, Tag } from '@plexui/ui/components/Icon';
 import { Input } from '@plexui/ui/components/Input';
 import { Page } from '@plexui/ui/components/Page';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
@@ -166,7 +166,7 @@ export function ToolbarOverviewDemo() {
                 ) : (
                   <>
                     {search === 'button' && (
-                      <Button ref={searchButton} color="secondary" variant="soft" uniform pill aria-label="Search" onClick={() => setSearching(true)}><Search /></Button>
+                      <Button ref={searchButton} color="secondary" variant="soft" uniform pill aria-label="Search" onClick={() => setSearching(true)}><SearchLg /></Button>
                     )}
                     {group ? (
                       <Toolbar.Group aria-label="Order actions">
@@ -224,7 +224,7 @@ export function ToolbarOverviewDemo() {
                   {/* With a search field in the top bar, no second way to search */}
                   {!topSearch && (
                     <Toolbar.Trailing>
-                      <Button color="secondary" variant="soft" uniform pill aria-label="Search"><Search /></Button>
+                      <Button color="secondary" variant="soft" uniform pill aria-label="Search"><SearchLg /></Button>
                     </Toolbar.Trailing>
                   )}
                 </>

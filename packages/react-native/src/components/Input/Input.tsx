@@ -20,6 +20,8 @@ import { InSheetContext } from "../BottomSheet/context"
 export type InputVariant = "outline" | "soft" | "ghost"
 
 export type InputProps = Omit<TextInputProps, "editable" | "style"> & {
+  /** The field's TextInput (focus(), blur(), clear()), as React 19 passes a ref to a function component. */
+  ref?: Ref<ComponentRef<typeof TextInput>>
   /**
    * On Android `outline` is the outlined field, `soft` a field filled with the text color at 5%, `ghost` a card's
    * bare field; a `soft` field with a `startAdornment` (a magnifier) and no label is the Android search field, a 40dp
@@ -606,7 +608,7 @@ export function InputField({
   const { ref: textBox, rtl } = useRTL<ComponentRef<typeof View>>()
   // The field's own handle, and a caller's ref passed through
   const input = useRef<ComponentRef<typeof TextInput> | null>(null)
-  const callerRef = (rest as { ref?: Ref<ComponentRef<typeof TextInput>> }).ref
+  const callerRef = rest.ref
   const setInput = useCallback(
     (node: ComponentRef<typeof TextInput> | null) => {
       input.current = node

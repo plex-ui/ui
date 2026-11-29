@@ -176,7 +176,7 @@ for (const platform of ["ios", "android"] as const) {
     await page.keyboard.press("ArrowRight")
     await expect(more).toContainText("Price: 10–500")
 
-    // The marks stand under the track
+    // The marks stand over the track
     // On Android a hidden accent copy of each mark blends in as a thumb nears it: the first copy is the one a screen
     // reader reads
     for (const mark of ["Small", "Default", "Large"]) await expect(page.getByText(mark, { exact: true }).first()).toBeVisible()

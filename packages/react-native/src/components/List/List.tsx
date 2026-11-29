@@ -7,9 +7,11 @@ import Disclosure from "../../icons/plex/Disclosure"
 import ExclamationMarkCircle from "../../icons/plex/ExclamationMarkCircle"
 import DotsHorizontal from "../../icons/plex/DotsHorizontal"
 import DotsVertical from "../../icons/plex/DotsVertical"
+import ChevronUpDown from "../../icons/plex/ChevronUpDown"
 import { describedBy, spaceToggles, useDescription, useHint } from "../../internal/a11y"
 import { useRipple } from "../../internal/ripple"
 import { flattenChildren, textOf } from "../../internal/children"
+import { Slider, SliderCellContext } from "../Slider/Slider"
 import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } from "../../internal/stackSlot"
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
@@ -23,7 +25,7 @@ import { IconDefaultsProvider } from "../Icon/createIcon"
 import { RadioContext, RadioGroup, type RadioGroupContext, type RadioGroupItemProps } from "../RadioGroup/RadioGroup"
 import { Switch, SwitchTrack, type SwitchProps } from "../Switch/Switch"
 import { Text } from "../Text/Text"
-import { Menu } from "../Menu/Menu"
+import { Menu, hasCheckedItems } from "../Menu/Menu"
 import { MaterialExpandMore } from "../Icon/material"
 import { stiffSpring } from "../../internal/motion"
 
@@ -261,10 +263,21 @@ export function List({
   const shape = shapeOf({ header, description, action, footer, error, headerProminence })
   const host = useRef<ComponentRef<typeof View>>(null)
   const relayout = useStackSlot({ first: shape, last: shape }, host as RefObject<SlotNode | null>)
-  // A Button among the rows is an action row, as the web's ghost Button in a `[data-row]`
-  const rows = flattenChildren(children)
-    .filter(isValidElement)
-    .map((row) => (row.type === Button ? <ActionRow key={row.key ?? undefined}>{row}</ActionRow> : row))
+  // A Button among the rows is an action row, as the web's ghost Button in a `[data-row]`; a Slider is a cell of its
+  // own, named by the header when it is the only row
+  const elements = flattenChildren(children).filter(isValidElement)
+  const sliderName = elements.length === 1 ? ariaLabel ?? (textOf(header) || undefined) : undefined
+  const rows = elements.map((row) =>
+    row.type === Button ? (
+      <ActionRow key={row.key ?? undefined}>{row}</ActionRow>
+    ) : row.type === Slider ? (
+      <SliderRow key={row.key ?? undefined} name={sliderName}>
+        {row}
+      </SliderRow>
+    ) : (
+      row
+    ),
+  )
   const options = useMemo(() => ({ columns }), [columns])
   const increased = headerProminence === "increased"
   // Android's footer 13 into the card's width, as the Settings app; a token for a screen that keeps text at its gutter
@@ -804,6 +817,8 @@ export type ListItemProps = {
    * it), and its end draws More as a mark, not a second button: iOS's ellipsis, Android's vertical dots, in a
    * secondary ghost IconButton's box and color. The menu stands at the More as at a trigger: on iOS at its trailing
    * edge, on Android under the row at its end, the screen dimmed around the row. A `trailing` takes the More's place.
+   * A menu of options (items with `checked`) is a picker, as a Select at the row's end: iOS draws the menu picker's
+   * chevrons (`chevron.up.chevron.down`) after the row's `value`, Android the value alone, in the accent.
    */
   menu?: ReactElement
   /** Whether the row's menu shows, when the app holds it (with `onMenuOpenChange`); else the row holds its own. */
@@ -883,7 +898,8 @@ export function ListItem({
     if (menuOpen === undefined) setOwnMenu(next)
     onMenuOpenChange?.(next)
   }
-  const more = menu != null ? <MoreMark disabled={disabled} /> : null
+  // A menu of options is a picker, marked as a Select at the row's end; a menu of actions draws More
+  const more = menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} />
   const trailingOwn = trailingProp ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />)
   const trailing =
     menu != null ? (
@@ -1086,6 +1102,21 @@ function MoreMark({ disabled }: { disabled: boolean }) {
   )
 }
 
+/**
+ * The mark of a row whose menu picks one of its options, as a Select at a row's end: iOS's menu picker chevrons, 8.5
+ * by 22 with the 17 symbol overflowing them, 2 inside the row's end; Android none (its value in the accent says it)
+ */
+function PickerMark({ disabled }: { disabled: boolean }) {
+  const theme = useTheme()
+  if (theme.isAndroid) return <View pointerEvents="none" style={styles.pickerAnchor} />
+  const color = disabled ? theme.colors.labelTertiary : theme.color("--mobile-accessory-secondary", theme.colors.labelSecondary)
+  return (
+    <View pointerEvents="none" style={styles.pickerChevrons}>
+      <ChevronUpDown size={17} color={color} />
+    </View>
+  )
+}
+
 function CheckSlot({ selected }: { selected: boolean }) {
   const theme = useTheme()
   const size = theme.isAndroid ? 24 : 20
@@ -1096,20 +1127,38 @@ function CheckSlot({ selected }: { selected: boolean }) {
   )
 }
 
-/** A Button among a List's rows: the row is the button (`ListActionContext`), the hairline under it from the text's start. */
-function ActionRow({ children }: { children: ReactNode }) {
+/** The hairline under a row that draws none of its own, from the text's start (iOS: to 20 before the group's end). */
+function RowLine() {
   const theme = useTheme()
   const { last } = useContext(PlaceContext)
+  return last ? null : (
+    <View
+      pointerEvents="none"
+      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_INSET } : { start: theme.length("--list-row-inset", 20), end: theme.length("--list-row-inset", 20) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
+    />
+  )
+}
+
+/** A Button among a List's rows: the row is the button (`ListActionContext`), the hairline under it from the text's start. */
+function ActionRow({ children }: { children: ReactNode }) {
   return (
     <View style={styles.actionRow}>
       <ListActionContext.Provider value="row">{children}</ListActionContext.Provider>
-      {last ? null : (
-        <View
-          pointerEvents="none"
-          // iOS: from the text to 20 before the group's end, as the other rows' lines
-          style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_INSET } : { start: theme.length("--list-row-inset", 20), end: theme.length("--list-row-inset", 20) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
-        />
-      )}
+      <RowLine />
+    </View>
+  )
+}
+
+/**
+ * A Slider among a List's rows: the slider lays itself out as the cell (`SliderCellContext`: the row's insets, the
+ * row's 52, Balance's 81 with marks on iOS), the hairline under it as the other rows'.
+ */
+function SliderRow({ name, children }: { name?: string; children: ReactNode }) {
+  const cell = useMemo(() => ({ name }), [name])
+  return (
+    <View style={styles.actionRow}>
+      <SliderCellContext.Provider value={cell}>{children}</SliderCellContext.Provider>
+      <RowLine />
     </View>
   )
 }
@@ -1688,6 +1737,10 @@ function AndroidContent({
 }
 
 const styles = StyleSheet.create({
+  // Select's row chevrons (Select.tsx rowChevrons)
+  pickerChevrons: { width: 8.5, height: 22, marginStart: -2, marginEnd: 2, alignItems: "center", justifyContent: "center", overflow: "visible" },
+  // Android's picker row draws no mark: the menu's anchor at the row's end, the row placing the menu
+  pickerAnchor: { width: 0, height: 22 },
   iosGroup: { overflow: "hidden", borderCurve: "continuous" },
   iosMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", alignSelf: "stretch" },
   iosText: { flex: 1, minWidth: 0 },

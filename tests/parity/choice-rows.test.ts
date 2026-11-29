@@ -119,10 +119,11 @@ test("Switch shows the row with a description once", () => {
 
 test("Slider: on a phone the Overview's slider stands in a cell of a grouped list; the tooltip and the vertical slider are desktop settings", () => {
   // One Overview with every setting (owner 11.11): no example is desktop only, the desktop settings are its controls.
-  // The other example is other content: one setting of a screen, its reset in the heading (owner 14.11)
+  // The other examples are other content: Settings' Balance, its L, value and R over the track; one setting of a
+  // screen, its reset in the heading (owner 14.11)
   for (const page of ["content/components/slider.mdx", "content/vue/components/slider.mdx"]) {
     expect(desktopOnly(page), page).toEqual([])
-    expect(sections(page).map(({ title }) => title), page).toEqual(["Overview", "In a settings group"])
+    expect(sections(page).map(({ title }) => title), page).toEqual(["Overview", "Labels over the track", "In a settings group"])
   }
   // The group's title names the slider; a short value ends its cell, and a range, several values or marks go under
   // the track in a cell whose track stands in its first 44px (iOS Settings, Siri, Speaking Rate)
@@ -139,7 +140,8 @@ test("Slider: on a phone the Overview's slider stands in a cell of a grouped lis
   expect(react.match(/<div data-row className="\$\{sliderCellClassName\}">/g)).toHaveLength(2)
   expect(react.match(/<div data-row className="\$\{sliderCellStackedClassName\}">/g)).toHaveLength(1)
   const vue = read("content/vue/components/slider.mdx")
-  expect(vue.match(/phoneTemplate=\{phoneRows\(\w+Phone\)\}/g)).toHaveLength(2)
+  // The Overview, Balance's labels over the track and the settings group each draw their phone rows
+  expect(vue.match(/phoneTemplate=\{phoneRows\(\w+Phone\)\}/g)).toHaveLength(3)
   expect(vue.match(/data-row class="\$\{sliderCellClassName\}">/g)).toHaveLength(2)
   expect(vue.match(/data-row class="\$\{sliderCellStackedClassName\}">/g)).toHaveLength(1)
   // The tooltip and orientation are desktop controls, the unit too while marks take its place; the reset is offered

@@ -1575,6 +1575,11 @@
     "connector",
     "find"
   ],
+  "SearchLg": [
+    "search",
+    "find",
+    "magnifier"
+  ],
   "SearchSm": [
     "search",
     "find"

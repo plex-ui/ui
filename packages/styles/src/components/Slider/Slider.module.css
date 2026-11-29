@@ -106,6 +106,33 @@
   transition: right var(--slider-duration) var(--cubic-move);
 }
 
+/* `ticks`: a dot at each step under the track, where the knob's centre stands on that step (the knob runs from half its
+   width in from either end), so the knob, drawn after the track, covers its own. On an iOS phone iOS 27.2's ticks
+   (touch.css: 3px, 8.5px under the track's middle, the opaque separator). Until the slider knows its width, and where
+   the steps stand closer than 9px, none shows (Slider.tsx). */
+.Ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  &:not([data-shown]) {
+    visibility: hidden;
+  }
+}
+
+.Tick {
+  position: absolute;
+  top: calc(50% + var(--slider-tick-offset, 8.5px) - var(--slider-tick-size, 3px) / 2);
+  inset-inline-start: calc(
+    var(--slider-thumb-width, 14px) / 2 + var(--slider-tick-at) * (100% - var(--slider-thumb-width, 14px)) -
+      var(--slider-tick-size, 3px) / 2
+  );
+  width: var(--slider-tick-size, 3px);
+  height: var(--slider-tick-size, 3px);
+  border-radius: 50%;
+  background: var(--slider-tick-color);
+}
+
 .Thumb {
   position: relative;
   display: block;
@@ -260,18 +287,18 @@
 
   & .Slider {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: var(--slider-control-row, 1);
   }
 
   & .MarksContainer {
     grid-column: 2;
-    grid-row: 2;
+    grid-row: var(--slider-marks-row, 2);
   }
 }
 
 .Adornment {
   display: inline-flex;
-  grid-row: 1;
+  grid-row: var(--slider-control-row, 1);
   align-items: center;
   justify-content: center;
   /* The slider holds its padding under the track: the symbols stand level with the track, not the box */
@@ -299,12 +326,23 @@
   }
 }
 
+/* The marks stand under the track, or over it where the layer says so (touch.css: an iOS phone writes them as
+   Settings' Balance writes L, its value and R; android.css: an Android phone in 13/16 secondary over each value;
+   --slider-marks-order and the rows of an adorned slider) */
+.SliderWrap[data-orientation="horizontal"] > .SliderContainer {
+  display: flex;
+  flex-direction: column;
+}
+
 .MarksContainer {
   position: relative;
+  order: var(--slider-marks-order, 0);
   width: 100%;
-  margin-top: 4px;
+  margin-top: var(--slider-marks-margin-top, 4px);
+  margin-bottom: var(--slider-marks-margin-bottom, 0px);
   /* The marks' size, so the line held for them below is one of their lines */
-  font-size: 12px;
+  font-size: var(--slider-mark-font-size, 12px);
+  line-height: var(--slider-mark-line-height, normal);
 }
 
 /* Until the slider knows its width (Slider sets data-measured) the marks hold one line and stay hidden: the server
@@ -316,9 +354,10 @@
 
 .Mark {
   position: absolute;
-  color: var(--color-text);
-  font-size: 12px;
+  color: var(--slider-mark-color, var(--color-text));
+  font-size: var(--slider-mark-font-size, 12px);
   font-weight: normal;
+  line-height: var(--slider-mark-line-height, normal);
 }
 
 .MarkLabel {
@@ -392,7 +431,10 @@
     container-type: inline-size;
   }
 
-  .Slider[data-orientation="horizontal"] {
+  /* With ticks the knob keeps the primitive's travel, as iOS 27.2's stepped slider stands its knob on evenly spaced
+     ticks from half its width in from either end (the simulator: 53.8, 127.1, 200.3, 273.6, 346.8 on a track from 36
+     to 365.8); the fill's end stays under the knob. */
+  .Slider[data-orientation="horizontal"]:not([data-ticks]) {
     --slider-thumb-travel: clamped;
   }
 
@@ -400,7 +442,7 @@
      Sliders 7:53847, State=Pressed); without touch.css it stays as it is. The slider is pressed from the first
      touch, wherever on the track it lands; of a range, the nearest knob, which the press focuses. A vertical
      slider is a web layout with no iOS knob, so it keeps its own. */
-  .Slider[data-orientation="horizontal"] .Thumb {
+  .Slider[data-orientation="horizontal"]:not([data-ticks]) .Thumb {
     --slider-thumb-half: calc(var(--slider-thumb-width, 14px) / 2);
     --slider-thumb-at: calc(var(--slider-thumb-percent, 0.5) * 100cqw);
 
@@ -408,6 +450,9 @@
       clamp(var(--slider-thumb-half), var(--slider-thumb-at), 100cqw - var(--slider-thumb-half)) -
         var(--slider-thumb-at) - var(--slider-thumb-half) * (1 - 2 * var(--slider-thumb-percent, 0.5))
     );
+  }
+
+  .Slider[data-orientation="horizontal"] .Thumb {
     transition:
       scale 200ms var(--cubic-enter),
       background-color 200ms var(--cubic-enter),
@@ -439,11 +484,16 @@
   }
 }
 
-/* The Plex Android slider (its sizes and colors: android.css): the knob stays as it is while it is dragged */
+/* The Plex Android slider (its sizes and colors: android.css): the knob stays as it is while it is dragged. Android's
+   steps are its stepped picker (@plexui/react-native), not iOS's dots: the web draws none. */
 @media (max-width: 767px) {
   [data-platform="android"] .Slider {
     --mobile-knob-lens-scale: none;
     --mobile-knob-lens-background: var(--slider-thumb-background);
     --mobile-knob-lens-shadow: none;
+  }
+
+  [data-platform="android"] .Ticks {
+    display: none;
   }
 }

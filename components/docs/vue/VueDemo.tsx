@@ -145,8 +145,8 @@ const DEFAULT_STAGE = 'flex-1 flex flex-col items-center justify-center py-12 w-
  * template that runs. Mirrors the React `*DemoWithControls` layout.
  */
 export function VueDemo(props: VueDemoProps) {
-  // A page's own phone layout passes `phone`; desktop-only controls need to know it themselves
-  return props.phone === undefined && props.controls?.some((control) => control.desktopOnly || typeof control.phoneOnly === 'object')
+  // A page's own phone layout passes `phone`; desktop-only controls and a select's phone options need to know it themselves
+  return props.phone === undefined && props.controls?.some((control) => control.desktopOnly || typeof control.phoneOnly === 'object' || (control.type === 'select' && control.phoneOptions))
     ? <VueDemoOnPhone {...props} />
     : <VueDemoView {...props} />;
 }

@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { CssSlide } from "../../internal/CssSlide"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import Search from "../../icons/plex/Search"
+import SearchLg from "../../icons/plex/SearchLg"
 import { BarBackdrop, SoftBottomEdge, TabBarFade, ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, glassBarBlur, useAndroidGlass } from "../../internal/BarBackdrop"
 import { childrenOfType, textOf } from "../../internal/children"
 import { physicalPadding } from "../../internal/direction"
@@ -13,7 +13,7 @@ import { useTabKeys } from "../../internal/tabKeys"
 import { barSurface, mix, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { IconDefaultsProvider } from "../Icon/createIcon"
+import { IconDefaultsProvider, type IconComponent } from "../Icon/createIcon"
 import { Text, textStyle } from "../Text/Text"
 
 export type TabBarBackground = "soft" | "fade" | "glass" | "hard" | "none"
@@ -169,6 +169,16 @@ function press(context: TabBarContextValue, { value, disabled, onPress }: TabBar
   context.select(value)
 }
 
+/** The share of an icon's box its drawing leaves free on the right (0 when the icon is not one of the kit's, or fills its box) */
+function glyphRoom(icon: ReactNode): number {
+  if (!isValidElement(icon)) return 0
+  const props = icon.props as { size?: number }
+  // An icon given its own size is drawn at that size, not the bar's
+  if (props.size != null) return 0
+  const glyph = (icon.type as Partial<IconComponent>).glyph?.()
+  return glyph ? Math.max(0, Math.min(1, 1 - glyph.right)) : 0
+}
+
 function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPress, testID, context, kind = "tab", hideLabel = false }: TabProps) {
   const theme = useTheme()
   const selected = context.value === value
@@ -198,7 +208,12 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
   // The pill reaches 6 past a tab and stands 4 inside a circle; a minimized tab has none
   const pill: ViewStyle = circle ? { top: capsulePadding, bottom: capsulePadding, left: capsulePadding, right: capsulePadding } : { top: 0, bottom: 0, left: -pillOutset, right: -pillOutset }
   const badgeTop = collapsed ? theme.length("--tab-bar-minimized-badge-top", 2) - capsulePadding : theme.length("--tab-bar-badge-top", 2.33)
-  const badgeStart = collapsed ? theme.length("--tab-bar-minimized-badge-start", 9.67) : theme.length("--tab-bar-badge-start", 11.67)
+  const iconSize = theme.length("--tab-bar-icon-size", 28)
+  // The tokens place the badge for a symbol as wide as its box; iOS 26 sets it 2.33 inside the drawn symbol's right edge,
+  // so a narrower glyph (a 23pt heart in its 28pt box) takes the badge in by the room its drawing leaves on that side
+  const badgeStart =
+    (collapsed ? theme.length("--tab-bar-minimized-badge-start", 9.67) : theme.length("--tab-bar-badge-start", 11.67)) -
+    glyphRoom(icon) * iconSize
   return (
     <Pressable
       {...(collapsed ? null : context.keys({ value, disabled }))}
@@ -227,7 +242,7 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
     >
       {selected && !collapsed && (circle || context.slidingPill !== value) ? <View pointerEvents="none" style={[styles.pill, pill, { backgroundColor: theme.color("--tab-bar-item-background-selected") }]} /> : null}
       <View style={[styles.iosIcon, { height: theme.length("--tab-bar-icon-box", 28) }]}>
-        <IconDefaultsProvider size={theme.length("--tab-bar-icon-size", 28)} color={color}>
+        <IconDefaultsProvider size={iconSize} color={color}>
           {icon}
         </IconDefaultsProvider>
       </View>
@@ -719,7 +734,7 @@ function TabBarRoot({
     if (minimizedProp === undefined) setOwnMinimized(false)
     onMinimizedChange?.(false)
   }
-  const searchTab: TabBarItemProps | undefined = search ? { value: search.value, label: search.label ?? "Search", icon: <Search /> } : undefined
+  const searchTab: TabBarItemProps | undefined = search ? { value: search.value, label: search.label ?? "Search", icon: <SearchLg /> } : undefined
   const prominentTab: TabBarItemProps | undefined = prominent ? { value: prominent.value, label: prominent.label, icon: prominent.icon } : undefined
   // The prominent tab takes the circle of the search tab, and search joins the capsule as its last tab
   const circle = prominentTab ?? searchTab

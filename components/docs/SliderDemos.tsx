@@ -8,7 +8,7 @@ import { Tooltip } from '@plexui/ui/components/Tooltip';
 
 import { controlsTableStyle, DemoControlBoolean, DemoControlRow, Segments } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
-import { sliderCellClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName } from './phoneRowsTemplate';
+import { sliderCellClassName, sliderCellMarksClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName } from './phoneRowsTemplate';
 import { SliderValueControl } from './SliderValueControl';
 
 const THUMBS = ['one', 'two', 'three'] as const;
@@ -19,6 +19,12 @@ const ORIENTATIONS = ['horizontal', 'vertical'] as const;
 // How far one value moves at a time: every point of the scale, or the marks' quarters. A range keeps a step of 1, as
 // its thumbs stand minStepsBetweenThumbs steps apart and a coarse step would leave them no room to move
 const STEPS = ['1', '5', '10', '25'] as const;
+// Ticks mark each step, so a ticked slider has few: the marks' quarters, five values (owner 29.11: «засечек не может
+// быть много так»)
+const TICKED_STEP = 25;
+// Settings' text size (iOS 27.2 › Accessibility › Display & Text Size › Larger Text): seven sizes between a small and a
+// large letter, a tick at each, no value
+const TEXT_SIZES = { min: 0, max: 6, default: 3 };
 const scaleMarks = [0, 25, 50, 75, 100].map((value) => ({ value, label: String(value) }));
 // One hue: the fill in green and the track in a light tint of it
 const colorProps = { trackColor: '#61C45433', rangeColor: '#61C454' };
@@ -53,11 +59,13 @@ export function SliderOverviewDemo() {
   const phone = usePhoneRows();
   const [thumbs, setThumbs] = useState<Thumbs>('one');
   const [values, setValues] = useState({ one: 50, two: [25, 75], three: [10, 40, 70] });
+  const [size, setSize] = useState(TEXT_SIZES.default);
   const [minStepsBetweenThumbs, setMinStepsBetweenThumbs] = useState(5);
   const [step, setStep] = useState<(typeof STEPS)[number]>('1');
   const [resetValue, setResetValue] = useState(true);
   const [unit, setUnit] = useState<(typeof UNITS)[number]>('unit');
   const [marks, setMarks] = useState(false);
+  const [ticks, setTicks] = useState(false);
   const [colors, setColors] = useState(false);
   const [adornments, setAdornments] = useState(false);
   const [tooltip, setTooltip] = useState(false);
@@ -66,21 +74,34 @@ export function SliderOverviewDemo() {
 
   const vertical = !phone && orientation === 'vertical';
   // A small and a large letter at the ends size text
-  const name = adornments && !vertical && thumbs === 'one' ? 'Text size' : NAMES[thumbs][unit];
-  const shownMarks = marks && !vertical;
+  const textSize = adornments && !vertical && thumbs === 'one';
+  const name = textSize ? 'Text size' : NAMES[thumbs][unit];
+  const shownMarks = marks && !vertical && !textSize;
   const prefix = unit === 'prefixUnit' ? '$' : '';
   const suffix = unit === 'unit' ? '%' : '';
   const text = (value: number) => `${prefix}${value}${suffix}`;
   const setValue = (value: number | number[]) => setValues((current) => ({ ...current, [thumbs]: value }));
+  // Ticks turned on move the value to the nearest of the few ticked steps
+  const tick = (on: boolean) => {
+    setTicks(on);
+    if (on) setValues((current) => ({ ...current, one: Math.round(current.one / TICKED_STEP) * TICKED_STEP }));
+  };
+  const ticked = ticks && !vertical && thumbs === 'one';
   const shared = {
     min: 0,
     max: 100,
-    step: thumbs === 'one' ? Number(step) : 1,
+    step: thumbs === 'one' ? (ticked ? TICKED_STEP : Number(step)) : 1,
     marks: shownMarks ? scaleMarks : undefined,
+    ticks: ticked,
     ...(colors ? colorProps : {}),
     ...(adornments && !vertical ? adornmentProps : {}),
     disabled,
   };
+  // One thumb: the scale's value, or the text size's seven sizes
+  const one = textSize
+    ? { min: TEXT_SIZES.min, max: TEXT_SIZES.max, step: 1, value: size, onChange: (value: number) => setSize(value) }
+    : { value: values.one, onChange: setValue };
+  const reset = () => (textSize ? setSize(TEXT_SIZES.default) : setValue(50));
   const desktop = {
     ...shared,
     label: tooltip ? (
@@ -104,13 +125,14 @@ export function SliderOverviewDemo() {
             <SliderValueControl ariaLabel="minStepsBetweenThumbs" min={0} max={20} step={1} value={minStepsBetweenThumbs} onChange={setMinStepsBetweenThumbs} width="min(42vw, 340px)" />
           </DemoControlRow>
         )}
-        {thumbs === 'one' && <Segments name="step" options={STEPS} value={step} onChange={setStep} />}
+        {thumbs === 'one' && !ticked && !textSize && <Segments name="step" options={STEPS} value={step} onChange={setStep} />}
         {/* A disabled desktop slider leaves its reset out; a phone keeps the reset row, dimmed */}
         {thumbs === 'one' && <DemoControlBoolean name="resetValue" value={resetValue} onChange={setResetValue} phoneOnly={disabled} />}
-        {!(phone && marks) && <Segments name="unit" options={UNITS} value={unit} onChange={setUnit} />}
-        {!vertical && <DemoControlBoolean name="marks" value={marks} onChange={setMarks} />}
+        {!(phone && marks) && !textSize && <Segments name="unit" options={UNITS} value={unit} onChange={setUnit} />}
+        {!vertical && !textSize && <DemoControlBoolean name="marks" value={marks} onChange={setMarks} />}
+        {!vertical && thumbs === 'one' && <DemoControlBoolean name="ticks" value={ticks} onChange={tick} />}
         <DemoControlBoolean name="colors" value={colors} onChange={setColors} />
-        {!vertical && <DemoControlBoolean name="adornments" value={adornments} onChange={setAdornments} />}
+        {!vertical && !marks && <DemoControlBoolean name="adornments" value={adornments} onChange={setAdornments} />}
         {!phone && (
           <>
             <DemoControlBoolean name="tooltip" value={tooltip} onChange={setTooltip} />
@@ -122,29 +144,32 @@ export function SliderOverviewDemo() {
       {phone ? (
         <PhoneRowsStage>
           <FieldGroup title={name}>
-            {thumbs === 'one' && !shownMarks ? (
+            {/* Marks stand over the track: the cell of Settings' Balance */}
+            {shownMarks ? (
+              <div data-row className={sliderCellMarksClassName}>
+                {thumbs === 'one' ? (
+                  <Slider aria-label={name} {...shared} {...one} />
+                ) : (
+                  <Slider range aria-label={name} {...shared} value={values[thumbs]} onChange={setValue} minStepsBetweenThumbs={minStepsBetweenThumbs} />
+                )}
+              </div>
+            ) : thumbs === 'one' ? (
               <div data-row className={sliderCellClassName}>
-                <Slider aria-label={name} {...shared} value={values.one} onChange={setValue} className="min-w-0 flex-1" />
+                <Slider aria-label={name} {...shared} {...one} className="min-w-0 flex-1" />
                 {/* The letters stand where the value would: Settings shows none beside them */}
                 {!adornments && <SliderCellValue label={name} value={values.one} onChange={setValue} min={0} max={100} prefix={prefix} suffix={suffix} disabled={disabled} />}
               </div>
             ) : (
               <div data-row className={sliderCellStackedClassName}>
-                {thumbs === 'one' ? (
-                  <Slider aria-label={name} {...shared} value={values.one} onChange={setValue} />
-                ) : (
-                  <Slider range aria-label={name} {...shared} value={values[thumbs]} onChange={setValue} minStepsBetweenThumbs={minStepsBetweenThumbs} />
-                )}
-                {!shownMarks && (
-                  <span className={`${sliderCellValueBelowClassName}${disabled ? ` ${sliderCellValueDisabledClassName}` : ''}`}>{values[thumbs as 'two' | 'three'].map(text).join(' – ')}</span>
-                )}
+                <Slider range aria-label={name} {...shared} value={values[thumbs]} onChange={setValue} minStepsBetweenThumbs={minStepsBetweenThumbs} />
+                <span className={`${sliderCellValueBelowClassName}${disabled ? ` ${sliderCellValueDisabledClassName}` : ''}`}>{values[thumbs as 'two' | 'three'].map(text).join(' – ')}</span>
               </div>
             )}
           </FieldGroup>
           {thumbs === 'one' && resetValue && (
             <FieldGroup>
               <div data-row data-align="center">
-                <Button block color="info" variant="ghost" disabled={disabled} onClick={() => setValue(50)}>Reset to default</Button>
+                <Button block color="info" variant="ghost" disabled={disabled} onClick={reset}>Reset to default</Button>
               </div>
             </FieldGroup>
           )}
@@ -153,7 +178,7 @@ export function SliderOverviewDemo() {
         <div data-demo-stage className="flex-1 flex flex-col items-center justify-center py-12 w-full">
           <div style={vertical ? undefined : { width: 300 }}>
             {thumbs === 'one' ? (
-              <Slider {...desktop} value={values.one} onChange={setValue} resetValue={resetValue ? 50 : undefined} />
+              <Slider {...desktop} {...one} resetValue={resetValue ? (textSize ? TEXT_SIZES.default : 50) : undefined} />
             ) : (
               <Slider {...desktop} range value={values[thumbs]} onChange={setValue} minStepsBetweenThumbs={minStepsBetweenThumbs} />
             )}
@@ -241,7 +266,9 @@ function SliderCellValue({ label, value, onChange, min, max, prefix, suffix, dis
         inputMode="numeric"
         enterKeyHint="done"
         className={sliderCellValueInputClassName}
-        style={{ width: `${Math.max(1, shown.length)}ch` }}
+        // As wide as the widest value, its digits at the end: the track and its ticks keep their places as the value
+        // changes (owner 29.11: «прыгает позиция засечек, тк цифра меняется»)
+        style={{ width: `${Math.max(String(max).length, shown.length)}ch`, textAlign: 'end' }}
         value={shown}
         disabled={disabled}
         onFocus={(event) => {
@@ -261,5 +288,39 @@ function SliderCellValue({ label, value, onChange, min, max, prefix, suffix, dis
       />
       {suffix}
     </label>
+  );
+}
+
+const BALANCE_FOOTER = 'How loud the left and the right channel play.';
+
+/**
+ * Labels over the track (owner 29.11: «где пример с лейблами сверху?»): Settings' Balance, L, its value and R over the
+ * track on a phone (under it on a desktop), the value moving in hundredths as Settings shows it.
+ */
+export function SliderBalanceDemo() {
+  const phone = usePhoneRows();
+  const [balance, setBalance] = useState(0);
+  const marks = [
+    { value: -1, label: 'L' },
+    { value: 0, label: balance.toFixed(2) },
+    { value: 1, label: 'R' },
+  ];
+  if (!phone) {
+    return (
+      <div data-demo-stage className="flex-1 flex flex-col items-center justify-center py-12 w-full">
+        <div style={{ width: 300 }}>
+          <Slider label="Balance" min={-1} max={1} step={0.01} ticks={[-1, 0, 1]} marks={marks} value={balance} onChange={setBalance} />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <PhoneRowsStage>
+      <FieldGroup title="Balance" footer={BALANCE_FOOTER}>
+        <div data-row className={sliderCellMarksClassName}>
+          <Slider aria-label="Balance" min={-1} max={1} step={0.01} ticks={[-1, 0, 1]} marks={marks} value={balance} onChange={setBalance} />
+        </div>
+      </FieldGroup>
+    </PhoneRowsStage>
   );
 }

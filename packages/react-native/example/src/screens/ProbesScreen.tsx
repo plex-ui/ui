@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react"
 import { Animated, View } from "react-native"
-import { Badge, BottomSheet, Button, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 /**
@@ -16,6 +16,9 @@ export function ProbesScreen() {
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
   const [tip, setTip] = useState<"send" | "rate" | "ask" | null>(null)
+  // A slider that is a List's row, as Settings' Balance
+  const [balance, setBalance] = useState(0)
+  const [theme, setTheme] = useState("Light")
   // A stack's bar held part way through a move, for the layers to be measured
   const [move] = useState(() => new Animated.Value(0.5))
   const [direction, setDirection] = useState<"push" | "back">("push")
@@ -53,6 +56,23 @@ export function ProbesScreen() {
   )
   return (
     <View style={{ gap: 24 }}>
+      {/* A slider that is a List's row, as Settings' Balance: L, the value and R over the track, a dot at each step */}
+      <List header="Balance" testID="balance-list">
+        <Slider
+          min={-1}
+          max={1}
+          step={0.5}
+          ticks
+          marks={[
+            { value: -1, label: "L" },
+            { value: 0, label: balance.toFixed(2) },
+            { value: 1, label: "R" },
+          ]}
+          value={balance}
+          onChange={setBalance}
+          testID="balance"
+        />
+      </List>
       <ListStack gap={10} testID="stack">
         <List testID="stack-a">
           <ListItem label="Wi-Fi" />
@@ -347,6 +367,32 @@ export function ProbesScreen() {
           <ListItem label="Favorites" />
         </List>
       </BottomSheet>
+      {/* A row whose menu picks an option is a picker (Select's chevrons on iOS); a menu of actions draws More */}
+      <List testID="menu-rows">
+        <ListItem
+          label="Theme"
+          value={theme}
+          testID="picker-row"
+          menu={
+            <Menu.Content>
+              {["Light", "Dark"].map((option) => (
+                <Menu.Item key={option} checked={theme === option} onSelect={() => setTheme(option)}>
+                  {option}
+                </Menu.Item>
+              ))}
+            </Menu.Content>
+          }
+        />
+        <ListItem
+          label="Album"
+          testID="actions-row"
+          menu={
+            <Menu.Content>
+              <Menu.Item onSelect={() => undefined}>Rename</Menu.Item>
+            </Menu.Content>
+          }
+        />
+      </List>
     </View>
   )
 }

@@ -292,9 +292,12 @@ export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVa
       case "soft":
         return selected
           ? { background: c(`background-${color}-solid`), pressed: c(`background-${color}-solid-active`), text: c(`text-${color}-solid`) }
-          : // The web's soft fill: the color at a low alpha, so a soft button reads on any screen (a gray one on the
-            // grouped gray darkens it as iOS's Gray fill does), not an opaque tint that nearly matches it
-            { background: c(`background-${color}-soft-alpha`), pressed: c(`background-${color}-soft-alpha-active`), text: c(`text-${color}-soft`) }
+          : theme.isIOS
+            ? // The web's soft fill: the color at a low alpha, so a soft button reads on any screen (a gray one on the
+              // grouped gray darkens it as iOS's Gray fill does), not an opaque tint that nearly matches it
+              { background: c(`background-${color}-soft-alpha`), pressed: c(`background-${color}-soft-alpha-active`), text: c(`text-${color}-soft`) }
+            : // Material 3's tonal button: an opaque container, as its surfaces are tonal, not translucent
+              { background: c(`background-${color}-soft`), pressed: c(`background-${color}-soft-active`), text: c(`text-${color}-soft`) }
       case "outline":
         // iOS has no outlined button: its styles are Filled, Tinted, Gray and Plain. An outline button is the Gray
         // one there, the neutral soft fill with the label in the button's color

@@ -1499,6 +1499,12 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--select-control-font-weight": "var(--font-weight-normal)",
       "--slider-track-color": "light-dark(var(--gray-150), var(--gray-400))",
       "--slider-range-color": "light-dark(var(--gray-450), var(--gray-600))",
+      "--slider-tick-size": "3px",
+      "--slider-tick-offset": "8.5px",
+      "--slider-tick-color": "light-dark(var(--gray-200), var(--gray-350))",
+      "--slider-mark-font-size": "12px",
+      "--slider-mark-line-height": "normal",
+      "--slider-mark-color": "var(--color-text)",
       "--switch-track-width": "32px",
       "--switch-track-height": "19px",
       "--switch-track-color": "light-dark(var(--gray-150), var(--gray-400))",
@@ -1683,7 +1689,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1499,
+    "order": 1505,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1715,7 +1721,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1520,
+    "order": 1526,
     "when": {
       "maxWidth": 767
     },
@@ -1747,7 +1753,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1536,
+    "order": 1542,
     "when": {
       "maxWidth": 767
     },
@@ -1793,7 +1799,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1566,
+    "order": 1572,
     "when": {
       "maxWidth": 767
     },
@@ -1810,7 +1816,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1593,
+    "order": 1599,
     "when": {
       "maxWidth": 767
     },
@@ -2159,6 +2165,20 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--slider-thumb-radius": "var(--radius-full)",
       "--slider-thumb-background": "var(--white)",
       "--slider-thumb-shadow": "0 0.5px 4px rgb(0 0 0 / 12%), 0 6px 13px rgb(0 0 0 / 12%)",
+      "--slider-track-color": "var(--alpha-10)",
+      "--slider-tick-size": "3px",
+      "--slider-tick-offset": "8.5px",
+      "--slider-tick-color": "light-dark(#c6c6c8, #38383a)",
+      "--slider-mark-font-size": "15px",
+      "--slider-mark-line-height": "20px",
+      "--slider-mark-color": "var(--color-text)",
+      "--slider-marks-baseline": "31px",
+      "--slider-mark-end-inset": "5px",
+      "--slider-marks-order": "-1",
+      "--slider-marks-row": "1",
+      "--slider-control-row": "2",
+      "--slider-marks-margin-top": "0px",
+      "--slider-marks-margin-bottom": "calc( var(--slider-marks-baseline) - var(--slider-control-height) / 2 - var(--slider-mark-line-height) / 2 + 0.36328 * var(--slider-mark-font-size) )",
       "--empty-message-title-size": "20px",
       "--empty-message-title-leading": "25px",
       "--empty-message-title-gap": "1px",
@@ -2286,7 +2306,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2146,
+    "order": 2166,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2304,7 +2324,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2147,
+    "order": 2167,
     "when": {
       "maxWidth": 575
     },
@@ -3769,10 +3789,20 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--skeleton-background": "rgba(13, 13, 13, 0.08)",
     "--skeleton-radius": 8,
     "--slider-control-height": 52,
+    "--slider-control-row": 2,
     "--slider-label-font-size": 17,
     "--slider-label-gap": 0,
     "--slider-label-height": 44,
     "--slider-label-line-height": 22,
+    "--slider-mark-color": "#0d0d0d",
+    "--slider-mark-end-inset": 5,
+    "--slider-mark-font-size": 15,
+    "--slider-mark-line-height": 20,
+    "--slider-marks-baseline": 31,
+    "--slider-marks-margin-bottom": 0.4492,
+    "--slider-marks-margin-top": 0,
+    "--slider-marks-order": -1,
+    "--slider-marks-row": 1,
     "--slider-padding-bottom": 0,
     "--slider-range-color": "#767676",
     "--slider-thumb-background": "#ffffff",
@@ -3780,7 +3810,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--slider-thumb-radius": 9999,
     "--slider-thumb-shadow": "0 0.5px 4px rgba(0, 0, 0, 0.12), 0 6px 13px rgba(0, 0, 0, 0.12)",
     "--slider-thumb-width": 38,
-    "--slider-track-color": "#dfdfdf",
+    "--slider-tick-color": "#c6c6c8",
+    "--slider-tick-offset": 8.5,
+    "--slider-tick-size": 3,
+    "--slider-track-color": "rgba(13, 13, 13, 0.1)",
     "--slider-track-radius": 3,
     "--slider-track-size": 6,
     "--slider-unit-color": "rgba(13, 13, 13, 0.5)",
@@ -5562,10 +5595,20 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--skeleton-background": "rgba(255, 255, 255, 0.12)",
     "--skeleton-radius": 8,
     "--slider-control-height": 52,
+    "--slider-control-row": 2,
     "--slider-label-font-size": 17,
     "--slider-label-gap": 0,
     "--slider-label-height": 44,
     "--slider-label-line-height": 22,
+    "--slider-mark-color": "#ffffff",
+    "--slider-mark-end-inset": 5,
+    "--slider-mark-font-size": 15,
+    "--slider-mark-line-height": 20,
+    "--slider-marks-baseline": 31,
+    "--slider-marks-margin-bottom": 0.4492,
+    "--slider-marks-margin-top": 0,
+    "--slider-marks-order": -1,
+    "--slider-marks-row": 1,
     "--slider-padding-bottom": 0,
     "--slider-range-color": "#8f8f8f",
     "--slider-thumb-background": "#ffffff",
@@ -5573,7 +5616,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--slider-thumb-radius": 9999,
     "--slider-thumb-shadow": "0 0.5px 4px rgba(0, 0, 0, 0.12), 0 6px 13px rgba(0, 0, 0, 0.12)",
     "--slider-thumb-width": 38,
-    "--slider-track-color": "#414141",
+    "--slider-tick-color": "#38383a",
+    "--slider-tick-offset": 8.5,
+    "--slider-tick-size": 3,
+    "--slider-track-color": "rgba(255, 255, 255, 0.1)",
     "--slider-track-radius": 3,
     "--slider-track-size": 6,
     "--slider-unit-color": "rgba(255, 255, 255, 0.5)",

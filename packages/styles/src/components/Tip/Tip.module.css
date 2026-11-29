@@ -316,7 +316,9 @@
     padding-inline-start: calc(var(--tip-icon-frame-width) + 12px);
   }
 
-  /* Each action is a row of text in its own color under a separator ([data-variant]: over the Button's own) */
+  /* Each action is a row of text under a separator ([data-variant]: over the Button's own), in the tint as iOS
+     writes a tip's text actions (Screen Time's Review Restriction, Transfer or Reset iPhone's Get Started: IMG_5729,
+     5730; owner 29.11), red for a danger action */
   .Tip:not([data-mobile-actions="buttons"]) > .Actions > [data-variant] {
     --button-size: auto;
     --button-gutter: 0px;
@@ -343,13 +345,11 @@
     white-space: normal;
   }
 
-  .Tip > .Actions > [data-color="primary"] { --tip-action-color: var(--color-text-primary-ghost); }
-  .Tip > .Actions > [data-color="secondary"] { --tip-action-color: var(--color-text-secondary-ghost); }
+  .Tip > .Actions > :is([data-color="primary"], [data-color="secondary"], [data-color="info"]) { --tip-action-color: var(--color-text-accent); }
   .Tip > .Actions > [data-color="danger"] { --tip-action-color: var(--color-text-danger-ghost); }
   .Tip > .Actions > [data-color="success"] { --tip-action-color: var(--color-text-success-ghost); }
   .Tip > .Actions > [data-color="warning"] { --tip-action-color: var(--color-text-warning-ghost); }
   .Tip > .Actions > [data-color="caution"] { --tip-action-color: var(--color-text-caution-ghost); }
-  .Tip > .Actions > [data-color="info"] { --tip-action-color: var(--color-text-info-ghost); }
   .Tip > .Actions > [data-color="discovery"] { --tip-action-color: var(--color-text-discovery-ghost); }
 
   /* mobileActions="buttons": each action keeps its Button's color and variant as a full-width capsule under the

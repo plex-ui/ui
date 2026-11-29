@@ -294,10 +294,12 @@ describe("Tip styles", () => {
       "var(--dialog-alert-background",
       "var(--dialog-alert-backdrop-filter",
     ]) expect(phone).toContain(value)
-    // Close is a bare glyph; each action is a row of text in its own color under a separator
+    // Close is a bare glyph; each action is a row of text under a separator, in the tint as iOS writes a tip's text
+    // actions (IMG_5729, 5730; owner 29.11), red for a danger one
     expect(phone).toMatch(/\.Tip > \.Close\[data-variant\] \{[^}]*--button-background-color: transparent;/)
     expect(phone).toMatch(/\.Tip:not\(\[data-mobile-actions="buttons"\]\) > \.Actions > \[data-variant\] \{[^}]*border-top: 1px solid var\(--color-border\);/)
-    expect(phone).toContain('.Tip > .Actions > [data-color="primary"] { --tip-action-color: var(--color-text-primary-ghost); }')
+    expect(phone).toContain('.Tip > .Actions > :is([data-color="primary"], [data-color="secondary"], [data-color="info"]) { --tip-action-color: var(--color-text-accent); }')
+    expect(phone).toContain('.Tip > .Actions > [data-color="danger"] { --tip-action-color: var(--color-text-danger-ghost); }')
     expect(phone).toMatch(/\.Tip:not\(\[data-mobile-actions="buttons"\]\) > \.Actions > \[data-variant\] \{[^}]*--button-font-weight: var\(--font-weight-normal\);/)
     expect(phone).not.toContain("--dialog-alert-action-height")
   })

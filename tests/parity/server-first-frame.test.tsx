@@ -114,7 +114,7 @@ describe("Slider marks wait for their places", () => {
   test("CSS keeps unplaced marks hidden at one line; the script shows them once it has the slider's width", () => {
     expect(css("Slider")).toMatch(/\.MarksContainer:not\(\[data-measured\]\) \{\s*min-height: 1lh;\s*visibility: hidden;\s*\}/)
     // 1lh is a line of the marks: the container takes their size
-    expect(css("Slider")).toMatch(/\.MarksContainer \{[^}]*font-size: 12px;\s*\}/)
+    expect(css("Slider")).toMatch(/\.MarksContainer \{[^}]*font-size: var\(--slider-mark-font-size, 12px\);\s*line-height: var\(--slider-mark-line-height, normal\);\s*\}/)
     expect(read("packages/ui/src/components/Slider/Slider.tsx")).toContain('if (sliderWidth) marksContainerRef.current.dataset.measured = ""')
     expect(read("packages/vue/src/components/Slider/Slider.ts")).toContain('if (width) container.dataset.measured = ""')
   })

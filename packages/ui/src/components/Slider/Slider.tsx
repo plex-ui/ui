@@ -70,9 +70,19 @@ type SliderBaseProps = {
    */
   "aria-labelledby"?: string
   /**
-   * List of marks to display below the slider track
+   * Labels of points of the scale, each at the knob's place at its value: under the track, or over it on an iOS
+   * phone (touch.css), as Settings' Balance writes L, its value and R (15/20, the baseline 31px over the track's
+   * middle, a mark at either end of the range 5px in from that end of the track). Horizontal only.
    */
   marks?: SliderMark[]
+  /**
+   * A dot at each step under the track, where the knob's centre stands on it, the knob covering its own: iOS 27.2's
+   * ticks on a phone (3px, 8.5px under the track's middle, `--slider-tick-*`), drawn where the steps stand 9px or more
+   * apart. Horizontal only; the Plex Android phone draws none. An array of values puts the dots at those values only,
+   * as Settings' Balance marks its ends and its middle under a slider of fine steps.
+   * @default false
+   */
+  ticks?: boolean | number[]
   /**
    * Color of the slider track
    */
@@ -148,6 +158,23 @@ type RangeSliderProps = SliderBaseProps & {
 export type SliderProps = SingleSliderProps | RangeSliderProps
 
 /**
+ * With ticks the knob's centre runs from half its width in from either end, where the ticks stand, but Radix maps a
+ * pointer across the whole root. A pointer event's x is moved, before Radix reads it, to where Radix's mapping gives
+ * the value under the knob's centre: a press on a tick takes that tick's value, and Radix keeps doing the rest (the
+ * thumb it moves, its focus, the range's order, the form's input event). The knob's layout width is scaled as the root
+ * is (a pressed knob grows into the lens; an ancestor may be scaled), so the two are measured alike.
+ */
+const onKnobTravel = (event: { clientX: number }, root: HTMLElement, thumb: HTMLElement | null) => {
+  const rect = root.getBoundingClientRect()
+  const scale = root.offsetWidth > 0 ? rect.width / root.offsetWidth : 1
+  const knob = (thumb?.offsetWidth ?? 0) * scale
+  const travel = rect.width - knob
+  if (travel <= 0) return
+  const share = clamp((event.clientX - rect.left - knob / 2) / travel, 0, 1)
+  Object.defineProperty(event, "clientX", { value: rect.left + share * rect.width, configurable: true })
+}
+
+/**
  * A press on the track of a range moves the thumb whose value lies nearest the press, which Radix focuses only
  * once that value changes. Focusing it at once lets a phone draw the knob being pressed as the lens of glass
  * (Slider.module.css), even when the press leaves the value as it is. The thumb is the one Radix moves: the
@@ -195,6 +222,7 @@ export const Slider = memo((props: SliderProps) => {
     "aria-label": ariaLabel,
     "aria-labelledby": ariaLabelledBy,
     marks: propMarks = [],
+    ticks = false,
     trackColor,
     rangeColor,
     orientation = "horizontal",
@@ -426,6 +454,21 @@ export const Slider = memo((props: SliderProps) => {
 
   // Show marks only in horizontal orientation
   const showMarks = marks.length > 0 && !isVertical
+  // A dot at each step: whole steps only, and no more than a wide track could hold 9px apart
+  const stepCount = step > 0 ? (max - min) / step : 0
+  const tickCount = Math.round(stepCount)
+  // The dots' shares of the knob's travel: each step's, or those of the values `ticks` names
+  const tickShares = useMemo(
+    () =>
+      isVertical || max <= min ? []
+      : Array.isArray(ticks) ? tickValues(ticks, min, max).map((v) => (v - min) / (max - min))
+      : ticks && tickCount >= 1 && tickCount <= MAX_TICKS && Math.abs(stepCount - tickCount) < 1e-6 ? Array.from({ length: tickCount + 1 }, (_, i) => i / tickCount)
+      : [],
+    // An array written inline is a new one each render: its values decide
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isVertical, min, max, Array.isArray(ticks) ? ticks.join(",") : ticks, tickCount, stepCount],
+  )
+  const showTicks = tickShares.length > 0
 
   // Format range display text
   const rangeDisplayText = isRange
@@ -531,6 +574,7 @@ export const Slider = memo((props: SliderProps) => {
           onFocus={onFocus}
           onPointerDown={(event) => {
             if (disabled) return
+            if (showTicks) onKnobTravel(event, event.currentTarget, thumbRef.current)
             setPointerDown(true)
             releasePress.current?.()
             const { pointerId } = event
@@ -543,13 +587,15 @@ export const Slider = memo((props: SliderProps) => {
               window.removeEventListener("pointerup", end, true)
               window.removeEventListener("pointercancel", end, true)
             }
-            if (isRange) focusThumbToMove(event.nativeEvent, event.currentTarget, radixValue, min, max, isVertical, direction === "rtl")
+            if (isRange) focusThumbToMove(event as unknown as PointerEvent, event.currentTarget, radixValue, min, max, isVertical, direction === "rtl")
           }}
+          onPointerMove={showTicks ? (event) => onKnobTravel(event, event.currentTarget, thumbRef.current) : undefined}
           onPointerUp={endPress}
           onPointerCancel={endPress}
           onLostPointerCapture={endPress}
           data-pressed={pointerDown ? "" : undefined}
           data-range={isRange ? "" : undefined}
+          data-ticks={showTicks ? "" : undefined}
           style={toCssVariables({
             "slider-duration": `${animationDurationMS}ms`,
             "slider-track-color": trackColor,
@@ -558,6 +604,7 @@ export const Slider = memo((props: SliderProps) => {
         >
           <RadixSlider.Track className={s.Track}>
             <RadixSlider.Range className={s.Range} />
+            {showTicks && <SliderTicks shares={tickShares} />}
           </RadixSlider.Track>
           {isRange ? (
             (value as number[]).map((_, i) => (
@@ -591,7 +638,7 @@ export const Slider = memo((props: SliderProps) => {
             />
           )}
         </RadixSlider.Root>
-        {showMarks && <SliderMarks marks={marks} thumbRef={thumbRef} min={min} max={max} />}
+        {showMarks && <SliderMarks marks={marks} thumbRef={thumbRef} min={min} max={max} ticks={showTicks} />}
       </div>,
       )}
     </div>
@@ -603,17 +650,55 @@ Slider.displayName = "Slider"
 const rangeThumbName = (index: number, count: number) =>
   count === 2 ? (index === 0 ? "Minimum" : "Maximum") : count > 2 ? `Value ${index + 1} of ${count}` : ""
 
+/** Where the steps are this many, the dots could not stand 9px apart on any screen: none are drawn */
+const MAX_TICKS = 300
+// The least room between two dots: three dots' widths
+const MINIMUM_TICK_SPACING_PX = 9
+
+/** The values `ticks` names, within the scale, each once and in order */
+const tickValues = (values: number[], min: number, max: number) =>
+  [...new Set(values.filter((value) => Number.isFinite(value) && value >= min && value <= max))].sort((a, b) => a - b)
+
+/**
+ * The dots of `ticks`, at each step or at the values named, placed by CSS (Slider.module.css) from their share of the
+ * knob's travel; they show once the track's width puts the closest two 9px apart or more.
+ */
+const SliderTicks = memo(({ shares }: { shares: number[] }) => {
+  const ref = useRef<HTMLSpanElement>(null)
+  // @ts-expect-error(2322) -- bug in types: https://github.com/juliencrn/usehooks-ts/issues/663
+  const { width } = useResizeObserver({ ref })
+  const [shown, setShown] = useState(false)
+  // The knob widens at the phone breakpoint (14 to 38), also where the track's width stays
+  const tabletAndUp = useBreakpoint("md")
+  useLayoutEffect(() => {
+    if (!ref.current || !width) return
+    const thumb = parseFloat(getComputedStyle(ref.current).getPropertyValue("--slider-thumb-width")) || 14
+    const closest = shares.reduce((least, share, i) => (i === 0 ? least : Math.min(least, share - shares[i - 1])), 1)
+    setShown((width - thumb) * closest >= MINIMUM_TICK_SPACING_PX)
+  }, [width, shares, tabletAndUp])
+  return (
+    <span ref={ref} className={s.Ticks} aria-hidden="true" data-shown={shown ? "" : undefined}>
+      {shares.map((share, index) => (
+        <span key={index} className={s.Tick} data-tick="" style={{ "--slider-tick-at": String(share) } as React.CSSProperties} />
+      ))}
+    </span>
+  )
+})
+SliderTicks.displayName = "SliderTicks"
+
 type MarksProps = {
   marks: SliderMark[]
   thumbRef: React.RefObject<HTMLDivElement | null>
   min: number
   max: number
+  /** With ticks a phone's knob travels as Radix places it, not clamped (Slider.module.css): the marks move with it */
+  ticks: boolean
 }
 
 // The minimum difference we enforce between marks, in pixels
 const MINIMUM_MARK_SPACING_PX = 16
 
-const SliderMarks = memo(({ marks, thumbRef, min, max }: MarksProps) => {
+const SliderMarks = memo(({ marks, thumbRef, min, max, ticks }: MarksProps) => {
   // We seperate the container and measure divs so that our resize observer
   // does not fire when we adjust the height of the marks container.
   const marksContainerRef = useRef<HTMLDivElement>(null)
@@ -639,6 +724,9 @@ const SliderMarks = memo(({ marks, thumbRef, min, max }: MarksProps) => {
     // Its layout width: a pressed knob is scaled into the lens
     const thumbHalfWidth = thumbRef.current.offsetWidth / 2
     const clamped = getComputedStyle(thumbRef.current).getPropertyValue("--slider-thumb-travel").trim() === "clamped"
+    // Over the track on an iOS phone the marks at the ends of the range stand this far in from the track's ends
+    // (touch.css); elsewhere they are centred under their values like the rest
+    const endInset = parseFloat(getComputedStyle(marksContainerRef.current).getPropertyValue("--slider-mark-end-inset"))
 
     // Wipe all styles so we can accurately determine the positions of the marks
     markElements.forEach((markEl) => {
@@ -661,7 +749,10 @@ const SliderMarks = memo(({ marks, thumbRef, min, max }: MarksProps) => {
         let left = thumbCentre(valuePercent, sliderWidth, thumbHalfWidth, clamped) - markHalfWidth
 
         // Clamp to the left and right bounds of the container
-        left = Math.max(0, Math.min(left, sliderWidth - markWidth))
+        const inset = Number.isNaN(endInset) ? 0 : endInset
+        left = Math.max(inset, Math.min(left, sliderWidth - inset - markWidth))
+        if (!Number.isNaN(endInset) && markValue === min) left = inset
+        if (!Number.isNaN(endInset) && markValue === max) left = Math.max(inset, sliderWidth - inset - markWidth)
 
         markEl.style.left = `${left}px`
       })
@@ -706,7 +797,7 @@ const SliderMarks = memo(({ marks, thumbRef, min, max }: MarksProps) => {
     marksContainerRef.current.style.height = tallestHeight > 0 ? `${tallestHeight}px` : ""
     // Placed against the slider's width: the marks show, at their own height (Slider.module.css)
     if (sliderWidth) marksContainerRef.current.dataset.measured = ""
-  }, [marks, thumbRef, marksContainerRef, min, max, sliderWidth, tabletAndUp])
+  }, [marks, thumbRef, marksContainerRef, min, max, sliderWidth, tabletAndUp, ticks])
 
   return (
     <div className={s.MarksContainer} ref={marksContainerRef}>

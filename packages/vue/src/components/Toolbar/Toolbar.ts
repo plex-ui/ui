@@ -23,7 +23,7 @@ import {
 import s from "@plexui/styles/components/Toolbar/Toolbar.module.css"
 import { useEscCloseStack } from "../../composables/useEscCloseStack.js"
 import { Button, NavigationButton } from "../Button/index.js"
-import Search from "../Icon/svg/Search.js"
+import SearchLg from "../Icon/svg/SearchLg.js"
 
 // Vue port of packages/ui/src/components/Toolbar/Toolbar.tsx. Exports are flat
 // (`ToolbarLeading` for `Toolbar.Leading`, ...).
@@ -605,7 +605,7 @@ export const ToolbarContent = defineComponent({
           "aria-expanded": open.value ? "true" : "false",
           "data-toolbar-search-trigger": "",
           "onClick": openSearch,
-        }, () => h(Search))]),
+        }, () => h(SearchLg))]),
         // Android closes it with a back arrow before the field, iOS with a close after it: both stand in the layer, the
         // other platform's hidden, so the field never moves (its text and its focus stay) as the platform changes
         h(Teleport, { to: place.layer }, [

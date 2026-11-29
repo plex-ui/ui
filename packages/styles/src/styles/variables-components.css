@@ -1109,6 +1109,15 @@
     ============================================= */
     --slider-track-color: light-dark(var(--gray-150), var(--gray-400));
     --slider-range-color: light-dark(var(--gray-450), var(--gray-600));
+    /* `ticks`: a dot at each step under the track, where the thumb's centre stands on that step (the phone takes
+       iOS 27.2's, touch.css). Its centre is the offset under the track's middle. */
+    --slider-tick-size: 3px;
+    --slider-tick-offset: 8.5px;
+    --slider-tick-color: light-dark(var(--gray-200), var(--gray-350));
+    /* The marks of the scale: under the track on a desktop, over it on an iOS phone (touch.css) */
+    --slider-mark-font-size: 12px;
+    --slider-mark-line-height: normal;
+    --slider-mark-color: var(--color-text);
 
     /* =============================================
       Switch

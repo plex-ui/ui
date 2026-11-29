@@ -62,16 +62,52 @@ const arrowEdge = ref<"none" | "top" | "bottom" | "left" | "right">("none"); // 
 ${overview}
 </template>`
 
-export const popover = `<TipPopover
-  v-model:open="open"
-  title="Filter the list"
-  description="Show only the items from the last week, month or year."
->
-  <Button color="secondary" variant="soft" @click="open = !open">
-    <Filter />
-    Filter
-  </Button>
-</TipPopover>`
+export const popover = `<div class="flex min-h-[440px] w-full flex-col items-center justify-center">
+  <TipPopover
+    v-model:open="open"
+    :side="side"
+    :close-button="closeButton"
+    :mobile-actions="actions === 'none' ? undefined : mobileActions"
+    title="Filter the list"
+    description="Show only the items from the last week, month or year."
+  >
+    <template v-if="icon" #icon><Filter /></template>
+    <template v-if="actions !== 'none'" #actions>
+      <Button v-if="actions === 'two'" color="secondary" variant="soft" size="sm" pill @click="open = false">Not now</Button>
+      <Button color="primary" :variant="actions === 'two' ? 'solid' : 'soft'" size="sm" pill @click="open = false">Show filters</Button>
+    </template>
+    <Button color="secondary" variant="soft" @click="open = !open">
+      <Filter />
+      Filter
+    </Button>
+  </TipPopover>
+</div>`
+
+export const popoverControls = [ // every setting of a popover tip; a phone offers it over or under its control, as TipKit does
+  { name: "icon", type: "boolean", default: false },
+  { name: "closeButton", type: "boolean", default: true },
+  { name: "actions", type: "select", options: ["none", "one", "two"], default: "none" },
+  { name: "mobileActions", type: "select", options: ["rows", "buttons"], default: "rows", when: { actions: ["one", "two"] }, phoneOnly: true },
+  { name: "side", type: "select", options: ["top", "right", "bottom", "left"], phoneOptions: ["top", "bottom"], default: "bottom" },
+]
+
+export const popoverCode = `<script setup lang="ts">
+import { ref } from 'vue';
+import { Button } from '@plexui/vue/components/Button';
+import { Filter } from '@plexui/vue/components/Icon';
+import { TipPopover } from '@plexui/vue/components/Tip';
+
+const open = ref(false);
+const icon = ref(false);
+const closeButton = ref(true);
+const actions = ref<"none" | "one" | "two">("none");
+const mobileActions = ref<"rows" | "buttons">("rows"); // a phone only: rows of text, or the buttons
+const side = ref<"top" | "right" | "bottom" | "left">("bottom"); // a phone: top or bottom
+</script>
+
+<template>
+${popover}
+</template>`
 
 <UsageBlock>{`import { Tip, TipPopover } from "@plexui/vue/components/Tip";`}</UsageBlock>
 
@@ -86,7 +122,7 @@ export const popover = `<TipPopover
 <ComponentPreview className={phoneRowsStyles.PhoneRowsPreview} language="vue" details={<>
   <p>A tip teaches a feature people might not find on their own: a title that names it and a sentence or two on how to use it. Show one tip at a time, close to what it explains, and stop showing it once the feature is used or the tip is closed. A tip is not for errors or for news about a task: use an <a href="/vue/components/alert">Alert</a> or a <a href="/vue/components/toast">Toast</a>. It follows the TipKit kit, the macOS Mini Tip on a desktop and on a phone TipKit's own tip, a gray card over the screen or, for a popover tip, in the iOS 27 alert's glass. Apple's apps also draw cards of their own, with a large image, a centered layout or capsule buttons; build those from a <a href="/vue/components/card">Card</a> and <a href="/vue/components/button">Buttons</a>.</p>
   <p>An inline tip takes its place in the layout. A symbol in the <code>icon</code> slot leads the message in the secondary color; <code>on-close</code> shows Close in the trailing corner. On a phone the tip is TipKit's own card: the label color at 5% (10% at night) over the screen, 242 on white as iOS 27.2 draws it, with its hairline rim, so it reads on a plain and on a grouped background alike.</p>
-  <p>Actions in the <code>actions</code> slot sit side by side below the message, each as wide as the others; use small pill buttons, as the kit does. On a phone each action is a row of text in its color under a separator, one under another, starting under the text, as iOS cards show them. With <code>mobile-actions="buttons"</code> they keep their buttons there, each in its own color and variant (a <code>color="secondary" variant="soft"</code> one is the gray capsule with the words in the text color): on iOS TipKit's actions, capsules side by side 8px apart, 48px tall with a 17px label; TipKit's own look is an accent action (<code>color="accent"</code>) beside iOS's Gray (<code>variant="outline"</code>). On a popover's glass a gray action takes the alert's fill, as a Dialog alert's actions. The Android look stands each across the tip. Use it for a card that asks for a permission, with one soft primary button. It changes nothing on a desktop, so only the Phone preview offers it, and only with actions.</p>
+  <p>Actions in the <code>actions</code> slot sit side by side below the message, each as wide as the others; use small pill buttons, as the kit does. On a phone each action is a row of text under a separator in the accent, as iOS writes a tip's text actions (red for a danger action), one under another, starting under the text, as iOS cards show them. With <code>mobile-actions="buttons"</code> they keep their buttons there, each in its own color and variant (a <code>color="secondary" variant="soft"</code> one is the gray capsule with the words in the text color): on iOS TipKit's actions, capsules side by side 8px apart, 48px tall with a 17px label; TipKit's own look is an accent action (<code>color="accent"</code>) beside iOS's Gray (<code>variant="outline"</code>). On a popover's glass a gray action takes the alert's fill, as a Dialog alert's actions. The Android look stands each across the tip. Use it for a card that asks for a permission, with one soft primary button. It changes nothing on a desktop, so only the Phone preview offers it, and only with actions.</p>
   <p>With <code>arrow-edge</code> the tip points at what it explains with the kit's arrow, centered on that edge, and leaves room for the arrow on that side. On a phone the card's rim leaves the arrow's foot open, so no line parts the card from its arrow, and the tip stands over or under its control, as TipKit's inline tip does: no iOS screen sets a control beside a card of a grouped list, so the Phone preview offers no sideways arrow.</p>
 </>} code={overviewCode} previewMinHeight={240}>
   <VuePhoneRowsDemo template={overview} phoneTemplate={phoneRows(overview)} stageClassName={stage} phoneStageClassName="w-full" state={{ shown: true }} controls={overviewControls} />
@@ -94,8 +130,11 @@ export const popover = `<TipPopover
 
 ### Popover
 
-<ComponentPreview language="vue" details={<>A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through <code>v-model:open</code>. Show it when the control appears; here the button shows it.</>} code={popover} previewMinHeight={260}>
-  <VueDemo template={popover} state={{ open: false }} />
+<ComponentPreview language="vue" details={<>
+  <p>A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through <code>v-model:open</code>. Show it when the control appears; here the button shows it.</p>
+  <p>It takes an inline tip's content: a symbol in the <code>icon</code> slot, the <code>actions</code> slot (on a phone rows of text in the accent, or with <code>mobile-actions="buttons"</code> the buttons as given), and Close, which <code>:close-button="false"</code> hides. <code>side</code> sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does.</p>
+</>} code={popoverCode} previewMinHeight={440}>
+  <VueDemo template={popover} state={{ open: false }} phoneState={{ open: true }} controls={popoverControls} stageClassName={stage} />
 </ComponentPreview>
 
 ## API
@@ -107,7 +146,7 @@ export const popover = `<TipPopover
   { prop: "description", type: "string", description: "One or two sentences on how to use it (or the description slot)" },
   { prop: "on-close", type: "() => void", description: "Shows the Close button; called when it is clicked" },
   { prop: "arrow-edge", type: '"top" | "bottom" | "left" | "right"', description: "Draws an arrow at this edge, pointing at what the tip explains" },
-  { prop: "mobile-actions", type: '"rows" | "buttons"', default: '"rows"', description: "How the actions show at 767px and below: rows of text under a separator, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android" },
+  { prop: "mobile-actions", type: '"rows" | "buttons"', default: '"rows"', description: "How the actions show at 767px and below: rows of text under a separator in the accent, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android" },
 ]} />
 
 **Slots**: `icon`, a symbol or image that leads the message; `actions`, buttons side by side below the message; `title` and `description` in place of the props. `class` lands on the tip.

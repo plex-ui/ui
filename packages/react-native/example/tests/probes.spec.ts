@@ -252,6 +252,24 @@ test("a tip at a button by the screen's side points at its middle, the corner be
   expect(shape.arcs[2]).toBe(26)
 })
 
+test("a tip's shadow is cast from its glass's own mask, so its rim stays even at a fractional scale (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-tip-send").click()
+  const glass = page.getByTestId("tip-popover-glass")
+  await expect(glass).toBeVisible()
+  const layers = await glass.evaluate((element) => {
+    const mask = (node: Element) => getComputedStyle(node).maskImage || getComputedStyle(node).getPropertyValue("-webkit-mask-image")
+    const shadow = element.nextElementSibling!
+    const shape = shadow.firstElementChild!
+    return { glass: mask(element), hole: decodeURIComponent(mask(shadow)), shape: mask(shape), clip: getComputedStyle(shape).clipPath }
+  })
+  // A clip-path cut against a mask drifted a part of a pixel at a zoom of 0.92 (a DPR of 1.85): a hard black line on
+  // one side of the rim and none on the other. The shape is the glass's mask, the hole's mask stretches a viewBox too
+  expect(layers.shape).toBe(layers.glass)
+  expect(layers.clip).toBe("none")
+  expect(layers.hole).toMatch(/viewBox="0 0 [\d.]+ [\d.]+" preserveAspectRatio="none"/)
+})
+
 test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("open-tip-rate").click()
@@ -313,6 +331,40 @@ for (const platform of ["ios", "android"] as const) {
       const widths = await Promise.all(["home", "alerts", "find", "settings"].map(async (tab) => (await box(page, `tab-${tab}-hidden`)).width))
       for (const width of widths) expect(width).toBeCloseTo(widths[0], 0)
     }
+  })
+}
+
+/**
+ * A tab's badge from the symbol's drawn edge. iOS 26's UITabBar on the simulator (a heart, a bell, a house): the badge's
+ * left edge stands 1.67 to 2.67 inside the symbol's right edge whatever the symbol's width, its top fixed. The kit's
+ * icons draw inside their 28pt box with room at the sides (the bell 20.7 wide), so the badge goes in by that room.
+ */
+test("a tab's badge stands 2.33 inside its symbol's drawn right edge (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const tab = page.getByTestId("tab-alerts-visible")
+  const glyph = await tab.locator("svg path").evaluateAll((paths) => Math.max(...paths.map((path) => path.getBoundingClientRect().right)))
+  const badge = await tab.getByText("3", { exact: true }).evaluate((element) => element.parentElement!.getBoundingClientRect().left)
+  expect(glyph - badge).toBeGreaterThan(1.67)
+  expect(glyph - badge).toBeLessThan(2.67)
+})
+
+/**
+ * A row whose menu picks an option (items with `checked`) ends as a Select in a row: iOS 26's menu picker chevrons
+ * after the value, in an 8.5 by 22 box; Android the value alone. A menu of actions keeps More in a 44 box.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a row's menu of options ends as a picker, a menu of actions with More (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const icons = (id: string) => page.getByTestId(id).locator("svg").evaluateAll((svgs) => svgs.map((svg) => svg.parentElement!.getBoundingClientRect().width))
+    const picker = await icons("picker-row")
+    const actions = await icons("actions-row")
+    if (platform === "ios") {
+      expect(picker).toHaveLength(1)
+      expect(picker[0]).toBeCloseTo(8.5, 0)
+    } else expect(picker).toHaveLength(0)
+    expect(actions).toHaveLength(1)
+    expect(actions[0]).toBeGreaterThan(30)
+    await expect(page.getByTestId("picker-row").getByText("Light", { exact: true })).toBeVisible()
   })
 }
 
@@ -669,4 +721,122 @@ test("a tip's buttons stand side by side in their own colors, a gray one on the 
   // The alert's fill (`--dialog-alert-fill`, black at 15% in light)
   expect(alphaOf(await fill("ask-later"))).toBeCloseTo(0.15, 2)
   expect(alphaOf(await fill("ask-on"))).toBe(1)
+})
+
+/**
+ * A slider that is a List's row, as Settings' Balance on the owner's iPhone (26.11): an 81pt cell, the track 20 in
+ * from the card's edges with its middle 25 over the cell's bottom; L, the value and R over the track in 15/20, the
+ * baseline 31 over the track's middle, L and R 5 in from the track's ends, the value over its middle. iOS 27.2's ticks:
+ * a 3pt dot 8.5 under the track's middle where the thumb stands on each step, in the opaque separator (#c6c6c8). The
+ * list's header names the slider.
+ */
+test("a slider in a List is Balance's cell: marks over the track, a dot at each step (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const cell = await box(page, "balance")
+  expect(cell.height).toBeCloseTo(81, 0)
+  const track = page.getByRole("slider", { name: "Balance" })
+  const control = await track.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+  expect(control.left - cell.left).toBeCloseTo(20, 0)
+  expect(cell.right - control.right).toBeCloseTo(20, 0)
+  const middle = control.top + control.height / 2
+  expect(cell.bottom - middle).toBeCloseTo(25, 0)
+  const text = async (label: string) => (await page.getByText(label, { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON())) as DOMRect
+  const left = await text("L")
+  const right = await text("R")
+  const value = await text("0.00")
+  // Inter's baseline in a 20 line of 15: (20 - 1.2109375 x 15) / 2 + 0.96875 x 15
+  const baseline = left.top + (20 - 1.2109375 * 15) / 2 + 0.96875 * 15
+  expect(middle - baseline).toBeCloseTo(31, 0)
+  expect(left.height).toBeCloseTo(20, 0)
+  expect(left.left - control.left).toBeCloseTo(5, 0)
+  expect(control.right - right.right).toBeCloseTo(5, 0)
+  expect(value.left + value.width / 2).toBeCloseTo(control.left + control.width / 2, 0)
+  expect(value.top).toBeCloseTo(left.top, 0)
+  // Five steps from -1 to 1: a dot at each, where the 38 thumb's centre stands on it
+  const dots = await page.getByTestId("slider-tick").evaluateAll((elements) =>
+    elements.map((element) => ({ ...(element.getBoundingClientRect().toJSON() as DOMRect), color: getComputedStyle(element).backgroundColor })),
+  )
+  expect(dots).toHaveLength(5)
+  dots.forEach((dot, index) => {
+    expect(dot.width).toBeCloseTo(3, 1)
+    expect(dot.height).toBeCloseTo(3, 1)
+    expect(dot.top + dot.height / 2 - middle).toBeCloseTo(8.5, 0)
+    expect(dot.left + dot.width / 2).toBeCloseTo(control.left + 19 + (index / 4) * (control.width - 38), 0)
+    expect(dot.color).toBe("rgb(198, 198, 200)")
+  })
+  // A press on R's end takes the value there; the value over the middle follows it
+  await track.click({ position: { x: control.width - 2, y: control.height / 2 } })
+  await expect(page.getByText("1.00", { exact: true })).toBeVisible()
+})
+
+/**
+ * iOS 27.2's ticks hold the thumb, as measured frame by frame on the simulator (UISlider allowing tick values only and
+ * SwiftUI's Slider(step:) with SliderTick): a press on the thumb keeps its value; the finger's first 0.2 of a step does
+ * nothing, the thumb stays on its step to a quarter of a step past that and gives way after; the value moves on 0.7
+ * of a step from the press and the thumb runs to the new step on a spring (0.3s, damping 0.75), not at once, the fill
+ * ending at its center, and stays there while the finger has not reached it; the value goes back a third of a step
+ * back from the step it reached.
+ */
+test("ticks hold the thumb and it glides to each new step on a spring (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const slider = page.getByTestId("balance")
+  const track = await page.getByRole("slider", { name: "Balance" }).boundingBox()
+  const thumb = slider.getByTestId("slider-thumb")
+  const step = (track!.width - 38) / 4
+  const start = track!.x + 19 + 2 * step
+  const center = async () => {
+    const box = await thumb.boundingBox()
+    return (box!.x + box!.width / 2 - start) / step
+  }
+  const y = track!.y + track!.height / 2
+  // Each frame's place of the thumb, in steps from where it stood
+  await thumb.evaluate((element, [from, length]) => {
+    const log: number[] = []
+    ;(window as unknown as { glide: number[] }).glide = log
+    const tick = () => {
+      const box = element.getBoundingClientRect()
+      log.push((box.left + box.width / 2 - from) / length)
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }, [start, step])
+  const frames = () => page.evaluate(() => (window as unknown as { glide: number[] }).glide.splice(0))
+  const to = async (at: number) => {
+    await page.mouse.move(start + at * step, y, { steps: 4 })
+    await page.waitForTimeout(50)
+  }
+  await page.mouse.move(start, y)
+  await page.mouse.down()
+  await expect(page.getByText("0.00", { exact: true })).toBeVisible()
+  // Held: a third of a step on, the thumb has not moved
+  await to(0.35)
+  await page.waitForTimeout(400)
+  expect(Math.abs(await center())).toBeLessThan(0.01)
+  // Giving way, short of half way, the value still its own
+  await to(0.6)
+  await page.waitForTimeout(400)
+  const giving = await center()
+  expect(giving).toBeGreaterThan(0.1)
+  expect(giving).toBeLessThan(0.5)
+  await expect(page.getByText("0.00", { exact: true })).toBeVisible()
+  // On to the next step: the value moves, the thumb glides there over frames and stands on it, the finger short of it
+  await frames()
+  await to(0.9)
+  await expect(page.getByText("0.50", { exact: true })).toBeVisible()
+  await page.waitForTimeout(600)
+  const run = await frames()
+  expect(run.filter((at) => at > giving + 0.05 && at < 0.95).length).toBeGreaterThan(2)
+  expect(Math.max(...run)).toBeLessThan(1.05)
+  expect(Math.abs((await center()) - 1)).toBeLessThan(0.01)
+  // The fill ends at the thumb's center
+  const fill = await slider.getByTestId("slider-fill").boundingBox()
+  expect((fill!.x + fill!.width - start) / step).toBeCloseTo(1, 1)
+  // Back: still 0.50 at 0.72 of a step from the press, back to 0.00 at 0.6
+  await to(0.72)
+  await expect(page.getByText("0.50", { exact: true })).toBeVisible()
+  await to(0.6)
+  await expect(page.getByText("0.00", { exact: true })).toBeVisible()
+  await page.mouse.up()
+  await page.waitForTimeout(600)
+  expect(Math.abs(await center())).toBeLessThan(0.01)
 })

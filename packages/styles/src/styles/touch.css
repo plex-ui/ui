@@ -446,6 +446,8 @@
     /* An off track is the tertiary label, as the native one is: 197 on a white card (iOS IMG_5442, the
        simulator's c5c5c7), 101 on a #2c2c2e sheet card (iOS2 IMG_5526), 90 on #1c1c1e (the simulator), 30% of
        the label color in both themes. The role's alpha-25 (mobile-surfaces.css) shows at 195, 100 and 85.
+       It is translucent, as iOS 27.2's (rgb(60 60 67) at 30% by day, rgb(235 235 245) at 30% at night, solved
+       over white, black and #2b263a cards), so a tinted card tints it.
        Checked and accent tracks keep theirs. A disabled switch keeps these colors at half opacity
        (Switch.module.css), so the desktop disabled colors do not apply. */
     --switch-track-color: var(--mobile-label-tertiary, var(--alpha-25));
@@ -596,6 +598,35 @@
     /* The knob is white in both themes (kit iOS 27 Sliders 7:53847, Knob 255,255,255 in Light and Dark). */
     --slider-thumb-background: var(--white);
     --slider-thumb-shadow: 0 0.5px 4px rgb(0 0 0 / 12%), 0 6px 13px rgb(0 0 0 / 12%);
+    /* The unfilled track lets the surface through, as iOS 27.2's: black 10% by day, white 10% at night (the
+       simulator over white, black and #2b263a cards: 230 / 0 / 39,34,52 by day, 255 / 25 / 64,59,77 at night), so
+       a tinted card tints it; the kit's alpha-10 (its black is #0d0d0d: 231 on white). */
+    --slider-track-color: var(--alpha-10);
+    /* iOS 27.2's ticks (SwiftUI SliderTick, UISlider.TrackConfiguration): a 3pt dot 8.5pt under the track's middle
+       (8 to 9px at @3x: the simulator's and the owner's Balance), opaque on any card: the opaque separator, #c6c6c8
+       by day and #38383a at night, the same over white, black and violet. */
+    --slider-tick-size: 3px;
+    --slider-tick-offset: 8.5px;
+    --slider-tick-color: light-dark(#c6c6c8, #38383a);
+    /* The marks stand over the track, as Settings > Accessibility > Balance writes L, the value and R over its
+       track (the owner's iPhone, 26.11): Subheadline 15/20 in the label color, the baseline 31pt over the track's
+       middle, a mark at either end of the range 5pt in from that end of the track. */
+    --slider-mark-font-size: 15px;
+    --slider-mark-line-height: 20px;
+    --slider-mark-color: var(--color-text);
+    --slider-marks-baseline: 31px;
+    --slider-mark-end-inset: 5px;
+    /* Over the track (Slider.module.css): Inter's baseline stands (line - 1.2109375em) / 2 + 0.96875em down its line,
+       so the line's foot is half the line less 0.36328em under it, and the track's middle half the control under the
+       marks' foot and this gap */
+    --slider-marks-order: -1;
+    --slider-marks-row: 1;
+    --slider-control-row: 2;
+    --slider-marks-margin-top: 0px;
+    --slider-marks-margin-bottom: calc(
+      var(--slider-marks-baseline) - var(--slider-control-height) / 2 - var(--slider-mark-line-height) / 2 + 0.36328 *
+        var(--slider-mark-font-size)
+    );
 
     /* Full empty states are iOS's ContentUnavailableView (owner 14.11 «по 5973», replacing the Apps 2.4 card of 12.11;
        measured on the iOS 27.2 simulator, iPhone 17, SwiftUI): the symbol bare, with no circle, drawn about 41pt in

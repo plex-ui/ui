@@ -243,6 +243,18 @@
     --slider-value-line-height: 20px;
     --slider-value-color: var(--android-accent-text);
     --slider-unit-color: var(--android-accent-text);
+    /* The marks stand over the track, as @plexui/react-native's Android slider writes them: 13/16 in the secondary
+       label, each centred over its value (no inset at the ends), their line's foot 16 over the track's middle (8 into
+       a 48 control) */
+    --slider-mark-font-size: 13px;
+    --slider-mark-line-height: 16px;
+    --slider-mark-color: var(--mobile-label-secondary, var(--color-text-secondary));
+    --slider-mark-end-inset: none;
+    --slider-marks-order: -1;
+    --slider-marks-row: 1;
+    --slider-control-row: 2;
+    --slider-marks-margin-top: 0px;
+    --slider-marks-margin-bottom: calc(16px - var(--slider-control-height, 44px) / 2);
   }
 
   /* Buttons (@plexui/react-native's Button on Android): three steps, 32 (3xs to sm), 40 (md, lg) and 48 (xl to 3xl),

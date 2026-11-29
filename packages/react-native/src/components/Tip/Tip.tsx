@@ -34,8 +34,8 @@ type TipContentProps = {
   /** Buttons for the tip's actions, below the message. */
   actions?: ReactNode
   /**
-   * `rows`: each action a row of text in its button's color under a separator, as iOS tips show them (text buttons on
-   * Android); `buttons`: each Button as given, in its own color and variant: on iOS capsules side by side under the
+   * `rows`: each action a row of text under a separator, in the tint (red for a danger action), as iOS tips show
+   * them (text buttons in the accent on Android); `buttons`: each Button as given, in its own color and variant: on iOS capsules side by side under the
    * message, as TipKit's actions (a gray one takes the alert's fill on a popover's glass), across the tip on Android.
    * @default "rows"
    */
@@ -310,9 +310,11 @@ function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: numbe
   const shaded = tipOutline({ width, height, x: x + room, y: y + room, edge, at, corners, arrow })
   const maskWidth = boxWidth + room * 2
   const maskHeight = boxHeight + room * 2
-  // The shadow's box with the shape cut out of it: the shadow shows round the shape and never under it
-  const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${maskWidth}" height="${maskHeight}"><path fill-rule="evenodd" d="M0 0H${maskWidth}V${maskHeight}H0Z${shaded}"/></svg>`)}")`
-  const clip = `path('${outline}')`
+  // The shadow's box with the shape cut out of it: the shadow shows round the shape and never under it. Both masks
+  // stretch a viewBox over their box, so at a fractional scale (a zoomed page, a DPR of 2.625) the hole and the shape
+  // the shadow is cast from rasterize alike: a clip-path cut against a mask drifted a part of a pixel, a hard black
+  // line on one side of the rim and none on the other
+  const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${maskWidth}" height="${maskHeight}" viewBox="0 0 ${maskWidth} ${maskHeight}" preserveAspectRatio="none"><path fill-rule="evenodd" d="M0 0H${maskWidth}V${maskHeight}H0Z${shaded}"/></svg>`)}")`
   // The glass's own shape: the outline over the glass's box, stretched to it
   const shape = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${boxWidth}" height="${boxHeight}" viewBox="0 0 ${boxWidth} ${boxHeight}" preserveAspectRatio="none"><path d="${outline}"/></svg>`)}")`
   return (
@@ -344,10 +346,17 @@ function PopoverGlass({ size, edge, at, corners, arrow }: { size: { width: numbe
           style={[
             styles.layer,
             { left: -x - room, top: -y - room, width: maskWidth, height: maskHeight },
-            { filter: shadow, maskImage: mask, WebkitMaskImage: mask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%" } as ViewStyle,
+            { filter: shadow, maskImage: mask, WebkitMaskImage: mask, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" } as ViewStyle,
           ]}
         >
-          <View style={[styles.layer, { left: room, top: room, width: boxWidth, height: boxHeight, backgroundColor: "#000" }, { clipPath: clip, WebkitClipPath: clip } as ViewStyle]} />
+          {/* The shape the shadow is cast from: the glass's own mask, so its edge and the hole's are one raster */}
+          <View
+            style={[
+              styles.layer,
+              { left: room, top: room, width: boxWidth, height: boxHeight, backgroundColor: "#000" },
+              { maskImage: shape, WebkitMaskImage: shape, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" } as ViewStyle,
+            ]}
+          />
         </View>
       ) : null}
     </>
@@ -473,7 +482,7 @@ function ActionButton({ item }: { item: ReactNode }) {
 }
 
 /**
- * An action as a row of text in its Button's color under a separator, 46 tall, as iOS tips list them; on Android a
+ * An action as a row of text in the tint under a separator, 46 tall, as iOS tips list them; on Android a
  * text button in the accent, as Material 3's rich tooltip sets its actions. Other elements stand as given.
  */
 function ActionRow({ item }: { item: ReactNode }) {
@@ -499,7 +508,10 @@ function ActionRow({ item }: { item: ReactNode }) {
       </Pressable>
     )
   }
-  const ink = color === "accent" ? theme.color("--color-text-accent", theme.colors.accent) : theme.color(`--color-text-${color}-ghost`, theme.colors.text)
+  // iOS writes a tip's text actions in the tint (Screen Time's Review Restriction, Get Started in Transfer or Reset
+  // iPhone; owner 29.11), a danger one in red; a success, warning, caution or discovery one keeps its color
+  const tinted = color === "accent" || color === "primary" || color === "secondary" || color === "info"
+  const ink = tinted ? theme.color("--color-text-accent", theme.colors.accent) : theme.color(`--color-text-${color}-ghost`, theme.colors.text)
   return (
     <Pressable
       accessibilityRole="button"

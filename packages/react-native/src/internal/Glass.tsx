@@ -3,6 +3,7 @@ import { Animated, I18nManager, Platform, StyleSheet, View, type StyleProp, type
 import { useTheme, useThemeOverrides } from "../theme/ThemeProvider"
 import { blurModule, liquidGlassModule } from "./optional"
 import { useReduceTransparency } from "./reduceTransparency"
+import { useVisibleBackdrop } from "./visibleBackdrop"
 
 export type GlassProps = ViewProps & {
   /** Corner radius of the glass. */
@@ -244,6 +245,8 @@ export function Glass({
   const reduceTransparency = useReduceTransparency()
   const overrides = useThemeOverrides()
   const native = liquidGlassModule()
+  // On the web, glass a scroller cuts off blurs only the part that shows (visibleBackdrop)
+  const visible = useVisibleBackdrop(Platform.OS === "web" && native == null && !reduceTransparency, radius)
   // The corners are physical. iOS 26's GlassView reads them so; a View on a phone in a right-to-left layout that swaps
   // left and right reads `left` as the start edge, so they turn there
   const swapped = native == null && Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
@@ -311,14 +314,22 @@ export function Glass({
     return (
       <Animated.View
         {...rest}
+        ref={visible.node as never}
         style={[
           shape,
-          { backgroundColor: fill, boxShadow: liquidShadow },
-          { backdropFilter: filter, WebkitBackdropFilter: filter, backgroundImage: sheen } as ViewStyle,
+          { backgroundColor: visible.clipped ? "transparent" : fill, boxShadow: liquidShadow },
+          (visible.clipped ? null : { backdropFilter: filter, WebkitBackdropFilter: filter, backgroundImage: sheen }) as unknown as ViewStyle,
           style,
         ]}
       >
-        {liquid && lensFilter !== "none" ? (
+        {visible.clipped ? (
+          <>
+            {/* Cut off by a scroller: the blur over the part that shows, the fill over the whole glass */}
+            <View ref={visible.setLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle} />
+            <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, { backgroundColor: fill, backgroundImage: sheen } as ViewStyle]} />
+          </>
+        ) : null}
+        {liquid && lensFilter !== "none" && !visible.clipped ? (
           <View
             pointerEvents="none"
             aria-hidden

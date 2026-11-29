@@ -60,6 +60,7 @@ const [value, setValue] = useState("Gate code 4512\\nThird floor, door on the le
 
 <PropsTable data={[
   { prop: "value", type: "string", description: "Controlled text" },
+  { prop: "ref", type: "Ref<ComponentRef<typeof TextInput>>", description: "The text input itself, for focus(), blur() and clear()" },
   { prop: "defaultValue", type: "string", description: "Initial text (uncontrolled)" },
   { prop: "onChangeText", type: "(text: string) => void", description: "Called with the text on every change" },
   { prop: "variant", type: '"outline" | "soft" | "ghost"', default: '"outline"', description: "Fill style; ghost has no frame, for a row or a container that frames it" },

@@ -108,6 +108,23 @@ const extractSize = (entry: ResizeObserverEntry, box: ResizeEntryBox, sizeType: 
 const MINIMUM_MARK_SPACING_PX = 16
 
 /**
+ * With ticks the knob's centre runs from half its width in from either end, where the ticks stand, but the primitive
+ * maps a pointer across the whole root. A pointer event's x is moved, before the primitive reads it, to where its
+ * mapping gives the value under the knob's centre: a press on a tick takes that tick's value, and the primitive keeps
+ * doing the rest (the thumb it moves, its focus, the range's order). The knob's layout width is scaled as the root is
+ * (a pressed knob grows into the lens; an ancestor may be scaled), so the two are measured alike.
+ */
+const onKnobTravel = (event: PointerEvent, root: HTMLElement, thumb: HTMLElement | null) => {
+  const rect = root.getBoundingClientRect()
+  const scale = root.offsetWidth > 0 ? rect.width / root.offsetWidth : 1
+  const knob = (thumb?.offsetWidth ?? 0) * scale
+  const travel = rect.width - knob
+  if (travel <= 0) return
+  const share = clamp((event.clientX - rect.left - knob / 2) / travel, 0, 1)
+  Object.defineProperty(event, "clientX", { value: rect.left + share * rect.width, configurable: true })
+}
+
+/**
  * A press on the track of a range moves the thumb whose value lies nearest the press, which the slider primitive
  * (a port of Radix) focuses only once that value changes. Focusing it at once lets a phone draw the knob being
  * pressed as the lens of glass (Slider.module.css), even when the press leaves the value as it is. The thumb is
@@ -146,6 +163,8 @@ const SliderMarks = defineComponent({
     getThumb: { type: Function as PropType<() => HTMLElement | null>, required: true },
     min: { type: Number, required: true },
     max: { type: Number, required: true },
+    /** With ticks a phone's knob travels as the primitive places it, not clamped (Slider.module.css): the marks move with it */
+    ticks: { type: Boolean, default: false },
   },
   setup(props) {
     // We seperate the container and measure divs so that our resize observer
@@ -176,6 +195,10 @@ const SliderMarks = defineComponent({
       const thumbHalfWidth = thumb.offsetWidth / 2
       const clamped = getComputedStyle(thumb).getPropertyValue("--slider-thumb-travel").trim() === "clamped"
 
+      // Over the track on an iOS phone the marks at the ends of the range stand this far in from the track's ends
+      // (touch.css); elsewhere they are centred under their values like the rest
+      const endInset = parseFloat(getComputedStyle(container).getPropertyValue("--slider-mark-end-inset"))
+
       // Wipe all styles so we can accurately determine the positions of the marks
       markElements.forEach((markEl) => {
         markEl.style.width = ""
@@ -200,7 +223,10 @@ const SliderMarks = defineComponent({
           let left = thumbCentre(valuePercent, width, thumbHalfWidth, clamped) - markHalfWidth
 
           // Clamp to the left and right bounds of the container
-          left = Math.max(0, Math.min(left, width - markWidth))
+          const inset = Number.isNaN(endInset) ? 0 : endInset
+          left = Math.max(inset, Math.min(left, width - inset - markWidth))
+          if (!Number.isNaN(endInset) && markValue === min) left = inset
+          if (!Number.isNaN(endInset) && markValue === max) left = Math.max(inset, width - inset - markWidth)
 
           markEl.style.left = `${left}px`
         })
@@ -271,7 +297,7 @@ const SliderMarks = defineComponent({
       observer?.disconnect()
     })
 
-    watch([() => props.marks, () => props.min, () => props.max, sliderWidth, tabletAndUp], layoutMarks, { flush: "post" })
+    watch([() => props.marks, () => props.min, () => props.max, sliderWidth, tabletAndUp, () => props.ticks], layoutMarks, { flush: "post" })
 
     return () =>
       h("div", { class: s.MarksContainer, ref: marksContainerRef }, [
@@ -285,6 +311,58 @@ const SliderMarks = defineComponent({
           ),
         ),
       ])
+  },
+})
+
+/** Where the steps are this many, the dots could not stand 9px apart on any screen: none are drawn */
+const MAX_TICKS = 300
+// The least room between two dots: three dots' widths
+const MINIMUM_TICK_SPACING_PX = 9
+
+/** The values `ticks` names, within the scale, each once and in order */
+const tickValues = (values: number[], min: number, max: number) =>
+  [...new Set(values.filter((value) => Number.isFinite(value) && value >= min && value <= max))].sort((a, b) => a - b)
+
+/**
+ * The dots of `ticks`, at each step or at the values named, placed by CSS (Slider.module.css) from their share of the
+ * knob's travel; they show once the track's width puts the closest two 9px apart or more.
+ */
+const SliderTicks = defineComponent({
+  name: "SliderTicks",
+  props: { shares: { type: Array as PropType<number[]>, required: true } },
+  setup(props) {
+    const el = ref<HTMLSpanElement | null>(null)
+    const width = ref<number | undefined>(undefined)
+    const shown = ref(false)
+    // The knob widens at the phone breakpoint (14 to 38), also where the track's width stays
+    const tabletAndUp = useBreakpoint("md")
+    let observer: ResizeObserver | undefined
+    const measure = () => {
+      if (!el.value || !width.value) return
+      const thumb = parseFloat(getComputedStyle(el.value).getPropertyValue("--slider-thumb-width")) || 14
+      const shares = props.shares
+      const closest = shares.reduce((least, share, i) => (i === 0 ? least : Math.min(least, share - shares[i - 1]!)), 1)
+      shown.value = (width.value - thumb) * closest >= MINIMUM_TICK_SPACING_PX
+    }
+    onMounted(() => {
+      const target = el.value
+      if (!target || typeof window === "undefined" || !("ResizeObserver" in window)) return
+      observer = new ResizeObserver(([entry]) => {
+        const next = extractSize(entry!, "contentBoxSize", "inlineSize")
+        if (next !== width.value) width.value = next
+      })
+      observer.observe(target, { box: "content-box" })
+    })
+    onBeforeUnmount(() => observer?.disconnect())
+    watch([width, () => props.shares.join(","), tabletAndUp], measure, { flush: "post" })
+    return () =>
+      h(
+        "span",
+        { "ref": el, "class": s.Ticks, "aria-hidden": "true", "data-shown": shown.value ? "" : undefined },
+        props.shares.map((share, index) =>
+          h("span", { "key": index, "class": s.Tick, "data-tick": "", "style": { "--slider-tick-at": String(share) } }),
+        ),
+      )
   },
 })
 
@@ -315,8 +393,19 @@ const SliderComponent = defineComponent({
     ariaLabel: String,
     /** Id of an element that names the slider; takes precedence over `label` */
     ariaLabelledby: String,
-    /** List of marks to display below the slider track (horizontal only) */
+    /**
+     * Labels of points of the scale, each at the knob's place at its value: under the track, or over it on an iOS
+     * phone (touch.css), as Settings' Balance writes L, its value and R (15/20, the baseline 31px over the track's
+     * middle, a mark at either end of the range 5px in from that end of the track). Horizontal only.
+     */
     marks: Array as PropType<SliderMark[]>,
+    /**
+     * A dot at each step under the track, where the knob's centre stands on it, the knob covering its own: iOS
+     * 27.2's ticks on a phone (3px, 8.5px under the track's middle, `--slider-tick-*`), drawn where the steps stand
+     * 9px or more apart. Horizontal only; the Plex Android phone draws none. An array of values puts the dots at those
+     * values only, as Settings' Balance marks its ends and its middle under a slider of fine steps. @default false
+     */
+    ticks: { type: [Boolean, Array] as PropType<boolean | number[]>, default: false },
     /** Color of the slider track */
     trackColor: String,
     /** Color of the slider progress along the track */
@@ -374,6 +463,8 @@ const SliderComponent = defineComponent({
     // drags, a scroll the browser takes over): the slider's own pointerup never comes then, so the window hears the
     // lift and a lost capture ends the press too.
     let releasePress: (() => void) | null = null
+    // Whether the last render drew ticks
+    let ticked = false
     const endPress = () => {
       releasePress?.()
       releasePress = null
@@ -577,10 +668,10 @@ const SliderComponent = defineComponent({
     }
 
     // Radix value/onChange wiring
-    const handleValueChange = (values: number[]) => {
+    const handleValueChange = (primitiveValues: number[]) => {
       if (props.disabled) return
       debouncedOnChange.cancel()
-      reportChange(isRange() ? values : values[0]!)
+      reportChange(isRange() ? primitiveValues : primitiveValues[0]!)
     }
 
     return () => {
@@ -613,6 +704,17 @@ const SliderComponent = defineComponent({
 
       // Show marks only in horizontal orientation
       const showMarks = marks.length > 0 && !isVertical
+      // A dot at each step: whole steps only, and no more than a wide track could hold 9px apart
+      const stepCount = props.step > 0 ? (props.max - props.min) / props.step : 0
+      const tickCount = Math.round(stepCount)
+      // The dots' shares of the knob's travel: each step's, or those of the values `ticks` names
+      const tickShares =
+        isVertical || max <= min ? []
+        : Array.isArray(props.ticks) ? tickValues(props.ticks, min, max).map((v) => (v - min) / (max - min))
+        : props.ticks && tickCount >= 1 && tickCount <= MAX_TICKS && Math.abs(stepCount - tickCount) < 1e-6 ? Array.from({ length: tickCount + 1 }, (_, i) => i / tickCount)
+        : []
+      const showTicks = tickShares.length > 0
+      ticked = showTicks
 
       // Format range display text
       const rangeDisplayText = range
@@ -723,6 +825,7 @@ const SliderComponent = defineComponent({
               "onFocusout": (evt: FocusEvent) => emit("blur", evt),
               "onPointerdown": (event: PointerEvent) => {
                 if (disabled) return
+                if (ticked) onKnobTravel(event, event.currentTarget as HTMLElement, thumbElement)
                 pointerDown.value = true
                 releasePress?.()
                 const { pointerId } = event
@@ -737,11 +840,16 @@ const SliderComponent = defineComponent({
                 }
                 if (range) focusThumbToMove(event, event.currentTarget as HTMLElement, radixValue, props.min, props.max, isVertical, false)
               },
+              // The primitive takes the root's own pointermove: the capture phase hears it first
+              "onPointermoveCapture": (event: PointerEvent) => {
+                if (ticked) onKnobTravel(event, event.currentTarget as HTMLElement, thumbElement)
+              },
               "onPointerup": endPress,
               "onPointercancel": endPress,
               "onLostpointercapture": endPress,
               "data-pressed": isPointerDown ? "" : undefined,
               "data-range": range ? "" : undefined,
+              "data-ticks": showTicks ? "" : undefined,
               "style": toCssVariables({
                 "slider-duration": `${animationDurationMS}ms`,
                 "slider-track-color": trackColor,
@@ -750,7 +858,7 @@ const SliderComponent = defineComponent({
             },
             {
               default: () => [
-                h(SliderTrack, { class: s.Track }, { default: () => h(SliderRange, { class: s.Range }) }),
+                h(SliderTrack, { class: s.Track }, { default: () => [h(SliderRange, { class: s.Range }), showTicks ? h(SliderTicks, { shares: tickShares }) : null] }),
                 ...(range
                   ? (value as number[]).map((_, i) =>
                       h(SliderThumb, {
@@ -781,7 +889,7 @@ const SliderComponent = defineComponent({
               ],
             },
           ),
-          showMarks ? h(SliderMarks, { marks, getThumb, min, max }) : null,
+          showMarks ? h(SliderMarks, { marks, getThumb, min, max, ticks: showTicks }) : null,
         ])),
       ])
     }

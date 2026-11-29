@@ -2,6 +2,7 @@ import { createContext, createElement, memo, useContext, type ComponentType, typ
 import { Platform, StyleSheet, type StyleProp, type ViewStyle } from "react-native"
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Polyline, Rect } from "react-native-svg"
 import { useTheme } from "../../theme/ThemeProvider"
+import { glyphBounds, type GlyphBounds } from "../../internal/glyphBounds"
 
 export type IconProps = {
   /** Width and height in px. Defaults to the size the surrounding control gives its icons, else 24. */
@@ -14,7 +15,11 @@ export type IconProps = {
   testID?: string
 }
 
-export type IconComponent = ComponentType<IconProps> & { iconName: string }
+export type IconComponent = ComponentType<IconProps> & {
+  iconName: string
+  /** The share of the icon's box its drawing covers on each side (0 to 1), measured once from its shapes; null when unread */
+  glyph?: () => GlyphBounds | null
+}
 
 /** [tag, props, children]: a fill or stroke of 0 is the icon's color, 1 the theme's accent. */
 export type IconNode = [string, Record<string, string | number>, IconNode[]?]
@@ -102,6 +107,17 @@ export function createIcon(name: string, viewBox: string, nodes: IconNode[]): Ic
   }) as unknown as IconComponent
   ;(Icon as { displayName?: string }).displayName = name
   Icon.iconName = name
+  let glyph: GlyphBounds | null | undefined
+  Icon.glyph = () => {
+    if (glyph !== undefined) return glyph
+    const [minX = 0, minY = 0, width = 24, height = 24] = viewBox.split(/[\s,]+/).map(Number)
+    const box = glyphBounds(nodes)
+    glyph =
+      box && width > 0 && height > 0
+        ? { left: (box.left - minX) / width, top: (box.top - minY) / height, right: (box.right - minX) / width, bottom: (box.bottom - minY) / height }
+        : null
+    return glyph
+  }
   return Icon
 }
 

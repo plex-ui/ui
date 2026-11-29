@@ -1,5 +1,5 @@
 import { Button, IconButton, NavigationButton, SegmentedControl, Text, Toolbar, useTheme, type ToolbarBackground } from "@plexui/react-native"
-import { ChatCompose, EditPencil, Filter, PlusLg, Search, Share } from "@plexui/react-native/icons"
+import { ChatCompose, EditPencil, Filter, PlusLg, SearchLg, Share } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Frame, MoreIcon, Section } from "../demo"
 
@@ -27,7 +27,7 @@ export function BarsScreen() {
             </Toolbar.Leading>
             <Toolbar.Title>Inbox</Toolbar.Title>
             <Toolbar.Trailing>
-              <IconButton icon={<Search />} accessibilityLabel="Search" />
+              <IconButton icon={<SearchLg />} accessibilityLabel="Search" />
             </Toolbar.Trailing>
           </Toolbar>
         </Frame>
@@ -137,7 +137,7 @@ export function BarsScreen() {
             <Toolbar.Content>
               <Toolbar.Group>
                 <IconButton icon={<Share />} accessibilityLabel="Share" />
-                <IconButton icon={<Search />} accessibilityLabel="Search" />
+                <IconButton icon={<SearchLg />} accessibilityLabel="Search" />
               </Toolbar.Group>
             </Toolbar.Content>
             <Toolbar.Trailing>

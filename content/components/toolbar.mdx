@@ -69,7 +69,7 @@ const closeSearch = () => {
         ) : (
           <>
             {search === "button" && (
-              <Button ref={searchButton} color="secondary" variant="soft" uniform pill aria-label="Search" onClick={() => setSearching(true)}><Search /></Button>
+              <Button ref={searchButton} color="secondary" variant="soft" uniform pill aria-label="Search" onClick={() => setSearching(true)}><SearchLg /></Button>
             )}
             {group ? (
               <Toolbar.Group aria-label="Order actions">
@@ -120,7 +120,7 @@ const closeSearch = () => {
       </Toolbar.Content>
       {!topSearch && (
         <Toolbar.Trailing>
-          <Button color="secondary" variant="soft" uniform pill aria-label="Search"><Search /></Button>
+          <Button color="secondary" variant="soft" uniform pill aria-label="Search"><SearchLg /></Button>
         </Toolbar.Trailing>
       )}
     </Toolbar>

@@ -21,7 +21,7 @@ import { createPortal } from "react-dom"
 import { useEscCloseStack } from "../../hooks/useEscCloseStack"
 import { Button } from "../Button/Button"
 import { NavigationButton } from "../Button/NavigationButton"
-import Search from "../Icon/svg/Search"
+import SearchLg from "../Icon/svg/SearchLg"
 import s from "@plexui/styles/components/Toolbar/Toolbar.module.css"
 
 export type ToolbarPlacement = "top" | "bottom"
@@ -516,7 +516,7 @@ function ToolbarSearch({ placement, fill, className, children, ref, ...restProps
       {mark}
       {createPortal(
         <Button ref={trigger} color="secondary" variant="soft" uniform pill aria-label={name} aria-expanded={open} onClick={openSearch} data-toolbar-search-trigger="">
-          <Search />
+          <SearchLg />
         </Button>,
         places.button,
       )}

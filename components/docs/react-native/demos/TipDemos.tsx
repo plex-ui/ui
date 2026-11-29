@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Button, Tip } from '@plexui/react-native';
 import { Bell, Filter } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
+import { usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 
 const ACTIONS = ['none', 'one', 'two'] as const;
@@ -93,19 +94,68 @@ export const Overview = docsDemo(function Overview() {
   );
 });
 
-/** The React page's Popover: a popover tip under the Filter button, which shows and hides it. */
+// TipKit's popover tip stands over or under its control
+const SIDES = ['top', 'bottom'] as const;
+
+/**
+ * The React page's Popover, with every setting of a popover tip (owner 29.11: «тут настроек не будет???»): a symbol,
+ * Close, the actions and the side of the Filter button it shows on. The button stands in the screen's middle, so the
+ * tip has room on either side. The phone preview opens with the tip shown; inline on a narrow page, where the tip's
+ * overlay would cover the page, the button shows it, and shows and hides it everywhere.
+ */
 export const PopoverTip = docsDemo(function PopoverTip() {
   const [open, setOpen] = useState(false);
+  const embed = usePreviewEmbed() !== null;
+  useEffect(() => {
+    setOpen(embed);
+  }, [embed]);
+  const [icon, setIcon] = useState(false);
+  const [closeButton, setCloseButton] = useState(true);
+  const [actions, setActions] = useState<(typeof ACTIONS)[number]>('none');
+  const [mobileActions, setMobileActions] = useState<(typeof MOBILE_ACTIONS)[number]>('rows');
+  const [side, setSide] = useState<(typeof SIDES)[number]>('bottom');
   return (
-    <RNScreen minHeight={260}>
-      <View style={{ alignItems: 'center' }}>
-        <Tip.Popover open={open} onOpenChange={setOpen} title="Filter the list" description="Show only the items from the last week, month or year.">
-          <Button color="secondary" variant="soft" onPress={() => setOpen(!open)} style={{ alignSelf: 'center' }}>
-            <Filter />
-            Filter
-          </Button>
-        </Tip.Popover>
-      </View>
-    </RNScreen>
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <DemoControlBoolean name="icon" value={icon} onChange={setIcon} />
+        <DemoControlBoolean name="closeButton" value={closeButton} onChange={setCloseButton} />
+        <Segments name="actions" options={ACTIONS} value={actions} onChange={setActions} />
+        {actions !== 'none' && <Segments name="mobileActions" options={MOBILE_ACTIONS} value={mobileActions} onChange={setMobileActions} />}
+        <Segments name="side" options={SIDES} value={side} onChange={setSide} />
+      </div>
+      <RNScreen minHeight={440}>
+        <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Tip.Popover
+            open={open}
+            onOpenChange={setOpen}
+            side={side}
+            closeButton={closeButton}
+            icon={icon ? <Filter /> : undefined}
+            title="Filter the list"
+            description="Show only the items from the last week, month or year."
+            actions={
+              actions === 'none' ? undefined : (
+                <>
+                  {actions === 'two' && (
+                    <Button color="secondary" variant="soft" size="sm" pill onPress={() => setOpen(false)}>
+                      Not now
+                    </Button>
+                  )}
+                  <Button color="primary" variant={actions === 'two' ? 'solid' : 'soft'} size="sm" pill onPress={() => setOpen(false)}>
+                    Show filters
+                  </Button>
+                </>
+              )
+            }
+            mobileActions={actions === 'none' ? undefined : mobileActions}
+          >
+            <Button color="secondary" variant="soft" onPress={() => setOpen(!open)} style={{ alignSelf: 'center' }}>
+              <Filter />
+              Filter
+            </Button>
+          </Tip.Popover>
+        </View>
+      </RNScreen>
+    </>
   );
 });

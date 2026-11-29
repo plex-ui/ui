@@ -1114,7 +1114,8 @@ Props:
   - label (ReactNode) — Label (string or JSX). Also names the slider thumbs for assistive technology
   - aria-label (string) — Accessible name when there is no visible label. Range thumbs add Minimum / Maximum (or Value n of m)
   - aria-labelledby (string) — Id of an element that names the slider; takes precedence over label
-  - marks (Array<{ value: number, label: string }>) — Marks below track (horizontal only)
+  - marks (Array<{ value: number, label: string }>) — Labels of points of the scale (horizontal only): under the track, over it on a phone (iOS with the ends 5px in, Android 13/16 in the secondary label)
+  - ticks (boolean | number[]) default: false — A dot at each step under the track, where the knob stands on it, where the steps stand 9px or more apart (horizontal only; none on the Plex Android phone); an array of values puts the dots at those values only
   - startAdornment (ReactNode) — Text or an icon before the track, such as a small letter (horizontal only; hidden from assistive technology)
   - endAdornment (ReactNode) — Text or an icon after the track, such as a large letter (horizontal only; hidden from assistive technology)
   - onChange ((value: number | number[]) => void) — Required. Change handler; receives array when range is true
@@ -1125,7 +1126,7 @@ Props:
   - className (string) — Applied to the root element
   - onFocus ((event: FocusEvent) => void) — Called when the value input or a thumb gains focus
   - onBlur ((event: FocusEvent) => void) — Called when the value input or a thumb loses focus
-Examples: Overview, In a settings group
+Examples: Overview, Labels over the track, In a settings group
 
 ## Sortable
 "Reorders a list by dragging: rows of a group, table rows, images, tags and cards."
@@ -1355,7 +1356,7 @@ Props:
   - description (ReactNode) — One or two sentences on how to use it
   - icon (ReactNode) — A symbol or image that leads the message
   - actions (ReactNode) — Buttons for the tip's actions, side by side below the message
-  - mobileActions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
+  - mobileActions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator in the accent, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
   - onClose (() => void) — Shows the Close button; called when it is clicked
   - arrowEdge ("top" | "bottom" | "left" | "right") — Draws an arrow at this edge, pointing at what the tip explains
   - className (string) — CSS classes applied to the tip

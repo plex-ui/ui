@@ -4560,7 +4560,8 @@ Props:
   - endAdornment slot (VNode[]) — Text or an icon after the track, such as a large letter (horizontal only; hidden from assistive technology)
   - aria-label (string) — Accessible name when there is no visible label. Range thumbs add Minimum / Maximum (or Value n of m)
   - aria-labelledby (string) — Id of an element that names the slider; takes precedence over label
-  - marks (Array<{ value: number, label: string }>) — Marks below the track (horizontal only)
+  - marks (Array<{ value: number, label: string }>) — Labels of points of the scale (horizontal only): under the track, over it on a phone (iOS with the ends 5px in, Android 13/16 in the secondary label)
+  - ticks (boolean | number[]) default: false — A dot at each step under the track, where the knob stands on it, where the steps stand 9px or more apart (horizontal only; none on the Plex Android phone); an array of values puts the dots at those values only
   - track-color (string) — Color of the slider track
   - range-color (string) — Color of the filled part of the track
   - min-steps-between-thumbs (number) — Minimum steps between thumbs (range mode only)
@@ -4572,7 +4573,7 @@ Props:
   - @blur ((event: FocusEvent) => void) — Emitted when the value input or a thumb loses focus
 
 ### Overview
-On Phone, each slider stands in a cell of a grouped list, as in iOS Settings: the group's title names the slider and the slider fills the cell. One value ends the cell, a field the number can be typed in, a range goes under the track, and with marks the cell shows the scale instead of a value. Set range and bind an array of two numbers with v-model:value for a range, or three or more for several thumbs. step is how far a drag or a key moves the value at a time: 25 here stops it on the marks. A typed number is taken as it is, whole and within the scale. min-steps-between-thumbs keeps the thumbs that many steps apart. reset-value, with one thumb, adds a button to the label that brings the value back; a disabled slider leaves that button out. unit follows the value and prefix-unit comes before it. marks label points of the scale under the track, horizontal only. track-color and range-color color the track and its fill. The startAdornment and endAdornment slots stand at the ends of a horizontal track, as Settings puts a small and a large letter at the ends of a text size slider; on a phone they take the place of the value. They are decoration, so the slider's name has to say what it sets. The label slot can carry a tooltip, and orientation="vertical" stands the slider up. On a phone the slider is horizontal, as a list of iOS settings has no vertical slider, and a tooltip opens on hover, which a phone does not have, so the Phone preview leaves out those controls. The value at the end of the cell is a field: a tap brings up the number pad and the typed number moves the slider, taken as the slider's own field takes it, as Keynote for iPhone takes a value in the field next to its slider. The cell has no label row for a reset button, so the reset is a row of its own under the slider's group, its label centered in the accent, as Settings resets Hover Text's size; a disabled slider dims the row with it. A slider with a label of its own keeps the reset beside its value on a phone, as the small round gray button of the iOS 27 kit: a 28px circle that takes touches 44px around it. Marks take the place of the value, so with marks the phone shows no unit either.
+On Phone, each slider stands in a cell of a grouped list, as in iOS Settings: the group's title names the slider and the slider fills the cell. One value ends the cell, a field the number can be typed in, a range goes under the track, and with marks the cell shows the scale over the track instead of a value. Set range and bind an array of two numbers with v-model:value for a range, or three or more for several thumbs. step is how far a drag or a key moves the value at a time: 25 here stops it on the marks. A typed number is taken as it is, whole and within the scale. min-steps-between-thumbs keeps the thumbs that many steps apart. reset-value, with one thumb, adds a button to the label that brings the value back; a disabled slider leaves that button out. unit follows the value and prefix-unit comes before it. marks label points of the scale, horizontal only: under the track on a desktop, over it on a phone: on iOS as Settings' Balance writes L, its value and R (15/20 in the label color, the baseline 31px over the track's middle, a mark at either end of the range 5px in from that end of the track), on Android 13/16 in the secondary label, each over its value, the line's foot 16px over the track's middle. ticks puts a dot under the track at each step, where the knob's centre stands on it, the knob covering its own: iOS 27.2's ticks on a phone, 3px and 8.5px under the track's middle in the opaque separator, drawn where the steps stand 9px or more apart. Ticks are for a slider of few values, so with ticks the example moves in the marks' quarters, five values; with the letters it is Settings' text size, seven sizes with a tick at each and no value, as iOS 27.2's Larger Text. track-color and range-color color the track and its fill. The startAdornment and endAdornment slots stand at the ends of a horizontal track, as Settings puts a small and a large letter at the ends of a text size slider; on a phone they take the place of the value. They are decoration, so the slider's name has to say what it sets. The label slot can carry a tooltip, and orientation="vertical" stands the slider up. On a phone the slider is horizontal, as a list of iOS settings has no vertical slider, and a tooltip opens on hover, which a phone does not have, so the Phone preview leaves out those controls. The value at the end of the cell is a field: a tap brings up the number pad and the typed number moves the slider, taken as the slider's own field takes it, as Keynote for iPhone takes a value in the field next to its slider. The cell has no label row for a reset button, so the reset is a row of its own under the slider's group, its label centered in the accent, as Settings resets Hover Text's size; a disabled slider dims the row with it. A slider with a label of its own keeps the reset beside its value on a phone, as the small round gray button of the iOS 27 kit: a 28px circle that takes touches 44px around it. Marks take the place of the value, so with marks the phone shows no unit either.
 ```vue
 <script setup lang="ts">
 import { computed, ref } from 'vue';
@@ -4590,17 +4591,19 @@ const names = {
 };
 const thumbs = ref<"one" | "two" | "three">("one");
 const values = ref<{ one: number; two: number[]; three: number[] }>({ one: 50, two: [25, 75], three: [10, 40, 70] });
+const size = ref(3); // the text size, one of seven
 const minStepsBetweenThumbs = ref(5); // with two or three thumbs
-const step = ref<"1" | "5" | "10" | "25">("1"); // with one thumb
+const step = ref<"1" | "5" | "10" | "25">("1"); // with one thumb, no ticks and no letters
 const resetValue = ref(true); // with one thumb
 const unit = ref<"none" | "unit" | "prefixUnit">("unit");
 const marks = ref(false); // horizontal only
+const ticks = ref(false); // with one thumb, horizontal only
 const colors = ref(false);
-const adornments = ref(false); // horizontal only
+const adornments = ref(false); // horizontal only, without marks
 const tooltip = ref(false);
 const orientation = ref<"horizontal" | "vertical">("horizontal");
 const disabled = ref(false);
-// A small and a large letter at the ends size text
+// A small and a large letter at the ends size text: Settings' seven sizes, a tick at each, no value
 const name = computed(() => (adornments.value && thumbs.value === "one" ? "Text size" : names[thumbs.value][unit.value]));
 </script>
 
@@ -4611,14 +4614,16 @@ const name = computed(() => (adornments.value && thumbs.value === "one" ? "Text 
     :range="thumbs !== 'one'"
     :label="name"
     :min="0"
-    :max="100"
-    :step="thumbs === 'one' ? Number(step) : 1"
-    v-model:value="values[thumbs]"
+    :max="(adornments && thumbs === 'one') ? 6 : 100"
+    :step="(adornments && thumbs === 'one') ? 1 : thumbs === 'one' ? (ticks ? 25 : Number(step)) : 1"
+    :value="(adornments && thumbs === 'one') ? size : values[thumbs]"
+    @update:value="(adornments && thumbs === 'one') ? (size = $event) : (values[thumbs] = $event)"
     :min-steps-between-thumbs="thumbs === 'one' ? undefined : minStepsBetweenThumbs"
-    :reset-value="thumbs === 'one' && resetValue ? 50 : undefined"
+    :reset-value="thumbs === 'one' && resetValue ? ((adornments && thumbs === 'one') ? 3 : 50) : undefined"
     :unit="unit === 'unit' ? '%' : undefined"
     :prefix-unit="unit === 'prefixUnit' ? '$' : undefined"
-    :marks="marks ? scaleMarks : undefined"
+    :marks="marks && !(adornments && thumbs === 'one') ? scaleMarks : undefined"
+    :ticks="ticks && thumbs === 'one'"
     :track-color="colors ? '#61C45433' : undefined"
     :range-color="colors ? '#61C454' : undefined"
     :orientation="orientation"
@@ -4635,15 +4640,37 @@ const name = computed(() => (adornments.value && thumbs.value === "one" ? "Text 
   </Slider>
 </div>
 
-<!-- Phone: the group's title names the slider; one value ends the cell, a field the number is typed in, a range goes under the track, and marks show the scale in its place. The reset is a row of its own under the group. The phone slider is horizontal, with no tooltip -->
+<!-- Phone: the group's title names the slider; one value ends the cell, a field the number is typed in, a range goes under the track, and marks show the scale over it in its place. The reset is a row of its own under the group. The phone slider is horizontal, with no tooltip -->
 <FieldGroup :title="name">
-  <div v-if="thumbs === 'one' && !marks" data-row class="flex min-h-[var(--field-row-min-height)] items-center gap-3 px-[var(--field-row-padding-inline)]">
+  <!-- Marks stand over the track: the cell of Settings' Balance -->
+  <div v-if="marks && !(adornments && thumbs === 'one')" data-row class="flex flex-col px-[var(--field-row-padding-inline)] pt-[9.55px] [&>*]:mb-[-1px]">
     <Slider
+      :range="thumbs !== 'one'"
       :aria-label="name"
       :min="0"
       :max="100"
-      :step="Number(step)"
-      v-model:value="values.one"
+      :step="thumbs === 'one' ? (ticks ? 25 : Number(step)) : 1"
+      v-model:value="values[thumbs]"
+      :min-steps-between-thumbs="thumbs === 'one' ? undefined : minStepsBetweenThumbs"
+      :marks="scaleMarks"
+      :ticks="ticks && thumbs === 'one'"
+      :track-color="colors ? '#61C45433' : undefined"
+      :range-color="colors ? '#61C454' : undefined"
+      :disabled="disabled"
+    >
+      <template v-if="adornments" #startAdornment><span class="text-[15px]">A</span></template>
+      <template v-if="adornments" #endAdornment><span class="text-[22px]">A</span></template>
+    </Slider>
+  </div>
+  <div v-else-if="thumbs === 'one'" data-row class="flex min-h-[var(--field-row-min-height)] items-center gap-3 px-[var(--field-row-padding-inline)]">
+    <Slider
+      :aria-label="name"
+      :min="0"
+      :max="adornments ? 6 : 100"
+      :step="adornments ? 1 : ticks ? 25 : Number(step)"
+      :value="adornments ? size : values.one"
+      @update:value="adornments ? (size = $event) : (values.one = $event)"
+      :ticks="ticks"
       :track-color="colors ? '#61C45433' : undefined"
       :range-color="colors ? '#61C454' : undefined"
       :disabled="disabled"
@@ -4652,32 +4679,32 @@ const name = computed(() => (adornments.value && thumbs.value === "one" ? "Text 
       <template v-if="adornments" #startAdornment><span class="text-[15px]">A</span></template>
       <template v-if="adornments" #endAdornment><span class="text-[22px]">A</span></template>
     </Slider>
-    <!-- The letters stand where the value would: Settings shows none beside them -->
+    <!-- The letters stand where the value would: Settings' text size shows none. The field is as wide as the widest
+         value, so the track keeps its length as the value changes -->
     <label v-if="!adornments" :class="['min-w-[4ch] shrink-0 text-end text-[length:var(--field-row-label-font-size)] leading-[var(--field-row-label-line-height)] tabular-nums inline-flex items-center justify-end cursor-text', disabled ? 'text-[var(--mobile-label-tertiary,var(--color-text-disabled))]' : 'text-secondary']">{{ unit === 'prefixUnit' ? '$' : '' }}<input
       :aria-label="name + ' value'"
       inputmode="numeric"
       enterkeyhint="done"
       class="min-w-[1ch] border-0 bg-transparent p-0 text-end tabular-nums [color:inherit] [font:inherit] outline-none disabled:cursor-default"
-      :style="{ width: Math.max(1, String(values.one).length) + 'ch' }"
+      :style="{ width: Math.max(3, String(values.one).length) + 'ch', textAlign: 'end' }"
       :value="values.one"
       :disabled="disabled"
       @focus="$event.target.select()"
-      @input="$event.target.style.width = Math.max(1, $event.target.value.length) + 'ch'"
+      @input="$event.target.style.width = Math.max(3, $event.target.value.length) + 'ch'"
       @keydown.enter="$event.target.blur()"
       @keydown.esc="$event.target.value = values.one; $event.target.blur()"
-      @blur="values.one = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(100, Math.max(0, Math.floor(Number($event.target.value)))) : values.one; $event.target.value = values.one; $event.target.style.width = Math.max(1, String(values.one).length) + 'ch'"
+      @blur="values.one = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(100, Math.max(0, Math.floor(Number($event.target.value)))) : values.one; $event.target.value = values.one; $event.target.style.width = Math.max(3, String(values.one).length) + 'ch'"
     />{{ unit === 'unit' ? '%' : '' }}</label>
   </div>
   <div v-else data-row class="flex flex-col px-[var(--field-row-padding-inline)] pb-1 [--slider-control-height:44px]">
     <Slider
-      :range="thumbs !== 'one'"
+      range
       :aria-label="name"
       :min="0"
       :max="100"
-      :step="thumbs === 'one' ? Number(step) : 1"
+      :step="1"
       v-model:value="values[thumbs]"
-      :min-steps-between-thumbs="thumbs === 'one' ? undefined : minStepsBetweenThumbs"
-      :marks="marks ? scaleMarks : undefined"
+      :min-steps-between-thumbs="minStepsBetweenThumbs"
       :track-color="colors ? '#61C45433' : undefined"
       :range-color="colors ? '#61C454' : undefined"
       :disabled="disabled"
@@ -4685,13 +4712,40 @@ const name = computed(() => (adornments.value && thumbs.value === "one" ? "Text 
       <template v-if="adornments" #startAdornment><span class="text-[15px]">A</span></template>
       <template v-if="adornments" #endAdornment><span class="text-[22px]">A</span></template>
     </Slider>
-    <span v-if="!marks" :class="['text-center text-[length:var(--field-row-description-font-size)] leading-[var(--field-row-description-line-height)] tabular-nums', disabled ? 'text-[var(--mobile-label-tertiary,var(--color-text-disabled))]' : '']">{{ [values[thumbs]].flat().map((value) => (unit === 'prefixUnit' ? '$' : '') + value + (unit === 'unit' ? '%' : '')).join(' – ') }}</span>
+    <span :class="['text-center text-[length:var(--field-row-description-font-size)] leading-[var(--field-row-description-line-height)] tabular-nums', disabled ? 'text-[var(--mobile-label-tertiary,var(--color-text-disabled))]' : '']">{{ [values[thumbs]].flat().map((value) => (unit === 'prefixUnit' ? '$' : '') + value + (unit === 'unit' ? '%' : '')).join(' – ') }}</span>
   </div>
 </FieldGroup>
 <FieldGroup v-if="thumbs === 'one' && resetValue">
   <div data-row data-align="center">
-    <Button block color="info" variant="ghost" :disabled="disabled" @click="values.one = 50">Reset to default</Button>
+    <Button block color="info" variant="ghost" :disabled="disabled" @click="adornments ? (size = 3) : (values.one = 50)">Reset to default</Button>
   </div>
+</FieldGroup>
+</template>
+```
+
+### Labels over the track
+Marks name points of the scale: under the track on a desktop, over it on a phone, as Settings' Balance writes L, its value and R (Android's in the secondary label, each over its value). A mark's label can be any text, so the middle one here shows the value as it moves. ticks given values puts the dots at those values only: at either end and in the middle here, as Settings draws them under its fine steps.
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { FieldGroup } from '@plexui/vue/components/FieldGroup';
+import { Slider } from '@plexui/vue/components/Slider';
+
+const balance = ref(0);
+</script>
+
+<template>
+<!-- Desktop -->
+<div style="width: 300px">
+  <Slider label="Balance" :min="-1" :max="1" :step="0.01" :ticks="[-1, 0, 1]" :marks="[{ value: -1, label: 'L' }, { value: 0, label: balance.toFixed(2) }, { value: 1, label: 'R' }]" v-model:value="balance" />
+</div>
+
+<!-- Phone: the slider is the group's row, L, its value and R over the track -->
+<FieldGroup title="Balance">
+  <div data-row class="flex flex-col px-[var(--field-row-padding-inline)] pt-[9.55px] [&>*]:mb-[-1px]">
+    <Slider aria-label="Balance" :min="-1" :max="1" :step="0.01" :ticks="[-1, 0, 1]" :marks="[{ value: -1, label: 'L' }, { value: 0, label: balance.toFixed(2) }, { value: 1, label: 'R' }]" v-model:value="balance" />
+  </div>
+  <template #footer>How loud the left and the right channel play.</template>
 </FieldGroup>
 </template>
 ```
@@ -4727,13 +4781,13 @@ const zoom = ref(100);
       inputmode="numeric"
       enterkeyhint="done"
       class="min-w-[1ch] border-0 bg-transparent p-0 text-end tabular-nums [color:inherit] [font:inherit] outline-none disabled:cursor-default"
-      :style="{ width: Math.max(1, String(zoom).length) + 'ch' }"
+      :style="{ width: Math.max(3, String(zoom).length) + 'ch', textAlign: 'end' }"
       :value="zoom"
       @focus="$event.target.select()"
-      @input="$event.target.style.width = Math.max(1, $event.target.value.length) + 'ch'"
+      @input="$event.target.style.width = Math.max(3, $event.target.value.length) + 'ch'"
       @keydown.enter="$event.target.blur()"
       @keydown.esc="$event.target.value = zoom; $event.target.blur()"
-      @blur="zoom = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(200, Math.max(50, Math.floor(Number($event.target.value)))) : zoom; $event.target.value = zoom; $event.target.style.width = Math.max(1, String(zoom).length) + 'ch'"
+      @blur="zoom = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(200, Math.max(50, Math.floor(Number($event.target.value)))) : zoom; $event.target.value = zoom; $event.target.style.width = Math.max(3, String(zoom).length) + 'ch'"
     />%</label>
   </div>
   <template #footer>Makes text and images on the page larger or smaller.</template>
@@ -5776,7 +5830,7 @@ Toolbar is a phone component: under 768px it renders, from 768px up it takes no 
 <script setup lang="ts">
 import { ref } from 'vue';
 import { Button, NavigationButton } from '@plexui/vue/components/Button';
-import { DotsHorizontal, Filter, Plus, PlusLg, Search, SearchSm, Share } from '@plexui/vue/components/Icon';
+import { DotsHorizontal, Filter, Plus, PlusLg, SearchLg, SearchSm, Share } from '@plexui/vue/components/Icon';
 import { Input } from '@plexui/vue/components/Input';
 import { Page, PageContent } from '@plexui/vue/components/Page';
 import { SegmentedControl, SegmentedControlOption } from '@plexui/vue/components/SegmentedControl';
@@ -5815,7 +5869,7 @@ const bottomBackground = ref<"soft" | "hard" | "glass" | "blur">("soft");
     <ToolbarTrailing v-if="!(searching && search === 'button' && field === 'bottom')">
       <NavigationButton v-if="searching && search !== 'none'" action="close" aria-label="Close search" @click="searching = false; $nextTick(() => { const opener = search === 'button' ? $refs.searchButton?.$el : $refs.searchField?.input; if (opener) { opener.dataset.restoring = ''; opener.focus(); delete opener.dataset.restoring } })" />
       <template v-else>
-        <Button v-if="search === 'button'" ref="searchButton" color="secondary" variant="soft" uniform pill aria-label="Search" @click="searching = true"><Search /></Button>
+        <Button v-if="search === 'button'" ref="searchButton" color="secondary" variant="soft" uniform pill aria-label="Search" @click="searching = true"><SearchLg /></Button>
         <ToolbarGroup v-if="group" aria-label="Order actions">
           <Button color="secondary" variant="soft" uniform pill aria-label="Share"><Share /></Button>
           <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
@@ -5863,7 +5917,7 @@ const bottomBackground = ref<"soft" | "hard" | "glass" | "blur">("soft");
         <Button color="primary" pill>New order</Button>
       </ToolbarContent>
       <ToolbarTrailing v-if="search === 'none'">
-        <Button color="secondary" variant="soft" uniform pill aria-label="Search"><Search /></Button>
+        <Button color="secondary" variant="soft" uniform pill aria-label="Search"><SearchLg /></Button>
       </ToolbarTrailing>
     </template>
     <template v-else-if="bottom === 'search'">
@@ -6575,7 +6629,7 @@ Props:
   - description (string) — One or two sentences on how to use it (or the description slot)
   - on-close (() => void) — Shows the Close button; called when it is clicked
   - arrow-edge ("top" | "bottom" | "left" | "right") — Draws an arrow at this edge, pointing at what the tip explains
-  - mobile-actions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
+  - mobile-actions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator in the accent, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
   TipPopover:
     - open (boolean) — Shows the tip (controlled); bind with v-model:open
     - default-open (boolean) default: false — Shows the tip at first (uncontrolled)
@@ -6585,7 +6639,7 @@ Props:
     - close-button (boolean) default: true — Shows the Close button
 
 ### Overview
-A tip teaches a feature people might not find on their own: a title that names it and a sentence or two on how to use it. Show one tip at a time, close to what it explains, and stop showing it once the feature is used or the tip is closed. A tip is not for errors or for news about a task: use an Alert or a Toast. It follows the TipKit kit, the macOS Mini Tip on a desktop and on a phone TipKit's own tip, a gray card over the screen or, for a popover tip, in the iOS 27 alert's glass. Apple's apps also draw cards of their own, with a large image, a centered layout or capsule buttons; build those from a Card and Buttons. An inline tip takes its place in the layout. A symbol in the icon slot leads the message in the secondary color; on-close shows Close in the trailing corner. On a phone the tip is TipKit's own card: the label color at 5% (10% at night) over the screen, 242 on white as iOS 27.2 draws it, with its hairline rim, so it reads on a plain and on a grouped background alike. Actions in the actions slot sit side by side below the message, each as wide as the others; use small pill buttons, as the kit does. On a phone each action is a row of text in its color under a separator, one under another, starting under the text, as iOS cards show them. With mobile-actions="buttons" they keep their buttons there, each in its own color and variant (a color="secondary" variant="soft" one is the gray capsule with the words in the text color): on iOS TipKit's actions, capsules side by side 8px apart, 48px tall with a 17px label; TipKit's own look is an accent action (color="accent") beside iOS's Gray (variant="outline"). On a popover's glass a gray action takes the alert's fill, as a Dialog alert's actions. The Android look stands each across the tip. Use it for a card that asks for a permission, with one soft primary button. It changes nothing on a desktop, so only the Phone preview offers it, and only with actions. With arrow-edge the tip points at what it explains with the kit's arrow, centered on that edge, and leaves room for the arrow on that side. On a phone the card's rim leaves the arrow's foot open, so no line parts the card from its arrow, and the tip stands over or under its control, as TipKit's inline tip does: no iOS screen sets a control beside a card of a grouped list, so the Phone preview offers no sideways arrow.
+A tip teaches a feature people might not find on their own: a title that names it and a sentence or two on how to use it. Show one tip at a time, close to what it explains, and stop showing it once the feature is used or the tip is closed. A tip is not for errors or for news about a task: use an Alert or a Toast. It follows the TipKit kit, the macOS Mini Tip on a desktop and on a phone TipKit's own tip, a gray card over the screen or, for a popover tip, in the iOS 27 alert's glass. Apple's apps also draw cards of their own, with a large image, a centered layout or capsule buttons; build those from a Card and Buttons. An inline tip takes its place in the layout. A symbol in the icon slot leads the message in the secondary color; on-close shows Close in the trailing corner. On a phone the tip is TipKit's own card: the label color at 5% (10% at night) over the screen, 242 on white as iOS 27.2 draws it, with its hairline rim, so it reads on a plain and on a grouped background alike. Actions in the actions slot sit side by side below the message, each as wide as the others; use small pill buttons, as the kit does. On a phone each action is a row of text under a separator in the accent, as iOS writes a tip's text actions (red for a danger action), one under another, starting under the text, as iOS cards show them. With mobile-actions="buttons" they keep their buttons there, each in its own color and variant (a color="secondary" variant="soft" one is the gray capsule with the words in the text color): on iOS TipKit's actions, capsules side by side 8px apart, 48px tall with a 17px label; TipKit's own look is an accent action (color="accent") beside iOS's Gray (variant="outline"). On a popover's glass a gray action takes the alert's fill, as a Dialog alert's actions. The Android look stands each across the tip. Use it for a card that asks for a permission, with one soft primary button. It changes nothing on a desktop, so only the Phone preview offers it, and only with actions. With arrow-edge the tip points at what it explains with the kit's arrow, centered on that edge, and leaves room for the arrow on that side. On a phone the card's rim leaves the arrow's foot open, so no line parts the card from its arrow, and the tip stands over or under its control, as TipKit's inline tip does: no iOS screen sets a control beside a card of a grouped list, so the Phone preview offers no sideways arrow.
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
@@ -6630,18 +6684,44 @@ const arrowEdge = ref<"none" | "top" | "bottom" | "left" | "right">("none"); // 
 ```
 
 ### Popover
-A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through v-model:open. Show it when the control appears; here the button shows it.
+A popover tip floats next to its control, the default slot, with an arrow that points at it. The control stays usable and keeps the focus. Close, Escape or a press outside the tip and its control closes it, through v-model:open. Show it when the control appears; here the button shows it. It takes an inline tip's content: a symbol in the icon slot, the actions slot (on a phone rows of text in the accent, or with mobile-actions="buttons" the buttons as given), and Close, which :close-button="false" hides. side sets the side of the control it shows on, turned when it does not fit; a phone offers it over or under its control, as TipKit does.
 ```vue
-<TipPopover
-  v-model:open="open"
-  title="Filter the list"
-  description="Show only the items from the last week, month or year."
->
-  <Button color="secondary" variant="soft" @click="open = !open">
-    <Filter />
-    Filter
-  </Button>
-</TipPopover>
+<script setup lang="ts">
+import { ref } from 'vue';
+import { Button } from '@plexui/vue/components/Button';
+import { Filter } from '@plexui/vue/components/Icon';
+import { TipPopover } from '@plexui/vue/components/Tip';
+
+const open = ref(false);
+const icon = ref(false);
+const closeButton = ref(true);
+const actions = ref<"none" | "one" | "two">("none");
+const mobileActions = ref<"rows" | "buttons">("rows"); // a phone only: rows of text, or the buttons
+const side = ref<"top" | "right" | "bottom" | "left">("bottom"); // a phone: top or bottom
+</script>
+
+<template>
+<div class="flex min-h-[440px] w-full flex-col items-center justify-center">
+  <TipPopover
+    v-model:open="open"
+    :side="side"
+    :close-button="closeButton"
+    :mobile-actions="actions === 'none' ? undefined : mobileActions"
+    title="Filter the list"
+    description="Show only the items from the last week, month or year."
+  >
+    <template v-if="icon" #icon><Filter /></template>
+    <template v-if="actions !== 'none'" #actions>
+      <Button v-if="actions === 'two'" color="secondary" variant="soft" size="sm" pill @click="open = false">Not now</Button>
+      <Button color="primary" :variant="actions === 'two' ? 'solid' : 'soft'" size="sm" pill @click="open = false">Show filters</Button>
+    </template>
+    <Button color="secondary" variant="soft" @click="open = !open">
+      <Filter />
+      Filter
+    </Button>
+  </TipPopover>
+</div>
+</template>
 ```
 
 ## Toast

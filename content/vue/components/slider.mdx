@@ -6,7 +6,7 @@ metaDescription: Vue 3 slider component for fine-tuning numeric values with sing
 
 import { VuePhoneRowsDemo } from "@/components/docs/vue/VuePhoneRowsDemo"
 import phoneRowsStyles from "@/components/docs/PhoneRows.module.css"
-import { phoneRows, sliderCellClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName, withPhone } from "@/components/docs/phoneRowsTemplate"
+import { phoneRows, sliderCellClassName, sliderCellMarksClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName, withPhone } from "@/components/docs/phoneRowsTemplate"
 
 export const stage = "flex-1 flex flex-col items-center justify-center py-12 w-full"
 
@@ -19,6 +19,7 @@ export const names = {
 
 export const overviewState = {
   values: { one: 50, two: [25, 75], three: [10, 40, 70] },
+  size: 3,
   scaleMarks: [0, 25, 50, 75, 100].map((value) => ({ value, label: String(value) })),
   names,
 }
@@ -30,14 +31,16 @@ export const overview = `<div :style="orientation === 'horizontal' ? { width: '3
     :range="thumbs !== 'one'"
     :label="${name}"
     :min="0"
-    :max="100"
-    :step="thumbs === 'one' ? Number(step) : 1"
-    v-model:value="values[thumbs]"
+    :max="(adornments && thumbs === 'one') ? 6 : 100"
+    :step="(adornments && thumbs === 'one') ? 1 : thumbs === 'one' ? (ticks ? 25 : Number(step)) : 1"
+    :value="(adornments && thumbs === 'one') ? size : values[thumbs]"
+    @update:value="(adornments && thumbs === 'one') ? (size = $event) : (values[thumbs] = $event)"
     :min-steps-between-thumbs="thumbs === 'one' ? undefined : minStepsBetweenThumbs"
-    :reset-value="thumbs === 'one' && resetValue ? 50 : undefined"
+    :reset-value="thumbs === 'one' && resetValue ? ((adornments && thumbs === 'one') ? 3 : 50) : undefined"
     :unit="unit === 'unit' ? '%' : undefined"
     :prefix-unit="unit === 'prefixUnit' ? '$' : undefined"
-    :marks="marks ? scaleMarks : undefined"
+    :marks="marks && !(adornments && thumbs === 'one') ? scaleMarks : undefined"
+    :ticks="ticks && thumbs === 'one'"
     :track-color="colors ? '#61C45433' : undefined"
     :range-color="colors ? '#61C454' : undefined"
     :orientation="orientation"
@@ -55,13 +58,35 @@ export const overview = `<div :style="orientation === 'horizontal' ? { width: '3
 </div>`
 
 export const overviewPhone = `<FieldGroup :title="${name}">
-  <div v-if="thumbs === 'one' && !marks" data-row class="${sliderCellClassName}">
+  <!-- Marks stand over the track: the cell of Settings' Balance -->
+  <div v-if="marks && !(adornments && thumbs === 'one')" data-row class="${sliderCellMarksClassName}">
     <Slider
+      :range="thumbs !== 'one'"
       :aria-label="${name}"
       :min="0"
       :max="100"
-      :step="Number(step)"
-      v-model:value="values.one"
+      :step="thumbs === 'one' ? (ticks ? 25 : Number(step)) : 1"
+      v-model:value="values[thumbs]"
+      :min-steps-between-thumbs="thumbs === 'one' ? undefined : minStepsBetweenThumbs"
+      :marks="scaleMarks"
+      :ticks="ticks && thumbs === 'one'"
+      :track-color="colors ? '#61C45433' : undefined"
+      :range-color="colors ? '#61C454' : undefined"
+      :disabled="disabled"
+    >
+      <template v-if="adornments" #startAdornment><span class="text-[15px]">A</span></template>
+      <template v-if="adornments" #endAdornment><span class="text-[22px]">A</span></template>
+    </Slider>
+  </div>
+  <div v-else-if="thumbs === 'one'" data-row class="${sliderCellClassName}">
+    <Slider
+      :aria-label="${name}"
+      :min="0"
+      :max="adornments ? 6 : 100"
+      :step="adornments ? 1 : ticks ? 25 : Number(step)"
+      :value="adornments ? size : values.one"
+      @update:value="adornments ? (size = $event) : (values.one = $event)"
+      :ticks="ticks"
       :track-color="colors ? '#61C45433' : undefined"
       :range-color="colors ? '#61C454' : undefined"
       :disabled="disabled"
@@ -70,32 +95,32 @@ export const overviewPhone = `<FieldGroup :title="${name}">
       <template v-if="adornments" #startAdornment><span class="text-[15px]">A</span></template>
       <template v-if="adornments" #endAdornment><span class="text-[22px]">A</span></template>
     </Slider>
-    <!-- The letters stand where the value would: Settings shows none beside them -->
+    <!-- The letters stand where the value would: Settings' text size shows none. The field is as wide as the widest
+         value, so the track keeps its length as the value changes -->
     <label v-if="!adornments" :class="['min-w-[4ch] ${sliderCellValueClassName} ${sliderCellValueFieldClassName}', disabled ? '${sliderCellValueDisabledClassName}' : 'text-secondary']">{{ unit === 'prefixUnit' ? '$' : '' }}<input
       :aria-label="${name} + ' value'"
       inputmode="numeric"
       enterkeyhint="done"
       class="${sliderCellValueInputClassName}"
-      :style="{ width: Math.max(1, String(values.one).length) + 'ch' }"
+      :style="{ width: Math.max(3, String(values.one).length) + 'ch', textAlign: 'end' }"
       :value="values.one"
       :disabled="disabled"
       @focus="$event.target.select()"
-      @input="$event.target.style.width = Math.max(1, $event.target.value.length) + 'ch'"
+      @input="$event.target.style.width = Math.max(3, $event.target.value.length) + 'ch'"
       @keydown.enter="$event.target.blur()"
       @keydown.esc="$event.target.value = values.one; $event.target.blur()"
-      @blur="values.one = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(100, Math.max(0, Math.floor(Number($event.target.value)))) : values.one; $event.target.value = values.one; $event.target.style.width = Math.max(1, String(values.one).length) + 'ch'"
+      @blur="values.one = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(100, Math.max(0, Math.floor(Number($event.target.value)))) : values.one; $event.target.value = values.one; $event.target.style.width = Math.max(3, String(values.one).length) + 'ch'"
     />{{ unit === 'unit' ? '%' : '' }}</label>
   </div>
   <div v-else data-row class="${sliderCellStackedClassName}">
     <Slider
-      :range="thumbs !== 'one'"
+      range
       :aria-label="${name}"
       :min="0"
       :max="100"
-      :step="thumbs === 'one' ? Number(step) : 1"
+      :step="1"
       v-model:value="values[thumbs]"
-      :min-steps-between-thumbs="thumbs === 'one' ? undefined : minStepsBetweenThumbs"
-      :marks="marks ? scaleMarks : undefined"
+      :min-steps-between-thumbs="minStepsBetweenThumbs"
       :track-color="colors ? '#61C45433' : undefined"
       :range-color="colors ? '#61C454' : undefined"
       :disabled="disabled"
@@ -103,12 +128,12 @@ export const overviewPhone = `<FieldGroup :title="${name}">
       <template v-if="adornments" #startAdornment><span class="text-[15px]">A</span></template>
       <template v-if="adornments" #endAdornment><span class="text-[22px]">A</span></template>
     </Slider>
-    <span v-if="!marks" :class="['${sliderCellValueBelowClassName}', disabled ? '${sliderCellValueDisabledClassName}' : '']">{{ [values[thumbs]].flat().map((value) => (unit === 'prefixUnit' ? '$' : '') + value + (unit === 'unit' ? '%' : '')).join(' – ') }}</span>
+    <span :class="['${sliderCellValueBelowClassName}', disabled ? '${sliderCellValueDisabledClassName}' : '']">{{ [values[thumbs]].flat().map((value) => (unit === 'prefixUnit' ? '$' : '') + value + (unit === 'unit' ? '%' : '')).join(' – ') }}</span>
   </div>
 </FieldGroup>
 <FieldGroup v-if="thumbs === 'one' && resetValue">
   <div data-row data-align="center">
-    <Button block color="info" variant="ghost" :disabled="disabled" @click="values.one = 50">Reset to default</Button>
+    <Button block color="info" variant="ghost" :disabled="disabled" @click="adornments ? (size = 3) : (values.one = 50)">Reset to default</Button>
   </div>
 </FieldGroup>`
 
@@ -117,13 +142,15 @@ export const overviewControls = [
   { name: "minStepsBetweenThumbs", type: "range", min: 0, max: 20, step: 1, default: 5, when: { thumbs: ["two", "three"] } },
   // A range keeps a step of 1: its thumbs stand min-steps-between-thumbs steps apart, and a coarse step would leave
   // them no room to move
-  { name: "step", type: "select", options: ["1", "5", "10", "25"], default: "1", when: { thumbs: "one" } },
+  // Ticks mark each step, so a ticked slider has few: the marks' quarters; Settings' text size has its seven
+  { name: "step", type: "select", options: ["1", "5", "10", "25"], default: "1", when: { thumbs: "one", ticks: false, adornments: false } },
   // A disabled desktop slider leaves its reset out; a phone keeps the reset row, dimmed
   { name: "resetValue", type: "boolean", default: true, when: { thumbs: "one" }, phoneOnly: { disabled: true } },
   { name: "unit", type: "select", options: ["none", "unit", "prefixUnit"], default: "unit", desktopOnly: { marks: true } },
-  { name: "marks", type: "boolean", default: false, when: { orientation: "horizontal" } },
+  { name: "marks", type: "boolean", default: false, when: { orientation: "horizontal", adornments: false } },
+  { name: "ticks", type: "boolean", default: false, when: { orientation: "horizontal", thumbs: "one" } },
   { name: "colors", type: "boolean", default: false },
-  { name: "adornments", type: "boolean", default: false, when: { orientation: "horizontal" } },
+  { name: "adornments", type: "boolean", default: false, when: { orientation: "horizontal", marks: false } },
   { name: "tooltip", type: "boolean", default: false, desktopOnly: true },
   { name: "orientation", type: "select", options: ["horizontal", "vertical"], default: "horizontal", desktopOnly: true },
   { name: "disabled", type: "boolean", default: false },
@@ -145,22 +172,24 @@ const names = {
 };
 const thumbs = ref<"one" | "two" | "three">("one");
 const values = ref<{ one: number; two: number[]; three: number[] }>({ one: 50, two: [25, 75], three: [10, 40, 70] });
+const size = ref(3); // the text size, one of seven
 const minStepsBetweenThumbs = ref(5); // with two or three thumbs
-const step = ref<"1" | "5" | "10" | "25">("1"); // with one thumb
+const step = ref<"1" | "5" | "10" | "25">("1"); // with one thumb, no ticks and no letters
 const resetValue = ref(true); // with one thumb
 const unit = ref<"none" | "unit" | "prefixUnit">("unit");
 const marks = ref(false); // horizontal only
+const ticks = ref(false); // with one thumb, horizontal only
 const colors = ref(false);
-const adornments = ref(false); // horizontal only
+const adornments = ref(false); // horizontal only, without marks
 const tooltip = ref(false);
 const orientation = ref<"horizontal" | "vertical">("horizontal");
 const disabled = ref(false);
-// A small and a large letter at the ends size text
+// A small and a large letter at the ends size text: Settings' seven sizes, a tick at each, no value
 const name = computed(() => (adornments.value && thumbs.value === "one" ? "Text size" : names[thumbs.value][unit.value]));
 </script>
 
 <template>
-${withPhone(overview.replaceAll(name, "name"), overviewPhone.replaceAll(name, "name"), "the group's title names the slider; one value ends the cell, a field the number is typed in, a range goes under the track, and marks show the scale in its place. The reset is a row of its own under the group. The phone slider is horizontal, with no tooltip")}
+${withPhone(overview.replaceAll(name, "name"), overviewPhone.replaceAll(name, "name"), "the group's title names the slider; one value ends the cell, a field the number is typed in, a range goes under the track, and marks show the scale over it in its place. The reset is a row of its own under the group. The phone slider is horizontal, with no tooltip")}
 </template>`
 
 export const settingState = { zoom: 100 }
@@ -181,13 +210,13 @@ export const settingPhone = `<FieldGroup title="Zoom">
       inputmode="numeric"
       enterkeyhint="done"
       class="${sliderCellValueInputClassName}"
-      :style="{ width: Math.max(1, String(zoom).length) + 'ch' }"
+      :style="{ width: Math.max(3, String(zoom).length) + 'ch', textAlign: 'end' }"
       :value="zoom"
       @focus="$event.target.select()"
-      @input="$event.target.style.width = Math.max(1, $event.target.value.length) + 'ch'"
+      @input="$event.target.style.width = Math.max(3, $event.target.value.length) + 'ch'"
       @keydown.enter="$event.target.blur()"
       @keydown.esc="$event.target.value = zoom; $event.target.blur()"
-      @blur="zoom = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(200, Math.max(50, Math.floor(Number($event.target.value)))) : zoom; $event.target.value = zoom; $event.target.style.width = Math.max(1, String(zoom).length) + 'ch'"
+      @blur="zoom = Number.isFinite(Number($event.target.value.trim() || NaN)) ? Math.min(200, Math.max(50, Math.floor(Number($event.target.value)))) : zoom; $event.target.value = zoom; $event.target.style.width = Math.max(3, String(zoom).length) + 'ch'"
     />%</label>
   </div>
   <template #footer>Makes text and images on the page larger or smaller.</template>
@@ -206,6 +235,33 @@ const zoom = ref(100);
 ${withPhone(setting, settingPhone, "the group's title names the setting, its footer says what it does, and the reset is the heading's action once the value differs from its default. The value is typed in place, as in the Overview")}
 </template>`
 
+export const balanceState = { balance: 0 }
+
+export const balanceMarks = "[{ value: -1, label: 'L' }, { value: 0, label: balance.toFixed(2) }, { value: 1, label: 'R' }]"
+
+export const balance = `<div style="width: 300px">
+  <Slider label="Balance" :min="-1" :max="1" :step="0.01" :ticks="[-1, 0, 1]" :marks="${balanceMarks}" v-model:value="balance" />
+</div>`
+
+export const balancePhone = `<FieldGroup title="Balance">
+  <div data-row class="${sliderCellMarksClassName}">
+    <Slider aria-label="Balance" :min="-1" :max="1" :step="0.01" :ticks="[-1, 0, 1]" :marks="${balanceMarks}" v-model:value="balance" />
+  </div>
+  <template #footer>How loud the left and the right channel play.</template>
+</FieldGroup>`
+
+export const balanceCode = `<script setup lang="ts">
+import { ref } from 'vue';
+import { FieldGroup } from '@plexui/vue/components/FieldGroup';
+import { Slider } from '@plexui/vue/components/Slider';
+
+const balance = ref(0);
+</script>
+
+<template>
+${withPhone(balance, balancePhone, "the slider is the group's row, L, its value and R over the track")}
+</template>`
+
 <UsageBlock>{`import { Slider } from "@plexui/vue/components/Slider";`}</UsageBlock>
 
 For a slider among other settings, see [Sliders and steppers](/vue/components/settings-forms#sliders-and-steppers).
@@ -222,12 +278,20 @@ For a slider among other settings, see [Sliders and steppers](/vue/components/se
 ### Overview
 
 <ComponentPreview className={phoneRowsStyles.PhoneRowsPreview} language="vue" details={<>
-  <p>On Phone, each slider stands in a cell of a grouped list, as in iOS Settings: the group's title names the slider and the slider fills the cell. One value ends the cell, a field the number can be typed in, a range goes under the track, and with marks the cell shows the scale instead of a value.</p>
+  <p>On Phone, each slider stands in a cell of a grouped list, as in iOS Settings: the group's title names the slider and the slider fills the cell. One value ends the cell, a field the number can be typed in, a range goes under the track, and with marks the cell shows the scale over the track instead of a value.</p>
   <p>Set <code>range</code> and bind an array of two numbers with <code>v-model:value</code> for a range, or three or more for several thumbs. <code>step</code> is how far a drag or a key moves the value at a time: 25 here stops it on the marks. A typed number is taken as it is, whole and within the scale. <code>min-steps-between-thumbs</code> keeps the thumbs that many steps apart. <code>reset-value</code>, with one thumb, adds a button to the label that brings the value back; a disabled slider leaves that button out.</p>
-  <p><code>unit</code> follows the value and <code>prefix-unit</code> comes before it. <code>marks</code> label points of the scale under the track, horizontal only. <code>track-color</code> and <code>range-color</code> color the track and its fill. The <code>startAdornment</code> and <code>endAdornment</code> slots stand at the ends of a horizontal track, as Settings puts a small and a large letter at the ends of a text size slider; on a phone they take the place of the value. They are decoration, so the slider's name has to say what it sets. The <code>label</code> slot can carry a tooltip, and <code>orientation="vertical"</code> stands the slider up.</p>
+  <p><code>unit</code> follows the value and <code>prefix-unit</code> comes before it. <code>marks</code> label points of the scale, horizontal only: under the track on a desktop, over it on a phone: on iOS as Settings' Balance writes L, its value and R (15/20 in the label color, the baseline 31px over the track's middle, a mark at either end of the range 5px in from that end of the track), on Android 13/16 in the secondary label, each over its value, the line's foot 16px over the track's middle. <code>ticks</code> puts a dot under the track at each step, where the knob's centre stands on it, the knob covering its own: iOS 27.2's ticks on a phone, 3px and 8.5px under the track's middle in the opaque separator, drawn where the steps stand 9px or more apart. Ticks are for a slider of few values, so with ticks the example moves in the marks' quarters, five values; with the letters it is Settings' text size, seven sizes with a tick at each and no value, as iOS 27.2's Larger Text. <code>track-color</code> and <code>range-color</code> color the track and its fill. The <code>startAdornment</code> and <code>endAdornment</code> slots stand at the ends of a horizontal track, as Settings puts a small and a large letter at the ends of a text size slider; on a phone they take the place of the value. They are decoration, so the slider's name has to say what it sets. The <code>label</code> slot can carry a tooltip, and <code>orientation="vertical"</code> stands the slider up.</p>
   <p>On a phone the slider is horizontal, as a list of iOS settings has no vertical slider, and a tooltip opens on hover, which a phone does not have, so the Phone preview leaves out those controls. The value at the end of the cell is a field: a tap brings up the number pad and the typed number moves the slider, taken as the slider's own field takes it, as Keynote for iPhone takes a value in the field next to its slider. The cell has no label row for a reset button, so the reset is a row of its own under the slider's group, its label centered in the accent, as Settings resets Hover Text's size; a disabled slider dims the row with it. A slider with a label of its own keeps the reset beside its value on a phone, as the small round gray button of the iOS 27 kit: a 28px circle that takes touches 44px around it. Marks take the place of the value, so with marks the phone shows no unit either.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <VuePhoneRowsDemo template={overview} phoneTemplate={phoneRows(overviewPhone)} stageClassName={stage} state={overviewState} controls={overviewControls} />
+</ComponentPreview>
+
+### Labels over the track
+
+<ComponentPreview className={phoneRowsStyles.PhoneRowsPreview} language="vue" details={<>
+  <p>Marks name points of the scale: under the track on a desktop, over it on a phone, as Settings' Balance writes L, its value and R (Android's in the secondary label, each over its value). A mark's label can be any text, so the middle one here shows the value as it moves. <code>ticks</code> given values puts the dots at those values only: at either end and in the middle here, as Settings draws them under its fine steps.</p>
+</>} code={balanceCode} previewMinHeight={168}>
+  <VuePhoneRowsDemo template={balance} phoneTemplate={phoneRows(balancePhone)} stageClassName={stage} state={balanceState} />
 </ComponentPreview>
 
 ### In a settings group
@@ -258,7 +322,8 @@ For a slider among other settings, see [Sliders and steppers](/vue/components/se
   { prop: "endAdornment slot", type: "VNode[]", description: "Text or an icon after the track, such as a large letter (horizontal only; hidden from assistive technology)" },
   { prop: "aria-label", type: "string", description: "Accessible name when there is no visible label. Range thumbs add Minimum / Maximum (or Value n of m)" },
   { prop: "aria-labelledby", type: "string", description: "Id of an element that names the slider; takes precedence over label" },
-  { prop: "marks", type: "Array<{ value: number, label: string }>", description: "Marks below the track (horizontal only)" },
+  { prop: "marks", type: "Array<{ value: number, label: string }>", description: "Labels of points of the scale (horizontal only): under the track, over it on a phone (iOS with the ends 5px in, Android 13/16 in the secondary label)" },
+  { prop: "ticks", type: "boolean | number[]", default: "false", description: "A dot at each step under the track, where the knob stands on it, where the steps stand 9px or more apart (horizontal only; none on the Plex Android phone); an array of values puts the dots at those values only" },
   { prop: "track-color", type: "string", description: "Color of the slider track" },
   { prop: "range-color", type: "string", description: "Color of the filled part of the track" },
   { prop: "min-steps-between-thumbs", type: "number", description: "Minimum steps between thumbs (range mode only)" },

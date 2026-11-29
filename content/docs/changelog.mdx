@@ -7,6 +7,71 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.17 (2026-11-29)
+
+`@plexui/ui` 0.62.17, `@plexui/vue` 0.42.16 and `@plexui/styles` 0.17.16 (the slider's ticks and marks are in styles 0.17.16, for ui and vue).
+
+### Added
+
+- **`ticks` takes values** (React and Vue): `ticks={[-1, 0, 1]}` puts the dots at those values only, as Settings' Balance draws one at either end and in the middle under its fine steps.
+- **`ticks` on Slider** (React and Vue): a dot under the track at each step, where the knob's centre stands on it, the knob covering its own. On an iPhone they are iOS 27.2's ticks: 3px, 8.5px under the track's middle, in the opaque separator (`--slider-tick-size`, `--slider-tick-offset`, `--slider-tick-color`). None are drawn where the steps stand closer than 9px, or on a vertical slider. With ticks the knob keeps the stepped travel iOS gives it, half its width in from either end.
+
+- **`SearchLg`, a phone's magnifying glass** (React, Vue, React Native): Tabler's search in the Plex set, its ring 17 of 26, a 2px line and a handle as long as the ring's radius, the nearest of the kit's sets to iOS's magnifyingglass (Search's ring is larger, its line heavier, its handle shorter). Toolbar's search button on a phone draws it.
+
+### Changed
+
+- **Marks stand over the track on an Android phone too**, as @plexui/react-native's: 13/16 in the secondary label, each over its value, their line's foot 16px over the track's middle (`--slider-mark-*`, `--slider-marks-*` in the Android layer).
+- **Marks stand over the track on an iPhone**, as Settings' Balance writes L, its value and R: 15/20 in the label color, the baseline 31px over the track's middle, a mark at either end of the range 5px in from that end of the track (`--slider-mark-*`). A desktop keeps them under the track.
+
+### Fixed
+
+- **A press on a tick goes to that tick** (React and Vue): the pointer is read along the knob's travel, half the knob in from either end, as the ticks are drawn, not along the whole track (a scaled ancestor is counted). The slider itself then takes the press as without ticks: a range's thumbs change places past each other, a press on a thumb takes hold of it, the form's `input` event and focus are Radix's own.
+- **Marks and ticks are placed again when ticks turn on or off**, and when the page crosses the tablet breakpoint.
+
+### Docs
+
+- Slider: Labels over the track draws Balance's three ticks (`ticks={[-1, 0, 1]}`); the Overview no longer breaks with marks and the text size together.
+- Slider: the Overview's ticks are few (the marks' quarters), and with the letters it is Settings' text size, seven sizes with a tick at each; the value at the end of the cell keeps the widest value's width, so the track and its ticks stay put as the value changes. A new example, Labels over the track (Settings' Balance).
+- Tip: the popover opens by itself only in the Phone preview; on a desktop the button shows it.
+- Slider: marks over the track on an Android phone in the text and the props.
+- Toolbar: the search button's code draws `SearchLg`.
+
+## @plexui/react-native 0.28.4 (2026-11-29)
+
+### Added
+
+- **`ref` in Input's and Textarea's types**: `Ref<ComponentRef<typeof TextInput>>`, the field's TextInput (focus(), blur(), clear()); it reached the field already, now it types.
+- **`ticks` takes values**: `ticks={[-1, 0, 1]}` draws iOS's dots at those values only, without the hold.
+- **`ticks` on Slider holds the thumb as iOS 27.2's do** (measured frame by frame on the simulator): the thumb stays on its step under a finger's first travel and gives way as the finger nears half way. Once the value moves on, 0.7 of a step from the press, the thumb runs to the new step ahead of the finger on a spring of 0.3s with a damping of 0.75, the fill with it. The value goes back once the finger is a third of a step back. A press on the thumb keeps its value.
+- **iOS 27.2's ticks under the track**: a 3pt dot 8.5pt under its middle at each step, in the opaque separator.
+- **A ListItem's menu of options is a picker**: a `menu` whose items are `checked` ends the row as a Select at a row's end, iOS's menu picker chevrons (`chevron.up.chevron.down`, 17 in the secondary accessory) after the value, Android the value alone in the accent; a menu of actions keeps More.
+- **`SearchLg`** in `@plexui/react-native/icons`: Tabler's search, the nearest of the kit's sets to iOS's magnifyingglass. TabBar's search tab draws it.
+- **Marks over the track on iOS**, as Settings' Balance.
+
+### Changed
+
+- **Android's slider of steps draws no dots**, as Android's seek bar of steps: the plain 3dp track, the thumb gliding 60ms to each step it snaps to; the 12dp thumb grows to 16 while held (1dp of radius every 60ms) with a 32dp halo of the accent at 16%. Steps too close to see (under 13dp) follow the finger 1:1.
+- **A Slider among a List's rows is the cell**: the row's insets, 52pt tall, 81pt with marks.
+
+### Fixed
+
+- **Glass cut off by a scroller is one color on the web**: a glass Chip at the edge of a horizontal row took a gray (217 where its neighbours read 245) and flickered as the row scrolled, in Chrome on a Retina Mac. Glass a scroller cuts now blurs only its part on the screen, a layer of its own following the scroll frame by frame, its corners round where the glass's own edge shows.
+- **A TabBar badge stands on its symbol's corner on iOS**, 2.33 inside the drawn symbol's right edge as iOS 26's: the kit's icons leave room at the sides of their 28pt box (a heart is 23 wide, a bell 21), and the badge stood beside a narrow one. Each icon's drawn bounds are read once from its shapes.
+- **A `Tip.Popover`'s rim is whole at a fractional screen scale.**
+- **Tip rows on iOS keep their tint.**
+- **Android soft buttons are opaque again.**
+- **Glass a scroller cuts off follows the scroller's own size** too: a scroller that grows shows its glass blurred as far as it shows.
+
+### Docs
+
+- Input, Textarea: `ref` in the props.
+- List: a row's menu of options is a picker (the `menu` prop).
+- Toolbar: the search buttons draw `SearchLg`.
+- Slider: Android's steps without dots in the text and the props.
+- Slider: ticks, the Overview reworked as on the web (few ticks, Settings' text size, the reset row a List row in the row's 17/22, the value's width held), Labels over the track.
+- Popover: the example's settings.
+- Tip: the popover example opens by itself only in the phone preview; inline on a narrow page the button shows it.
+
 ## 0.62.16 (2026-11-29)
 
 `@plexui/ui` 0.62.16 and `@plexui/styles` 0.17.15 (the Tip's look is in styles 0.17.15, for ui and vue).

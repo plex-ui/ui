@@ -31,6 +31,10 @@ export const sliderCellValueDisabledClassName = 'text-[var(--mobile-label-tertia
  * 22pt from its top, the value in Subheadline 15/20 of the primary label centred on a line from 44pt, 4pt under it).
  * The track then stands in the cell's first 44px instead of the slider's 52px row. */
 export const sliderCellStackedClassName = 'flex flex-col px-[var(--field-row-padding-inline)] pb-1 [--slider-control-height:44px]';
+/** With marks the slider is Settings' Balance cell (the owner's iPhone, 26.11): the marks over the track (touch.css), an
+ * 81px cell, the marks' baseline 25px under its top (Inter's 15/20 line starts 9.55px down) and the track's middle 25px
+ * over its bottom (the 52px control reaches 1px past it), the track 20px in from the card's edges. */
+export const sliderCellMarksClassName = 'flex flex-col px-[var(--field-row-padding-inline)] pt-[9.55px] [&>*]:mb-[-1px]';
 export const sliderCellValueBelowClassName = 'text-center text-[length:var(--field-row-description-font-size)] leading-[var(--field-row-description-line-height)] tabular-nums';
 
 

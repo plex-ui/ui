@@ -18,23 +18,28 @@ const names = {
 
 const [thumbs, setThumbs] = useState("one") // or "two", "three"
 const [values, setValues] = useState({ one: 50, two: [25, 75], three: [10, 40, 70] })
+const [size, setSize] = useState(3) // the text size, one of seven
 const [minStepsBetweenThumbs, setMinStepsBetweenThumbs] = useState(5) // with two or three thumbs
-const [step, setStep] = useState("1") // or "5", "10", "25"; with one thumb
+const [step, setStep] = useState("1") // or "5", "10", "25"; with one thumb and no ticks
 const [resetValue, setResetValue] = useState(true) // with one thumb
 const [unit, setUnit] = useState("unit") // or "none", "prefixUnit"
 const [marks, setMarks] = useState(false)
+const [ticks, setTicks] = useState(false) // with one thumb
 const [colors, setColors] = useState(false)
-const [adornments, setAdornments] = useState(false)
+const [adornments, setAdornments] = useState(false) // without marks
 const [disabled, setDisabled] = useState(false)
 
-// A small and a large letter at the ends size text
-const name = adornments && thumbs === "one" ? "Text size" : names[thumbs][unit]
+// A small and a large letter at the ends size text: Settings' seven sizes, a tick at each, no value
+const textSize = adornments && thumbs === "one"
+const name = textSize ? "Text size" : names[thumbs][unit]
 const text = (value) => (unit === "prefixUnit" ? "$" : "") + value + (unit === "unit" ? "%" : "")
 const shared = {
   min: 0,
   max: 100,
-  step: thumbs === "one" ? Number(step) : 1,
-  marks: marks ? scaleMarks : undefined,
+  // Ticks mark each step, so a ticked slider has few: the marks' quarters
+  step: thumbs === "one" ? (ticks ? 25 : Number(step)) : 1,
+  marks: marks && !textSize ? scaleMarks : undefined,
+  ticks: ticks && thumbs === "one", // a dot at each step on iOS; Android snaps without dots
   // One hue: the fill in green and the track in a light tint of it
   trackColor: colors ? "#61C45433" : undefined,
   rangeColor: colors ? "#61C454" : undefined,
@@ -46,45 +51,50 @@ const shared = {
 }
 
 // The list's header names the slider; one value ends the cell, a range goes under the track, and marks show the
-// scale in its place. The reset is a row of its own under the list.
+// scale over it in its place. The reset is a row of its own under the list.
 <View style={{ gap: 35 }}>
   <List header={name}>
-    {thumbs === "one" && !marks ? (
+    {textSize ? (
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, minHeight: 52 }}>
+        <View style={{ flex: 1 }}>
+          <Slider {...shared} min={0} max={6} step={1} value={size} onChange={setSize} />
+        </View>
+      </View>
+    ) : marks && !textSize ? (
+      // A slider that is the list's row itself is a cell: with marks Settings' Balance, the marks over the track
+      thumbs === "one" ? (
+        <Slider {...shared} value={values.one} onChange={(one) => setValues({ ...values, one })} />
+      ) : (
+        <Slider {...shared} range value={values[thumbs]} onChange={(value) => setValues({ ...values, [thumbs]: value })} minStepsBetweenThumbs={minStepsBetweenThumbs} />
+      )
+    ) : thumbs === "one" ? (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, minHeight: 52 }}>
         <View style={{ flex: 1 }}>
           <Slider {...shared} value={values.one} onChange={(one) => setValues({ ...values, one })} />
         </View>
-        {/* The letters stand where the value would */}
-        {!adornments && (
-          <View style={{ minWidth: 43 }}>
-            <Text tabularNums align="right" color={disabled ? "disabled" : "secondary"}>{text(values.one)}</Text>
-          </View>
-        )}
+        {/* The value keeps the widest value's width (unseen), so the track keeps its length as the value changes */}
+        <View>
+          <Text tabularNums aria-hidden style={{ opacity: 0 }}>{text(100)}</Text>
+          <Text tabularNums align="right" color={disabled ? "disabled" : "secondary"} style={{ position: "absolute", top: 0, right: 0, left: 0 }}>
+            {text(values.one)}
+          </Text>
+        </View>
       </View>
     ) : (
       <View style={{ paddingHorizontal: 20, paddingBottom: 4 }}>
-        {thumbs === "one" ? (
-          <Slider {...shared} value={values.one} onChange={(one) => setValues({ ...values, one })} />
-        ) : (
-          <Slider {...shared} range value={values[thumbs]} onChange={(value) => setValues({ ...values, [thumbs]: value })} minStepsBetweenThumbs={minStepsBetweenThumbs} />
-        )}
-        {!marks && (
-          <Text variant="subheadline" align="center" tabularNums color={disabled ? "disabled" : "primary"}>
-            {values[thumbs].map(text).join(" – ")}
-          </Text>
-        )}
+        <Slider {...shared} range value={values[thumbs]} onChange={(value) => setValues({ ...values, [thumbs]: value })} minStepsBetweenThumbs={minStepsBetweenThumbs} />
+        <Text variant="subheadline" align="center" tabularNums color={disabled ? "disabled" : "primary"}>
+          {values[thumbs].map(text).join(" – ")}
+        </Text>
       </View>
     )}
   </List>
   {thumbs === "one" && resetValue && (
+    // A Button among a List's rows is the row: its words in the row's type, in the accent, centered
     <List>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, minHeight: 52 }}>
-        <View style={{ flex: 1 }}>
-          <Button block color="info" variant="ghost" disabled={disabled} onPress={() => setValues({ ...values, one: 50 })}>
-            Reset to default
-          </Button>
-        </View>
-      </View>
+      <Button block color="info" variant="ghost" disabled={disabled} style={{ justifyContent: "center" }} onPress={() => (textSize ? setSize(3) : setValues({ ...values, one: 50 }))}>
+        Reset to default
+      </Button>
     </List>
   )}
 </View>`
@@ -96,10 +106,31 @@ export const settingCode = `const [zoom, setZoom] = useState(100)
     <View style={{ flex: 1 }}>
       <Slider aria-label="Zoom" min={50} max={200} step={10} value={zoom} onChange={setZoom} />
     </View>
-    <View style={{ minWidth: 43 }}>
-      <Text tabularNums align="right" color="secondary">{zoom}%</Text>
+    <View>
+      <Text tabularNums aria-hidden style={{ opacity: 0 }}>200%</Text>
+      <Text tabularNums align="right" color="secondary" style={{ position: "absolute", top: 0, right: 0, left: 0 }}>{zoom}%</Text>
     </View>
   </View>
+</List>`
+
+export const balanceCode = `const [balance, setBalance] = useState(0)
+
+// The slider is the list's row: L, its value and R over the track
+<List header="Balance" footer="How loud the left and the right channel play.">
+  <Slider
+    min={-1}
+    max={1}
+    step={0.01}
+    // A dot at either end and in the middle, as Settings' Balance
+    ticks={[-1, 0, 1]}
+    marks={[
+      { value: -1, label: "L" },
+      { value: 0, label: balance.toFixed(2) },
+      { value: 1, label: "R" },
+    ]}
+    value={balance}
+    onChange={setBalance}
+  />
 </List>`
 
 <UsageBlock>{`import { Slider } from "@plexui/react-native"`}</UsageBlock>
@@ -114,13 +145,21 @@ export const settingCode = `const [zoom, setZoom] = useState(100)
 ### Overview
 
 <ComponentPreview details={<>
-  <p>On a phone, each slider stands in a cell of a <code>List</code>, as in iOS Settings: the list's header names the slider and the slider fills the cell. One value ends the cell, a range goes under the track, and with marks the cell shows the scale instead of a value. A reset is a row of its own under the list. Outside a list a slider takes a <code>label</code> of its own, with the value and a round reset at its end.</p>
+  <p>On a phone, each slider stands in a cell of a <code>List</code>, as in iOS Settings: the list's header names the slider and the slider fills the cell. One value ends the cell, a range goes under the track, and with marks the cell shows the scale over the track instead of a value. A reset is a row of its own under the list. Outside a list a slider takes a <code>label</code> of its own, with the value and a round reset at its end.</p>
   <p>Set <code>range</code> and give <code>value</code> two numbers for a range, or three or more for several thumbs; <code>onChange</code> then receives an array. <code>step</code> is how far a drag moves the value at a time: 25 here stops it on the marks. <code>minStepsBetweenThumbs</code> keeps the thumbs that many steps apart, and a thumb never passes its neighbor. A press anywhere on the track moves the nearest thumb there, and each thumb is an adjustable element for VoiceOver and TalkBack.</p>
-  <p>On iOS the slider is the phone layer's: a 6pt track filled in the range color, a 38x24 white capsule thumb with a soft shadow, in a 52pt row. On Android it is a 3dp track in a light gray, the part up to the thumb in the accent, and a 12dp round thumb of the accent that grows to 16dp (1dp of radius every 60ms) with a soft halo while held and glides to a new step in 60ms; steps snap on a plain track, and a range fills the track between its thumbs. With <code>ticks</code> the track is a stepped picker: a 6dp dot at each step, the chosen one 12dp, 2dp bars between them, the dots up to the thumb in the accent and the rest gray. A disabled slider fades to half.</p>
-  <p>The cell ends with the value, in the secondary label; a range writes its values under the track. <code>marks</code> label points of the scale under the track (on Android over it in 13dp, the one a thumb stands on in the accent, as in the stepped picker) and take the value's place, so with marks the example shows no unit either. <code>trackColor</code> and <code>rangeColor</code> color the track and its fill. <code>startAdornment</code> and <code>endAdornment</code> stand at the ends of the track, as Settings puts a small and a large letter at the ends of a text size slider, and take the place of the value. They are decoration, so the slider's <code>aria-label</code> has to say what it sets.</p>
+  <p>On iOS the slider is the phone layer's: a 6pt track filled in the range color, a 38x24 white capsule thumb with a soft shadow, in a 52pt row. On Android it is a 3dp track in a light gray, the part up to the thumb in the accent, and a 12dp round thumb of the accent that grows to 16dp (1dp of radius every 60ms) with a soft halo while held and glides to a new step in 60ms; steps snap on a plain track, and a range fills the track between its thumbs. With <code>ticks</code> Android draws no dots, as Android's seek bar of steps: the thumb snaps to each step on the plain track. A disabled slider fades to half.</p>
+  <p>The cell ends with the value, in the secondary label; a range writes its values under the track. <code>marks</code> label points of the scale over the track and take the value's place, so with marks the example shows no unit either: on iOS as Settings' Balance writes L, its value and R, 15/20 in the label color, the baseline 31pt over the track's middle, a mark at either end of the range 5pt in from that end of the track; on Android in 13dp, the one a thumb stands on in the accent. With marks the slider is the list's row itself: a Slider among a <code>List</code>'s rows lays itself out as the cell, 81pt with marks on iOS, the track 20 in from the card's edges, and takes the list's header for its name when it is the only row. <code>ticks</code> on iOS puts iOS 27.2's ticks under the track: a 3pt dot 8.5pt under its middle at each step, where the thumb stands on it, in the opaque separator, the thumb covering its own, where the steps stand 9pt or more apart. Ticks are for a slider of few values, so with ticks the example moves in the marks' quarters, five values; with the letters it is Settings' text size, seven sizes with a tick at each and no value, as iOS 27.2's Larger Text. The ticks hold the thumb as iOS 27.2's do (measured frame by frame on the simulator): it stays on its step under a finger's first travel, gives way as the finger nears half way, and once the value moves on, 0.7 of a step from the press, runs to the new step ahead of the finger on a spring of 0.3s with a damping of 0.75, the fill with it, and stays there until the finger comes to it; the value goes back once the finger is a third of a step back from the step it reached. A press on the thumb keeps its value. <code>trackColor</code> and <code>rangeColor</code> color the track and its fill. <code>startAdornment</code> and <code>endAdornment</code> stand at the ends of the track, as Settings puts a small and a large letter at the ends of a text size slider, and take the place of the value. They are decoration, so the slider's <code>aria-label</code> has to say what it sets.</p>
   <p>The cell has no label row for a reset button, so the reset is a row of its own under the slider's list, its label centered in the accent, as Settings resets a size; a disabled slider dims the row with it. A slider with a <code>label</code> of its own takes <code>resetValue</code> instead, a small round button beside its value. A phone list has no tooltip or vertical slider, so the example leaves those out; <code>orientation="vertical"</code> still stands a slider up outside a list.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="slider/Overview" />
+</ComponentPreview>
+
+### Labels over the track
+
+<ComponentPreview details={<>
+  <p>Marks name points of the scale over the track, as Settings' Balance writes L, its value and R. A mark's label can be any text, so the middle one here shows the value as it moves. <code>ticks</code> given values puts the dots at those values only: at either end and in the middle here, as Settings draws them under its fine steps. The slider is the list's row itself, 81pt tall on iOS, and takes the list's header for its name.</p>
+</>} code={balanceCode} previewMinHeight={168}>
+  <RNExample demo="slider/Balance" grouped headerFirst />
 </ComponentPreview>
 
 ### In a settings group
@@ -148,7 +187,7 @@ export const settingCode = `const [zoom, setZoom] = useState(100)
   { prop: "min", type: "number", default: "0", description: "The least value" },
   { prop: "max", type: "number", default: "100", description: "The greatest value" },
   { prop: "step", type: "number", default: "1", description: "The value snaps to multiples of it from min" },
-  { prop: "ticks", type: "boolean", default: "false", description: "Android: a stepped picker, a 6dp dot at each step (the chosen one 12dp) with 2dp bars between them, when the steps are 13dp or more apart; iOS draws none" },
+  { prop: "ticks", type: "boolean | number[]", default: "false", description: "A mark at each step. iOS: a 3pt dot 8.5pt under the track at each step, where the steps are 9pt or more apart (horizontal only); the ticks hold the thumb and it runs to each new step on a spring, as iOS 27.2's do. Android draws no dots, the thumb snapping to each step; an array of values puts the dots at those values only" },
   { prop: "minStepsBetweenThumbs", type: "number", default: "0", description: "With range: the fewest steps between two thumbs" },
   { prop: "label", type: "ReactNode", description: "The label over the slider, with the value at its end" },
   { prop: "unit", type: "string", description: "A unit after the value (%)" },
@@ -156,7 +195,7 @@ export const settingCode = `const [zoom, setZoom] = useState(100)
   { prop: "hideValue", type: "boolean", default: "false", description: "Hides the value beside the label" },
   { prop: "resetValue", type: "number", description: "One thumb only: a value offered back by a reset button beside the value, shown while the value is another" },
   { prop: "resetTooltip", type: "string", default: '"Reset to default"', description: "Accessible name of the reset button" },
-  { prop: "marks", type: "{ value: number; label: string }[]", description: "Labels under the track on iOS, over it on Android. Horizontal only" },
+  { prop: "marks", type: "{ value: number; label: string }[]", description: "Labels over the track; on iOS 15/20, the ends 5pt in from the track's ends. Horizontal only" },
   { prop: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "A vertical slider is 200pt tall, label included, the minimum at the bottom" },
   { prop: "startAdornment", type: "ReactNode", description: "A symbol at the start of the track. Horizontal only" },
   { prop: "endAdornment", type: "ReactNode", description: "A symbol at the end of the track. Horizontal only" },

@@ -693,7 +693,8 @@ Props:
   - endAdornment slot (VNode[]) — Text or an icon after the track, such as a large letter (horizontal only; hidden from assistive technology)
   - aria-label (string) — Accessible name when there is no visible label. Range thumbs add Minimum / Maximum (or Value n of m)
   - aria-labelledby (string) — Id of an element that names the slider; takes precedence over label
-  - marks (Array<{ value: number, label: string }>) — Marks below the track (horizontal only)
+  - marks (Array<{ value: number, label: string }>) — Labels of points of the scale (horizontal only): under the track, over it on a phone (iOS with the ends 5px in, Android 13/16 in the secondary label)
+  - ticks (boolean | number[]) default: false — A dot at each step under the track, where the knob stands on it, where the steps stand 9px or more apart (horizontal only; none on the Plex Android phone); an array of values puts the dots at those values only
   - track-color (string) — Color of the slider track
   - range-color (string) — Color of the filled part of the track
   - min-steps-between-thumbs (number) — Minimum steps between thumbs (range mode only)
@@ -703,7 +704,7 @@ Props:
   - @change ((value: number | number[]) => void) — Emitted with update:value, named after the React onChange prop
   - @focus ((event: FocusEvent) => void) — Emitted when the value input or a thumb gains focus
   - @blur ((event: FocusEvent) => void) — Emitted when the value input or a thumb loses focus
-Examples: Overview, In a settings group
+Examples: Overview, Labels over the track, In a settings group
 
 ## Stepper
 "Two segments that decrease and increase a number in steps, as the iOS 26 stepper does."
@@ -1020,7 +1021,7 @@ Props:
   - description (string) — One or two sentences on how to use it (or the description slot)
   - on-close (() => void) — Shows the Close button; called when it is clicked
   - arrow-edge ("top" | "bottom" | "left" | "right") — Draws an arrow at this edge, pointing at what the tip explains
-  - mobile-actions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
+  - mobile-actions ("rows" | "buttons") default: "rows" — How the actions show at 767px and below: rows of text under a separator in the accent, or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android
   TipPopover:
     - open (boolean) — Shows the tip (controlled); bind with v-model:open
     - default-open (boolean) default: false — Shows the tip at first (uncontrolled)

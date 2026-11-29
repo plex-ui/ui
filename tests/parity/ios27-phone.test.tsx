@@ -429,7 +429,10 @@ describe("phone Switch and Slider states (kit iOS 27 Toggles 29:56814, Sliders 7
     const knob = decls(slider.get('.Slider[data-orientation="horizontal"] .Thumb'))
     expect(knob.transition.replace(/\s+/g, " ")).toBe("scale 200ms var(--cubic-enter), background-color 200ms var(--cubic-enter), box-shadow 200ms var(--cubic-enter)")
     // The iOS place (IMG_5770–5774): on the value, half the knob from each end; the track's width from the container
-    expect(knob["inset-inline-start"].replace(/\s+/g, " ")).toContain("clamp(var(--slider-thumb-half), var(--slider-thumb-at), 100cqw - var(--slider-thumb-half))")
+    // With ticks the knob keeps Radix's place, its centre over each step's dot (iOS 27.2's ticks stand at the knob's
+    // centre on each step)
+    const clamped = decls(slider.get('.Slider[data-orientation="horizontal"]:not([data-ticks]) .Thumb'))
+    expect(clamped["inset-inline-start"].replace(/\s+/g, " ")).toContain("clamp(var(--slider-thumb-half), var(--slider-thumb-at), 100cqw - var(--slider-thumb-half))")
     expect(decls(slider.get('.SliderWrap[data-orientation="horizontal"] .SliderContainer'))).toEqual({ "container-type": "inline-size" })
   })
 

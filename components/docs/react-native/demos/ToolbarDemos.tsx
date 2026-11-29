@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, IconButton, Input, List, ListItem, NavigationButton, SegmentedControl, Toolbar, useTheme } from '@plexui/react-native';
-import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, PlusLg, Search, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
+import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, PlusLg, SearchLg, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
 import { Animated, Easing, I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
@@ -258,7 +258,7 @@ export const Overview = docsDemo(function Overview() {
                     closeSearch
                   ) : (
                     <>
-                      {search === 'button' && <IconButton icon={<Search />} accessibilityLabel="Search" onPress={() => setSearching(true)} />}
+                      {search === 'button' && <IconButton icon={<SearchLg />} accessibilityLabel="Search" onPress={() => setSearching(true)} />}
                       {group ? (
                         <Toolbar.Group aria-label="Order actions">
                           <IconButton icon={android ? <ShareAndroid /> : <Share />} accessibilityLabel="Share" />
@@ -321,7 +321,7 @@ export const Overview = docsDemo(function Overview() {
                           {/* With a search field in the top bar, no second way to search */}
                           {!topSearch && (
                             <Toolbar.Trailing>
-                              <IconButton icon={<Search />} accessibilityLabel="Search" />
+                              <IconButton icon={<SearchLg />} accessibilityLabel="Search" />
                             </Toolbar.Trailing>
                           )}
                         </>
@@ -576,7 +576,7 @@ export const OpaqueBar = docsDemo(function OpaqueBar() {
               <Toolbar.Title subtitle={subtitle ? '24 orders' : undefined}>Orders</Toolbar.Title>
               <Toolbar.Trailing>
                 <Toolbar.Group aria-label="Order actions">
-                  <IconButton icon={<Search />} accessibilityLabel="Search" />
+                  <IconButton icon={<SearchLg />} accessibilityLabel="Search" />
                   <IconButton icon={android ? <DotsVertical /> : <DotsHorizontal />} accessibilityLabel="More" />
                 </Toolbar.Group>
               </Toolbar.Trailing>

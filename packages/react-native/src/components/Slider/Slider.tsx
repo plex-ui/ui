@@ -8,7 +8,6 @@ import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { materialType } from "../../theme/typography"
 import { IconButton } from "../IconButton/IconButton"
-import { androidSwitchOff } from "../Switch/Switch"
 import { Text } from "../Text/Text"
 
 export type SliderMark = {
@@ -30,7 +29,12 @@ type SliderBaseProps = {
   prefixUnit?: string
   /** Hides the value beside the label. @default false */
   hideValue?: boolean
-  /** Labels under the track, each under the thumb's place at its value. Horizontal only. */
+  /**
+   * Labels of points of the scale, over the track, each over the thumb's place at its value. iOS writes them as
+   * Settings' Balance writes L, its value and R: 15/20 in the label color, the baseline 31pt over the track's middle,
+   * a mark at either end of the range 5pt in from that end of the track. Android writes them over the track in 13dp,
+   * the one a thumb stands on in the accent. Horizontal only.
+   */
   marks?: SliderMark[]
   /** @default "horizontal" */
   orientation?: "horizontal" | "vertical"
@@ -41,11 +45,16 @@ type SliderBaseProps = {
   trackColor?: string
   rangeColor?: string
   /**
-   * Android: a stepped picker in place of the plain track: a 6dp dot at each step, the chosen one 12dp, 2dp bars
-   * between them, where the steps stand at least 13dp apart. Android's slider snaps to its steps with a plain track,
-   * as by default. iOS draws none, as UISlider. @default false
+   * A mark at each step. iOS 27.2's ticks: a 3pt dot 8.5pt under the track's middle where the thumb stands on the
+   * step (`--slider-tick-*`), the thumb covering its own, where the steps stand 9pt or more apart; horizontal only.
+   * They hold the thumb as iOS's do: it stays on its step under a finger's first travel, gives way, and runs to the
+   * next step on a spring as the value moves on, the fill with it. A press on the thumb keeps its value. Android draws no dots, as Android's seek bar
+   * of steps: the plain track, the thumb gliding 60ms to each step it snaps to.
+   *
+   * An array of values puts iOS's dot at those values only, as Settings' Balance marks its ends and its middle under
+   * a slider of fine steps; they draw the dots and do not hold the thumb (Android draws none). @default false
    */
-  ticks?: boolean
+  ticks?: boolean | number[]
   /** The name for assistive technologies when there is no text `label`. */
   "aria-label"?: string
   testID?: string
@@ -80,11 +89,22 @@ export type SliderProps = SingleSliderProps | RangeSliderProps
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 /** The least room between two marks; closer marks all hide, as on the web. */
 const MARK_SPACING = 16
+/** Steps at least 13dp apart are far enough apart to see: Android's thumb glides to each rather than following the finger. */
+const MIN_STEP_SPACING = 13
+/** iOS draws its dots where the steps stand three dots' widths apart or more; closer steps draw none. */
+const MIN_IOS_TICK_SPACING = 9
+/** Inter's ascent and its line (ascent and descent) in ems: a line's baseline, the text centred in its height. */
+const INTER_ASCENT = 0.96875
+const INTER_LINE = 1.2109375
+const baselineIn = (fontSize: number, lineHeight: number) => (lineHeight - INTER_LINE * fontSize) / 2 + INTER_ASCENT * fontSize
 /**
- * Android's stepped picker needs a 6dp dot, 2dp of air on either side of its bars and 3dp more beside the 12dp chosen
- * dot: steps closer than 13dp draw the plain track.
+ * A slider that is a row of a List (List's rows map it here): the cell of Settings' Balance on iOS (the owner's
+ * iPhone, 26.11), 81pt with marks over the track: their baseline 25 under the cell's top (the letters 14 under it)
+ * and the track's middle 25 over its bottom. A slider with no marks is the row's 52, its track in the middle.
  */
-const MIN_TICK_SPACING = 13
+export const SliderCellContext = createContext<{ name?: string } | null>(null)
+const CELL_MARKS_BASELINE = 25
+const CELL_TRACK_BOTTOM = 25
 /** Android's slider: a 3dp track, a 12dp thumb (16 while held) whose center runs 16 in from either end. */
 const ANDROID_TRACK = 3
 /**
@@ -92,8 +112,21 @@ const ANDROID_TRACK = 3
  * or when the value is set from outside; under a finger on a fine track it follows at once.
  */
 const SEEK_GLIDE = { duration: 60, easing: Easing.bezier(0, 0, 0.58, 1) }
-/** The stepped picker: the choice moves to the next step in 120ms (cubic-bezier(0.25, 0.1, 0.25, 1)). */
-const CHOOSE_GLIDE = { duration: 120, easing: Easing.bezier(0.25, 0.1, 0.25, 1) }
+/**
+ * iOS 27.2's ticks hold the thumb, measured frame by frame on the simulator (UISlider with a TrackConfiguration that
+ * allows tick values only, and SwiftUI's Slider(step:) with SliderTick, alike). The finger's travel from where it
+ * pressed counts, less its first 0.2 of a step. The thumb stands on its step until that travel is a quarter of a step
+ * from it, then gives way at twice the finger's pace, half way to the next step as the travel reaches half a step past
+ * its own (0.7 of a step from the press). The value moves on there and the thumb runs to the new step ahead of the
+ * finger, held there until the finger comes to it. Going back is the same, measured from where the travel stands, so
+ * the value returns as soon as the finger is 0.3 of a step back over the step it left. The thumb follows on a
+ * spring of 0.3s and a damping of 0.75, a little past its step and back, and settles on its step when the finger lets
+ * go; a value set from outside glides on the same spring.
+ */
+const TICK_HOLD = { deadZone: 0.2, hold: 0.25, margin: 0.04 }
+const TICK_SPRING = { stiffness: (2 * Math.PI / 0.3) ** 2, damping: 2 * 0.75 * (2 * Math.PI / 0.3), mass: 1 }
+/** The thumb's pull toward the finger, in steps, for a travel `past` its step: none within a quarter, half at half. */
+const tickPull = (past: number) => Math.sign(past) * Math.min(0.5, Math.max(0, Math.abs(past) - TICK_HOLD.hold) * (0.5 / (0.5 - TICK_HOLD.hold)))
 /** The names Radix gives the thumbs of a range, which the web slider keeps. */
 const thumbName = (index: number, count: number) => (count === 2 ? (index === 0 ? "Minimum" : "Maximum") : count > 2 ? `Value ${index + 1} of ${count}` : "")
 
@@ -110,7 +143,7 @@ const span = (vertical: boolean, from: number, to: number, cross: number): ViewS
  * iOS 26 (`--slider-*` of the phone layer): a 6pt track, the range in `--slider-range-color`, a 38x24 white capsule
  * thumb with `--slider-thumb-shadow`, a 52pt control; the label and the value 17/22 over it, the reset the kit's
  * small round gray button. Android: a 3dp track, the active part in the accent, a 12dp round thumb that grows to 16
- * while held, with a 32dp halo; with `ticks` a stepped picker, the marks over it. A range and a vertical slider draw
+ * while held, with a 32dp halo; its marks over the track. A range and a vertical slider draw
  * the same parts.
  */
 export function Slider(props: SliderProps) {
@@ -154,14 +187,16 @@ export function Slider(props: SliderProps) {
   const control = android ? 48 : theme.length("--slider-control-height", 52)
   const ratio = (value: number) => (max > min ? (clamp(value, min, max) - min) / (max - min) : 0)
   const travel = Math.max(0, length - thumb)
-  // Android's dots: one at each step, where the thumb stands on it
   const stepCount = step > 0 ? (max - min) / step : 0
   const steps = Math.round(stepCount)
-  const corner = 0
-  const discrete = android && props.ticks === true && steps >= 1 && Math.abs(stepCount - steps) < 1e-6 && travel / steps >= MIN_TICK_SPACING
-  const offsetAt = (fraction: number) => (discrete && fraction > 0 && fraction < 1 ? corner + fraction * (travel - 2 * corner) : fraction * travel)
-  const center = (value: number) => thumb / 2 + offsetAt(ratio(value))
-  const ticks = discrete ? Array.from({ length: steps + 1 }, (_, index) => thumb / 2 + corner + (index / steps) * (travel - 2 * corner)) : []
+  const whole = props.ticks === true && steps >= 1 && Math.abs(stepCount - steps) < 1e-6
+  // iOS's dots: one at each step, where the thumb's centre stands on it
+  const dots =
+    android || vertical ? []
+    : Array.isArray(props.ticks) ? tickValues(props.ticks, min, max).map((value) => thumb / 2 + ratio(value) * travel)
+    : whole && travel / steps >= MIN_IOS_TICK_SPACING ? Array.from({ length: steps + 1 }, (_, index) => thumb / 2 + (index / steps) * travel)
+    : []
+  const center = (value: number) => thumb / 2 + ratio(value) * travel
   const precision = String(step).split(".")[1]?.length ?? 0
   const format = (value: number) => `${prefixUnit ?? ""}${value.toFixed(precision)}${unit ?? ""}`
   const snap = (raw: number) => {
@@ -183,10 +218,7 @@ export function Slider(props: SliderProps) {
   // locationX is physical: a right-to-left track counts from the right
   const along = (event: GestureResponderEvent) =>
     vertical ? length - event.nativeEvent.locationY : flipped.current ? length - event.nativeEvent.locationX : event.nativeEvent.locationX
-  // A discrete track maps a press through the ticks' layout, so a press on a tick lands on its step
-  const valueAt = (position: number) =>
-    min +
-    clamp(discrete ? (position - thumb / 2 - corner) / Math.max(1, travel - 2 * corner) : (position - thumb / 2) / Math.max(1, travel), 0, 1) * (max - min)
+  const valueAt = (position: number) => min + clamp((position - thumb / 2) / Math.max(1, travel), 0, 1) * (max - min)
   // The thumb a press moves: the nearest, the first on a tie, but of thumbs on one value the one on the press's side
   const nearest = (value: number) =>
     values.reduce((best, current, index) => {
@@ -196,6 +228,81 @@ export function Slider(props: SliderProps) {
     }, 0)
   // The values a finger set last: on Android's plain track the thumb stands on them at once
   const [fingerSet, setFingerSet] = useState<string | null>(null)
+  // iOS's ticks hold the thumb (TICK_HOLD): the thumbs' places as they glide, and the press a finger holds
+  const held = !android && whole && dots.length > 0
+  const spacing = steps > 0 ? travel / steps : 0
+  const stepOf = (value: number) => Math.round((value - min) / step)
+  const stepAt = (index: number) => center(min + index * step)
+  const glides = useRef<Animated.Value[]>([])
+  if (glides.current.length !== values.length) glides.current = values.map((value) => new Animated.Value(center(value)))
+  const press = useRef<{ thumb: number; from: number; origin: number; at: number; caught: number } | null>(null)
+  const glide = (index: number, to: number) => {
+    const place = glides.current[index]
+    if (place == null) return
+    if (theme.reducedMotion) {
+      place.stopAnimation()
+      place.setValue(to)
+      return
+    }
+    Animated.spring(place, { toValue: to, ...TICK_SPRING, useNativeDriver: false }).start()
+  }
+  // The steps a thumb may take: a range's neighbors `minStepsBetweenThumbs` away
+  const reach = (index: number) => {
+    const apart = props.range === true ? (props.minStepsBetweenThumbs ?? 0) : 0
+    return [index > 0 ? stepOf(values[index - 1]) + apart : 0, index < values.length - 1 ? stepOf(values[index + 1]) - apart : steps]
+  }
+  // The finger at `position`: the step its travel stands on, where the thumb goes, and the value it sets
+  const ride = (position: number) => {
+    const state = press.current
+    if (state == null || spacing <= 0 || disabled) return
+    const moved = (position - state.origin) / spacing
+    const past = Math.abs(moved) <= TICK_HOLD.deadZone ? 0 : moved - Math.sign(moved) * TICK_HOLD.deadZone
+    const [low, high] = reach(state.thumb)
+    let at = state.at
+    while (at < high && past - (at - state.from) > 0.5 + TICK_HOLD.margin) {
+      at += 1
+      state.caught = 1
+    }
+    while (at > low && past - (at - state.from) < -0.5 - TICK_HOLD.margin) {
+      at -= 1
+      state.caught = -1
+    }
+    const off = past - (at - state.from)
+    // A step just reached holds the thumb until the finger comes to it
+    if (state.caught !== 0 && off * state.caught >= 0) state.caught = 0
+    state.at = at
+    glide(state.thumb, theme.reducedMotion ? stepAt(at) : clamp(stepAt(at) + (state.caught !== 0 ? 0 : tickPull(off)) * spacing, stepAt(low), stepAt(high)))
+    if (at !== stepOf(values[state.thumb])) set(state.thumb, min + at * step)
+  }
+  const letGo = () => {
+    const state = press.current
+    press.current = null
+    if (state == null) return values
+    glide(state.thumb, stepAt(state.at))
+    const next = values.slice()
+    next[state.thumb] = bounded(state.thumb, snap(min + state.at * step))
+    return next
+  }
+  // A value set from outside glides to its step, and so does a thumb let go (on the value it holds, should the value
+  // it set not be taken); a new length or a slider that stops holding places them at once
+  const laidOut = useRef(length)
+  const places = values.map(center).join(" ")
+  useEffect(() => {
+    const jump = !held || laidOut.current !== length
+    laidOut.current = length
+    places
+      .split(" ")
+      .map(Number)
+      .forEach((to, index) => {
+        if (press.current?.thumb === index) return
+        const place = glides.current[index]
+        if (place == null) return
+        if (jump || theme.reducedMotion) {
+          place.stopAnimation()
+          place.setValue(to)
+        } else Animated.spring(place, { toValue: to, ...TICK_SPRING, useNativeDriver: false }).start()
+      })
+  }, [held, places, length, active, theme.reducedMotion])
   const move = (event: GestureResponderEvent, index: number | null) => {
     // A slider disabled during a drag stops changing
     if (disabled) return values
@@ -226,7 +333,9 @@ export function Slider(props: SliderProps) {
           },
         }
       : {}
-  const name = ariaLabel ?? (textOf(label) || undefined)
+  // A slider that is a List's only row takes the list's header for its name
+  const cell = useContext(SliderCellContext)
+  const name = ariaLabel ?? (textOf(label) || cell?.name || undefined)
   // Each thumb is adjustable for a screen reader: swipe up or down for a tenth of the range
   const adjustable = (index: number) => {
     const text = format(values[index])
@@ -267,19 +376,34 @@ export function Slider(props: SliderProps) {
       onResponderTerminationRequest={() => false}
       onResponderGrant={(event) => {
         flipped.current = !vertical && isRTL(event.currentTarget)
-        const index = nearest(valueAt(along(event)))
+        const position = along(event)
+        const index = nearest(valueAt(position))
         setActive(index)
-        move(event, index)
+        if (!held) {
+          move(event, index)
+          return
+        }
+        // A press on the thumb keeps its value; elsewhere on the track the thumb glides to the step under the finger
+        const next = Math.abs(position - center(values[index])) <= thumb / 2 ? values : move(event, index)
+        const from = stepOf(next[index])
+        press.current = { thumb: index, from, origin: position, at: from, caught: 0 }
+        glide(index, stepAt(from))
       }}
-      onResponderMove={(event) => move(event, active)}
+      onResponderMove={(event) => (held ? ride(along(event)) : move(event, active))}
       onResponderRelease={(event) => {
         setActive(null)
-        if (!disabled) emitEnd(move(event, active))
+        if (held) {
+          const next = letGo()
+          if (!disabled) emitEnd(next)
+        } else if (!disabled) emitEnd(move(event, active))
         // On the web the thumb that moved takes the focus, so the arrows go on moving it: on release, as a press's
         // own focus change (to the nearest focusable ancestor) comes after the press is handled
         if (range && Platform.OS === "web" && active != null) thumbs.current[active]?.focus?.()
       }}
-      onResponderTerminate={() => setActive(null)}
+      onResponderTerminate={() => {
+        setActive(null)
+        letGo()
+      }}
       // A tap on a touch screen ends with emulated mouse events, whose mousedown would take the focus the release just
       // gave a thumb; the track keeps its press to itself (a range's thumbs take the focus on release instead)
       {...(range && !disabled && Platform.OS === "web" ? { onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() } : {})}
@@ -289,7 +413,6 @@ export function Slider(props: SliderProps) {
         <AndroidTrack
           theme={theme}
           centers={values.map(center)}
-          ticks={ticks}
           range={range}
           vertical={vertical}
           length={length}
@@ -300,7 +423,19 @@ export function Slider(props: SliderProps) {
           edge={thumb / 2}
         />
       ) : (
-        <IOSTrack theme={theme} centers={values.map(center)} range={range} vertical={vertical} length={length} disabled={disabled} rangeColor={rangeColor} trackColor={trackColor} />
+        <IOSTrack
+          theme={theme}
+          centers={held ? glides.current : values.map(center)}
+          edge={thumb / 2}
+          ticks={dots}
+          control={control}
+          range={range}
+          vertical={vertical}
+          length={length}
+          disabled={disabled}
+          rangeColor={rangeColor}
+          trackColor={trackColor}
+        />
       )}
       {/* A range's thumbs are elements of their own for a screen reader and the keyboard; a press goes to the track */}
       {range
@@ -318,11 +453,26 @@ export function Slider(props: SliderProps) {
         : null}
     </View>
   )
-  // Android's marks over the track push it down by what they stand above it
-  const lift = android && marks.length > 0 ? ANDROID_MARK.lineHeight - MARKS_OVERLAP : 0
+  // The marks over the track push it down by what they stand above it: Android's reach 8dp into its 48dp, iOS's
+  // baseline stands 31 over the track's middle
+  const markType = android ? ANDROID_MARK : { fontSize: theme.length("--slider-mark-font-size", 15), lineHeight: theme.length("--slider-mark-line-height", 20) }
+  const markGap = android ? -MARKS_OVERLAP : Math.max(0, theme.length("--slider-marks-baseline", 31) - control / 2 - (markType.lineHeight - baselineIn(markType.fontSize, markType.lineHeight)))
+  const marked = !vertical && marks.length > 0
+  const lift = marked ? markType.lineHeight + markGap : 0
+  // In a List's cell: the row's insets; with marks on iOS, Balance's 81pt cell
+  const balance = cell != null && !android && marked && label == null
+  const cellStyle: ViewStyle | null =
+    cell == null || vertical
+      ? null
+      : {
+          paddingHorizontal: android ? 16 : theme.length("--list-row-inset", 20),
+          minHeight: theme.length("--field-row-min-height", 52),
+          justifyContent: "center",
+          ...(balance ? { paddingTop: CELL_MARKS_BASELINE - baselineIn(markType.fontSize, markType.lineHeight), paddingBottom: Math.max(0, CELL_TRACK_BOTTOM - control / 2) } : null),
+        }
   const body = (
     // No token defines --slider-vertical-height: Slider.module.css falls back to 200px, as here
-    <View testID={testID} style={[vertical ? [styles.vertical, { height: theme.length("--slider-vertical-height", 200) }] : styles.root, style]}>
+    <View testID={testID} style={[vertical ? [styles.vertical, { height: theme.length("--slider-vertical-height", 200) }] : styles.root, cellStyle, style]}>
       {label != null ? (
         <View style={[styles.labelRow, { minHeight: android ? 32 : theme.length("--slider-label-height", 44) }, vertical ? styles.verticalLabel : null]}>
           <Text color={disabled ? "disabled" : "primary"} style={[vertical ? null : styles.grow, { fontSize: labelType.fontSize, lineHeight: labelType.lineHeight }]}>
@@ -358,28 +508,41 @@ export function Slider(props: SliderProps) {
       {vertical ? (
         track
       ) : (
-        <View style={styles.controlRow}>
+        // A Balance cell ends 25 under the track's middle: the control's lower half reaches past it
+        <View style={[styles.controlRow, balance ? { marginBottom: Math.min(0, CELL_TRACK_BOTTOM - control / 2) } : null]}>
           {shows(startAdornment) ? <View style={[styles.adornment, { height: control, marginTop: lift }]}>{startAdornment}</View> : null}
           <View style={styles.grow}>
-            {/* Android writes the labels of its stepped picker over the dots; iOS writes them under the track */}
-            {android && marks.length > 0 ? <Marks marks={marks} min={min} max={max} center={center} length={length} edge={thumb / 2} stepLength={(travel * step) / Math.max(1e-9, max - min)} theme={theme} /> : null}
+            {/* The marks stand over the track, iOS's as Balance's L and R */}
+            {marked ? (
+              <Marks
+                marks={marks}
+                min={min}
+                max={max}
+                center={center}
+                length={length}
+                edge={thumb / 2}
+                stepLength={(travel * step) / Math.max(1e-9, max - min)}
+                type={markType}
+                gap={markGap}
+                theme={theme}
+              />
+            ) : null}
             {track}
-            {!android && marks.length > 0 ? <Marks marks={marks} min={min} max={max} center={center} length={length} edge={thumb / 2} stepLength={0} theme={theme} /> : null}
           </View>
           {shows(endAdornment) ? <View style={[styles.adornment, { height: control, marginTop: lift }]}>{endAdornment}</View> : null}
         </View>
       )}
     </View>
   )
-  // Android's plain track: the thumb follows the finger 1:1 and a tap puts it there at once. Steps far enough apart to
-  // see (as far as the stepped picker's dots need) make it glide 60ms to each step, as Android's seek bar with
-  // separators; a value set from outside glides on any track
-  const stepped = (travel * step) / Math.max(1e-9, max - min) >= MIN_TICK_SPACING
-  const follow = !discrete && !stepped && fingerSet === values.join(" ")
+  // Android's track: the thumb follows the finger 1:1 and a tap puts it there at once. Steps far enough apart to see
+  // make it glide 60ms to each step, as Android's seek bar of steps; a value set from outside glides on any
+  // track
+  const stepped = (travel * step) / Math.max(1e-9, max - min) >= MIN_STEP_SPACING
+  const follow = !stepped && fingerSet === values.join(" ")
   // Android's thumbs glide to their places, and the marks take the accent as a thumb nears them: the scope holds a
   // glide for each thumb (a new count of thumbs starts a new scope)
   return android ? (
-    <GlideScope key={values.length} centers={values.map(center)} length={length} still={theme.reducedMotion || follow} glide={discrete ? CHOOSE_GLIDE : SEEK_GLIDE}>
+    <GlideScope key={values.length} centers={values.map(center)} length={length} still={theme.reducedMotion || follow} glide={SEEK_GLIDE}>
       {body}
     </GlideScope>
   ) : (
@@ -414,15 +577,28 @@ function GlideScope({ centers, length, still, glide, children }: { centers: numb
   return <GlideContext.Provider value={glides}>{children}</GlideContext.Provider>
 }
 
-type MarksProps = { marks: SliderMark[]; min: number; max: number; center: (value: number) => number; length: number; edge: number; stepLength: number; theme: Theme }
+type MarksProps = {
+  marks: SliderMark[]
+  min: number
+  max: number
+  center: (value: number) => number
+  length: number
+  edge: number
+  stepLength: number
+  type: { fontSize: number; lineHeight: number }
+  gap: number
+  theme: Theme
+}
 
 /**
- * The marks of the scale, each centered on the thumb's place at its value and kept inside the track. Marks closer than
- * 16 to each other all hide, as the web's (which first tries to wrap them; a phone row has no room to). iOS writes
- * them under the track; Android over it, as its stepped picker: 13dp in the secondary gray,
- * the one a thumb stands on in the accent, the end ones lined up with the outer edges of the end dots.
+ * The marks of the scale over the track, each centered on the thumb's place at its value and kept inside the track.
+ * Marks closer than 16 to each other all hide, as the web's (which first tries to wrap them; a phone row has no room
+ * to); their row keeps its room, so the track and the adornments stay where they are. iOS: 15/20 in the label color,
+ * a mark at either end of the range 5 in from that end of the track (`--slider-mark-end-inset`), as Balance's L and
+ * R. Android: 13dp in the secondary gray, the one a thumb stands on in the accent, the end ones lined up with the
+ * thumb's outer edge at either end.
  */
-function Marks({ marks, min, max, center, length, edge, stepLength, theme }: MarksProps) {
+function Marks({ marks, min, max, center, length, edge, stepLength, type, gap, theme }: MarksProps) {
   const [widths, setWidths] = useState<Record<number, number>>({})
   const glides = useContext(GlideContext)
   const android = theme.isAndroid
@@ -431,23 +607,30 @@ function Marks({ marks, min, max, center, length, edge, stepLength, theme }: Mar
     if (mark.value < min || mark.value > max) throw new Error(`Slider mark value ${mark.value} is out of bounds [${min}, ${max}]`)
     if (index > 0 && sorted[index - 1].value === mark.value) throw new Error("Slider marks must have unique values")
   })
-  // Android's end labels start and end with the 6dp end dots (3dp out from their centers)
-  const [low, high] = android ? [edge - 3, length - edge + 3] : [0, length]
-  const lefts = sorted.map((mark) => (widths[mark.value] == null ? null : clamp(center(mark.value) - widths[mark.value] / 2, low, Math.max(low, high - widths[mark.value]))))
+  // Android's end labels start and end 3dp out from the thumb's centre at either end; iOS's ends stand 5 in
+  const inset = theme.length("--slider-mark-end-inset", 5)
+  const [low, high] = android ? [edge - 3, length - edge + 3] : [inset, length - inset]
+  const lefts = sorted.map((mark) => {
+    const width = widths[mark.value]
+    if (width == null) return null
+    const end = Math.max(low, high - width)
+    if (!android && mark.value === min) return low
+    if (!android && mark.value === max) return end
+    return clamp(center(mark.value) - width / 2, low, end)
+  })
   const measured = length > 0 && lefts.every((left) => left != null)
   const collide = measured && lefts.some((left, index) => index < lefts.length - 1 && (left as number) + widths[sorted[index].value] + MARK_SPACING > (lefts[index + 1] as number))
   const shown = measured && !collide
-  const type = android ? ANDROID_MARK : { fontSize: 12, lineHeight: 16 }
   const accent = theme.material.primary
+  const color = theme.color("--slider-mark-color", theme.colors.text)
   return (
     <View
       pointerEvents={android ? "none" : undefined}
       accessibilityElementsHidden={!shown}
       importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
       aria-hidden={!shown}
-      // The stepped picker: the labels' baseline 20dp over the dots' centers, in the 48dp track's upper half; the row
-      // keeps its room when they hide, so the adornments stay level with the track
-      style={android ? styles.androidMarks : { marginTop: 4, height: collide ? 0 : type.lineHeight }}
+      // Android's labels reach 8dp into the 48dp track's upper half
+      style={{ height: type.lineHeight, marginBottom: gap }}
     >
       {sorted.map((mark, index) => {
         const place = { position: "absolute" as const, start: lefts[index] ?? 0, opacity: shown ? 1 : 0 }
@@ -465,7 +648,7 @@ function Marks({ marks, min, max, center, length, edge, stepLength, theme }: Mar
             {mark.label}
           </Text>
         )
-        if (!android) return label("primary", mark.value)
+        if (!android) return label(color, mark.value)
         // The accent copy fades in as a thumb comes within a step of the mark, as Android blends the label's color
         const at = center(mark.value)
         const reach = Math.max(1, stepLength)
@@ -485,7 +668,7 @@ function Marks({ marks, min, max, center, length, edge, stepLength, theme }: Mar
   )
 }
 
-/** The stepped picker's labels: 13dp, reaching 8dp into the track's 48dp. */
+/** Android's labels: 13dp, reaching 8dp into the track's 48dp. */
 const ANDROID_MARK = { fontSize: 13, lineHeight: 16 }
 const MARKS_OVERLAP = 8
 
@@ -506,13 +689,40 @@ const moving = (vertical: boolean, start: Amount, size: Amount, cross: number) =
 
 type TrackProps = { theme: Theme; centers: number[]; range: boolean; vertical: boolean; length: number; disabled: boolean; rangeColor?: string; trackColor?: string }
 
-function IOSTrack({ theme, centers, range, vertical, disabled, rangeColor, trackColor }: TrackProps) {
+/**
+ * iOS 26's track, 6pt, filled to the last thumb, and its white capsule thumbs. With ticks, iOS 27.2's dots under it
+ * (`--slider-tick-*`: 3pt, 8.5 under the track's middle, the opaque separator), drawn before the thumbs, so a thumb
+ * covers the dot of its step.
+ */
+function IOSTrack({
+  theme,
+  centers: places,
+  edge,
+  ticks,
+  control,
+  range,
+  vertical,
+  length,
+  disabled,
+  rangeColor,
+  trackColor,
+}: Omit<TrackProps, "centers"> & { centers: Array<number | Animated.Value>; edge: number; ticks: number[]; control: number }) {
   const size = theme.length("--slider-track-size", 6)
+  const dot = theme.length("--slider-tick-size", 3)
+  const below = theme.length("--slider-tick-offset", 8.5)
+  const dotColor = theme.color("--slider-tick-color", theme.scheme === "dark" ? "#38383a" : "#c6c6c8")
   const thumbAlong = theme.length("--slider-thumb-width", 38)
   const thumbAcross = theme.length("--slider-thumb-height", 24)
+  // A gliding thumb's spring runs a little past its step: the thumb stays on the track
+  const end = Math.max(edge + 1, length - edge)
+  const centers = places.map((at) => (typeof at === "number" ? at : at.interpolate({ inputRange: [edge, end], outputRange: [edge, end], extrapolate: "clamp" })))
   // The fill runs from the start (or the first thumb of a range) to the last thumb's center
-  const from = range ? centers[0] : 0
-  const to = centers[centers.length - 1]
+  const from: Amount = range ? centers[0] : 0
+  const to: Amount = centers[centers.length - 1]
+  const filled =
+    typeof from === "number" && typeof to === "number"
+      ? Math.max(0, to - from)
+      : mapped(Animated.subtract(to as Animated.Value, from as Animated.Value)).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: "clamp" })
   const shadow = theme.token("--slider-thumb-shadow")
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, { opacity: disabled ? 0.5 : 1 }]}>
@@ -522,13 +732,21 @@ function IOSTrack({ theme, centers, range, vertical, disabled, rangeColor, track
           { borderRadius: theme.length("--slider-track-radius", 3), backgroundColor: trackColor ?? theme.color("--slider-track-color"), overflow: "hidden" },
         ]}
       >
-        <View style={[span(vertical, from, to, size), { backgroundColor: rangeColor ?? theme.color("--slider-range-color") }]} />
+        <Animated.View testID="slider-fill" style={[moving(vertical, from, filled, size), { backgroundColor: rangeColor ?? theme.color("--slider-range-color") }]} />
       </View>
-      {centers.map((at, index) => (
+      {ticks.map((at, index) => (
         <View
+          key={`tick-${index}`}
+          testID="slider-tick"
+          style={{ position: "absolute", start: at - dot / 2, top: control / 2 + below - dot / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: dotColor }}
+        />
+      ))}
+      {centers.map((at, index) => (
+        <Animated.View
           key={index}
+          testID="slider-thumb"
           style={[
-            span(vertical, at - thumbAlong / 2, at + thumbAlong / 2, thumbAcross),
+            moving(vertical, typeof at === "number" ? at - thumbAlong / 2 : Animated.add(at, -thumbAlong / 2), thumbAlong, thumbAcross),
             {
               borderRadius: thumbAcross / 2,
               backgroundColor: theme.color("--slider-thumb-background", "#ffffff"),
@@ -542,24 +760,13 @@ function IOSTrack({ theme, centers, range, vertical, disabled, rangeColor, track
   )
 }
 
-function AndroidTrack({ theme, centers, ticks, range, vertical, length, active, disabled, rangeColor, trackColor, edge }: TrackProps & { active: number | null; ticks: number[]; edge: number }) {
+function AndroidTrack({ theme, centers, range, vertical, length, active, disabled, rangeColor, trackColor, edge }: TrackProps & { active: number | null; edge: number }) {
   const m = theme.material
   // Android: the track in the progress background (the text at 8%, 16% at night), the part to the thumb and the
-  // thumb in the progress color (the accent here). The stepped picker draws its dots and bars in the switch's gray past
-  // the choice. A disabled slider dims to half
+  // thumb in the progress color (the accent here). A disabled slider dims to half
   const on = rangeColor ?? m.primary
   const glides = useContext(GlideContext)
   const still = theme.reducedMotion
-  if (ticks.length > 1) {
-    return (
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, disabled ? styles.dim : null]}>
-        <AndroidSteps ticks={ticks} glides={glides} range={range} vertical={vertical} on={on} off={trackColor ?? androidSwitchOff(theme)} />
-        {glides.map((glide, index) => (
-          <AndroidThumb key={index} center={glide} held={active === index} stepped on={on} vertical={vertical} still={still} />
-        ))}
-      </View>
-    )
-  }
   const off = trackColor ?? withAlpha(m.onSurface, theme.scheme === "dark" ? 0.16 : 0.08)
   const line = ANDROID_TRACK
   // The fill follows the thumbs as they glide
@@ -571,7 +778,7 @@ function AndroidTrack({ theme, centers, ticks, range, vertical, length, active, 
       <View style={[span(vertical, edge, length - edge, line), { borderRadius: line / 2, backgroundColor: off }]} />
       <Animated.View style={[moving(vertical, from, Animated.subtract(last, from), line), { borderRadius: line / 2, backgroundColor: on }]} />
       {glides.map((glide, index) => (
-        <AndroidThumb key={index} center={glide} held={active === index} stepped={false} on={on} vertical={vertical} still={still} />
+        <AndroidThumb key={index} center={glide} held={active === index} on={on} vertical={vertical} still={still} />
       ))}
     </View>
   )
@@ -581,74 +788,23 @@ function AndroidTrack({ theme, centers, ticks, range, vertical, length, active, 
  * A thumb on Android. The slider's grows from 12dp to 16 while held, 1dp of radius per 60ms, with a 32dp halo of
  * its color at 16%; the stepped picker's stays 12dp, its 24dp halo at 31% opening in 150ms while held.
  */
-function AndroidThumb({ center, held, stepped, on, vertical, still }: { center: Animated.Value; held: boolean; stepped: boolean; on: string; vertical: boolean; still: boolean }) {
+function AndroidThumb({ center, held, on, vertical, still }: { center: Animated.Value; held: boolean; on: string; vertical: boolean; still: boolean }) {
   const [radius] = useState(() => new Animated.Value(6))
-  const [halo] = useState(() => new Animated.Value(0))
   useEffect(() => {
-    const to = held && !stepped ? 8 : 6
+    const to = held ? 8 : 6
     if (still) {
       radius.stopAnimation()
       radius.setValue(to)
       return
     }
+    // The radius grows and shrinks 1dp in 60ms
     radius.stopAnimation((from) => Animated.timing(radius, { toValue: to, duration: Math.abs(to - from) * 60, easing: Easing.linear, useNativeDriver: false }).start())
-  }, [held, stepped, still, radius])
-  useEffect(() => {
-    if (!stepped || still) {
-      halo.stopAnimation()
-      halo.setValue(held ? 1 : 0)
-      return
-    }
-    Animated.timing(halo, { toValue: held ? 1 : 0, duration: 150, easing: CHOOSE_GLIDE.easing, useNativeDriver: false }).start()
-  }, [held, stepped, still, halo])
-  const haloSize = stepped ? 24 : 32
+  }, [held, still, radius])
   return (
     <>
-      {stepped || held ? (
-        <Animated.View
-          style={[
-            moving(vertical, Animated.add(center, -haloSize / 2), haloSize, haloSize),
-            { borderRadius: haloSize / 2, backgroundColor: withAlpha(on, stepped ? 80 / 255 : 0.16), transform: [{ scale: stepped ? halo : 1 }] },
-          ]}
-        />
-      ) : null}
+      {held ? <Animated.View style={[moving(vertical, Animated.add(center, -16), 32, 32), { borderRadius: 16, backgroundColor: withAlpha(on, 0.16) }]} /> : null}
       {/* A 16dp circle scaled to the radius */}
       <Animated.View style={[moving(vertical, Animated.add(center, -8), 16, 16), { borderRadius: 8, backgroundColor: on, transform: [{ scale: Animated.multiply(radius, 1 / 8) }] }]} />
-    </>
-  )
-}
-
-/**
- * Android's stepped picker, its numbers on our track: a 6dp dot at each step, growing to 12dp as a
- * thumb comes onto it; 2dp bars between the dots, 2dp clear of them, that give 3dp more room to a chosen dot. The dots
- * and bars up to the thumb (between the thumbs of a range) take the fill's color, the rest the gray.
- */
-function AndroidSteps({ ticks, glides, range, vertical, on, off }: { ticks: number[]; glides: Animated.Value[]; range: boolean; vertical: boolean; on: string; off: string }) {
-  const pitch = ticks[1] - ticks[0]
-  const bump = (at: number) => clampUnit(glides.map((glide) => glide.interpolate({ inputRange: [at - pitch, at, at + pitch], outputRange: [0, 1, 0], extrapolate: "clamp" })))
-  const first = glides[0]
-  const last = glides[glides.length - 1]
-  // 1 while the last thumb is on or past the step, 0 a step before it; for a range, also not before the first thumb
-  const upTo = (at: number) => last.interpolate({ inputRange: [at - pitch, at], outputRange: [0, 1], extrapolate: "clamp" })
-  const from = (at: number) => first.interpolate({ inputRange: [at, at + pitch], outputRange: [1, 0], extrapolate: "clamp" })
-  const tint = (amount: Amount) => (typeof amount === "number" ? (amount >= 0.5 ? on : off) : mapped(amount).interpolate({ inputRange: [0, 1], outputRange: [off, on] }))
-  return (
-    <>
-      {ticks.map((at, index) => {
-        const color = tint(range ? Animated.multiply(upTo(at), from(at)) : upTo(at))
-        const grown = bump(at)
-        const scale = typeof grown === "number" ? 1 + grown : Animated.add(grown, 1)
-        const dot = <Animated.View key={`dot-${index}`} style={[moving(vertical, at - 3, 6, 6), { borderRadius: 3, backgroundColor: color, transform: [{ scale }] }]} />
-        if (index === 0) return dot
-        // The bar from the last dot to this one: 3dp of dot and 2dp of air off each end, 3dp more beside a chosen dot
-        const before = ticks[index - 1]
-        const near = bump(before)
-        const far = grown
-        const start = Animated.add(Animated.multiply(near, 3), before + 5)
-        const size = mapped(Animated.subtract(at - before - 10, Animated.multiply(Animated.add(near, far), 3))).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: "clamp" })
-        const barColor = tint(range ? Animated.multiply(upTo(at), from(before)) : upTo(at))
-        return [<Animated.View key={`bar-${index}`} style={[moving(vertical, start, size, 2), { borderRadius: 1, backgroundColor: barColor }]} />, dot]
-      })}
     </>
   )
 }
@@ -664,5 +820,9 @@ const styles = StyleSheet.create({
   adornment: { justifyContent: "center" },
   center: { justifyContent: "center", alignItems: "center" },
   dim: { opacity: 0.5 },
-  androidMarks: { height: ANDROID_MARK.lineHeight, marginBottom: -MARKS_OVERLAP },
 })
+
+/** The values `ticks` names, within the scale, each once and in order */
+function tickValues(values: number[], min: number, max: number) {
+  return [...new Set(values.filter((value) => Number.isFinite(value) && value >= min && value <= max))].sort((a, b) => a - b)
+}

@@ -1,5 +1,5 @@
 import { IconButton, useTheme, type ButtonColor, type ButtonVariant, type ControlSize, type IconComponent } from "@plexui/react-native"
-import { Bell, EditPencil, Heart, HeartFilled, InfoCircle, PlusLg, RemoveTrash, Search, Share } from "@plexui/react-native/icons"
+import { Bell, EditPencil, Heart, HeartFilled, InfoCircle, PlusLg, RemoveTrash, SearchLg, Share } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Backdrop, Labeled, MoreIcon, Row, Section } from "../demo"
 
@@ -34,7 +34,7 @@ export function IconButtonsScreen() {
         {VARIANTS.map((variant) => (
           <Row key={variant} gap={16}>
             <Labeled label={variant}>
-              <IconButton variant={variant} icon={<Search />} accessibilityLabel="Search" />
+              <IconButton variant={variant} icon={<SearchLg />} accessibilityLabel="Search" />
             </Labeled>
             <Labeled label="selected">
               <IconButton variant={variant} selected icon={<Bell />} accessibilityLabel="Notifications" />
@@ -69,7 +69,7 @@ export function IconButtonsScreen() {
       <Section title="Glass" note={theme.isIOS ? "Bar buttons of iOS 26" : "Android has no glass: tonal buttons"}>
         <Backdrop>
           <Row gap={16}>
-            <IconButton variant="soft" mobileMaterial="glass" icon={<Search />} accessibilityLabel="Search" />
+            <IconButton variant="soft" mobileMaterial="glass" icon={<SearchLg />} accessibilityLabel="Search" />
             <IconButton variant="soft" mobileMaterial="glass" size="xl" icon={<PlusLg />} accessibilityLabel="Add" />
             <IconButton variant="ghost" mobileMaterial="glass" icon={<MoreIcon />} accessibilityLabel="More" />
           </Row>

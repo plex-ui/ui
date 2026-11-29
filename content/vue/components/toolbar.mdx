@@ -57,7 +57,7 @@ export const overview = `<Page surface="grouped">
     <ToolbarTrailing v-if="!(searching && search === 'button' && field === 'bottom')">
       <NavigationButton v-if="searching && search !== 'none'" action="close" aria-label="Close search" @click="searching = false; $nextTick(() => { const opener = search === 'button' ? $refs.searchButton?.$el : $refs.searchField?.input; if (opener) { opener.dataset.restoring = ''; opener.focus(); delete opener.dataset.restoring } })" />
       <template v-else>
-        <Button v-if="search === 'button'" ref="searchButton" color="secondary" variant="soft" uniform pill aria-label="Search" @click="searching = true"><Search /></Button>
+        <Button v-if="search === 'button'" ref="searchButton" color="secondary" variant="soft" uniform pill aria-label="Search" @click="searching = true"><SearchLg /></Button>
         <ToolbarGroup v-if="group" aria-label="Order actions">
           <Button color="secondary" variant="soft" uniform pill aria-label="Share"><Share /></Button>
           <Button color="secondary" variant="soft" uniform pill aria-label="More"><DotsHorizontal /></Button>
@@ -105,7 +105,7 @@ export const overview = `<Page surface="grouped">
         <Button color="primary" pill>New order</Button>
       </ToolbarContent>
       <ToolbarTrailing v-if="search === 'none'">
-        <Button color="secondary" variant="soft" uniform pill aria-label="Search"><Search /></Button>
+        <Button color="secondary" variant="soft" uniform pill aria-label="Search"><SearchLg /></Button>
       </ToolbarTrailing>
     </template>
     <template v-else-if="bottom === 'search'">
@@ -144,7 +144,7 @@ export const overviewControls = [
 export const overviewCode = `<script setup lang="ts">
 import { ref } from 'vue';
 import { Button, NavigationButton } from '@plexui/vue/components/Button';
-import { DotsHorizontal, Filter, Plus, PlusLg, Search, SearchSm, Share } from '@plexui/vue/components/Icon';
+import { DotsHorizontal, Filter, Plus, PlusLg, SearchLg, SearchSm, Share } from '@plexui/vue/components/Icon';
 import { Input } from '@plexui/vue/components/Input';
 import { Page, PageContent } from '@plexui/vue/components/Page';
 import { SegmentedControl, SegmentedControlOption } from '@plexui/vue/components/SegmentedControl';

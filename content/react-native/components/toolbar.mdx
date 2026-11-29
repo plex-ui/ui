@@ -7,7 +7,7 @@ metaDescription: "The top and bottom bars of a phone screen: navigation, a title
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Button, IconButton, Input, NavigationButton, SegmentedControl, Toolbar } from "@plexui/react-native"
-import { DotsHorizontal, Filter, PlusLg, Search, SearchSm, Share } from "@plexui/react-native/icons"
+import { DotsHorizontal, Filter, PlusLg, SearchLg, SearchSm, Share } from "@plexui/react-native/icons"
 
 const [search, setSearch] = useState("none") // where the search waits: "row" (a field under the controls) or "button" (in the bar)
 const [searching, setSearching] = useState(false) // a tap opens it: its field in place of the title, with Close
@@ -60,7 +60,7 @@ const closeSearch = <NavigationButton action="close" accessibilityLabel="Close s
         closeSearch
       ) : (
         <>
-          {search === "button" && <IconButton icon={<Search />} accessibilityLabel="Search" onPress={() => setSearching(true)} />}
+          {search === "button" && <IconButton icon={<SearchLg />} accessibilityLabel="Search" onPress={() => setSearching(true)} />}
           {group ? (
             <Toolbar.Group aria-label="Order actions">
               <IconButton icon={<Share />} accessibilityLabel="Share" />
@@ -105,7 +105,7 @@ const closeSearch = <NavigationButton action="close" accessibilityLabel="Close s
     </Toolbar.Content>
     {!topSearch && (
       <Toolbar.Trailing>
-        <IconButton icon={<Search />} accessibilityLabel="Search" />
+        <IconButton icon={<SearchLg />} accessibilityLabel="Search" />
       </Toolbar.Trailing>
     )}
   </Toolbar>
@@ -224,7 +224,7 @@ export const opaqueCode = `<Toolbar background="hard" scrolled={scrolled}>
   <Toolbar.Title subtitle="24 orders">Orders</Toolbar.Title>
   <Toolbar.Trailing>
     <Toolbar.Group aria-label="Order actions">
-      <IconButton icon={<Search />} accessibilityLabel="Search" />
+      <IconButton icon={<SearchLg />} accessibilityLabel="Search" />
       <IconButton icon={<DotsVertical />} accessibilityLabel="More" />
     </Toolbar.Group>
   </Toolbar.Trailing>

@@ -117,6 +117,10 @@ const markupCases: [string, Props, boolean?][] = [
   ["disabled", { ...BASE, resetValue: 500, disabled: true }],
   ["track and range colors", { ...BASE, trackColor: "#61C454", rangeColor: "#EF4146" }],
   ["marks (collide in jsdom: hidden)", { label: "Passing grade", min: 1, max: 5, step: 1, value: 3, marks: MARKS }],
+  ["ticks: a dot at each step, hidden until measured", { label: "Steps", min: 0, max: 4, step: 1, value: 1, ticks: true }],
+  ["ticks too fine to draw (more steps than any track holds)", { label: "Fine", min: 0, max: 100, step: 0.01, value: 1, ticks: true }],
+  ["ticks on a step that does not divide the scale draw none", { label: "Odd", min: 0, max: 10, step: 3, value: 3, ticks: true }],
+  ["ticks on a vertical slider draw none", { label: "Up", min: 0, max: 4, step: 1, value: 1, ticks: true, orientation: "vertical" }],
   ["unsorted marks", { min: 0, max: 10, step: 1, value: 3, marks: [{ value: 10, label: "Max" }, { value: 0, label: "Min" }] }],
   ["vertical (no marks, no dir)", { label: "Volume", min: 0, max: 100, step: 1, value: 50, orientation: "vertical", marks: MARKS }],
   ["value at the minimum", { ...BASE, value: 0 }],
@@ -667,6 +671,59 @@ describe("Slider pointer parity", () => {
     expect(result.vue).toEqual(result.react)
     expect(result.vueLog).toEqual(result.reactLog)
     expect(result.react.map(valueOf)).toEqual(["25,85", "10,25", "5,25"])
+  })
+
+  test("ticks: a press on a tick takes its value, on the knob's travel half a knob in from either end", async () => {
+    // A 38px knob on the 200px root: its centre runs from 19 to 181, where the ticks stand
+    rects = (element) =>
+      element.classList.contains("Thumb") ? { left: 0, top: 0, width: 38, height: 24 } : sliderRect(element)
+    const result = await sliderWalk({ label: "Steps", min: 0, max: 10, step: 1, value: 1, ticks: true }, "controlled", async (t) => {
+      // The first tick, at 19: the whole root would read 0.95, the value already there
+      await t.fire(".Track", "pointerDown", { pointerId: 1, clientX: 119 })
+      t.snapshot()
+      // 180 is the last tick but one on the root, the last on the knob's travel
+      await t.fire(".Track", "pointerMove", { pointerId: 1, clientX: 280 })
+      t.snapshot()
+      await t.fire(".Track", "pointerMove", { pointerId: 1, clientX: 200 })
+      t.snapshot()
+      await t.fire(".Track", "pointerUp", { pointerId: 1, clientX: 200 })
+    })
+    expect(result.vue).toEqual(result.react)
+    expect(result.vueLog).toEqual(result.reactLog)
+    expect(result.react.map(valueOf)).toEqual(["0", "10", "5"])
+  })
+
+  test("ticks: a range's pressed thumb goes to the tick; past its neighbour the two change places, as without ticks", async () => {
+    rects = (element) =>
+      element.classList.contains("Thumb") ? { left: 0, top: 0, width: 38, height: 24 } : sliderRect(element)
+    const result = await sliderWalk({ range: true, label: "Hours", min: 0, max: 10, step: 1, value: [1, 8], ticks: true }, "controlled", async (t) => {
+      // The lower thumb onto the first tick: the whole root reads 1, already its value
+      await t.fire(".Track", "pointerDown", { pointerId: 1, clientX: 119 })
+      t.snapshot()
+      // Dragged past the upper thumb the values keep their order: the upper one stays at 8, the moved one carries on to 10
+      await t.fire(".Track", "pointerMove", { pointerId: 1, clientX: 300 })
+      t.snapshot()
+      await t.fire(".Track", "pointerUp", { pointerId: 1, clientX: 300 })
+    })
+    expect(result.vue).toEqual(result.react)
+    expect(result.vueLog).toEqual(result.reactLog)
+    expect(result.react.map(valueOf)).toEqual(["0,8", "8,10"])
+  })
+
+  test("ticks: a press on the thumb only takes hold of it, and another pointer moves nothing", async () => {
+    rects = (element) =>
+      element.classList.contains("Thumb") ? { left: 0, top: 0, width: 38, height: 24 } : sliderRect(element)
+    const result = await sliderWalk({ label: "Steps", min: 0, max: 10, step: 1, value: 5, ticks: true }, "controlled", async (t) => {
+      // 18 right of the knob's centre (200): a tick further on the knob's travel
+      await t.run(() => fireEvent.pointerDown(thumbs()[0]!, { pointerId: 1, clientX: 218 }))
+      t.snapshot()
+      await t.fire(".Track", "pointerMove", { pointerId: 2, clientX: 300 })
+      t.snapshot()
+      await t.run(() => fireEvent.pointerUp(thumbs()[0]!, { pointerId: 1, clientX: 218 }))
+    })
+    expect(result.vue).toEqual(result.react)
+    expect(result.vueLog).toEqual(result.reactLog)
+    expect(result.react.map(valueOf)).toEqual(["5", "5"])
   })
 
   test("vertical: the value grows from the bottom", async () => {
@@ -1451,5 +1508,59 @@ describe("Slider pressed state", () => {
     await act(async () => { fireEvent.pointerUp(upper, { pointerId: 1, clientX: 170, clientY: 26 }) })
     if (framework === "React") cleanup()
     else unmount()
+  })
+})
+
+describe("Slider ticks and marks over the track", () => {
+  const resize = (className: string, width: number) => {
+    const observer = observers.filter((o) => o.targets.some((target) => target.isConnected && (target.classList.contains(className) || target.parentElement?.classList.contains(className)))).at(-1)!
+    observer.callback([{ contentBoxSize: [{ inlineSize: width, blockSize: 15 }] } as unknown as ResizeObserverEntry], observer as unknown as ResizeObserver)
+  }
+
+  test("the dots show once the track puts them 9px apart", async () => {
+    const result = await sliderWalk({ label: "Steps", min: 0, max: 4, step: 1, value: 1, ticks: true }, "controlled", async (t) => {
+      // 300px: (300 - 14) / 4 = 71.5 apart
+      await t.run(() => resize("Ticks", 300))
+      t.snapshot()
+      // 40px: (40 - 14) / 4 = 6.5 apart, too close
+      await t.run(() => resize("Ticks", 40))
+      t.snapshot()
+    })
+    expect(result.vue).toEqual(result.react)
+    expect(result.react[0]).toContain('aria-hidden="true" class="Ticks" data-shown=""')
+    expect(result.react[0]).toContain('style="--slider-tick-at: 0.25"')
+    expect(result.react[0]).toContain('data-ticks=""')
+    expect(result.react[1]).not.toContain("data-shown")
+  })
+
+  test("over the track on an iOS phone the end marks stand 5px in from the track's ends, the others over their values", async () => {
+    // touch.css gives the marks' container --slider-mark-end-inset on an iOS phone
+    const computed = window.getComputedStyle.bind(window)
+    const inset = vi.spyOn(window, "getComputedStyle").mockImplementation((element, pseudo) => {
+      const style = computed(element, pseudo)
+      if (!element.classList.contains("MarksContainer")) return style
+      return new Proxy(style, {
+        get: (target, key) =>
+          key === "getPropertyValue" ? (name: string) => (name === "--slider-mark-end-inset" ? "5px" : target.getPropertyValue(name)) : Reflect.get(target, key),
+      })
+    })
+    rects = (element) => {
+      const el = element as HTMLElement
+      if (el.getAttribute("role") === "slider") return { left: 0, top: 0, width: 16, height: 16 }
+      if (el.hasAttribute("data-mark")) return { left: parseFloat(el.style.left) || 0, top: 0, width: 20, height: 20 }
+      return undefined
+    }
+    try {
+      const result = await sliderWalk({ label: "Grade", min: 1, max: 5, step: 1, value: 3, marks: MARKS }, "controlled", async (t) => {
+        await t.run(() => resize("MarksContainer", 300))
+        t.snapshot()
+      })
+      expect(result.vue).toEqual(result.react)
+      // Radix's centres 8, 79, 150, 221 and 292 for a 16px knob on 300px: the ends 5 in, the rest centred
+      const lefts = [...result.react[0]!.matchAll(/data-mark="true" style="left: (\d+)px"/g)].map((match) => Number(match[1]))
+      expect(lefts).toEqual([5, 69, 140, 211, 275])
+    } finally {
+      inset.mockRestore()
+    }
   })
 })

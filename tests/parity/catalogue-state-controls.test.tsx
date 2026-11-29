@@ -48,7 +48,7 @@ import { compact as reactCompact, toast as reactToast } from '@plexui/ui/compone
 import { compact as vueCompact, toast as vueToast } from '@plexui/vue/components/Toast';
 import { VuePhoneRowsDemo } from '../../components/docs/vue/VuePhoneRowsDemo';
 import { VueSelectDemo } from '../../components/docs/vue/VueSelectDemos';
-import { phoneRows, rowButtonClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName, sliderCellClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName } from '../../components/docs/phoneRowsTemplate';
+import { phoneRows, rowButtonClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName, sliderCellClassName, sliderCellMarksClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName } from '../../components/docs/phoneRowsTemplate';
 import { VueDemo, type VueDemoControl, type VueDemoLoop, type VueDemoOption, type VueDemoWhen } from '../../components/docs/vue/VueDemo';
 import { VueDataTableDemo } from '../../components/docs/vue/VueDataTableDemos';
 import { VueAvatarDemo } from '../../components/docs/vue/VueAvatarDemos';
@@ -225,7 +225,7 @@ const sliderOverview = (() => {
     const rest = mdx.slice(mdx.indexOf(`export const ${key} = `) + `export const ${key} = `.length);
     return new Function(...Object.keys(bindings), `return ${rest.slice(0, rest.search(/\nexport const |\n<UsageBlock>/)).trim()}`)(...Object.values(bindings));
   };
-  const cells = { rowButtonClassName, sliderCellClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName };
+  const cells = { rowButtonClassName, sliderCellClassName, sliderCellMarksClassName, sliderCellStackedClassName, sliderCellValueBelowClassName, sliderCellValueClassName, sliderCellValueDisabledClassName, sliderCellValueFieldClassName, sliderCellValueInputClassName };
   // The slider's name, an expression of the controls over the page's table of names
   const name = read('name');
   return {
@@ -2178,7 +2178,8 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     // Marks show the scale in the value's place, so the unit is not offered with them
     expect(offered('switch', 'marks')).toBe(true);
     expect(Array.from(cell().querySelectorAll('[data-mark]'), (mark) => mark.textContent)).toEqual(['0', '25', '50', '75', '100']);
-    expect(cell().className).toBe(sliderCellStackedClassName);
+    // With marks the cell is Settings' Balance: the marks over the track (owner 26.11)
+    expect(cell().className).toBe(sliderCellMarksClassName);
     expect(offered('radiogroup', 'unit')).toBe(false);
     // Without marks a range goes under the track
     await toggle('marks');
@@ -2242,10 +2243,10 @@ describe.each(['React', 'Vue'])('%s consolidated catalogue states', (framework) 
     // A range under the track takes it too
     await choose('thumbs', 'two');
     expect(value().className).toBe(`${sliderCellValueBelowClassName} ${sliderCellValueDisabledClassName}`);
-    // One thumb with marks: the scale under the track in the value's place
+    // One thumb with marks: the scale over the track in the value's place, as Settings' Balance (owner 26.11)
     await choose('thumbs', 'one');
     await toggle('marks');
-    expect(cell().className).toBe(sliderCellStackedClassName);
+    expect(cell().className).toBe(sliderCellMarksClassName);
     expect(cell().querySelectorAll('[data-mark]')).toHaveLength(5);
     expect(cell().textContent).not.toContain('$50');
     // The track's colors reach the cell

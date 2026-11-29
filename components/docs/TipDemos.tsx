@@ -1,11 +1,12 @@
 'use client';
 
-import { useCallback, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button } from '@plexui/ui/components/Button';
 import { Bell, Filter } from '@plexui/ui/components/Icon';
 import { Tip } from '@plexui/ui/components/Tip';
 import { controlsTableStyle, DemoControlBoolean, Segments } from './ButtonDemos';
 import { PhoneRowsStage, usePhoneRows } from './PhoneRows';
+import { usePhoneViewport } from './PreviewEmbed';
 
 // On a phone the preview stands on the grouped surface; an inline tip is TipKit's gray card, which reads on it too
 function Stage({ children }: { children: ReactElement }) {
@@ -109,19 +110,64 @@ export function TipOverviewDemo() {
   );
 }
 
+const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+// TipKit's popover tip stands over or under its control on a phone
+const PHONE_SIDES = ['top', 'bottom'] as const;
+
+/**
+ * The Popover, with every setting of a popover tip (owner 29.11: «тут настроек не будет???»): a symbol, Close, the
+ * actions and the side of the Filter button it shows on. The button stands in the stage's middle, so the tip has room
+ * on either side. The Phone preview opens with the tip shown, as a phone screen offers it; elsewhere the button shows
+ * it (a press outside, a control too, closes it).
+ */
 export function TipPopoverDemo() {
+  const phone = usePhoneRows();
   const [open, setOpen] = useState(false);
+  const [icon, setIcon] = useState(false);
+  const [closeButton, setCloseButton] = useState(true);
+  const [actions, setActions] = useState<(typeof ACTIONS)[number]>('none');
+  const [mobileActions, setMobileActions] = useState<(typeof MOBILE_ACTIONS)[number]>('rows');
+  const [side, setSide] = useState<(typeof SIDES)[number]>('bottom');
+  // Only the Phone preview opens it by itself: the page's own breakpoint reads narrow until it has measured, and a
+  // desktop page would show the tip before the button is pressed
+  const preview = usePhoneViewport();
+  useEffect(() => {
+    setOpen(preview);
+  }, [preview]);
+  // A sideways side chosen on desktop shows as bottom on a phone
+  const shownSide = phone && (side === 'left' || side === 'right') ? 'bottom' : side;
   return (
-    <Tip.Popover
-      open={open}
-      onOpenChange={setOpen}
-      title="Filter the list"
-      description="Show only the items from the last week, month or year."
-    >
-      <Button color="secondary" variant="soft" onClick={() => setOpen(!open)}>
-        <Filter />
-        Filter
-      </Button>
-    </Tip.Popover>
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <DemoControlBoolean name="icon" value={icon} onChange={setIcon} />
+        <DemoControlBoolean name="closeButton" value={closeButton} onChange={setCloseButton} />
+        <Segments name="actions" options={ACTIONS} value={actions} onChange={setActions} />
+        {actions !== 'none' && <Segments name="mobileActions" options={MOBILE_ACTIONS} value={mobileActions} onChange={setMobileActions} phoneOnly />}
+        <Segments name="side" options={phone ? PHONE_SIDES : SIDES} value={shownSide} onChange={setSide} />
+      </div>
+      <div data-demo-stage className="flex-1 flex flex-col items-center justify-center py-12 w-full min-h-[440px]">
+        <Tip.Popover
+          open={open}
+          onOpenChange={setOpen}
+          side={shownSide}
+          closeButton={closeButton}
+          icon={icon ? <Filter /> : undefined}
+          title="Filter the list"
+          description="Show only the items from the last week, month or year."
+          actions={actions === 'none' ? undefined : (
+            <>
+              {actions === 'two' && <Button color="secondary" variant="soft" size="sm" pill onClick={() => setOpen(false)}>Not now</Button>}
+              <Button color="primary" variant={actions === 'two' ? 'solid' : 'soft'} size="sm" pill onClick={() => setOpen(false)}>Show filters</Button>
+            </>
+          )}
+          mobileActions={actions === 'none' ? undefined : mobileActions}
+        >
+          <Button color="secondary" variant="soft" onClick={() => setOpen(!open)}>
+            <Filter />
+            Filter
+          </Button>
+        </Tip.Popover>
+      </div>
+    </>
   );
 }
