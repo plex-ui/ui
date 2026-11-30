@@ -12,42 +12,67 @@ const corners = (page: Page, id: string) =>
   })
 const tails = (page: Page, id: string) => page.getByTestId(`${id}-bubble`).locator("svg").count()
 
-test("iOS: Messages' capsule, the tail on the last of a run, 4 within a run and 10 between", async ({ page }) => {
+test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the last, 2 within a run and 6.67 between", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
-  // One line: 20.33 of text and 10 a side (iOS 27.2's 40.33), radius 20
+  // One line is 33 tall (the first baseline 21.33 under the top, the foot 11.67 under it); radius 16, 8 between the
+  // bubbles of a run on the sender's side
   const respect = await box(page, "chat-out-2")
-  expect(Math.abs(respect.height - 40.33)).toBeLessThan(1)
-  expect(await corners(page, "chat-out-2")).toEqual(["20px", "20px", "20px", "20px"])
+  expect(respect.height).toBeCloseTo(33, 1)
+  expect(await corners(page, "chat-out-2")).toEqual(["16px", "16px", "8px", "16px"])
+  expect(await corners(page, "chat-out-3")).toEqual(["16px", "8px", "16px", "16px"])
+  expect(await corners(page, "chat-in-1")).toEqual(["16px", "16px", "16px", "8px"])
+  expect(await corners(page, "chat-in-2")).toEqual(["8px", "16px", "16px", "16px"])
+  expect(await corners(page, "chat-out-1")).toEqual(["16px", "16px", "16px", "16px"])
   // The first of a run has no tail; the last and a single one do
   expect(await tails(page, "chat-out-2")).toBe(0)
   expect(await tails(page, "chat-out-3")).toBe(1)
   expect(await tails(page, "chat-in-1")).toBe(0)
   expect(await tails(page, "chat-in-2")).toBe(1)
   expect(await tails(page, "chat-out-1")).toBe(1)
-  // 4 between the bubbles of a run, 10 between runs
+  // 2 between the bubbles of a run, 6.67 between runs
   const last = await box(page, "chat-out-3")
-  expect(Math.abs(last.y - (respect.y + respect.height) - 4)).toBeLessThan(0.6)
+  expect(last.y - (respect.y + respect.height)).toBeCloseTo(2, 1)
   const out1 = await box(page, "chat-out-1")
   const in1 = await box(page, "chat-in-1")
-  expect(Math.abs(in1.y - (out1.y + out1.height) - 10)).toBeLessThan(0.6)
-  // Outgoing at the trailing side 16 in, incoming at the leading side 16 in; at most 75.7% of the row between them
+  expect(in1.y - (out1.y + out1.height)).toBeCloseTo(20 / 3, 1)
+  // 10 from the screen's edge on the sender's side, at least 41 from the other
   const viewport = page.viewportSize()!.width
-  expect(Math.abs(viewport - (out1.x + out1.width) - 16)).toBeLessThan(0.6)
-  expect(Math.abs(in1.x - 16)).toBeLessThan(0.6)
-  expect(out1.width).toBeLessThanOrEqual((viewport - 32) * 0.757 + 0.5)
-  // Messages' gray, the accent and its white words
+  expect(viewport - (out1.x + out1.width)).toBeCloseTo(10, 1)
+  expect(in1.x).toBeCloseTo(10, 1)
+  expect(out1.width).toBeLessThanOrEqual(viewport - 51 + 0.5)
+  // The text 10 in at the sides, its first baseline 21.33 under the top
+  const text = await bubble(page, "chat-out-1").evaluate((element) => {
+    const words = Array.from(element.querySelectorAll("div")).find((one) => one.firstChild?.nodeType === 3 && /Is the lake/.test(one.textContent ?? ""))!
+    const range = document.createRange()
+    range.selectNodeContents(words.firstChild!)
+    // The first line's box
+    const rect = range.getClientRects()[0]!
+    const size = parseFloat(getComputedStyle(words).fontSize)
+    return { x: rect.x, baseline: rect.y + (rect.height - size * 1.211) / 2 + size * 0.969, size, line: getComputedStyle(words).lineHeight }
+  })
+  expect(text.x - out1.x).toBeCloseTo(10, 1)
+  expect(text.baseline - out1.y).toBeCloseTo(64 / 3, 0)
+  expect(text.size).toBe(17)
+  expect(parseFloat(text.line)).toBeCloseTo(68 / 3, 1)
+  // The light gray, the accent and its white words
   expect(await fill(page, "chat-in-1")).toBe("rgb(233, 233, 235)")
   expect(await fill(page, "chat-out-1")).toBe("rgb(2, 133, 255)")
   const words = await page.getByTestId("chat-out-1-bubble").getByText(/Is the lake/).evaluate((element) => getComputedStyle(element).color)
   expect(words).toBe("rgb(255, 255, 255)")
-  // The tail hangs 6.78 under the body, in the bubble's color
+  // The tail at the body's bottom corner, its foot the bubble's, its tip 4.75 out, reaching 17 up into the corner, in
+  // the bubble's color; the incoming one at the other side
   const tail = (await page.getByTestId("chat-out-3-bubble").locator("svg").boundingBox())!
-  expect(Math.abs(tail.y + tail.height - (last.y + last.height) - 7)).toBeLessThan(0.6)
+  expect(tail.y + tail.height).toBeCloseTo(last.y + last.height, 1)
+  expect(tail.height).toBeCloseTo(17, 1)
+  expect(tail.x + tail.width - (last.x + last.width)).toBeCloseTo(4.75, 1)
   expect(await page.getByTestId("chat-out-3-bubble").locator("svg path").evaluate((element) => getComputedStyle(element).fill)).toBe("rgb(2, 133, 255)")
-  // The status under the last outgoing, 6 under the body and 21 in from its side
+  const in2 = await box(page, "chat-in-2")
+  const inTail = (await page.getByTestId("chat-in-2-bubble").locator("svg").boundingBox())!
+  expect(in2.x - inTail.x).toBeCloseTo(4.75, 1)
+  // The status under the last outgoing, 6 under the body and in line with its words
   const seen = (await page.getByTestId("chat-out-3").getByText("Seen", { exact: true }).boundingBox())!
   expect(seen.y).toBeGreaterThan(last.y + last.height + 4)
-  expect(Math.abs(last.x + last.width - (seen.x + seen.width) - 21)).toBeLessThan(1.5)
+  expect(Math.abs(last.x + last.width - (seen.x + seen.width) - 10)).toBeLessThan(1.5)
 })
 
 test("iOS at night: the incoming gray of Messages' dark scheme", async ({ page }) => {
@@ -100,13 +125,16 @@ test("a group chat names the sender over the bubble; a photo fills its bubble wi
   const name = (await page.getByTestId("chat-author").getByText("Sam", { exact: true }).boundingBox())!
   const first = await box(page, "chat-author")
   expect(name.y + name.height).toBeLessThanOrEqual(first.y + 0.5)
-  expect(Math.abs(name.x - (first.x + 15))).toBeLessThan(1.5)
+  expect(Math.abs(name.x - (first.x + 10))).toBeLessThan(1.5)
+  // A 4:3 photo as wide as the messenger shows one, cut to the bubble's corners (8 on the sender's side after a run's
+  // first), with no tail
   const photo = await box(page, "chat-photo")
-  expect([Math.round(photo.width), Math.round(photo.height)]).toEqual([240, 180])
+  expect([Math.round(photo.width), Math.round(photo.height)]).toEqual([300, 225])
+  expect(await corners(page, "chat-photo")).toEqual(["8px", "16px", "16px", "16px"])
   expect(await tails(page, "chat-photo")).toBe(0)
   expect(await bubble(page, "chat-photo").evaluate((element) => getComputedStyle(element).overflow)).toBe("hidden")
   // Named by the app, the photo is one image to a screen reader
-  await expect(page.getByRole("img", { name: "Photo" })).toBeVisible()
+  await expect(page.getByRole("img", { name: "Photo", exact: true })).toBeVisible()
 })
 
 test("a touch and hold lifts the bubble for its menu", async ({ page }) => {
@@ -442,25 +470,34 @@ const reaction = (page: Page, id: string, message: string) =>
     [id, message] as const,
   )
 
+/** An opaque `top` at `amount` over `base`, as the capsules flatten their tints over the bubble's color. */
+const over = (top: string, base: string, amount: number) => {
+  const a = top.match(/[\d.]+/g)!.map(Number)
+  const b = base.match(/[\d.]+/g)!.map(Number)
+  return `rgb(${[0, 1, 2].map((i) => Math.round(a[i] * amount + b[i] * (1 - amount))).join(", ")})`
+}
+
 for (const platform of ["ios", "android"] as const) {
-  test(`reactions in the bubble: capsules of 30, pictures of 24 3 from the end, 6 over the bubble's foot (${platform})`, async ({ page }) => {
+  test(`reactions in the bubble: capsules of 30 as the messenger's code sizes them, 5.67 over the bubble's foot (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })
     await page.getByTestId("chat-reacted-in").scrollIntoViewIfNeeded()
     const mine = await reaction(page, "chat-reacted-mine", "chat-reacted-in")
     const heart = await reaction(page, "chat-reacted-heart", "chat-reacted-in")
-    // A capsule 30 tall, the emoji 10 in, one picture of 24 3 from its end and its top
+    // A capsule 30 tall and 68 wide: the emoji's box of 20 at 11 in, one picture of 24 4 after it, 9 from the end
     expect(mine.chip.height).toBeCloseTo(30, 1)
+    expect(mine.chip.width).toBeCloseTo(68, 1)
     expect(mine.radius).toBe("15px")
     expect(mine.pictures).toHaveLength(1)
     expect(mine.pictures[0].width).toBeCloseTo(24, 1)
-    expect(mine.chip.x + mine.chip.width - (mine.pictures[0].x + 24)).toBeCloseTo(3, 1)
+    expect(mine.chip.x + mine.chip.width - (mine.pictures[0].x + 24)).toBeCloseTo(9, 1)
     expect(mine.pictures[0].y - mine.chip.y).toBeCloseTo(3, 1)
-    expect(mine.words[0].x - mine.chip.x).toBeCloseTo(10, 0)
-    // In a row 6 apart, 3 out from the bubble's text, 6 over the bubble's foot; read as a list
+    expect(mine.words[0].x + mine.words[0].width / 2 - mine.chip.x).toBeCloseTo(21, 0)
+    expect(mine.pictures[0].x - mine.chip.x).toBeCloseTo(35, 1)
+    // In a row 6 apart, 1 out from the bubble's text, 5.67 over the bubble's foot; read as a list
     expect(mine.chip.x - (heart.chip.x + heart.chip.width)).toBeCloseTo(6, 1)
-    const padX = platform === "ios" ? 15 : 16
-    expect(heart.chip.x - heart.bubble.x).toBeCloseTo(padX - 3, 1)
-    expect(heart.bubble.y + heart.bubble.height - (heart.chip.y + heart.chip.height)).toBeCloseTo(6, 1)
+    const padX = platform === "ios" ? 10 : 16
+    expect(heart.chip.x - heart.bubble.x).toBeCloseTo(padX - 1, 1)
+    expect(heart.bubble.y + heart.bubble.height - (heart.chip.y + heart.chip.height)).toBeCloseTo(17 / 3, 1)
     expect(mine.list).toBe("list")
     expect(mine.nested).toBe(false)
     // The bubble's content still opens its menu
@@ -468,32 +505,163 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByRole("menuitem", { name: "Reply" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.getByRole("menuitem", { name: "Reply" })).toHaveCount(0)
-    // The reader's own filled with the accent, Sam's the accent at 12%
-    if (platform === "ios") {
-      expect(mine.fill).toBe("rgb(2, 133, 255)")
-      expect(heart.fill).toBe("rgba(2, 133, 255, 0.12)")
-    } else {
-      expect(heart.fill.startsWith("rgba(") && heart.fill.endsWith(", 0.12)")).toBe(true)
-      expect(heart.fill.replace("rgba", "rgb").replace(", 0.12)", ")")).toBe(mine.fill)
-    }
-    // In iOS's outgoing bubble the reader's is white with the accent's ink; a count stands 10 from the end, 15 semibold
+    // The capsules 9.67 under the last baseline (3 under the text's frame)
+    const baseline = await bubble(page, "chat-reacted-in").evaluate((element) => {
+      const words = Array.from(element.querySelectorAll("div")).find((one) => one.firstChild?.nodeType === 3 && one.textContent === "Hello")!
+      const range = document.createRange()
+      range.selectNodeContents(words.firstChild!)
+      const rect = range.getBoundingClientRect()
+      const size = parseFloat(getComputedStyle(words).fontSize)
+      const roboto = /roboto/i.test(getComputedStyle(words).fontFamily)
+      return rect.y + (rect.height - size * (roboto ? 1.172 : 1.211)) / 2 + size * (roboto ? 0.928 : 0.969)
+    })
+    expect(heart.chip.y - baseline).toBeCloseTo(29 / 3, 0)
+    // The messenger's day theme: the reader's own filled with the accent, its ink knocked out to the bubble's color;
+    // Sam's the accent at 10% flattened over the bubble's color
+    if (platform === "ios") expect(mine.fill).toBe("rgb(2, 133, 255)")
+    expect(heart.fill).toBe(over(mine.fill, await fill(page, "chat-reacted-in"), 0.1))
+    // In iOS's outgoing bubble the reader's is white with the accent's ink; two pictures every 14 (overlapping by 10),
+    // the capsule 82 and still 9 from the end; a count 11 medium at 36 in and 9 from the end, the capsule 52
     const two = await reaction(page, "chat-reacted-two", "chat-reacted-out")
     const count = await reaction(page, "chat-reacted-count", "chat-reacted-out")
     expect(two.pictures).toHaveLength(2)
-    expect(two.pictures[1].x - two.pictures[0].x).toBeCloseTo(24 - 6, 0)
+    expect(two.pictures[0].width).toBeCloseTo(24, 1)
+    expect(two.pictures[1].x - two.pictures[0].x).toBeCloseTo(24 - 10, 0)
+    expect(two.chip.x + two.chip.width - (two.pictures[1].x + 24)).toBeCloseTo(9, 1)
+    expect(two.chip.width).toBeCloseTo(82, 1)
     if (platform === "ios") {
       expect(two.fill).toBe("rgb(255, 255, 255)")
-      expect(count.fill).toBe("rgba(255, 255, 255, 0.2)")
+      expect(count.fill).toBe(over("rgb(255, 255, 255)", await fill(page, "chat-reacted-out"), 0.1))
     }
-    const digits = count.words.find((word) => word.size === "15px")!
+    const digits = count.words.find((word) => word.size === "11px")!
     expect(digits).toBeTruthy()
-    expect(count.chip.x + count.chip.width - (digits.x + digits.width)).toBeCloseTo(10, 0)
-    expect(Number(digits.weight) >= 590 || /600|semi/i.test(digits.family)).toBe(true)
+    expect(count.chip.x + count.chip.width - (digits.x + digits.width)).toBeCloseTo(9, 0)
+    expect(digits.x - count.chip.x).toBeCloseTo(36, 0)
+    expect(count.chip.width).toBeCloseTo(52, 0)
+    expect(Number(digits.weight) === 500 || /500|medium/i.test(digits.family)).toBe(true)
     expect(count.label).toBe("\u{1F525} 3")
     // A press on the reader's own takes it back
     await page.getByTestId("chat-reacted-mine").click()
     await expect(page.getByText("Mine: None")).toBeVisible()
     await expect(page.getByTestId("chat-reacted-mine")).toHaveCount(0)
+  })
+}
+
+/** The time in a message: its drawn box, the words' last line, the bubble, and whether a screen reader skips it. */
+const timeIn = (page: Page, message: string, time: string) =>
+  page.evaluate(
+    ([message, time]) => {
+      const root = document.querySelector(`[data-testid="${message}-bubble"]`)!
+      const bubble = root.firstElementChild!
+      const box = (rect: DOMRect) => ({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
+      const texts: { text: string; rect: DOMRect; color: string; hidden: boolean; element: Element }[] = []
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const rects = Array.from(range.getClientRects())
+        const element = node.parentElement!
+        texts.push({ text: node.textContent ?? "", rect: rects[rects.length - 1], color: getComputedStyle(element).color, hidden: element.closest('[aria-hidden="true"]') != null, element })
+      }
+      const drawn = texts.find((one) => one.text === time && one.color !== "rgba(0, 0, 0, 0)")!
+      const room = texts.find((one) => one.text.endsWith(time) && one.text !== time)
+      const words = texts.find((one) => one !== drawn && one !== room && one.text.trim().length > 0 && !/^\d\d:\d\d$/.test(one.text))
+      // A baseline: the text's box top, its half leading and the face's ascent (Inter's and Roboto's 0.97 and 0.93)
+      const baseline = (element: Element, rect: DOMRect) => {
+        const style = getComputedStyle(element)
+        const size = parseFloat(style.fontSize)
+        const ascent = /roboto/i.test(style.fontFamily) ? 0.928 : 0.969
+        const descent = /roboto/i.test(style.fontFamily) ? 0.244 : 0.242
+        const content = size * (ascent + descent)
+        return rect.y + (rect.height - content) / 2 + size * ascent
+      }
+      const pill = drawn.element.parentElement!
+      return {
+        bubble: box(bubble.getBoundingClientRect()),
+        time: box(drawn.rect),
+        timeBaseline: baseline(drawn.element, drawn.element.getBoundingClientRect()),
+        timeSize: getComputedStyle(drawn.element).fontSize,
+        timeColor: drawn.color,
+        timeHidden: drawn.hidden,
+        room: room ? { color: room.color, hidden: room.hidden, x: room.rect.x, width: room.rect.width } : null,
+        words: words ? { baseline: baseline(words.element, words.element.getBoundingClientRect()), lineBottom: words.element.getBoundingClientRect().bottom } : null,
+        pill: { box: box(pill.getBoundingClientRect()), fill: getComputedStyle(pill).backgroundColor, radius: getComputedStyle(pill).borderTopLeftRadius },
+      }
+    },
+    [message, time] as const,
+  )
+
+for (const platform of ["ios", "android"] as const) {
+  test(`the time in the bubble: on the last line, at the reactions' end, over a photo (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "chat" })
+    await page.getByTestId("chat-time-line").scrollIntoViewIfNeeded()
+    const padX = platform === "ios" ? 10 : 16
+    // On the last line where it has room: the bubble keeps one line, the time ends where the text ends, 11 regular,
+    // its baseline 4 under the words'; the room kept for it is unseen and read with the words, the drawn time not
+    const line = await timeIn(page, "chat-time-line", "09:40")
+    expect(line.bubble.height).toBeCloseTo(platform === "ios" ? 33 : 40, 0)
+    expect(line.bubble.x + line.bubble.width - (line.time.x + line.time.width)).toBeCloseTo(padX, 0)
+    expect(line.timeSize).toBe("11px")
+    expect(line.timeBaseline - line.words!.baseline).toBeCloseTo(4, 0)
+    expect(line.timeHidden).toBe(true)
+    expect(line.room).toBeTruthy()
+    expect(line.room!.color).toBe("rgba(0, 0, 0, 0)")
+    expect(line.room!.hidden).toBe(false)
+    // The room stands at the end of the words, as wide as the time and the space before it
+    expect(line.room!.x + line.room!.width).toBeCloseTo(line.time.x + line.time.width, 0)
+    // With reactions: at the end of their row, 6 after the last capsule, its baseline 3 over the capsules' foot,
+    // read by a screen reader (the bubble has no name to carry it)
+    const row = await timeIn(page, "chat-reacted-in", "09:41")
+    const mine = (await page.getByTestId("chat-reacted-mine").boundingBox())!
+    expect(row.time.x - (mine.x + mine.width)).toBeCloseTo(6, 0)
+    expect(row.bubble.x + row.bubble.width - (row.time.x + row.time.width)).toBeCloseTo(padX, 0)
+    expect(mine.y + mine.height - row.timeBaseline).toBeCloseTo(3, 0)
+    expect(row.timeHidden).toBe(false)
+    expect(row.room).toBeNull()
+    // The outgoing bubble's time: iOS draws it in the bubble's ink at 65%
+    const out = await timeIn(page, "chat-reacted-out", "09:42")
+    if (platform === "ios") expect(out.timeColor).toBe("rgba(255, 255, 255, 0.65)")
+    expect(out.bubble.x + out.bubble.width - (out.time.x + out.time.width)).toBeCloseTo(padX, 0)
+    // Over a photo: white in a capsule of black at 30%, 18 tall, 6 from the photo's end and foot; the photo's name
+    // carries the time, so the drawn one is not read again
+    await page.getByTestId("chat-reacted-photo").scrollIntoViewIfNeeded()
+    const photo = await timeIn(page, "chat-reacted-photo", "09:43")
+    expect(photo.timeColor).toBe("rgb(255, 255, 255)")
+    expect(photo.pill.fill).toBe("rgba(0, 0, 0, 0.3)")
+    expect(photo.pill.box.height).toBeCloseTo(18, 1)
+    expect(photo.pill.radius).toBe("9px")
+    expect(photo.bubble.x + photo.bubble.width - (photo.pill.box.x + photo.pill.box.width)).toBeCloseTo(6, 1)
+    expect(photo.bubble.y + photo.bubble.height - (photo.pill.box.y + photo.pill.box.height)).toBeCloseTo(6, 1)
+    expect(photo.time.x - photo.pill.box.x).toBeCloseTo(7, 0)
+    expect(photo.timeHidden).toBe(true)
+    await expect(page.getByRole("img", { name: "Photo, 09:43" })).toBeVisible()
+    // Its reactions stand outside the photo, 6 under it at its start, in an incoming bubble's colors; the pictures'
+    // initials Avatar's own (half the circle, semibold, as in every avatar), and the second cut 1.5 around the first,
+    // in the capsule's color
+    const laugh = await reaction(page, "chat-reacted-photo-laugh", "chat-reacted-photo")
+    expect(laugh.chip.y - (laugh.bubble.y + laugh.bubble.height)).toBeCloseTo(6, 1)
+    expect(laugh.chip.x).toBeCloseTo(laugh.bubble.x, 1)
+    expect(laugh.pictures).toHaveLength(2)
+    expect(laugh.list).toBe("list")
+    const heart = await reaction(page, "chat-reacted-heart", "chat-reacted-in")
+    expect(laugh.fill).toBe(heart.fill)
+    const initial = laugh.words.find((word) => word.size === "12px")!
+    expect(initial).toBeTruthy()
+    expect(Number(initial.weight) === 600 || /600|semibold/i.test(initial.family)).toBe(true)
+    const cut = await page.getByTestId("chat-reacted-photo-laugh").evaluate((chip) => {
+      // The first picture's slot: 27 round, its ring and what is under the picture the capsule's color (a browser
+      // draws a border of 1.5 at whole device pixels; the fill under the picture keeps the cut 1.5 wide)
+      const slot = Array.from(chip.querySelectorAll("div")).find((element) => Math.abs(element.getBoundingClientRect().width - 27) < 0.3)!
+      const style = getComputedStyle(slot)
+      return { width: slot.getBoundingClientRect().width, ring: style.borderTopColor, under: style.backgroundColor }
+    })
+    expect(cut.width).toBeCloseTo(27, 1)
+    expect(cut.ring).toBe(laugh.fill)
+    expect(cut.under).toBe(laugh.fill)
+    // The gradients are the messenger's on each platform, top to bottom: Kim's green a lighter top over the color on
+    // iOS, the color over a darker foot on Android
+    const stops = await page.getByTestId("chat-reacted-photo-laugh").evaluate((chip) => Array.from(chip.querySelectorAll("stop")).map((stop) => stop.getAttribute("stop-color")))
+    expect(stops.slice(2)).toEqual(platform === "ios" ? ["#A0DE7E", "#54CB68"] : ["#9AD164", "#46BA43"])
   })
 }
 

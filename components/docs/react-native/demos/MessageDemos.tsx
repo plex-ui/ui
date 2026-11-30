@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Avatar, ContextMenu, Message } from '@plexui/react-native';
 import { Copy, Reply } from '@plexui/react-native/icons';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -22,14 +22,10 @@ const REACTIONS = [
 type MessageDirection = (typeof DIRECTIONS)[number];
 type MessageGroup = (typeof GROUPS)[number];
 
-/** Shapes stand in for a photo, so the example draws the same everywhere. */
+/** A lake's photo (4:3), as wide as the messenger shows one: 300, the most its code gives a photo. */
+const LAKE = { uri: 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=900&q=70' };
 function Photo() {
-  return (
-    <View style={styles.photo}>
-      <View style={styles.sun} />
-      <View style={styles.lake} />
-    </View>
-  );
+  return <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />;
 }
 
 /** The conversation's scroll, clear of the status bar and the home indicator (inside the screen's safe area). */
@@ -53,6 +49,8 @@ export const Overview = docsDemo(function Overview() {
   const [menu, setMenu] = useState(true);
   const [reactions, setReactions] = useState(true);
   const [reacted, setReacted] = useState(true);
+  // The time inside each bubble, as a messenger draws it: on the last line, at the reactions' end, over a photo
+  const [time, setTime] = useState(true);
   const [last, setLast] = useState<string | null>(null);
   // The reader's own reaction, from the bar over the held bubble; Sam's heart stands with it
   const [mine, setMine] = useState<string | null>('\u{1F44D}');
@@ -72,13 +70,16 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="menu" value={menu} onChange={setMenu} />
         <DemoControlBoolean name="reactions" value={reactions} onChange={setReactions} />
         <DemoControlBoolean name="reacted" value={reacted} onChange={setReacted} />
+        <DemoControlBoolean name="time" value={time} onChange={setTime} />
       </div>
       <RNScreen screen minHeight={480}>
         <Thread>
           <Message.Time day="Today" time="09:41" />
-          <Message direction={other}>Are you free on Saturday?</Message>
+          <Message direction={other} time={time ? '09:41' : undefined}>
+            Are you free on Saturday?
+          </Message>
           {before && (
-            <Message direction={direction} group="first" author={author && direction === 'incoming' ? 'Sam' : undefined}>
+            <Message direction={direction} group="first" author={author && direction === 'incoming' ? 'Sam' : undefined} time={time ? '09:42' : undefined}>
               Yes, all day
             </Message>
           )}
@@ -91,11 +92,12 @@ export const Overview = docsDemo(function Overview() {
             onRetry={() => setFailed(false)}
             media={media}
             accessibilityLabel={media ? 'Photo' : undefined}
+            time={time ? '09:42' : undefined}
             reacted={
-              reacted && !media ? (
+              reacted ? (
                 <>
                   <Message.Reaction emoji="❤️" avatars={<Avatar name="Sam" variant="gradient" />} />
-                  {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" />} onPress={() => setMine(null)} /> : null}
+                  {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" variant="gradient" color="info" />} onPress={() => setMine(null)} /> : null}
                 </>
               ) : undefined
             }
@@ -135,7 +137,7 @@ export const Overview = docsDemo(function Overview() {
             {media ? <Photo /> : 'Let’s go to the lake'}
           </Message>
           {after && (
-            <Message direction={direction} group="last" status={status === 'none' ? undefined : status}>
+            <Message direction={direction} group="last" status={status === 'none' ? undefined : status} time={time ? '09:43' : undefined}>
               I’ll bring a picnic
             </Message>
           )}
@@ -172,7 +174,5 @@ export const Conversation = docsDemo(function Conversation() {
 });
 
 const styles = StyleSheet.create({
-  photo: { width: 240, height: 180, backgroundColor: '#6E8FB4' },
-  sun: { position: 'absolute', top: 34, end: 44, width: 52, height: 52, borderRadius: 26, backgroundColor: '#F2D27A' },
-  lake: { position: 'absolute', start: 0, end: 0, bottom: 0, height: 64, backgroundColor: '#3F5D7D' },
+  photo: { width: 300, height: 225, backgroundColor: '#5B7FA6' },
 });

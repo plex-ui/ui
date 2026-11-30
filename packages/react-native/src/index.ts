@@ -145,6 +145,7 @@ export { EmptyMessage, EmptyState, type EmptyMessageProps } from "./components/E
 export {
   Message,
   MESSAGE_REACTION,
+  MESSAGE_TIME,
   messageColors,
   type MessageDirection,
   type MessageGroup,

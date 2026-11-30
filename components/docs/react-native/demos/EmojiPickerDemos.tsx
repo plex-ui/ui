@@ -30,9 +30,9 @@ const REACTIONS = [
 ] as const;
 
 const MESSAGES = [
-  { id: 'free', text: 'Are you free on Saturday?', direction: 'incoming' as const, group: 'first' as const },
-  { id: 'lake', text: 'The lake, if the weather holds', direction: 'incoming' as const, group: 'last' as const },
-  { id: 'in', text: 'Count me in', direction: 'outgoing' as const, group: 'single' as const },
+  { id: 'free', text: 'Are you free on Saturday?', direction: 'incoming' as const, group: 'first' as const, time: '09:41' },
+  { id: 'lake', text: 'The lake, if the weather holds', direction: 'incoming' as const, group: 'last' as const, time: '09:41' },
+  { id: 'in', text: 'Count me in', direction: 'outgoing' as const, group: 'single' as const, time: '09:42' },
 ];
 
 /** A reaction given: to which message, the emoji, and whether it is the reader's or Sam's. */
@@ -67,6 +67,7 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
             key={message.id}
             direction={message.direction}
             group={message.group}
+            time={message.time}
             reacted={reactedIn(given.filter((one) => one.id === message.id), (symbol) => react(message.id, symbol))}
             reactions={
               <>
@@ -138,7 +139,7 @@ function reactedIn(given: Given[], onPress: (symbol: string) => void) {
             emoji={symbol}
             selected={mine}
             onPress={mine ? () => onPress(symbol) : undefined}
-            avatars={by.map((one) => (one.mine ? <Avatar key="you" name="You" /> : <Avatar key="sam" name="Sam" variant="gradient" />))}
+            avatars={by.map((one) => (one.mine ? <Avatar key="you" name="You" variant="gradient" color="info" /> : <Avatar key="sam" name="Sam" variant="gradient" />))}
           />
         );
       })}

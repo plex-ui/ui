@@ -26,7 +26,7 @@ export type AvatarProps = {
   color?: AvatarColor
   /**
    * The fill: `soft` or `solid` in the color, or `gradient`, a top-to-bottom gradient of one of seven colors with up to
-   * two white initials (a count keeps the soft fill). @default "soft"
+   * two white initials at the placeholder's own size (a count keeps the soft fill). @default "soft"
    */
   variant?: AvatarVariant
   /** Width and height. @default 28 (`--avatar-size`) */
@@ -52,26 +52,47 @@ function twoInitials(name: string) {
   return words.length > 1 ? first + initialOf(words[words.length - 1]!) : first
 }
 
-/** The seven gradients: the top and the bottom of each, red, orange, violet, green, cyan, blue, pink. */
-const GRADIENTS: readonly (readonly [string, string])[] = [
-  ["#FF845E", "#D45246"],
-  ["#FEBB5B", "#F68136"],
-  ["#B694F9", "#6C61DF"],
-  ["#9AD164", "#46BA43"],
-  ["#5BCBE3", "#359AD4"],
-  ["#5CAFFA", "#408ACF"],
-  ["#FF8AAC", "#D95574"],
-]
+/**
+ * The seven gradients, the top and the bottom of each, as the messenger's open-source code draws its placeholders: on
+ * iOS a lighter top over the color (its iOS app's `gradientColors`), on Android the color over a darker foot (its
+ * Android app's avatar backgrounds). Each end is a token of its own (`--avatar-gradient-red-top`, `-bottom`, ...), so a
+ * brand recolors them; these are the defaults.
+ */
+const GRADIENT_NAMES = ["red", "orange", "violet", "green", "cyan", "blue", "pink"] as const
+const GRADIENTS: Record<"ios" | "android", readonly (readonly [string, string])[]> = {
+  ios: [
+    ["#FF885E", "#FF516A"],
+    ["#FFCD6A", "#FFA85C"],
+    ["#82B1FF", "#665FFF"],
+    ["#A0DE7E", "#54CB68"],
+    ["#00FCFD", "#4ACCCD"],
+    ["#72D5FD", "#2A9EF1"],
+    ["#E0A2F3", "#D669ED"],
+  ],
+  android: [
+    ["#FF845E", "#D45246"],
+    ["#FEBB5B", "#F68136"],
+    ["#B694F9", "#6C61DF"],
+    ["#9AD164", "#46BA43"],
+    ["#5BCBE3", "#359AD4"],
+    ["#5CAFFA", "#408ACF"],
+    ["#FF8AAC", "#D95574"],
+  ],
+}
 /** A color the avatar was given, as the nearest gradient; the secondary default goes by the name. */
 const GRADIENT_OF: Partial<Record<AvatarColor, number>> = { danger: 0, discovery: 2, success: 3, info: 5, primary: 5 }
 
-/** One of the seven for a name, the same each time. */
-function gradientFor(name: string, color: AvatarColor) {
-  const fixed = GRADIENT_OF[color]
-  if (fixed != null) return GRADIENTS[fixed]!
-  let hash = 0
-  for (const char of name.trim()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
-  return GRADIENTS[hash % GRADIENTS.length]!
+/** One of the seven for a name, the same each time, as its tokens give it on the platform. */
+function gradientFor(theme: Theme, name: string, color: AvatarColor): readonly [string, string] {
+  let index = GRADIENT_OF[color]
+  if (index == null) {
+    let hash = 0
+    for (const char of name.trim()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+    index = hash % GRADIENT_NAMES.length
+  }
+  const [top, bottom] = GRADIENTS[theme.isAndroid ? "android" : "ios"][index]!
+  const token = `--avatar-gradient-${GRADIENT_NAMES[index]}`
+  return [theme.color(`${token}-top`, top), theme.color(`${token}-bottom`, bottom)]
 }
 
 /**
@@ -106,8 +127,8 @@ export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" |
  * A person or an entity in a circle: a picture over an initial (or a symbol, or `+N`) on a soft or solid fill, as
  * @plexui/ui's Avatar (`--avatar-*`: the initial at half the size, semibold; a picture with a hairline border of
  * `--avatar-image-border-color`). iOS and Android draw it alike: neither platform has an avatar of its own. With
- * `variant="gradient"` it is a gradient of one of seven colors from top to bottom with up to two white initials,
- * Medium at 18/50 of the circle.
+ * `variant="gradient"` it is a gradient of one of seven colors from top to bottom, the messenger's on each platform,
+ * with up to two white initials at the same share of the circle and weight as the other placeholders.
  */
 export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", size: sizeProp, Icon, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
   const theme = useTheme()
@@ -124,7 +145,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   const label = overflowCount ? overflowText(overflowCount) : null
   // The gradient draws a person, not a count: `+N` keeps the Plex fill
   const gradient = variant === "gradient" && !label
-  const fill = gradient ? gradientFor(name ?? "", color) : null
+  const fill = gradient ? gradientFor(theme, name ?? "", color) : null
   const colors = fill ? { background: "transparent", text: "#FFFFFF" } : avatarColors(theme, color, variant === "gradient" ? "soft" : variant)
   const gradientId = `avatar${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const scale = label ? [0.45, 0.45, 0.37, 0.3][Math.min(3, label.length)] : 0.5
@@ -138,7 +159,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
     // The web's icon is 0.7 of the circle (`.AvatarIcon`, 1em of a 0.7 font size)
     <Icon size={size * 0.7} color={colors.text} />
   ) : gradient ? (
-    <Text weight="medium" maxFontSizeMultiplier={1.3} color={colors.text} style={{ fontSize: size * 0.36, lineHeight: size * 0.36 * 1.2 }}>
+    <Text weight="semibold" maxFontSizeMultiplier={1.3} color={colors.text} style={{ fontSize, lineHeight: fontSize * 1.2 }}>
       {twoInitials(name ?? "")}
     </Text>
   ) : (

@@ -1,6 +1,7 @@
 import { cloneElement, createContext, isValidElement, useContext, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import {
   Platform,
+  Text as RNText,
   StyleSheet,
   View,
   type AccessibilityProps,
@@ -13,7 +14,7 @@ import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleF
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
-import { withAlpha } from "../../theme/material"
+import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Avatar, type AvatarProps } from "../Avatar/Avatar"
@@ -29,9 +30,9 @@ export type MessageProps = {
   /** `outgoing` stands at the trailing side in the sender's color; `incoming` at the leading side in gray. @default "incoming" */
   direction?: MessageDirection
   /**
-   * Its place in a run from one sender: messages of a run stand close (4 on iOS, 2 on Android), runs further apart
-   * (10, 16). On iOS the last of a run (or a single one) has the tail; on Android the corners on the sender's side
-   * between messages of a run are small. @default "single"
+   * Its place in a run from one sender: messages of a run stand close (2 apart on both platforms), runs further apart
+   * (6.67 on iOS, 16 on Android); the corners on the sender's side between messages of a run are small (8 on iOS, 4
+   * on Android), and on iOS the last of a run (or a single one) has the tail. @default "single"
    */
   group?: MessageGroup
   /** The text, or any content of the bubble (a `Text`, an `Image` with `media`). */
@@ -54,7 +55,7 @@ export type MessageProps = {
   onLongPress?: (event: GestureResponderEvent) => void
   /**
    * The items of the bubble's context menu (`ContextMenu.Item`, `ContextMenu.Separator`): a touch and hold lifts the
-   * bubble, tail and all, as Messages does.
+   * bubble, tail and all.
    */
   menu?: ReactNode
   /**
@@ -66,9 +67,16 @@ export type MessageProps = {
   reactionsLabel?: string
   /**
    * The reactions given to the message, drawn in the bubble under its content (`Message.Reaction`s): a capsule each,
-   * the emoji with the pictures of who gave it or a count, as a messenger draws them.
+   * the emoji with the pictures of who gave it or a count, as a messenger draws them. Under a photo (`media`) they
+   * stand outside the bubble.
    */
   reacted?: ReactNode
+  /**
+   * The time inside the bubble at its end, as a messenger draws it: on the last line where there is room for it
+   * (else on a line of its own), at the end of the reactions' row, over a photo in a dark capsule. Words ("09:41")
+   * share the last line; other content stands under the bubble's.
+   */
+  time?: ReactNode
   menuOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
   style?: StyleProp<ViewStyle>
@@ -79,11 +87,14 @@ export type MessageProps = {
 
 type Metrics = {
   gutter: number
+  far: number
   maxWidth: number
+  minWidth: number
   radius: number
   joinRadius: number
   padX: number
-  padY: number
+  padTop: number
+  padBottom: number
   fontSize: number
   lineHeight: number
   gap: number
@@ -93,28 +104,46 @@ type Metrics = {
   tail: boolean
 }
 
+/** How far a line's baseline stands under its top: half its leading and the face's ascent (its box 1.21 of the size). */
+const baselineIn = (lineHeight: number, size: number) => (lineHeight - size * 1.21) / 2 + size * 0.968
+
 /**
- * iOS 27.2's Messages measured at 3x: a capsule with continuous corners, radius 20 (40.33 tall in one line: SF's
- * natural line of 20.29 and 10 a side), 15 in at the sides, at most 280 on a 402 screen (75.7% of the row between its
- * 16 insets); 4 between the bubbles of a run, 10 between runs; the status 6 under the body, ending 21 in from its
- * side. Google Messages (Material 3) on Android: radius 20 and 4 between the bubbles of a run on the sender's side,
- * 16/24 text 16 and 8 in, 2 between bubbles of a run, 16 between runs, 8 from the sides, at most 82% of the row.
+ * On iOS a messenger's bubble, as its open-source iOS code lays it out and its conversations show at 430pt @3x: radius
+ * 16, 8 between the bubbles of a run on the sender's side, circular corners; the body 10 from the screen's edge on the
+ * sender's side (its 3 and the tail's column of 6, the drawn bubble 1 inside its frame) and at least 41 from the other
+ * (the screen less 36, the edges and the column); text 17 on lines of 22.67, 10 in at the sides, its first baseline
+ * 21.33 under the top and the foot 11.67 under the last (6.33 and 5.67 around the text's frame), so one line is 33
+ * tall; 2 between the bubbles of a run, 6.67 between runs (2.33 a side and the drawn bubble's 1). Google Messages
+ * (Material 3) on Android: radius 20 and 4 between the bubbles of a run on the sender's side, 16/24 text 16 and 8 in,
+ * 2 between bubbles of a run, 16 between runs, 8 from the sides, at most 82% of the row.
  */
 function metrics(theme: Theme): Metrics {
   const ios = !theme.isAndroid
+  const fontSize = theme.length("--message-font-size", ios ? 17 : 16)
+  const lineHeight = theme.length("--message-line-height", ios ? 68 / 3 : 24)
+  const baseline = baselineIn(lineHeight, fontSize)
+  const padY = theme.length("--message-padding-block", 8)
+  const gutter = theme.length("--message-gutter", ios ? 10 : 8)
+  const padX = theme.length("--message-padding-inline", ios ? 10 : 16)
   return {
-    gutter: theme.length("--message-gutter", ios ? 16 : 8),
-    maxWidth: theme.length("--message-max-width", ios ? 75.7 : 82),
-    radius: theme.length("--message-radius", 20),
-    joinRadius: theme.length("--message-join-radius", 4),
-    padX: theme.length("--message-padding-inline", ios ? 15 : 16),
-    padY: theme.length("--message-padding-block", ios ? 10 : 8),
-    fontSize: theme.length("--message-font-size", ios ? 17 : 16),
-    lineHeight: theme.length("--message-line-height", ios ? 20.33 : 24),
-    gap: theme.length("--message-gap", ios ? 4 : 2),
-    groupGap: theme.length("--message-group-gap", ios ? 10 : 16),
+    gutter,
+    far: ios ? theme.length("--message-gutter-far", 41) : gutter,
+    maxWidth: ios ? 100 : theme.length("--message-max-width", 82),
+    // The messenger's least bubble, 40 by 35 with the tail's column, drawn 1 inside: 32 wide, so a tail never reaches
+    // the other corner
+    minWidth: ios ? theme.length("--message-min-width", 32) : 0,
+    radius: theme.length("--message-radius", ios ? 16 : 20),
+    joinRadius: theme.length("--message-join-radius", ios ? 8 : 4),
+    padX,
+    // iOS places the text by its baselines, the messenger's, whatever the face's own line
+    padTop: ios ? theme.length("--message-first-baseline", 64 / 3) - baseline : padY,
+    padBottom: ios ? theme.length("--message-last-baseline-foot", 35 / 3) - (lineHeight - baseline) : padY,
+    fontSize,
+    lineHeight,
+    gap: theme.length("--message-gap", 2),
+    groupGap: theme.length("--message-group-gap", ios ? 20 / 3 : 16),
     statusTop: ios ? 6 : 4,
-    statusInset: ios ? 21 : 16,
+    statusInset: ios ? padX : 16,
     tail: ios,
   }
 }
@@ -149,33 +178,15 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
 }
 
 /**
- * The iOS tail, traced from Messages at 3x and fitted with cubic Béziers (0.11 at most off the trace): a hook under
- * the body's bottom corner on the sender's side, 6.78 below the body, its tip 8 in from the side. x runs from the
- * leading side, y from the body's bottom; the path closes inside the body.
+ * The iOS tail as the messenger's open-source code draws it at the body's bottom corner on the sender's side (x out
+ * from the body's side, y up from its foot): the corner squared from 17 to 8 over the foot (a rect from 16.5 in),
+ * and a lens from 9 in and 8.5 up, bowing down to the foot and out to 18 (two quadratic curves), less an ellipse of
+ * 11.5 by 10.5 that touches the side at 8.5 up: what is left is a hook whose foot is the bubble's, its tip 4.75 out,
+ * and a dip in the foot where it leaves the corner.
  */
-const TAIL = [
-  [7.92, -4.16],
-  [10.04, -2.18, 10.33, -0.95, 10.33, 0.1],
-  [10.33, 4.25, 6.04, 6.29, 9.3, 6.78],
-  [13.06, 6.22, 19.54, 0.62, 21.33, 0.17],
-] as const
-const TAIL_WIDTH = 22
-const TAIL_TOP = 6
-const TAIL_BOTTOM = 7
-
-function tailPath(mirror: boolean): string {
-  const x = (value: number) => (mirror ? TAIL_WIDTH - value : value)
-  const [start, ...curves] = TAIL
-  const pair = (px: number, py: number) => `${+x(px).toFixed(2)} ${py}`
-  return [
-    `M ${pair(start[0], start[1])}`,
-    ...curves.map((c) => `C ${pair(c[0], c[1])} ${pair(c[2], c[3])} ${pair(c[4], c[5])}`),
-    `L ${pair(21.8, 0)} L ${pair(21.8, -TAIL_TOP)} L ${pair(12, -TAIL_TOP)} Z`,
-  ].join(" ")
-}
-
-const TAIL_LEFT = tailPath(false)
-const TAIL_RIGHT = tailPath(true)
+const TAIL = { width: 16.5, top: 17, tip: 4.75 } as const
+const TAIL_RIGHT = "M -16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 0 4.75 0 L 4.5 0 Q -9 0 -9 -8.5 V -8 H -16.5 Z"
+const TAIL_LEFT = "M 16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 1 -4.75 0 L -4.5 0 Q 9 0 9 -8.5 V -8 H 16.5 Z"
 
 /**
  * Whether there are words among the content, fragments opened (`<>Hello</>`): a phone draws no words outside a text,
@@ -189,6 +200,7 @@ type BubbleProps = {
   media: boolean
   children?: ReactNode
   reacted?: ReactNode
+  time?: ReactNode
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
   style?: StyleProp<ViewStyle>
@@ -196,15 +208,15 @@ type BubbleProps = {
 } & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole">
 
 /** The bubble alone: what a touch and hold lifts for the context menu, drawn again from its props. */
-function Bubble({ direction, group, media, children, reacted, onPress, onLongPress, style, testID, ...a11y }: BubbleProps) {
+function Bubble({ direction, group, media, children, reacted, time, onPress, onLongPress, style, testID, ...given }: BubbleProps) {
   const theme = useTheme()
   const m = metrics(theme)
   const colors = messageColors(theme, direction)
   const outgoing = direction === "outgoing"
   const tail = m.tail && !media && (group === "single" || group === "last")
-  // Android rounds the corners between the bubbles of a run less, on the sender's side
-  const joinTop = theme.isAndroid && (group === "middle" || group === "last")
-  const joinBottom = theme.isAndroid && (group === "first" || group === "middle")
+  // The corners between the bubbles of a run are smaller on the sender's side (the tail's corner keeps its radius)
+  const joinTop = group === "middle" || group === "last"
+  const joinBottom = group === "first" || group === "middle"
   const corner = (join: boolean) => (join ? m.joinRadius : m.radius)
   const corners: ViewStyle = outgoing
     ? { borderTopEndRadius: corner(joinTop), borderBottomEndRadius: corner(joinBottom), borderTopStartRadius: m.radius, borderBottomStartRadius: m.radius }
@@ -213,53 +225,124 @@ function Bubble({ direction, group, media, children, reacted, onPress, onLongPre
   // phone draws no words outside a text; content of its own (a photo) stands as it is. A Text inside takes the
   // bubble's color unless it sets its own
   const words = hasWords(children)
+  const hasReacted = reacted != null && reacted !== false
+  // The time: words share the last line, at the end of the reactions' row, over a photo; other content puts it under
+  // its own. A bubble with a name of its own reads it after its name, and the drawn time is not read again
+  const timed = time != null && time !== false
+  const timeWords = typeof time === "string" || typeof time === "number" ? String(time) : null
+  const timeAt = !timed ? null : media ? "photo" : hasReacted ? "row" : words && timeWords != null ? "line" : "below"
+  const a11y = timeWords != null && given.accessibilityLabel != null ? { ...given, accessibilityLabel: `${given.accessibilityLabel}, ${timeWords}` } : given
+  const named = a11y.accessibilityLabel != null
+  const timeInk = timeColor(theme, direction)
+  const timeText = (color: string) => (
+    <Text weight="regular" numberOfLines={1} style={{ fontSize: MESSAGE_TIME.size, lineHeight: MESSAGE_TIME.lineHeight, color }}>
+      {time}
+    </Text>
+  )
   // The tail stands at the sender's side: the start of the line when incoming, which is the right in a right-to-left
-  // layout (a phone's, or the web's CSS direction), so the hook is drawn the other way round there
+  // layout (a phone's, or the web's CSS direction), so the hook is drawn the other way round there. It reaches up into
+  // the body's corner, so it is drawn first, under the words
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const left = outgoing === rtl
   const tailShape = tail ? (
     <Svg
       pointerEvents="none"
-      width={TAIL_WIDTH}
-      height={TAIL_TOP + TAIL_BOTTOM}
-      viewBox={`0 ${-TAIL_TOP} ${TAIL_WIDTH} ${TAIL_TOP + TAIL_BOTTOM}`}
-      style={[styles.tail, outgoing ? { end: 0 } : { start: 0 }]}
+      width={TAIL.width + TAIL.tip}
+      height={TAIL.top}
+      viewBox={`${left ? -TAIL.tip : -TAIL.width} ${-TAIL.top} ${TAIL.width + TAIL.tip} ${TAIL.top}`}
+      style={[styles.tail, outgoing ? { end: -TAIL.tip } : { start: -TAIL.tip }]}
     >
       <Path d={left ? TAIL_LEFT : TAIL_RIGHT} fill={colors.background} />
     </Svg>
   ) : null
+  // The time's room at the end of the last line: an unseen copy in the time's size, its spaces kept together, after a
+  // space it may wrap at, so it goes onto a line of its own where the last one has no room. A screen reader reads it
+  // with the words. On the web its line is the time's own, so the small copy does not make the last line taller
+  const room =
+    timeAt === "line" && timeWords != null ? (
+      <RNText style={{ fontSize: MESSAGE_TIME.size, letterSpacing: theme.tracking(MESSAGE_TIME.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: MESSAGE_TIME.lineHeight } : null) }}>
+        {`  ${timeWords.replace(/ /g, " ")}`}
+      </RNText>
+    ) : null
   const content = (
     <TextColorProvider value={colors.color}>
-      {words ? <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>{children}</Text> : children}
+      {words ? (
+        <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>
+          {children}
+          {room}
+        </Text>
+      ) : (
+        children
+      )}
+      {timeAt === "below" ? <View {...(named ? UNSEEN : null)} style={styles.timeBelow}>{timeText(timeInk)}</View> : null}
     </TextColorProvider>
   )
-  if (reacted != null && reacted !== false) {
+  // The time drawn over the bubble's foot at its end, on the room the last line keeps for it
+  const lineTime =
+    timeAt === "line" ? (
+      <View pointerEvents="none" {...UNSEEN} style={[styles.timeOver, { bottom: timeBottom(m), end: m.padX }]}>
+        {timeText(timeInk)}
+      </View>
+    ) : null
+  // Over a photo, white in a dark capsule at its corner
+  const photoTime =
+    timeAt === "photo" ? (
+      <View pointerEvents="none" {...(named ? UNSEEN : null)} style={[styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset, end: MESSAGE_TIME.pill.inset }]}>
+        {timeText("#ffffff")}
+      </View>
+    ) : null
+  if (hasReacted) {
     // The reactions in the bubble are buttons of their own: the content is the bubble's element for presses and screen
     // readers (its menu, its name), the capsules stand beside it, not inside it, where VoiceOver would read them as one.
-    // The content keeps the bubble's padding over and at its sides; the capsules stand 6 under it, 3 out from the text
-    // and 6 over the bubble's foot
+    // The content keeps the bubble's padding over and at its sides; the capsules stand 9.67 under the last baseline (3
+    // under the text's frame), 1 out from the text and 5.67 over the bubble's foot. Under a photo they stand outside
+    // the bubble, 6 under it at the sender's side, in the incoming bubble's colors
     const padX = media ? 0 : m.padX
-    const named = a11y.accessibilityLabel != null
-    const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : m.padY, paddingBottom: REACTED.top }
+    const lineFoot = m.lineHeight - baselineIn(m.lineHeight, m.fontSize)
+    const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : m.padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
+    const element =
+      onPress || onLongPress ? (
+        <Pressable {...a11y} onPress={onPress} onLongPress={onLongPress} style={contentStyle}>
+          {content}
+        </Pressable>
+      ) : (
+        <View {...a11y} accessible={named || undefined} accessibilityRole={a11y.accessibilityRole ?? (named && media ? "image" : undefined)} style={contentStyle}>
+          {content}
+        </View>
+      )
+    const row = (
+      <ReactionToneContext.Provider value={reactionTone(theme, media ? "incoming" : direction)}>
+        <View
+          accessibilityRole="list"
+          style={[
+            styles.reacted,
+            media
+              ? { marginTop: REACTED.under, alignSelf: outgoing ? "flex-end" : "flex-start" }
+              : { marginHorizontal: padX - REACTED.out, marginBottom: REACTED.bottom },
+          ]}
+        >
+          {reacted}
+          {/* At the end of the row, its foot near the capsules' (on a row of its own where the last one has no room) */}
+          {timeAt === "row" ? (
+            <View {...(named ? UNSEEN : null)} style={[styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom }]}>
+              {timeText(timeInk)}
+            </View>
+          ) : null}
+        </View>
+      </ReactionToneContext.Provider>
+    )
     return (
       <View testID={testID} style={styles.bubbleBox}>
-        <View ref={ref} style={[styles.bubble, corners, media ? styles.media : { backgroundColor: colors.background }, style]}>
-          {onPress || onLongPress ? (
-            <Pressable {...a11y} onPress={onPress} onLongPress={onLongPress} style={contentStyle}>
-              {content}
-            </Pressable>
-          ) : (
-            <View {...a11y} accessible={named || undefined} accessibilityRole={a11y.accessibilityRole ?? (named && media ? "image" : undefined)} style={contentStyle}>
-              {content}
-            </View>
-          )}
-          <ReactionToneContext.Provider value={reactionTone(theme, direction)}>
-            <View accessibilityRole="list" style={[styles.reacted, { marginHorizontal: padX - REACTED.out, marginBottom: REACTED.bottom }]}>
-              {reacted}
-            </View>
-          </ReactionToneContext.Provider>
+        <View
+          ref={ref}
+          style={[styles.bubble, corners, media ? [styles.media, outgoing ? styles.mediaEnd : null] : { backgroundColor: colors.background, minWidth: m.minWidth }, style]}
+        >
           {tailShape}
+          {element}
+          {media ? null : row}
+          {photoTime}
         </View>
+        {media ? row : null}
       </View>
     )
   }
@@ -269,17 +352,18 @@ function Bubble({ direction, group, media, children, reacted, onPress, onLongPre
       style={[
         styles.bubble,
         corners,
-        media ? styles.media : { backgroundColor: colors.background, paddingHorizontal: m.padX, paddingVertical: m.padY },
+        media ? styles.media : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: m.padTop, paddingBottom: m.padBottom },
         style,
       ]}
     >
-      {content}
       {tailShape}
+      {content}
+      {lineTime}
+      {photoTime}
     </View>
   )
   if (!onPress && !onLongPress) {
     // A bubble with a name of its own (a photo's) is one element for a screen reader, an image when it is a photo
-    const named = a11y.accessibilityLabel != null
     return (
       <View
         testID={testID}
@@ -300,9 +384,10 @@ function Bubble({ direction, group, media, children, reacted, onPress, onLongPre
 }
 
 /**
- * A chat message as iOS 27's Messages and Google Messages draw it: a bubble at the trailing side in the sender's
- * color (outgoing) or at the leading side in gray (incoming). On iOS the bubble is a capsule of radius 20 and the last
- * of a run has the tail; on Android Material's rounded bubble with small corners between the messages of a run. A
+ * A chat message as a messenger draws it on iOS and Google Messages on Android: a bubble at the trailing side in the
+ * sender's color (outgoing) or at the leading side in gray (incoming). On iOS the messenger's bubble of radius 16, 8
+ * between the messages of a run, and its tail on the last of a run; on Android Material's rounded bubble with small
+ * corners between the messages of a run. A
  * status under it ("Delivered", "Seen"), a failed send with a retry, the author's name over it, a photo, and the
  * bubble's context menu. A run's spacing comes with `group`; `Message.Time` and `Message.System` stand between them.
  */
@@ -322,6 +407,7 @@ function MessageRoot({
   reactions,
   reactionsLabel = "Reactions",
   reacted,
+  time,
   menuOpen,
   onMenuOpenChange,
   style,
@@ -344,6 +430,7 @@ function MessageRoot({
       group={group}
       media={media}
       reacted={reacted}
+      time={time}
       onPress={press}
       onLongPress={onLongPress}
       style={[{ maxWidth: "100%" }, bubbleStyle]}
@@ -407,7 +494,8 @@ function MessageRoot({
       testID={testID}
       style={[
         styles.row,
-        { paddingHorizontal: m.gutter, marginBottom: end ? m.groupGap : m.gap, alignItems: outgoing ? "flex-end" : "flex-start" },
+        // The sender's side keeps the gutter, the other the room a bubble never takes
+        { paddingStart: outgoing ? m.far : m.gutter, paddingEnd: outgoing ? m.gutter : m.far, marginBottom: end ? m.groupGap : m.gap, alignItems: outgoing ? "flex-end" : "flex-start" },
         style,
       ]}
     >
@@ -500,27 +588,71 @@ function MessageSystem({ children, style, testID }: MessageSystemProps) {
 MessageSystem.displayName = "Message.System"
 
 /**
- * A reaction's capsule in a bubble, measured on a messenger's conversation (iOS, 430pt @3x): 30 tall, the emoji 10 in,
- * the pictures of who gave it 24 each, 3 from the capsule's end; a count instead, 10 from it. It stands 3 out from the
- * bubble's text, 6 under its last line and 6 over the bubble's foot.
+ * A reaction's capsule in a bubble, as the messenger's open-source iOS code lays it out (and its conversations show
+ * at 430pt @3x): 30 tall, the emoji 20 at 11 in; the pictures of who gave it 24 each, 4 after it, every 14 (overlapping
+ * by 10), the one before over the next, which is cut 1.5 around it so the capsule shows between them, their initials
+ * at half the circle; the capsule 42 wide and 28 for the first picture, 12 for each next and 2 less for one alone
+ * (68, 82, 94: 9 from the end, 7 with three); a count instead, 11 medium in the ink, 5 after the emoji and 9 from the
+ * end (8 after its last digit counted at its widest, rounded up). The capsules stand 1 out from the bubble's text,
+ * 10 under its last line's baseline and 5.67 over the bubble's foot, 6 apart both ways.
  */
-export const MESSAGE_REACTION = { height: 30, start: 10, emoji: 20, gap: 4, avatar: 24, avatarEnd: 3, countEnd: 10, overlap: 6 } as const
-const REACTED = { top: 6, out: 3, bottom: 6, gap: 6 }
+export const MESSAGE_REACTION = { height: 30, start: 11, emoji: 20, gap: 4, avatar: 24, overlap: 10, cut: 1.5, avatarEnd: 9, countGap: 5, count: 11, countEnd: 9 } as const
+const REACTED = { baseline: 29 / 3, out: 1, bottom: 17 / 3, gap: 6, under: 6 }
 
 /**
- * Its colors from the bubble's: in a bubble of the accent (iOS's outgoing) the capsule is the bubble's ink, white,
- * and white at 20% for others' reactions; elsewhere the accent, and the accent at 12% (Android: the primary).
+ * The time inside the bubble, as the messenger's code places it and its conversations show: 11 regular, ending where
+ * the text ends; on the last line, its baseline 4 under the line's; at the end of the reactions' last row, its
+ * baseline 3 over their foot (a row of its own where that one has no room); over a photo, white in a capsule of black
+ * at 30%, 18 tall with the time 7 in, 6 from the photo's end and foot.
+ */
+export const MESSAGE_TIME = { size: 11, lineHeight: 13, drop: 4, rowBottom: 0.5, pill: { height: 18, inset: 6, padding: 7, fill: "rgba(0, 0, 0, 0.3)" } } as const
+
+/**
+ * The time's color: the secondary gray in a gray bubble, the bubble's ink at 65% in the accent (the messenger's
+ * outgoing secondary text); Android's variant ink.
+ */
+function timeColor(theme: Theme, direction: MessageDirection): string {
+  if (theme.isAndroid) return theme.material.onSurfaceVariant
+  return direction === "outgoing" ? withAlpha(messageColors(theme, direction).color, 0.65) : textColor(theme, "secondary")
+}
+
+/**
+ * How far over the bubble's foot the time on the last line stands: its baseline 4 under the line's (a line's baseline
+ * is half its leading and the face's descent over its foot: the faces' box 1.21 of their size, the descent 0.24).
+ */
+function timeBottom(m: Metrics): number {
+  const foot = (lineHeight: number, size: number) => lineHeight - baselineIn(lineHeight, size)
+  return m.padBottom + foot(m.lineHeight, m.fontSize) - MESSAGE_TIME.drop - foot(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size)
+}
+
+/** A drawn copy a screen reader already reads elsewhere (with the words, in the bubble's name). */
+const UNSEEN = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+  ...(Platform.OS === "web" ? { "aria-hidden": true } : null),
+} as object
+
+/**
+ * Its colors from the bubble's, as the messenger's day theme gives them: in a bubble of the accent (iOS's outgoing)
+ * the capsule is the bubble's ink, white, and white at 10% for others' reactions; elsewhere the accent, and the accent
+ * at 10% (Android: the primary). The reader's capsule knocks its count out to the bubble's color. Each tint is
+ * flattened over the bubble's color, so the cut between two pictures shows the capsule, not what is under it.
  */
 type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string }
 const ReactionToneContext = createContext<ReactionTone | null>(null)
 function reactionTone(theme: Theme, direction: MessageDirection): ReactionTone {
   const colors = messageColors(theme, direction)
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
-  const onAccent = theme.isAndroid ? theme.material.onPrimary : theme.color("--color-text-accent-solid", "#ffffff")
   if (!theme.isAndroid && direction === "outgoing") {
-    return { mine: colors.color, mineInk: colors.background, other: withAlpha(colors.color, 0.2), otherInk: colors.color }
+    return { mine: colors.color, mineInk: colors.background, other: tint(colors.color, colors.background, 0.1), otherInk: colors.color }
   }
-  return { mine: accent, mineInk: onAccent, other: withAlpha(accent, 0.12), otherInk: accent }
+  return { mine: accent, mineInk: colors.background, other: tint(accent, colors.background, 0.1), otherInk: accent }
+}
+
+/** `color` at `amount` over the opaque `base` as one opaque color; translucent where either cannot be read. */
+function tint(color: string, base: string, amount: number): string {
+  const flat = mix(color, base, amount)
+  return flat === color ? withAlpha(color, amount) : flat
 }
 
 export type MessageReactionProps = {
@@ -547,7 +679,12 @@ function MessageReaction({ emoji, avatars, count, selected = false, onPress, acc
   // A fragment of Avatars is several pictures, each in its own slot
   const pictures = flattenChildren(avatars).filter(isValidElement) as ReactElement[]
   const fill = selected ? tone.mine : tone.other
-  const ring = pictures.length > 1 ? 1.5 : 0
+  // Overlapping pictures are parted by the next one's cut around each: a ring of the capsule's color, outside the
+  // picture, over the next. The capsule grows 12 for each picture after the first, which overlap by 10 (the
+  // messenger's sum), so its end comes 2 nearer each one past the second
+  const ring = pictures.length > 1 ? r.cut : 0
+  const slot = r.avatar + ring * 2
+  const avatarsEnd = r.avatarEnd - 2 * Math.max(0, pictures.length - 2)
   const ink = selected ? tone.mineInk : tone.otherInk
   const label = accessibilityLabel ?? (count != null && pictures.length === 0 ? `${emoji} ${count}` : emoji)
   return (
@@ -561,22 +698,41 @@ function MessageReaction({ emoji, avatars, count, selected = false, onPress, acc
       onPress={onPress}
       disabled={!onPress}
       testID={testID}
-      style={[styles.reaction, { height: r.height, borderRadius: r.height / 2, paddingStart: r.start, paddingEnd: pictures.length > 0 ? r.avatarEnd : r.countEnd, backgroundColor: fill }]}
+      style={[styles.reaction, { height: r.height, borderRadius: r.height / 2, paddingStart: r.start, paddingEnd: pictures.length > 0 ? avatarsEnd - ring : r.countEnd, backgroundColor: fill }]}
     >
-      <Text allowFontScaling={false} style={{ fontSize: r.emoji, lineHeight: r.height - 6 }}>
-        {emoji}
-      </Text>
+      {/* The emoji in a box of 20, as the messenger's picture of it: the glyph's advance is wider, centered over it */}
+      <View style={[styles.reactionEmoji, { width: r.emoji }]}>
+        <Text allowFontScaling={false} style={{ fontSize: r.emoji, lineHeight: r.height - 6 }}>
+          {emoji}
+        </Text>
+      </View>
       {pictures.length > 0 ? (
         <View style={[styles.reactionAvatars, { marginStart: r.gap }]}>
           {pictures.map((picture, index) => (
-            // Overlapping pictures are parted by a ring of the capsule's color
-            <View key={picture.key ?? index} style={[styles.reactionAvatar, { width: r.avatar, height: r.avatar, borderRadius: r.avatar / 2, borderWidth: ring, borderColor: fill, marginStart: index > 0 ? -r.overlap : 0, zIndex: pictures.length - index }]}>
-              {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar - ring * 2 }) : picture}
+            <View
+              key={picture.key ?? index}
+              style={[
+                styles.reactionAvatar,
+                {
+                  width: slot,
+                  height: slot,
+                  borderRadius: slot / 2,
+                  borderWidth: ring,
+                  borderColor: fill,
+                  // Under the picture too: the ring's inner edge and the picture's meet on one circle, and the seam
+                  // between their smoothing would show the picture behind
+                  backgroundColor: ring ? fill : undefined,
+                  marginStart: index > 0 ? -r.overlap - ring * 2 : -ring,
+                  zIndex: pictures.length - index,
+                },
+              ]}
+            >
+              {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar }) : picture}
             </View>
           ))}
         </View>
       ) : count != null ? (
-        <Text weight="semibold" style={{ marginStart: r.gap, fontSize: 15, lineHeight: 20, color: ink, fontVariant: ["tabular-nums"] }}>
+        <Text weight="medium" style={{ marginStart: r.countGap, fontSize: r.count, lineHeight: MESSAGE_TIME.lineHeight, color: ink, fontVariant: ["tabular-nums"] }}>
           {count}
         </Text>
       ) : null}
@@ -593,14 +749,20 @@ const styles = StyleSheet.create({
   lineOutgoing: { justifyContent: "flex-end" },
   bubbleSlot: { flexShrink: 1, minWidth: 0 },
   bubbleBox: { flexShrink: 1 },
-  bubble: { borderCurve: "continuous", alignSelf: "flex-start" },
+  bubble: { alignSelf: "flex-start" },
   media: { overflow: "hidden" },
-  tail: { position: "absolute", bottom: -TAIL_BOTTOM },
+  mediaEnd: { alignSelf: "flex-end" },
+  tail: { position: "absolute", bottom: 0 },
   mark: { marginStart: MARK_GAP },
   reacted: { flexDirection: "row", flexWrap: "wrap", gap: REACTED.gap },
   reaction: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start" },
+  reactionEmoji: { alignItems: "center" },
   reactionAvatars: { flexDirection: "row", alignItems: "center" },
   reactionAvatar: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  timeBelow: { alignSelf: "flex-end", marginTop: 2 },
+  timeOver: { position: "absolute" },
+  timePill: { height: MESSAGE_TIME.pill.height, borderRadius: MESSAGE_TIME.pill.height / 2, paddingHorizontal: MESSAGE_TIME.pill.padding, justifyContent: "center", backgroundColor: MESSAGE_TIME.pill.fill },
+  timeEnd: { marginStart: "auto", alignSelf: "flex-end" },
   status: { flexDirection: "row", alignItems: "center" },
   statusMark: { marginEnd: 4 },
   center: { alignSelf: "stretch", alignItems: "center" },

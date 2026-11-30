@@ -19,7 +19,7 @@ import {
   User,
 } from "@plexui/react-native/icons"
 import { useRef, useState, type ComponentRef, type ReactElement } from "react"
-import { StyleSheet, TextInput, View } from "react-native"
+import { Image, StyleSheet, TextInput, View } from "react-native"
 import { Section } from "../demo"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 
@@ -173,11 +173,7 @@ export function ChatScreen() {
             I know a place with good cake
           </Message>
           <Message group="last" media accessibilityLabel="Photo" testID="chat-photo">
-            {/* Shapes stand in for a photo, so the screen draws the same every time */}
-            <View style={styles.photo}>
-              <View style={styles.sun} />
-              <View style={styles.lake} />
-            </View>
+            <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
           </Message>
         </View>
       </Section>
@@ -263,9 +259,13 @@ export function ChatScreen() {
           </Message>
         </View>
       </Section>
-      <Section title="Reacted" note={`Reactions in the bubble, with who gave them or a count. Mine: ${mine ?? "None"}`}>
+      <Section title="Reacted" note={`Reactions in the bubble, with who gave them or a count, the time at the row's end; under a photo outside it. Mine: ${mine ?? "None"}`}>
         <View style={styles.bleed}>
+          <Message time="09:40" testID="chat-time-line">
+            See you at the lake
+          </Message>
           <Message
+            time="09:41"
             testID="chat-reacted-in"
             menu={
               <ContextMenu.Item icon={<Reply />} onSelect={() => setLast("Reply")}>
@@ -275,7 +275,7 @@ export function ChatScreen() {
             reacted={
               <>
                 <Message.Reaction emoji="❤️" avatars={<Avatar name="Sam" variant="gradient" />} testID="chat-reacted-heart" />
-                {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" />} onPress={() => setMine(null)} testID="chat-reacted-mine" /> : null}
+                {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" variant="gradient" color="info" />} onPress={() => setMine(null)} testID="chat-reacted-mine" /> : null}
               </>
             }
           >
@@ -283,13 +283,14 @@ export function ChatScreen() {
           </Message>
           <Message
             direction="outgoing"
+            time="09:42"
             testID="chat-reacted-out"
             reacted={
               <>
                 <Message.Reaction emoji={"\u{1F525}"} count={3} testID="chat-reacted-count" />
                 <Message.Reaction emoji={"\u{1F602}"} selected avatars={
                     <>
-                      <Avatar name="You" />
+                      <Avatar name="You" variant="gradient" color="info" />
                       <Avatar name="Sam" variant="gradient" />
                     </>
                   } testID="chat-reacted-two" />
@@ -297,6 +298,26 @@ export function ChatScreen() {
             }
           >
             The lake was colder than it looks
+          </Message>
+          <Message
+            media
+            accessibilityLabel="Photo"
+            time="09:43"
+            testID="chat-reacted-photo"
+            reacted={
+              <Message.Reaction
+                emoji={"\u{1F602}"}
+                avatars={
+                  <>
+                    <Avatar name="Sam" variant="gradient" />
+                    <Avatar name="Kim" variant="gradient" color="success" />
+                  </>
+                }
+                testID="chat-reacted-photo-laugh"
+              />
+            }
+          >
+            <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
           </Message>
         </View>
       </Section>
@@ -386,13 +407,15 @@ export function ChatScreen() {
   )
 }
 
+/** A lake's photo, a real one (Unsplash), as a conversation would carry it. */
+const LAKE = { uri: "https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=900&q=70" }
+
 const styles = StyleSheet.create({
   // The section's 16 aside: a conversation runs the screen's width, its messages keep their own insets
   bleed: { marginHorizontal: -16 },
   // A chat's end: the conversation over its composer, the emoji panel under it
   panelChat: { height: 560, justifyContent: "flex-end" },
   panelTranscript: { flex: 1, justifyContent: "flex-end", paddingBottom: 8 },
-  photo: { width: 240, height: 180, backgroundColor: "#6E8FB4" },
-  sun: { position: "absolute", top: 34, end: 44, width: 52, height: 52, borderRadius: 26, backgroundColor: "#F2D27A" },
-  lake: { position: "absolute", start: 0, end: 0, bottom: 0, height: 64, backgroundColor: "#3F5D7D" },
+  // A 4:3 photo as wide as the messenger shows one (300, the most its code gives a photo); the lake's blue till it loads
+  photo: { width: 300, height: 225, backgroundColor: "#5B7FA6" },
 })
