@@ -56,8 +56,9 @@ export function overlayTiming(theme: Theme, motion: OverlayMotion = "dialog"): O
   }
   if (large) {
     // iOS's sheet, measured frame by frame (a UIKit sheet's presentation layers on the iOS 26.2 and 27.2 simulators,
-    // medium, large and a custom detent): a critically damped spring of ω 18.2 rad/s both ways, within a point of its
-    // place at 500ms; so the sheet slides in from the screen's edge rather than appearing
+    // medium, large and a custom detent; iOS 27.2's screen recorded at 60fps under a frame clock, presented and
+    // dismissed, large and medium): a critically damped spring of ω 18.2 rad/s both ways, within a point of its place
+    // at 500ms; so the sheet slides in from the screen's edge rather than appearing
     return { enter: IOS_SHEET.duration, exit: IOS_SHEET.duration, enterEasing: IOS_SHEET.easing, exitEasing: IOS_SHEET.easing }
   }
   return {
@@ -68,8 +69,11 @@ export function overlayTiming(theme: Theme, motion: OverlayMotion = "dialog"): O
   }
 }
 
-/** iOS's sheet presentation: UIKit's critically damped spring, ω 18.2 rad/s, over 500ms both ways */
-const IOS_SHEET = { duration: 500, easing: criticalSpringEasing(18.2, 500) }
+/**
+ * iOS's sheet presentation: UIKit's critically damped spring, ω 18.2 rad/s, over 500ms both ways. The same spring takes
+ * a sheet a drag let go back to its place or away, at the finger's speed (BottomSheet).
+ */
+export const IOS_SHEET = { omega: 18.2, duration: 500, easing: criticalSpringEasing(18.2, 500) }
 
 /** One easing per curve: a new function each render would restart a running animation. */
 const curves = new Map<string, EasingFunction>()
@@ -120,9 +124,12 @@ function bezier(x1: number, y1: number, x2: number, y2: number): EasingFunction 
 
 /**
  * Keeps an overlay mounted while it animates out: `progress` runs 0 to 1 as it opens and back as it closes, and
- * `mounted` turns false once it has closed. The timing is a dialog's (`overlayTiming`) unless given.
+ * `mounted` turns false once it has closed. The timing is a dialog's (`overlayTiming`) unless given. With `fromPaint`
+ * an opening from nothing starts its clock on the browser's first frame drawn of it, as UIKit presents a view once it is
+ * laid out: React Native Web's timing reads the clock as it starts, and a heavy sheet laid out and painted after that
+ * (a long list) stood most of the way up in its first frame drawn, then crept the rest.
  */
-export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}) {
+export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}, fromPaint = false) {
   const theme = useTheme()
   const base = overlayTiming(theme)
   const { enter = base.enter, exit = base.exit, enterEasing = base.enterEasing, exitEasing = base.exitEasing, enterDelay = base.enterDelay ?? 0 } = timing
@@ -141,11 +148,28 @@ export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}) 
       delay: open ? enterDelay : 0,
       useNativeDriver: false,
     })
-    animation.start(({ finished }) => {
-      if (finished && !open) setExiting(false)
-    })
-    return () => animation.stop()
-  }, [open, progress, enter, exit, enterEasing, exitEasing, enterDelay])
+    const start = () =>
+      animation.start(({ finished }) => {
+        if (finished && !open) setExiting(false)
+      })
+    // From nothing, the clock starts a frame after the first one drawn of the overlay (its layout and paint done): the
+    // first frame it shows stands where it starts. One that opens again on its way out goes on from where it stands
+    let frame: number | null = null
+    let from = 1
+    progress.stopAnimation((value) => (from = value))
+    if (open && fromPaint && Platform.OS === "web" && from === 0 && typeof requestAnimationFrame === "function") {
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          frame = null
+          start()
+        })
+      })
+    } else start()
+    return () => {
+      if (frame != null) cancelAnimationFrame(frame)
+      animation.stop()
+    }
+  }, [open, progress, enter, exit, enterEasing, exitEasing, enterDelay, fromPaint])
   return { mounted: open || exiting, progress }
 }
 
@@ -168,10 +192,12 @@ export type OverlayProps = {
   enter?: number
   /** The time of the exit in ms, in place of the token's. */
   exit?: number
+  /** The exit's curve, in place of the platform's: an iOS sheet a drag let go leaves on its spring at the finger's speed. */
+  exitEasing?: EasingFunction
   /** Called once it has left: its exit has ended and it is gone. */
   onExited?: () => void
   /** The scrim's opacity from the progress, when it does not follow the progress itself (an Android dialog's fade). */
-  scrimOpacity?: (progress: Animated.Value, open: boolean) => Animated.AnimatedInterpolation<number>
+  scrimOpacity?: (progress: Animated.Value, open: boolean) => Animated.AnimatedInterpolation<number> | Animated.AnimatedMultiplication
   testID?: string
   /**
    * The overlay, given its opening progress (0 to 1), whether it is opening, and `focus`: props for the element that
@@ -200,7 +226,7 @@ export function Overlay(props: OverlayProps) {
   return useStillCopy() ? null : <OverlayLayer {...props} />
 }
 
-function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, onBack, motion, enter, exit, onExited, scrimOpacity, testID, children }: OverlayProps) {
+function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, onBack, motion, enter, exit, exitEasing, onExited, scrimOpacity, testID, children }: OverlayProps) {
   const theme = useTheme()
   // On iOS an overlay that opens while another one leaves waits for it: a Modal presented while another is dismissed
   // is presented from it, and UIKit takes it away with it (a menu item that opens a dialog showed no dialog). It looks
@@ -241,7 +267,8 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
         }
       : NO_FOCUS
   const timing = overlayTiming(theme, motion)
-  const { mounted, progress } = usePresence(show, { ...timing, enter: enter ?? timing.enter, exit: exit ?? timing.exit })
+  // A sheet's and a dialog's opening is timed from its first frame drawn; a menu's own clock starts as it is placed
+  const { mounted, progress } = usePresence(show, { ...timing, enter: enter ?? timing.enter, exit: exit ?? timing.exit, exitEasing: exitEasing ?? timing.exitEasing }, motion !== "menu")
   const wasMounted = useRef(mounted)
   useEffect(() => {
     if (wasMounted.current && !mounted) onExited?.()

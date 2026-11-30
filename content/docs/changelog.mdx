@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.5 (2026-11-30)
+
+### Fixed
+
+- **A sheet rises from the screen's edge however long it takes to lay out, in a browser (BottomSheet, and Dialog).** Its spring's clock started as the sheet mounted, before the browser laid it out and painted it, so a heavy sheet (a long list of places with radios) stood most of the way up in its first frame drawn and crept the rest. Now an opening from nothing starts its clock on the first frame drawn of it, as UIKit presents a view once it is laid out:
+  - read with the CPU six times slower, its first moving frame was 0.22 to 0.4 of the way up, and is 0.04 to 0.09 now;
+  - a sheet or dialog opened again on its way out goes on from where it stands; a menu keeps its own clock.
+- **A sheet opened again with other content starts from under the screen's edge (BottomSheet on a phone).** Its height stayed from the last time it showed until it was measured again, so a sheet kept mounted for other content (one filter, then another) rose from the last height; it forgets it once it is gone. In a browser the way up is a share of the sheet's own height, never a height read a frame late (a sheet whose bar laid out after its content jumped up, back down and up again in its first frames).
+- **A sheet moves as iOS 27.2's does, read from 60fps recordings of the simulator (BottomSheet on iOS).**
+  - The dim (20%) follows the sheet's place, under a drag too.
+  - A drag let go goes back short of 0.44 of the sheet's height and closes past it (a third before): a held finger let iOS's sheet go back from 41.9% of its height and closed it from 46.8%.
+  - Let go, the sheet goes back or away on UIKit's sheet spring at the finger's speed; a finger held still a tenth of a second lets it go at no speed (the last move's speed was kept, so a held sheet was flung on).
+- Docs: the BottomSheet page tells how the iOS sheet rises and lets go.
+- Example: a Long list sheet (160 places with radios); with the CPU six times slower its first frame drawn stands at the edge and its first moving frame is under 0.15 of the way; a sheet rises on UIKit's spring and never back down; a held finger lets it go back short of 0.44 and away past it, the dim following.
+
 ## @plexui/react-native 0.31.4 (2026-11-30)
 
 ### Fixed

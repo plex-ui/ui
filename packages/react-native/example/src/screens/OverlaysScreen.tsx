@@ -1,4 +1,4 @@
-import { ActionSheet, Avatar, BottomSheet, Button, Dialog, Input, Menu, Text, toast, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, BottomSheet, Button, Dialog, Input, Menu, RadioGroup, Text, toast, useTheme } from "@plexui/react-native"
 import { Copy, Download, Email, Link, Pencil, RemoveTrash, Share } from "@plexui/react-native/icons"
 import { useContext, useEffect, useRef, useState, type ComponentRef } from "react"
 import { StyleSheet, View } from "react-native"
@@ -17,6 +17,9 @@ export function OverlaysScreen() {
   const theme = useTheme()
   const [dialog, setDialog] = useState<"two" | "three" | "field" | "message" | null>(null)
   const [sheet, setSheet] = useState(false)
+  // A sheet of a long list, as a place picker: heavy to lay out, it still rises from the screen's edge
+  const [places, setPlaces] = useState(false)
+  const [place, setPlace] = useState(PLACES[0])
   const [actions, setActions] = useState(false)
   // An action sheet from its button: on iOS 26 a glass panel at the button, no Cancel
   const [sourced, setSourced] = useState(false)
@@ -72,6 +75,9 @@ export function OverlaysScreen() {
           </Button>
           <Button color="secondary" variant="soft" onPress={() => setActions(true)} testID="open-actions">
             Action sheet
+          </Button>
+          <Button color="secondary" variant="soft" onPress={() => setPlaces(true)} testID="open-long-sheet">
+            Long list
           </Button>
         </Row>
         <Row>
@@ -210,6 +216,15 @@ export function OverlaysScreen() {
           </Button>
         </View>
       </BottomSheet>
+      <BottomSheet open={places} onOpenChange={setPlaces} title="Place" testID="long-sheet">
+        <RadioGroup aria-label="Place" value={place} onChange={setPlace}>
+          {PLACES.map((name, index) => (
+            <RadioGroup.Item key={name} value={name} description={`${(index * 37) % 900 + 12} km away`}>
+              {name}
+            </RadioGroup.Item>
+          ))}
+        </RadioGroup>
+      </BottomSheet>
       <ActionSheet
         open={actions}
         onOpenChange={setActions}
@@ -237,3 +252,6 @@ export function OverlaysScreen() {
 const styles = StyleSheet.create({
   sheet: { gap: 16 },
 })
+
+/** A long list of places for the long sheet. */
+const PLACES = Array.from({ length: 160 }, (_, index) => `Place ${index + 1}`)

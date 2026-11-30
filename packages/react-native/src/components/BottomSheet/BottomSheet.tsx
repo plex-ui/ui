@@ -5,7 +5,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { childrenOfType, flattenChildren } from "../../internal/children"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
-import { iosDim, Overlay, ANDROID_DIM } from "../../internal/Overlay"
+import { iosDim, Overlay, ANDROID_DIM, IOS_SHEET } from "../../internal/Overlay"
 import { isRTL } from "../../internal/direction"
 import { criticalSpringEasing } from "../../internal/motion"
 import { sameLook } from "../../internal/sameLook"
@@ -142,12 +142,22 @@ function BottomSheetPage(_: BottomSheetPageProps) {
 /**
  * When a drag closes the sheet. Android's sheet: past 0.8cm (about 50dp), or on a flick down of 3500 px/s
  * (about 1.33dp per ms, the unit of PanResponder's velocity); a flick up as fast keeps it. An iOS sheet closes past
- * about a third of its height, or on a firm flick.
+ * 0.44 of its height, or on a firm flick: iOS 27.2's sheet let go by a held finger went back from 41.9% of its height
+ * (large) and 30% (medium) and closed from 46.8% and 45.6%.
  */
 const RELEASE = {
   android: { distance: () => 50, velocity: 1.33 },
-  ios: { distance: (height: number) => (height || 1) * 0.3, velocity: 1 },
+  ios: { distance: (height: number) => (height || 1) * 0.44, velocity: 1 },
 }
+
+/** UIKit's sheet spring (critically damped, ω 18.2) in Animated.spring's terms: a sheet a drag let go goes back on it. */
+const IOS_SETTLE = { stiffness: IOS_SHEET.omega ** 2, damping: 2 * IOS_SHEET.omega, mass: 1, overshootClamping: true }
+
+/** How a drag let the sheet go when it closed it: the finger's speed down (points a second) and how far it had come. */
+export type SheetRelease = { velocity: number; offset: number }
+
+/** A finger still this long (ms) before it lets go lets the sheet go at no speed. */
+const STILL_MS = 100
 
 /** Android's sheet goes back to its place over 250ms for each 0.8cm of the drag, on the default ease curve. */
 const ANDROID_SETTLE = { duration: 250, distance: 50, easing: Easing.bezier(0.25, 0.1, 0.25, 1) }
@@ -189,6 +199,8 @@ type ContentHandlers = {
  * field takes as it starts is taken from it as it moves, as on the web.
  */
 function sheetGesture(drag: Animated.Value) {
+  // How the last drag that closed the sheet let it go, until it opens again (iOS: the sheet leaves at its speed)
+  let released: SheetRelease | null = null
   let state: GestureState = { dismissible: false, height: 0, onOpenChange: () => {}, android: false, reduced: false, active: ROOT }
   // Each screen's content (the root's and each page's), by its key; the drag reads the one on top (Android)
   const metrics = new Map<string, ContentMetrics>()
@@ -206,14 +218,19 @@ function sheetGesture(drag: Animated.Value) {
   let tookStart = false
   let tracking = false
   let from = 0
-  const settle = () => {
+  // When the finger last moved: PanResponder keeps the last move's speed, so a finger held still and let go would fling
+  // the sheet at a speed it no longer had
+  let movedAt = 0
+  // Back to its place: Android's over a time for the way, iOS's on UIKit's sheet spring from the finger's speed (points
+  // a second), as a held finger, or a flick too short to close it, lets iOS 27.2's sheet go
+  const settle = (velocity = 0) => {
     if (state.reduced) drag.setValue(0)
     else if (state.android) {
       drag.stopAnimation((value) => {
         const duration = (ANDROID_SETTLE.duration * Math.max(0, value)) / ANDROID_SETTLE.distance
         Animated.timing(drag, { toValue: 0, duration: Math.max(1, duration), easing: ANDROID_SETTLE.easing, useNativeDriver: false }).start()
       })
-    } else Animated.spring(drag, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start()
+    } else Animated.spring(drag, { toValue: 0, velocity, ...IOS_SETTLE, useNativeDriver: false }).start()
   }
   const vertical = (dx: number, dy: number) => Math.abs(dy) > 4 && Math.abs(dy) > Math.abs(dx)
   // Android's sheet starts tracking a drag down past its slop, three times as far as sideways
@@ -248,6 +265,7 @@ function sheetGesture(drag: Animated.Value) {
         tracking = true
         from = gesture.dy
       }
+      movedAt = Date.now()
       drag.setValue(Math.max(0, gesture.dy - from))
     },
     onPanResponderRelease: (_, gesture) => {
@@ -257,15 +275,21 @@ function sheetGesture(drag: Animated.Value) {
       // A tap, or a touch that never moved past the slop, leaves the sheet in its place
       if (!followed) return
       const dy = gesture.dy - from
+      // A finger still for a tenth of a second lets go at no speed
+      const still = Date.now() - movedAt > STILL_MS
+      const vy = still ? 0 : gesture.vy
+      const vx = still ? 0 : gesture.vx
       const release = state.android ? RELEASE.android : RELEASE.ios
       const distance = release.distance(state.height)
       // Android's sheet closes past the distance or on a flick down (more down than sideways), never on a flick up
       const closes = state.android
-        ? !(gesture.vy < 0 && -gesture.vy >= release.velocity) && (dy >= distance || (gesture.vy >= release.velocity && Math.abs(gesture.vy) >= Math.abs(gesture.vx)))
-        : gesture.vy > release.velocity || (dy > distance && gesture.vy > -release.velocity)
-      // The sheet leaves from where the finger let it go; the drag resets when it opens again
-      if (state.dismissible && closes) state.onOpenChange(false)
-      else settle()
+        ? !(vy < 0 && -vy >= release.velocity) && (dy >= distance || (vy >= release.velocity && Math.abs(vy) >= Math.abs(vx)))
+        : vy > release.velocity || (dy > distance && vy > -release.velocity)
+      // The sheet leaves from where the finger let it go, at its speed; the drag resets when it opens again
+      if (state.dismissible && closes) {
+        released = { velocity: Math.max(0, vy) * 1000, offset: Math.max(0, dy) }
+        state.onOpenChange(false)
+      } else settle(vy * 1000)
     },
     onPanResponderTerminate: () => {
       onContent = false
@@ -277,6 +301,12 @@ function sheetGesture(drag: Animated.Value) {
     responder,
     update: (next: GestureState) => {
       state = next
+    },
+    /** How the drag that closed the sheet let it go, if one did since it opened. */
+    released: () => released,
+    /** The sheet opens again: no drag has closed it. */
+    opened: () => {
+      released = null
     },
     /** A screen that has gone (a page closed): its content starts again at its top when it opens again. */
     forget: (key: string) => {
@@ -834,8 +864,10 @@ export function BottomSheetBase({
   const responder = gesture.responder
   // A sheet that opens again starts from its place, not from where a drag closed it
   useLayoutEffect(() => {
-    if (open) drag.setValue(0)
-  }, [open, drag])
+    if (!open) return
+    drag.setValue(0)
+    gesture.opened()
+  }, [open, drag, gesture])
   const keyboard = useKeyboardHeight(open)
   // The keyboard drawn on the web reports its whole height from the screen's edge too: a preview whose safe area has
   // no navigation bar under it still clears all of it
@@ -1049,12 +1081,29 @@ export function BottomSheetBase({
   }
   const rootLook = look(ROOT)
   const rootMotion = pages.length > 0 ? { opacity: rootLook.opacity, transform: rootLook.transform } : undefined
-  // The sheet's way in and out, under the drag. Android's starts and ends 10 under the screen's edge, and leaves from
-  // where a drag let it go: the drag shrinks with the progress, so the sheet goes from there to its place under the edge
+  // The sheet's way in and out, under the drag: from just under the screen's edge (Android's 10 under it, a floating
+  // sheet's its inset), and away from where a drag let it go (the drag shrinks with the progress, so the sheet goes from
+  // there to its place under the edge). In a browser the way is a share of the sheet's own height: its height in state
+  // is a frame behind the sheet as drawn, and a sheet whose bar lays out after its content (263, then 337) jumped up,
+  // back down and up again in its first frames
+  const under = android ? ANDROID_OFFSCREEN : floatInset
   const slide = (progress: Animated.Value) =>
-    android
-      ? Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [(height || screen) + ANDROID_OFFSCREEN, 0] }), Animated.multiply(drag, progress))
-      : Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [(height || screen) + floatInset, 0] }), drag)
+    web
+      ? [
+          { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: ["100%", "0%"] }) },
+          { translateY: Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [under, 0] }), Animated.multiply(drag, progress)) },
+        ]
+      : [{ translateY: Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [(height || screen) + under, 0] }), Animated.multiply(drag, progress)) }]
+  // iOS's dim follows the sheet's place, under a drag too (20% at its place, less by the share of its way it has gone)
+  const way = (height || screen) + under
+  const sheetDim = (progress: Animated.Value) => Animated.multiply(progress, drag.interpolate({ inputRange: [0, way], outputRange: [1, 0], extrapolate: "clamp" }))
+  // A sheet a drag let go leaves on UIKit's sheet spring at the finger's speed, over the way left to it
+  const release = !open && !android && !reduced ? gesture.released() : null
+  const releaseVelocity = release && way - release.offset > 1 ? release.velocity / (way - release.offset) : 0
+  const exitEasing = useMemo(
+    () => (releaseVelocity > 0 ? criticalSpringEasing(IOS_SHEET.omega, IOS_SHEET.duration, releaseVelocity) : undefined),
+    [releaseVelocity],
+  )
   const topRadius = floating ? floatRadiusTop : radius
   return (
     <Overlay
@@ -1063,10 +1112,17 @@ export function BottomSheetBase({
       // Back and Escape close the page on top, not the sheet
       onBack={currentPage ? () => currentPage.props.onOpenChange(false) : undefined}
       scrim={android ? ANDROID_DIM.sheet : iosDim(theme)}
+      scrimOpacity={android || reduced ? undefined : sheetDim}
       dismissible={dismissible}
       motion="sheet"
       exit={exit}
-      onExited={onExited}
+      exitEasing={exitEasing}
+      // Gone, it forgets its height: one that opens again with other content (another filter) is measured again
+      // before it rises, and a phone's way up starts under the screen's edge, not from the last height
+      onExited={() => {
+        setHeight(0)
+        onExited?.()
+      }}
       testID={testID}
     >
       {(progress, _opening, focus) => (
@@ -1109,7 +1165,7 @@ export function BottomSheetBase({
                 paddingBottom: sheetPadding,
                 // With reduced motion it fades in place, and follows only the finger
                 opacity: reduced ? progress : undefined,
-                transform: [{ translateY: reduced ? drag : slide(progress) }],
+                transform: reduced ? [{ translateY: drag }] : slide(progress),
               },
             ]}
           >
