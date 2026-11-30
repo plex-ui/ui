@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.13 (2026-11-30)
+
+### Added
+
+- **`BottomSheet.Page`: pages inside a sheet, as a NavigationStack in an iOS sheet.** A page stands over the sheet's root with Back at its bar's leading edge, its own `title` and `action`, and goes back to the root; the sheet keeps its place and its height (a page fills it). Back, a swipe back on iOS, Escape and Android's back close the page, not the sheet; a tap on the dim and a drag down still close the sheet. Pages open in the order they come among the children.
+  - iOS: iOS 27.2's push in a sheet, measured on the simulator at 60fps. The page comes in from the trailing edge on a critically damped spring of 20 rad/s that starts at 10.4 widths a second (the distance left .83, .70, .56, .45, .35 after each frame), in place in about 0.38s, its corners the sheet's and a soft shadow on its leading edge. The root goes 0.3 of the width to the leading side under a dim that reaches black at 11%. Back is the same the other way.
+  - The bar's items stay in place over the moving screens. An item both screens have (a confirm, a page's Back over another page) stays as it is; Close fades out from 50 to 150ms and Back in from 140 to 250ms. The titles ride their screens.
+  - A swipe toward the trailing side takes the page with the finger, from anywhere on it that does not take the drag itself and from its leading 24pt whatever is there. Let go past half the width, or flicked, the page goes back; else it returns to its place.
+  - Android: Material's shared axis X, 450ms on the emphasized curve, the screens 30dp apart, the root fading out over the first 35% and the page in over the rest. With reduced motion the page fades over the root.
+  - On the web focus goes into the page as it comes in and back to its row as it goes, and the screen under it is inert.
+- Bar items that differ only in their `testID` count as the same item, so they stay in place in a Toolbar's push too.
+- Docs: a Pages example and `BottomSheet.Page`'s props on the Bottom Sheet page. Example: a sheet with a page, tested for the push and the pop on both platforms, Escape, and the swipe back.
+
 ## @plexui/react-native 0.28.12 (2026-11-30)
 
 ### Changed

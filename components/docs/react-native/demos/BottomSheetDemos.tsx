@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BottomSheet, Button, Card, Chip, Input, NavigationButton, Text } from '@plexui/react-native';
+import { BottomSheet, Button, Card, Chip, Input, List, ListItem, NavigationButton, Text } from '@plexui/react-native';
 import { View } from 'react-native';
 import { Email } from '@plexui/react-native/icons';
 import { DemoControlBoolean, controlsTableStyle, Segments } from '../../ButtonDemos';
@@ -183,6 +183,43 @@ export const Filters = docsDemo(function Filters() {
             </Button>
           </BottomSheet.Footer>
         ) : null}
+      </BottomSheet>
+    </RNScreen>
+  );
+});
+
+const SORTS = ['Relevance', 'Distance', 'Rating', 'Price'];
+
+/**
+ * A sheet with a page inside it, as a NavigationStack in an iOS sheet: the root's row opens Sort by over it, with Back
+ * and its own title; the confirm both screens have stays in its place while the page comes in from the trailing edge,
+ * and a swipe toward the trailing side, Back, Escape or Android's back take it back. On Android Material's shared axis.
+ */
+export const Pages = docsDemo(function Pages() {
+  const { open, setOpen, hideTrigger } = useSheetState();
+  const [sorting, setSorting] = useState(false);
+  const [sort, setSort] = useState('Relevance');
+  const [openNow, setOpenNow] = useState(false);
+  const show = (next: boolean) => {
+    setOpen(next);
+    if (!next) setSorting(false);
+  };
+  const apply = <NavigationButton action="confirm" accessibilityLabel="Apply" onPress={() => show(false)} />;
+  return (
+    <RNScreen screen minHeight={520}>
+      <Trigger label="Filters" hidden={hideTrigger} onPress={() => show(true)} />
+      <BottomSheet open={open} onOpenChange={show} title="Filters" detent="medium" grouped action={apply}>
+        <List>
+          <ListItem label="Sort by" value={sort} onPress={() => setSorting(true)} />
+          <ListItem label="Open now" checked={openNow} onCheckedChange={setOpenNow} />
+        </List>
+        <BottomSheet.Page open={sorting} onOpenChange={setSorting} title="Sort by" action={apply}>
+          <List>
+            {SORTS.map((option) => (
+              <ListItem key={option} label={option} selected={sort === option} onPress={() => setSort(option)} />
+            ))}
+          </List>
+        </BottomSheet.Page>
       </BottomSheet>
     </RNScreen>
   );

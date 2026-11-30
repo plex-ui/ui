@@ -1138,3 +1138,140 @@ for (const platform of ["ios", "android"] as const) {
     expect(look.ink).toContain("rgb(254, 220, 186)")
   })
 }
+
+/** A sheet's page, frame by frame from the next frame for `ms`: its offset from the sheet's left, its opacity, and where each confirm stands. */
+const sampleSheetPage = (page: Page, ms = 700) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<{ t: number; offset: number | null; opacity: number | null; confirms: { left: number; seen: number; inPage: boolean }[] }[]>((resolve) => {
+        const frames: { t: number; offset: number | null; opacity: number | null; confirms: { left: number; seen: number; inPage: boolean }[] }[] = []
+        const start = performance.now()
+        const left = (id: string, from: number) => {
+          const element = document.querySelector(`[data-testid="${id}"]`)
+          return element ? element.getBoundingClientRect().left - from : null
+        }
+        // How much of an element shows: its opacity and its ancestors'
+        const seen = (element: Element) => {
+          let opacity = 1
+          for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+          return opacity
+        }
+        const tick = () => {
+          const sheet = document.querySelector('[role="dialog"]')!.getBoundingClientRect()
+          const layer = document.querySelector('[data-testid="paged-page"]')
+          frames.push({
+            t: performance.now() - start,
+            offset: left("paged-page", sheet.left),
+            opacity: layer ? Number(getComputedStyle(layer).opacity) : null,
+            // Every confirm drawn (each screen's own and the copies over a move): where it is, how much of it shows, and
+            // whether it stands in the moving page, under its clip
+            confirms: [...document.querySelectorAll('[data-testid="paged-confirm"], [data-testid="paged-page-confirm"]')].map((element) => ({
+              left: element.getBoundingClientRect().left - sheet.left,
+              seen: seen(element),
+              inPage: element.closest('[data-testid="paged-page"]') != null,
+            })),
+          })
+          if (performance.now() - start < ms) requestAnimationFrame(tick)
+          else resolve(frames)
+        }
+        requestAnimationFrame(tick)
+      }),
+    ms,
+  )
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a sheet's page comes in over its root and goes back as the platform's push and pop, the sheet staying open (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-paged-sheet").click()
+    await expect(page.getByTestId("paged-sort")).toBeVisible()
+    // The sheet in its place first: a click waits for what it presses to stand still
+    await page.waitForTimeout(700)
+    const width = (await box(page, "paged-sheet-scrim")).width
+    const confirmLeft = (await box(page, "paged-confirm")).left - (await box(page, "paged-sheet-scrim")).left
+    const pushing = sampleSheetPage(page)
+    await page.getByTestId("paged-sort").click()
+    const push = (await pushing).filter((frame) => frame.offset != null)
+    const last = push[push.length - 1]
+    expect(last.offset).toBeCloseTo(0, 0)
+    expect(last.opacity).toBe(1)
+    if (platform === "ios") {
+      // From the trailing edge, on a spring that starts moving at once: past 30% of the way four frames in (native
+      // 44% at 66ms), in place within 0.45s
+      expect(push[0].offset!).toBeGreaterThan(width * 0.6)
+      expect(push[4].offset!).toBeLessThan(width * 0.7)
+      expect(push.every((frame, index) => index === 0 || frame.offset! <= push[index - 1].offset! + 0.5)).toBe(true)
+      expect(push.find((frame) => frame.offset! < 2)!.t - push[0].t).toBeLessThan(450)
+      // The confirm both screens have stays in place over the moving page, one of it shown all along, above the page's clip
+      for (const frame of push) {
+        const shown = frame.confirms.filter((confirm) => confirm.seen > 0.01)
+        expect(shown).toHaveLength(1)
+        expect(shown[0].seen).toBe(1)
+        expect(Math.abs(shown[0].left - confirmLeft)).toBeLessThan(1)
+        if (frame.offset! > 1) expect(shown[0].inPage).toBe(false)
+      }
+    } else {
+      // Material's shared axis X: 30dp to its place, faded in over the last 65%
+      expect(push[0].offset!).toBeCloseTo(30, 0)
+      expect(push[0].opacity).toBe(0)
+      expect(push.every((frame) => frame.offset! <= 30.5)).toBe(true)
+    }
+    // Back is the page's leading item; the root's Close is not read under it
+    await expect(page.getByTestId("paged-page").getByRole("button", { name: "Back" })).toBeVisible()
+    await expect(page.getByTestId("paged-sheet").getByRole("button", { name: "Close" })).toHaveCount(0)
+    // Focus went into the page
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("paged-page")
+    await page.waitForTimeout(300)
+    const popping = sampleSheetPage(page)
+    await page.getByTestId("paged-page").getByRole("button", { name: "Back" }).click()
+    const pop = (await popping).filter((frame) => frame.offset != null)
+    expect(pop.every((frame, index) => index === 0 || frame.offset! >= pop[index - 1].offset! - 0.5)).toBe(true)
+    expect(pop[pop.length - 1].offset!).toBeGreaterThan(platform === "ios" ? width - 4 : 25)
+    await expect(page.getByTestId("paged-page")).toHaveCount(0)
+    await expect(page.getByTestId("paged-sheet")).toBeVisible()
+    // Focus is back on the row that opened the page
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("paged-sort")
+  })
+
+  test(`Escape closes a sheet's page, not the sheet (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-paged-sheet").click()
+    await page.getByTestId("paged-sort").click()
+    await expect(page.getByTestId("paged-page")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("paged-page")).toHaveCount(0)
+    await expect(page.getByTestId("paged-sheet")).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("paged-sheet")).toHaveCount(0)
+  })
+}
+
+test("a swipe back takes a sheet's page with the finger: let go short and slow it returns, past half it goes back (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-paged-sheet").click()
+  await page.getByTestId("paged-sort").click()
+  await expect(page.getByTestId("paged-page")).toBeVisible()
+  await page.waitForTimeout(600)
+  const layer = await box(page, "paged-page")
+  const drag = async (from: { x: number; y: number }, to: number, slow: boolean) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    for (let step = 1; step <= 12; step++) {
+      await page.mouse.move(from.x + (layer.width * to * step) / 12, from.y)
+      if (slow) await page.waitForTimeout(50)
+    }
+    const offset = (await box(page, "paged-page")).left - layer.left
+    if (slow) await page.waitForTimeout(150)
+    await page.mouse.up()
+    return offset
+  }
+  // A fifth of the way, slowly: the page follows the finger, then returns to its place
+  const followed = await drag({ x: layer.left + 120, y: layer.top + layer.height * 0.8 }, 0.2, true)
+  expect(followed).toBeGreaterThan(layer.width * 0.12)
+  await expect.poll(async () => (await box(page, "paged-page")).left - layer.left).toBeCloseTo(0, 0)
+  // From the leading edge over a row, past half the width: the page goes back and the row is not pressed
+  const row = await box(page, "paged-rating")
+  await drag({ x: layer.left + 8, y: row.top + row.height / 2 }, 0.6, false)
+  await expect(page.getByTestId("paged-page")).toHaveCount(0)
+  await expect(page.getByTestId("paged-sort")).toContainText("Distance")
+  await expect(page.getByTestId("paged-sheet")).toBeVisible()
+})

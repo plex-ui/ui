@@ -91,6 +91,25 @@ const changed = draft.join() !== applied.join()
   ) : null}
 </BottomSheet>`
 
+export const pagesCode = `import { BottomSheet, List, ListItem, NavigationButton } from "@plexui/react-native"
+
+const [sorting, setSorting] = useState(false)
+const apply = <NavigationButton action="confirm" accessibilityLabel="Apply" onPress={() => setOpen(false)} />
+
+<BottomSheet open={open} onOpenChange={setOpen} title="Filters" detent="medium" grouped action={apply}>
+  <List>
+    <ListItem label="Sort by" value={sort} onPress={() => setSorting(true)} />
+    <ListItem label="Open now" checked={openNow} onCheckedChange={setOpenNow} />
+  </List>
+  <BottomSheet.Page open={sorting} onOpenChange={setSorting} title="Sort by" action={apply}>
+    <List>
+      {sorts.map((option) => (
+        <ListItem key={option} label={option} selected={sort === option} onPress={() => setSort(option)} />
+      ))}
+    </List>
+  </BottomSheet.Page>
+</BottomSheet>`
+
 <UsageBlock>{`import { BottomSheet } from "@plexui/react-native"`}</UsageBlock>
 
 A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
@@ -122,12 +141,22 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
   <RNExample demo="bottom-sheet/Filters" />
 </ComponentPreview>
 
+### Pages
+
+<ComponentPreview details={<>
+  <p><code>BottomSheet.Page</code> opens a page inside the sheet, as a NavigationStack in an iOS sheet: its row on the root opens it, and the page stands over the root with Back at its bar&apos;s leading edge, its own <code>title</code> and its own <code>action</code>, the sheet keeping its place and its height (a page fills the sheet; give the sheet a <code>detent</code> when a page is taller than the root). Back, a swipe toward the trailing side, Escape and Android&apos;s back call the page&apos;s <code>onOpenChange(false)</code>; a tap on the dim and a drag down still close the whole sheet. Pages open in the order they come among the children, so a page after an open one opens over it.</p>
+  <p>On iOS the page comes in as iOS 27.2 pushes one in a sheet: from the trailing edge on a critically damped spring of 20 rad/s that starts at once, in place in about 0.38s, its corners the sheet&apos;s and a soft shadow on its leading edge; the root goes 0.3 of the width to the leading side under a dim that reaches black at 11%. The bar&apos;s items stay in place over the moving screens: an item both screens have (the confirm here, a page&apos;s Back over another page) stays as it is, and the rest fade, Close out from 50 to 150ms and Back in from 140 to 250ms; the titles ride their screens. Back is the same the other way. The swipe takes the page with the finger from anywhere on it that does not take the drag itself, and from its leading 24pt whatever is there; let go past half the width, or flicked that way, it goes back, else the page returns. On Android it is Material&apos;s shared axis X: 450ms on the emphasized curve, the screens 30dp apart, the root fading out over the first 35% and the page in over the rest. With reduced motion the page fades over the root. On the web focus goes into the page as it comes in and back to its row as it goes, and the root under it is inert.</p>
+</>} code={pagesCode} previewMinHeight={168}>
+  <RNExample demo="bottom-sheet/Pages" />
+</ComponentPreview>
+
 ## Platforms
 
 | | iOS 26 | Android |
 | --- | --- | --- |
 | Native component | Sheet | Modal bottom sheet |
 | Look | Bar with Close and a centered title | A sheet with 35dp top corners, no handle; Close in a glass circle concentric with the corner and a centered title |
+| Pages | A push from the trailing edge on a spring, the root 0.3 of the width aside under a dim; swipe back | Material's shared axis X, 30dp and a fade through |
 
 On Android the content and the actions stand 12dp from the sheet's sides, as a page's groups; a screen that keeps its content at Material's compact 16dp sets `--bottom-sheet-android-padding-inline`.
 
@@ -140,7 +169,7 @@ On Android the content and the actions stand 12dp from the sheet's sides, as a p
   { prop: "onOpenChange", type: "(open: boolean) => void", description: "Called with false when a tap on the dim, a drag down, Close or Back closes it (required)" },
   { prop: "title", type: "ReactNode", description: "A title in the sheet's bar: centered on iOS, at the start on Android" },
   { prop: "hero", type: '{ icon?: ReactNode; title: ReactNode; description?: ReactNode; tone?: "accent" | "secondary" | "success" | "warning" | "danger" }', description: "A hero header at the top of the content instead of a title in the bar: a symbol over a large centered title; the bar keeps Close alone" },
-  { prop: "children", type: "ReactNode", description: "The content; it scrolls when it is taller than the screen" },
+  { prop: "children", type: "ReactNode", description: "The content; it scrolls when it is taller than the screen. BottomSheet.Footer pins actions under it; BottomSheet.Page opens a page over it" },
   { prop: "floating", type: 'boolean | "auto"', default: "false", description: "iOS 26: the sheet floats 8pt in from the sides and bottom, its top corners 36pt and its bottom ones 44pt; \"auto\" floats a sheet short of the screen only (large, and a content sheet that reaches the top, meet the edges); by default the sheet meets the edges; a bottom Toolbar inside reads the safe area less the 8, and useSheetFloatInset() gives the number (8 floating, else 0) to an app's own chrome on the safe area. Android keeps its sheet at the edge" },
   { prop: "action", type: "ReactNode", description: "The bar's trailing action across from Close: a NavigationButton action=\"confirm\", the bar's prominent action, gray while disabled; or a word that acts on the list under it, a Button variant=\"ghost\" (Select All, Edit): on iOS a glass capsule in the label color, on Android the bar's glass pill. The title stays in the bar's middle, Close's side taking the word's width" },
   { prop: "detent", type: '"content" | "medium" | "large" | number', default: '"content"', description: "The sheet's height: as tall as its content, half the screen, as tall as it can be (16pt under the status bar on iOS, at it on Android), or a height in points; a fixed height leaves the room under short content empty" },
@@ -156,6 +185,20 @@ On Android the content and the actions stand 12dp from the sheet's sides, as a p
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The actions, top to bottom; pinned under the content, which scrolls above them" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the footer" },
+]} />
+
+### BottomSheet.Page
+
+<PropsTable data={[
+  { prop: "open", type: "boolean", description: "The page stands over the sheet's root, or over the open page before it among the children (required)" },
+  { prop: "onOpenChange", type: "(open: boolean) => void", description: "Called with false by Back, a swipe back (iOS), Escape and Android's back (required)" },
+  { prop: "title", type: "ReactNode", description: "The page's title in its bar" },
+  { prop: "action", type: "ReactNode", description: "The bar's trailing action, as the sheet's own; one both screens have stays in place through the move" },
+  { prop: "backLabel", type: "string", default: '"Back"', description: "Accessible name of Back" },
+  { prop: "children", type: "ReactNode", description: "The page's content; a BottomSheet.Footer among it pins actions under it" },
+  { prop: "grouped", type: "boolean", description: "The page holds grouped Lists; the sheet's own setting by default" },
+  { prop: "contentStyle", type: "StyleProp<ViewStyle>", description: "Style of the page's content area" },
+  { prop: "testID", type: "string", description: "Test id of the page" },
 ]} />
 
 ### Hooks

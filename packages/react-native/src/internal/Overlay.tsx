@@ -157,6 +157,11 @@ export type OverlayProps = {
   scrim?: string
   /** A tap outside, back or Escape dismisses it. An iOS alert asks for an action instead. @default true */
   dismissible?: boolean
+  /**
+   * Android's back, the web's Escape and a screen reader's escape go one step back instead (a sheet's page closes),
+   * whether or not it is dismissible; a tap outside still dismisses it.
+   */
+  onBack?: () => void
   /** Its times and curves from the motion tokens (`overlayTiming`). @default "dialog" */
   motion?: OverlayMotion
   /** The time of the entrance in ms, in place of the token's. */
@@ -195,7 +200,7 @@ export function Overlay(props: OverlayProps) {
   return useStillCopy() ? null : <OverlayLayer {...props} />
 }
 
-function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, motion, enter, exit, onExited, scrimOpacity, testID, children }: OverlayProps) {
+function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, onBack, motion, enter, exit, onExited, scrimOpacity, testID, children }: OverlayProps) {
   const theme = useTheme()
   // On iOS an overlay that opens while another one leaves waits for it: a Modal presented while another is dismissed
   // is presented from it, and UIKit takes it away with it (a menu item that opens a dialog showed no dialog). It looks
@@ -266,7 +271,7 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
       visible={mounted}
       transparent
       animationType="none"
-      onRequestClose={dismissible ? onDismiss : ignore}
+      onRequestClose={onBack ?? (dismissible ? onDismiss : ignore)}
       onDismiss={ios ? () => setPresented(false) : undefined}
       statusBarTranslucent
       navigationBarTranslucent
@@ -277,7 +282,7 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
         <View
           style={StyleSheet.absoluteFill}
           pointerEvents={show ? "box-none" : "none"}
-          onAccessibilityEscape={dismissible && show ? onDismiss : undefined}
+          onAccessibilityEscape={show ? (onBack ?? (dismissible ? onDismiss : undefined)) : undefined}
           // A web click in the overlay goes no further: React carries it from the Modal's portal up to the trigger's
           // own tree, where a List row whose Select opens from the whole row took a click on the scrim and opened its
           // menu again. Only the click: the responders listen on the document, and a press there is the click

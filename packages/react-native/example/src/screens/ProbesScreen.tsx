@@ -40,6 +40,11 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
+  // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
+  // confirm on its page
+  const [paged, setPaged] = useState(false)
+  const [sortPage, setSortPage] = useState(false)
+  const [sort, setSort] = useState("Distance")
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
   const [tip, setTip] = useState<"send" | "rate" | "ask" | "solid" | null>(null)
@@ -427,6 +432,38 @@ export function ProbesScreen() {
           <ListItem label="Recents" />
           <ListItem label="Favorites" />
         </List>
+      </BottomSheet>
+      <Button size="sm" onPress={() => setPaged(true)} testID="open-paged-sheet">
+        Filters
+      </Button>
+      <BottomSheet
+        open={paged}
+        onOpenChange={(next) => {
+          setPaged(next)
+          if (!next) setSortPage(false)
+        }}
+        title="Filters"
+        detent="medium"
+        action={<NavigationButton action="confirm" onPress={() => setPaged(false)} testID="paged-confirm" />}
+        testID="paged-sheet"
+      >
+        <List>
+          <ListItem label="Sort by" value={sort} onPress={() => setSortPage(true)} testID="paged-sort" />
+          <ListItem label="Open now" />
+        </List>
+        <BottomSheet.Page
+          open={sortPage}
+          onOpenChange={setSortPage}
+          title="Sort by"
+          action={<NavigationButton action="confirm" onPress={() => setPaged(false)} testID="paged-page-confirm" />}
+          testID="paged-page"
+        >
+          <List>
+            {["Distance", "Rating", "Price"].map((option) => (
+              <ListItem key={option} label={option} selected={sort === option} onPress={() => setSort(option)} testID={`paged-${option.toLowerCase()}`} />
+            ))}
+          </List>
+        </BottomSheet.Page>
       </BottomSheet>
       {/* A row whose menu picks an option is a picker (Select's chevrons on iOS); a menu of actions draws More */}
       <List testID="menu-rows">

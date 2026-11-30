@@ -1,11 +1,16 @@
-import { Children, cloneElement, isValidElement, useId, useLayoutEffect, useMemo, useState, type ReactElement, type ReactNode } from "react"
+import { Children, cloneElement, Fragment, isValidElement, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { InSheetContext, SheetFloatInsetContext } from "./context"
-import { Animated, Easing, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from "react-native"
+import { Animated, Easing, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { childrenOfType, flattenChildren } from "../../internal/children"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { iosDim, Overlay, ANDROID_DIM } from "../../internal/Overlay"
+import { isRTL } from "../../internal/direction"
+import { criticalSpringEasing } from "../../internal/motion"
+import { sameLook } from "../../internal/sameLook"
+import { StillCopyContext } from "../../internal/stillCopy"
+import { nativeDriver } from "../../internal/transition"
 import { BarBackdrop, SoftBottomEdge } from "../../internal/BarBackdrop"
 import { withAlpha } from "../../theme/material"
 import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
@@ -102,6 +107,38 @@ function BottomSheetFooter(_: BottomSheetFooterProps) {
   return null
 }
 
+export type BottomSheetPageProps = {
+  /** The page stands over the sheet's root (or over the page before it among the children). */
+  open: boolean
+  /** Back, a swipe back (iOS), Escape and Android's back ask for `false`. */
+  onOpenChange: (open: boolean) => void
+  /** The page's title, in its bar. */
+  title?: ReactNode
+  /** The bar's trailing action, as the sheet's own: a `NavigationButton action="confirm"`, or a word. */
+  action?: ReactNode
+  /** The accessible name of Back. @default "Back" */
+  backLabel?: string
+  /** The page's content; a `BottomSheet.Footer` among it pins actions under it. */
+  children?: ReactNode
+  /** The page's content area. */
+  contentStyle?: StyleProp<ViewStyle>
+  /** The page holds grouped Lists (the sheet's own setting by default). */
+  grouped?: boolean
+  testID?: string
+}
+
+/**
+ * A page inside the sheet, as a NavigationStack in an iOS sheet: it comes in over the sheet's content with Back at its
+ * bar's leading edge and its own title and action, and goes back to it, the sheet keeping its place and its height.
+ * iOS 27.2's push: from the trailing edge on a critically damped spring, the root going 0.3 of the width to the
+ * leading side under a dim, the bar's items in place (an item both have stays, Close gives way to Back); a swipe toward
+ * the trailing side takes it back. Android: Material's shared axis X. With reduced motion it fades. A child of
+ * `BottomSheet`, which lays it out; pages open in the order they come.
+ */
+function BottomSheetPage(_: BottomSheetPageProps) {
+  return null
+}
+
 /**
  * When a drag closes the sheet. Android's sheet: past 0.8cm (about 50dp), or on a flick down of 3500 px/s
  * (about 1.33dp per ms, the unit of PanResponder's velocity); a flick up as fast keeps it. An iOS sheet closes past
@@ -120,7 +157,24 @@ const ANDROID_OFFSCREEN = 10
 /** Android's touch slop: a drag down this far takes the sheet. */
 const ANDROID_SLOP = 8
 
-type GestureState = { dismissible: boolean; height: number; onOpenChange: (open: boolean) => void; android: boolean; reduced: boolean }
+type GestureState = {
+  dismissible: boolean
+  height: number
+  onOpenChange: (open: boolean) => void
+  android: boolean
+  reduced: boolean
+  /** The screen on top (the root or a page), whose content's scroll the drag reads. */
+  active: string
+}
+
+/** A screen's content as the drag reads it (Android): where it stands scrolled, and how tall it and its view are. */
+type ContentMetrics = { scrollY: number; viewport: number; contentHeight: number }
+type ContentHandlers = {
+  onTouchStart: () => void
+  onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void
+  onLayout: (event: LayoutChangeEvent) => void
+  onContentSizeChange: (width: number, height: number) => void
+}
 
 /**
  * The drag of a sheet: down only, closing it past the platform's distance or on a flick; back to its place otherwise.
@@ -135,14 +189,19 @@ type GestureState = { dismissible: boolean; height: number; onOpenChange: (open:
  * field takes as it starts is taken from it as it moves, as on the web.
  */
 function sheetGesture(drag: Animated.Value) {
-  let state: GestureState = { dismissible: false, height: 0, onOpenChange: () => {}, android: false, reduced: false }
-  // Where the content stands scrolled, and whether the touch started on it (Android)
-  let scrollY = 0
+  let state: GestureState = { dismissible: false, height: 0, onOpenChange: () => {}, android: false, reduced: false, active: ROOT }
+  // Each screen's content (the root's and each page's), by its key; the drag reads the one on top (Android)
+  const metrics = new Map<string, ContentMetrics>()
+  const handlers = new Map<string, ContentHandlers>()
+  const metric = (key: string) => {
+    let entry = metrics.get(key)
+    if (!entry) metrics.set(key, (entry = { scrollY: 0, viewport: 0, contentHeight: 0 }))
+    return entry
+  }
+  // Whether the touch started on the content (Android)
   let onContent = false
-  // Whether the touch started on the title or the footer, and how tall the content and its view are (Android)
+  // Whether the touch started on the title or the footer (Android)
   let onChrome = false
-  let viewport = 0
-  let contentHeight = 0
   // Whether the sheet took the touch as it started, whether it follows the finger, and from which point of the drag
   let tookStart = false
   let tracking = false
@@ -158,7 +217,7 @@ function sheetGesture(drag: Animated.Value) {
   }
   const vertical = (dx: number, dy: number) => Math.abs(dy) > 4 && Math.abs(dy) > Math.abs(dx)
   // Android's sheet starts tracking a drag down past its slop, three times as far as sideways
-  const androidDown = (dx: number, dy: number) => dy >= ANDROID_SLOP && dy / 3 > Math.abs(dx) && (!onContent || scrollY <= 0)
+  const androidDown = (dx: number, dy: number) => dy >= ANDROID_SLOP && dy / 3 > Math.abs(dx) && (!onContent || metric(state.active).scrollY <= 0)
   const native = Platform.OS !== "web"
   const responder = PanResponder.create({
     // Each touch starts off the title and the footer until they say otherwise (they hear it after the sheet)
@@ -168,7 +227,8 @@ function sheetGesture(drag: Animated.Value) {
     },
     // On a phone the sheet takes a touch that nothing in it took, before the Modal does
     onStartShouldSetPanResponder: () => {
-      tookStart = native && state.dismissible && (!state.android || onChrome || contentHeight <= viewport + 1)
+      const top = metric(state.active)
+      tookStart = native && state.dismissible && (!state.android || onChrome || top.contentHeight <= top.viewport + 1)
       return tookStart
     },
     // A sheet that cannot be dismissed does not follow the finger
@@ -218,20 +278,31 @@ function sheetGesture(drag: Animated.Value) {
     update: (next: GestureState) => {
       state = next
     },
-    /** The content's scroll and size (Android). */
-    content: {
-      onTouchStart: () => {
-        onContent = true
-      },
-      onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        scrollY = event.nativeEvent.contentOffset.y
-      },
-      onLayout: (event: LayoutChangeEvent) => {
-        viewport = event.nativeEvent.layout.height
-      },
-      onContentSizeChange: (_: number, height: number) => {
-        contentHeight = height
-      },
+    /** A screen that has gone (a page closed): its content starts again at its top when it opens again. */
+    forget: (key: string) => {
+      metrics.delete(key)
+    },
+    /** A screen's content's scroll and size (Android), by the screen's key. */
+    content: (key: string): ContentHandlers => {
+      let entry = handlers.get(key)
+      if (!entry) {
+        entry = {
+          onTouchStart: () => {
+            onContent = true
+          },
+          onScroll: (event) => {
+            metric(key).scrollY = event.nativeEvent.contentOffset.y
+          },
+          onLayout: (event) => {
+            metric(key).viewport = event.nativeEvent.layout.height
+          },
+          onContentSizeChange: (_, height) => {
+            metric(key).contentHeight = height
+          },
+        }
+        handlers.set(key, entry)
+      }
+      return entry
     },
     /** A touch starts on the title or the footer (Android): the sheet takes it even over content that scrolls. */
     chrome: () => {
@@ -257,6 +328,447 @@ type SheetExit = {
 
 function BottomSheetRoot(props: BottomSheetProps) {
   return <BottomSheetBase {...props} />
+}
+
+/** The root among a sheet's screens: the content of BottomSheet itself. */
+const ROOT = "root"
+
+/**
+ * A move between a sheet's screens: `top` comes in over `under` (a push), goes off it (a pop), or follows a swipe back
+ * that has not let go yet. A push from `here` starts where a pop it turns back stands.
+ */
+type PageMove = { top: string; under: string; kind: "push" | "pop" | "swipe"; from?: "edge" | "here" }
+/** The screens drawn, root first (a pop's page on top until it has gone), the move between them, and a count of changes. */
+type PageStack = { shown: string[]; move: PageMove | null; id: number }
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id, index) => id === b[index])
+/** `longer` is `shorter` with more pages on top. */
+const extendsIds = (longer: string[], shorter: string[]) => shorter.length < longer.length && shorter.every((id, index) => id === longer[index])
+
+/**
+ * The stack once the open pages are `target`: a page more on top comes in, one less goes off, anything else (or a sheet
+ * that is not showing) changes at once. A pop that has not ended counts its page as gone.
+ */
+function nextStack(stack: PageStack, target: string[], live: boolean): PageStack {
+  const { shown, move } = stack
+  const current = move?.kind === "pop" ? shown.slice(0, -1) : shown
+  if (sameIds(current, target)) return stack
+  const id = stack.id + 1
+  if (live && extendsIds(target, current)) {
+    const top = target[target.length - 1]
+    const from = move?.kind === "pop" && shown[shown.length - 1] === top ? "here" : "edge"
+    return { shown: target, move: { top, under: current[current.length - 1] ?? ROOT, kind: "push", from }, id }
+  }
+  if (live && extendsIds(current, target)) {
+    const top = current[current.length - 1]
+    return { shown: [...target, top], move: { top, under: target[target.length - 1] ?? ROOT, kind: "pop" }, id }
+  }
+  return { shown: target, move: null, id }
+}
+
+/**
+ * iOS 27.2's push in a sheet (a NavigationStack in it, measured at 60fps): the page in from the trailing edge on a
+ * critically damped spring of 20 rad/s that starts at 10.4 widths a second (the distance left .83 .70 .56 .45 .35 .27
+ * after each frame), settled in about 0.38s; the screen under it 0.3 of the width to the leading side, under a dim
+ * that reaches black at 11%. A pop is the same the other way.
+ */
+const IOS_PAGE = { duration: 500, easing: criticalSpringEasing(20, 500, 10.4), under: 0.3, dim: 0.11 }
+/** Material's shared axis X: 450ms on the emphasized curve, the screens 30dp apart, the one going out faded over the first 35%, the one coming in over the rest. */
+const ANDROID_PAGE = { duration: 450, easing: Easing.bezier(0.2, 0, 0, 1), slide: 30, through: 0.35 }
+/** With reduced motion the page fades over the screen under it. */
+const REDUCED_PAGE = { duration: 200, easing: Easing.linear }
+/**
+ * The bar's items in an iOS push, by the time since it started: they stay in place over the moving screens, the old
+ * ones fading out from 50 to 150ms and the new ones in from 140 to 250ms (Close going as Back comes); an item both
+ * screens have (a confirm, a page's Back over another page) stays as it is.
+ */
+const ITEM_OUT = { ms: [0, 50, 100, 150], opacity: [1, 1, 0.4, 0] }
+const ITEM_IN = { ms: [0, 140, 250], opacity: [0, 0, 1] }
+/** How far into a page from its leading edge a swipe back takes it whatever is under the finger. */
+const SWIPE_EDGE = 24
+/** The leading edge of a page moving over the screen under it: a soft shadow, about 6 levels at the edge, gone in 12pt. */
+const PAGE_SHADOW = "0 0 12px rgba(0, 0, 0, 0.08)"
+
+/** Where the items of a move are, by the time since it started. */
+const itemProgress = (ms: number) => IOS_PAGE.easing(ms / IOS_PAGE.duration)
+/** An item's opacity in a push, from the shift (1 off at the trailing side, 0 in place): the push's time runs as the shift falls. */
+const pushItem = (shift: Animated.Value, item: { ms: number[]; opacity: number[] }) =>
+  shift.interpolate({ inputRange: item.ms.map((ms) => 1 - itemProgress(ms)).reverse(), outputRange: [...item.opacity].reverse(), extrapolate: "clamp" })
+/** An item's opacity in a pop, from the shift: the pop's time runs as it rises. */
+const popItem = (shift: Animated.Value, item: { ms: number[]; opacity: number[] }) =>
+  shift.interpolate({ inputRange: item.ms.map(itemProgress), outputRange: item.opacity, extrapolate: "clamp" })
+
+type SwipeState = { enabled: boolean; width: number; left: number; rtl: boolean; start: () => void; end: (back: boolean) => void }
+
+/**
+ * iOS's swipe back on a page: a drag toward the trailing side, mostly sideways (half as far up or down at most), takes
+ * the page with the finger, from anywhere on it that does not take the drag itself (a slider, a row that scrolls
+ * sideways) and from its leading 24pt whatever is there. Let go past half the width, or flicked that way, it goes back;
+ * else the page returns to its place.
+ *
+ * On a phone the sheet's Modal takes every touch that nothing in it takes as it starts, and a touch it holds is never
+ * offered to the views in it as it moves: the page takes a touch on its plain content as it starts, follows it once it
+ * moves back past the slop, and gives it up to whatever asks before then (the content's scroll).
+ */
+function swipeGesture(shift: Animated.Value) {
+  let state: SwipeState = { enabled: false, width: 0, left: 0, rtl: false, start: () => {}, end: () => {} }
+  const native = Platform.OS !== "web"
+  // Whether the page took the touch as it started, whether it follows it, and from which point of the drag
+  let tookStart = false
+  let tracking = false
+  let from = 0
+  const along = (g: PanResponderGestureState) => (state.rtl ? -g.dx : g.dx)
+  const backward = (g: PanResponderGestureState) => along(g) > 10 && Math.abs(g.dx) > 2 * Math.abs(g.dy)
+  // Where the touch started: PanResponder sets x0 only once a responder is granted, and a drag the page takes from a
+  // child is weighed before that, so the start is where the finger is less how far it has moved
+  const atEdge = (g: PanResponderGestureState) => {
+    const x = g.moveX - g.dx - state.left
+    return state.rtl ? state.width - x <= SWIPE_EDGE : x <= SWIPE_EDGE
+  }
+  const responder = PanResponder.create({
+    // On a phone, a touch nothing on the page took as it started (its plain content)
+    onStartShouldSetPanResponder: () => {
+      tookStart = native && state.enabled
+      return tookStart
+    },
+    onMoveShouldSetPanResponderCapture: (_, g) => state.enabled && atEdge(g) && backward(g),
+    onMoveShouldSetPanResponder: (_, g) => state.enabled && backward(g),
+    // A swipe taken as it moves follows from there (PanResponder counts the drag from that point); a touch taken as it
+    // started waits for the swipe
+    onPanResponderGrant: () => {
+      tracking = !tookStart
+      tookStart = false
+      from = 0
+      if (tracking) state.start()
+    },
+    onPanResponderMove: (_, g) => {
+      if (!tracking) {
+        if (!backward(g)) return
+        tracking = true
+        from = along(g)
+        state.start()
+      }
+      shift.setValue(Math.min(1, Math.max(0, (along(g) - from) / (state.width || 1))))
+    },
+    onPanResponderRelease: (_, g) => {
+      if (!tracking) return
+      tracking = false
+      const velocity = state.rtl ? -g.vx : g.vx
+      state.end(velocity > 0.3 || ((along(g) - from) / (state.width || 1) > 0.5 && velocity > -0.3))
+    },
+    onPanResponderTerminate: () => {
+      if (tracking) state.end(false)
+      tracking = false
+    },
+    // A swipe that has taken the page keeps it; a touch it only holds goes to what asks (the content's scroll)
+    onPanResponderTerminationRequest: () => !tracking,
+  })
+  return {
+    handlers: responder.panHandlers,
+    update: (next: SwipeState) => {
+      state = next
+    },
+  }
+}
+
+/**
+ * On the web a screen under another (a sheet's root under a page) is inert: out of the keyboard's way as well as the
+ * pointer's and the screen reader's (one callback for each, so a screen's ref changes only with it).
+ */
+const inertAs = (inert: boolean) => (node: unknown) => {
+  if (Platform.OS === "web" && node) (node as { inert?: boolean }).inert = inert
+}
+const INERT = inertAs(true)
+const LIVE = inertAs(false)
+/** A screen under another is not read: a screen reader reads the one on top. */
+const UNREAD = { importantForAccessibility: "no-hide-descendants" as const, accessibilityElementsHidden: true, "aria-hidden": true }
+
+/** An iOS sheet bar's items: 44 circles, its confirm the prominent one, solved against the screen's color. */
+const iosBarItemStyle = (height: number, canvas: string): BarItemStyle => ({ height, fontSize: 17, lineHeight: 22, weight: "medium", prominentWeight: "semibold", iconSize: 24, gutter: 16, canvas })
+
+/** The sheet's background and its grouped cards. */
+function sheetColors(theme: ReturnType<typeof useTheme>, grouped: boolean) {
+  const android = theme.isAndroid
+  const m = theme.material
+  // iOS: the panel of the phone layer, --mobile-surface-elevated-plain-primary (Dialog.module.css), white in light and
+  // the elevated near-black in dark
+  const background = grouped
+    ? android
+      ? m.surfaceContainer
+      : theme.color("--mobile-surface-elevated-grouped-primary", theme.colors.groupedBackground)
+    : android
+      ? theme.scheme === "dark"
+        ? m.surfaceContainer
+        : m.surfaceContainerLowest
+      : theme.color("--mobile-surface-elevated-plain-primary", theme.color("--color-surface-elevated", theme.colors.background))
+  // A grouped sheet's cards: white on iOS's gray (the elevated cell's gray at night), Android's lowest container
+  const cards = android
+    ? theme.scheme === "dark"
+      ? m.surfaceContainerHigh
+      : m.surfaceContainerLowest
+    : theme.color("--mobile-surface-elevated-grouped-secondary", theme.colors.groupedSurface)
+  return { background, cards }
+}
+
+/** The sheet's own measures and handlers, the same for each of its screens. */
+type SheetFrame = {
+  android: boolean
+  androidInline: number
+  closeSize: number
+  titleType: { fontSize: number; lineHeight: number }
+  floatInset: number
+  keyboard: number
+  androidBottom: number
+  insetBottom: number
+  fixedHeight: number | undefined
+  /** The iOS bar's drag of the sheet. */
+  dragHandlers: GestureResponderHandlers
+  /** A touch starts on a title or a footer (Android). */
+  chrome: () => boolean
+  content: (key: string) => ContentHandlers
+  forget: (key: string) => void
+}
+
+type ScreenMotion = Animated.WithAnimatedValue<StyleProp<ViewStyle>>
+
+type SheetScreenProps = {
+  frame: SheetFrame
+  /** The screen's key: the root's, or a page's. */
+  screen: string
+  title?: ReactNode
+  hero?: BottomSheetHero
+  titleId?: string
+  /** The bar's leading item: the root's Close, a page's Back. */
+  leading?: ReactNode
+  action?: ReactNode
+  /** The screen has a bar (iOS's over its content; Android's, else its grip). */
+  bar: boolean
+  children?: ReactNode
+  footer?: ReactElement<BottomSheetFooterProps>
+  contentStyle?: StyleProp<ViewStyle>
+  grouped: boolean
+  /** A page fills its layer: its content takes the room left. */
+  page: boolean
+  /** The move of each of its parts (the root's, which lie in the sheet itself). */
+  motion?: ScreenMotion
+  /** The move and the fade of the bar's leading and trailing items. */
+  items?: { leading?: ScreenMotion; trailing?: ScreenMotion }
+  /** Under another screen: not read, not reached. */
+  hidden?: boolean
+  /** In a move: no touches. */
+  still?: boolean
+}
+
+/**
+ * One screen of a sheet, its root or a page: the bar (iOS's over the content, Android's after it), the content that
+ * scrolls, and a footer pinned under it. Each keeps its own scroll, its bar's measures and its footer's height.
+ */
+function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
+  const theme = useTheme()
+  const m = theme.material
+  const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight } = frame
+  const { background, cards } = sheetColors(theme, grouped)
+  const ownId = useId()
+  const titleId = titleIdProp ?? ownId
+  // Android: content scrolled under the bar fades out under it; the footer's height sets the room under the content
+  const [scrolled, setScrolled] = useState(false)
+  // The Android bar's height: 69 with a title on one line, a line more when it wraps to a second
+  const [androidBarHeight, setAndroidBarHeight] = useState(ANDROID_BAR_HEIGHT)
+  // The footer's actions, over its bottom padding: the web's layout events miss a change of padding alone, so the
+  // footer's height is its actions' and the padding it stands on now
+  const [footerTop, setFooterTop] = useState(0)
+  // iOS: the bar and the footer stand over the content, which scrolls under them (iOS 26's sheets)
+  const [iosBarHeight, setIosBarHeight] = useState(0)
+  // The trailing action's width: a word (Select All, Edit) is wider than a circle, and the leading place takes as much,
+  // so the title stays in the bar's middle, as a navigation bar centers it, while the title keeps its room between
+  // them; past that the leading place gives way and the title moves off the middle
+  const [trailingWidth, setTrailingWidth] = useState(0)
+  const [barWidth, setBarWidth] = useState(0)
+  const onTrailingLayout = (event: LayoutChangeEvent) => setTrailingWidth(event.nativeEvent.layout.width)
+  const leadingWidth = (circle: number, inline: number, gap: number) =>
+    Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - TITLE_ROOM))
+  // iOS: the title's width on one line, for where it stands as a navigation bar sets an inline title: in the bar's
+  // middle when it fits there, moved toward the leading side as far as it must when it does not (up to the trailing
+  // action), and cut only once the room between Close and the action is too narrow
+  const [iosTitleWidth, setIosTitleWidth] = useState(0)
+  const iosLeadingWidth = (circle: number, inline: number, gap: number) =>
+    Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - Math.ceil(iosTitleWidth)))
+  // Android's sheet has no handle: the whole sheet takes the drag. With a title its bar is the reference's sheet bar,
+  // over the content: Close in a 46dp glass circle 12 under the top edge and 12 from the side (in line with the
+  // content's cards), concentric with the sheet's corner, the title 17/22 Medium centered between the circles' places
+  // (69 in all). Content scrolled under it shows through the sheet's color at
+  // 63% over a light blur, let go over its last 32dp (12 past the bar), with no line
+  const barItem = useMemoBarItem(background)
+  // iOS: the bar's 44 circles, its confirm the prominent one
+  const iosBarItem = useMemo(() => iosBarItemStyle(closeSize, background), [closeSize, background])
+  // A screen under another takes no touch and is not read; one in a move takes no touch
+  const reach = { ref: hidden ? INERT : LIVE, pointerEvents: hidden || still ? ("none" as const) : undefined, ...(hidden ? UNREAD : null) }
+  const header = android ? (
+    bar ? (
+      <Animated.View {...reach} onStartShouldSetResponderCapture={frame.chrome} onLayout={(event) => (setBarWidth(event.nativeEvent.layout.width), setAndroidBarHeight(Math.max(ANDROID_BAR_HEIGHT, event.nativeEvent.layout.height)))} style={[styles.androidBar, { paddingHorizontal: androidInline }, motion]}>
+        <SheetBarFade fill={background} shown={scrolled} />
+        <Animated.View style={[styles.androidCircle, { width: leadingWidth(46, androidInline, 6) }, items?.leading]}>
+          {leading ? <BarItemContext.Provider value={barItem}>{leading}</BarItemContext.Provider> : null}
+        </Animated.View>
+        <View style={styles.androidHeading}>
+          {title == null ? null : <Text nativeID={titleId} accessibilityRole="header" weight="medium" align="center" numberOfLines={2} color={m.onSurface} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
+            {title}
+          </Text>}
+        </View>
+        {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle */}
+        <Animated.View onLayout={onTrailingLayout} style={[styles.androidTrailing, items?.trailing]}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</Animated.View>
+      </Animated.View>
+    ) : (
+      <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidGrip} />
+    )
+  ) : bar ? (
+    // The web's phone Sheet bar: one 44 row 16 under the top edge, Close at the leading edge and the title alone centered
+    // The bar is the web's Toolbar: 16 above the row and --toolbar-padding-bottom under it
+    // It stands over the content: scrolled under it, the content goes soft (the veil of the canvas over a blur), as
+    // under a soft Toolbar
+    <Animated.View
+      {...frame.dragHandlers}
+      {...reach}
+      onLayout={(event) => {
+        setBarWidth(event.nativeEvent.layout.width)
+        setIosBarHeight(event.nativeEvent.layout.height)
+      }}
+      // iOS 26's sheets set Close and Back 20 from the top and the sides (Health, Files, Apple Account)
+      style={[styles.iosBar, { paddingTop: IOS_BAR_INSET, paddingBottom: theme.length("--toolbar-padding-bottom", 10), paddingHorizontal: IOS_BAR_INSET }, motion]}
+    >
+      {scrolled ? (
+        <BarBackdrop fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)} blur={theme.length("--page-bar-soft-blur", 10)} edge="bottom" />
+      ) : null}
+      <Animated.View style={[{ width: iosLeadingWidth(closeSize, IOS_BAR_INSET, 8), height: closeSize }, items?.leading]}>{leading}</Animated.View>
+      <View style={[styles.iosHeading, { minHeight: closeSize }]}>
+        {title != null ? (
+          <Text nativeID={titleId} accessibilityRole="header" weight="semibold" align="center" numberOfLines={1} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
+            {title}
+          </Text>
+        ) : null}
+      </View>
+      {title != null ? (
+        // The title's own width on one line, unseen and unread
+        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden style={styles.measure}>
+          <Text
+            weight="semibold"
+            numberOfLines={1}
+            onLayout={(event) => setIosTitleWidth(event.nativeEvent.layout.width)}
+            style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}
+          >
+            {title}
+          </Text>
+        </View>
+      ) : null}
+      <Animated.View onLayout={onTrailingLayout} style={[styles.iosTrailing, { minWidth: closeSize }, items?.trailing]}>
+        {action ? <BarItemContext.Provider value={iosBarItem}>{action}</BarItemContext.Provider> : null}
+      </Animated.View>
+    </Animated.View>
+  ) : null
+  // The content starts where the bar's soft edge ends (--page-bar-soft-tail under the bar, Dialog.module.css), and
+  // ends 16 over a footer, or over the home indicator
+  // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric
+  // with the screen's corners, at least 2 over the home indicator. The keyboard's rise passes the rest from where it
+  // reaches it, as a view on the keyboard layout guide, so a keyboard on its way moves nothing until it gets there
+  const footerPad = android
+    ? 12 + androidBottom
+    : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
+  const footerHeight = footerTop + footerPad
+  const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
+  const iosContent = {
+    paddingTop: (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
+    // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
+    // and its lists); the action at the foot stands further in, concentric with the screen's corners
+    paddingHorizontal: IOS_BAR_INSET,
+    // Over a footer: 16 above its actions, which stand over the content's end
+    paddingBottom: footer ? Math.max(0, footerHeight - keyboard) + 16 : bottom,
+  }
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const under = event.nativeEvent.contentOffset.y > 0
+    if (under !== scrolled) setScrolled(under)
+  }
+  const content = frame.content(screen)
+  // A screen that goes (a page closed) forgets its scroll: it opens again at its top
+  const { forget } = frame
+  useEffect(() => () => forget(screen), [forget, screen])
+  return (
+    <>
+      {android && bar ? null : header}
+      {/* Content taller than the screen scrolls; on iOS the drag stays on the bar, on Android it starts at the
+          content's top */}
+      <Animated.ScrollView
+        {...reach}
+        // A sheet of a fixed height gives its content the room left, so a footer stays at its bottom; so does a page
+        style={[styles.scroll, page || fixedHeight != null ? styles.grow : null, motion]}
+        {...(android
+          ? {
+              ...content,
+              onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+                content.onScroll(event)
+                onScroll(event)
+              },
+              scrollEventThrottle: 16,
+            }
+          : { onScroll, scrollEventThrottle: 16 })}
+        contentContainerStyle={[
+          android
+            ? [
+                styles.androidContent,
+                // A screen whose gutter is Material's compact 16 sets it with --bottom-sheet-android-padding-inline
+                { paddingHorizontal: androidInline },
+                // 2 under the bar: 71 under a one-line title
+                bar ? { paddingTop: androidBarHeight + 2 } : null,
+                // Over a footer: 8 above its height, which reaches over the sheet's bottom padding
+                footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
+              ]
+            : iosContent,
+          contentStyle,
+        ]}
+        keyboardShouldPersistTaps="handled"
+        bounces={false}
+      >
+        {hero ? <SheetHero hero={hero} id={titleId} /> : null}
+        {grouped ? <GroupedSurfaceProvider surface={cards}>{children}</GroupedSurfaceProvider> : children}
+      </Animated.ScrollView>
+      {/* Android's bar stands over the content, which scrolls under it */}
+      {android && bar ? header : null}
+      {footer ? (
+        <Animated.View
+          {...reach}
+          onStartShouldSetResponderCapture={android ? frame.chrome : undefined}
+          onLayout={(event) => setFooterTop(event.nativeEvent.layout.height - footerPad)}
+          style={[
+            android
+              ? [
+                  styles.androidFooter,
+                  { paddingHorizontal: androidInline },
+                  // Over the sheet's color at 80%, faded in over its top 24dp, down over the gesture bar
+                  { paddingBottom: footerPad, backgroundImage: `linear-gradient(to bottom, ${withAlpha(background, 0)}, ${withAlpha(background, 0.8)} 24px)` } as ViewStyle,
+                ]
+              : // iOS 26: the sheet's bottom corners are the screen's, so its actions stand as BottomActions does,
+                // concentric with them: 36 from the sides and from the bottom (Apple Account's Add Email: 38
+                // and 39), 52 tall, at least 2 over the home indicator; 16 over the keyboard
+                // It stands over the content's end, over the keyboard while it is up
+                // A floating sheet's corners are the screen's less its inset: its actions keep their place on the screen
+                [
+                  styles.iosFooter,
+                  {
+                    paddingHorizontal: IOS_ACTION_SIDE - floatInset,
+                    paddingBottom: footerPad,
+                  },
+                ],
+            footer.props.style,
+            motion,
+          ]}
+        >
+          {/* The content goes on under the footer into iOS 27.2's soft bottom edge: the panel's color from the
+              actions down, faded in over 27 above them, over a light blur (BottomActions' floating edge) */}
+          {android ? null : <SoftBottomEdge fill={background} top={12} tail={27} blur={theme.length("--toolbar-edge-blur-small", 3)} />}
+          {android ? footer.props.children : iosActions(footer.props.children)}
+        </Animated.View>
+      ) : null}
+    </>
+  )
 }
 
 /** The sheet with an exit of its own (ActionSheet's item tap); not part of the public API. */
@@ -291,11 +803,30 @@ export function BottomSheetBase({
   // Android's content and actions 12 from the sheet's sides, as a page's groups; a token for a screen at another gutter
   const androidInline = theme.length("--bottom-sheet-android-padding-inline", 12)
   const reduced = theme.reducedMotion
+  // The pages open over the root, in the order they come among the children
+  const pages = childrenOfType<BottomSheetPageProps>(children, BottomSheetPage)
+  const target = pages.filter((page) => page.props.open).map((page) => String(page.key))
+  const targetKey = target.join("\n")
+  const [stack, setStack] = useState<PageStack>(() => ({ shown: target, move: null, id: 0 }))
+  const [seenTarget, setSeenTarget] = useState(targetKey)
+  const [shift] = useState(() => new Animated.Value(0))
+  // The sheet keeps its screens while it leaves; one that opens again shows its open pages at once
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open && seenTarget !== targetKey) {
+    setSeenTarget(targetKey)
+    setStack(nextStack(stack, target, wasOpen))
+  }
+  const { shown, move } = stack
+  const top = shown[shown.length - 1] ?? ROOT
+  // The screen read and reached: the one on top, or the one a pop goes back to
+  const current = move?.kind === "pop" ? move.under : top
+  const pageOf = (id: string) => pages.find((page) => String(page.key) === id)
+  const currentPage = current === ROOT ? undefined : pageOf(current)
   // One responder for the sheet's life, told the latest props after each render: a responder made again mid-drag
   // would lose the drag
   const [gesture] = useState(() => sheetGesture(drag))
   useLayoutEffect(() => {
-    gesture.update({ dismissible, height, onOpenChange, android, reduced })
+    gesture.update({ dismissible, height, onOpenChange, android, reduced, active: current })
   })
   const responder = gesture.responder
   // A sheet that opens again starts from its place, not from where a drag closed it
@@ -309,27 +840,10 @@ export function BottomSheetBase({
   // Android's sheet stands over its navigation bar, and over the keyboard while it is up: the drawn one's whole height
   // too, through the last of its way down, when its inset has passed under the navigation bar
   const androidBottom = Math.max(insets.bottom + keyboard, open ? drawnKeyboard : 0)
-  const m = theme.material
   // Android's sheet: 35dp top corners, concentric with its bar's 46dp circles 12 in from its top and sides (23 + 12),
   // the dialog's background (white, near-black in dark mode)
   const radius = android ? 35 : theme.length("--dialog-sheet-radius", 38)
-  // iOS: the panel of the phone layer, --mobile-surface-elevated-plain-primary (Dialog.module.css), white in light and
-  // the elevated near-black in dark
-  const background = grouped
-    ? android
-      ? m.surfaceContainer
-      : theme.color("--mobile-surface-elevated-grouped-primary", theme.colors.groupedBackground)
-    : android
-      ? theme.scheme === "dark"
-        ? m.surfaceContainer
-        : m.surfaceContainerLowest
-      : theme.color("--mobile-surface-elevated-plain-primary", theme.color("--color-surface-elevated", theme.colors.background))
-  // A grouped sheet's cards: white on iOS's gray (the elevated cell's gray at night), Android's lowest container
-  const cards = android
-    ? theme.scheme === "dark"
-      ? m.surfaceContainerHigh
-      : m.surfaceContainerLowest
-    : theme.color("--mobile-surface-elevated-grouped-secondary", theme.colors.groupedSurface)
+  const { background } = sheetColors(theme, grouped)
   // Android's sheet title: 17/22 Medium, centered in its bar, as iOS's
   const titleType = android ? { fontSize: 17, lineHeight: 22 } : { fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }
   const titleId = useId()
@@ -346,7 +860,6 @@ export function BottomSheetBase({
   const inset = theme.length("--bottom-sheet-floating-inset", 8)
   // Held while the sheet is open: at the screen's edges it is wider, and text that unwraps there must not float it again
   const [reachedTop, setReachedTop] = useState(false)
-  const [wasOpen, setWasOpen] = useState(open)
   if (wasOpen !== open) {
     setWasOpen(open)
     if (!open) setReachedTop(false)
@@ -365,140 +878,181 @@ export function BottomSheetBase({
   // Android's sheet is as wide as the screen in portrait; in landscape 80% of it and 480dp at least
   const maxWidth = android && width > screen ? Math.max(width * 0.8, Math.min(480, width)) : undefined
   const closeSize = theme.length("--dialog-sheet-close-size", 44)
-  // Android: content scrolled under the bar fades out under it; the footer's height sets the room under the content
-  const [scrolled, setScrolled] = useState(false)
-  // The Android bar's height: 69 with a title on one line, a line more when it wraps to a second
-  const [androidBarHeight, setAndroidBarHeight] = useState(ANDROID_BAR_HEIGHT)
-  // The footer's actions, over its bottom padding: the web's layout events miss a change of padding alone, so the
-  // footer's height is its actions' and the padding it stands on now
-  const [footerTop, setFooterTop] = useState(0)
-  // iOS: the bar and the footer stand over the content, which scrolls under them (iOS 26's sheets)
-  const [iosBarHeight, setIosBarHeight] = useState(0)
-  // The trailing action's width: a word (Select All, Edit) is wider than a circle, and the leading place takes as much,
-  // so the title stays in the bar's middle, as a navigation bar centers it, while the title keeps its room between
-  // them; past that the leading place gives way and the title moves off the middle
-  const [trailingWidth, setTrailingWidth] = useState(0)
-  const [barWidth, setBarWidth] = useState(0)
-  const onTrailingLayout = (event: LayoutChangeEvent) => setTrailingWidth(event.nativeEvent.layout.width)
-  const leadingWidth = (circle: number, inline: number, gap: number) =>
-    Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - TITLE_ROOM))
-  // iOS: the title's width on one line, for where it stands as a navigation bar sets an inline title: in the bar's
-  // middle when it fits there, moved toward the leading side as far as it must when it does not (up to the trailing
-  // action), and cut only once the room between Close and the action is too narrow
-  const [iosTitleWidth, setIosTitleWidth] = useState(0)
-  const iosLeadingWidth = (circle: number, inline: number, gap: number) =>
-    Math.max(circle, Math.min(trailingWidth, barWidth - 2 * inline - 2 * gap - trailingWidth - Math.ceil(iosTitleWidth)))
-  // Android's sheet has no handle: the whole sheet takes the drag. With a title its bar is the reference's sheet bar,
-  // over the content: Close in a 46dp glass circle 12 under the top edge and 12 from the side (in line with the
-  // content's cards), concentric with the sheet's corner, the title 17/22 Medium centered between the circles' places
-  // (69 in all). Content scrolled under it shows through the sheet's color at
-  // 63% over a light blur, let go over its last 32dp (12 past the bar), with no line
-  const barItem = useMemoBarItem(background)
-  // iOS: the bar's 44 circles, its confirm the prominent one
-  const iosBarItem = useMemo<BarItemStyle>(
-    () => ({ height: closeSize, fontSize: 17, lineHeight: 22, weight: "medium", prominentWeight: "semibold", iconSize: 24, gutter: 16, canvas: background }),
-    [closeSize, background],
-  )
   // Android's bar stands with a title, or with Close alone where the sheet can be closed (as iOS's)
   const androidBar = android && (title != null || (dismissible && androidClose) || action != null)
-  const header = android ? (
-    androidBar ? (
-      <View onStartShouldSetResponderCapture={gesture.chrome} onLayout={(event) => (setBarWidth(event.nativeEvent.layout.width), setAndroidBarHeight(Math.max(ANDROID_BAR_HEIGHT, event.nativeEvent.layout.height)))} style={[styles.androidBar, { paddingHorizontal: androidInline }]}>
-        <SheetBarFade fill={background} shown={scrolled} />
-        <View style={[styles.androidCircle, { width: leadingWidth(46, androidInline, 6) }]}>
-          {dismissible ? (
-            <BarItemContext.Provider value={barItem}>
-              <NavigationButton action="close" accessibilityLabel={closeLabel} onPress={close} />
-            </BarItemContext.Provider>
-          ) : null}
-        </View>
-        <View style={styles.androidHeading}>
-          {title == null ? null : <Text nativeID={titleId} accessibilityRole="header" weight="medium" align="center" numberOfLines={2} color={m.onSurface} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
-            {title}
-          </Text>}
-        </View>
-        {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle */}
-        <View onLayout={onTrailingLayout} style={styles.androidTrailing}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</View>
-      </View>
-    ) : (
-      <View onStartShouldSetResponderCapture={gesture.chrome} style={styles.androidGrip} />
-    )
-  ) : dismissible || title != null || action != null ? (
-    // The web's phone Sheet bar: one 44 row 16 under the top edge, Close at the leading edge and the title alone centered
-    // The bar is the web's Toolbar: 16 above the row and --toolbar-padding-bottom under it
-    // It stands over the content: scrolled under it, the content goes soft (the veil of the canvas over a blur), as
-    // under a soft Toolbar
-    <View
-      {...responder.panHandlers}
-      onLayout={(event) => {
-        setBarWidth(event.nativeEvent.layout.width)
-        setIosBarHeight(event.nativeEvent.layout.height)
-      }}
-      // iOS 26's sheets set Close and Back 20 from the top and the sides (Health, Files, Apple Account)
-      style={[styles.iosBar, { paddingTop: IOS_BAR_INSET, paddingBottom: theme.length("--toolbar-padding-bottom", 10), paddingHorizontal: IOS_BAR_INSET }]}
-    >
-      {scrolled ? (
-        <BarBackdrop fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)} blur={theme.length("--page-bar-soft-blur", 10)} edge="bottom" />
-      ) : null}
-      <View style={{ width: iosLeadingWidth(closeSize, IOS_BAR_INSET, 8), height: closeSize }}>
-        {dismissible ? <NavigationButton action="close" accessibilityLabel={closeLabel} onPress={close} /> : null}
-      </View>
-      <View style={[styles.iosHeading, { minHeight: closeSize }]}>
-        {title != null ? (
-          <Text nativeID={titleId} accessibilityRole="header" weight="semibold" align="center" numberOfLines={1} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
-            {title}
-          </Text>
-        ) : null}
-      </View>
-      {title != null ? (
-        // The title's own width on one line, unseen and unread
-        <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden aria-hidden style={styles.measure}>
-          <Text
-            weight="semibold"
-            numberOfLines={1}
-            onLayout={(event) => setIosTitleWidth(event.nativeEvent.layout.width)}
-            style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}
-          >
-            {title}
-          </Text>
-        </View>
-      ) : null}
-      <View onLayout={onTrailingLayout} style={[styles.iosTrailing, { minWidth: closeSize }]}>
-        {action ? <BarItemContext.Provider value={iosBarItem}>{action}</BarItemContext.Provider> : null}
-      </View>
+  const hasIosBar = !android && (dismissible || title != null || action != null)
+  const footer = childrenOfType<BottomSheetFooterProps>(children, BottomSheetFooter)[0]
+  const content = footer || pages.length > 0 ? flattenChildren(children).filter((child) => !isFooter(child) && !isPage(child)) : children
+  // Over the keyboard: Android's height is over its navigation bar, iOS's from the screen's edge
+  const sheetPadding = android ? androidBottom : Math.max(0, keyboard - floatInset)
+  const frame: SheetFrame = {
+    android,
+    androidInline,
+    closeSize,
+    titleType,
+    floatInset,
+    keyboard,
+    androidBottom,
+    insetBottom: insets.bottom,
+    fixedHeight,
+    dragHandlers: responder.panHandlers,
+    chrome: gesture.chrome,
+    content: gesture.content,
+    forget: gesture.forget,
+  }
+  // The pages' moves: the page on top 1 off at the trailing side, 0 in place
+  const pageMotion = reduced ? REDUCED_PAGE : android ? ANDROID_PAGE : IOS_PAGE
+  useLayoutEffect(() => {
+    if (!move) {
+      shift.stopAnimation()
+      shift.setValue(0)
+      return
+    }
+    // A swipe moves the page itself, from where it stands
+    if (move.kind === "swipe") {
+      shift.stopAnimation()
+      return
+    }
+    if (move.kind === "push" && move.from === "edge") shift.setValue(1)
+    const id = stack.id
+    const animation = Animated.timing(shift, { toValue: move.kind === "push" ? 0 : 1, duration: pageMotion.duration, easing: pageMotion.easing, useNativeDriver: nativeDriver, isInteraction: false })
+    animation.start(({ finished }) => {
+      if (finished) setStack((now) => (now.id === id ? { shown: move.kind === "pop" ? now.shown.slice(0, -1) : now.shown, move: null, id: id + 1 } : now))
+    })
+    return () => animation.stop()
+  }, [stack.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // On the web focus goes with the screens: into a page as it comes in, back to where it was as it goes
+  const layers = useRef(new Map<string, unknown>())
+  const focusBefore = useRef(new Map<string, unknown>())
+  useLayoutEffect(() => {
+    if (!web || !move) return
+    const dom = globalThis as unknown as { document?: { activeElement?: unknown } }
+    const focus = (node: unknown) => (node as { focus?: (options?: { preventScroll?: boolean }) => void } | undefined)?.focus?.({ preventScroll: true })
+    if (move.kind === "push" && move.from === "edge") {
+      focusBefore.current.set(move.top, dom.document?.activeElement)
+      focus(layers.current.get(move.top))
+    } else if (move.kind === "pop") {
+      const before = focusBefore.current.get(move.top) as { isConnected?: boolean } | undefined
+      focusBefore.current.delete(move.top)
+      if (before?.isConnected) focus(before)
+    }
+  }, [stack.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The sheet's width, and its left on the screen (where a swipe from a page's leading edge starts)
+  const [sheetWidth, setSheetWidth] = useState(0)
+  const sheetRef = useRef<ComponentRef<typeof View>>(null)
+  const sheetLeft = useRef(0)
+  const rtl = isRTL()
+  const span = sheetWidth || width
+  const sign = rtl ? -1 : 1
+  const latest = useRef(stack)
+  useLayoutEffect(() => {
+    latest.current = stack
+  })
+  const [swipe] = useState(() => swipeGesture(shift))
+  useLayoutEffect(() => {
+    swipe.update({
+      enabled: !android && open && move == null && currentPage != null,
+      width: span,
+      left: sheetLeft.current,
+      rtl,
+      start: () => setStack((now) => (now.move == null && now.shown.length > 0 ? { ...now, move: { top: now.shown[now.shown.length - 1], under: now.shown[now.shown.length - 2] ?? ROOT, kind: "swipe" }, id: now.id + 1 } : now)),
+      end: (back) => {
+        const settle = () =>
+          Animated.timing(shift, { toValue: 0, duration: 250, easing: IOS_PAGE.easing, useNativeDriver: nativeDriver, isInteraction: false }).start(({ finished }) => {
+            if (finished) setStack((now) => (now.move?.kind === "swipe" ? { ...now, move: null, id: now.id + 1 } : now))
+          })
+        if (!back || !currentPage) return settle()
+        currentPage.props.onOpenChange(false)
+        // A page the app keeps open goes back to its place
+        setTimeout(() => {
+          if (latest.current.move?.kind === "swipe") settle()
+        }, 120)
+      },
+    })
+  })
+  // The root's leading item
+  const rootLeading = dismissible ? <NavigationButton action="close" accessibilityLabel={closeLabel} onPress={close} /> : null
+  // How each screen moves, from the shift: iOS's page over the screen under it, Android's shared axis, a fade with
+  // reduced motion; a screen in neither stays hidden
+  const look = (id: string) => {
+    const hidden = id !== current
+    if (!move) return { hidden, still: false, opacity: id === top ? 1 : 0 }
+    const moving = id === move.top
+    const under = id === move.under
+    if (!moving && !under) return { hidden: true, still: true, opacity: 0 }
+    const still = move.kind !== "swipe"
+    const coming = move.kind === "push" ? moving : under
+    if (reduced) return { hidden, still, opacity: moving ? shift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1 }
+    if (android) {
+      const through = ANDROID_PAGE.through
+      // In a push the page fades in over the last 65% and the root out over the first 35%; a pop the other way round
+      const opacity = coming
+        ? moving
+          ? shift.interpolate({ inputRange: [0, 1 - through], outputRange: [1, 0], extrapolate: "clamp" })
+          : shift.interpolate({ inputRange: [through, 1], outputRange: [0, 1], extrapolate: "clamp" })
+        : moving
+          ? shift.interpolate({ inputRange: [0, through], outputRange: [1, 0], extrapolate: "clamp" })
+          : shift.interpolate({ inputRange: [1 - through, 1], outputRange: [0, 1], extrapolate: "clamp" })
+      const translateX = shift.interpolate({ inputRange: [0, 1], outputRange: moving ? [0, sign * ANDROID_PAGE.slide] : [-sign * ANDROID_PAGE.slide, 0] })
+      return { hidden, still, opacity, transform: [{ translateX }] }
+    }
+    const offset = moving ? [0, sign * span] : [-sign * IOS_PAGE.under * span, 0]
+    const translateX = shift.interpolate({ inputRange: [0, 1], outputRange: offset })
+    // The bar's items stand in the layer over the moving screens (movingItems)
+    return { hidden, still, opacity: 1, transform: [{ translateX }], items: ITEMS_AWAY }
+  }
+  // iOS: the bar's items stay where they are over the moving screens, in a layer of their own above them, fading in or
+  // out by the push's time; an item both screens have shows once, the top screen's, all along
+  const itemsMove = !android && !reduced && move != null ? move : null
+  const movingItems = itemsMove ? (
+    <View ref={INERT} pointerEvents="none" {...UNREAD} style={[styles.moveItems, { top: IOS_BAR_INSET, height: closeSize }]}>
+      <StillCopyContext.Provider value>
+        {[itemsMove.under, itemsMove.top].map((id) => {
+          const moving = id === itemsMove.top
+          const coming = itemsMove.kind === "push" ? moving : !moving
+          const other = moving ? itemsMove.under : itemsMove.top
+          const fade = (item: { ms: number[]; opacity: number[] }) => (itemsMove.kind === "push" ? pushItem(shift, item) : popItem(shift, item))
+          const opacity = (side: "leading" | "trailing") =>
+            sameLook(barItemOf(id, side), barItemOf(other, side)) ? (moving ? 1 : 0) : fade(coming ? ITEM_IN : ITEM_OUT)
+          const page = id === ROOT ? undefined : pageOf(id)
+          const canvas = sheetColors(theme, page?.props.grouped ?? grouped).background
+          return (
+            <Fragment key={id}>
+              <Animated.View style={[styles.moveLeading, { minWidth: closeSize, opacity: opacity("leading") }]}>{barItemOf(id, "leading")}</Animated.View>
+              <Animated.View style={[styles.moveTrailing, { minWidth: closeSize, opacity: opacity("trailing") }]}>
+                <BarItemContext.Provider value={iosBarItemStyle(closeSize, canvas)}>{barItemOf(id, "trailing")}</BarItemContext.Provider>
+              </Animated.View>
+            </Fragment>
+          )
+        })}
+      </StillCopyContext.Provider>
     </View>
   ) : null
-  const footer = childrenOfType<BottomSheetFooterProps>(children, BottomSheetFooter)[0]
-  const content = footer ? flattenChildren(children).filter((child) => !isFooter(child)) : children
-  // The content starts where the bar's soft edge ends (--page-bar-soft-tail under the bar, Dialog.module.css), and
-  // ends 16 over a footer, or over the home indicator
-  // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric
-  // with the screen's corners, at least 2 over the home indicator. The keyboard's rise passes the rest from where it
-  // reaches it, as a view on the keyboard layout guide, so a keyboard on its way moves nothing until it gets there
-  const footerPad = android
-    ? 12 + androidBottom
-    : Math.max(IOS_ACTION_SIDE - floatInset, insets.bottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
-  const footerHeight = footerTop + footerPad
-  const bottom = footer ? 16 : Math.max(16, insets.bottom - floatInset - keyboard)
-  const hasIosBar = !android && (dismissible || title != null || action != null)
-  const iosContent = {
-    paddingTop: (hasIosBar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
-    // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
-    // and its lists); the action at the foot stands further in, concentric with the screen's corners
-    paddingHorizontal: IOS_BAR_INSET,
-    // Over a footer: 16 above its actions, which stand over the content's end
-    paddingBottom: footer ? Math.max(0, footerHeight - keyboard) + 16 : bottom,
+  // A screen's bar items, to tell whether the screen it moves over has the same
+  function barItemOf(id: string, side: "leading" | "trailing"): ReactNode {
+    if (id === ROOT) return side === "leading" ? rootLeading : action
+    const page = pageOf(id)
+    if (!page) return null
+    return side === "leading" ? pageBack(page) : page.props.action
   }
+  function pageBack(page: ReactElement<BottomSheetPageProps>) {
+    return <NavigationButton action="back" accessibilityLabel={page.props.backLabel ?? "Back"} onPress={() => page.props.onOpenChange(false)} />
+  }
+  const rootLook = look(ROOT)
+  const rootMotion = pages.length > 0 ? { opacity: rootLook.opacity, transform: rootLook.transform } : undefined
   // The sheet's way in and out, under the drag. Android's starts and ends 10 under the screen's edge, and leaves from
   // where a drag let it go: the drag shrinks with the progress, so the sheet goes from there to its place under the edge
   const slide = (progress: Animated.Value) =>
     android
       ? Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [(height || screen) + ANDROID_OFFSCREEN, 0] }), Animated.multiply(drag, progress))
       : Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [(height || screen) + floatInset, 0] }), drag)
+  const topRadius = floating ? floatRadiusTop : radius
   return (
     <Overlay
       open={open}
       onDismiss={close}
+      // Back and Escape close the page on top, not the sheet
+      onBack={currentPage ? () => currentPage.props.onOpenChange(false) : undefined}
       scrim={android ? ANDROID_DIM.sheet : iosDim(theme)}
       dismissible={dismissible}
       motion="sheet"
@@ -514,6 +1068,7 @@ export function BottomSheetBase({
           <Animated.View
             {...a11y}
             {...(android ? responder.panHandlers : null)}
+            ref={sheetRef}
             onTouchEnd={android ? gesture.end : undefined}
             onTouchCancel={android ? gesture.end : undefined}
             // On the web the sheet itself takes the first focus, not its Close or a field
@@ -522,6 +1077,10 @@ export function BottomSheetBase({
             onLayout={(event) => {
               const next = event.nativeEvent.layout.height
               setHeight(next)
+              setSheetWidth(event.nativeEvent.layout.width)
+              sheetRef.current?.measureInWindow((x) => {
+                sheetLeft.current = x
+              })
               if (detent === "content" && next >= floatingMax - 0.5) setReachedTop(true)
             }}
             style={[
@@ -532,98 +1091,99 @@ export function BottomSheetBase({
                 // A fixed sheet grows by the keyboard it stands over, within the screen, so its content keeps its room
                 height: fixedHeight == null ? undefined : Math.min(fixedHeight + keyboard, maxHeight),
                 maxWidth,
-                borderTopLeftRadius: floating ? floatRadiusTop : radius,
-                borderTopRightRadius: floating ? floatRadiusTop : radius,
+                borderTopLeftRadius: topRadius,
+                borderTopRightRadius: topRadius,
                 ...(floating
                   ? { borderBottomLeftRadius: floatRadius, borderBottomRightRadius: floatRadius, width: width - 2 * floatInset, marginBottom: floatInset }
                   : null),
                 backgroundColor: background,
-                // Over the keyboard: Android's height is over its navigation bar, iOS's from the screen's edge
-                paddingBottom: android ? androidBottom : Math.max(0, keyboard - floatInset),
+                paddingBottom: sheetPadding,
                 // With reduced motion it fades in place, and follows only the finger
                 opacity: reduced ? progress : undefined,
                 transform: [{ translateY: reduced ? drag : slide(progress) }],
               },
             ]}
           >
-            {androidBar ? null : header}
-            {/* Content taller than the screen scrolls; on iOS the drag stays on the bar, on Android it starts at the
-                content's top */}
-            <ScrollView
-              // A sheet of a fixed height gives its content the room left, so a footer stays at its bottom
-              style={[styles.scroll, fixedHeight != null ? styles.grow : null]}
-              {...(android
-                ? {
-                    ...gesture.content,
-                    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-                      gesture.content.onScroll(event)
-                      const under = event.nativeEvent.contentOffset.y > 0
-                      if (under !== scrolled) setScrolled(under)
-                    },
-                    scrollEventThrottle: 16,
-                  }
-                : {
-                    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-                      const under = event.nativeEvent.contentOffset.y > 0
-                      if (under !== scrolled) setScrolled(under)
-                    },
-                    scrollEventThrottle: 16,
-                  })}
-              contentContainerStyle={[
-                android
-                  ? [
-                      styles.androidContent,
-                      // A screen whose gutter is Material's compact 16 sets it with --bottom-sheet-android-padding-inline
-                      { paddingHorizontal: androidInline },
-                      // 2 under the bar: 71 under a one-line title
-                      androidBar ? { paddingTop: androidBarHeight + 2 } : null,
-                      // Over a footer: 8 above its height, which reaches over the sheet's bottom padding
-                      footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
-                    ]
-                  : iosContent,
-                contentStyle,
-              ]}
-              keyboardShouldPersistTaps="handled"
-              bounces={false}
+            <SheetScreen
+              frame={frame}
+              screen={ROOT}
+              title={title}
+              hero={hero}
+              titleId={titleId}
+              leading={rootLeading}
+              action={action}
+              bar={android ? androidBar : hasIosBar}
+              footer={footer}
+              contentStyle={contentStyle}
+              grouped={grouped}
+              page={false}
+              motion={rootMotion}
+              items={rootLook.items}
+              hidden={pages.length > 0 && rootLook.hidden}
+              still={rootLook.still}
             >
-              {hero ? <SheetHero hero={hero} id={titleId} /> : null}
-              {grouped ? <GroupedSurfaceProvider surface={cards}>{content}</GroupedSurfaceProvider> : content}
-            </ScrollView>
-            {/* Android's bar stands over the content, which scrolls under it */}
-            {androidBar ? header : null}
-            {footer ? (
-              <View
-                onStartShouldSetResponderCapture={android ? gesture.chrome : undefined}
-                onLayout={(event) => setFooterTop(event.nativeEvent.layout.height - footerPad)}
-                style={[
-                  android
-                    ? [
-                        styles.androidFooter,
-                        { paddingHorizontal: androidInline },
-                        // Over the sheet's color at 80%, faded in over its top 24dp, down over the gesture bar
-                        { paddingBottom: footerPad, backgroundImage: `linear-gradient(to bottom, ${withAlpha(background, 0)}, ${withAlpha(background, 0.8)} 24px)` } as ViewStyle,
-                      ]
-                    : // iOS 26: the sheet's bottom corners are the screen's, so its actions stand as BottomActions does,
-                      // concentric with them: 36 from the sides and from the bottom (Apple Account's Add Email: 38
-                      // and 39), 52 tall, at least 2 over the home indicator; 16 over the keyboard
-                      // It stands over the content's end, over the keyboard while it is up
-                      // A floating sheet's corners are the screen's less its inset: its actions keep their place on the screen
-                      [
-                        styles.iosFooter,
-                        {
-                          paddingHorizontal: IOS_ACTION_SIDE - floatInset,
-                          paddingBottom: footerPad,
-                        },
-                      ],
-                  footer.props.style,
-                ]}
-              >
-                {/* The content goes on under the footer into iOS 27.2's soft bottom edge: the panel's color from the
-                    actions down, faded in over 27 above them, over a light blur (BottomActions' floating edge) */}
-                {android ? null : <SoftBottomEdge fill={background} top={12} tail={27} blur={theme.length("--toolbar-edge-blur-small", 3)} />}
-                {android ? footer.props.children : iosActions(footer.props.children)}
-              </View>
-            ) : null}
+              {content}
+            </SheetScreen>
+            {shown.map((id) => {
+              const page = pageOf(id)
+              if (!page) return null
+              const { hidden, still, opacity, transform, items } = look(id)
+              const pageGrouped = page.props.grouped ?? grouped
+              const pageFooter = childrenOfType<BottomSheetFooterProps>(page.props.children, BottomSheetFooter)[0]
+              const pageContent = pageFooter ? flattenChildren(page.props.children).filter((child) => !isFooter(child)) : page.props.children
+              // iOS: the screen under a moving page dims as the page comes over it
+              const dim = !android && !reduced && move != null && move.top === id ? shift.interpolate({ inputRange: [0, 1], outputRange: [IOS_PAGE.dim, 0] }) : null
+              return (
+                <Fragment key={id}>
+                  {dim ? <Animated.View pointerEvents="none" style={[styles.pageDim, { opacity: dim }]} /> : null}
+                  <Animated.View
+                    {...(id === current && !android ? swipe.handlers : null)}
+                    ref={(node: unknown) => {
+                      if (node) layers.current.set(id, node)
+                      else layers.current.delete(id)
+                      ;(hidden ? INERT : LIVE)(node)
+                    }}
+                    tabIndex={web ? -1 : undefined}
+                    pointerEvents={hidden || still ? "none" : "auto"}
+                    {...(hidden ? UNREAD : null)}
+                    testID={page.props.testID}
+                    style={[
+                      styles.page,
+                      web ? PAGE_FOCUS : null,
+                      {
+                        backgroundColor: sheetColors(theme, pageGrouped).background,
+                        paddingBottom: sheetPadding,
+                        // iOS: a card of the sheet's corners, its leading edge shadowed as it moves
+                        borderTopLeftRadius: topRadius,
+                        borderTopRightRadius: topRadius,
+                        borderBottomLeftRadius: floating ? floatRadius : 0,
+                        borderBottomRightRadius: floating ? floatRadius : 0,
+                        opacity,
+                        transform,
+                      },
+                      android || reduced ? null : ({ boxShadow: PAGE_SHADOW } as ViewStyle),
+                    ]}
+                  >
+                    <SheetScreen
+                      frame={frame}
+                      screen={id}
+                      title={page.props.title}
+                      leading={pageBack(page)}
+                      action={page.props.action}
+                      bar
+                      footer={pageFooter}
+                      contentStyle={page.props.contentStyle}
+                      grouped={pageGrouped}
+                      page
+                      items={items}
+                    >
+                      {pageContent}
+                    </SheetScreen>
+                  </Animated.View>
+                </Fragment>
+              )
+            })}
+            {movingItems}
           </Animated.View>
           {/* The dim above the sheet is a "Close sheet" button for TalkBack, after the sheet */}
           {android && Platform.OS === "android" && dismissible ? (
@@ -718,6 +1278,11 @@ function iosActions(children: ReactNode) {
 }
 
 const isFooter = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetFooter
+const isPage = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetPage
+/** A screen's own bar items while the layer over the moving screens shows them. */
+const ITEMS_AWAY = { leading: { opacity: 0 }, trailing: { opacity: 0 } }
+/** On the web a page takes focus as it comes in, without a ring (focused by the sheet, not by a person). */
+const PAGE_FOCUS = { outlineWidth: 0, outlineStyle: "none" as "solid" }
 
 /** The item of an Android sheet's bar: a 46dp glass circle solved against the sheet's color. */
 function useMemoBarItem(canvas: string): BarItemStyle {
@@ -753,9 +1318,9 @@ function SheetBarFade({ fill, shown }: { fill: string; shown: boolean }) {
  * content 12 from the sides, a 20% dim, the screen's width in portrait). Drag it down to close it: its bar on iOS, anywhere on
  * Android (from content that scrolls once it is at its top, and on a phone only from its rows and fields, since its
  * plain parts keep the drag for the scroll).
- * `BottomSheet.Footer` pins actions under the content.
+ * `BottomSheet.Footer` pins actions under the content; `BottomSheet.Page` opens a page inside the sheet.
  */
-export const BottomSheet = Object.assign(BottomSheetRoot, { Footer: BottomSheetFooter })
+export const BottomSheet = Object.assign(BottomSheetRoot, { Footer: BottomSheetFooter, Page: BottomSheetPage })
 
 /** An Android sheet's bar: Close's 46dp circle 12 under the top edge and 11 over the bar's end. */
 const ANDROID_BAR_HEIGHT = 12 + 46 + 11
@@ -787,4 +1352,11 @@ const styles = StyleSheet.create({
   // Android's sheet actions: 48dp buttons 4 apart, 12 from the sides and above, 12 over the gesture bar, over the
   // content that scrolls under them
   androidFooter: { position: "absolute", left: 0, right: 0, bottom: 0, gap: 4, paddingHorizontal: 12, paddingTop: 12 },
+  // A page over the sheet's root, the dim under it as it moves
+  page: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2, overflow: "hidden", borderCurve: "continuous" },
+  pageDim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2, backgroundColor: "#000" },
+  // The bar's items over the moving screens: in the bar's row, 20 from the top and the sides
+  moveItems: { position: "absolute", left: 0, right: 0, zIndex: 3 },
+  moveLeading: { position: "absolute", top: 0, bottom: 0, start: IOS_BAR_INSET, justifyContent: "center", alignItems: "flex-start" },
+  moveTrailing: { position: "absolute", top: 0, bottom: 0, end: IOS_BAR_INSET, justifyContent: "center", alignItems: "flex-end" },
 })
