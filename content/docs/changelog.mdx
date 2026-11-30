@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.1 (2026-11-30)
+
+### Fixed
+
+- **A menu opens quickly, its drop of glass a moment in view (Menu, Select).** It opened slowly: the glass came up about 95ms after the press and the drop stood round, blurred and part see-through until about 230ms, settling at 600ms. The opening now starts as soon as the panel is placed and runs on quicker springs: the glass up in about 35ms, the corners in from 20ms by about 0.15s, the drop's middle and size about 1.35 times as quick with less of a run past its place, the rows clear by about 0.1s, swelling less; settled in 420ms. Read frame by frame in Chromium: the glass at 0.6 82ms after the press (0.25 at 112 before), the panel within 10% of its size by 165ms (260 before).
+- **A menu closes quickly, its glass fading as it shrinks (Menu, Select).** The glass stood solid as it shrank into the drop for 250ms and only then faded, and it began to move 50–70ms after the press in a slow page (a development build): its steps stood out. Now it closes on the same springs 1.35 times as quick, in 260ms (350 before), the glass fading from a fifth of the way to four fifths, gone by about 230ms; the opening and the closing start before the frame is drawn, so the closing moves 20ms after the press.
+- **A menu's glass blurs all the way as it grows out of its trigger, in Chrome.** While the drop grew into the panel, the menu stood all but see-through (its fill and its words over a sharp page; a dark menu black over a checkerboard) and its blur came at once when it settled: Chrome draws no backdrop filter under an ancestor's overflow cut by elliptical corners, and the drop's corners are a share of its size ("31% / 30%") until they come to the round 34.
+- **A menu's glass keeps its corners in Chrome inside an iframe (Menu, Select, Popover, ActionSheet, Tip, a toast, an alert; the clear glass's blur too).** In a page framed by a rounded box, a menu's 34 corners showed a square of its blur under them, in light and dark: the blur reaches 36 past the glass's edge and was cut back to its corners only by its parent's rounded overflow, which Chrome there drew over the whole box.
+  - Both fixed alike: each layer of a panel's glass (the blur, the dark tone's layers, the fill) keeps the glass's shape itself, with a mask of its own as Tip.Popover's arrow does, under no clip; the blur reaches past the edge while the corners are round numbers, its mask clipped to its own box less the 36, whose corners are the glass's.
+  - The glass's color is unchanged (the same levels over a checkerboard, in and out of a frame).
+- A settled menu's blur reaches past its glass again, so the words under its edge are blurred to the edge: its glass's corners, given as one radius with the others left unset, read as not round numbers and kept the blur to the glass.
+- Docs: the opening's timing on the Menu page.
+- Example: the open menu read in a rounded, framed iframe in Chromium, its corners clear of the blur, in both schemes; the opening checked frame by frame for a backdrop layer under a clip of elliptical corners; the opening's frames checked against the quicker springs; a menu closed as its glass first shows.
+
 ## @plexui/react-native 0.31.0 (2026-11-30)
 
 ### Added

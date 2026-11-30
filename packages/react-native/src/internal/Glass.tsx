@@ -83,6 +83,31 @@ function toneLayers(value: string | undefined): ToneLayer[] {
  */
 const uniformMask = (alpha: number) => `linear-gradient(color(srgb 0 0 0 / ${alpha}), color(srgb 0 0 0 / ${alpha}))`
 
+/** A mask that keeps all of its element: clipped to the element's rounded box, it cuts the element to its corners. */
+const SOLID_MASK = "linear-gradient(#000, #000)"
+
+/**
+ * The corners of a layer that draws a backdrop filter in a panel's glass, kept by the layer itself: Chrome in an iframe
+ * draws a backdrop filter over the whole box an ancestor's rounded overflow cuts (a menu's 34 corners showed a square
+ * of blur under them), while a mask on the filtering element it keeps to (Tip.Popover's). The layer takes the glass's
+ * corners and a mask clipped to its rounded box; one `out` wider than the glass on every side (the blur reaching past
+ * the edge) clips its mask to its content box, `out` in, whose corners are its own less `out`: the glass's.
+ */
+function cornerMask(corners: Record<string, unknown>, out = 0): ViewStyle {
+  const radii: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(corners)) radii[key] = typeof value === "number" ? value + out : value
+  const clip = out > 0 ? { padding: out, maskClip: "content-box", WebkitMaskClip: "content-box", maskOrigin: "content-box", WebkitMaskOrigin: "content-box" } : null
+  return { ...radii, ...clip, maskImage: SOLID_MASK, WebkitMaskImage: SOLID_MASK } as ViewStyle
+}
+
+/** The corner radii of a style, flattened: the ones set (a glass's own corners are keys left undefined when not given). */
+function cornersOf(...styles: StyleProp<ViewStyle>[]) {
+  const flat = (StyleSheet.flatten(styles) ?? {}) as Record<string, unknown>
+  const corners: Record<string, unknown> = {}
+  for (const key of RADIUS_KEYS) if (flat[key] != null) corners[key] = flat[key]
+  return corners
+}
+
 /**
  * How much of a tone layer shows, as a mask: its alpha, times the glass's opacity as it fades. Not the layer's own
  * opacity: Safari keeps a grayscale's values past white when it blends a backdrop filter at an opacity under 1 (its
@@ -624,7 +649,13 @@ export function Glass({
           // blurring element's edge, and the light over it read what was under the glass there, not the glass (an
           // empty capsule over black lit at its top, all but unlit at its bottom); Safari does not (EdgeGlass)
           <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style), edgeStyles.clip]}>
-            <View style={[{ position: "absolute", top: -clearEdge, left: -clearEdge, right: -clearEdge, bottom: -clearEdge }, { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter } as ViewStyle]} />
+            <View
+              style={[
+                { position: "absolute", top: -clearEdge, left: -clearEdge, right: -clearEdge, bottom: -clearEdge },
+                { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter } as ViewStyle,
+                cornerMask(cornersOf(shape, radiiOf(style)), clearEdge),
+              ]}
+            />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
           </View>
         ) : null}
@@ -837,21 +868,35 @@ function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter
   }
   const out = -edge
   const blur = filter === "none" ? null : ({ backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle)
+  // Each layer keeps the glass's corners itself (cornerMask), with no clip around them: Chrome draws no backdrop filter
+  // under an ancestor's overflow cut by elliptical corners (a menu's drop growing into its panel, "31% / 30%": no blur
+  // until it settled on its round 34), and in an iframe it drew one over the whole box a rounded overflow cut. A blur
+  // reaches past the edge while the corners are numbers; corners of a share of the glass (the drop's) would not come
+  // back to the glass's inside the wider layer, so it keeps to the glass then
+  const corners = cornersOf(...shape)
+  const reach = Object.values(corners).every((value) => typeof value === "number")
   return (
     <Animated.View {...rest} ref={node as never} style={[ownShape, box as ViewStyle]}>
-      <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, edgeStyles.clip]}>
+      <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, clipped ? edgeStyles.clip : null]}>
         {clipped ? (
           <Animated.View ref={setLayer as never} style={[{ position: "absolute" }, blur, fade]} />
+        ) : reach ? (
+          <Animated.View style={[{ position: "absolute", top: out, left: out, right: out, bottom: out }, blur, blur ? cornerMask(corners, edge) : null, fade]} />
         ) : (
-          <Animated.View style={[{ position: "absolute", top: out, left: out, right: out, bottom: out }, blur, fade]} />
+          <Animated.View style={[StyleSheet.absoluteFill, blur, blur ? cornerMask(corners) : null, fade]} />
         )}
         {tone.map((layer, index) => (
           <Animated.View
             key={index}
-            style={[StyleSheet.absoluteFill, { backdropFilter: layer.filter, WebkitBackdropFilter: layer.filter } as ViewStyle, toneMask(layer.alpha, fades ? flat.opacity : undefined)]}
+            style={[
+              StyleSheet.absoluteFill,
+              { backdropFilter: layer.filter, WebkitBackdropFilter: layer.filter } as ViewStyle,
+              cornerMask(corners),
+              toneMask(layer.alpha, fades ? flat.opacity : undefined),
+            ]}
           />
         ))}
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill }, fade]} />
+        <Animated.View style={[StyleSheet.absoluteFill, corners as ViewStyle, { backgroundColor: fill }, fade]} />
       </Animated.View>
       {shadow && shadow !== "none" ? <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, { boxShadow: shadow } as ViewStyle, fade]} /> : null}
       {fades && children != null ? <Animated.View style={[edgeStyles.content, content as ViewStyle, fade]}>{children}</Animated.View> : children}

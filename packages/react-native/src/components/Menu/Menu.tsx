@@ -499,23 +499,21 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const subPanel = useRef<unknown>(null)
   const web = Platform.OS === "web"
   const placed = size != null
-  // The opening runs once the panel is placed, from the drop on the trigger, a frame after the placed panel is first
-  // drawn: that frame lays out the glass and its rows (in a browser it can take several frames' time), which would
-  // otherwise eat the drop's first frames. Settled, the glass takes its own corners again
+  // The opening runs as soon as the panel is placed, from the drop on the trigger: a first frame slow to lay out the
+  // glass and its rows lands later on the clock rather than holding the menu back. Settled, the glass takes its own
+  // corners again. The opening and the closing start before the frame is drawn (layout effects): started after it, a
+  // page slow to render (a development build) held the menu still for 50ms or more
   const [settled, setSettled] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSettled(false)
     if (!morph || !open || !placed) return
     clock.setValue(0)
     const run = Animated.timing(clock, { toValue: 1, duration: MORPH.open.duration, easing: Easing.linear, useNativeDriver: false })
-    const frame = requestAnimationFrame(() => run.start(({ finished }) => finished && setSettled(true)))
-    return () => {
-      cancelAnimationFrame(frame)
-      run.stop()
-    }
+    run.start(({ finished }) => finished && setSettled(true))
+    return () => run.stop()
   }, [morph, open, placed, clock])
   // The closing starts from where the opening has got to
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!morph || open || !placed) return
     clock.stopAnimation((at) => {
       back.setValue(0)
@@ -532,7 +530,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     // Only as it closes: the frames are the ones it closes from
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (closing == null) return
     const run = Animated.timing(back, { toValue: 1, duration: MORPH.close.duration, easing: Easing.linear, useNativeDriver: false })
     run.start()
@@ -588,9 +586,10 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
       : web && height > 0
         ? corner.interpolate({ inputRange: [0, 1], outputRange: ["50% 50%", `${(100 * glass.radius) / panelWidth}% ${(100 * glass.radius) / height}%`] })
         : Animated.add(Animated.multiply(Animated.multiply(short, 0.5), Animated.subtract(1, corner)), Animated.multiply(corner, glass.radius))
-  // The glass comes up in about 70ms; closing, it fades as it ends on the drop, where the trigger shows again (from
-  // where its fade had got to, when it closes as it opens)
-  const glassFade = closing ? back.interpolate({ inputRange: [0, 0.7, 1], outputRange: [closing.glass, closing.glass, 0] }) : morphing ? clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.glass }) : 1
+  // The glass comes up in about 35ms; closing, it fades as it shrinks, from a fifth of the way to four fifths (from
+  // where its fade had got to, when it closes as it opens): held whole until it ended on the drop, as iOS's is, the
+  // shrinking glass stood out in a browser, a solid blob for 250ms
+  const glassFade = closing ? back.interpolate({ inputRange: [0, 0.2, 0.8, 1], outputRange: [closing.glass, closing.glass, 0, 0] }) : morphing ? clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.glass }) : 1
   // The rows sit in the glass's middle, faint, small and blurred, and swell past their size as they clear; closing, they
   // go down to a fifth as they fade and blur
   const rowsOpacity = closing ? back.interpolate({ inputRange: [0, 1], outputRange: [closing.rows, 0], easing: MORPH.close.rows }) : clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.rows })
@@ -811,6 +810,15 @@ const morphPhase = (
  * about 0.3s. Closing, the glass goes back to the drop (ζ 0.8 at ω 12.9 across, ζ 0.78 at ω 12.2 down), its middle
  * pushed away from the trigger first (ζ 0.85 at ω 17.1, at 26.1 times its way a second), the rows going down to a fifth
  * as they fade and blur (ζ 0.85 at ω 18.2). No dim.
+ *
+ * The opening here runs on stiffer springs than the recording: a phone's menu opens on the touch and draws its first
+ * frame at once, where this one opens as the press ends and shows once its panel is laid out, and on the recording's
+ * springs it read slow, its drop of glass long in view. In 420ms: the glass up in about 35ms (ω 75), the corners in from
+ * 20ms over about 0.1s (ω 40), the drop's middle and size on springs about 1.35 times as quick with less of a run past
+ * its place (down ζ 0.7 at ω 23, 16 times its way a second; across ζ 0.83 at ω 22, 12; the width ζ 0.78 at ω 23, the
+ * height ζ 0.85 at ω 24), the rows clear by about 0.1s (ω 30), swelling less (ζ 0.62 at ω 26). The closing runs the
+ * recording's springs 1.35 times as quick, in 260ms (350 at the recording's pace), its push away from the trigger the
+ * same 26.1 ways a second, so a shorter run.
  */
 const MORPH = {
   seed: 52,
@@ -818,27 +826,27 @@ const MORPH = {
   blur: 10,
   rowsStart: 0.4,
   rowsEnd: 0.2,
-  open: morphPhase(600, {
-    x: { zeta: 0.83, omega: 16, kick: 12 },
-    y: { zeta: 0.62, omega: 17.2, kick: 24 },
-    width: { zeta: 0.74, omega: 17.5, kick: 4 },
-    height: { zeta: 0.82, omega: 18, kick: 8 },
-    corner: { zeta: 1, omega: 28, delay: 130 },
-    glass: { zeta: 1, omega: 40 },
-    rows: { zeta: 1, omega: 20 },
-    scale: { zeta: 0.48, omega: 19 },
-    blur: { zeta: 1, omega: 24 },
+  open: morphPhase(420, {
+    x: { zeta: 0.83, omega: 22, kick: 12 },
+    y: { zeta: 0.7, omega: 23, kick: 16 },
+    width: { zeta: 0.78, omega: 23, kick: 3 },
+    height: { zeta: 0.85, omega: 24, kick: 6 },
+    corner: { zeta: 1, omega: 40, delay: 20 },
+    glass: { zeta: 1, omega: 75 },
+    rows: { zeta: 1, omega: 30 },
+    scale: { zeta: 0.62, omega: 26 },
+    blur: { zeta: 1, omega: 34 },
   }),
-  close: morphPhase(350, {
-    x: { zeta: 0.801, omega: 12.86 },
-    y: { zeta: 0.845, omega: 17.1, delay: 15, kick: -26.1 },
-    width: { zeta: 0.801, omega: 12.86 },
-    height: { zeta: 0.777, omega: 12.16 },
-    corner: { zeta: 1, omega: 18 },
-    glass: { zeta: 1, omega: 18 },
-    rows: { zeta: 0.85, omega: 18.2 },
-    scale: { zeta: 0.85, omega: 18.2 },
-    blur: { zeta: 0.85, omega: 18.2 },
+  close: morphPhase(260, {
+    x: { zeta: 0.801, omega: 17.4 },
+    y: { zeta: 0.845, omega: 23.1, delay: 11, kick: -26.1 },
+    width: { zeta: 0.801, omega: 17.4 },
+    height: { zeta: 0.777, omega: 16.4 },
+    corner: { zeta: 1, omega: 24.3 },
+    glass: { zeta: 1, omega: 24.3 },
+    rows: { zeta: 0.85, omega: 24.6 },
+    scale: { zeta: 0.85, omega: 24.6 },
+    blur: { zeta: 0.85, omega: 24.6 },
   }),
 }
 
