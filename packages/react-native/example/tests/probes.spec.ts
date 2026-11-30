@@ -1670,6 +1670,16 @@ test.describe("the date wheels run on past the latest date as UIDatePicker's (io
     await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-11-28 12:00")
   })
 
+  test("a wheel turned round and round goes back to its middle round: it never runs out of rows", async ({ page }) => {
+    await page.getByTestId("wheels-12h").scrollIntoViewIfNeeded()
+    // Two whole rounds of the minutes bring 59 back (iOS's minutes leave the hour), the next row is 00
+    await turnWheel(page, "wheels-12h-minutes", 60)
+    await turnWheel(page, "wheels-12h-minutes", 60)
+    await expect(page.getByTestId("wheels-12h-value")).toHaveText("2026-11-13 11:59")
+    await turnWheel(page, "wheels-12h-minutes", 1)
+    await expect(page.getByTestId("wheels-12h-value")).toHaveText("2026-11-13 11:00")
+  })
+
   test("the band's labels are drawn once, under a mask on the scroll that stands still as it turns", async ({ page }) => {
     await page.getByTestId("wheels-12h").scrollIntoViewIfNeeded()
     const column = page.getByTestId("wheels-12h-hours")

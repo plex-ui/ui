@@ -195,8 +195,16 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     const item = itemAt(position)
     const inPlace = Math.abs(last.current - position * row) <= 0.5
     if (!inPlace) turnTo(position, true)
-    if (position !== rest.current) report(item, position)
-    else if (inPlace && position !== home(item)) {
+    if (position !== rest.current) {
+      const same = item === latest.current.index
+      report(item, position)
+      // A whole round brings the same item, the value's index unchanged: back to the middle round, unseen, so round
+      // after round never runs out of rows
+      if (same && inPlace && rest.current === position && position !== home(item)) {
+        rested(home(item))
+        turnTo(home(item), false)
+      }
+    } else if (inPlace && position !== home(item)) {
       // Back to the middle round, unseen: its rows are the same
       rested(home(item))
       turnTo(home(item), false)
