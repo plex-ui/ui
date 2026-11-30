@@ -46,9 +46,9 @@ export type GlassCorners = { topLeft?: number; topRight?: number; bottomRight?: 
 const MENU_GLASS = {
   light: "rgba(254, 254, 254, 0.35)",
   dark: "rgba(0, 0, 0, 0)",
-  filterLight: "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
+  filterLight: "blur(12px) contrast(0.53) brightness(1.3) saturate(193%)",
   filterDark: "blur(12px)",
-  toneLight: "none",
+  toneLight: "brightness(1.081) contrast(2.457) 10%",
   // iOS 27.2's dark menu glass bends: what is under it rises from black 32 to 116 at gray 128 and on to 129 at a light
   // gray, then comes back to 122 at white, a color keeping its own. Here it rises as native's to the middle and then
   // levels off at 119, never past it: white words read over a light photo at least as they do over white, 4.1:1 and

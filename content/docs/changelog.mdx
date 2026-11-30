@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.29.5 (2026-11-30)
+
+### Fixed
+
+- **A light menu's glass keeps a light ground's tint, in a browser** (Menu, Select, Popover, ActionSheet from its source). Over a near-white app ground the light glass read pure white, an opaque card: it lifted what is under it on one straight line, black 136 and gray 128 203 as iOS 27.2's, reaching white at 228. Native bends toward white and stops short of it (white 254; a light app's 235 238 249 reads 246 249 255, its tint kept). The glass now bends the same way: the blur's lift is gentler (`contrast(0.53) brightness(1.3)`) and a tone over it, `brightness(1.081) contrast(2.457)` at 10%, lifts the low and middle grounds back up and stops at white, so 235 238 249 reads 245 247 255; black 136, gray 203, white 254, pink 255 137 176 (native 255 140 177), blue 95 206 255 (89 208 255) stand where they stood. A photo's light parts show through a little less, nearer native's. Safari and Chrome draw it alike (the bend is a layer of its own, where both clamp alike). `--menu-mobile-web-tone` set to `none` takes the bend away.
+- Docs: the light glass on the Menu page. Example: the menu glass tested over a light app's ground, gray 128 and white, and at night over a dark app's ground (9 5 22 reads 38 35 51, native 40 35 55, since 0.29.1).
+
 ## @plexui/react-native 0.29.4 (2026-11-30)
 
 ### Fixed

@@ -340,18 +340,25 @@ for (const [scheme, kind] of [["dark", "rate"], ["dark", "solid"], ["light", "ra
 
 /**
  * A menu's clear glass over a ground (iOS 27.2's menus on the simulator, ref-app menu-glass): light reads black 136,
- * pink 255 140 177; dark bends as native's (black 32, the 28 sheet 56, gray 116, white 122, a light warm 144 126 102,
+ * gray 128 203, white 254, bending toward white without reaching it (a light app's 235 238 249 reads 246 249 255, its
+ * tint kept), pink 255 140 177; dark bends as native's (black 32, the 28 sheet 56, gray 116, white 122, a light warm 144 126 102,
  * pink 255 49 90) through its tone's layers, which Safari and Chrome draw alike, and levels off at 119 from the middle
  * up, where native rises to 129 at a light gray: a light photo never reads lighter than white, so white words keep 4.1:1.
  */
 const MENU_GLASS = {
   light: [
     ["rgb(0, 0, 0)", [136, 136, 136]],
+    ["rgb(128, 128, 128)", [203, 203, 203]],
+    // A light app's ground keeps its tint under the glass, as native's does: the glass bends toward white, never reaching it
+    ["rgb(235, 238, 249)", [246, 249, 255]],
+    ["rgb(255, 255, 255)", [254, 254, 254]],
     ["rgb(255, 46, 84)", [255, 140, 177]],
     ["rgb(0, 122, 255)", [89, 208, 255]],
   ],
   dark: [
     ["rgb(0, 0, 0)", [31, 31, 31]],
+    // A dark app's ground, near black
+    ["rgb(9, 5, 22)", [40, 35, 55]],
     ["rgb(28, 28, 28)", [53, 53, 53]],
     ["rgb(128, 128, 128)", [111, 111, 111]],
     ["rgb(192, 192, 192)", [117, 117, 117]],
