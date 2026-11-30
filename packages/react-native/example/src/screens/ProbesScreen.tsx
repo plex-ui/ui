@@ -1,7 +1,8 @@
 import { useRef, useState, type ComponentRef } from "react"
 import { Animated, ScrollView, StyleSheet, View } from "react-native"
+import Svg, { Circle } from "react-native-svg"
 import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll } from "@plexui/react-native"
-import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
+import { Bell, Chat, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 const ALERTS = [
   { value: "messages", label: "Messages" },
@@ -469,6 +470,14 @@ export function ProbesScreen() {
           <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} testID={`tab-settings-${labels}`} />
         </TabBar>
       ))}
+      {/* Badges on icons the bar does not size: a kit icon at its own size, an icon of the app's own, a kit icon in a
+          component of the app's, and a dot */}
+      <TabBar background="none" safeArea={false} defaultValue="sized" aria-label="Own icons" testID="tabs-own-icons">
+        <TabBar.Item value="sized" label="Sized" icon={<Heart size={22} />} badge={3} testID="tab-own-sized" />
+        <TabBar.Item value="drawn" label="Drawn" icon={<OwnDot />} badge={12} testID="tab-own-drawn" />
+        <TabBar.Item value="wrapped" label="Wrapped" icon={<WrappedChat />} badge={1} testID="tab-own-wrapped" />
+        <TabBar.Item value="dot" label="Dot" icon={<Home />} badge testID="tab-own-dot" />
+      </TabBar>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -752,3 +761,17 @@ const styles = StyleSheet.create({
   ownScrollStrip: { position: "absolute", bottom: 0, left: 0, right: 0, height: 88 },
   ownScrollStripList: { paddingHorizontal: 20 },
 })
+
+/** An icon of the app's own, not the kit's: a filled disc 16 across in a 24 box, drawn at 28 (19 across). */
+function OwnDot() {
+  return (
+    <Svg width={28} height={28} viewBox="0 0 24 24">
+      <Circle cx={12} cy={12} r={8} fill="#8E8E93" />
+    </Svg>
+  )
+}
+
+/** A kit icon inside a component of the app's own: the bar sees the component, not the icon. */
+function WrappedChat() {
+  return <Chat />
+}

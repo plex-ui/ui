@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ReactElement, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { CssSlide } from "../../internal/CssSlide"
@@ -169,14 +169,82 @@ function press(context: TabBarContextValue, { value, disabled, onPress }: TabBar
   context.select(value)
 }
 
-/** The share of an icon's box its drawing leaves free on the right (0 when the icon is not one of the kit's, or fills its box) */
-function glyphRoom(icon: ReactNode): number {
-  if (!isValidElement(icon)) return 0
-  const props = icon.props as { size?: number }
-  // An icon given its own size is drawn at that size, not the bar's
-  if (props.size != null) return 0
+/**
+ * Where an icon's drawing ends on the trailing side, from the middle of its box, when the kit knows its shape: one of
+ * the kit's icons, drawn at the bar's size or at its own `size` (centered in the box). Null for any other icon.
+ */
+function knownInkEnd(icon: ReactNode, iconSize: number): number | null {
+  if (!isValidElement(icon)) return null
   const glyph = (icon.type as Partial<IconComponent>).glyph?.()
-  return glyph ? Math.max(0, Math.min(1, 1 - glyph.right)) : 0
+  if (!glyph) return null
+  const size = (icon.props as { size?: number }).size
+  const drawn = typeof size === "number" && size > 0 ? size : iconSize
+  return -drawn / 2 + Math.max(0, Math.min(1, glyph.right)) * drawn
+}
+
+type InkNode = {
+  getBoundingClientRect: () => { left: number; right: number; width: number; height: number }
+  querySelectorAll: (selector: string) => ArrayLike<InkNode>
+  closest?: (selector: string) => unknown
+  firstElementChild?: InkNode | null
+  offsetWidth?: number
+  ownerSVGElement?: { getBoundingClientRect: () => { width: number }; viewBox?: { baseVal?: { width: number } | null } } | null
+}
+
+/**
+ * Where the drawing of an icon of the app's own ends on the trailing side, from the middle of its box, read in a
+ * browser: the shapes of its SVG (their strokes' half width added), else its own box (an image, a glyph of a font). In
+ * the box's own points: the page's measure taken back through any scale over the bar (a phone drawn smaller in a page).
+ */
+function drawnInkEnd(box: InkNode): number | null {
+  const frame = box.getBoundingClientRect()
+  if (!frame.width) return null
+  const scale = box.offsetWidth ? frame.width / box.offsetWidth : 1
+  const middle = frame.left + frame.width / 2
+  const read = (globalThis as unknown as { getComputedStyle?: (node: InkNode) => { stroke: string; strokeWidth: string } }).getComputedStyle
+  let end = -Infinity
+  const shapes = box.querySelectorAll("path, circle, ellipse, rect, line, polyline, polygon, text, use, image")
+  for (let index = 0; index < shapes.length; index++) {
+    const shape = shapes[index]
+    if (shape.closest?.("defs, clipPath, mask, symbol, pattern, marker")) continue
+    const rect = shape.getBoundingClientRect()
+    if (!rect.width && !rect.height) continue
+    let pad = 0
+    const style = read?.(shape)
+    if (style && style.stroke && style.stroke !== "none") {
+      const svg = shape.ownerSVGElement
+      const units = svg?.viewBox?.baseVal?.width
+      const scale = svg && units ? svg.getBoundingClientRect().width / units : 1
+      pad = ((parseFloat(style.strokeWidth) || 0) * scale) / 2
+    }
+    end = Math.max(end, rect.right + pad)
+  }
+  if (!Number.isFinite(end)) {
+    const child = box.firstElementChild
+    if (!child) return null
+    end = child.getBoundingClientRect().right
+  }
+  return (end - middle) / scale
+}
+
+/**
+ * Where a tab's icon's drawing ends on the trailing side, from its box's middle, for the badge: the kit's icons by
+ * their shape; any other icon by its drawing read before the frame is drawn in a browser, or by its own box's width
+ * (onLayout) on a phone. Read only while the tab shows a badge.
+ */
+function useIconInkEnd(icon: ReactNode, iconSize: number, wanted: boolean) {
+  const known = knownInkEnd(icon, iconSize)
+  const box = useRef<ComponentRef<typeof View>>(null)
+  const [read, setRead] = useState<number | null>(null)
+  const keep = (next: number | null) => setRead((last) => (next == null || (last != null && Math.abs(last - next) < 0.25) ? last : next))
+  useLayoutEffect(() => {
+    if (!wanted || known != null || Platform.OS !== "web" || !box.current) return
+    const next = drawnInkEnd(box.current as unknown as InkNode)
+    if (next != null && (read == null || Math.abs(read - next) >= 0.25)) setRead(next)
+  }, [wanted, known, read, icon])
+  const onLayout =
+    wanted && known == null && Platform.OS !== "web" ? (event: LayoutChangeEvent) => keep(event.nativeEvent.layout.width / 2) : undefined
+  return [known ?? read ?? iconSize / 2, onLayout, box] as const
 }
 
 function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPress, testID, context, kind = "tab", hideLabel = false }: TabProps) {
@@ -209,11 +277,15 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
   const pill: ViewStyle = circle ? { top: capsulePadding, bottom: capsulePadding, left: capsulePadding, right: capsulePadding } : { top: 0, bottom: 0, left: -pillOutset, right: -pillOutset }
   const badgeTop = collapsed ? theme.length("--tab-bar-minimized-badge-top", 2) - capsulePadding : theme.length("--tab-bar-badge-top", 2.33)
   const iconSize = theme.length("--tab-bar-icon-size", 28)
-  // The tokens place the badge for a symbol as wide as its box; iOS 26 sets it 2.33 inside the drawn symbol's right edge,
-  // so a narrower glyph (a 23pt heart in its 28pt box) takes the badge in by the room its drawing leaves on that side
+  // iOS 27.2 sets the badge on the drawn symbol's top trailing corner, its start about 2 inside the symbol's ink
+  // (measured: heart 2, message bubble 2.67, person and tray 1.67), its top where it was whatever the symbol's height.
+  // The tokens place it for a symbol as wide as its 28 box (2.33 inside that box's edge); a narrower drawing takes it
+  // in by the room it leaves on that side: the kit's icons by their shape (at the bar's size or their own), any other
+  // icon by its drawing read in a browser, else by its own box
+  const [inkEnd, onIconLayout, iconBox] = useIconInkEnd(icon, iconSize, hasBadge(badge) && !circle)
   const badgeStart =
     (collapsed ? theme.length("--tab-bar-minimized-badge-start", 9.67) : theme.length("--tab-bar-badge-start", 11.67)) -
-    glyphRoom(icon) * iconSize
+    (iconSize / 2 - inkEnd)
   return (
     <Pressable
       {...(collapsed ? null : context.keys({ value, disabled }))}
@@ -241,7 +313,7 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
       style={[styles.iosItem, size, circle ? null : { flexShrink: 1, minWidth: 0 }]}
     >
       {selected && !collapsed && (circle || context.slidingPill !== value) ? <View pointerEvents="none" style={[styles.pill, pill, { backgroundColor: theme.color("--tab-bar-item-background-selected") }]} /> : null}
-      <View style={[styles.iosIcon, { height: theme.length("--tab-bar-icon-box", 28) }]}>
+      <View ref={iconBox} onLayout={onIconLayout} style={[styles.iosIcon, { height: theme.length("--tab-bar-icon-box", 28) }]}>
         <IconDefaultsProvider size={iconSize} color={color}>
           {icon}
         </IconDefaultsProvider>
@@ -289,6 +361,9 @@ const iosBadgeText = (theme: Theme) => ({
   ...theme.font("regular"),
 })
 
+/** The 24dp icon's top in an Android tab over a label: the icon and the 16dp label line, 40 together, in the 48dp tab's middle. */
+const ANDROID_ICON_TOP = 4
+
 /** A badge grows from nothing about its point and shrinks back into it: 380ms on an ease-out quint. */
 const BADGE_SCALE = { duration: 380, easing: curves.easeOutQuint }
 /** A new count: the digits that change slide down 0.3 of the text's size (3dp at 10) and cross-fade, in 320ms. */
@@ -297,10 +372,11 @@ const COUNT_SLIDE = 3
 
 /**
  * Android's counter on a tab: a 16dp capsule in the accent, at least 16 wide and 8 wider than its
- * count, its text 10 Medium in white, centered 11 past the tab's middle and 10 under its top (a wider one keeps that
- * start and grows toward the end, off the symbol), cut out of the symbol by a 1.33dp ring (here the ring takes the color
- * behind it). `true` draws a dot of the accent there. It scales in and out about that point (the center of a dot or a
- * one-digit count), staying drawn as it shrinks away.
+ * count, its text 10 Medium in white, on the icon's top end corner as Material 3's BadgedBox sets it (Compose): its start
+ * 12 in from the 24dp icon's end (the icon's middle), 14 of its height over the icon (2 above its top); a wider one
+ * keeps that start and grows toward the end. `true` draws Material's 6dp dot inside that corner, 6 in from the end and
+ * level with the icon's top. Either is cut out of the symbol by a 1.33dp ring (here the ring takes the color behind it),
+ * and scales in and out about its own middle, staying drawn as it shrinks away.
  */
 function AndroidBadge({ badge, ring, color, lower = 0 }: { badge: ReactNode; ring: string | Animated.AnimatedInterpolation<string>; color?: TabBarBadgeColor; lower?: number }) {
   const theme = useTheme()
@@ -334,8 +410,8 @@ function AndroidBadge({ badge, ring, color, lower = 0 }: { badge: ReactNode; rin
   const shown = visible ? badge : last
   const dot = shown === true
   return (
-    <Animated.View pointerEvents="none" style={[styles.androidBadgeFrame, lower ? { top: 10 + lower } : null, { transform: [{ scale }] }]}>
-      <Animated.View style={[dot ? styles.androidDot : styles.androidBadge, { backgroundColor: color === "danger" ? m.error : m.primary, borderColor: ring }]}>
+    <Animated.View pointerEvents="none" style={[styles.androidBadgeFrame, lower ? { top: ANDROID_ICON_TOP + lower } : null]}>
+      <Animated.View style={[dot ? styles.androidDot : styles.androidBadge, { backgroundColor: color === "danger" ? m.error : m.primary, borderColor: ring, transform: [{ scale }] }]}>
         {dot ? null : <BadgeCount value={shown} color={color === "danger" ? m.onError : m.onPrimary} reduced={reduced} />}
       </Animated.View>
     </Animated.View>
@@ -987,14 +1063,15 @@ const styles = StyleSheet.create({
   iosIcon: { alignItems: "center", justifyContent: "center" },
   iosBadge: { position: "absolute", left: "50%", alignItems: "center", justifyContent: "center" },
   androidIconBox: { width: 24, height: 24 },
-  // A frame 0 wide 11dp past the tab's middle and 10 under its top: a dot or a one-digit badge centers on it, a wider
-  // one keeps its start there (2dp past the icon's end) and grows toward the end, so its label never covers the
-  // symbol, as Material's large badge
-  androidBadgeFrame: { position: "absolute", top: 10, left: "50%", marginLeft: 11, width: 0, height: 0, alignItems: "center", justifyContent: "center", overflow: "visible" },
+  // A frame 0 wide at the 24dp icon's middle and top (4 under the tab's top over a label): the badge stands from it as
+  // Material 3's BadgedBox sets one on its anchor
+  androidBadgeFrame: { position: "absolute", top: ANDROID_ICON_TOP, start: "50%", width: 0, height: 0, overflow: "visible" },
   androidBadge: {
     position: "absolute",
-    // Its start half its least width before the frame: the least badge centers on it, a wider one grows to the end
-    start: -(16 + 2 * 1.33) / 2,
+    // Its start at the icon's middle (12 in from its 24dp end), 14 of its 16 over the icon: its top 2 above the icon's,
+    // the ring outside both
+    start: -1.33,
+    top: -2 - 1.33,
     minWidth: 16 + 2 * 1.33,
     height: 16 + 2 * 1.33,
     paddingHorizontal: 4 + 1.33,
@@ -1003,7 +1080,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  androidDot: { position: "absolute", width: 6 + 2 * 1.33, height: 6 + 2 * 1.33, borderRadius: 3 + 1.33, borderWidth: 1.33 },
+  // Material's 6dp dot inside the icon's top end corner: 6 in from its end, level with its top
+  androidDot: { position: "absolute", start: 6 - 1.33, top: -1.33, width: 6 + 2 * 1.33, height: 6 + 2 * 1.33, borderRadius: 3 + 1.33, borderWidth: 1.33 },
   countRow: { flexDirection: "row" },
   countLeaving: { position: "absolute", top: 0, bottom: 0, start: -20, end: -20, alignItems: "center" },
   measureBox: { position: "absolute", top: 0, left: 0, width: 0, height: 0, overflow: "hidden", opacity: 0 },

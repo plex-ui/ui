@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.7 (2026-11-30)
+
+### Fixed
+
+- **A tab's badge stands on its symbol's top trailing corner whatever the icon (TabBar on iOS).** The badge was placed from the 28pt box round the symbol unless the icon was one of the kit's drawn at the bar's size, so a kit icon at its own `size`, an icon of the app's own or a kit icon inside a component of the app's had its badge start at the box's edge, 1.5 to 3pt off a narrower drawing. iOS 27.2, read on the simulator (heart, message bubble, person, tray), starts it 1.67 to 2.67 inside the drawn symbol's edge and keeps its top whatever the symbol's height:
+  - a kit icon at its own size is read by its shape at that size;
+  - any other icon by its drawing in a browser (its shapes, their strokes' half width added, in the icon's own points whatever scale a page sets over the bar), else by its own box on a phone.
+- **A tab's badge stands where Material 3's BadgedBox sets it (TabBar on Android).** A count's capsule stood 3dp further toward the end than Compose's, the dot 2dp further and 3dp lower. Now the capsule starts at the 24dp icon's middle with 14dp of it over the icon (its top 2dp above the icon's), the 6dp dot 6dp in from the icon's end, level with its top, each scaling about its own middle.
+- Docs: the TabBar page tells where a badge stands on each platform.
+- Example: tabs with a kit icon at its own size, an icon of the app's own, a kit icon in a component and a dot; on iOS each badge starts inside its drawing's edge, the page drawn at half its size too, on Android the count and the dot stand as Material's.
+
 ## @plexui/react-native 0.31.6 (2026-11-30)
 
 ### Added

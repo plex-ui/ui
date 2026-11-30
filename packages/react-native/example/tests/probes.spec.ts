@@ -592,6 +592,59 @@ test("a tab's badge stands 2.33 inside its symbol's drawn right edge (ios)", asy
 })
 
 /**
+ * Badges on icons the bar does not size: a kit icon at its own size, an icon of the app's own, a kit icon inside a
+ * component of the app's. iOS 27.2 sets the badge on the drawn symbol's top trailing corner (its start 1.67 to 2.67
+ * inside the symbol's ink: heart 2, message bubble 2.67, person and tray 1.67, read on the simulator), so each
+ * stands inside its own drawing's edge, not the 28 box's.
+ */
+// A page that draws the phone at half its size (a scale over the bar) keeps the badge where it stands in the phone's
+// own points
+for (const scale of [1, 0.5]) {
+  test(`a tab's badge stands inside the drawn edge of any icon${scale === 1 ? "" : ", the phone drawn at half its size"} (ios)`, async ({ page }) => {
+    if (scale !== 1) await page.addInitScript((by) => document.addEventListener("DOMContentLoaded", () => document.body.style.setProperty("transform", `scale(${by})`)), scale)
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+    for (const [id, count] of [
+      ["tab-own-sized", "3"],
+      ["tab-own-drawn", "12"],
+      ["tab-own-wrapped", "1"],
+    ] as const) {
+      const tab = page.getByTestId(id)
+      const ink = await tab.locator("svg path, svg circle").evaluateAll((shapes) => Math.max(...shapes.map((shape) => shape.getBoundingClientRect().right)))
+      const badge = await tab.getByText(count, { exact: true }).evaluate((element) => element.parentElement!.getBoundingClientRect().left)
+      expect((ink - badge) / scale, id).toBeGreaterThan(1.67)
+      expect((ink - badge) / scale, id).toBeLessThan(2.67)
+    }
+  })
+}
+
+/**
+ * Material 3's BadgedBox (Compose) on a tab's 24dp icon: a large badge 16 tall, its start at the icon's middle (12 in
+ * from its end) and 14 of it over the icon (its top 2 above the icon's); the 6dp dot 6 in from the icon's end, level
+ * with its top. The kit's 1.33 ring stands outside them.
+ */
+test("a tab's badge stands on its icon's top end corner as Material's (android)", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const read = (id: string) =>
+    page.getByTestId(id).evaluate((tab) => {
+      const icon = tab.querySelector("svg")!.parentElement!.getBoundingClientRect()
+      // The badge is the one element of the tab with a border, its 1.33 ring (Chrome draws it a whole device pixel wide)
+      const ring = [...tab.querySelectorAll("div")].find((element) => parseFloat(getComputedStyle(element).borderTopWidth) > 0)!
+      const outer = ring.getBoundingClientRect()
+      const inset = 1.33
+      return { icon: icon.toJSON() as DOMRect, body: { left: outer.left + inset, top: outer.top + inset, width: outer.width - 2 * inset, height: outer.height - 2 * inset } }
+    })
+  const count = await read("tab-alerts-visible")
+  expect(count.icon.width).toBeCloseTo(24, 0)
+  expect(count.body.left - count.icon.left).toBeCloseTo(12, 0)
+  expect(count.body.top - count.icon.top).toBeCloseTo(-2, 0)
+  expect(count.body.height).toBeCloseTo(16, 0)
+  const dot = await read("tab-own-dot")
+  expect(dot.body.left - dot.icon.left).toBeCloseTo(18, 0)
+  expect(dot.body.top - dot.icon.top).toBeCloseTo(0, 0)
+  expect(dot.body.width).toBeCloseTo(6, 0)
+})
+
+/**
  * A row whose menu picks an option (items with `checked`) ends as a Select in a row: iOS 26's menu picker chevrons
  * after the value, in an 8.5 by 22 box; Android the value alone. A menu of actions keeps More in a 44 box.
  */
