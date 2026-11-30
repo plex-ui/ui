@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.8 (2026-11-30)
+
+### Fixed
+
+- **The date wheels run on past `min` and `max` as UIDatePicker's (DatePicker `display="wheels"` on iOS).** They stopped at the month's last day, at December and at the year of `max`, so under the latest date allowed (28 February 2006, say) the rows were empty. Now, as iOS 27.2 draws them (read on the simulator):
+  - the months and the days turn round, the day wheel always holding 1 to 31;
+  - the years run on past the earliest and the latest;
+  - a day the month lacks (29 to 31 under February) and a date out of range stand in the lighter tone, and a wheel stopped on one turns back as the date goes to the nearest allowed (the latest, past `max`), the other wheels with it.
+- **Android's date spinners turn round and stop where AOSP's DatePicker does (DatePicker `display="wheels"` on Android).** They showed rows out of range in a faded tone Android never draws. Now the month's days and the months turn round, the years run from `min` to `max` (1900 to 2100 by default), and on the earliest or the latest date itself the days and the months stop at it, with nothing past it.
+- **A time's wheels turn round (DatePicker, iOS and Android).** The hours and the minutes stopped at their ends. Now they turn round, and an hour turned from 11 to 12 (or back) on a 12-hour clock turns AM to PM, as on iOS 27.2 and in Android's TimePicker; on Android a minute turned past 59 (or back past 00) turns the hour, as AOSP's spinner does, while iOS leaves it.
+- **A wheel draws only the rows near its band (DatePicker).** It drew every row of its column twice (151 years, 60 minutes), each with an animation made again whenever its screen changed; now about 25 rows round the band and the value, their animations kept.
+- Docs: the DatePicker page tells how the wheels run on and turn round on each platform.
+- Example: wheels at a latest date (28 February 2006), at a month's last day with no range, and a 12-hour time at 11:59. On iOS the rows past the latest stand lighter and a wheel stopped on one turns back; a month of fewer days brings the day to its last; Android's spinners stop at the latest and turn round short of it; an hour turned on from 11 brings PM, the minute turning the hour on Android only.
+
 ## @plexui/react-native 0.31.7 (2026-11-30)
 
 ### Fixed

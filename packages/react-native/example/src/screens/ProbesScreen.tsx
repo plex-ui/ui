@@ -1,7 +1,7 @@
-import { useRef, useState, type ComponentRef } from "react"
+import { memo, useRef, useState, type ComponentRef } from "react"
 import { Animated, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, Chip, DatePicker, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll } from "@plexui/react-native"
 import { Bell, Chat, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 const ALERTS = [
@@ -478,6 +478,7 @@ export function ProbesScreen() {
         <TabBar.Item value="wrapped" label="Wrapped" icon={<WrappedChat />} badge={1} testID="tab-own-wrapped" />
         <TabBar.Item value="dot" label="Dot" icon={<Home />} badge testID="tab-own-dot" />
       </TabBar>
+      <WheelProbes />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -750,6 +751,36 @@ function OwnScrollStrip() {
     </ScrollView>
   )
 }
+
+/** "2006-02-28 11:59": a picker's value as the probes read it. */
+function stamp(date: Date) {
+  const two = (value: number) => String(value).padStart(2, "0")
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}`
+}
+
+/** The last day one may choose: a date's wheels at their latest, and how they run on past it. */
+const WHEELS_MAX = new Date(2006, 1, 28, 12, 0)
+
+/**
+ * Wheels at their ends: a date at its latest (28 February 2006), a date in no range at a month's last day (31 January
+ * 2005), and a 12-hour time at 11:59, each with its value written under it.
+ */
+// Drawn once: the screen's own state (a tip, a sheet) changing leaves the wheels as they are
+const WheelProbes = memo(function WheelProbes() {
+  const [latest, setLatest] = useState(WHEELS_MAX)
+  const [free, setFree] = useState(() => new Date(2005, 0, 31, 12, 0))
+  const [time, setTime] = useState(() => new Date(2026, 10, 13, 11, 59))
+  return (
+    <View style={{ gap: 8 }}>
+      <DatePicker display="wheels" value={latest} onChange={setLatest} max={WHEELS_MAX} locale="en-US" testID="wheels-max" />
+      <Text testID="wheels-max-value">{stamp(latest)}</Text>
+      <DatePicker display="wheels" value={free} onChange={setFree} locale="en-US" testID="wheels-free" />
+      <Text testID="wheels-free-value">{stamp(free)}</Text>
+      <DatePicker display="wheels" mode="time" value={time} onChange={setTime} locale="en-US" hour12 testID="wheels-12h" />
+      <Text testID="wheels-12h-value">{stamp(time)}</Text>
+    </View>
+  )
+})
 
 const styles = StyleSheet.create({
   // The sheet's content gives its room to the list, which starts at the sheet's top and scrolls under its bar

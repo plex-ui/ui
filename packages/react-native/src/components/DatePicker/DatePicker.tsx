@@ -150,7 +150,7 @@ export function DatePicker({
     return (
       <View style={style} pointerEvents={disabled ? "none" : "auto"}>
         <View style={{ opacity: disabled ? 0.4 : 1 }}>
-          <Wheels columns={wheelColumns(shared, mode)} height={theme.isAndroid ? undefined : 216} bandInset={8} disabled={disabled} testID={testID} />
+          <Wheels columns={wheelColumns(shared, mode, theme.isAndroid)} height={theme.isAndroid ? undefined : 216} bandInset={8} disabled={disabled} testID={testID} />
         </View>
       </View>
     )
@@ -182,57 +182,126 @@ function Compact({ shared, mode, style }: { shared: Shared; mode: DatePickerMode
  * their centres 104 and 77.5 apart (the month 157 wide, the day 50, the year 105); a time's hour and minute 63.5 apart,
  * AM / PM from 49 after the minute's centre; with both, one column of days ("Wed Nov 25", "Today") before the time.
  */
-function wheelColumns(shared: Shared, mode: DatePickerMode): WheelColumn[] {
+function wheelColumns(shared: Shared, mode: DatePickerMode, android: boolean): WheelColumn[] {
   const { value, set, min, max, locale } = shared
   const base = value ?? clampDate(new Date(), min, max)
   const columns: WheelColumn[] = []
   if (mode === "datetime") columns.push(dayColumn(shared, base))
   else if (mode === "date") {
-    const names = monthNames(locale)
-    // The years stand still around today (not the value), so turning the wheel never moves its rows
-    const thisYear = new Date().getFullYear()
-    const yearFrom = Math.min(min?.getFullYear() ?? thisYear - 100, base.getFullYear())
-    const yearTo = Math.max(max?.getFullYear() ?? thisYear + 50, base.getFullYear())
-    const days = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate()
-    // A day that would fall out of the month (31 into February) is the month's last
-    const on = (year: number, month: number, day: number) => {
-      const last = new Date(year, month + 1, 0).getDate()
-      return new Date(year, month, Math.min(day, last), base.getHours(), base.getMinutes())
-    }
-    const dayOut = (date: Date) => (min != null && startOfDay(date) < startOfDay(min)) || (max != null && startOfDay(date) > startOfDay(max))
-    const byPart = {
-      month: {
-        key: "month",
-        label: "Month",
-        width: 157,
-        items: names.map((label, month) => ({
-          label,
-          disabled: (min != null && new Date(base.getFullYear(), month + 1, 0) < startOfDay(min)) || (max != null && new Date(base.getFullYear(), month, 1) > startOfDay(max)),
-        })),
-        index: base.getMonth(),
-        onChange: (month: number) => set(on(base.getFullYear(), month, base.getDate())),
-      },
-      day: {
-        key: "day",
-        label: "Day",
-        width: 50,
-        items: Array.from({ length: days }, (_, index) => ({ label: String(index + 1), disabled: dayOut(on(base.getFullYear(), base.getMonth(), index + 1)) })),
-        index: base.getDate() - 1,
-        onChange: (index: number) => set(on(base.getFullYear(), base.getMonth(), index + 1)),
-      },
-      year: {
-        key: "year",
-        label: "Year",
-        width: 105,
-        items: Array.from({ length: yearTo - yearFrom + 1 }, (_, index) => ({ label: String(yearFrom + index) })),
-        index: base.getFullYear() - yearFrom,
-        onChange: (index: number) => set(on(yearFrom + index, base.getMonth(), base.getDate())),
-      },
-    }
+    const byPart = android ? androidDateColumns(shared, base) : iosDateColumns(shared, base)
     for (const part of dateOrder(locale)) columns.push(byPart[part])
   }
-  if (mode !== "date") columns.push(...timeColumns(shared, base, set))
+  if (mode !== "date") columns.push(...timeColumns(shared, base, set, android))
   return columns
+}
+
+/** A date of `base`'s time; a day that would fall out of the month (31 into February) is the month's last. */
+function onDay(base: Date, year: number, month: number, day: number) {
+  const last = new Date(year, month + 1, 0).getDate()
+  return new Date(year, month, Math.min(day, last), base.getHours(), base.getMinutes())
+}
+
+/**
+ * iOS: UIDatePicker's date wheels, as iOS 27.2 draws them (read on the simulator): the months and the days 1 to 31 turn
+ * round, the years run on past the earliest and the latest; a day the month lacks (29 to 31 under February) and a date
+ * out of range stand in the lighter tone, and a wheel stopped on one turns back as the date goes to the nearest it
+ * allows (the latest, past `max`).
+ */
+function iosDateColumns(shared: Shared, base: Date): Record<"month" | "day" | "year", WheelColumn> {
+  const { set, min, max, locale } = shared
+  const names = monthNames(locale)
+  const year = base.getFullYear()
+  const month = base.getMonth()
+  // The years stand still around today (not the value), so turning the wheel never moves its rows
+  const thisYear = new Date().getFullYear()
+  const yearFrom = Math.min(thisYear - 100, year, min?.getFullYear() ?? thisYear)
+  const yearTo = Math.max(thisYear + 50, year, max?.getFullYear() ?? thisYear)
+  const days = new Date(year, month + 1, 0).getDate()
+  const dayOut = (date: Date) => (min != null && startOfDay(date) < startOfDay(min)) || (max != null && startOfDay(date) > startOfDay(max))
+  return {
+    month: {
+      key: "month",
+      label: "Month",
+      width: 157,
+      cyclic: true,
+      items: names.map((label, index) => ({
+        label,
+        disabled: (min != null && new Date(year, index + 1, 0) < startOfDay(min)) || (max != null && new Date(year, index, 1) > startOfDay(max)),
+      })),
+      index: month,
+      onChange: (index) => set(onDay(base, year, index, base.getDate())),
+    },
+    day: {
+      key: "day",
+      label: "Day",
+      width: 50,
+      cyclic: true,
+      items: Array.from({ length: 31 }, (_, index) => ({ label: String(index + 1), disabled: index + 1 > days || dayOut(new Date(year, month, index + 1)) })),
+      index: base.getDate() - 1,
+      onChange: (index) => set(onDay(base, year, month, index + 1)),
+    },
+    year: {
+      key: "year",
+      label: "Year",
+      width: 105,
+      items: Array.from({ length: yearTo - yearFrom + 1 }, (_, index) => ({
+        label: String(yearFrom + index),
+        disabled: (min != null && yearFrom + index < min.getFullYear()) || (max != null && yearFrom + index > max.getFullYear()),
+      })),
+      index: year - yearFrom,
+      onChange: (index) => set(onDay(base, yearFrom + index, month, base.getDate())),
+    },
+  }
+}
+
+/**
+ * Android: DatePicker's spinners (AOSP's DatePickerSpinnerDelegate): the month's days and the months turn round, the
+ * years run from the earliest to the latest (1900 to 2100 by default) and stop. On the earliest or the latest date
+ * itself the days and the months stop at it, with nothing past it; a date turned out of range goes to it.
+ */
+function androidDateColumns(shared: Shared, base: Date): Record<"month" | "day" | "year", WheelColumn> {
+  const { set, min, max, locale } = shared
+  const names = monthNames(locale)
+  const year = base.getFullYear()
+  const month = base.getMonth()
+  const day = base.getDate()
+  const atMin = min != null && base.getTime() === min.getTime()
+  const atMax = max != null && base.getTime() === max.getTime()
+  const dayFrom = atMin ? day : 1
+  const dayTo = atMax ? day : new Date(year, month + 1, 0).getDate()
+  const monthFrom = atMin ? month : 0
+  const monthTo = atMax ? month : 11
+  const yearFrom = Math.min(min?.getFullYear() ?? 1900, year)
+  const yearTo = Math.max(max?.getFullYear() ?? 2100, year)
+  return {
+    month: {
+      key: "month",
+      label: "Month",
+      width: 157,
+      // Round, but not on the earliest or the latest date itself
+      cyclic: !atMin && !atMax,
+      items: names.slice(monthFrom, monthTo + 1).map((label) => ({ label })),
+      index: month - monthFrom,
+      onChange: (index) => set(onDay(base, year, monthFrom + index, day)),
+    },
+    day: {
+      key: "day",
+      label: "Day",
+      width: 50,
+      cyclic: !atMin && !atMax,
+      items: Array.from({ length: dayTo - dayFrom + 1 }, (_, index) => ({ label: String(dayFrom + index) })),
+      index: day - dayFrom,
+      onChange: (index) => set(onDay(base, year, month, dayFrom + index)),
+    },
+    year: {
+      key: "year",
+      label: "Year",
+      width: 105,
+      items: Array.from({ length: yearTo - yearFrom + 1 }, (_, index) => ({ label: String(yearFrom + index) })),
+      index: year - yearFrom,
+      onChange: (index) => set(onDay(base, yearFrom + index, month, day)),
+    },
+  }
 }
 
 /** The days of a date-and-time wheel: a year each side of today (or `min` to `max`), "Today" for today. */
@@ -256,10 +325,19 @@ function dayColumn(shared: Shared, base: Date): WheelColumn {
   }
 }
 
-function timeColumns(shared: Shared, base: Date, set: (next: Date) => void): WheelColumn[] {
+const mod = (value: number, size: number) => ((value % size) + size) % size
+
+/**
+ * A time's wheels: the hours and the minutes turn round. An hour turned on from 11 to 12 (or back) turns AM to PM, as
+ * UIDatePicker's and Android's TimePicker do; on Android a minute turned on from 59 to 00 (or back) turns the hour too.
+ */
+function timeColumns(shared: Shared, base: Date, set: (next: Date) => void, android: boolean): WheelColumn[] {
   const { min, max, locale, hour12 } = shared
   const hours = base.getHours()
   const minutes = base.getMinutes()
+  // The time a turn of the hours (or of Android's minutes) reaches, counted round the day
+  const turnHours = (turn: number) => mod(hours + turn, 24)
+  const turnMinutes = (turn: number) => mod(hours * 60 + minutes + turn, 24 * 60)
   // An hour can be chosen when any of its minutes lies in range
   const hourOut = (hour: number) => (min != null && withTime(base, hour, 59) < min) || (max != null && withTime(base, hour, 0) > max)
   const columns: WheelColumn[] = [
@@ -268,14 +346,19 @@ function timeColumns(shared: Shared, base: Date, set: (next: Date) => void): Whe
           key: "hours",
           label: "Hours",
           width: 64,
+          cyclic: true,
           items: Array.from({ length: 12 }, (_, index) => ({ label: String(index === 0 ? 12 : index), disabled: hourOut(index + (hours >= 12 ? 12 : 0)) })),
           index: hours % 12,
-          onChange: (index) => set(withTime(base, index + (hours >= 12 ? 12 : 0), minutes)),
+          onChange: (index, turn) => {
+            const next = turnHours(turn)
+            set(withTime(base, next % 12 === index ? next : index + (hours >= 12 ? 12 : 0), minutes))
+          },
         }
       : {
           key: "hours",
           label: "Hours",
           width: 64,
+          cyclic: true,
           items: Array.from({ length: 24 }, (_, hour) => ({ label: pad2(hour), disabled: hourOut(hour) })),
           index: hours,
           onChange: (hour) => set(withTime(base, hour, minutes)),
@@ -284,9 +367,13 @@ function timeColumns(shared: Shared, base: Date, set: (next: Date) => void): Whe
       key: "minutes",
       label: "Minutes",
       width: 64,
+      cyclic: true,
       items: Array.from({ length: 60 }, (_, minute) => ({ label: pad2(minute), disabled: timeOutside(withTime(base, hours, minute), min, max) })),
       index: minutes,
-      onChange: (minute) => set(withTime(base, hours, minute)),
+      onChange: (minute, turn) => {
+        const next = turnMinutes(turn)
+        set(android && next % 60 === minute ? withTime(base, Math.floor(next / 60), minute) : withTime(base, hours, minute))
+      },
     },
   ]
   if (hour12) {
@@ -346,7 +433,7 @@ function Part({ shared, kind, first }: { shared: Shared; kind: "date" | "time"; 
   // At most 32 from the screen's edge, as the compact picker's popover stands (less on a narrow screen)
   const edge = Math.max(8, Math.min(32, (screen - calendarWidth) / 2))
   // The popover's wheels: a 24-hour time 75 apart (iOS 27.2's compact time popover), a 12-hour one as the wheels
-  const columns = kind === "time" ? timeColumns(shared, value ?? clampDate(new Date(), shared.min, shared.max), shared.set).map((column) => (hour12 ? column : { ...column, width: 75 })) : []
+  const columns = kind === "time" ? timeColumns(shared, value ?? clampDate(new Date(), shared.min, shared.max), shared.set, false).map((column) => (hour12 ? column : { ...column, width: 75 })) : []
   const wheelsWidth = Math.max(233, 40 + columns.reduce((sum, column) => sum + column.width, 0))
   return (
     <Popover open={open} onOpenChange={(next) => setOpen(next && !disabled)}>

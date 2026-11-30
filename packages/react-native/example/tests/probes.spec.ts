@@ -1579,3 +1579,127 @@ test("a tab bar's glass on a screen pushed aside and back blurs all of itself ag
   await page.waitForTimeout(600)
   expect(Math.max(...(await cut()))).toBeLessThan(0.5)
 })
+
+/**
+ * A wheel's rows by their place from the band (0 on it, 1 the row under it, -1 the one over it): each row's label and
+ * whether it stands in the lighter tone of a row that cannot be chosen. Read from the wheel's scroll, not the band's
+ * copy.
+ */
+async function wheelRows(page: Page, id: string) {
+  const rows = await page.getByTestId(id).evaluate((column) => {
+    const scroller = column.firstElementChild as HTMLElement
+    const box = column.getBoundingClientRect()
+    const band = box.top + box.height / 2
+    const found: { place: number; label: string; alpha: number }[] = []
+    for (const element of scroller.querySelectorAll<HTMLElement>("*")) {
+      if (element.childElementCount > 0 || !element.textContent) continue
+      const rect = element.getBoundingClientRect()
+      const middle = rect.top + rect.height / 2
+      if (middle < box.top || middle > box.bottom) continue
+      const color = getComputedStyle(element).color.match(/[\d.]+/g)!.map(Number)
+      found.push({ place: middle - band, label: element.textContent, alpha: color[3] ?? 1 })
+    }
+    return found
+  })
+  const row = (await page.getByTestId(id).evaluate((column) => column.getBoundingClientRect().height)) > 180 ? 32 : 48
+  const byPlace = new Map<number, { label: string; disabled: boolean }>()
+  for (const found of rows) byPlace.set(Math.round(found.place / row), { label: found.label, disabled: found.alpha < 0.3 })
+  return byPlace
+}
+
+/** Turns a wheel by rows (down the list for more) and waits for it to come to rest. */
+async function turnWheel(page: Page, id: string, rows: number) {
+  await page.getByTestId(id).evaluate((column, by) => {
+    const scroller = column.firstElementChild as HTMLElement
+    const row = column.getBoundingClientRect().height > 180 ? 32 : 48
+    scroller.scrollTop += by * row
+  }, rows)
+  await page.waitForTimeout(900)
+}
+
+test.describe("the date wheels run on past the latest date as UIDatePicker's (ios)", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 874 })
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+    await page.getByTestId("wheels-max").scrollIntoViewIfNeeded()
+  })
+
+  test("past it the days, the months and the years stand in the lighter tone", async ({ page }) => {
+    const day = await wheelRows(page, "wheels-max-day")
+    expect(day.get(0)).toEqual({ label: "28", disabled: false })
+    expect(day.get(1)).toEqual({ label: "29", disabled: true })
+    expect(day.get(2)).toEqual({ label: "30", disabled: true })
+    expect(day.get(-1)).toEqual({ label: "27", disabled: false })
+    const month = await wheelRows(page, "wheels-max-month")
+    expect(month.get(0)).toEqual({ label: "February", disabled: false })
+    expect(month.get(1)).toEqual({ label: "March", disabled: true })
+    expect(month.get(-1)).toEqual({ label: "January", disabled: false })
+    expect(month.get(-2)).toEqual({ label: "December", disabled: true })
+    const year = await wheelRows(page, "wheels-max-year")
+    expect(year.get(0)).toEqual({ label: "2006", disabled: false })
+    expect(year.get(1)).toEqual({ label: "2007", disabled: true })
+    expect(year.get(-1)).toEqual({ label: "2005", disabled: false })
+  })
+
+  test("a wheel stopped past it turns back to it", async ({ page }) => {
+    for (const part of ["day", "month", "year"]) {
+      await turnWheel(page, `wheels-max-${part}`, 1)
+      await expect(page.getByTestId("wheels-max-value")).toHaveText("2006-02-28 12:00")
+      expect((await wheelRows(page, "wheels-max-day")).get(0)?.label).toBe("28")
+      expect((await wheelRows(page, "wheels-max-month")).get(0)?.label).toBe("February")
+      expect((await wheelRows(page, "wheels-max-year")).get(0)?.label).toBe("2006")
+    }
+  })
+
+  test("the days and the months turn round; a month of fewer days brings the day to its last", async ({ page }) => {
+    await page.getByTestId("wheels-free").scrollIntoViewIfNeeded()
+    expect((await wheelRows(page, "wheels-free-day")).get(1)).toEqual({ label: "1", disabled: false })
+    expect((await wheelRows(page, "wheels-free-month")).get(-1)).toEqual({ label: "December", disabled: false })
+    await turnWheel(page, "wheels-free-month", 1)
+    await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-28 12:00")
+    const day = await wheelRows(page, "wheels-free-day")
+    expect(day.get(0)?.label).toBe("28")
+    expect(day.get(1)).toEqual({ label: "29", disabled: true })
+    await turnWheel(page, "wheels-free-day", -27)
+    await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-01 12:00")
+    await turnWheel(page, "wheels-free-day", -1)
+    await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-28 12:00")
+  })
+})
+
+test("the date wheels stop at the latest date, and turn round short of it, as Android's spinners (android)", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 })
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("wheels-max").scrollIntoViewIfNeeded()
+  const day = await wheelRows(page, "wheels-max-day")
+  expect(day.get(0)?.label).toBe("28")
+  expect(day.get(-1)?.label).toBe("27")
+  expect(day.has(1)).toBe(false)
+  const month = await wheelRows(page, "wheels-max-month")
+  expect(month.get(0)?.label).toBe("February")
+  expect(month.get(-1)?.label).toBe("January")
+  expect(month.has(1)).toBe(false)
+  expect((await wheelRows(page, "wheels-max-year")).has(1)).toBe(false)
+  await page.getByTestId("wheels-free").scrollIntoViewIfNeeded()
+  expect((await wheelRows(page, "wheels-free-day")).get(1)?.label).toBe("1")
+  expect((await wheelRows(page, "wheels-free-month")).get(-1)?.label).toBe("December")
+  // A month of fewer days: the day wheel holds its days alone
+  await turnWheel(page, "wheels-free-month", 1)
+  await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-28 12:00")
+  expect((await wheelRows(page, "wheels-free-day")).get(1)?.label).toBe("1")
+})
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a 12-hour time's hour turned on from 11 brings PM; ${platform === "ios" ? "the minute leaves the hour" : "the minute turns the hour"} (${platform})`, async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 874 })
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("wheels-12h").scrollIntoViewIfNeeded()
+    await turnWheel(page, "wheels-12h-hours", 1)
+    await expect(page.getByTestId("wheels-12h-value")).toHaveText("2026-11-13 12:59")
+    expect((await wheelRows(page, "wheels-12h-period")).get(0)?.label).toBe("PM")
+    await turnWheel(page, "wheels-12h-minutes", 1)
+    await expect(page.getByTestId("wheels-12h-value")).toHaveText(platform === "ios" ? "2026-11-13 12:00" : "2026-11-13 13:00")
+    await turnWheel(page, "wheels-12h-hours", -2)
+    await expect(page.getByTestId("wheels-12h-value")).toHaveText(platform === "ios" ? "2026-11-13 10:00" : "2026-11-13 11:00")
+  })
+}
