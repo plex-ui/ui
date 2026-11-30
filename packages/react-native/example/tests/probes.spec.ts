@@ -1879,3 +1879,87 @@ for (const id of ["tl", "bl"] as const) {
     }
   })
 }
+
+type RestoreFrame = { top: number; left: number; width: number; strength: number; dim: number } | null
+
+/**
+ * The element `id`'s place, the strength it shows at (every opacity over it) and the dim of the overlay `overlay` in each
+ * frame for 600ms.
+ */
+async function recordShown(page: Page, id: string, overlay: string) {
+  await page.evaluate(
+    ({ id, overlay }) => {
+      const frames: RestoreFrame[] = []
+      ;(window as unknown as { restoreFrames: RestoreFrame[] }).restoreFrames = frames
+      let start = 0
+      const tick = (time: number) => {
+        if (!start) start = time
+        const element = document.querySelector(`[data-testid="${id}"]`)
+        const scrim = document.querySelector(`[data-testid="${overlay}"]`)?.firstElementChild
+        if (!element || !scrim) frames.push(null)
+        else {
+          let strength = 1
+          for (let node: Element | null = element; node; node = node.parentElement) strength *= Number(getComputedStyle(node).opacity)
+          const box = element.getBoundingClientRect()
+          frames.push({ top: box.top, left: box.left, width: box.width, strength, dim: Number(getComputedStyle(scrim).opacity) })
+        }
+        if (time - start < 600) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    },
+    { id, overlay },
+  )
+}
+
+const shownFrames = (page: Page) => page.evaluate(() => (window as unknown as { restoreFrames: RestoreFrame[] }).restoreFrames)
+
+/**
+ * Overlays drawn again as they stood (OverlayRestore): the probe's screen is made again with its dialog or its sheet
+ * open, as Android makes an Activity again on a change of language and restores its DialogFragment with no entrance.
+ * After a frame or two unseen (the actions measured, iOS presenting a frame later) the panel stands in its place at full
+ * strength in every frame, over its whole dim: it neither grows nor fades in, nor rises.
+ */
+for (const { kind, platform } of [
+  { kind: "dialog", platform: "android" },
+  { kind: "dialog", platform: "ios" },
+  { kind: "sheet", platform: "ios" },
+  { kind: "sheet", platform: "android" },
+  // At its source it opens once its anchor is measured, and is restored all the same
+  { kind: "actions", platform: "ios" },
+] as const) {
+  test(`a ${kind} drawn again in an OverlayRestore stands in place (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId(`restore-${kind}-open`).click()
+    const redraw = page.getByTestId(`restore-${kind}-redraw`)
+    await expect(redraw).toBeVisible()
+    await page.waitForTimeout(900)
+    const rest = await redraw.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+    const dim = await page.getByTestId(`restore-${kind}`).evaluate((element) => Number(getComputedStyle(element.firstElementChild!).opacity))
+    await recordShown(page, `restore-${kind}-redraw`, `restore-${kind}`)
+    // An action sheet's action closes it: the screen is drawn again under it
+    if (kind === "actions") await page.evaluate(() => (window as unknown as { restoreRedraw: () => void }).restoreRedraw())
+    else await redraw.click()
+    await page.waitForTimeout(900)
+    const frames = await shownFrames(page)
+    // Unseen for at most a few frames, then in place at full strength
+    const shown = frames.filter((frame): frame is NonNullable<RestoreFrame> => frame != null && frame.strength > 0.01)
+    expect(frames.length - shown.length).toBeLessThanOrEqual(4)
+    for (const frame of shown) {
+      expect(frame.strength).toBeGreaterThan(0.99)
+      expect(frame.top).toBeCloseTo(rest.top, 0)
+      expect(frame.left).toBeCloseTo(rest.left, 0)
+      expect(frame.width).toBeCloseTo(rest.width, 0)
+      expect(frame.dim).toBeCloseTo(dim, 2)
+    }
+    // Closed and opened again, it comes in as usual
+    if (kind === "dialog") await page.getByTestId("restore-dialog").getByRole("button", { name: "Close", exact: true }).click()
+    else await page.keyboard.press("Escape")
+    await expect(redraw).toHaveCount(0)
+    await recordShown(page, `restore-${kind}-redraw`, `restore-${kind}`)
+    await page.getByTestId(`restore-${kind}-open`).click()
+    await page.waitForTimeout(900)
+    // (its dim comes in from nothing, an action sheet's while its panel is still measured off the screen)
+    const again = (await shownFrames(page)).filter((frame): frame is NonNullable<RestoreFrame> => frame != null)
+    expect(again.some((frame) => frame.dim < dim - 0.05 || (frame.strength > 0.01 && (frame.strength < 0.9 || Math.abs(frame.top - rest.top) > 2)))).toBe(true)
+  })
+}

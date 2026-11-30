@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Animated, Easing, Modal, Platform, StyleSheet, View, type BlurEvent, type EasingFunction, type ViewStyle } from "react-native"
 import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
@@ -122,14 +122,45 @@ function bezier(x1: number, y1: number, x2: number, y2: number): EasingFunction 
   return easing
 }
 
+const RestoreContext = createContext(false)
+
+export type OverlayRestoreProps = {
+  /** Overlays mounted open inside it stand in place; off, they come in as usual. @default true */
+  active?: boolean
+  children?: ReactNode
+}
+
+/**
+ * Overlays restored as they stood: inside it a Dialog, a BottomSheet, an ActionSheet or a Menu mounted already open
+ * stands in its place at once, with no entrance, as Android restores a DialogFragment after its Activity is made again
+ * (a change of language, a turn of the screen) and iOS a presented view controller it restores. Wrap the screens drawn
+ * again, for the first frame after such a change; an overlay opened later comes in as usual, and outside it one mounted
+ * open comes in as one opened later does.
+ */
+export function OverlayRestore({ active = true, children }: OverlayRestoreProps) {
+  return <RestoreContext.Provider value={active}>{children}</RestoreContext.Provider>
+}
+
+/**
+ * An overlay mounted open in an `OverlayRestore`, in its first opening: it stands in place, with no entrance. Its
+ * parts with clocks of their own (a menu's morph, Android's unroll) start them at their end. Closed, it opens anew.
+ */
+export function useRestored(open: boolean) {
+  const restore = useContext(RestoreContext)
+  const [restored, setRestored] = useState(() => restore && open)
+  if (restored && !open) setRestored(false)
+  return restored
+}
+
 /**
  * Keeps an overlay mounted while it animates out: `progress` runs 0 to 1 as it opens and back as it closes, and
  * `mounted` turns false once it has closed. The timing is a dialog's (`overlayTiming`) unless given. With `fromPaint`
  * an opening from nothing starts its clock on the browser's first frame drawn of it, as UIKit presents a view once it is
  * laid out: React Native Web's timing reads the clock as it starts, and a heavy sheet laid out and painted after that
- * (a long list) stood most of the way up in its first frame drawn, then crept the rest.
+ * (a long list) stood most of the way up in its first frame drawn, then crept the rest. `restored`: its first opening
+ * stands at 1 at once (an overlay mounted open in an `OverlayRestore`).
  */
-export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}, fromPaint = false) {
+export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}, fromPaint = false, restored = false) {
   const theme = useTheme()
   const base = overlayTiming(theme)
   const { enter = base.enter, exit = base.exit, enterEasing = base.enterEasing, exitEasing = base.exitEasing, enterDelay = base.enterDelay ?? 0 } = timing
@@ -140,9 +171,17 @@ export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}, 
     setExiting(!open)
   }
   // From nothing even when it mounts open: an overlay mounted open comes in as one opened later does, as UIKit animates
-  // a presentation whenever it comes (iOS already waited a frame before showing one)
-  const [progress] = useState(() => new Animated.Value(0))
+  // a presentation whenever it comes (iOS already waited a frame before showing one); one restored stands in place
+  const [progress] = useState(() => new Animated.Value(open && restored ? 1 : 0))
+  const first = useRef(true)
   useEffect(() => {
+    // Its first opening stands at once when it is restored (iOS shows it a frame after it mounts)
+    const firstOpening = open && first.current
+    if (open) first.current = false
+    if (firstOpening && restored) {
+      progress.setValue(1)
+      return
+    }
     const animation = Animated.timing(progress, {
       toValue: open ? 1 : 0,
       duration: open ? enter : exit,
@@ -171,7 +210,7 @@ export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}, 
       if (frame != null) cancelAnimationFrame(frame)
       animation.stop()
     }
-  }, [open, progress, enter, exit, enterEasing, exitEasing, enterDelay, fromPaint])
+  }, [open, progress, enter, exit, enterEasing, exitEasing, enterDelay, fromPaint, restored])
   return { mounted: open || exiting, progress }
 }
 
@@ -200,6 +239,12 @@ export type OverlayProps = {
   onExited?: () => void
   /** The scrim's opacity from the progress, when it does not follow the progress itself (an Android dialog's fade). */
   scrimOpacity?: (progress: Animated.Value, open: boolean) => Animated.AnimatedInterpolation<number> | Animated.AnimatedMultiplication
+  /**
+   * Its owner's word that this opening restores one that stood open (`useRestored` of the owner's own `open`), for an
+   * owner that holds the overlay closed while it measures (a panel at its source): mounted open in an `OverlayRestore`,
+   * it stands in place once it opens. By default the overlay's own `open` at its mount says it.
+   */
+  restored?: boolean
   testID?: string
   /**
    * The overlay, given its opening progress (0 to 1), whether it is opening, and `focus`: props for the element that
@@ -228,8 +273,12 @@ export function Overlay(props: OverlayProps) {
   return useStillCopy() ? null : <OverlayLayer {...props} />
 }
 
-function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, onBack, motion, enter, exit, exitEasing, onExited, scrimOpacity, testID, children }: OverlayProps) {
+function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, onBack, motion, enter, exit, exitEasing, onExited, scrimOpacity, restored: restoredProp, testID, children }: OverlayProps) {
   const theme = useTheme()
+  // Mounted open in an OverlayRestore: restored as it stood, with no entrance (closed before it showed, iOS showing it a
+  // frame later, it opens anew)
+  const ownRestored = useRestored(open)
+  const restored = restoredProp ?? ownRestored
   // On iOS an overlay that opens while another one leaves waits for it: a Modal presented while another is dismissed
   // is presented from it, and UIKit takes it away with it (a menu item that opens a dialog showed no dialog). It looks
   // a frame later, once an overlay closed in the same change has marked itself leaving.
@@ -270,7 +319,7 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
       : NO_FOCUS
   const timing = overlayTiming(theme, motion)
   // A sheet's and a dialog's opening is timed from its first frame drawn; a menu's own clock starts as it is placed
-  const { mounted, progress } = usePresence(show, { ...timing, enter: enter ?? timing.enter, exit: exit ?? timing.exit, exitEasing: exitEasing ?? timing.exitEasing }, motion !== "menu")
+  const { mounted, progress } = usePresence(show, { ...timing, enter: enter ?? timing.enter, exit: exit ?? timing.exit, exitEasing: exitEasing ?? timing.exitEasing }, motion !== "menu", restored)
   const wasMounted = useRef(mounted)
   useEffect(() => {
     if (wasMounted.current && !mounted) onExited?.()

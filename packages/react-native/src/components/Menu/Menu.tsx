@@ -14,7 +14,7 @@ import { useRipple } from "../../internal/ripple"
 import { RowFrameContext, type RowFrame } from "../../internal/row"
 import { useStillCopy } from "../../internal/stillCopy"
 import { Glass } from "../../internal/Glass"
-import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, Overlay } from "../../internal/Overlay"
+import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, Overlay, useRestored } from "../../internal/Overlay"
 import { androidGray, androidSelector, barSurface, withAlpha, dangerText } from "../../theme/material"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { BarItemContext } from "../Button/Button"
@@ -618,14 +618,21 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // corners again. The opening and the closing start before the frame is drawn (layout effects): started after it, a
   // page slow to render (a development build) held the menu still for 50ms or more
   const [settled, setSettled] = useState(false)
+  // A menu restored as it stood (OverlayRestore) stands grown at once
+  const restored = useRestored(open)
   useLayoutEffect(() => {
     setSettled(false)
     if (!morph || !open || !placed) return
+    if (restored) {
+      clock.setValue(1)
+      setSettled(true)
+      return
+    }
     clock.setValue(0)
     const run = Animated.timing(clock, { toValue: 1, duration: MORPH.open.duration, easing: Easing.linear, useNativeDriver: false })
     run.start(({ finished }) => finished && setSettled(true))
     return () => run.stop()
-  }, [morph, open, placed, clock])
+  }, [morph, open, placed, clock, restored])
   // The closing starts from where the opening has got to
   useLayoutEffect(() => {
     if (!morph || open || !placed) return
@@ -1295,8 +1302,15 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const unroll = 150 + 16 * countRows(children)
   const total = unroll + ROW_IN
   const popping = row != null
+  // A popup restored as it stood (OverlayRestore) stands unrolled at once
+  const restored = useRestored(open)
   useEffect(() => {
     if (!open || !placed || reduced) return
+    if (restored) {
+      clock.setValue(1)
+      setRevealed(true)
+      return
+    }
     clock.setValue(0)
     const animation = Animated.timing(clock, { toValue: 1, duration: popping ? ROW_POP.scale : total, easing: Easing.linear, useNativeDriver: false })
     animation.start(({ finished }) => {

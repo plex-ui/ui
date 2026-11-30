@@ -115,6 +115,41 @@ iOS calls its sheets dialogs too; for a sheet use [Bottom Sheet](/react-native/c
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 
+### OverlayRestore
+
+An overlay mounted already open comes in as one opened later does. In an `OverlayRestore` it stands in its place at once instead, with no entrance: a Dialog, a Bottom Sheet, an Action Sheet or a Menu. This is how Android restores a DialogFragment when its Activity is made again (a change of language, a turn of the screen) and iOS a presented view controller it restores. Wrap the screens an app draws again and turn it on for that change; an overlay mounted closed and opened later comes in as usual, and so does a restored one once it closes and opens again.
+
+```tsx
+import { useState } from "react"
+import { Dialog, OverlayRestore } from "@plexui/react-native"
+
+// The screen is made again when the language changes (a key by language)
+const [redrawn, setRedrawn] = useState(false)
+
+<OverlayRestore active={redrawn}>
+  <Screen key={language}>
+    <Dialog
+      open={open}
+      onOpenChange={setOpen}
+      title="Language"
+      description="The screen is drawn again in another language."
+      actions={[
+        { label: "Close", variant: "cancel" },
+        { label: "Español", preferred: true, keepOpen: true, onPress: () => {
+          setRedrawn(true)
+          setLanguage("es")
+        } },
+      ]}
+    />
+  </Screen>
+</OverlayRestore>
+```
+
+<PropsTable data={[
+  { prop: "active", type: "boolean", default: "true", description: "Overlays mounted open inside it stand in place at once, with no entrance; off, they come in as usual" },
+  { prop: "children", type: "ReactNode", description: "The screens drawn again" },
+]} />
+
 ### DialogAction
 
 <PropsTable data={[

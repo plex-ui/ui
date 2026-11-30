@@ -1,7 +1,7 @@
-import { memo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
+import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { Badge, BottomSheet, Button, Chip, DatePicker, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VideoGrid } from "@plexui/react-native/icons"
 
 const ALERTS = [
@@ -480,6 +480,7 @@ export function ProbesScreen() {
       </TabBar>
       <WheelProbes />
       <BarMenusProbe />
+      <RestoreProbe />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -854,6 +855,57 @@ function BarMenusLayer({ onClose, children }: { onClose: () => void; children: R
   )
 }
 
+/**
+ * Overlays drawn again as they stood: Redraw makes the probe's part of the screen again with its dialog, its sheet or
+ * its action sheet at its source open, as a change of language makes an Android Activity again. In an OverlayRestore
+ * they stand in place, with no entrance; one opened afterwards comes in as usual. An action sheet's actions close it:
+ * in a browser `window.restoreRedraw()` draws the screen again under it.
+ */
+function RestoreProbe() {
+  const [drawn, setDrawn] = useState(0)
+  const [dialog, setDialog] = useState(false)
+  const [sheet, setSheet] = useState(false)
+  const [actions, setActions] = useState(false)
+  const source = useRef<ComponentRef<typeof View>>(null)
+  const redraw = () => setDrawn((count) => count + 1)
+  useEffect(() => {
+    if (Platform.OS === "web") (globalThis as unknown as { restoreRedraw?: () => void }).restoreRedraw = () => setDrawn((count) => count + 1)
+  }, [])
+  return (
+    <OverlayRestore active={drawn > 0}>
+      <View key={drawn} style={styles.restore}>
+        <Button color="secondary" variant="soft" onPress={() => setDialog(true)} testID="restore-dialog-open">Restored dialog</Button>
+        <Button color="secondary" variant="soft" onPress={() => setSheet(true)} testID="restore-sheet-open">Restored sheet</Button>
+        <View ref={source} collapsable={false}>
+          <Button color="secondary" variant="soft" onPress={() => setActions(true)} testID="restore-actions-open">Restored actions</Button>
+        </View>
+        <ActionSheet
+          open={actions}
+          onOpenChange={setActions}
+          title="Language"
+          source={source}
+          actions={[{ label: "Español", testID: "restore-actions-redraw" }]}
+          testID="restore-actions"
+        />
+        <Dialog
+          open={dialog}
+          onOpenChange={setDialog}
+          title="Language"
+          description="The screen is drawn again in another language."
+          actions={[
+            { label: "Close", variant: "cancel" },
+            { label: "Redraw", preferred: true, keepOpen: true, onPress: redraw, testID: "restore-dialog-redraw" },
+          ]}
+          testID="restore-dialog"
+        />
+        <BottomSheet open={sheet} onOpenChange={setSheet} title="Language" testID="restore-sheet">
+          <Button onPress={redraw} testID="restore-sheet-redraw">Redraw</Button>
+        </BottomSheet>
+      </View>
+    </OverlayRestore>
+  )
+}
+
 /** "2006-02-28 11:59": a picker's value as the probes read it. */
 function stamp(date: Date) {
   const two = (value: number) => String(value).padStart(2, "0")
@@ -899,6 +951,7 @@ const WheelProbes = memo(function WheelProbes() {
 const styles = StyleSheet.create({
   barMenus: { left: 0, top: 0, right: 0, bottom: 0, zIndex: 100, justifyContent: "space-between" },
   barMenusMiddle: { alignItems: "center" },
+  restore: { flexDirection: "row", gap: 8 },
   // The sheet's content gives its room to the list, which starts at the sheet's top and scrolls under its bar
   ownScrollContent: { flexGrow: 1, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
   // Over the whole content, so the list's own height is the sheet's and it scrolls within it

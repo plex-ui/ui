@@ -41,6 +41,8 @@ export type FloatingPanelProps = {
   role?: Role
   "aria-label"?: string
   "aria-labelledby"?: string
+  /** Its owner's word that this opening restores one that stood open (an `OverlayRestore`): it stands in place. */
+  restored?: boolean
   testID?: string
   /** The panel's size limits (its width and min and max width). */
   style?: StyleProp<ViewStyle>
@@ -78,6 +80,7 @@ export function FloatingPanel({
   glass = false,
   motion = "popup",
   passThrough = false,
+  restored,
   autoFocus = true,
   role,
   "aria-label": ariaLabel,
@@ -108,6 +111,11 @@ export function FloatingPanel({
   const placed = size != null
   useEffect(() => {
     if (!android || tooltip || !open || !placed || reduced) return
+    // Restored as it stood (OverlayRestore): it stands popped at once
+    if (restored) {
+      clock.setValue(1)
+      return
+    }
     clock.setValue(0)
     const animation = Animated.timing(clock, { toValue: 1, duration: POP.scale, easing: Easing.linear, useNativeDriver: false })
     animation.start()
@@ -137,6 +145,7 @@ export function FloatingPanel({
     <Overlay
       open={open}
       onDismiss={onDismiss}
+      restored={restored}
       motion="menu"
       enter={tooltip ? (android ? TOOLTIP.androidEnter : theme.duration("--transition-duration-basic", TOOLTIP.enter)) : undefined}
       exit={tooltip ? (android ? TOOLTIP.androidExit : 0) : undefined}

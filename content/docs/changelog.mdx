@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.10 (2026-11-30)
+
+### Added
+
+- **`OverlayRestore`: overlays restored as they stood.** Inside it a `Dialog`, a `BottomSheet`, an `ActionSheet` or a `Menu` mounted already open stands in its place at once, with no entrance, as Android restores a DialogFragment when its Activity is made again (a change of language, a turn of the screen) and iOS a presented view controller it restores. Since 0.31.6 an overlay mounted open came in as one opened later does, so a screen drawn again with its dialog open played the dialog's entrance again (on Android it stayed unseen for 10 frames, then grew into its place). Wrap the screens drawn again and turn it on (`active`) for the change; an overlay mounted closed and opened later comes in as usual, and a restored one does too once it closes and opens again. A menu's own clocks (iOS's morph from its button, Android's unroll) start at their end, and an action sheet at its source, which opens once its source is measured, is restored as well.
+- Docs: the Dialog page tells how `OverlayRestore` restores an overlay when an app draws its screen again, with its code and its props.
+- Example: a dialog and a sheet drawn again in an `OverlayRestore` on both platforms, and an iOS action sheet at its source (which opens once its source is measured), stand in their places at full strength over their whole dim from their first frame shown, and come in as usual when opened again.
+
 ## @plexui/react-native 0.31.9 (2026-11-30)
 
 ### Fixed

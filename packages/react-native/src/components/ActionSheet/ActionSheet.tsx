@@ -4,7 +4,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { Glass } from "../../internal/Glass"
-import { glassOpacity, iosDim, Overlay } from "../../internal/Overlay"
+import { glassOpacity, iosDim, Overlay, useRestored } from "../../internal/Overlay"
 import { dangerText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { BottomSheetBase } from "../BottomSheet/BottomSheet"
@@ -86,6 +86,8 @@ export function ActionSheet({ open, onOpenChange, title, message, actions, cance
   const [unplaced, setUnplaced] = useState(false)
   const { width: windowWidth } = useWindowDimensions()
   const sourced = !theme.isAndroid && source != null && !unplaced
+  // At its source it opens once its anchor is measured: whether it was restored is read from its own `open`
+  const restored = useRestored(open)
   useEffect(() => {
     if (theme.isAndroid || source == null) return
     // Closed, the next opening tries its source again
@@ -234,6 +236,7 @@ export function ActionSheet({ open, onOpenChange, title, message, actions, cance
     return (
       <FloatingPanel
         open={open && anchor != null}
+        restored={restored}
         onDismiss={close}
         anchor={anchor}
         side="top"
