@@ -2,9 +2,6 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Button, IconButton, List as Rows, ListItem, Menu, NavigationButton, Toolbar } from '@plexui/react-native';
 import {
-  Chat,
-  ChatTripleDots,
-  Chats,
   CheckCircle,
   Copy,
   Desktop,
@@ -14,7 +11,6 @@ import {
   List,
   RemoveTrash,
   VideoGrid,
-  XSquare,
 } from '@plexui/react-native/icons';
 import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
 import { usePreviewEmbed } from '../../PreviewEmbed';
@@ -57,13 +53,18 @@ const noop = () => {};
 
 /**
  * A folder's menu, as Files opens it on iOS: actions with their symbols, then the view and the sort order as options,
- * Date with its order under it while it is the chosen sort. `icons` takes the symbols away, `checkmarks` the options
- * (and with them the checkmark column), and Group by opens its submenu: over the menu on iOS, in the popup's place
- * behind Back on Android.
+ * Date with its order under it while it is the chosen sort. Every setting of a menu is a control: `icons` takes the
+ * symbols away, `checkmarks` the options (and with them the checkmark column), `labels` names the groups of options,
+ * `submenu` adds Group by, which opens its submenu (unrolling from its row on iOS, in the popup's place behind Back on
+ * Android), `disabled` dims Select (an empty folder), and `danger` adds Delete folder last, in the danger color.
  */
 export const Overview = docsDemo(function Overview() {
   const [icons, setIcons] = useState(true);
   const [checkmarks, setCheckmarks] = useState(true);
+  const [labels, setLabels] = useState(false);
+  const [submenu, setSubmenu] = useState(true);
+  const [disabled, setDisabled] = useState(false);
+  const [danger, setDanger] = useState(false);
   const [view, setView] = useState('list');
   const [sort, setSort] = useState('date');
   const [group, setGroup] = useState('date');
@@ -86,9 +87,13 @@ export const Overview = docsDemo(function Overview() {
       <div data-demo-controls style={controlsTableStyle}>
         <DemoControlBoolean name="icons" value={icons} onChange={setIcons} />
         <DemoControlBoolean name="checkmarks" value={checkmarks} onChange={setCheckmarks} />
+        {checkmarks && <DemoControlBoolean name="labels" value={labels} onChange={setLabels} />}
+        {checkmarks && <DemoControlBoolean name="submenu" value={submenu} onChange={setSubmenu} />}
+        <DemoControlBoolean name="disabled" value={disabled} onChange={setDisabled} />
+        <DemoControlBoolean name="danger" value={danger} onChange={setDanger} />
       </div>
       <MenuScreen title="Overview" label="Downloads">
-        <Menu.Item icon={icons ? <CheckCircle /> : undefined} onSelect={noop}>
+        <Menu.Item icon={icons ? <CheckCircle /> : undefined} disabled={disabled} onSelect={noop}>
           Select
         </Menu.Item>
         <Menu.Item icon={icons ? <FolderPlus /> : undefined} onSelect={noop}>
@@ -103,6 +108,7 @@ export const Overview = docsDemo(function Overview() {
         <Menu.Separator />
         {checkmarks && (
           <>
+            {labels && <Menu.Label>View</Menu.Label>}
             <Menu.Item icon={icons ? <VideoGrid /> : undefined} checked={view === 'icons'} onSelect={() => setView('icons')}>
               Icons
             </Menu.Item>
@@ -110,6 +116,7 @@ export const Overview = docsDemo(function Overview() {
               List
             </Menu.Item>
             <Menu.Separator />
+            {labels && <Menu.Label>Sort by</Menu.Label>}
             {sorts.map((option) => (
               <Menu.Item
                 key={option.value}
@@ -121,87 +128,31 @@ export const Overview = docsDemo(function Overview() {
               </Menu.Item>
             ))}
             <Menu.Separator />
-            <Menu.Sub>
-              <Menu.SubTrigger>Group by</Menu.SubTrigger>
-              <Menu.SubContent>
-                {groups.map((option) => (
-                  <Menu.Item key={option.value} checked={group === option.value} onSelect={() => setGroup(option.value)}>
-                    {option.label}
-                  </Menu.Item>
-                ))}
-              </Menu.SubContent>
-            </Menu.Sub>
+            {submenu && (
+              <Menu.Sub>
+                <Menu.SubTrigger>Group by</Menu.SubTrigger>
+                <Menu.SubContent>
+                  {groups.map((option) => (
+                    <Menu.Item key={option.value} checked={group === option.value} onSelect={() => setGroup(option.value)}>
+                      {option.label}
+                    </Menu.Item>
+                  ))}
+                </Menu.SubContent>
+              </Menu.Sub>
+            )}
           </>
         )}
         <Menu.Item onSelect={noop}>View options</Menu.Item>
+        {danger && (
+          <>
+            <Menu.Separator />
+            <Menu.Item icon={icons ? <RemoveTrash /> : undefined} danger onSelect={noop}>
+              Delete folder
+            </Menu.Item>
+          </>
+        )}
       </MenuScreen>
     </>
-  );
-});
-
-/**
- * The filter of the message list, as Messages opens it on iOS: the mailboxes, a section labeled Filter by, and Manage
- * Filtering under a separator. Both sets of options hold one value, so one checkmark marks the list shown.
- */
-export const Grouped = docsDemo(function Grouped() {
-  const [filter, setFilter] = useState('messages');
-  const option = (value: string, icon: ReactNode, label: string) => (
-    <Menu.Item icon={icon} checked={filter === value} onSelect={() => setFilter(value)}>
-      {label}
-    </Menu.Item>
-  );
-  return (
-    <MenuScreen title="Grouped items" label="Filter">
-      {option('messages', <Chats />, 'Messages')}
-      {option('spam', <XSquare />, 'Spam')}
-      {option('deleted', <RemoveTrash />, 'Recently deleted')}
-      <Menu.Separator />
-      <Menu.Label>Filter by</Menu.Label>
-      {option('unread', <Chat />, 'Unread')}
-      {option('drafts', <ChatTripleDots />, 'Drafts')}
-      <Menu.Separator />
-      <Menu.Item onSelect={noop}>Manage filtering</Menu.Item>
-    </MenuScreen>
-  );
-});
-
-const PERIODS = [
-  { value: 'any', label: 'Any time' },
-  { value: 'today', label: 'Today', disabled: true },
-  { value: 'last7d', label: 'Last 7 days' },
-  { value: 'last30d', label: 'Last 30 days' },
-  { value: 'last3m', label: 'Last 3 months' },
-];
-
-/** Options of one value: the chosen one shows the checkmark, a disabled one cannot be chosen. */
-export const RadioItems = docsDemo(function RadioItems() {
-  const [value, setValue] = useState('any');
-  return (
-    <MenuScreen title="Radio items" label="Date modified">
-      {PERIODS.map((period) => (
-        <Menu.Item key={period.value} checked={value === period.value} disabled={period.disabled} onSelect={() => setValue(period.value)}>
-          {period.label}
-        </Menu.Item>
-      ))}
-    </MenuScreen>
-  );
-});
-
-/** A destructive action last, after a separator, in the danger color. */
-export const Destructive = docsDemo(function Destructive() {
-  return (
-    <MenuScreen title="Destructive items" label="More actions">
-      <Menu.Item icon={<EditPencil />} onSelect={noop}>
-        Rename
-      </Menu.Item>
-      <Menu.Item icon={<Copy />} onSelect={noop}>
-        Duplicate
-      </Menu.Item>
-      <Menu.Separator />
-      <Menu.Item icon={<RemoveTrash />} danger onSelect={noop}>
-        Delete project
-      </Menu.Item>
-    </MenuScreen>
   );
 });
 
@@ -214,49 +165,70 @@ const DEVICES = [
 /**
  * A menu from a List row: each signed-in device ends in More, whose menu renames it or signs it out. On Android the
  * screen dims around the row, which stays lit, and the popup stands under it at its end; on iOS the menu opens at its
- * button. In the phone preview the first device's menu stands open.
+ * button. `menu` makes the whole row the menu's one button (ListItem's `menu`), its More a mark at the end, where off
+ * it is a button of its own in the row's `trailing`. In the phone preview the first device's menu stands open.
  */
 export const FromRow = docsDemo(function FromRow() {
   const embed = usePreviewEmbed() !== null;
   const [open, setOpen] = useState<string | null>(embed ? DEVICES[0].id : null);
+  const [whole, setWhole] = useState(false);
+  const actions = (device: (typeof DEVICES)[number]) => (
+    <Menu.Content align="end" aria-label={`${device.name} actions`}>
+      <Menu.Item icon={<EditPencil />} onSelect={noop}>
+        Rename
+      </Menu.Item>
+      <Menu.Item icon={<RemoveTrash />} danger onSelect={noop}>
+        Sign out
+      </Menu.Item>
+    </Menu.Content>
+  );
   return (
-    <RNScreen screen grouped minHeight={560}>
-      <PhonePage
-        top={(scrolled, canvas) => (
-          <Toolbar scrolled={scrolled} canvasColor={canvas}>
-            <Toolbar.Leading>
-              <NavigationButton action="back" />
-            </Toolbar.Leading>
-            <Toolbar.Title>Devices</Toolbar.Title>
-          </Toolbar>
-        )}
-      >
-        <Rows footer="Sign out of a device you no longer use.">
-          {DEVICES.map((device) => (
-            <ListItem
-              key={device.id}
-              label={device.name}
-              description={device.detail}
-              trailing={
-                <Menu open={open === device.id} onOpenChange={(next: boolean) => setOpen(next ? device.id : null)}>
-                  <Menu.Trigger>
-                    <IconButton icon={<MoreIcon />} accessibilityLabel={`More for ${device.name}`} />
-                  </Menu.Trigger>
-                  <Menu.Content align="end" aria-label={`${device.name} actions`}>
-                    <Menu.Item icon={<EditPencil />} onSelect={noop}>
-                      Rename
-                    </Menu.Item>
-                    <Menu.Item icon={<RemoveTrash />} danger onSelect={noop}>
-                      Sign out
-                    </Menu.Item>
-                  </Menu.Content>
-                </Menu>
-              }
-            />
-          ))}
-        </Rows>
-      </PhonePage>
-    </RNScreen>
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <DemoControlBoolean name="menu" value={whole} onChange={setWhole} />
+      </div>
+      <RNScreen screen grouped minHeight={560}>
+        <PhonePage
+          top={(scrolled, canvas) => (
+            <Toolbar scrolled={scrolled} canvasColor={canvas}>
+              <Toolbar.Leading>
+                <NavigationButton action="back" />
+              </Toolbar.Leading>
+              <Toolbar.Title>Devices</Toolbar.Title>
+            </Toolbar>
+          )}
+        >
+          <Rows footer="Sign out of a device you no longer use.">
+            {DEVICES.map((device) =>
+              whole ? (
+                <ListItem
+                  key={device.id}
+                  label={device.name}
+                  description={device.detail}
+                  menuOpen={open === device.id}
+                  onMenuOpenChange={(next: boolean) => setOpen(next ? device.id : null)}
+                  menu={actions(device)}
+                />
+              ) : (
+                <ListItem
+                  key={device.id}
+                  label={device.name}
+                  description={device.detail}
+                  trailing={
+                    <Menu open={open === device.id} onOpenChange={(next: boolean) => setOpen(next ? device.id : null)}>
+                      <Menu.Trigger>
+                        <IconButton icon={<MoreIcon />} accessibilityLabel={`More for ${device.name}`} />
+                      </Menu.Trigger>
+                      {actions(device)}
+                    </Menu>
+                  }
+                />
+              ),
+            )}
+          </Rows>
+        </PhonePage>
+      </RNScreen>
+    </>
   );
 });
 
@@ -303,56 +275,6 @@ export const FromButton = docsDemo(function FromButton() {
         )}
       >
         <View />
-      </PhonePage>
-    </RNScreen>
-  );
-});
-
-const PEOPLE = [
-  { id: 'anna', name: 'Anna', detail: 'Shared 12 photos' },
-  { id: 'liam', name: 'Liam', detail: 'Shared 3 albums' },
-];
-
-/**
- * A row that opens a menu as a whole, as a shared person's row: `menu` makes the row the menu's one button and draws
- * its More as a mark at the end, where the menu stands. In the phone preview the first row's menu stands open.
- */
-export const RowMenu = docsDemo(function RowMenu() {
-  const embed = usePreviewEmbed() !== null;
-  const [open, setOpen] = useState<string | null>(embed ? PEOPLE[0].id : null);
-  return (
-    <RNScreen screen grouped minHeight={560}>
-      <PhonePage
-        top={(scrolled, canvas) => (
-          <Toolbar scrolled={scrolled} canvasColor={canvas}>
-            <Toolbar.Leading>
-              <NavigationButton action="back" />
-            </Toolbar.Leading>
-            <Toolbar.Title>Shared With</Toolbar.Title>
-          </Toolbar>
-        )}
-      >
-        <Rows>
-          {PEOPLE.map((person) => (
-            <ListItem
-              key={person.id}
-              label={person.name}
-              description={person.detail}
-              menuOpen={open === person.id}
-              onMenuOpenChange={(next: boolean) => setOpen(next ? person.id : null)}
-              menu={
-                <Menu.Content aria-label={`${person.name} actions`}>
-                  <Menu.Item icon={<Chat />} onSelect={noop}>
-                    Message
-                  </Menu.Item>
-                  <Menu.Item icon={<RemoveTrash />} danger onSelect={noop}>
-                    Stop Sharing
-                  </Menu.Item>
-                </Menu.Content>
-              }
-            />
-          ))}
-        </Rows>
       </PhonePage>
     </RNScreen>
   );
