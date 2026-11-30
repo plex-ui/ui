@@ -352,6 +352,8 @@ const MENU_GLASS = {
     // A light app's ground keeps its tint under the glass, as native's does: the glass bends toward white, never reaching it
     ["rgb(235, 238, 249)", [246, 249, 255]],
     ["rgb(255, 255, 255)", [254, 254, 254]],
+    // An app's teal card (the owner's device shots, 30.11): the simulator reads 158 205 199 over it
+    ["rgb(74, 122, 115)", [158, 205, 199]],
     ["rgb(255, 46, 84)", [255, 140, 177]],
     ["rgb(0, 122, 255)", [89, 208, 255]],
   ],
@@ -365,6 +367,8 @@ const MENU_GLASS = {
     ["rgb(255, 255, 255)", [119, 119, 119]],
     ["rgb(240, 214, 180)", [140, 115, 82]],
     ["rgb(225, 180, 160)", [152, 109, 90]],
+    // The teal card in dark: 71 119 112 on the simulator, 69 113 106 on a device by the card's foot
+    ["rgb(74, 122, 115)", [71, 119, 112]],
     ["rgb(255, 46, 84)", [254, 55, 91]],
   ],
 } as const
