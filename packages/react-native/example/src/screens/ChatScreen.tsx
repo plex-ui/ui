@@ -1,7 +1,24 @@
-import { Composer, ContextMenu, EmojiPicker, Menu, Message } from "@plexui/react-native"
-import { CameraPhoto, Copy, ImageSquare, Reply } from "@plexui/react-native/icons"
-import { useState } from "react"
-import { StyleSheet, View } from "react-native"
+import { Avatar, Composer, ContextMenu, EmojiKeyboard, EmojiPicker, IconButton, Menu, Message, NavigationButton, Toolbar, useTheme, type EmojiPickerGroup } from "@plexui/react-native"
+import {
+  Apple,
+  CameraPhoto,
+  ConfettiParty,
+  Copy,
+  DotsVertical,
+  Flag,
+  Heart,
+  ImageSquare,
+  Keyboard,
+  Lightbulb,
+  Paw,
+  Phone,
+  Plane,
+  Reply,
+  SimpleSmile,
+  User,
+} from "@plexui/react-native/icons"
+import { useRef, useState, type ComponentRef, type ReactElement } from "react"
+import { StyleSheet, TextInput, View } from "react-native"
 import { Section } from "../demo"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 
@@ -15,6 +32,47 @@ const REACTIONS = [
   ["\u2753", "Question Mark"],
 ] as const
 
+/** The emoji panel's strip: an icon for each of Unicode's groups. */
+const GROUP_ICONS: Record<string, ReactElement> = {
+  "Smileys & Emotion": <SimpleSmile />,
+  "People & Body": <User />,
+  "Animals & Nature": <Paw />,
+  "Food & Drink": <Apple />,
+  "Travel & Places": <Plane />,
+  Activities: <ConfettiParty />,
+  Objects: <Lightbulb />,
+  Symbols: <Heart />,
+  Flags: <Flag />,
+}
+const PANEL_GROUPS: EmojiPickerGroup[] = EMOJI_GROUPS.map((group) => ({ ...group, icon: GROUP_ICONS[group.id] }))
+
+/**
+ * The characters a reader sees, where a runtime has no Intl.Segmenter: an emoji with its variation selector, skin tone,
+ * keycap or tags, the code points a zero width joiner ties, and a flag's two regional indicators, each as one.
+ */
+function emojiGraphemes(text: string) {
+  const out: string[] = []
+  const points = Array.from(text)
+  const regional = (point: string) => /[\u{1F1E6}-\u{1F1FF}]/u.test(point)
+  const extends_ = (point: string) => /[︎️⃣\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u.test(point) || /\p{M}/u.test(point)
+  for (let index = 0; index < points.length; index++) {
+    const point = points[index]
+    const last = out.length - 1
+    const previous = index > 0 ? points[index - 1] : ""
+    const pairs = regional(point) && last >= 0 && Array.from(out[last]).length === 1 && regional(out[last])
+    if (last >= 0 && (extends_(point) || point === "‍" || previous === "‍" || pairs)) out[last] += point
+    else out.push(point)
+  }
+  return out
+}
+
+/** The text less its last character as a reader sees it (an emoji of several code points, a flag), as a backspace takes it. */
+function dropLast(text: string) {
+  const Segmenter = (Intl as { Segmenter?: new (locale?: string, options?: { granularity: "grapheme" }) => { segment: (text: string) => Iterable<{ segment: string }> } }).Segmenter
+  const parts = Segmenter ? Array.from(new Segmenter(undefined, { granularity: "grapheme" }).segment(text), (part) => part.segment) : emojiGraphemes(text)
+  return parts.slice(0, -1).join("")
+}
+
 /** A conversation: runs of messages with their tails, the time and a system line, a status, a failed send, a menu. */
 export function ChatScreen() {
   const [sent, setSent] = useState(false)
@@ -24,8 +82,34 @@ export function ChatScreen() {
   const [recents, setRecents] = useState<string[]>(["❤️", "👍", "😂"])
   const [draft, setDraft] = useState("")
   const [sentText, setSentText] = useState("None")
+  // The emoji panel in the keyboard's place: its button in the field swaps them, the field's focus brings the keys back
+  // Closed at first: like the keyboard, the panel moves every composer on the page, and this screen has two
+  const [panel, setPanel] = useState(false)
+  const [note, setNote] = useState("")
+  const [noteRecents, setNoteRecents] = useState<string[]>(["😂", "❤️", "👍", "🔥", "🥳", "😅"])
+  const noteField = useRef<ComponentRef<typeof TextInput>>(null)
+  const android = useTheme().isAndroid
+  const [details, setDetails] = useState(0)
   return (
     <>
+      <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}`}>
+        <View style={styles.bleed}>
+          <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="chat-bar">
+            <Toolbar.Leading>
+              <NavigationButton action="back" testID="chat-bar-back" />
+            </Toolbar.Leading>
+            <Toolbar.Title avatar={<Avatar name="Lake trip" variant="gradient" />} onPress={() => setDetails((count) => count + 1)}>
+              Lake trip
+            </Toolbar.Title>
+            {android ? (
+              <Toolbar.Trailing>
+                <IconButton icon={<Phone />} accessibilityLabel="Call" />
+                <IconButton icon={<DotsVertical />} accessibilityLabel="More" />
+              </Toolbar.Trailing>
+            ) : null}
+          </Toolbar>
+        </View>
+      </Section>
       <Section title="Conversation" note="Runs from one sender, the time between them, a status under the last outgoing">
         <View style={styles.bleed} testID="chat">
           <Message.System>You're connected</Message.System>
@@ -136,6 +220,50 @@ export function ChatScreen() {
           />
         </View>
       </Section>
+      <Section title="Emoji keyboard" note={`In the keyboard's place under the composer. Draft: ${note || "None"}`}>
+        <View style={[styles.bleed, styles.panelChat]} testID="chat-panel">
+          <View style={styles.panelTranscript}>
+            <Message group="single">Send me something nice</Message>
+          </View>
+          <Composer
+            testID="chat-panel-composer"
+            value={note}
+            onChangeText={setNote}
+            onSend={() => setNote("")}
+            onFocus={() => setPanel(false)}
+            inputRef={noteField}
+            endAdornment={
+              <Composer.Adornment
+                icon={panel ? <Keyboard /> : <SimpleSmile />}
+                accessibilityLabel={panel ? "Keyboard" : "Emoji"}
+                onPress={() => {
+                  if (panel) noteField.current?.focus()
+                  else {
+                    noteField.current?.blur()
+                    setPanel(true)
+                  }
+                }}
+                testID="chat-panel-toggle"
+              />
+            }
+          />
+          {panel ? (
+            <EmojiKeyboard
+              emojis={EMOJIS}
+              groups={PANEL_GROUPS}
+              recents={noteRecents}
+              onSelect={(emoji) => {
+                setNote((was) => was + emoji.symbol)
+                setNoteRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 30))
+              }}
+              onClearRecents={() => setNoteRecents([])}
+              onBackspace={() => setNote(dropLast)}
+              onKeyboard={() => noteField.current?.focus()}
+              testID="chat-panel-emoji"
+            />
+          ) : null}
+        </View>
+      </Section>
     </>
   )
 }
@@ -143,6 +271,9 @@ export function ChatScreen() {
 const styles = StyleSheet.create({
   // The section's 16 aside: a conversation runs the screen's width, its messages keep their own insets
   bleed: { marginHorizontal: -16 },
+  // A chat's end: the conversation over its composer, the emoji panel under it
+  panelChat: { height: 560, justifyContent: "flex-end" },
+  panelTranscript: { flex: 1, justifyContent: "flex-end", paddingBottom: 8 },
   photo: { width: 240, height: 180, backgroundColor: "#6E8FB4" },
   sun: { position: "absolute", top: 34, end: 44, width: 52, height: 52, borderRadius: 26, backgroundColor: "#F2D27A" },
   lake: { position: "absolute", start: 0, end: 0, bottom: 0, height: 64, backgroundColor: "#3F5D7D" },

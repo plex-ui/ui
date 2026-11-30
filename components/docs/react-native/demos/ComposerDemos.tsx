@@ -2,17 +2,18 @@ import { useState } from 'react';
 import { Composer, Menu, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
 import { CameraPhoto, ImageSquare, MapPin } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
+import { ChatBar } from './chatBar';
 
 const ADDS = ['none', 'press', 'menu'] as const;
 
 type Sent = { id: number; text: string };
 
-/** A conversation over its composer: the transcript runs on under the floating composer and ends clear of it. */
+/**
+ * A conversation between its bar and its composer: the transcript runs on under both and ends clear of them.
+ */
 function Chat({ add, disabled, adornment }: { add: (typeof ADDS)[number]; disabled: boolean; adornment: boolean }) {
-  const insets = useSafeAreaInsets();
   const bar = useToolbarInset();
   const [text, setText] = useState('');
   const [sent, setSent] = useState<Sent[]>([]);
@@ -23,7 +24,7 @@ function Chat({ add, disabled, adornment }: { add: (typeof ADDS)[number]; disabl
   };
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: bar.bottom + 8 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
         <Message.Time day="Today" time="09:41" />
         <Message group="first">Are you free on Saturday?</Message>
         <Message group="last">The lake, if the weather holds</Message>
@@ -34,6 +35,7 @@ function Chat({ add, disabled, adornment }: { add: (typeof ADDS)[number]; disabl
         ))}
         {added ? <Message.System>{`Chose ${added}`}</Message.System> : null}
       </ScrollView>
+      <ChatBar />
       <Composer
         floating
         value={text}

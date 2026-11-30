@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.33.0 (2026-11-30)
+
+### Added
+
+- EmojiKeyboard: a panel of emoji in the keyboard's place, under a chat's composer, with a strip of the groups, a search and the recent ones first:
+  - it takes the keyboard's height (its last height on a phone, the drawn keyboard's before it has come up), its color and its top corners; the app shows it in place of the keys, a `Composer.Adornment` letting the keyboard go and the Composer's `onFocus` bringing the keys back;
+  - the emoji and groups come from the app, as the Emoji Picker's do; `groups` also sets the strip's icons (a group with none shows its first emoji); `recents` stand first under Frequently Used with a clock in the strip, `onClearRecents` adds an X to their heading; a pick calls `onSelect`;
+  - on iOS as a messenger's emoji panel, measured on a 430pt phone: a strip 50 tall of items 28 square, the chosen one on a gray square; the field 12 from the sides; columns of 42 (10 on a 430pt phone, never fewer than 8) in rows 49 apart, emoji 32, uppercase centered headings; the strip and the field scroll away with the grid and the current group's heading stays at the top, the next one pushing it up; the keyboard's button and the backspace are glass circles of 40, 34 from the sides, going on a scroll down and back on a scroll up, `bar` setting the app's own content between them;
+  - on Android 8 square columns, headings at the start, icon buttons of 40dp at the foot;
+  - a press on the field starts a search: the strip goes, the field rises to the top with Cancel after it, one row of finds stands over the keyboard (9 under the field, 16 over the keys), all of them with the keyboard down, or `emptyLabel`; Cancel, or Escape in a browser, ends it;
+  - the grid draws only the rows near the screen; in a browser it is one Tab stop and the arrows move between emoji.
+- Composer `onFocus`; a panel in the keyboard's place counts as the keyboard, so a Composer over it stands 16 from the sides and 16 over it, as over the keys.
+- Toolbar.Title `avatar` and `onPress`: a conversation's picture and name, a press on them for its details. On iOS as Messages sets it (iOS 27.2, on the simulator): the picture 60 over a glass capsule 33 tall (5.33 under it), the name 17 semibold 14 in, a chevron 6.67 after it and 11.67 from the end, the bar's items at its top; on Android as Google Messages, the picture 36 8 after Back, the name 18 regular 12 after it, from the start. Its measures are `TOOLBAR_CONVERSATION`.
+- Docs: the Emoji Keyboard page; the Toolbar page's Conversation example, its Platforms row and props; the chat demos (Composer, Emoji Keyboard, Emoji Picker) under a conversation's bar; the Emoji Picker's demo is a chat, Tapback's More opening the picker and a pick reacting to the bubble.
+- Example: the chat's Emoji keyboard section, tested on both platforms for the panel's height, the strip, the grid's columns and pitch, the heading that stays and the one pushing it, a strip item jumping to its group, a search over the keyboard and with it down, Cancel, the foot's buttons going and coming back, a pick, the backspace and the clear of the recent ones; the chat's Bar section, tested on iOS for the picture, the capsule, the name's size and inset, the chevron's gap and end, a press, and on Android for the picture, the name and the call.
+
+### Changed
+
+- EmojiPicker on iOS: the headings are uppercase and centered, 26 tall with their text 7 in, each emoji in the middle of a row of 49, as a messenger's emoji sheet sets them (were footnote headings at the start over rows of 40 and 9).
+
 ## @plexui/react-native 0.32.0 (2026-11-30)
 
 ### Added

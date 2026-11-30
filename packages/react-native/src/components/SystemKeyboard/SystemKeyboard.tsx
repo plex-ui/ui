@@ -115,6 +115,15 @@ const COLORS: Record<KeyboardPlatform, Record<"light" | "dark", Palette>> = {
 }
 
 /**
+ * The look of a panel in the keyboard's place (EmojiKeyboard): the drawn text keyboard's height (from the screen's
+ * bottom edge, Android's navigation bar in it), its top corners and its color, so the panel stands where the keys stood.
+ */
+export function keyboardPanelLook(platform: KeyboardPlatform, scheme: "light" | "dark", width: number) {
+  const layout = keyboardLayout({ platform, kind: "text", width })
+  return { height: layout.height, navigationBar: layout.navigationBar, radius: layout.radius, color: COLORS[platform][scheme].panel }
+}
+
+/**
  * `suggestion`: the words of iOS's suggestion bar, a little softer than the keys' (the simulator's 54,56,59 and 172);
  * `corner`: the language's code on iOS's space bar (204 on white, 120 on the dark key).
  * Gboard's: `onMod` its function keys' glyphs (slate on their blue), `hint` the digits over its top row and the phone

@@ -16,10 +16,12 @@ async function openPicker(page: Page, platform: "ios" | "android", scheme: "ligh
   await page.waitForTimeout(700)
 }
 
-const cells = (page: Page) => page.locator("[data-emoji]")
-const label = (page: Page, line: number, column: number) => page.locator(`[data-emoji="${line}:${column}"]`).getAttribute("aria-label")
+/** The picker's sheet: the chat's emoji panel stands on the same screen with a grid of its own. */
+const sheet = (page: Page) => page.getByTestId("chat-emoji")
+const cells = (page: Page) => sheet(page).locator("[data-emoji]")
+const label = (page: Page, line: number, column: number) => sheet(page).locator(`[data-emoji="${line}:${column}"]`).getAttribute("aria-label")
 
-test("iOS: the search stands in the bar's drawer, the grid 8 a row of 40 with 9 between rows, the recent ones first", async ({ page }) => {
+test("iOS: the search stands in the bar's drawer, the grid 8 a row of 40 in rows of 49 under uppercase headings, the recent ones first", async ({ page }) => {
   await openPicker(page, "ios")
   const close = (await page.getByRole("button", { name: "Close", exact: true }).boundingBox())!
   const field = (await page.getByTestId("chat-emoji-field").boundingBox())!
@@ -30,14 +32,22 @@ test("iOS: the search stands in the bar's drawer, the grid 8 a row of 40 with 9 
   const grid = (await page.getByTestId("chat-emoji-grid").boundingBox())!
   expect(grid.y - (field.y + field.height)).toBeCloseTo(10, 0)
   // The recent ones under their heading, then the groups
-  const recent = (await page.getByRole("heading", { name: "Frequently Used" }).boundingBox())!
-  const smileys = (await page.getByRole("heading", { name: "Smileys & Emotion" }).boundingBox())!
+  const recent = (await sheet(page).getByRole("heading", { name: "Frequently Used" }).boundingBox())!
+  const smileys = (await sheet(page).getByRole("heading", { name: "Smileys & Emotion" }).boundingBox())!
   expect(recent.y).toBeLessThan(smileys.y)
+  // Each group under an uppercase heading in the middle, its text 7 into its 26, the items in the middle of their 49
+  const heading = sheet(page).getByRole("heading", { name: "Frequently Used" })
+  expect(await heading.evaluate((element) => [getComputedStyle(element).textTransform, getComputedStyle(element).textAlign, getComputedStyle(element).fontSize])).toEqual(["uppercase", "center", "13px"])
+  expect(recent.y - grid.y).toBeCloseTo(7, 0)
+  expect(recent.x + recent.width / 2).toBeCloseTo(grid.x + grid.width / 2, 0)
+  const firstRecent = (await sheet(page).locator('[data-emoji="0:0"]').boundingBox())!
+  expect(firstRecent.y - grid.y).toBeCloseTo(26 + 4.5, 0)
+  expect(smileys.y - grid.y).toBeCloseTo(26 + 49 + 7, 0)
   expect([await label(page, 0, 0), await label(page, 0, 1), await label(page, 0, 2)]).toEqual(["Heavy black heart", "Thumbs up sign", "Face with tears of joy"])
   // 353 wide: 8 a row (never under 8), each 44.1 across and 40 tall, rows 49 apart
-  const first = (await page.locator('[data-emoji="1:0"]').boundingBox())!
-  const next = (await page.locator('[data-emoji="2:0"]').boundingBox())!
-  expect(await page.locator('[data-emoji^="1:"]').count()).toBe(8)
+  const first = (await sheet(page).locator('[data-emoji="1:0"]').boundingBox())!
+  const next = (await sheet(page).locator('[data-emoji="2:0"]').boundingBox())!
+  expect(await sheet(page).locator('[data-emoji^="1:"]').count()).toBe(8)
   expect(first.width).toBeCloseTo(grid.width / 8, 1)
   expect(first.width).toBeGreaterThanOrEqual(40)
   expect(first.height).toBeCloseTo(40, 0)
@@ -51,9 +61,9 @@ test("Android: the search at the top of the content under the title, the grid 8 
   const field = (await page.getByTestId("chat-emoji-field").boundingBox())!
   expect(field.y).toBeGreaterThan(close.y + close.height)
   const grid = (await page.getByTestId("chat-emoji-grid").boundingBox())!
-  const first = (await page.locator('[data-emoji="1:0"]').boundingBox())!
-  const next = (await page.locator('[data-emoji="2:0"]').boundingBox())!
-  expect(await page.locator('[data-emoji^="1:"]').count()).toBe(8)
+  const first = (await sheet(page).locator('[data-emoji="1:0"]').boundingBox())!
+  const next = (await sheet(page).locator('[data-emoji="2:0"]').boundingBox())!
+  expect(await sheet(page).locator('[data-emoji^="1:"]').count()).toBe(8)
   expect(first.width).toBeCloseTo(grid.width / 8, 1)
   expect(first.height).toBeCloseTo(first.width, 1)
   expect(next.y - first.y).toBeCloseTo(first.width, 1)
@@ -70,10 +80,10 @@ for (const platform of ["ios", "android"] as const) {
     const last = ALL[ALL.length - 1][1]
     await expect(page.getByRole("button", { name: last, exact: true })).toBeInViewport()
     expect(await cells(page).count()).toBeLessThan(400)
-    await expect(page.getByRole("heading", { name: "Frequently Used" })).toHaveCount(0)
+    await expect(sheet(page).getByRole("heading", { name: "Frequently Used" })).toHaveCount(0)
     for (let i = 0; i < 30; i++) await page.mouse.wheel(0, -2000)
     await page.waitForTimeout(600)
-    await expect(page.getByRole("heading", { name: "Frequently Used" })).toBeInViewport()
+    await expect(sheet(page).getByRole("heading", { name: "Frequently Used" })).toBeInViewport()
   })
 
   test(`a search finds the emoji its words begin a word of, in one grid; the X ends it (${platform})`, async ({ page }) => {
@@ -82,11 +92,11 @@ for (const platform of ["ios", "android"] as const) {
     await page.keyboard.type("cat")
     const found = ALL.filter(([, name]) => name.toLowerCase().split(/[\s\-_,.:;()&]+/).some((word) => word.startsWith("cat")))
     await expect(cells(page)).toHaveCount(found.length)
-    await expect(page.getByRole("heading", { name: "Frequently Used" })).toHaveCount(0)
+    await expect(sheet(page).getByRole("heading", { name: "Frequently Used" })).toHaveCount(0)
     expect(await label(page, 0, 0)).toBe(found[0][1])
     if (platform === "ios") {
       // The bar goes while searching: the field stands in its row, the X 10.67 after it
-      await expect(page.getByRole("heading", { name: "Emoji", exact: true })).toHaveCount(0)
+      await expect(sheet(page).getByRole("heading", { name: "Emoji", exact: true })).toHaveCount(0)
       const field = (await page.getByTestId("chat-emoji-field").boundingBox())!
       const cancel = (await page.getByRole("button", { name: "Cancel", exact: true }).boundingBox())!
       expect(cancel.x - (field.x + field.width)).toBeCloseTo(10, 0)
@@ -95,9 +105,9 @@ for (const platform of ["ios", "android"] as const) {
     await page.keyboard.type(" grin")
     await expect(cells(page)).toHaveCount(found.filter(([, name]) => /\bgrin/i.test(name)).length)
     await page.getByRole("button", { name: "Cancel", exact: true }).click()
-    await expect(page.getByRole("textbox", { name: "Search Emoji" })).toHaveValue("")
-    await expect(page.getByRole("heading", { name: "Frequently Used" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "Emoji", exact: true })).toBeVisible()
+    await expect(sheet(page).getByRole("textbox", { name: "Search Emoji" })).toHaveValue("")
+    await expect(sheet(page).getByRole("heading", { name: "Frequently Used" })).toBeVisible()
+    await expect(sheet(page).getByRole("heading", { name: "Emoji", exact: true })).toBeVisible()
   })
 }
 
@@ -106,11 +116,11 @@ test("a search splits its words as the names do: T-rex finds T-rex", async ({ pa
   await page.getByTestId("chat-emoji-field").click()
   await page.keyboard.type("T-rex")
   await expect(page.getByRole("button", { name: "T-rex", exact: true })).toBeVisible()
-  await page.getByRole("textbox", { name: "Search Emoji" }).fill("e-mail")
+  await sheet(page).getByRole("textbox", { name: "Search Emoji" }).fill("e-mail")
   await expect(page.getByRole("button", { name: "E-mail symbol", exact: true })).toBeVisible()
   // A search of nothing but a hyphen finds nothing, not everything
-  await page.getByRole("textbox", { name: "Search Emoji" }).fill("-")
-  await expect(page.getByText("No Emoji Found")).toBeVisible()
+  await sheet(page).getByRole("textbox", { name: "Search Emoji" }).fill("-")
+  await expect(sheet(page).getByText("No Emoji Found")).toBeVisible()
 })
 
 test("a new search starts at the top of its finds, the sheet scrolled down before (ios)", async ({ page }) => {
@@ -122,11 +132,11 @@ test("a new search starts at the top of its finds, the sheet scrolled down befor
   await page.keyboard.type("s")
   const found = ALL.filter(([, name]) => name.toLowerCase().split(/[\s\-_,.:;()&]+/).some((word) => word.startsWith("s")))
   expect(found.length).toBeGreaterThan(200)
-  const first = page.locator('[data-emoji="0:0"]')
+  const first = sheet(page).locator('[data-emoji="0:0"]')
   await expect(first).toHaveAttribute("aria-label", found[0][1])
   const field = (await page.getByTestId("chat-emoji-field").boundingBox())!
-  // The first find stands 10 under the field, as the grid's top does
-  await expect.poll(async () => ((await first.boundingBox())?.y ?? 0) - (field.y + field.height)).toBeCloseTo(10, 0)
+  // The first find stands at the grid's top, 10 under the field, in the middle of its row of 49
+  await expect.poll(async () => ((await first.boundingBox())?.y ?? 0) - (field.y + field.height)).toBeCloseTo(10 + 4.5, 0)
 })
 
 test("the grid keeps a Tab stop when a search or a scroll takes the last one focused away (web)", async ({ page }) => {
@@ -152,7 +162,7 @@ test("the grid keeps a Tab stop when a search or a scroll takes the last one foc
   await page.mouse.move(200, 500)
   for (let i = 0; i < 30; i++) await page.mouse.wheel(0, 2000)
   await page.waitForTimeout(400)
-  await expect(page.locator('[data-emoji="0:0"]')).toHaveCount(0)
+  await expect(sheet(page).locator('[data-emoji="0:0"]')).toHaveCount(0)
   await page.getByTestId("chat-emoji-field").click()
   await page.keyboard.press("Tab")
   await page.keyboard.press("Tab")
@@ -163,13 +173,13 @@ test("a search that finds nothing says so", async ({ page }) => {
   await openPicker(page, "ios")
   await page.getByTestId("chat-emoji-field").click()
   await page.keyboard.type("zzqx")
-  await expect(page.getByText("No Emoji Found")).toBeVisible()
+  await expect(sheet(page).getByText("No Emoji Found")).toBeVisible()
   await expect(cells(page)).toHaveCount(0)
 })
 
 test("a pick closes the sheet and joins the recent ones", async ({ page }) => {
   await openPicker(page, "ios")
-  await page.getByRole("button", { name: "Grinning face", exact: true }).click()
+  await sheet(page).getByRole("button", { name: "Grinning face", exact: true }).click()
   await expect(page.getByTestId("chat-emoji-grid")).toHaveCount(0)
   await expect(page.getByText("Last: Grinning face")).toBeVisible()
   await page.getByTestId("chat-menu-bubble").first().click({ button: "right" })
@@ -230,7 +240,7 @@ test("the search lets go as the focus leaves it, with no wait on the page's time
 
 test("Space picks the emoji in focus too (web)", async ({ page }) => {
   await openPicker(page, "android")
-  await page.locator('[data-emoji="1:0"]').focus()
+  await sheet(page).locator('[data-emoji="1:0"]').focus()
   await page.keyboard.press("Space")
   await expect(page.getByText("Last: Grinning face")).toBeVisible()
 })

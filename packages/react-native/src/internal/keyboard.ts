@@ -79,3 +79,40 @@ export function useKeyboardHeight(active: boolean) {
 export function useKeyboardInset() {
   return useSyncExternalStore(subscribeDrawn, () => (Platform.OS === "web" ? drawnFull : 0), () => 0)
 }
+
+// The software keyboard's last height on a phone (iOS from the screen's bottom edge, Android over its navigation bar),
+// for a panel that takes its place to take its height too
+let lastKeyboard = 0
+if (Platform.OS !== "web") {
+  Keyboard.addListener("keyboardDidShow", (event) => {
+    if (event.endCoordinates.height > 0) lastKeyboard = event.endCoordinates.height
+  })
+}
+/** The keyboard's last height on a phone, 0 before it has come up (and on the web). */
+export const lastKeyboardHeight = () => lastKeyboard
+
+// A panel in the keyboard's place (EmojiKeyboard): a composer over it keeps its sides and gap over a keyboard
+let panel = 0
+let panelBy: symbol | null = null
+const panelListeners = new Set<() => void>()
+export function setKeyboardPanel(by: symbol, height: number) {
+  panelBy = by
+  if (height === panel) return
+  panel = height
+  panelListeners.forEach((listener) => listener())
+}
+export function clearKeyboardPanel(by: symbol) {
+  if (panelBy !== by) return
+  setKeyboardPanel(by, 0)
+  panelBy = null
+}
+function subscribePanel(listener: () => void) {
+  panelListeners.add(listener)
+  return () => {
+    panelListeners.delete(listener)
+  }
+}
+/** The height of a panel standing in the keyboard's place, 0 with none. */
+export function useKeyboardPanel() {
+  return useSyncExternalStore(subscribePanel, () => panel, () => 0)
+}

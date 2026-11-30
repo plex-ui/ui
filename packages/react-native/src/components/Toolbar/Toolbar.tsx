@@ -17,6 +17,9 @@ import { physicalPadding, useRTL } from "../../internal/direction"
 import { StillCopyContext } from "../../internal/stillCopy"
 import { sameLook } from "../../internal/sameLook"
 import { Glass, useAndroidClear } from "../../internal/Glass"
+import { Pressable } from "../../internal/Pressable"
+import ChevronRightMd from "../../icons/plex/ChevronRightMd"
+import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { curves } from "../../internal/motion"
 import { divider, withAlpha } from "../../theme/material"
 import { textOf } from "../../internal/children"
@@ -25,7 +28,7 @@ import type { Theme } from "../../theme/types"
 import { flattenChildren } from "../../internal/children"
 import { BarFieldContext, BarItemContext, type BarItemStyle } from "../Button/Button"
 import { SegmentedControlRowContext } from "../SegmentedControl/SegmentedControl"
-import { Text } from "../Text/Text"
+import { Text, textColor } from "../Text/Text"
 import { SheetFloatInsetContext } from "../BottomSheet/context"
 
 export type ToolbarPlacement = "top" | "bottom"
@@ -388,7 +391,26 @@ export type ToolbarTitleProps = {
   image?: ReactNode
   /** The header's name, for an `image` title. */
   accessibilityLabel?: string
+  /**
+   * A conversation's title: the person's picture beside their name, as a messenger's conversation sets its bar. An
+   * Avatar takes the size; any other picture is cut to the circle. See TOOLBAR_CONVERSATION.
+   */
+  avatar?: ReactNode
+  /** A press on a conversation's title: the person's details. On iOS a chevron follows the name. */
+  onPress?: () => void
 }
+
+/**
+ * A conversation's title. iOS 27.2's Messages, measured on the simulator (402pt): the picture 60 in the middle, its
+ * top on the bar's row's (the back button's), over a glass capsule 33 tall with the name (17 semibold) 14 in and, for
+ * a title that opens the person's details, a chevron in the tertiary gray 6.67 after it; the picture covers the
+ * capsule's top 5.33, and the bar's items stand at the top of its row. Google Messages (Android 15): the title from the
+ * start, the picture 36 8dp after the back button, the name 12dp after it (18sp regular in an opaque bar).
+ */
+export const TOOLBAR_CONVERSATION = {
+  ios: { avatar: 60, capsule: 33, overlap: 5.33, inset: 14, chevronGap: 6.67, endInset: 11.67, chevron: 12.25 },
+  android: { avatar: 36, start: 8, gap: 12 },
+} as const
 
 /** The title of the bar, and an optional subtitle under it. Announced as a header. */
 function ToolbarTitle(_: ToolbarTitleProps): ReactElement | null {
@@ -494,6 +516,7 @@ function BarTitle({
   const theme = useTheme()
   const subtitle = title.subtitle != null && title.subtitle !== false
   const android = theme.isAndroid
+  if (title.avatar != null && !large) return <ConversationTitle title={title} plain={plain} afterLeading={afterLeading} />
   // Android's title: Medium 17, centered in the 46dp row of its circles, a subtitle 14 in the gray of secondary text
   // under it (a glass bar). Set from the start, it stands 76dp in after a back button and 24dp with none:
   // 18 past the bar's gutter and the gap after the back button. In an opaque bar Medium 18 over the subtitle in the
@@ -559,6 +582,48 @@ function BarTitle({
   )
 }
 
+/** The picture of a conversation's title at its size: an Avatar takes it, anything else is cut to the circle. */
+function avatarAt(avatar: ReactNode, size: number) {
+  if (isValidElement(avatar) && avatar.type === Avatar) return cloneElement(avatar as ReactElement<AvatarProps>, { size })
+  return <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden" }}>{avatar}</View>
+}
+
+/** A conversation's title: the picture over the name's glass capsule on iOS, beside the name on Android. */
+function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitleProps; plain: boolean; afterLeading: boolean }) {
+  const theme = useTheme()
+  const name = textOf(title.children)
+  const press = title.onPress
+  // A title that opens the details is one button named by the name; one that does not is the bar's header
+  const role = press ? { accessibilityRole: "button" as const, accessibilityLabel: title.accessibilityLabel ?? (name || undefined) } : { accessible: true, accessibilityRole: "header" as const, accessibilityLabel: title.accessibilityLabel ?? (name || undefined) }
+  if (theme.isAndroid) {
+    const m = TOOLBAR_CONVERSATION.android
+    return (
+      <Pressable {...role} onPress={press} disabled={!press} style={[styles.conversationRow, { minHeight: plain ? 48 : 46, marginStart: afterLeading ? m.start : 14 }]}>
+        {avatarAt(title.avatar, m.avatar)}
+        <Text numberOfLines={1} weight={plain ? "regular" : "medium"} style={[styles.conversationName, { marginStart: m.gap, fontSize: plain ? 18 : 17, lineHeight: 22 }]}>
+          {title.children}
+        </Text>
+      </Pressable>
+    )
+  }
+  const m = TOOLBAR_CONVERSATION.ios
+  // The chevron's glyph is 7 of 21 wide and 12.25 tall, 7.875 in from its box's start and 6.125 from its end
+  const box = 21
+  return (
+    <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
+      <View style={styles.conversationAvatar}>{avatarAt(title.avatar, m.avatar)}</View>
+      <Glass radius={m.capsule / 2} interactive={!!press} style={{ height: m.capsule, marginTop: -m.overlap }}>
+        <View style={[styles.conversationCapsule, { paddingStart: m.inset, paddingEnd: press ? m.endInset - (box * 7) / 24 : m.inset }]}>
+          <Text numberOfLines={1} weight="semibold" style={[styles.conversationName, { fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }]}>
+            {title.children}
+          </Text>
+          {press ? <ChevronRightMd size={box} color={textColor(theme, "tertiary")} style={{ marginStart: m.chevronGap - (box * 9) / 24 }} /> : null}
+        </View>
+      </Glass>
+    </Pressable>
+  )
+}
+
 /**
  * A bar of controls at the top or the bottom of a screen. On iOS 26 its items stand in glass on the content (44pt at
  * the top, 48 at the bottom), with an inline or a large title, after the Plex UI phone layer; on Android its items
@@ -604,7 +669,9 @@ function ToolbarRoot({
   const mode = background ?? (top && !theme.isAndroid ? "glass" : "soft")
   // An opaque top bar on Android is its classic bar: plain icons, the title from the start, drawn at all times
   const plain = theme.isAndroid && top && mode === "hard"
-  const titleAlign = titleAlignProp ?? (plain ? "start" : "center")
+  // A conversation's title stands from the start on Android, as Google Messages sets it
+  const conversation = title?.props.avatar != null
+  const titleAlign = titleAlignProp ?? (plain || (theme.isAndroid && conversation) ? "start" : "center")
   const bar = { placement, plain }
   // Android's bars keep their title in the row: no large title
   const large = top && titleStyle === "large" && !theme.isAndroid
@@ -901,7 +968,13 @@ function ToolbarRoot({
             <View
               ref={swap.ref}
               onLayout={android ? swap.onRow : top ? spot("row") : undefined}
-              style={[styles.iosRow, { minHeight: item.height, gap: start || content?.props.fill ? slotGap(theme, bar) : 0 }, collapsing ? styles.overBackdrop : null]}
+              style={[
+                styles.iosRow,
+                { minHeight: item.height, gap: start || content?.props.fill ? slotGap(theme, bar) : 0 },
+                // A conversation's title is taller than the row: the items stand at its top, as the picture's top
+                conversation && !android && !large ? styles.rowTop : null,
+                collapsing ? styles.overBackdrop : null,
+              ]}
             >
               {/* A row set from the start leaves out an empty side, which would push the rest a gap in */}
               {hasLeading ? (
@@ -1009,7 +1082,7 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
   const top = (now.placement ?? "top") === "top"
   const large = (bar: FrameOf) => top && !android && bar.titleStyle === "large"
   // A title's text is the screen's own; its shape sets the row's height
-  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image })
+  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image, avatar: bar.title.props.avatar != null })
   const size = (style: StyleProp<ViewStyle>) => {
     const flat = StyleSheet.flatten(style) ?? {}
     return [flat.height, flat.minHeight, flat.maxHeight, flat.paddingTop, flat.paddingBottom, flat.paddingVertical, flat.padding].join()
@@ -1475,6 +1548,13 @@ const styles = StyleSheet.create({
   row: { flexDirection: "column", alignItems: "stretch" },
   heading: { justifyContent: "center", minWidth: 0 },
   iosRow: { flexDirection: "row", alignItems: "center" },
+  rowTop: { alignItems: "flex-start" },
+  conversation: { alignItems: "center", maxWidth: "100%" },
+  // Over the capsule's top
+  conversationAvatar: { zIndex: 1 },
+  conversationCapsule: { flexDirection: "row", alignItems: "center", height: "100%" },
+  conversationRow: { flexDirection: "row", alignItems: "center", minWidth: 0 },
+  conversationName: { flexShrink: 1 },
   side: { flex: 1, flexBasis: 0 },
   sideStart: { flexDirection: "row", justifyContent: "flex-start" },
   sideEnd: { flexDirection: "row", justifyContent: "flex-end" },

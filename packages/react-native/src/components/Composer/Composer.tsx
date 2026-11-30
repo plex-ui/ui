@@ -16,7 +16,7 @@ import ArrowUpLg from "../../icons/plex/ArrowUpLg"
 import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
 import { Glass } from "../../internal/Glass"
-import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
+import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel } from "../../internal/keyboard"
 import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -58,6 +58,8 @@ export type ComposerProps = {
   floating?: boolean
   disabled?: boolean
   autoFocus?: boolean
+  /** The field takes the focus: an EmojiKeyboard in the keyboard's place gives way to the keyboard. */
+  onFocus?: () => void
   inputRef?: Ref<ComponentRef<typeof TextInput>>
   style?: StyleProp<ViewStyle>
   testID?: string
@@ -128,6 +130,7 @@ function ComposerRoot({
   floating = false,
   disabled = false,
   autoFocus,
+  onFocus,
   inputRef,
   style,
   testID,
@@ -139,7 +142,9 @@ function ComposerRoot({
   const keyboardHeight = useKeyboardHeight(true)
   const drawnKeyboard = useKeyboardInset()
   const web = Platform.OS === "web"
-  const keyboard = keyboardHeight > 0
+  // A panel in the keyboard's place (EmojiKeyboard) under it counts as the keyboard: its sides and gap over it
+  const panel = useKeyboardPanel()
+  const keyboard = keyboardHeight > 0 || panel > 0
   const m = metrics(theme, keyboard)
   const hasText = value.trim().length > 0
   const canSend = hasText && !disabled && onSend != null
@@ -252,6 +257,7 @@ function ComposerRoot({
         multiline
         editable={!disabled}
         autoFocus={autoFocus}
+        onFocus={onFocus}
         accessibilityLabel={placeholder}
         // The web's return sends, as a desktop chat's; a phone's return is a new line
         onKeyPress={

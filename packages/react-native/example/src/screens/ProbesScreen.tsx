@@ -1,8 +1,9 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
+import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 
 const ALERTS = [
   { value: "messages", label: "Messages" },
@@ -483,6 +484,7 @@ export function ProbesScreen() {
       <RestoreProbe />
       <IconPagesProbe />
       <SheetSearchProbe />
+      <EmojiPanelProbe />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -949,6 +951,32 @@ function SheetSearchProbe() {
       {/* The phone's keyboard, drawn in the browser while the field has focus: the sheet and its bar stand on it */}
       {open != null ? <SystemKeyboard /> : null}
     </View>
+  )
+}
+
+/**
+ * The emoji panel at a window's end over the phone's keyboard, drawn in the browser: the window ends over the keys as a
+ * phone's screen does, and a search in the panel keeps one row of finds over them.
+ */
+function EmojiPanelProbe() {
+  const theme = useTheme()
+  const [shown, setShown] = useState(false)
+  const inset = useKeyboardInset()
+  return (
+    <>
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="emoji-panel-open">Emoji panel over the keys</Button>
+      {/* A Modal over the whole window, in a browser too: the screen's scroller is a transformed box, which a fixed
+          layer would stand in rather than the window, and the drawn keys stand at the window's foot */}
+      <Modal visible={shown} transparent animationType="none" onRequestClose={() => setShown(false)}>
+        <View style={[styles.barMenus, { position: "absolute", backgroundColor: theme.colors.background, justifyContent: "flex-end", paddingBottom: inset }]} testID="emoji-panel-window">
+          <View style={styles.barMenusMiddle}>
+            <Button color="secondary" variant="soft" onPress={() => setShown(false)} testID="emoji-panel-close">Close</Button>
+          </View>
+          <EmojiKeyboard emojis={EMOJIS} groups={EMOJI_GROUPS} recents={["😂", "❤️"]} onSelect={() => undefined} testID="probe-panel" />
+          <SystemKeyboard />
+        </View>
+      </Modal>
+    </>
   )
 }
 

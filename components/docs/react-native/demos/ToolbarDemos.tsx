@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, IconButton, Input, List, ListItem, NavigationButton, SegmentedControl, Toolbar, useTheme } from '@plexui/react-native';
+import { Button, Composer, IconButton, Input, List, ListItem, Message, NavigationButton, SegmentedControl, Toolbar, ToolbarInsetProvider, useTheme, useToolbarInset } from '@plexui/react-native';
 import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, PlusLg, SearchLg, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
 import { Animated, Easing, I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -7,6 +7,7 @@ import { DemoControlsBottom } from '../../PreviewEmbed';
 import { ORDER_FORM, orderDetail, ordersIn, type OrderView } from '../../toolbarOrders';
 import { RNScreen, docsDemo, useScreenCanvas } from '../RNScreen';
 import { useNativePlatform } from '../platform';
+import { ChatBar } from './chatBar';
 
 // The docs see react-native and @plexui/react-native untyped (types/plexui-react-native.d.ts): the shapes used here
 type ScrollEvent = { nativeEvent: { contentOffset: { y: number } } };
@@ -715,6 +716,38 @@ function StackStage() {
           {parts(current)}
         </Toolbar>
       </View>
+    </View>
+  );
+}
+
+/**
+ * A conversation's bar: Back, and the conversation's picture and name, a press on them for its details; on Android
+ * call and more at the end. iOS sets it as Messages does, Android as Google Messages.
+ */
+export const Conversation = docsDemo(function Conversation() {
+  return (
+    <RNScreen screen minHeight={480}>
+      <ToolbarInsetProvider>
+        <ConversationScreen />
+      </ToolbarInsetProvider>
+    </RNScreen>
+  );
+});
+
+function ConversationScreen() {
+  const bar = useToolbarInset();
+  const [text, setText] = useState('');
+  const [details, setDetails] = useState(0);
+  return (
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
+        <Message.Time day="Today" time="09:41" />
+        <Message group="first">Are you free on Saturday?</Message>
+        <Message group="last">The lake, if the weather holds</Message>
+        {details > 0 ? <Message.System>{`Opened the details ${details === 1 ? 'once' : `${details} times`}`}</Message.System> : null}
+      </ScrollView>
+      <ChatBar onDetails={() => setDetails((count) => count + 1)} />
+      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} />
     </View>
   );
 }

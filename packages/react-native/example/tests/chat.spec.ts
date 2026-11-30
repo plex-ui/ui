@@ -271,3 +271,66 @@ test("opened again while it still closes, the reactions come back in their place
   expect(again.bar.y).toBeCloseTo(first.bar.y, 0)
   expect(again.bar.x).toBeCloseTo(first.bar.x, 0)
 })
+
+/** The parts of the conversation's bar from its top-left corner: Back, the title's button, its picture and capsule, the name. */
+const conversationBar = (page: Page) =>
+  page.getByTestId("chat-bar").evaluate((bar) => {
+    const origin = bar.getBoundingClientRect()
+    const at = (element: Element | null | undefined) => {
+      if (!element) return null
+      const box = element.getBoundingClientRect()
+      return { x: +(box.x - origin.x).toFixed(2), y: +(box.y - origin.y).toFixed(2), width: +box.width.toFixed(2), height: +box.height.toFixed(2) }
+    }
+    const title = bar.querySelector('[role="button"][aria-label="Lake trip"]')!
+    const boxes = Array.from(title.querySelectorAll("div"))
+    const sized = (width: number | null, height: number) => boxes.find((element) => {
+      const box = element.getBoundingClientRect()
+      return Math.abs(box.height - height) < 0.3 && (width == null || Math.abs(box.width - width) < 0.3)
+    })
+    const name = boxes.find((element) => element.textContent === "Lake trip" && element.children.length === 0)!
+    return {
+      back: at(bar.querySelector('[data-testid="chat-bar-back"]')),
+      title: at(title),
+      avatar60: at(sized(60, 60)),
+      avatar36: at(sized(36, 36)),
+      capsule: at(sized(null, 33)),
+      name: at(name),
+      font: [getComputedStyle(name).fontSize, getComputedStyle(name).fontWeight, getComputedStyle(name).fontFamily],
+      chevron: at(Array.from(title.querySelectorAll("svg")).pop()),
+      call: at(bar.querySelector('[aria-label="Call"]')),
+    }
+  })
+
+test("iOS: a conversation's bar as Messages', the picture 60 over the name's capsule of 33, a chevron after the name", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bar = await conversationBar(page)
+  const width = (await page.getByTestId("chat-bar").boundingBox())!.width
+  // The picture in the middle, its top on Back's
+  expect(bar.avatar60!.x + 30).toBeCloseTo(width / 2, 0)
+  expect(bar.avatar60!.y).toBeCloseTo(bar.back!.y, 0)
+  // The capsule under it, its top 5.33 under the picture's foot
+  expect(bar.capsule!.y).toBeCloseTo(bar.avatar60!.y + 60 - 5.33, 1)
+  expect(bar.capsule!.x + bar.capsule!.width / 2).toBeCloseTo(width / 2, 0)
+  // The name 17 semibold 14 in, its middle on the capsule's; the chevron's glyph 6.67 after it and 11.67 from the end
+  expect(bar.font[0]).toBe("17px")
+  // The example's Inter takes a family a weight (Inter_600SemiBold)
+  expect(Number(bar.font[1]) >= 590 || /600|semi/i.test(bar.font[2])).toBe(true)
+  expect(bar.name!.x - bar.capsule!.x).toBeCloseTo(14, 1)
+  expect(bar.name!.y + bar.name!.height / 2).toBeCloseTo(bar.capsule!.y + 16.5, 0)
+  expect(bar.chevron!.x + (21 * 9) / 24 - (bar.name!.x + bar.name!.width)).toBeCloseTo(6.67, 1)
+  expect(bar.capsule!.x + bar.capsule!.width - (bar.chevron!.x + (21 * 17) / 24)).toBeCloseTo(11.67, 0)
+  // One button named by the name opens the details
+  await page.getByTestId("chat-bar").getByRole("button", { name: "Lake trip" }).click()
+  await expect(page.getByText("Details opened: 1")).toBeVisible()
+})
+
+test("Android: a conversation's bar as Google Messages', the picture 36 8 after Back, the name 12 after it", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  const bar = await conversationBar(page)
+  expect(bar.avatar36!.x).toBeCloseTo(bar.back!.x + bar.back!.width + 8, 0)
+  expect(bar.avatar36!.y + 18).toBeCloseTo(bar.back!.y + bar.back!.height / 2, 0)
+  expect(bar.name!.x).toBeCloseTo(bar.avatar36!.x + 36 + 12, 0)
+  expect(bar.font[0]).toBe("18px")
+  expect(Number(bar.font[1]) === 400 && !/[5-9]00|medium|semi|bold/i.test(bar.font[2])).toBe(true)
+  expect(bar.call).not.toBeNull()
+})

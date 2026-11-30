@@ -1,0 +1,115 @@
+---
+title: Emoji Keyboard
+description: A panel of emoji in the keyboard's place, under a chat's composer, with a strip of the groups, a search and the recent ones first.
+metaDescription: An emoji keyboard for React Native that takes the keyboard's place under a chat composer, with a strip of the groups, a search field, a grid in groups that draws only the rows on screen, a backspace and a button back to the keys.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Composer, EmojiKeyboard } from "@plexui/react-native"
+import { Keyboard, Paw, SimpleSmile } from "@plexui/react-native/icons"
+
+// The app's data: each emoji with its symbol, its name and its group
+const emojis = [
+  { symbol: "😀", name: "Grinning face", group: "smileys" },
+  { symbol: "🐶", name: "Dog face", group: "animals", keywords: ["puppy", "pet"] },
+  // …
+]
+const groups = [
+  { id: "smileys", label: "Smileys & Emotion", icon: <SimpleSmile /> },
+  { id: "animals", label: "Animals & Nature", icon: <Paw /> },
+]
+const [text, setText] = useState("")
+const [panel, setPanel] = useState(false)
+const [recents, setRecents] = useState(["😂", "❤️", "👍"])
+const field = useRef(null)
+
+<Composer
+  value={text}
+  onChangeText={setText}
+  onSend={send}
+  inputRef={field}
+  // The field's focus brings the keys back
+  onFocus={() => setPanel(false)}
+  endAdornment={
+    <Composer.Adornment
+      icon={panel ? <Keyboard /> : <SimpleSmile />}
+      accessibilityLabel={panel ? "Keyboard" : "Emoji"}
+      onPress={() => {
+        if (panel) field.current?.focus()
+        else {
+          field.current?.blur()
+          setPanel(true)
+        }
+      }}
+    />
+  }
+/>
+{panel ? (
+  <EmojiKeyboard
+    emojis={emojis}
+    groups={groups}
+    recents={recents}
+    onSelect={(emoji) => {
+      setText((was) => was + emoji.symbol)
+      setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 30))
+    }}
+    onClearRecents={() => setRecents([])}
+    onBackspace={() => setText(dropLastCharacter)}
+    onKeyboard={() => field.current?.focus()}
+  />
+) : null}`
+
+<UsageBlock>{`import { EmojiKeyboard } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+<span id="recents" />
+<span id="search" />
+<span id="foot" />
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>The panel stands at the end of a chat screen, under its <a href="/react-native/components/composer">Composer</a>, in the place the keyboard leaves: the panel a messenger offers in place of the keys. It takes the keyboard&apos;s height (its last height on a phone, the drawn keyboard&apos;s before it has come up), its color and its top corners. The app shows it in place of the keyboard: a button in the field&apos;s end (<code>Composer.Adornment</code>) lets the keyboard go and shows the panel, and the field&apos;s focus (the Composer&apos;s <code>onFocus</code>) brings the keys back. A Composer over the panel stands as over a keyboard, 16 from the sides and 16 over it.</p>
+  <p>The emoji come from the app, as the <a href="/react-native/components/emoji-picker">Emoji Picker</a>&apos;s do: each with its <code>symbol</code>, its <code>name</code> and its <code>group</code>, and <code>groups</code> sets the groups&apos; order, headings and the icons of the strip. A group with no icon shows its first emoji there. <code>recents</code> stand first, under Frequently Used, with a clock in the strip; <code>onClearRecents</code> adds an X at the end of their heading. A pick calls <code>onSelect</code>, and the app puts the emoji in its field.</p>
+  <p>On iOS the panel is a messenger&apos;s emoji panel, measured on a 430pt phone: a strip of the groups 50 tall, each item 28 square with a radius of 8, the chosen one on a gray square; the search field 12 from the sides under it; each row as many columns of 42 as the width holds (10 on a 430pt phone, never fewer than 8) 49 apart, the emoji 32, each group under an uppercase heading centered in the secondary gray. The strip and the field scroll away with the grid, and the current group&apos;s heading stays at the top, the next one pushing it up. The keyboard&apos;s button (a globe) and the backspace are glass circles of 40, 34 from the sides on the safe area; they go on a scroll down and come back on a scroll up. <code>bar</code> sets content of the app&apos;s own between them. On Android the grid has 8 square columns, the headings stand at the start and the foot&apos;s buttons are icon buttons of 40dp.</p>
+  <p>A press on the field starts a search: the strip goes and the field rises to the panel&apos;s top, Cancel after it. While the keyboard is up, the panel keeps one row of finds over it, 9 under the field and 16 over the keys; with the keyboard down the finds fill it. A search finds the emoji whose name or keywords have a word beginning with each word typed, or says <code>emptyLabel</code> (No Emoji Found). Cancel, or Escape in a browser, ends it. The grid draws only the rows near the screen, so the 1,590 emoji of the example scroll as a short list does; in a browser it is one stop for the Tab key, the arrow keys moving between emoji.</p>
+</>} code={overviewCode} previewMinHeight={600}>
+  <RNExample demo="emoji-keyboard/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: a messenger's emoji panel in the keyboard's place | None: an emoji panel in the keyboard's place |
+| Panel | The keyboard's height, color and corners of 30 | The keyboard's height and color, the navigation bar in it |
+| Strip | Items of 28 every 36.5, the chosen one on a gray square | Items of 36dp, the chosen one on the secondary container |
+| Grid | Columns of 42 (at least 8), rows 49 apart, emoji 32, headings uppercase and centered | 8 square columns, emoji 32dp, headings at the start |
+| Foot | Glass circles of 40: a globe and a backspace | Icon buttons of 40dp: a keyboard and a backspace |
+| Search | The field at the top with Cancel; one row of finds over the keyboard | The same |
+
+## API
+
+### EmojiKeyboard
+
+<PropsTable data={[
+  { prop: "emojis", type: "EmojiPickerEmoji[]", description: "Every emoji the panel offers, in order: { symbol, name, group, keywords? }. The name is the emoji's name for a screen reader and what a search finds, with the keywords" },
+  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and strip icons, { id, label, icon? }; a group with no icon shows its first emoji in the strip. Unset, the groups stand in the order their first emoji comes, headed by their ids" },
+  { prop: "recents", type: "string[]", description: "The symbols of the emoji used lately, shown first under recentsLabel, with a clock in the strip; none, no such group" },
+  { prop: "recentsLabel", type: "string", default: '"Frequently Used"', description: "The heading of the recent ones" },
+  { prop: "onSelect", type: "(emoji: EmojiPickerEmoji) => void", description: "Called with the emoji picked: the app puts it in its field" },
+  { prop: "onClearRecents", type: "() => void", description: "An X at the end of the recent ones' heading clears them; unset, no X" },
+  { prop: "clearRecentsLabel", type: "string", default: '"Clear"', description: "The X's name for assistive technologies" },
+  { prop: "onBackspace", type: "() => void", description: "The backspace at the foot's end: the app takes the last character from its field; unset, no backspace" },
+  { prop: "backspaceLabel", type: "string", default: '"Delete"', description: "The backspace's name for assistive technologies" },
+  { prop: "onKeyboard", type: "() => void", description: "The button at the foot's start, a globe on iOS and a keyboard on Android: the app focuses its field, and the keys come back; unset, no button" },
+  { prop: "keyboardLabel", type: "string", default: '"Keyboard"', description: "The button's name for assistive technologies" },
+  { prop: "bar", type: "ReactNode", description: "Content of the app's own between the foot's two buttons" },
+  { prop: "searchPlaceholder", type: "string", default: '"Search Emoji"', description: "The search field's placeholder and its name for assistive technologies" },
+  { prop: "cancelLabel", type: "string", default: '"Cancel"', description: "The button that ends a search" },
+  { prop: "emptyLabel", type: "string", default: '"No Emoji Found"', description: "Shown when a search finds nothing" },
+  { prop: "height", type: "number", description: "The panel's height; unset, the keyboard's own" },
+  { prop: "testID", type: "string", description: "Test id of the panel; its parts are testID-strip, testID-strip-<section>, testID-field, testID-cancel, testID-grid, testID-emoji-<name>, testID-keyboard and testID-backspace" },
+]} />
