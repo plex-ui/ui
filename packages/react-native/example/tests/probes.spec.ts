@@ -449,6 +449,50 @@ test("a button the menu stands on is not drawn while the menu is open, and is ba
   await expect.poll(shown).toBe(1)
 })
 
+// iOS 27.2 turns a menu's source into the menu whatever its size (ref-app menu-wide, 30.11): a full-width button is gone
+// under the panel, which stands centred on it, its top on the button's top
+test("a full-width button the menu stands on is gone while the menu is open (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "dark", screen: "probes" })
+  const trigger = page.getByTestId("open-menu-wide")
+  await trigger.scrollIntoViewIfNeeded()
+  const shown = () =>
+    trigger.evaluate((element) => {
+      let opacity = 1
+      for (let node: Element | null = element; node; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+      return opacity
+    })
+  const button = (await trigger.boundingBox())!
+  await trigger.click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await expect.poll(shown).toBe(0)
+  await page.waitForTimeout(600)
+  const panel = (await page.getByRole("menu").boundingBox())!
+  expect(panel.width).toBeLessThan(button.width)
+  expect(Math.abs(panel.x + panel.width / 2 - (button.x + button.width / 2))).toBeLessThanOrEqual(1)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toBeHidden()
+  await expect.poll(shown).toBe(1)
+})
+
+// Chrome blurs a backdrop thinly within about two radii of the filtered element's edge, so a row's white words read
+// through a menu's right edge; the blur, a layer three radii wider cut back to the glass, takes them in to the edge
+for (const scheme of ["dark", "light"] as const) {
+  test(`a menu's glass blurs the words under it to its very edge (ios, ${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    const trigger = page.getByTestId("open-menu-rows")
+    await trigger.scrollIntoViewIfNeeded()
+    await trigger.click()
+    await expect(page.getByRole("menu")).toBeVisible()
+    await page.waitForTimeout(700)
+    const panel = (await page.getByRole("menu").boundingBox())!
+    // A column 5 in from the panel's right edge, down the part clear of its round corners and its items' words
+    const points = Array.from({ length: 41 }, (_, index) => ({ x: panel.x + panel.width - 5, y: panel.y + 40 + ((panel.height - 80) * index) / 40 }))
+    const levels = (await colorsAt(page, points)).map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b)
+    // Words in focus swing it by 150 and more; blurred to the edge, the rows' lines fade into an even glass
+    expect(Math.max(...levels) - Math.min(...levels)).toBeLessThan(40)
+  })
+}
+
 test("a tip and its arrow are one glass, iOS's regular glass over a color (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("open-tip-rate").click()
@@ -1242,6 +1286,24 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("paged-sheet")).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(page.getByTestId("paged-sheet")).toHaveCount(0)
+  })
+
+  // A sheet closed while its page still goes back: its screens leave mid-move and Animated stops the move's value
+  test(`a sheet closed while its page goes back opens again with its rows to press (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-paged-sheet").click()
+    await page.getByTestId("paged-sort").click()
+    await expect(page.getByTestId("paged-page")).toBeVisible()
+    await page.waitForTimeout(600)
+    await page.getByTestId("paged-page").getByRole("button", { name: "Back" }).click()
+    await page.waitForTimeout(50)
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("paged-sheet")).toHaveCount(0)
+    await page.waitForTimeout(600)
+    await page.getByTestId("open-paged-sheet").click()
+    await expect(page.getByTestId("paged-page")).toHaveCount(0)
+    await page.getByTestId("paged-sort").click({ timeout: 3000 })
+    await expect(page.getByTestId("paged-page")).toBeVisible()
   })
 }
 

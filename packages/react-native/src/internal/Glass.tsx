@@ -365,6 +365,14 @@ export function Glass({
     const lensToken = theme.token(WEB_LIQUID.lens.token)
     const lensFilter = typeof lensToken === "string" ? lensToken : WEB_LIQUID.lens.value
     const mask = size != null && size.width > 0 && size.height > 0 ? lensMask(size.width, size.height, radius) : undefined
+    // A panel (a menu, a popover, a toast, an alert, a tip) blurs to its edge; a control's glass keeps one layer
+    if (surface != null && !liquid) {
+      return (
+        <EdgeGlass {...rest} node={visible.node} clipped={visible.clipped} setLayer={visible.setLayer} shape={shape} filter={filter} fill={fill} shadow={liquidShadow} style={style}>
+          {children}
+        </EdgeGlass>
+      )
+    }
     // An Animated.View, so a panel can move its own glass (a transform above the blur would stop it)
     return (
       <Animated.View
@@ -427,3 +435,110 @@ export function Glass({
     </Animated.View>
   )
 }
+
+/** The style keys that lay out a glass's children, which a fading glass hands to its children's own layer (EdgeGlass). */
+const CONTENT_KEYS = new Set([
+  "flexDirection",
+  "flexWrap",
+  "justifyContent",
+  "alignItems",
+  "alignContent",
+  "gap",
+  "rowGap",
+  "columnGap",
+  "padding",
+  "paddingTop",
+  "paddingBottom",
+  "paddingLeft",
+  "paddingRight",
+  "paddingStart",
+  "paddingEnd",
+  "paddingHorizontal",
+  "paddingVertical",
+  "paddingBlock",
+  "paddingBlockStart",
+  "paddingBlockEnd",
+  "paddingInline",
+  "paddingInlineStart",
+  "paddingInlineEnd",
+])
+
+/** The style keys the glass's layers take from a caller in place of the glass's own (EdgeGlass). */
+const LAYER_KEYS = new Set(["backgroundColor", "boxShadow", "backdropFilter", "WebkitBackdropFilter"])
+const RADIUS_KEYS = [
+  "borderRadius",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomRightRadius",
+  "borderBottomLeftRadius",
+  "borderTopStartRadius",
+  "borderTopEndRadius",
+  "borderBottomStartRadius",
+  "borderBottomEndRadius",
+]
+
+type EdgeGlassProps = ViewProps & {
+  node: unknown
+  /** Cut off by a scroller: the blur over the part that shows only (visibleBackdrop) */
+  clipped: boolean
+  setLayer: (node: never) => void
+  shape: ViewStyle
+  filter: string
+  fill: string
+  shadow: string | undefined
+  style?: StyleProp<ViewStyle>
+}
+
+/**
+ * A browser's panel glass (a menu, a popover, a toast, an alert): its blur a layer three blur radii wider than the
+ * glass on every side, cut back to the glass's shape. Chrome blurs a backdrop thinly within about two radii of the
+ * filtered element's edge (what is under it leaks there: a row's words read through a menu's right and bottom edges),
+ * Safari does not; the wider layer takes what lies past the edge into the blur, as iOS's glass does. The fill lies over
+ * the blur and the shadow over the fill. A glass's opacity (a menu fading in) goes to each layer and to the children,
+ * not to the glass: an ancestor at an opacity under 1 is a backdrop root, which would leave the blur nothing to read.
+ * A glass a scroller cuts off blurs the part that shows (visibleBackdrop) in the same tree, so its children keep their
+ * state as it scrolls in and out.
+ */
+function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter, fill: ownFill, shadow: ownShadow, style, children, ...rest }: EdgeGlassProps) {
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
+  // A caller's own fill, shadow, filter and corners (a popover's style) are the layers' as they were the glass's
+  const fill = (flat.backgroundColor as string | undefined) ?? ownFill
+  const shadow = "boxShadow" in flat ? (flat.boxShadow as string | undefined) : ownShadow
+  const filter = (flat.backdropFilter as string | undefined) ?? (flat.WebkitBackdropFilter as string | undefined) ?? ownFilter
+  const radii: Record<string, unknown> = {}
+  for (const key of RADIUS_KEYS) if (key in flat) radii[key] = flat[key]
+  const shape = [ownShape, radii as ViewStyle]
+  const edge = Math.ceil(3 * Number(/blur\(\s*([\d.]+)px\s*\)/.exec(filter)?.[1] ?? 12))
+  // Decided by the key, not its value, so a glass that fades keeps one tree (an alert's children keep their state)
+  const fades = "opacity" in flat
+  const fade = fades ? ({ opacity: flat.opacity } as ViewStyle) : null
+  const box: Record<string, unknown> = {}
+  const content: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(flat)) {
+    if (key === "opacity" || LAYER_KEYS.has(key)) continue
+    if (fades && children != null && CONTENT_KEYS.has(key)) content[key] = value
+    else box[key] = value
+  }
+  const out = -edge
+  const blur = filter === "none" ? null : ({ backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle)
+  return (
+    <Animated.View {...rest} ref={node as never} style={[ownShape, box as ViewStyle]}>
+      <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, edgeStyles.clip]}>
+        {clipped ? (
+          <Animated.View ref={setLayer as never} style={[{ position: "absolute" }, blur, fade]} />
+        ) : (
+          <Animated.View style={[{ position: "absolute", top: out, left: out, right: out, bottom: out }, blur, fade]} />
+        )}
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill }, fade]} />
+      </View>
+      {shadow && shadow !== "none" ? <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, { boxShadow: shadow } as ViewStyle, fade]} /> : null}
+      {fades && children != null ? <Animated.View style={[edgeStyles.content, content as ViewStyle, fade]}>{children}</Animated.View> : children}
+    </Animated.View>
+  )
+}
+
+const edgeStyles = StyleSheet.create({
+  clip: { overflow: "hidden" },
+  // The children's layer fills the glass, as the children stood in it
+  content: { flexGrow: 1, flexShrink: 1, alignSelf: "stretch", minWidth: 0, minHeight: 0 },
+})

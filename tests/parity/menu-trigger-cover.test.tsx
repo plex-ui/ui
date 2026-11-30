@@ -122,7 +122,7 @@ async function pressAndRelease(trigger: HTMLElement, at: { clientX: number; clie
   await settle(() => { fireEvent.pointerUp(item, { button: 0, pointerType: "mouse", pointerId: 1, ...at }) })
 }
 
-describe.each(["React", "Vue"] as const)("%s: a phone menu hides a trigger it covers whole (iOS 27.2, ref-app menus-bar)", (framework) => {
+describe.each(["React", "Vue"] as const)("%s: a phone menu hides the trigger it stands on (iOS 27.2, ref-app menus-bar, menu-wide)", (framework) => {
   const trigger = () => document.querySelector<HTMLElement>('[aria-haspopup="menu"]')!
 
   test("the 44px More button under the 238px panel is hidden while the menu is open", async () => {
@@ -130,10 +130,12 @@ describe.each(["React", "Vue"] as const)("%s: a phone menu hides a trigger it co
     expect(trigger().hasAttribute("data-menu-covered")).toBe(true)
   })
 
-  test("a trigger wider than the panel, as a form row, stays", async () => {
+  // iOS 27.2 turns a menu's source into the menu whatever its size (ref-app menu-wide, 30.11: a full-width button is
+  // gone under the 248pt panel, and its ends would show on both sides of it)
+  test("a trigger wider than the panel, as a full-width button, is hidden too", async () => {
     triggerBox = new DOMRect(16, 62, 370, 44)
     await openMenu(framework)
-    expect(trigger().hasAttribute("data-menu-covered")).toBe(false)
+    expect(trigger().hasAttribute("data-menu-covered")).toBe(true)
   })
 
   test("a panel set off its trigger by an align offset hides nothing: it may stand beside the trigger", async () => {
@@ -169,7 +171,7 @@ describe.each(["React", "Vue"] as const)("%s: a phone menu hides a trigger it co
 })
 
 describe.each([["React", markCoveredMenuTrigger], ["Vue", markCoveredMenuTriggerVue]] as const)("%s: the covered mark follows the placed panel", (_, mark) => {
-  test("the trigger is marked once the wrapper places the panel over it whole, and not at the screen's edge past it", async () => {
+  test("the trigger is marked once the wrapper places the panel on it, at the screen's edge too, and not when the panel stands beside it", async () => {
     const boxes = new Map<Element, DOMRect>()
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
       return boxes.get(this) ?? new DOMRect(0, 0, 0, 0)
@@ -200,9 +202,13 @@ describe.each([["React", markCoveredMenuTrigger], ["Vue", markCoveredMenuTrigger
     wrapper.style.transform = "translate(106px, 62px)"
     await Promise.resolve()
     expect(trigger.hasAttribute("data-menu-covered")).toBe(true)
-    // A trigger at the screen's edge, the panel kept 12px off it: 12px of the trigger stays uncovered
+    // A trigger at the screen's edge, the panel kept 12px off it: the panel still stands on it
     boxes.set(trigger, new DOMRect(358, 62, 44, 44))
     boxes.set(wrapper, new DOMRect(152, 62, 238, 160))
+    resized.forEach((callback) => callback())
+    expect(trigger.hasAttribute("data-menu-covered")).toBe(true)
+    // A panel beside the trigger, only touching its edge, leaves it
+    boxes.set(wrapper, new DOMRect(120, 62, 238, 160))
     resized.forEach((callback) => callback())
     expect(trigger.hasAttribute("data-menu-covered")).toBe(false)
     boxes.set(trigger, new DOMRect(300, 62, 44, 44))

@@ -815,6 +815,9 @@ export function BottomSheetBase({
   if (open && seenTarget !== targetKey) {
     setSeenTarget(targetKey)
     setStack(nextStack(stack, target, wasOpen))
+  } else if (open && !wasOpen && stack.move != null) {
+    // A move the sheet closed on (a swipe it never let go of) does not carry into its next opening
+    setStack({ shown: target, move: null, id: stack.id + 1 })
   }
   const { shown, move } = stack
   const top = shown[shown.length - 1] ?? ROOT
@@ -916,10 +919,16 @@ export function BottomSheetBase({
     if (move.kind === "push" && move.from === "edge") shift.setValue(1)
     const id = stack.id
     const animation = Animated.timing(shift, { toValue: move.kind === "push" ? 0 : 1, duration: pageMotion.duration, easing: pageMotion.easing, useNativeDriver: nativeDriver, isInteraction: false })
+    // Stopped by a newer move (cleanup below) the move is that one's; stopped otherwise, the screens have gone (a sheet
+    // closed mid-move: Animated stops a value whose last view leaves) and the move ends where it was going
+    let replaced = false
     animation.start(({ finished }) => {
-      if (finished) setStack((now) => (now.id === id ? { shown: move.kind === "pop" ? now.shown.slice(0, -1) : now.shown, move: null, id: id + 1 } : now))
+      if (finished || !replaced) setStack((now) => (now.id === id ? { shown: move.kind === "pop" ? now.shown.slice(0, -1) : now.shown, move: null, id: id + 1 } : now))
     })
-    return () => animation.stop()
+    return () => {
+      replaced = true
+      animation.stop()
+    }
   }, [stack.id]) // eslint-disable-line react-hooks/exhaustive-deps
   // On the web focus goes with the screens: into a page as it comes in, back to where it was as it goes
   const layers = useRef(new Map<string, unknown>())

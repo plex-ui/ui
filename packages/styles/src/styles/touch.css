@@ -14,9 +14,9 @@
  * `3xl` is the 50px main action of a sign-in or checkout screen.
  */
 @media (max-width: 767px) {
-  /* A phone menu that covers its trigger whole hides it while it is open, as iOS 27.2 turns a bar button into its menu
-     (ref-app menus-bar, block 8; menuTriggerCover.ts, markCoveredMenuTrigger): the round button showed past the
-     panel's 34px corner and through its glass. */
+  /* A phone menu hides the trigger it stands on while it is open, whatever its size, as iOS 27.2 turns a menu's source
+     into the menu (ref-app menus-bar, block 8, menu-wide, 30.11; menuTriggerCover.ts, markCoveredMenuTrigger): the
+     round button showed past the panel's 34px corner and through its glass, a wide button's ends on both sides. */
   [data-menu-covered] {
     visibility: hidden;
   }

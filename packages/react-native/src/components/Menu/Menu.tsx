@@ -47,7 +47,7 @@ type MenuContextValue = {
   setRowFrame: (frame: RowFrame | null) => void
   /** Measures the trigger again, as it moves while the menu is open. */
   place: () => void
-  /** The panel covers the trigger whole (iOS): the trigger is not drawn until the menu has gone back into it. */
+  /** The panel stands on the trigger (iOS): the trigger is not drawn until the menu has gone back into it. */
   covered: boolean
   setCovered: (covered: boolean) => void
 }
@@ -209,8 +209,8 @@ function WiredMenuTrigger({ children, style }: MenuTriggerProps) {
     : children
   return (
     // A trigger that moves while its menu is open takes the menu with it
-    // A trigger the panel covers whole is not drawn while the menu stands on it (iOS), as UIKit turns a button into its
-    // menu: the end of a capsule would show past the panel's rounder corner, and its glass through the panel's
+    // A trigger the panel stands on is not drawn while it does (iOS), as UIKit turns a button into its menu: the end of
+    // a capsule would show past the panel's rounder corner, and a wide button's ends on both sides of it
     <View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style, covered ? styles.gone : null]}>
       {child}
     </View>
@@ -295,9 +295,9 @@ type SurfaceProps = MenuContentProps & {
    */
   context?: { preview: ReactNode; radius: number; bare?: boolean }
   /**
-   * Told on iOS whether the panel covers its trigger whole once it is placed, and false once the menu has gone back
-   * into it: the trigger is hidden meanwhile, as UIKit turns a button into its menu. A row, a field and a context
-   * menu's element stay.
+   * Told on iOS whether the panel stands on its trigger once it is placed, and false once the menu has gone back into
+   * it: the trigger is hidden meanwhile, whatever its size, as UIKit turns a menu's source into the menu. A field whose
+   * list opens under it and a context menu's element stay.
    */
   onCover?: (covered: boolean) => void
 }
@@ -446,10 +446,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const morph = !theme.reducedMotion && context == null
   const seed: Frame = { x: centre - MORPH.seed / 2, y: box.y + box.height / 2 - MORPH.seed / 2, width: MORPH.seed, height: MORPH.seed }
   const final: Frame = { x: left, y: top, width: panelWidth, height }
-  // A button the menu stands on is hidden while it does (a glass button, a capsule, a row's value): no wider than the
-  // panel nor taller than a field, and under it. A row wider than the panel, a tile and a context menu's element stay
+  // The element the menu stands on is hidden while it does, whatever its size, as UIKit turns a menu's source into the
+  // menu (ref-app menu-wide, menu-wide-row, menu-tile, 30.11: a full-width button, a row's label and a 300pt tile are
+  // all gone under the panel). A menu opened under its trigger and a context menu's element stay
   const covers =
-    context == null && anchor != null && size != null && anchor.width > 0 && anchor.width <= panelWidth + 0.5 && anchor.height <= 60 &&
+    context == null && anchor != null && size != null && anchor.width > 0 &&
     anchor.x < left + panelWidth && anchor.x + anchor.width > left && anchor.y < top + height && anchor.y + anchor.height > top
   useEffect(() => {
     if (open && size != null) onCover?.(covers)

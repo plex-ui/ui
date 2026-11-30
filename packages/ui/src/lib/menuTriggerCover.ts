@@ -57,11 +57,12 @@ export function observeMenuTriggerCover(
 }
 
 /**
- * A phone menu that covers its trigger whole hides it while it is open, as iOS 27.2 turns a bar button into its menu
- * (ref-app menus-bar, block 8: the More button is gone under the panel). Kept, the round 44pt button showed past the
- * panel's 34pt corner and through its glass. A trigger the panel leaves a part of uncovered stays: one wider than the
- * panel (a form row), one beside it (an align offset), one at the screen's edge past a panel kept off that edge.
- * Marks the trigger `data-menu-covered` (touch.css) while it lies within the panel's resting box, and clears the mark
+ * A phone menu that stands on its trigger hides it while it is open, whatever the trigger's size, as iOS 27.2 turns a
+ * menu's source into the menu (ref-app menus-bar, block 8: the More button is gone under the panel; menu-wide,
+ * menu-wide-row and menu-tile, 30.11: a full-width button, a row's label and a 300pt tile are gone too). Kept, the round
+ * 44pt button showed past the panel's 34pt corner and through its glass, a wide button's ends on both sides of it. A
+ * trigger the panel does not touch (an offset that puts it beside) stays.
+ * Marks the trigger `data-menu-covered` (touch.css) while it meets the panel's resting box, and clears the mark
  * on cleanup. That box is the primitive's positioned wrapper around the panel: the panel itself grows in from a
  * smaller scale as it opens. The boxes are read again whenever the wrapper moves or either element resizes: the
  * wrapper first stands off screen until it is placed, and a panel can mount with no size yet.
@@ -72,9 +73,9 @@ export function markCoveredMenuTrigger(trigger: HTMLElement, content: HTMLElemen
   const mark = () => {
     const panel = place.getBoundingClientRect()
     const rect = trigger.getBoundingClientRect()
-    // Half a pixel either way for subpixel layout
-    const within = rect.left >= panel.left - 0.5 && rect.right <= panel.right + 0.5 && rect.top >= panel.top - 0.5 && rect.bottom <= panel.bottom + 0.5
-    if (content.offsetWidth > 0 && rect.width > 0 && within) trigger.setAttribute("data-menu-covered", "")
+    // Half a pixel either way for subpixel layout: a panel that only touches the trigger's edge leaves it
+    const meets = rect.left < panel.right - 0.5 && rect.right > panel.left + 0.5 && rect.top < panel.bottom - 0.5 && rect.bottom > panel.top + 0.5
+    if (content.offsetWidth > 0 && rect.width > 0 && meets) trigger.setAttribute("data-menu-covered", "")
     else trigger.removeAttribute("data-menu-covered")
   }
   const frame = view ? view.requestAnimationFrame(mark) : 0

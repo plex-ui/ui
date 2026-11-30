@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.14 (2026-11-30)
+
+### Fixed
+
+- **A menu's glass blurs what is under it to its very edge in Chrome.** Chrome blurs a backdrop thinly within about two blur radii of the filtered element's edge, so the words of a row under a menu read through its right and bottom edges. Safari does not, and neither does iOS: over rows of words iOS 27.2's menu is an even glass with nothing to read (measured on the simulator).
+  - In a browser a panel's glass (a menu, a popover, an action sheet from its source, a toast, an alert, a tip) blurs in a layer three blur radii wider than the panel, cut back to its shape, so the blur takes in what lies past the edge. The fill lies over the blur and the shadow over the fill, as before.
+  - A glass that fades (a menu growing out of its button) gives its opacity to each of its layers and to its content. A parent below full opacity would leave the blur nothing to read.
+  - The glass of buttons, chips and bars keeps its one layer.
+- **The element a menu stands on is hidden whatever its size** (iOS). iOS 27.2 turns a menu's source into the menu: a full-width button, a list row's label and a 300pt tile are all gone under the panel, which stands on the source's top, centred on it (measured on the simulator). A trigger wider than the panel or taller than 60 used to stay, and a wide button showed its ends on both sides of the panel. A context menu's element still stays.
+- **A sheet closed while its page goes back opens again with its rows to press** (`BottomSheet.Page`). Closing the sheet mid-move (Escape, the dim or a drag down while Back runs) took its screens away, and Animated stops a value whose last view leaves, so the move never ended: on Android the next opening kept the root still, taking no touch. A move stopped that way now ends where it was going, and a sheet that opens again never carries a move over.
+- Docs: the menu's covered trigger and its glass in a browser. Example: a menu over rows of words, tested for an even glass at its edge in both schemes; a full-width button that opens a menu, tested hidden and back; a sheet closed while its page goes back, tested to open again with its rows to press on both platforms.
+
+## 0.62.21 (2026-11-30)
+
+`@plexui/ui` 0.62.21 and `@plexui/vue` 0.42.20.
+
+### Fixed
+
+- **A phone menu hides the trigger it stands on, whatever its size** (React, Vue). iOS 27.2 turns a menu's source into the menu: a full-width button, a list row's label and a tile are all gone under the panel (measured on the simulator). Only a trigger the panel covered whole was hidden, so a wide button showed its ends on both sides of the panel. A panel set beside its trigger by an offset still leaves it. Select hides its field the same way when its list stands on it.
+
 ## @plexui/react-native 0.28.13 (2026-11-30)
 
 ### Added

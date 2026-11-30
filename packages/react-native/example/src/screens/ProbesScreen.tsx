@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentRef } from "react"
-import { Animated, ScrollView, View } from "react-native"
+import { Animated, ScrollView, StyleSheet, View } from "react-native"
 import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
@@ -287,6 +287,43 @@ export function ProbesScreen() {
             <Menu.Item>Camera</Menu.Item>
             <Menu.Item>Photo Library</Menu.Item>
             <Menu.Item>Files</Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </View>
+      {/* A menu over rows of words: its glass blurs them to its very edge, where Chrome's backdrop blur thins */}
+      <View style={{ height: 300, backgroundColor: "#000000", paddingTop: 40 }} testID="menu-rows-stage">
+        <View style={[StyleSheet.absoluteFill, { paddingTop: 30, paddingHorizontal: 16, gap: 12 }]} pointerEvents="none">
+          {Array.from({ length: 8 }, (_, index) => (
+            <Text key={index} color="#ffffff" numberOfLines={1}>
+              Row {index + 1} and a long line of words that runs past the menu
+            </Text>
+          ))}
+        </View>
+        <Menu>
+          <Menu.Trigger style={{ alignSelf: "center" }}>
+            <Button size="sm" testID="open-menu-rows">
+              Rows menu
+            </Button>
+          </Menu.Trigger>
+          <Menu.Content testID="menu-rows">
+            <Menu.Item>Rename</Menu.Item>
+            <Menu.Item>Resend invite</Menu.Item>
+            <Menu.Item danger>Delete</Menu.Item>
+          </Menu.Content>
+        </Menu>
+      </View>
+      {/* A full-width button that opens a menu: the menu stands on it and it is gone meanwhile, as iOS 27.2's */}
+      <View style={{ paddingHorizontal: 16, paddingVertical: 24 }} testID="menu-wide-stage">
+        <Menu>
+          <Menu.Trigger style={{ alignSelf: "stretch" }}>
+            <Button block testID="open-menu-wide">
+              Open email app
+            </Button>
+          </Menu.Trigger>
+          <Menu.Content testID="menu-wide">
+            <Menu.Item>Mail</Menu.Item>
+            <Menu.Item>Gmail</Menu.Item>
+            <Menu.Item>Outlook</Menu.Item>
           </Menu.Content>
         </Menu>
       </View>
