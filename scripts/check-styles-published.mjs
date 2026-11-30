@@ -38,9 +38,17 @@ if (!inRange.includes(`"${version}"`)) {
   fail(`@plexui/styles@${version} does not satisfy ${pkg}'s dependency range ${range}.`)
 }
 
-// Files in the published tarball
-const packed = JSON.parse(npm(["pack", `@plexui/styles@${version}`, "--dry-run", "--json"]) || "[]")
-const files = new Set((packed[0]?.files ?? []).map((file) => file.path))
+// Files in the published tarball. Right after a publish npm knows the version before it serves its tarball ("being
+// processed and may take a few minutes"): no files yet is that wait, not a missing file, so ask again for 10 minutes
+const packedFiles = () => JSON.parse(npm(["pack", `@plexui/styles@${version}`, "--dry-run", "--json"]) || "[]")[0]?.files ?? []
+let packed = packedFiles()
+for (let attempt = 1; packed.length === 0 && attempt <= 30; attempt++) {
+  console.log(`@plexui/styles@${version}'s tarball is not served yet; asking again in 20s (${attempt}/30)`)
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20_000)
+  packed = packedFiles()
+}
+if (packed.length === 0) fail(`npm does not serve @plexui/styles@${version}'s tarball yet. Run the release again in a few minutes.`)
+const files = new Set(packed.map((file) => file.path))
 
 // `@plexui/styles/<subpath>` specifiers in the package's dist, mapped through the exports
 // A conditional export resolves to its default file

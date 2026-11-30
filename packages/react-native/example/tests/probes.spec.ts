@@ -300,6 +300,38 @@ for (const scheme of ["light", "dark"] as const) {
 }
 
 /**
+ * iOS 27.2's light rim on a popover tip (the simulator at 3x over black: the outer third of a point 42 levels over the
+ * fill along the top, then 28, 18 and 5; 29, 27, 17 and 4 along the bottom; nothing at the sides), on the glass and on
+ * a solid tip in dark; a solid tip in light is white, with nothing to lift. Read at a DPR of 2, the outer half point.
+ */
+for (const [scheme, kind] of [["dark", "rate"], ["dark", "solid"], ["light", "rate"]] as const) {
+  test(`a popover tip has a light rim along its top and bottom and none at its sides (ios, ${scheme}, ${kind === "rate" ? "glass" : "solid"})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    await page.getByTestId("tip-stage").evaluate((element) => ((element as HTMLElement).style.backgroundColor = "rgb(0, 0, 0)"))
+    await page.getByTestId(`open-tip-${kind}`).click()
+    const rim = page.getByTestId("tip-popover-rim")
+    await expect(rim).toBeVisible()
+    expect(await rim.evaluate((element) => getComputedStyle(element).backdropFilter || getComputedStyle(element).getPropertyValue("-webkit-backdrop-filter"))).toContain("brightness(1.408)")
+    await expect.poll(async () => {
+      const body = await page.getByTestId("tip-popover-glass").evaluate((element) => element.parentElement!.getBoundingClientRect().toJSON() as DOMRect)
+      const x = body.left + body.width * 0.22
+      // The brightest of the device rows by each edge (the tip may stand at a part of a pixel), the ground darker
+      const rows = [-0.5, 0, 0.5, 1]
+      const colors = await colorsAt(page, [
+        { x, y: body.top + 4 },
+        { x: body.left + 1, y: body.top + body.height / 2 },
+        ...rows.map((at) => ({ x, y: body.top + at })),
+        ...rows.map((at) => ({ x, y: body.bottom - at })),
+      ])
+      const fill = colors[0][0]
+      const top = Math.max(...colors.slice(2, 6).map((color) => color[0])) - fill
+      const bottom = Math.max(...colors.slice(6).map((color) => color[0])) - fill
+      return { top: top >= 25 && top <= 50, bottom: bottom >= 15 && bottom <= 40, side: Math.abs(colors[1][0] - fill) <= 4 }
+    }).toEqual({ top: true, bottom: true, side: true })
+  })
+}
+
+/**
  * A menu's clear glass over a ground (iOS 27.2's menus on the simulator, ref-app menu-glass): light reads black 136,
  * pink 255 140 177; dark is a linear map Safari and Chrome draw alike, black 54 and white 143 (native 32 and 122, which
  * no CSS filter bends to without a clamp only Chrome applies), pink 251 38 77.

@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.28.12 (2026-11-30)
+
+### Changed
+
+- **Tip.Popover on iOS has iOS 27.2's light rim along its top and bottom, on the glass and on the solid surface**, so a dark tip keeps its edge over a dark page (a solid tip used to have only its dark hairline there). Measured on the simulator at 3x, the rim adds to what is under it: about 42 levels over the fill in the outer third of a point along the top, then 28, 18 and 5; along the bottom 29, 27, 17 and 4; nothing at the sides.
+  - It follows the tip's outline: it thins round the corners to nothing at the sides and runs along the arrow, with no line across the arrow's foot.
+  - In a browser it is a layer beside the glass with a backdrop filter that adds as much to what shows through it (`contrast(0.71) brightness(1.408)`, Safari and Chrome alike), masked by bands of the outline. Over black in dark the glass's top reads 79, 65, 55 and 42 on 37; in light 175, 161, 151 and 137 (native 175, 163, 153 and 141). A token a theme may set: `--tip-popover-rim-backdrop-filter`, `none` takes the rim away.
+  - On a phone a solid tip's rim is white at the alpha that lifts its surface as much, and none over a white surface (light, as iOS draws it with Reduce Transparency). iOS draws the glass's own.
+  - Docs: the rim in Tip.Popover. Example: the rim measured over black on the glass and the solid tip, tested in light and dark.
+
 ## 0.62.20 (2026-11-29)
 
 `@plexui/ui` 0.62.20, `@plexui/vue` 0.42.19 and `@plexui/styles` 0.17.19 (the dark thumb is in styles 0.17.19, for ui and vue).

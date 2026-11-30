@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react"
-import { I18nManager, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
 import X from "../../icons/plex/X"
@@ -287,6 +287,82 @@ function dropShadows(boxShadow: string) {
 const SHADOW_ROOM = 64
 
 /**
+ * iOS 27.2's light rim on a popover tip, its glass and its solid surface alike (in dark a solid tip blended into a
+ * dark page with only its dark hairline round it). Read on the simulator at 3x over black, gray and white in both
+ * schemes: along the top the outer third of a point is about 42 levels over the fill, then 28, 18 and 5 (52 over
+ * black in dark, 32 over gray in light), along the bottom 29, 27, 17 and 4, at the sides nothing. It adds to what is
+ * under it rather than covering it: one white at one alpha lifted black twice as much as white. Each third of a
+ * point a band of the shape less itself moved down (the top) or up (the bottom) by as much more, so the bands follow
+ * the outline: they thin round the corners to nothing at the sides and run along the arrow, with no line across
+ * its foot. In a browser the bands mask a backdrop filter that adds as much to what shows through (a contrast and a
+ * brightness are x + 0.204 together, Safari and Chrome alike: a blend mode would cut the glass beside it off from the
+ * page); on a phone the solid surface is known, so the bands are white at the alpha that lifts it as much.
+ */
+const TIP_RIM = {
+  depths: [1 / 3, 2 / 3, 1, 4 / 3],
+  top: [42, 28, 18, 5],
+  bottom: [29, 27, 17, 4],
+  filter: "contrast(0.71) brightness(1.408)",
+  /** What the filter adds, in levels: 0.5 × (1.408 − 1) × 255. */
+  lift: 52,
+}
+
+/**
+ * The rim's bands over a tip's outline, each with its alpha: the outermost third under all four, so each alpha is
+ * what lifts its band from the band inside it to `levels` (of `lift`, the most one band can add).
+ */
+function rimBands(outline: (y: number) => string, y: number, lift: number) {
+  const bands: { d: string; opacity: number }[] = []
+  const shape = outline(y)
+  for (const [side, levels] of [[1, TIP_RIM.top], [-1, TIP_RIM.bottom]] as const) {
+    const total = levels.map((level) => Math.min(0.999, level / lift))
+    TIP_RIM.depths.forEach((depth, index) => {
+      const inner = total[index + 1] ?? 0
+      bands.push({ d: shape + outline(y + side * depth), opacity: +(1 - (1 - total[index]) / (1 - inner)).toFixed(3) })
+    })
+  }
+  return bands
+}
+
+/**
+ * The rim over a solid tip on a phone: white bands over the surface, at the alpha that lifts its own color by
+ * TIP_RIM's levels, placed in physical sides as the solid tip is. None over a white surface (light, as
+ * iOS draws it with Reduce Transparency), nor when --tip-popover-rim-backdrop-filter is none.
+ */
+function SolidTipRim({ size, edge, at, corners, arrow, fill }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; fill: string }) {
+  const theme = useTheme()
+  const clip = `tip-popover-rim-${useId().replace(/[^\w-]/g, "")}`
+  const token = theme.token("--tip-popover-rim-backdrop-filter")
+  const argb = processColor(fill)
+  const level = typeof argb === "number" ? (((argb >> 16) & 255) + ((argb >> 8) & 255) + (argb & 255)) / 3 : 255
+  if (255 - level < 8 || (typeof token === "string" && token.trim() === "none")) return null
+  const { width, height } = size
+  const x = edge === "left" ? arrow.height : 0
+  const y = edge === "top" ? arrow.height : 0
+  const boxWidth = width + (edge === "left" || edge === "right" ? arrow.height : 0)
+  const boxHeight = height + (edge === "top" || edge === "bottom" ? arrow.height : 0)
+  // The corners are the surface's physical ones already (its style is turned back where the layout swaps sides),
+  // and an SVG's coordinates are never swapped: only the layer's place is turned
+  const outline = (top: number) => tipOutline({ width, height, x, y: top, edge, at, corners, arrow })
+  return (
+    <View pointerEvents="none" aria-hidden testID="tip-popover-rim" style={[styles.layer, physical({ left: -x, top: -y }), { width: boxWidth, height: boxHeight }]}>
+      <Svg width={boxWidth} height={boxHeight} viewBox={`0 0 ${boxWidth} ${boxHeight}`}>
+        <Defs>
+          <ClipPath id={clip}>
+            <Path d={outline(y)} />
+          </ClipPath>
+        </Defs>
+        <G clipPath={`url(#${clip})`}>
+          {rimBands(outline, y, 255 - level).map((band, index) => (
+            <Path key={index} d={band.d} fillRule="evenodd" fill="#ffffff" fillOpacity={band.opacity} />
+          ))}
+        </G>
+      </Svg>
+    </View>
+  )
+}
+
+/**
  * The popover tip's glass in a browser: the tip and its arrow one shape of one glass (a fill over one backdrop
  * filter, masked to their outline), so the arrow reads as the tip does over anything; its shadow follows the same
  * outline and stays outside it, so nothing darkens the arrow. A mask, not a clip-path: Chrome in an iframe draws a
@@ -318,6 +394,13 @@ function PopoverGlass({ size, edge, at, corners, arrow, solid = false }: { size:
   const mask = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${maskWidth}" height="${maskHeight}" viewBox="0 0 ${maskWidth} ${maskHeight}" preserveAspectRatio="none"><path fill-rule="evenodd" d="M0 0H${maskWidth}V${maskHeight}H0Z${shaded}"/></svg>`)}")`
   // The glass's own shape: the outline over the glass's box, stretched to it
   const shape = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${boxWidth}" height="${boxHeight}" viewBox="0 0 ${boxWidth} ${boxHeight}" preserveAspectRatio="none"><path d="${outline}"/></svg>`)}")`
+  const rimToken = theme.token("--tip-popover-rim-backdrop-filter")
+  const rimFilter = typeof rimToken === "string" ? rimToken : TIP_RIM.filter
+  const bands = rimBands((top) => tipOutline({ width, height, x, y: top, edge, at, corners, arrow }), y, TIP_RIM.lift)
+  const rim =
+    rimFilter.trim() === "none"
+      ? null
+      : `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${boxWidth}" height="${boxHeight}" viewBox="0 0 ${boxWidth} ${boxHeight}" preserveAspectRatio="none"><clipPath id="c"><path d="${outline}"/></clipPath><g clip-path="url(#c)">${bands.map((band) => `<path fill-rule="evenodd" fill-opacity="${band.opacity}" d="${band.d}"/>`).join("")}</g></svg>`)}")`
   return (
     <>
       <View
@@ -359,6 +442,19 @@ function PopoverGlass({ size, edge, at, corners, arrow, solid = false }: { size:
             ]}
           />
         </View>
+      ) : null}
+      {/* The rim: bands of the outline over a filter that adds to the glass or the surface under them */}
+      {rim ? (
+        <View
+          pointerEvents="none"
+          aria-hidden
+          testID="tip-popover-rim"
+          style={[
+            styles.layer,
+            { left: -x, top: -y, width: boxWidth, height: boxHeight },
+            { backdropFilter: rimFilter, WebkitBackdropFilter: rimFilter, maskImage: rim, WebkitMaskImage: rim, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" } as ViewStyle,
+          ]}
+        />
       ) : null}
     </>
   )
@@ -774,6 +870,7 @@ function TipPopover({
                   {body}
                 </View>
                 <TipArrow edge={edge} color={solidFill} offset={placement.size ? placement.arrow : undefined} />
+                {placement.size && corners ? <SolidTipRim size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} fill={solidFill} /> : null}
               </>
             )
           }
