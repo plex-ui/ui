@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.16 (2026-11-30)
+
+### Added
+
+- **`ContextMenu.Accessory`: a bar of items over the lifted element, a row of reactions (ContextMenu, Message).** As Tapback over a message in Messages, a bar with a few emoji and More at its end comes and goes with the menu:
+  - on iOS a glass capsule 46pt tall, its items 36 across at 8 apart and More 30, its foot 7pt over the element, set by the third of the screen the element is in as the menu is; the menu stands under the element wherever it is, and an element too near the top of the screen comes down to leave the bar its room;
+  - on Android a popup card 48dp tall 8dp over the element, its items 40dp at 4 apart and More 32dp, the menu under the element and the screen dimmed around both;
+  - where the screen leaves the menu less room, it takes what is left beside the element and the bar (under them on iOS, the larger side on Android) and its rows scroll, so it covers neither; an element on Android too tall to leave the menu room on either side is covered by it instead, the menu standing 8dp from the bar, which it never covers; opened again while it still closes, the bar measures anew;
+  - its items are `ContextMenu.AccessoryItem`: an emoji drawn at 28 or an element of the app's own, named by `accessibilityLabel`; `selected` marks the one already chosen (`aria-pressed` on the web), `more` is the bar's More with a face and a plus (`icon` to change it), and a press runs `onPress` and closes the menu (`closes={false}` keeps it open);
+  - the bar is a toolbar to VoiceOver and TalkBack, named by the Accessory's `accessibilityLabel`; on the web Tab reaches it after the menu's items and the arrows, Home and End move round it.
+- **`reactions` on Message.** `ContextMenu.AccessoryItem`s over the lifted bubble, with its `menu`; `reactionsLabel` names the bar (Reactions).
+
+### Fixed
+
+- **A context menu's lifted element goes back from where it stood as the menu closes (ContextMenu, iOS).** The element's measure was cleared as the menu closed, so through the closing its lifted copy stood in the middle of the screen at no size (a bubble of a few words drew as a column of letters). The last measure now stays until the menu opens again.
+- Docs: the Context Menu page has an Accessory example (a chat whose reactions go on the bubble's corner), its code, a Platforms row and the props of `ContextMenu.Accessory` and `ContextMenu.AccessoryItem`; the Message page has a `reactions` setting and its props.
+- Example: the chat's menu has a row of Tapback's six and More, tested on both platforms for the bar's height, its foot over the bubble, its end at the bubble's, its items' size and spacing, the menu under the bubble, a press reacting and closing, the chosen one marked, the bubble going back from its place, a bubble at the top of the screen coming down for the bar, a short window on both platforms, a bubble too tall for the window on Android, a menu opened again while it closes, and the keyboard's Tab and arrows.
+
 ## @plexui/react-native 0.31.15 (2026-11-30)
 
 ### Fixed

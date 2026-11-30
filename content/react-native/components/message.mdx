@@ -16,6 +16,7 @@ const [failed, setFailed] = useState(false)
 const [author, setAuthor] = useState(false)
 const [media, setMedia] = useState(false)
 const [menu, setMenu] = useState(true)
+const [reactions, setReactions] = useState(true)
 const other = direction === "outgoing" ? "incoming" : "outgoing"
 const before = group === "middle" || group === "last"
 const after = group === "first" || group === "middle"
@@ -37,6 +38,18 @@ const after = group === "first" || group === "middle"
     onRetry={() => setFailed(false)}
     media={media}
     accessibilityLabel={media ? "Photo" : undefined}
+    reactions={
+      menu && reactions ? (
+        <>
+          {["❤️", "👍", "👎", "😂", "‼️", "❓"].map((emoji, index) => (
+            <ContextMenu.AccessoryItem key={emoji} accessibilityLabel={names[index]} onPress={() => react(emoji)}>
+              {emoji}
+            </ContextMenu.AccessoryItem>
+          ))}
+          <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" onPress={openEmojiPicker} />
+        </>
+      ) : undefined
+    }
     menu={
       menu ? (
         <>
@@ -80,6 +93,7 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
 <span id="author" />
 <span id="photo" />
 <span id="menu" />
+<span id="reactions" />
 
 ### Overview
 
@@ -87,7 +101,7 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
   <p>A message stands at the trailing side in the sender&apos;s color when <code>direction</code> is <code>outgoing</code>, and at the leading side in gray when it is <code>incoming</code>, its row running the screen&apos;s width. On iOS the bubble is iOS 27&apos;s Messages bubble, measured on the simulator: a capsule of radius 20 around 17pt words, 10 over and under a line and 15 at the sides, at most 75.7% of the row between the 16pt insets, in the accent with white words (outgoing) or a light gray (233, 233, 235; 38, 38, 41 at night). On Android Google Messages&apos;s, measured on the emulator: radius 20 around 16sp words on 24, 8 over and under and 16 at the sides, 8 from the screen&apos;s sides and at most 82% of the row, the incoming bubble in the surface container and the outgoing one in the accent&apos;s soft container.</p>
   <p><code>group</code> places the message in a run from one sender: <code>first</code>, <code>middle</code>, <code>last</code>, or <code>single</code> when it stands alone. On iOS the last of a run and a single message have the tail, the hook under the bubble on the sender&apos;s side, 4pt between the bubbles of a run and 10 after it. On Android no message has a tail: the corners between the bubbles of a run are 4dp on the sender&apos;s side, 2dp between them and 16 after the run.</p>
   <p><code>status</code> stands under the message, at its side: iOS&apos;s 11pt semibold gray, 6pt under the bubble and 21 in from its side, and Android&apos;s 12sp. A message that <code>failed</code> to send shows Not Delivered in red; on iOS a red exclamation mark beside the bubble retries (<code>onRetry</code>, named by <code>retryLabel</code>), on Android a press on the bubble does, as Google Messages&apos;s Tap to try again. <code>author</code> names the sender over the bubble in a group chat. <code>media</code> lets a photo fill the bubble, cut to its corners, with no padding and no tail.</p>
-  <p><code>menu</code> takes a context menu&apos;s items: a touch and hold lifts the bubble, its tail with it, and opens the menu over the screen, as Messages does (a right-click or a long press in a browser). <code>onPress</code> and <code>onLongPress</code> take a press of your own instead.</p>
+  <p><code>menu</code> takes a context menu&apos;s items: a touch and hold lifts the bubble, its tail with it, and opens the menu over the screen, as Messages does (a right-click or a long press in a browser). <code>reactions</code> sets a bar of <code>ContextMenu.AccessoryItem</code>s over the lifted bubble, More last: Tapback&apos;s glass capsule on iOS, 7 over the bubble with the menu under it, and a popup card 8dp over it on Android (see <a href="/react-native/components/context-menu#accessory">Context Menu</a>); a press of one runs its <code>onPress</code> and closes the menu, and <code>reactionsLabel</code> names the bar (Reactions). <code>onPress</code> and <code>onLongPress</code> take a press of your own instead.</p>
 </>} code={overviewCode} previewMinHeight={480}>
   <RNExample demo="message/Overview" />
 </ComponentPreview>
@@ -122,6 +136,8 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
   { prop: "author", type: "ReactNode", description: "The sender's name over the bubble, in a group chat" },
   { prop: "media", type: "boolean", default: "false", description: "The content fills the bubble, cut to its corners, with no padding and no tail: a photo" },
   { prop: "menu", type: "ReactNode", description: "ContextMenu items: a touch and hold lifts the bubble and opens them" },
+  { prop: "reactions", type: "ReactNode", description: "ContextMenu.AccessoryItems over the lifted bubble, with its menu: a row of reactions, More last" },
+  { prop: "reactionsLabel", type: "string", default: '"Reactions"', description: "The reactions bar's name for assistive technologies" },
   { prop: "menuOpen", type: "boolean", description: "The menu's open state, controlled" },
   { prop: "onMenuOpenChange", type: "(open: boolean) => void", description: "Called when the menu opens or closes" },
   { prop: "onPress", type: "() => void", description: "A press on the bubble" },

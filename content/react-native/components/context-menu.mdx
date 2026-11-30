@@ -42,6 +42,28 @@ import { Pressable } from "react-native"
   </ContextMenu.Content>
 </ContextMenu>`
 
+export const accessoryCode = `import { ContextMenu } from "@plexui/react-native"
+
+const reactions = [["❤️", "Heart"], ["👍", "Thumbs Up"], ["👎", "Thumbs Down"], ["😂", "Ha Ha"], ["‼️", "Exclamation Marks"], ["❓", "Question Mark"]]
+
+<ContextMenu>
+  <ContextMenu.Trigger radius={18} shape="element">
+    <Bubble>Yes, 7 at the usual place</Bubble>
+  </ContextMenu.Trigger>
+  <ContextMenu.Accessory accessibilityLabel="Reactions">
+    {reactions.map(([emoji, name]) => (
+      <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={reaction === emoji} onPress={() => react(emoji)}>
+        {emoji}
+      </ContextMenu.AccessoryItem>
+    ))}
+    <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" onPress={openEmojiPicker} />
+  </ContextMenu.Accessory>
+  <ContextMenu.Content aria-label="Message">
+    <ContextMenu.Item icon={<Reply />} onSelect={reply}>Reply</ContextMenu.Item>
+    <ContextMenu.Item icon={<Copy />} onSelect={copy}>Copy</ContextMenu.Item>
+  </ContextMenu.Content>
+</ContextMenu>`
+
 <UsageBlock>{`import { ContextMenu } from "@plexui/react-native"`}</UsageBlock>
 
 A menu from a button is a [Menu](/react-native/components/menu).
@@ -63,12 +85,22 @@ A menu from a button is a [Menu](/react-native/components/menu).
   <RNExample demo="context-menu/OwnShape" />
 </ComponentPreview>
 
+### Accessory
+
+<ComponentPreview details={<>
+  <p><code>ContextMenu.Accessory</code>, a part beside the trigger and the content, sets a bar of items over the lifted element, coming and going with the menu: a row of reactions with More at its end, as Tapback over a message in Messages. On iOS it is a glass capsule 46 tall, its items 36 across at 8 apart and More 30, its foot 7 over the element, set by the third of the screen the element is in as the menu; the menu stands under the element wherever it is, and an element too near the top of the screen comes down to leave the bar its room. On Android it is a popup card 48dp tall 8dp over the element, its items 40dp and More 32dp, the menu under the element and the screen dimmed around both.</p>
+  <p>Each item is a <code>ContextMenu.AccessoryItem</code>: an emoji, drawn at 28, or an element of your own, named by its <code>accessibilityLabel</code>. <code>selected</code> marks the one already chosen with a gray circle (the secondary container on Android); <code>more</code> is the bar&apos;s More, a smaller gray circle with a face and a plus (its <code>icon</code> to change it). A press runs <code>onPress</code> and closes the menu (<code>closes=&#123;false&#125;</code> keeps it open). The bar is a toolbar to VoiceOver and TalkBack, named by the Accessory&apos;s <code>accessibilityLabel</code>; on the web Tab reaches it after the menu&apos;s items and the arrows move round it.</p>
+</>} code={accessoryCode} previewMinHeight={168}>
+  <RNExample demo="context-menu/Accessory" />
+</ComponentPreview>
+
 ## Platforms
 
 | | iOS 27 | Android |
 | --- | --- | --- |
 | Native component | Context menu (UIContextMenuInteraction, `.contextMenu`) | Popup menu on a long press |
 | Look | The element lifted over a dimmed, blurred screen, the glass menu 16 from it by the third of the screen it is in | Material's popup under the element at its end, the screen dimmed around it |
+| Accessory | A glass capsule 7 over the element (Tapback's reactions), the menu under the element | A popup card 8dp over the element, the menu under it |
 
 ## API
 
@@ -77,7 +109,7 @@ A menu from a button is a [Menu](/react-native/components/menu).
 <PropsTable data={[
   { prop: "open", type: "boolean", description: "Holds the menu open or closed" },
   { prop: "onOpenChange", type: "(open: boolean) => void", description: "Called as the menu opens or closes" },
-  { prop: "children", type: "ReactNode", description: "The trigger and the content (required)" },
+  { prop: "children", type: "ReactNode", description: "The trigger, the content and an accessory (required)" },
 ]} />
 
 ### ContextMenu.Trigger
@@ -95,6 +127,28 @@ A menu from a button is a [Menu](/react-native/components/menu).
   { prop: "children", type: "ReactNode", description: "The items (required)" },
   { prop: "width", type: "number", default: "250 on iOS", description: "The menu's width; on Android the popup fits its items" },
   { prop: "aria-label", type: "string", description: "The menu's name, the element's" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### ContextMenu.Accessory
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "Its items: ContextMenu.AccessoryItem, More last (required)" },
+  { prop: "accessibilityLabel", type: "string", description: "The bar's name for assistive technologies (Reactions)" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### ContextMenu.AccessoryItem
+
+<PropsTable data={[
+  { prop: "accessibilityLabel", type: "string", description: "Its name: an emoji's name, as Heart (required)" },
+  { prop: "children", type: "ReactNode", description: "An emoji, drawn at 28, or an element of your own" },
+  { prop: "onPress", type: "() => void", description: "Called on a press, before the menu closes" },
+  { prop: "selected", type: "boolean", default: "false", description: "The one already chosen: a gray circle behind it (the secondary container on Android)" },
+  { prop: "more", type: "boolean", default: "false", description: "The bar's More: a smaller gray circle with icon" },
+  { prop: "icon", type: "ReactNode", description: "More's icon; a face with a plus by default" },
+  { prop: "closes", type: "boolean", default: "true", description: "A press closes the menu" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Takes no presses" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 

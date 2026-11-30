@@ -88,61 +88,149 @@ export const OwnShape = docsDemo(function OwnShape() {
   );
 });
 
-/** Under RNScreen's ThemeProvider, so the bubbles take the preview's theme. */
-function Chat() {
-  const theme = useTheme();
+const REACTIONS = [
+  ["\u2764\uFE0F", "Heart"],
+  ["\u{1F44D}", "Thumbs Up"],
+  ["\u{1F44E}", "Thumbs Down"],
+  ["\u{1F602}", "Ha Ha"],
+  ["\u203C\uFE0F", "Exclamation Marks"],
+  ["\u2753", "Question Mark"],
+] as const;
+
+/**
+ * A chat with reactions: a touch and hold lifts the bubble between a bar of reactions over it
+ * (`ContextMenu.Accessory`) and its menu under it, as Tapback in Messages. A reaction marks the bubble and closes
+ * the menu; the one chosen is marked in the bar the next time.
+ */
+export const Accessory = docsDemo(function Accessory() {
   return (
-    <View style={{ flex: 1, padding: 16, gap: 8, justifyContent: "center" }}>
+    <RNScreen screen minHeight={480}>
+      <Chat reactions />
+    </RNScreen>
+  );
+});
+
+/** Under RNScreen's ThemeProvider, so the bubbles take the preview's theme. */
+function Chat({ reactions = false }: { reactions?: boolean }) {
+  const theme = useTheme();
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  return (
+    // With reactions a run leaves room over each bubble for its reaction on the corner
+    <View
+      style={{
+        flex: 1,
+        padding: 16,
+        gap: reactions ? 20 : 8,
+        justifyContent: "center",
+      }}
+    >
       {MESSAGES.map((message) => (
         <View
           key={message.id}
           style={{ alignItems: message.mine ? "flex-end" : "flex-start" }}
         >
-          <ContextMenu>
-            <ContextMenu.Trigger radius={18} shape="element">
-              <Pressable
-                onLongPress={() => {}}
-                style={{
-                  maxWidth: 260,
-                  paddingHorizontal: 14,
-                  paddingVertical: 9,
-                  borderRadius: 18,
-                  backgroundColor: message.mine
-                    ? theme.color(
-                        "--color-background-accent-solid",
-                        theme.colors.accent,
-                      )
-                    : theme.color('--input-soft-background-color', theme.colors.surfaceSecondary),
-                }}
-              >
-                <Text
+          {/* Hugs the bubble, so the reaction stands on its corner */}
+          <View>
+            <ContextMenu>
+              <ContextMenu.Trigger radius={18} shape="element">
+                <Pressable
+                  onLongPress={() => {}}
                   style={{
-                    color: message.mine
-                      ? theme.color("--color-text-accent-solid", "#fff")
-                      : theme.colors.text,
+                    maxWidth: 260,
+                    paddingHorizontal: 14,
+                    paddingVertical: 9,
+                    borderRadius: 18,
+                    backgroundColor: message.mine
+                      ? theme.color(
+                          "--color-background-accent-solid",
+                          theme.colors.accent,
+                        )
+                      : theme.color(
+                          "--input-soft-background-color",
+                          theme.colors.surfaceSecondary,
+                        ),
                   }}
                 >
-                  {message.text}
-                </Text>
-              </Pressable>
-            </ContextMenu.Trigger>
-            <ContextMenu.Content aria-label="Message">
-              <ContextMenu.Item icon={<Reply />} onSelect={() => {}}>
-                Reply
-              </ContextMenu.Item>
-              <ContextMenu.Item icon={<Copy />} onSelect={() => {}}>
-                Copy
-              </ContextMenu.Item>
-              <ContextMenu.Separator />
-              <ContextMenu.Item
-                icon={<RemoveTrash />}
-                danger
-                onSelect={() => {}}
+                  <Text
+                    style={{
+                      color: message.mine
+                        ? theme.color("--color-text-accent-solid", "#fff")
+                        : theme.colors.text,
+                    }}
+                  >
+                    {message.text}
+                  </Text>
+                </Pressable>
+              </ContextMenu.Trigger>
+              {reactions ? (
+                <ContextMenu.Accessory accessibilityLabel="Reactions">
+                  {REACTIONS.map(([emoji, name]) => (
+                    <ContextMenu.AccessoryItem
+                      key={name}
+                      accessibilityLabel={name}
+                      selected={chosen[message.id] === emoji}
+                      onPress={() =>
+                        setChosen((all) => ({
+                          ...all,
+                          [message.id]: all[message.id] === emoji ? "" : emoji,
+                        }))
+                      }
+                    >
+                      {emoji}
+                    </ContextMenu.AccessoryItem>
+                  ))}
+                  <ContextMenu.AccessoryItem
+                    more
+                    accessibilityLabel="More Reactions"
+                    onPress={() => {}}
+                  />
+                </ContextMenu.Accessory>
+              ) : null}
+              <ContextMenu.Content aria-label="Message">
+                <ContextMenu.Item icon={<Reply />} onSelect={() => {}}>
+                  Reply
+                </ContextMenu.Item>
+                <ContextMenu.Item icon={<Copy />} onSelect={() => {}}>
+                  Copy
+                </ContextMenu.Item>
+                <ContextMenu.Separator />
+                <ContextMenu.Item
+                  icon={<RemoveTrash />}
+                  danger
+                  onSelect={() => {}}
+                >
+                  Delete
+                </ContextMenu.Item>
+              </ContextMenu.Content>
+            </ContextMenu>
+            {chosen[message.id] ? (
+              // The reaction on the bubble's top corner, away from its side, as Tapback: no room of its own
+              <View
+                accessibilityLabel={`Reacted ${REACTIONS.find(([emoji]) => emoji === chosen[message.id])?.[1] ?? ""}`}
+                accessible
+                style={{
+                  position: "absolute",
+                  top: -14,
+                  ...(message.mine ? { left: -10 } : { right: -10 }),
+                  width: 28,
+                  height: 28,
+                  borderRadius: 14,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: theme.color(
+                    "--input-soft-background-color",
+                    theme.colors.surfaceSecondary,
+                  ),
+                  borderWidth: 2,
+                  borderColor: theme.colors.background,
+                }}
               >
-                Delete
-              </ContextMenu.Item>
-            </ContextMenu.Content>
-          </ContextMenu>
+                <Text style={{ fontSize: 14, lineHeight: 18 }}>
+                  {chosen[message.id]}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         </View>
       ))}
     </View>

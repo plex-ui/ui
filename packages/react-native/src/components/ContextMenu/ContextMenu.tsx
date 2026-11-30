@@ -1,8 +1,9 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Dimensions, Platform, View, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from "react-native"
+import { childrenOfType } from "../../internal/children"
 import { useStillCopy } from "../../internal/stillCopy"
 import { useTheme } from "../../theme/ThemeProvider"
-import { Menu, MenuSurface, hasCheckedItems, measure, type MenuAnchor, type MenuContentProps, type Measurable } from "../Menu/Menu"
+import { Menu, MenuAccessoryItem, MenuSurface, hasCheckedItems, measure, type MenuAccessory, type MenuAnchor, type MenuContentProps, type Measurable } from "../Menu/Menu"
 
 /** A touch and hold opens the menu after half a second, as the web's ContextMenu (CONTEXT_MENU_LONG_PRESS). */
 export const CONTEXT_MENU_LONG_PRESS = 500
@@ -11,9 +12,12 @@ type ContextMenuState = {
   open: boolean
   setOpen: (next: boolean) => void
   anchor: MenuAnchor | null
+  /** Whether the element is measured for this opening: the menu stands on it only then. */
+  measured: boolean
   preview: ReactNode
   look: PreviewLook
   setTarget: (node: Measurable | null, preview: ReactNode, look: PreviewLook) => void
+  accessory: MenuAccessory | null
 }
 
 /** How the held element lifts: its own corner radius, and whether it stands on the preview's card or on its own. */
@@ -48,12 +52,14 @@ export type ContextMenuProps = {
  * dims and blurs, the element stays clear over it as a lifted preview, and the glass menu stands 16 from it by the
  * third of the screen it is in, over it when it stands in the lower half; on Android Material's popup under the
  * element, the screen dimmed around it. Parts as @plexui/ui: `ContextMenu.Trigger`, `ContextMenu.Content`, and the
- * items of Menu (`ContextMenu.Item`, `ContextMenu.Separator`, `ContextMenu.Label`).
+ * items of Menu (`ContextMenu.Item`, `ContextMenu.Separator`, `ContextMenu.Label`). A `ContextMenu.Accessory` among
+ * its parts sets a bar of `ContextMenu.AccessoryItem`s over the lifted element (a row of reactions).
  */
 function ContextMenuRoot({ children, open: openProp, onOpenChange }: ContextMenuProps) {
   const [own, setOwn] = useState(false)
   const open = openProp ?? own
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
+  const [measured, setMeasured] = useState(false)
   const target = useRef<{ node: Measurable | null; preview: ReactNode; look: PreviewLook }>({ node: null, preview: null, look: CARD })
   const [preview, setPreview] = useState<ReactNode>(null)
   const [look, setLook] = useState<PreviewLook>(CARD)
@@ -68,10 +74,11 @@ function ContextMenuRoot({ children, open: openProp, onOpenChange }: ContextMenu
   const applyRef = useRef(apply)
   applyRef.current = apply
   // The element is measured as the menu opens, by a touch and hold or by `open`: the menu and its preview stand where
-  // it is. Until then nothing is drawn
+  // it is. Until then nothing is drawn. As it closes the last measure stays, so the preview goes back from where it
+  // stood (cleared, it went to the middle of the screen at no size)
   useEffect(() => {
     if (!open) {
-      setAnchor(null)
+      setMeasured(false)
       return
     }
     let live = true
@@ -80,6 +87,7 @@ function ContextMenuRoot({ children, open: openProp, onOpenChange }: ContextMenu
       setAnchor(box)
       setPreview(target.current.preview)
       setLook(target.current.look)
+      setMeasured(true)
     })
     // A turn of the screen moves the element: the menu closes, as iOS dismisses a context menu on rotation
     const sub = Dimensions.addEventListener("change", () => applyRef.current(false))
@@ -91,7 +99,9 @@ function ContextMenuRoot({ children, open: openProp, onOpenChange }: ContextMenu
   const setTarget = useCallback((node: Measurable | null, next: ReactNode, nextLook: PreviewLook) => {
     target.current = { node, preview: next, look: nextLook }
   }, [])
-  return <ContextMenuContext.Provider value={{ open, setOpen, anchor, preview, look, setTarget }}>{children}</ContextMenuContext.Provider>
+  // The accessory is a part of the menu's own (its element draws nothing): read from the children as they render
+  const accessory = childrenOfType<ContextMenuAccessoryProps>(children, ContextMenuAccessory)[0]?.props ?? null
+  return <ContextMenuContext.Provider value={{ open, setOpen, anchor, measured, preview, look, setTarget, accessory }}>{children}</ContextMenuContext.Provider>
 }
 ContextMenuRoot.displayName = "ContextMenu"
 
@@ -134,7 +144,7 @@ function ContextMenuTrigger(props: ContextMenuTriggerProps) {
 
 function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: ContextMenuTriggerProps) {
   const theme = useTheme()
-  const { setOpen, setTarget, open, anchor } = useContextMenu("ContextMenu.Trigger")
+  const { setOpen, setTarget, open, measured } = useContextMenu("ContextMenu.Trigger")
   // A still copy of a moving bar draws the element and tells the menu nothing: the live element is its target
   const copy = useStillCopy()
   const child = isValidElement<Holdable>(children) ? children : null
@@ -164,7 +174,7 @@ function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: Co
       collapsable={false}
       // On iOS the element hides under its lifted preview while the menu is open, so it is not drawn twice; Android
       // keeps it lit in its place
-      style={[{ opacity: open && anchor && !theme.isAndroid ? 0 : 1 }, style]}
+      style={[{ opacity: open && measured && !theme.isAndroid ? 0 : 1 }, style]}
       {...(web
         ? {
             onContextMenu: (event: { preventDefault: () => void }) => {
@@ -190,7 +200,7 @@ function ContextMenuContent(props: ContextMenuContentProps) {
 
 function WiredContextMenuContent(props: ContextMenuContentProps) {
   const theme = useTheme()
-  const { open, setOpen, anchor, preview, look } = useContextMenu("ContextMenu.Content")
+  const { open, setOpen, anchor, measured, preview, look, accessory } = useContextMenu("ContextMenu.Content")
   // The preview keeps a row's corners to half its height, else the kit's 30 (--context-menu-preview-radius); a
   // Trigger's `radius` is the element's own corners
   // Items that say `checked` make a set of options, with the checkmark's column, as in Menu
@@ -199,15 +209,39 @@ function WiredContextMenuContent(props: ContextMenuContentProps) {
   const radius = Math.min(look.radius ?? theme.length("--context-menu-preview-radius", 30), half)
   if (theme.isAndroid) {
     // Android: Material's popup under the element at its end, the screen dimmed around it
-    return <MenuSurface {...props} check={check} open={open && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 } } : null} cover={false} onClose={() => setOpen(false)} />
+    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 } } : null} cover={false} accessory={accessory} onClose={() => setOpen(false)} />
   }
-  return <MenuSurface {...props} check={check} open={open && anchor != null} anchor={anchor} context={{ preview, radius, bare: look.shape === "element" }} onClose={() => setOpen(false)} />
+  return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} context={{ preview, radius, bare: look.shape === "element" }} accessory={accessory} onClose={() => setOpen(false)} />
 }
 ContextMenuContent.displayName = "ContextMenu.Content"
+
+export type ContextMenuAccessoryProps = {
+  /** Its items: `ContextMenu.AccessoryItem`s, the bar's More last. */
+  children: ReactNode
+  /** The bar's name for assistive technologies ("Reactions"). */
+  accessibilityLabel?: string
+  testID?: string
+}
+
+/**
+ * A bar of items over the lifted element, coming and going with the menu: a row of reactions with More at its end, as
+ * Tapback over a message on iOS 27. On iOS a glass capsule 46 tall, 7 over the element, set by the third of the screen
+ * it is in as the menu, the menu under the element (the element moves down if the bar would not fit over it); on
+ * Android a popup card 48dp tall 8dp over the element, the menu under it and the screen dimmed around both. A part
+ * of the ContextMenu, beside its Trigger and Content; it draws nothing in place. A press of an item closes the menu.
+ */
+function ContextMenuAccessory(_props: ContextMenuAccessoryProps) {
+  return null
+}
+ContextMenuAccessory.displayName = "ContextMenu.Accessory"
+
+export type { MenuAccessoryItemProps as ContextMenuAccessoryItemProps } from "../Menu/Menu"
 
 export const ContextMenu = Object.assign(ContextMenuRoot, {
   Trigger: ContextMenuTrigger,
   Content: ContextMenuContent,
+  Accessory: ContextMenuAccessory,
+  AccessoryItem: MenuAccessoryItem,
   Item: Menu.Item,
   Separator: Menu.Separator,
   Label: Menu.Label,

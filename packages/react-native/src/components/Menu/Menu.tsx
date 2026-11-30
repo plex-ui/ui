@@ -6,9 +6,10 @@ import Svg, { Path } from "react-native-svg"
 import ArrowLeftLg from "../../icons/plex/ArrowLeftLg"
 import CheckMd from "../../icons/plex/CheckMd"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
+import EmojiAdd from "../../icons/plex/EmojiAdd"
 import { focusVisible, lastInputKeyboard, spaceToggles } from "../../internal/a11y"
 import { textOf } from "../../internal/children"
-import { isRTL, mirrored } from "../../internal/direction"
+import { isRTL, mirrored, previousKey } from "../../internal/direction"
 import { curves, springEasing, springKickEasing, type Spring } from "../../internal/motion"
 import { useRipple } from "../../internal/ripple"
 import { RowFrameContext, type RowFrame } from "../../internal/row"
@@ -27,6 +28,24 @@ export type MenuAnchor = { x: number; y: number; width: number; height: number }
 
 /** The List row a menu opens from, measured with its trigger, and the radius of its top and bottom corners. */
 export type MenuRow = { box: MenuAnchor; radius: RowFrame["radius"] }
+
+/** A context menu's accessory (ContextMenu.Accessory): its items, its name for assistive technologies and a test id. */
+export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; testID?: string }
+
+/**
+ * A context menu's accessory bar, a capsule of items over the lifted element (a reactions row, as Messages' Tapback
+ * and a messenger's reactions): on iOS a glass capsule 46 tall, its items 36 across at 8 apart and concentric with
+ * its ends (5 in), More 30, its foot 7 over the element; on Android a card capsule 48dp, items 40 at 4 apart, More 32,
+ * 8 over the element.
+ */
+export const ACCESSORY = {
+  ios: { height: 46, item: 36, more: 30, gap: 8, pad: 5, off: 7, emoji: 28 },
+  android: { height: 48, item: 40, more: 32, gap: 4, pad: 4, off: 8, emoji: 28 },
+} as const
+type AccessoryLook = (typeof ACCESSORY)["ios"] | (typeof ACCESSORY)["android"]
+/** The least height of a menu beside an accessory's element where the screen leaves it less: a row, the rest scrolling. */
+const ACCESSORY_MENU_MIN = 48
+const AccessoryLookContext = createContext<AccessoryLook | null>(null)
 
 export type Measurable = {
   measureInWindow?: (callback: (x: number, y: number, width: number, height: number) => void) => void
@@ -347,6 +366,8 @@ type SurfaceProps = MenuContentProps & {
    * over the dimming as its lifted `preview`, and the menu stands 16 from it, by the third of the screen it is in.
    */
   context?: { preview: ReactNode; radius: number; bare?: boolean }
+  /** A context menu's accessory (ContextMenu.Accessory): a bar of items over the lifted element, the menu under it. */
+  accessory?: MenuAccessory | null
   /**
    * Told on iOS whether the panel stands on its trigger once it is placed, and false once the menu has gone back into
    * it: the trigger is hidden meanwhile, whatever its size, as UIKit turns a menu's source into the menu. A field whose
@@ -436,12 +457,13 @@ export function MenuSurface(props: SurfaceProps) {
 }
 
 /** iOS 26's pop-up menu: glass, a submenu over the menu at its row while the menu steps back. */
-function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, multiple = false, cover, context, onCover, bottomBar = false, nearFirst = false, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
+function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, multiple = false, cover, context, accessory: accessoryProp, onCover, bottomBar = false, nearFirst = false, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
   // Unknown until the panel's first layout, which stands off the screen: a guess would show it flip
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  const [barSize, setBarSize] = useState<Size | null>(null)
   const [sub, setSub] = useState<OpenSub | null>(null)
   // The submenu's height, measured off the screen before it shows; the menu's step (0 to 1) back behind it
   const [subHeight, setSubHeight] = useState<number | null>(null)
@@ -466,6 +488,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     if (open) {
       setOpenings((count) => count + 1)
       setSize(null)
+      setBarSize(null)
       setSub(null)
       setLeaving(null)
       // A menu closed over its submenu comes back whole
@@ -525,6 +548,10 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     height: seenHeight,
   }
   let previewTop = seen.y
+  // The accessory's bar over the element, measured off the screen as the panel is
+  const accessory = context ? (accessoryProp ?? null) : null
+  const barHeight = accessory ? (barSize?.height ?? ACCESSORY.ios.height) : 0
+  const barRoom = accessory ? barHeight + ACCESSORY.ios.off : 0
   if (context) {
     // iOS 27.2 places a context menu by where the element stands (ref-app menus-context): in the left third at its
     // left edge, in the right third at its right edge, else at its centre; 16 under it, or over it when the element
@@ -534,24 +561,36 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     left = Math.max(margin, Math.min(left, window.width - measured - margin))
     const lift = 16
     const overIt = seen.y - lift - height
-    const underIt = seen.y + seen.height + lift
     const lower = seen.y + seen.height / 2 > window.height / 2
     if (size != null) {
-      opensUp = lower && overIt >= topEdge
+      // With an accessory the menu stands under the element and the bar over it, as Messages lifts a message between
+      // its Tapback and its menu
+      opensUp = accessory == null && lower && overIt >= topEdge
       if (opensUp) top = overIt
       else {
         // Where the menu does not fit under the element it lifts the element up with it, as iOS moves the preview, so
-        // the menu never covers it
-        const overflow = underIt + height - (window.height - bottomEdge)
-        previewTop = overflow > 0 ? Math.max(topEdge, seen.y - overflow) : seen.y
+        // the menu never covers it; an element too near the top comes down to leave the bar its room
+        const floor = topEdge + barRoom
+        const from = accessory ? Math.max(seen.y, floor) : seen.y
+        const overflow = from + seen.height + lift + height - (window.height - bottomEdge)
+        previewTop = overflow > 0 ? Math.max(floor, from - overflow) : from
         top = Math.max(topEdge, Math.min(previewTop + seen.height + lift, window.height - bottomEdge - height))
       }
     }
   }
+  // The bar by the third of the screen the element is in, as the menu: at its left edge, its right edge or its middle,
+  // 16 from the screen's sides; its foot 7 over the element
+  const barWidth = barSize?.width ?? 0
+  const barCentre = seen.x + seen.width / 2
+  const barStart = barCentre < window.width / 3 ? seen.x : barCentre > (window.width * 2) / 3 ? seen.x + seen.width - barWidth : barCentre - barWidth / 2
+  const barLeft = Math.max(fit, Math.min(barStart, window.width - fit - barWidth))
+  const barTop = size == null || barSize == null ? -window.height - 1000 : previewTop - ACCESSORY.ios.off - barHeight
   // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
   const swap = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const horizontal = swap ? { right: left } : { left }
-  const maxHeight = window.height - topEdge - bottomEdge
+  // With an accessory the menu stands under the element, which stands under the bar: the menu takes at most the room
+  // under the element at its highest, so it never covers it (its rows scroll)
+  const maxHeight = accessory ? Math.max(ACCESSORY_MENU_MIN, window.height - bottomEdge - (topEdge + barRoom + seen.height + 16)) : window.height - topEdge - bottomEdge
   // The menu steps back behind its submenu and forward again (SUB)
   const stepTo = (to: number) => {
     step.stopAnimation()
@@ -817,6 +856,19 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
               >
                 {context.preview}
               </View>
+              {accessory ? (
+                <AccessoryBar
+                  // Opened again while it still leaves, the bar measures anew, as the panel does
+                  key={openings}
+                  accessory={accessory}
+                  look={ACCESSORY.ios}
+                  glass={glass}
+                  progress={progress}
+                  place={[swap ? { right: barLeft } : { left: barLeft }, { top: barTop }]}
+                  onSize={(next) => setBarSize(sameSize(next))}
+                  close={onClose}
+                />
+              ) : null}
             </>
           ) : null}
           {morph ? (
@@ -1213,7 +1265,7 @@ function AndroidPage({ children, width, minWidth, maxWidth, maxHeight, onSize, s
  * width back, shrinks to 0.95 under a dim of up to 25% black, and the popup's size turns into the submenu's; Back, a
  * drag towards the end or a flick takes it back.
  */
-function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align = "start", width, check = false, multiple = false, cover, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
+function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align = "start", width, check = false, multiple = false, cover, accessory, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
@@ -1225,6 +1277,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const [size, setSize] = useState<Size | null>(null)
   const [sub, setSub] = useState<OpenSub | null>(null)
   const [subSize, setSubSize] = useState<Size | null>(null)
+  const [barSize, setBarSize] = useState<Size | null>(null)
   // 0 at the menu, 1 at the submenu (the swipe's progress)
   const [swipe] = useState(() => new Animated.Value(0))
   const swipeAt = useRef(0)
@@ -1244,6 +1297,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
     if (open) {
       setOpenings((count) => count + 1)
       setSize(null)
+      setBarSize(null)
       setSub(null)
       setSubSize(null)
       setBehind(true)
@@ -1266,17 +1320,42 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const margin = 8
   const topEdge = insets.top + margin
   const bottomEdge = insets.bottom + margin
-  const maxHeight = window.height - topEdge - bottomEdge
   // The start edges line up (Compose's MenuPosition follows the layout direction)
   const alignsLeft = (align === "start") !== rtl
+  // A context menu's accessory bar: 8 over the element when it fits there, else 8 under it; by the third of the
+  // screen the element is in, as iOS sets it
+  const bar = accessory != null && row != null
+  const barHeight = bar ? (barSize?.height ?? ACCESSORY.android.height) : 0
+  const barOver = bar ? row.box.y - ACCESSORY.android.off - barHeight >= topEdge : true
+  const barTopAt = bar ? (barOver ? row.box.y - ACCESSORY.android.off - barHeight : row.box.y + row.box.height + ACCESSORY.android.off) : 0
+  // From a List row the popup stands 8 under the row, or 8 over it; with an accessory's bar it keeps clear of the bar
+  // (under the bar when the bar stands under the row, over it when over)
+  const rowUnder = row ? (bar && !barOver ? barTopAt + barHeight : row.box.y + row.box.height) + ROW_MENU_GAP : 0
+  const rowOverFoot = row ? (bar && barOver ? barTopAt : row.box.y) - ROW_MENU_GAP : 0
+  // With a bar the popup takes at most the larger room, under or over, so it never covers the bar (its rows scroll).
+  // An element too tall for the window to leave either room (a long message in a short window) is covered instead:
+  // the popup stands 8 from the bar on the element's side, as a popup stands over its anchor when it fits nowhere else
+  const roomUnder = window.height - bottomEdge - rowUnder
+  const roomOver = rowOverFoot - topEdge
+  const cramped = bar && Math.max(roomUnder, roomOver) < ACCESSORY_MENU_MIN
+  const onElement = !cramped ? 0 : barOver ? barTopAt + barHeight + ROW_MENU_GAP : barTopAt - ROW_MENU_GAP
+  const maxHeight = !bar
+    ? window.height - topEdge - bottomEdge
+    : cramped
+      ? Math.max(0, barOver ? window.height - bottomEdge - onElement : onElement - topEdge)
+      : Math.max(roomUnder, roomOver)
+  const barWidth = barSize?.width ?? 0
+  const barCentre = bar ? row.box.x + row.box.width / 2 : 0
+  const barStart = !bar ? 0 : barCentre < window.width / 3 ? row.box.x : barCentre > (window.width * 2) / 3 ? row.box.x + row.box.width - barWidth : barCentre - barWidth / 2
+  const barLeft = Math.max(margin, Math.min(barStart, window.width - margin - barWidth))
   const placeFor = (panel: Size) => {
     if (row) {
       // From a List row: at the row's end edge, 8 under the row, or 8 over it when it does not fit under
       const { box: lit } = row
       const left = Math.max(margin, Math.min(rtl ? lit.x : lit.x + lit.width - panel.width, window.width - panel.width - margin))
-      const under = lit.y + lit.height + ROW_MENU_GAP
-      const fitsUnder = under + panel.height <= window.height - bottomEdge
-      return { left, top: fitsUnder ? under : Math.max(topEdge, lit.y - ROW_MENU_GAP - panel.height), fromBottom: !fitsUnder }
+      if (cramped) return { left, top: barOver ? onElement : Math.max(topEdge, onElement - panel.height), fromBottom: !barOver }
+      const fitsUnder = rowUnder + panel.height <= window.height - bottomEdge
+      return { left, top: fitsUnder ? rowUnder : Math.max(topEdge, rowOverFoot - panel.height), fromBottom: !fitsUnder }
     }
     const start = align === "center" ? box.x + (box.width - panel.width) / 2 : alignsLeft ? box.x : box.x + box.width - panel.width
     const left = Math.max(margin, Math.min(start, window.width - panel.width - margin))
@@ -1476,6 +1555,18 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
             ) : (
               <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0, 0, 0, ${dimAlpha})`, opacity: progress }]} />
             )}
+            {bar ? (
+              <AccessoryBar
+                key={openings}
+                accessory={accessory}
+                look={ACCESSORY.android}
+                card={card}
+                progress={popIn ? popFade : progress}
+                place={[swapped ? { right: barLeft } : { left: barLeft }, { top: barSize == null || !placed ? -window.height - 1000 : barTopAt }]}
+                onSize={(next) => setBarSize(sameSize(next))}
+                close={onClose}
+              />
+            ) : null}
             <Animated.View
               ref={panel as never}
               // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
@@ -1967,7 +2058,149 @@ export const Menu = Object.assign(MenuRoot, {
   SubContent: MenuSubContent,
 })
 
+/**
+ * A context menu's accessory bar (ContextMenu.Accessory) over the lifted element: a toolbar of its items, in the menu's
+ * glass on iOS and on the popup's card on Android, coming and going with the menu (on iOS growing from 0.8 toward the
+ * element; on the web it only fades, as a transform over a glass stops its blur). Its items close the menu through it.
+ */
+function AccessoryBar({
+  accessory,
+  look,
+  glass,
+  card,
+  progress,
+  place,
+  onSize,
+  close,
+}: {
+  accessory: MenuAccessory
+  look: AccessoryLook
+  glass?: { radius: number; elevation: "raised"; fillToken: string }
+  card?: string
+  progress: Animated.Value | Animated.AnimatedInterpolation<number>
+  place: StyleProp<ViewStyle>
+  onSize: (size: Size) => void
+  close: () => void
+}) {
+  const theme = useTheme()
+  const web = Platform.OS === "web"
+  const round = look.height / 2
+  const grows = glass != null && !web && !theme.reducedMotion
+  return (
+    <Animated.View
+      accessibilityRole="toolbar"
+      aria-label={accessory.accessibilityLabel}
+      testID={accessory.testID}
+      // The web's keys in a toolbar (WAI-ARIA): the arrows move to the next item round the row, Home and End to its ends
+      {...(web ? { onKeyDown: accessoryKeyDown } : null)}
+      onLayout={(event) => onSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+      style={[
+        styles.accessory,
+        place,
+        { height: look.height, borderRadius: round },
+        // On the web the glass fades by itself (an opacity over it leaves its blur nothing to blur)
+        glass != null && web ? null : { opacity: progress },
+        grows ? { transformOrigin: "50% 100%", transform: [{ scale: (progress as Animated.Value).interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] } : null,
+      ]}
+    >
+      {glass != null ? (
+        <Glass {...glass} radius={round} style={[StyleSheet.absoluteFill, { borderRadius: round, opacity: web ? progress : 1 } as unknown as ViewStyle]} />
+      ) : (
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: card, borderRadius: round, boxShadow: theme.scheme === "dark" ? "0 3px 8px rgba(0, 0, 0, 0.4)" : "0 3px 8px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.12)" } as ViewStyle,
+          ]}
+        />
+      )}
+      <Animated.View style={[styles.accessoryRow, { paddingHorizontal: look.pad, gap: look.gap }, glass != null && web ? { opacity: progress } : null]}>
+        <SurfaceContext.Provider value={{ close, check: false }}>
+          <AccessoryLookContext.Provider value={look}>{accessory.children}</AccessoryLookContext.Provider>
+        </SurfaceContext.Provider>
+      </Animated.View>
+    </Animated.View>
+  )
+}
+
+function accessoryKeyDown(raw: unknown) {
+  const event = raw as { key: string; target?: unknown; currentTarget?: unknown; preventDefault: () => void }
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "Home" && event.key !== "End") return
+  const found = (event.currentTarget as { querySelectorAll?: (selector: string) => ArrayLike<DomItem> } | null)?.querySelectorAll?.('[role="button"]')
+  const items = found ? Array.from(found).filter((item) => item.getAttribute("aria-disabled") !== "true") : []
+  if (!items.length) return
+  event.preventDefault()
+  const index = items.indexOf(event.target as DomItem)
+  const back = event.key === previousKey(isRTL(event.currentTarget))
+  const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1 : (index + (back ? -1 : 1) + items.length) % items.length
+  items[next].focus()
+}
+
+export type MenuAccessoryItemProps = {
+  /** An emoji (drawn at 28) or an element of the app's own. */
+  children?: ReactNode
+  onPress?: () => void
+  /** Its name for assistive technologies: an emoji's name, as "Heart" or "Thumbs Up". */
+  accessibilityLabel: string
+  /** The one the person already chose: a circle of the gray fill (the secondary container on Android) behind it. */
+  selected?: boolean
+  /** The bar's More, at its end: a smaller circle of the gray fill with `icon` (a face with a plus by default). */
+  more?: boolean
+  /** More's icon. */
+  icon?: ReactNode
+  /** A press closes the menu after `onPress`. @default true */
+  closes?: boolean
+  disabled?: boolean
+  testID?: string
+}
+
+/**
+ * An item of a context menu's accessory bar: a round button 36 across on iOS (40dp on Android) with an emoji or an
+ * element in it, or the bar's More (30, 32dp). A press runs `onPress` and closes the menu.
+ */
+export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selected = false, more = false, icon, closes = true, disabled = false, testID }: MenuAccessoryItemProps) {
+  const theme = useTheme()
+  const surface = useContext(SurfaceContext)
+  const look = useContext(AccessoryLookContext) ?? (theme.isAndroid ? ACCESSORY.android : ACCESSORY.ios)
+  const across = more ? look.more : look.item
+  const gray = theme.isAndroid ? withAlpha(theme.material.onSurface, 0.08) : theme.color("--color-background-secondary-soft-alpha")
+  const chosen = theme.isAndroid ? theme.material.secondaryContainer : gray
+  const glyph = theme.isAndroid ? theme.material.onSurfaceVariant : theme.colors.textSecondary
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected, disabled }}
+      // A button's chosen state on the web is aria-pressed (aria-selected belongs to tabs and options)
+      {...(Platform.OS === "web" ? ({ "aria-pressed": selected } as object) : null)}
+      disabled={disabled}
+      testID={testID}
+      onPress={() => {
+        onPress?.()
+        if (closes) surface.close()
+      }}
+      style={({ pressed }: { pressed: boolean }) => [
+        styles.accessoryItem,
+        { width: across, height: across, borderRadius: across / 2, backgroundColor: selected ? chosen : more || pressed ? gray : "transparent", opacity: disabled ? 0.4 : 1 },
+      ]}
+    >
+      {more ? (
+        (icon ?? <EmojiAdd size={theme.isAndroid ? 20 : 18} color={glyph} />)
+      ) : typeof children === "string" ? (
+        <Text style={{ fontSize: look.emoji, lineHeight: look.emoji * 1.2, textAlign: "center" }} accessible={false}>
+          {children}
+        </Text>
+      ) : (
+        children
+      )}
+    </Pressable>
+  )
+}
+
 const styles = StyleSheet.create({
+  accessory: { position: "absolute", flexDirection: "row", alignItems: "center" },
+  accessoryRow: { flexDirection: "row", alignItems: "center" },
+  accessoryItem: { alignItems: "center", justifyContent: "center" },
   preview: { position: "absolute", overflow: "hidden" },
   trigger: { alignSelf: "flex-start" },
   surface: { position: "absolute", outlineWidth: 0, outlineStyle: "none" as "solid" },

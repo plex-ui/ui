@@ -4,6 +4,16 @@ import { useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { Section } from "../demo"
 
+/** Tapback's six, then More. */
+const REACTIONS = [
+  ["\u2764\uFE0F", "Heart"],
+  ["\u{1F44D}", "Thumbs Up"],
+  ["\u{1F44E}", "Thumbs Down"],
+  ["\u{1F602}", "Ha Ha"],
+  ["\u203C\uFE0F", "Exclamation Marks"],
+  ["\u2753", "Question Mark"],
+] as const
+
 /** A conversation: runs of messages with their tails, the time and a system line, a status, a failed send, a menu. */
 export function ChatScreen() {
   const [sent, setSent] = useState(false)
@@ -57,11 +67,21 @@ export function ChatScreen() {
           </Message>
         </View>
       </Section>
-      <Section title="Menu" note={`A touch and hold lifts the bubble with its tail. Last: ${last}`}>
+      <Section title="Menu" note={`A touch and hold lifts the bubble with its tail, reactions over it. Last: ${last}`}>
         <View style={styles.bleed}>
           <Message
             direction="outgoing"
             testID="chat-menu"
+            reactions={
+              <>
+                {REACTIONS.map(([emoji, name]) => (
+                  <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={last === name} onPress={() => setLast(name)} testID={`chat-reaction-${name}`}>
+                    {emoji}
+                  </ContextMenu.AccessoryItem>
+                ))}
+                <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" onPress={() => setLast("More")} testID="chat-reaction-more" />
+              </>
+            }
             menu={
               <>
                 <ContextMenu.Item icon={<Reply />} onSelect={() => setLast("Reply")}>

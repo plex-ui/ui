@@ -54,6 +54,13 @@ export type MessageProps = {
    * bubble, tail and all, as Messages does.
    */
   menu?: ReactNode
+  /**
+   * A row of reactions over the lifted bubble, with its `menu` (`ContextMenu.AccessoryItem`s, More last): Tapback's
+   * capsule on iOS, a popup card on Android. A press of one closes the menu.
+   */
+  reactions?: ReactNode
+  /** The reactions bar's name for assistive technologies. @default "Reactions" */
+  reactionsLabel?: string
   menuOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
   style?: StyleProp<ViewStyle>
@@ -269,6 +276,8 @@ function MessageRoot({
   onPress,
   onLongPress,
   menu,
+  reactions,
+  reactionsLabel = "Reactions",
   menuOpen,
   onMenuOpenChange,
   style,
@@ -307,6 +316,11 @@ function MessageRoot({
         <ContextMenu.Trigger shape="element" radius={m.radius}>
           {bubble}
         </ContextMenu.Trigger>
+        {reactions != null ? (
+          <ContextMenu.Accessory accessibilityLabel={reactionsLabel} testID={testID ? `${testID}-reactions` : undefined}>
+            {reactions}
+          </ContextMenu.Accessory>
+        ) : null}
         <ContextMenu.Content>{menu}</ContextMenu.Content>
       </ContextMenu>
     ) : (

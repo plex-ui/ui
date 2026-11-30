@@ -9,6 +9,14 @@ import { RNScreen, docsDemo } from '../RNScreen';
 const DIRECTIONS = ['outgoing', 'incoming'] as const;
 const GROUPS = ['single', 'first', 'middle', 'last'] as const;
 const STATUSES = ['none', 'Delivered', 'Read'] as const;
+const REACTIONS = [
+  ['\u2764\uFE0F', 'Heart'],
+  ['\u{1F44D}', 'Thumbs Up'],
+  ['\u{1F44E}', 'Thumbs Down'],
+  ['\u{1F602}', 'Ha Ha'],
+  ['\u203C\uFE0F', 'Exclamation Marks'],
+  ['\u2753', 'Question Mark'],
+] as const;
 // The docs build types @plexui/react-native as an untyped module (its dist is not built there), so the demo's
 // unions come from its own lists rather than the package's types.
 type MessageDirection = (typeof DIRECTIONS)[number];
@@ -43,6 +51,7 @@ export const Overview = docsDemo(function Overview() {
   const [author, setAuthor] = useState(false);
   const [media, setMedia] = useState(false);
   const [menu, setMenu] = useState(true);
+  const [reactions, setReactions] = useState(true);
   const [last, setLast] = useState<string | null>(null);
   const other: MessageDirection = direction === 'outgoing' ? 'incoming' : 'outgoing';
   // The run around the message: one before it unless it opens the run, one after it unless it closes it
@@ -58,6 +67,7 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="author" value={author} onChange={setAuthor} />
         <DemoControlBoolean name="media" value={media} onChange={setMedia} />
         <DemoControlBoolean name="menu" value={menu} onChange={setMenu} />
+        <DemoControlBoolean name="reactions" value={reactions} onChange={setReactions} />
       </div>
       <RNScreen screen minHeight={480}>
         <Thread>
@@ -77,6 +87,18 @@ export const Overview = docsDemo(function Overview() {
             onRetry={() => setFailed(false)}
             media={media}
             accessibilityLabel={media ? 'Photo' : undefined}
+            reactions={
+              menu && reactions ? (
+                <>
+                  {REACTIONS.map(([emoji, name]) => (
+                    <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={last === name} onPress={() => setLast(name)}>
+                      {emoji}
+                    </ContextMenu.AccessoryItem>
+                  ))}
+                  <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" onPress={() => setLast('More Reactions')} />
+                </>
+              ) : undefined
+            }
             menu={
               menu ? (
                 <>
