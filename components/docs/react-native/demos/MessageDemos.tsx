@@ -1,0 +1,132 @@
+import { useState, type ReactNode } from 'react';
+import { ContextMenu, Message, type MessageDirection, type MessageGroup } from '@plexui/react-native';
+import { Copy, Reply } from '@plexui/react-native/icons';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
+import { RNScreen, docsDemo } from '../RNScreen';
+
+const DIRECTIONS = ['outgoing', 'incoming'] as const;
+const GROUPS = ['single', 'first', 'middle', 'last'] as const;
+const STATUSES = ['none', 'Delivered', 'Read'] as const;
+
+/** Shapes stand in for a photo, so the example draws the same everywhere. */
+function Photo() {
+  return (
+    <View style={styles.photo}>
+      <View style={styles.sun} />
+      <View style={styles.lake} />
+    </View>
+  );
+}
+
+/** The conversation's scroll, clear of the status bar and the home indicator (inside the screen's safe area). */
+function Thread({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 8 }}>{children}</ScrollView>;
+}
+
+/**
+ * One message with every setting, in a conversation: the time over it, a message from the other side before it, and
+ * the run `group` puts it in drawn around it, each a message of its own with its own place in the run. On iOS the last
+ * of a run (and a single message) has the tail; on Android a run's bubbles have small corners between them.
+ */
+export const Overview = docsDemo(function Overview() {
+  const [direction, setDirection] = useState<MessageDirection>('outgoing');
+  const [group, setGroup] = useState<MessageGroup>('single');
+  const [status, setStatus] = useState<(typeof STATUSES)[number]>('Delivered');
+  const [failed, setFailed] = useState(false);
+  const [author, setAuthor] = useState(false);
+  const [media, setMedia] = useState(false);
+  const [menu, setMenu] = useState(true);
+  const [last, setLast] = useState<string | null>(null);
+  const other: MessageDirection = direction === 'outgoing' ? 'incoming' : 'outgoing';
+  // The run around the message: one before it unless it opens the run, one after it unless it closes it
+  const before = group === 'middle' || group === 'last';
+  const after = group === 'first' || group === 'middle';
+  return (
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <Segments name="direction" options={DIRECTIONS} value={direction} onChange={setDirection} />
+        <Segments name="group" options={GROUPS} value={group} onChange={setGroup} />
+        <Segments name="status" options={STATUSES} value={status} onChange={setStatus} />
+        <DemoControlBoolean name="failed" value={failed} onChange={setFailed} />
+        <DemoControlBoolean name="author" value={author} onChange={setAuthor} />
+        <DemoControlBoolean name="media" value={media} onChange={setMedia} />
+        <DemoControlBoolean name="menu" value={menu} onChange={setMenu} />
+      </div>
+      <RNScreen screen minHeight={480}>
+        <Thread>
+          <Message.Time day="Today" time="09:41" />
+          <Message direction={other}>Are you free on Saturday?</Message>
+          {before && (
+            <Message direction={direction} group="first" author={author && direction === 'incoming' ? 'Sam' : undefined}>
+              Yes, all day
+            </Message>
+          )}
+          <Message
+            direction={direction}
+            group={group}
+            author={author && !before ? 'Sam' : undefined}
+            status={after || status === 'none' ? undefined : status}
+            failed={failed}
+            onRetry={() => setFailed(false)}
+            media={media}
+            accessibilityLabel={media ? 'Photo' : undefined}
+            menu={
+              menu ? (
+                <>
+                  <ContextMenu.Item icon={<Reply />} onSelect={() => setLast('Reply')}>
+                    Reply
+                  </ContextMenu.Item>
+                  <ContextMenu.Item icon={<Copy />} onSelect={() => setLast('Copy')}>
+                    Copy
+                  </ContextMenu.Item>
+                </>
+              ) : undefined
+            }
+          >
+            {media ? <Photo /> : 'Let’s go to the lake'}
+          </Message>
+          {after && (
+            <Message direction={direction} group="last" status={status === 'none' ? undefined : status}>
+              I’ll bring a picnic
+            </Message>
+          )}
+          {menu && last ? <Message.System>{`Chose ${last}`}</Message.System> : null}
+        </Thread>
+      </RNScreen>
+    </>
+  );
+});
+
+/**
+ * A conversation's parts between the messages: the day and time a run starts, a system line, and runs from either
+ * side, each message in its place in its run.
+ */
+export const Conversation = docsDemo(function Conversation() {
+  return (
+    <RNScreen screen minHeight={480}>
+      <Thread>
+        <Message.System>You’re connected</Message.System>
+        <Message.Time day="Today" time="09:41" />
+        <Message direction="outgoing">Is the lake as cold as it looks?</Message>
+        <Message group="first">Colder. I swam anyway</Message>
+        <Message group="last">It was great</Message>
+        <Message direction="outgoing" group="first">
+          Respect
+        </Message>
+        <Message direction="outgoing" group="last" status="Read">
+          I need a warm-up lake first.
+        </Message>
+        <Message.System>Message deleted</Message.System>
+      </Thread>
+    </RNScreen>
+  );
+});
+
+const styles = StyleSheet.create({
+  photo: { width: 240, height: 180, backgroundColor: '#6E8FB4' },
+  sun: { position: 'absolute', top: 34, end: 44, width: 52, height: 52, borderRadius: 26, backgroundColor: '#F2D27A' },
+  lake: { position: 'absolute', start: 0, end: 0, bottom: 0, height: 64, backgroundColor: '#3F5D7D' },
+});

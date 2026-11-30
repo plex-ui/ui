@@ -18,6 +18,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'scroll-edge': () => import('./ScrollEdgeDemos'),
   'system-keyboard': () => import('./SystemKeyboardDemos'),
   menu: () => import('./MenuDemos'),
+  message: () => import('./MessageDemos'),
   toast: () => import('./ToastDemos'),
   toolbar: () => import('./ToolbarDemos'),
   'tab-bar': () => import('./TabBarDemos'),

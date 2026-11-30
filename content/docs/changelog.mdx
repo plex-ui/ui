@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.30.0 (2026-11-30)
+
+### Added
+
+- **Message: a chat message in its bubble, as iOS 27's Messages and Google Messages draw it.** A message stands at the trailing side in the sender's color (`direction="outgoing"`) or at the leading side in gray (`incoming`), its row running the screen's width.
+  - iOS, measured in Messages on the simulator at 3x: a capsule of radius 20 around 17pt words, 10 over and under a line and 15 at the sides (one line 40.33 tall), at most 75.7% of the row between the 16pt insets; the accent with white words, or a light gray (233, 233, 235; 38, 38, 41 at night). The last of a run and a single message have the tail, Messages's hook under the bubble on the sender's side, fitted to within 0.3pt of native's; 4pt between the bubbles of a run and 10 after it.
+  - Android, measured in Google Messages on the emulator: radius 20 around 16sp words on 24, 8 over and under and 16 at the sides, 8 from the screen's sides and at most 82% of the row; no tail, the corners between the bubbles of a run 4dp on the sender's side, 2dp between them and 16 after the run; the incoming bubble in the surface container, the outgoing one in the accent's soft container.
+  - `group` (`single`, `first`, `middle`, `last`) places the message in a run. `status` stands under it at its side (iOS 11pt semibold gray, 6 under the bubble and 21 in; Android 12sp). `failed` shows Not Delivered in red with a retry: iOS's red exclamation mark beside the bubble, a button named by `retryLabel`; on Android a press on the bubble, as Tap to try again. `author` names the sender over the bubble; `media` lets a photo fill the bubble, cut to its corners, with no tail. `menu` takes ContextMenu items: a touch and hold lifts the bubble, its tail with it, and opens the menu.
+  - Words are set in the bubble's text, inline text among them too (`Hello {name ?? null}`, a bold word, a fragment): a phone draws no words outside a text, so a message, its status and a system line never fail for an empty part. A `Text` inside the bubble takes its color (white in the accent) unless it sets its own; a photo stands as it is.
+  - A photo named with `accessibilityLabel` is one image to a screen reader. On Android the bubble of a failed message is a button, its hint the retry's name. The tail turns over in a right-to-left layout, on a phone and in a browser.
+  - `Message.Time` gives the day and time a run starts (the day semibold on iOS, medium on Android) and `Message.System` a centered gray line of the app's own.
+  - Tokens: `--message-gutter`, `--message-max-width`, `--message-radius`, `--message-join-radius`, `--message-padding-inline`, `--message-padding-block`, `--message-font-size`, `--message-line-height`, `--message-gap`, `--message-group-gap`, `--message-outgoing-background`, `--message-outgoing-color`, `--message-incoming-background`, `--message-incoming-color`.
+  - Not measured on the device: the size and place of iOS's red mark (22pt, 8 from the bubble, centered on it). On the web a line reads 41 tall where iOS's is 40.33.
+- Docs: the Message page, with an Overview of every setting and a Conversation. Example: a Chat screen, tested for the bubble's size, the runs' spacing, the tail, the colors in both schemes, Android's corners, the retry, the sender's name, a photo and the menu.
+
 ## @plexui/react-native 0.29.5 (2026-11-30)
 
 ### Fixed

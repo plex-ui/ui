@@ -88,6 +88,7 @@ export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> 
   chip: 'selection',
   'intro-header': 'content',
   list: 'content',
+  message: 'content',
   pager: 'navigation',
   'phone-input': 'text-input',
   'progress-scale': 'feedback',

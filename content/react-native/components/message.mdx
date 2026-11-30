@@ -1,0 +1,156 @@
+---
+title: Message
+description: A chat message in its bubble, with its run, its status, a failed send, the sender's name, a photo and a menu.
+metaDescription: A chat message in its bubble as iOS 27's Messages and Google Messages draw it, with runs from one sender, a status, a failed send that retries, the sender's name, a photo, a touch-and-hold menu, and the time and system lines between messages.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { ContextMenu, Message } from "@plexui/react-native"
+import { Copy, Reply } from "@plexui/react-native/icons"
+
+const [direction, setDirection] = useState("outgoing") // or "incoming"
+const [group, setGroup] = useState("single") // or "first", "middle", "last"
+const [status, setStatus] = useState("Delivered") // or "Read", none
+const [failed, setFailed] = useState(false)
+const [author, setAuthor] = useState(false)
+const [media, setMedia] = useState(false)
+const [menu, setMenu] = useState(true)
+const other = direction === "outgoing" ? "incoming" : "outgoing"
+const before = group === "middle" || group === "last"
+const after = group === "first" || group === "middle"
+
+<ScrollView>
+  <Message.Time day="Today" time="09:41" />
+  <Message direction={other}>Are you free on Saturday?</Message>
+  {before && (
+    <Message direction={direction} group="first" author={author && direction === "incoming" ? "Sam" : undefined}>
+      Yes, all day
+    </Message>
+  )}
+  <Message
+    direction={direction}
+    group={group}
+    author={author && !before ? "Sam" : undefined}
+    status={after ? undefined : status}
+    failed={failed}
+    onRetry={() => setFailed(false)}
+    media={media}
+    accessibilityLabel={media ? "Photo" : undefined}
+    menu={
+      menu ? (
+        <>
+          <ContextMenu.Item icon={<Reply />}>Reply</ContextMenu.Item>
+          <ContextMenu.Item icon={<Copy />}>Copy</ContextMenu.Item>
+        </>
+      ) : undefined
+    }
+  >
+    {media ? <Image source={photo} style={{ width: 240, height: 180 }} /> : "Let’s go to the lake"}
+  </Message>
+  {after && (
+    <Message direction={direction} group="last" status={status}>
+      I’ll bring a picnic
+    </Message>
+  )}
+</ScrollView>`
+
+export const conversationCode = `import { Message } from "@plexui/react-native"
+
+<ScrollView>
+  <Message.System>You’re connected</Message.System>
+  <Message.Time day="Today" time="09:41" />
+  <Message direction="outgoing">Is the lake as cold as it looks?</Message>
+  <Message group="first">Colder. I swam anyway</Message>
+  <Message group="last">It was great</Message>
+  <Message direction="outgoing" group="first">Respect</Message>
+  <Message direction="outgoing" group="last" status="Read">
+    I need a warm-up lake first.
+  </Message>
+  <Message.System>Message deleted</Message.System>
+</ScrollView>`
+
+<UsageBlock>{`import { Message } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+<span id="runs" />
+<span id="status" />
+<span id="failed" />
+<span id="author" />
+<span id="photo" />
+<span id="menu" />
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A message stands at the trailing side in the sender&apos;s color when <code>direction</code> is <code>outgoing</code>, and at the leading side in gray when it is <code>incoming</code>, its row running the screen&apos;s width. On iOS the bubble is iOS 27&apos;s Messages bubble, measured on the simulator: a capsule of radius 20 around 17pt words, 10 over and under a line and 15 at the sides, at most 75.7% of the row between the 16pt insets, in the accent with white words (outgoing) or a light gray (233, 233, 235; 38, 38, 41 at night). On Android Google Messages&apos;s, measured on the emulator: radius 20 around 16sp words on 24, 8 over and under and 16 at the sides, 8 from the screen&apos;s sides and at most 82% of the row, the incoming bubble in the surface container and the outgoing one in the accent&apos;s soft container.</p>
+  <p><code>group</code> places the message in a run from one sender: <code>first</code>, <code>middle</code>, <code>last</code>, or <code>single</code> when it stands alone. On iOS the last of a run and a single message have the tail, the hook under the bubble on the sender&apos;s side, 4pt between the bubbles of a run and 10 after it. On Android no message has a tail: the corners between the bubbles of a run are 4dp on the sender&apos;s side, 2dp between them and 16 after the run.</p>
+  <p><code>status</code> stands under the message, at its side: iOS&apos;s 11pt semibold gray, 6pt under the bubble and 21 in from its side, and Android&apos;s 12sp. A message that <code>failed</code> to send shows Not Delivered in red; on iOS a red exclamation mark beside the bubble retries (<code>onRetry</code>, named by <code>retryLabel</code>), on Android a press on the bubble does, as Google Messages&apos;s Tap to try again. <code>author</code> names the sender over the bubble in a group chat. <code>media</code> lets a photo fill the bubble, cut to its corners, with no padding and no tail.</p>
+  <p><code>menu</code> takes a context menu&apos;s items: a touch and hold lifts the bubble, its tail with it, and opens the menu over the screen, as Messages does (a right-click or a long press in a browser). <code>onPress</code> and <code>onLongPress</code> take a press of your own instead.</p>
+</>} code={overviewCode} previewMinHeight={480}>
+  <RNExample demo="message/Overview" />
+</ComponentPreview>
+
+### Conversation
+
+<ComponentPreview details={<>
+  <p>Between the messages, <code>Message.Time</code> gives the day and time a run starts, centered: on iOS the day in 11pt semibold and the time regular, on Android 12sp with the day in medium. <code>Message.System</code> is a line of the app&apos;s own, centered and gray: a message deleted, a person added. A run&apos;s spacing comes with each message&apos;s <code>group</code>.</p>
+</>} code={conversationCode} previewMinHeight={480}>
+  <RNExample demo="message/Conversation" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: the Messages bubble | None: the Google Messages bubble |
+| Look | A capsule of radius 20, the tail on the last of a run, the accent and a light gray | Radius 20 with 4dp corners inside a run, no tail, the accent&apos;s soft container and the surface container |
+
+## API
+
+### Message
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The words, set in the bubble's text with any inline text among them, or content of your own such as a photo; a Text inside takes the bubble's color unless it sets its own" },
+  { prop: "direction", type: '"incoming" | "outgoing"', default: '"incoming"', description: "outgoing stands at the trailing side in the sender's color; incoming at the leading side in gray" },
+  { prop: "group", type: '"single" | "first" | "middle" | "last"', default: '"single"', description: "The message's place in a run from one sender: the tail on iOS and the corners on Android follow it, and the space after it" },
+  { prop: "status", type: "ReactNode", description: "A line under the message at its side, such as Delivered or Read" },
+  { prop: "failed", type: "boolean", default: "false", description: "The message was not sent: Not Delivered in red, and a retry (a red mark beside the bubble on iOS, a press on the bubble on Android)" },
+  { prop: "onRetry", type: "() => void", description: "Called by the retry of a failed message" },
+  { prop: "retryLabel", type: "string", default: '"Try Again"', description: "The retry's name for assistive technologies" },
+  { prop: "author", type: "ReactNode", description: "The sender's name over the bubble, in a group chat" },
+  { prop: "media", type: "boolean", default: "false", description: "The content fills the bubble, cut to its corners, with no padding and no tail: a photo" },
+  { prop: "menu", type: "ReactNode", description: "ContextMenu items: a touch and hold lifts the bubble and opens them" },
+  { prop: "menuOpen", type: "boolean", description: "The menu's open state, controlled" },
+  { prop: "onMenuOpenChange", type: "(open: boolean) => void", description: "Called when the menu opens or closes" },
+  { prop: "onPress", type: "() => void", description: "A press on the bubble" },
+  { prop: "onLongPress", type: "() => void", description: "A long press on the bubble, where there is no menu" },
+  { prop: "accessibilityLabel", type: "string", description: "The bubble's name, for content that has no words of its own" },
+  { prop: "accessibilityHint", type: "string", description: "What a press on the bubble does" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the row" },
+  { prop: "bubbleStyle", type: "StyleProp<ViewStyle>", description: "Style of the bubble" },
+  { prop: "testID", type: "string", description: "Test id of the row; the bubble is testID-bubble and the retry testID-retry" },
+]} />
+
+### Message.Time
+
+<PropsTable data={[
+  { prop: "day", type: "ReactNode", description: "The day, semibold on iOS: Today, Mon, Mar 3" },
+  { prop: "time", type: "ReactNode", description: "The time after it, regular: 09:41" },
+  { prop: "children", type: "ReactNode", description: "Any content instead of day and time" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### Message.System
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The line: a message deleted, a person added" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### Tokens
+
+`--message-gutter`, `--message-max-width` (a percent of the row), `--message-radius`, `--message-join-radius`, `--message-padding-inline`, `--message-padding-block`, `--message-font-size`, `--message-line-height`, `--message-gap`, `--message-group-gap`, `--message-outgoing-background`, `--message-outgoing-color`, `--message-incoming-background` and `--message-incoming-color` set the bubble on both platforms; each defaults to the platform's measure.

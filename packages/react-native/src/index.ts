@@ -127,6 +127,15 @@ export { CircularProgress, getSimulatedProgress, LoadingDots, LoadingIndicator, 
 export { ShimmerableText, ShimmerText, type ShimmerableTextProps, type ShimmerTextProps } from "./components/ShimmerText/ShimmerText"
 export { RollingNumber, rollingNumberParts, type RollingNumberProps } from "./components/RollingNumber/RollingNumber"
 export { EmptyMessage, EmptyState, type EmptyMessageProps } from "./components/EmptyMessage/EmptyMessage"
+export {
+  Message,
+  messageColors,
+  type MessageDirection,
+  type MessageGroup,
+  type MessageProps,
+  type MessageSystemProps,
+  type MessageTimeProps,
+} from "./components/Message/Message"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"
 export { Pager, type PagerProps } from "./components/Pager/Pager"
 export { PageControl, pageControlDots, type PageControlChangeDetails, type PageControlDotSize, type PageControlProps } from "./components/PageControl/PageControl"
