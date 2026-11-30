@@ -52,6 +52,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'shimmer-text': () => import('./ShimmerTextDemos'),
   'rolling-number': () => import('./RollingNumberDemos'),
   'empty-message': () => import('./EmptyMessageDemos'),
+  'media-mark': () => import('./MediaMarkDemos'),
   'page-control': () => import('./PageControlDemos'),
   pager: () => import('./PagerDemos'),
   text: () => import('./TextDemos'),

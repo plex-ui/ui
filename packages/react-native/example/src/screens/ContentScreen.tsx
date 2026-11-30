@@ -1,6 +1,6 @@
-import { Avatar, AvatarGroup, Badge, Button, Chip, EmptyMessage, Skeleton, Text, useTheme } from "@plexui/react-native"
-import { Archive, Filter, Heart, Search, User } from "@plexui/react-native/icons"
-import { useState } from "react"
+import { Avatar, AvatarGroup, Badge, Button, Chip, EmptyMessage, MediaMark, PageControl, Skeleton, Text, useTheme } from "@plexui/react-native"
+import { Archive, Filter, Heart, HeartFilled, PlayCircleFilled, Search, User } from "@plexui/react-native/icons"
+import { useState, type ReactNode } from "react"
 import { StyleSheet, View } from "react-native"
 import { Row, Section } from "../demo"
 
@@ -190,7 +190,48 @@ export function ContentScreen() {
           </EmptyMessage.ActionRow>
         </EmptyMessage>
       </Section>
+      <Section title="Media mark" note={theme.isAndroid ? "White marks over a white photo on Google Photos' edge darkening, each in the middle of the corner's arc" : "White marks over a white photo on Photos' corner darkening, each in the middle of the corner's arc"}>
+        <View style={styles.thumbs}>
+          <Thumb testID="media-thumb-heart">
+            <MediaMark placement="bottomStart" testID="media-mark-heart">
+              <HeartFilled size={16} color="#FFFFFF" accessibilityLabel="Favorite" testID="media-mark-heart-glyph" />
+            </MediaMark>
+          </Thumb>
+          <Thumb testID="media-thumb-play">
+            <MediaMark placement="topEnd" testID="media-mark-play">
+              <PlayCircleFilled size={24} color="#FFFFFF" accessibilityLabel="Video" testID="media-mark-play-glyph" />
+            </MediaMark>
+          </Thumb>
+          <Thumb testID="media-thumb-pages">
+            <MediaMark placement="bottom" testID="media-mark-pages">
+              <PageControl count={4} defaultValue={1} tone="onColor" background="minimal" size="sm" testID="media-mark-pages-control" />
+            </MediaMark>
+          </Thumb>
+        </View>
+        <View style={styles.thumbs}>
+          <Thumb radius={28} testID="media-thumb-round">
+            <MediaMark placement="topStart" radius={28} testID="media-mark-round">
+              <HeartFilled size={16} color="#FFFFFF" accessibilityLabel="Favorite" testID="media-mark-round-glyph" />
+            </MediaMark>
+          </Thumb>
+          <Thumb dark testID="media-thumb-dark">
+            <MediaMark placement="bottomEnd" scrim={false} testID="media-mark-bare">
+              <HeartFilled size={16} color="#FFFFFF" accessibilityLabel="Favorite" testID="media-mark-bare-glyph" />
+            </MediaMark>
+          </Thumb>
+        </View>
+      </Section>
     </>
+  )
+}
+
+/** A photo's thumbnail drawn in shapes: a pale sky over snow, where a white mark vanishes without its darkening, or a night. */
+function Thumb({ radius = 12, dark = false, testID, children }: { radius?: number; dark?: boolean; testID?: string; children: ReactNode }) {
+  return (
+    <View testID={testID} style={[styles.thumb, { borderRadius: radius, backgroundColor: dark ? "#1B2A41" : "#EDF2F7" }]}>
+      <View style={[styles.snow, { backgroundColor: dark ? "#16212E" : "#FFFFFF" }]} />
+      {children}
+    </View>
   )
 }
 
@@ -199,4 +240,7 @@ const styles = StyleSheet.create({
   center: { alignItems: "center" },
   skeletonRow: { flexDirection: "row", alignItems: "center", gap: 12, alignSelf: "stretch" },
   skeletonText: { flex: 1, gap: 8 },
+  thumbs: { flexDirection: "row", gap: 8 },
+  thumb: { width: 108, height: 108, overflow: "hidden" },
+  snow: { position: "absolute", left: 0, right: 0, bottom: 0, height: 40 },
 })

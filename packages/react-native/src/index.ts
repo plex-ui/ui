@@ -103,6 +103,7 @@ export { TagInput, type Tag, type TagInputProps } from "./components/TagInput/Ta
 export { OTPInput, type OTPInputProps } from "./components/OTPInput/OTPInput"
 export { PhoneInput, type CountryCode, type PhoneDetails, type PhoneInputProps } from "./components/PhoneInput/PhoneInput"
 export { Select, type SelectGroup, type SelectOption, type SelectProps } from "./components/Select/Select"
+export { MEDIA_MARK, MediaMark, type MediaMarkPlacement, type MediaMarkProps } from "./components/MediaMark/MediaMark"
 export { Menu, type MenuContentProps, type MenuItemProps, type MenuProps } from "./components/Menu/Menu"
 export {
   ContextMenu,

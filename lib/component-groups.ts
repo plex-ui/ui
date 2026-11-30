@@ -91,6 +91,7 @@ export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> 
   'emoji-picker': 'selection',
   'intro-header': 'content',
   list: 'content',
+  'media-mark': 'content',
   message: 'content',
   pager: 'navigation',
   'phone-input': 'text-input',

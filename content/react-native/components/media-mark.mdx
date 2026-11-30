@@ -1,0 +1,59 @@
+---
+title: Media Mark
+description: A white mark over a photo or a video, on the platform's darkening, its middle on the center of the corner's arc.
+metaDescription: A symbol, a label or a page control in white over a photo or a video, legible on any picture over the platform's darkening (iOS Photos' corner darkening, Google Photos' edge darkening) and set concentric with the media's rounded corner at any radius.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { MediaMark, PageControl } from "@plexui/react-native"
+import { HeartFilled } from "@plexui/react-native/icons"
+
+const [placement, setPlacement] = useState("bottomStart") // a corner, or "top", "bottom"
+const [radius, setRadius] = useState(12)
+const [scrim, setScrim] = useState(true)
+
+{/* The media's box clips it to its corners; the mark lies over it */}
+<View style={{ aspectRatio: 1, borderRadius: radius, overflow: "hidden" }}>
+  <Image source={photo} style={StyleSheet.absoluteFill} />
+  <MediaMark placement={placement} radius={radius} scrim={scrim}>
+    {corner ? (
+      <HeartFilled size={16} color="#FFFFFF" accessibilityLabel="Favorite" />
+    ) : (
+      <PageControl count={5} tone="onColor" background="minimal" size="sm" />
+    )}
+  </MediaMark>
+</View>`
+
+<UsageBlock>{`import { MediaMark } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A mark in white over a photo or a video: a favorite&apos;s heart, a video&apos;s length, a page control in <code>tone=&quot;onColor&quot;</code>. White on a light or white photo vanishes, so the mark stands on the platform&apos;s darkening, as the photo apps keep theirs legible on any picture. On iOS it is Photos&apos; darkening, measured on the iOS 27.2 simulator over a white photo: at a corner a radial darkening from the corner, 38% black there, gone 65 along the edge and 41 up it for a mark 12 in, with Photos&apos; falloff; at an edge the same falloff across the width. The glyphs themselves have no shadow. On Android it is Google Photos&apos;, measured on the emulator: a linear darkening from the mark&apos;s edge across the whole width, 26% black at the edge, gone 56dp in. <code>scrim={"{false}"}</code> takes it away, for a mark over a picture the app knows is dark.</p>
+  <p><code>placement</code> sets the mark at a corner (<code>topStart</code>, <code>topEnd</code>, <code>bottomStart</code>, <code>bottomEnd</code>) or the middle of the top or bottom edge. The mark&apos;s middle stands <code>radius</code> from the edges it is at: on the center of the media corner&apos;s arc, so a round mark is concentric with the corner at any radius, as iOS sets a mark in a rounded container. Pass the media&apos;s own corner radius; the default is the platform&apos;s photo grid (12 on iOS, Photos&apos; heart 12 in; 17 on Android, Google Photos&apos; play button). Lay it over the media, inside the box that clips the media to its corners.</p>
+</>} code={overviewCode} previewMinHeight={420}>
+  <RNExample demo="media-mark/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: Photos&apos; marks over a thumbnail | None: Google Photos&apos; marks over a thumbnail |
+| Look | A radial darkening from the mark&apos;s corner (38% black, gone 65 by 41), an edge&apos;s across the width | A linear darkening from the mark&apos;s edge across the width, 26% black, gone 56dp in |
+
+## API
+
+<PropsTable data={[
+  { prop: "placement", type: '"topStart" | "topEnd" | "bottomStart" | "bottomEnd" | "top" | "bottom"', description: "Where the mark stands over the media: a corner, or the middle of the top or bottom edge" },
+  { prop: "radius", type: "number", default: "12 on iOS, 17 on Android", description: "The media's corner radius: the mark's middle stands this far from the edges it is at, on the center of the corner's arc" },
+  { prop: "scrim", type: "boolean", default: "true", description: "The platform's darkening under the mark, which keeps white marks legible on a light photo" },
+  { prop: "children", type: "ReactNode", description: "The mark: a symbol, a label, a PageControl in tone=\"onColor\"" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the layer over the media" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+`MEDIA_MARK` holds the measures.

@@ -284,3 +284,77 @@ test.describe("on a touch screen", () => {
     await expect(more).toContainText("Price: 100–490")
   })
 })
+
+for (const platform of ["ios", "android"] as const) {
+  for (const rtl of [false, true]) {
+    test(`a media mark stands on the center of the corner's arc over the platform's darkening (${platform}${rtl ? ", right to left" : ""})`, async ({ page }) => {
+      if (rtl) await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.dir = "rtl")))
+      await openGallery(page, { platform, scheme: "light", screen: "content" })
+      await page.getByTestId("media-thumb-heart").scrollIntoViewIfNeeded()
+      const read = await page.evaluate(() => {
+        const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
+        // The glyph's middle from the thumbnail's left and top edges
+        const middle = (thumb: string, glyph: string) => {
+          const t = box(thumb)
+          const g = box(glyph)
+          return { x: g.left + g.width / 2 - t.left, y: g.top + g.height / 2 - t.top, width: t.width, height: t.height }
+        }
+        // The darkening under a mark: its box against the thumbnail's and its paint
+        const darkening = (mark: string, thumb: string) => {
+          const layer = [...document.querySelectorAll(`[data-testid="${mark}"] > div`)].find((element) => getComputedStyle(element).backgroundImage !== "none")
+          if (!layer) return null
+          const t = box(thumb)
+          const r = layer.getBoundingClientRect()
+          return { left: r.left - t.left, right: t.right - r.right, top: r.top - t.top, bottom: t.bottom - r.bottom, width: r.width, height: r.height, paint: getComputedStyle(layer).backgroundImage }
+        }
+        return {
+          heart: middle("media-thumb-heart", "media-mark-heart-glyph"),
+          play: middle("media-thumb-play", "media-mark-play-glyph"),
+          pages: middle("media-thumb-pages", "media-mark-pages-control"),
+          round: middle("media-thumb-round", "media-mark-round-glyph"),
+          bare: middle("media-thumb-dark", "media-mark-bare-glyph"),
+          heartDarkening: darkening("media-mark-heart", "media-thumb-heart"),
+          pagesDarkening: darkening("media-mark-pages", "media-thumb-pages"),
+          bareDarkening: darkening("media-mark-bare", "media-thumb-dark"),
+        }
+      })
+      // iOS sets a mark 12 in, as Photos' heart; Android 17, as Google Photos' play button
+      const r = platform === "ios" ? 12 : 17
+      const start = (x: number, width: number) => (rtl ? width - x : x)
+      expect(start(read.heart.x, read.heart.width)).toBeCloseTo(r, 0)
+      expect(read.heart.height - read.heart.y).toBeCloseTo(r, 0)
+      expect(start(read.play.width - read.play.x, read.play.width)).toBeCloseTo(r, 0)
+      expect(read.play.y).toBeCloseTo(r, 0)
+      expect(read.pages.x).toBeCloseTo(read.pages.width / 2, 0)
+      expect(read.pages.height - read.pages.y).toBeCloseTo(r, 0)
+      // A media's own radius moves the mark with the arc: 28 in at a corner of 28
+      expect(start(read.round.x, read.round.width)).toBeCloseTo(28, 0)
+      expect(read.round.y).toBeCloseTo(28, 0)
+      expect(start(read.bare.width - read.bare.x, read.bare.width)).toBeCloseTo(r, 0)
+      expect(read.bare.height - read.bare.y).toBeCloseTo(r, 0)
+      // scrim={false}: no darkening
+      expect(read.bareDarkening).toBeNull()
+      const heart = read.heartDarkening!
+      expect(heart.bottom).toBeCloseTo(0, 0)
+      if (platform === "ios") {
+        // Photos': radial from the mark's corner, 38% black there, gone 65 along the edge and 41 up it
+        expect(heart.paint).toContain("radial-gradient")
+        expect(heart.paint).toContain(rtl ? "at 100% 100%" : "at 0% 100%")
+        expect(heart.paint).toContain("rgba(0, 0, 0, 0.38)")
+        expect(heart.width).toBeCloseTo(65, 0)
+        expect(heart.height).toBeCloseTo(41, 0)
+        expect(rtl ? heart.right : heart.left).toBeCloseTo(0, 0)
+        // An edge's darkening runs across the width with the same falloff
+        expect(read.pagesDarkening!.paint).toContain("linear-gradient")
+        expect(read.pagesDarkening!.width).toBeCloseTo(read.pages.width, 0)
+        expect(read.pagesDarkening!.height).toBeCloseTo(41, 0)
+      } else {
+        // Google Photos': linear from the edge across the whole width, 26% black there, gone 56 in
+        expect(heart.paint).toContain("linear-gradient")
+        expect(heart.paint).toContain("rgba(0, 0, 0, 0.26)")
+        expect(heart.width).toBeCloseTo(read.heart.width, 0)
+        expect(heart.height).toBeCloseTo(56, 0)
+      }
+    })
+  }
+}

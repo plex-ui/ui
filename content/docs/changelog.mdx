@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.35.0 (2026-11-30)
+
+### Added
+
+- MediaMark: a white mark over a photo or a video (a favorite's heart, a play button, a page control in `tone="onColor"`) that stays legible on any picture, a light or white one too, over the platform's darkening, its middle on the center of the media corner's arc. On iOS the darkening is Photos': measured on the iOS 27.2 simulator over a white photo, a radial darkening from the mark's corner, 38% black there, gone 65 along the edge and 41 up it for a mark 12 in, with Photos' falloff; at the top or bottom edge the same falloff across the width; the glyphs themselves have no shadow. On Android it is Google Photos': a linear darkening from the mark's edge across the whole width, 26% black there, gone 56dp in. `placement` sets a corner (`topStart`, `topEnd`, `bottomStart`, `bottomEnd`) or the middle of the top or bottom edge; the mark's middle stands `radius` from the edges it is at, so a round mark is concentric with the corner at any radius (the default is the platform's photo grid: 12 on iOS, 17 on Android); `scrim={false}` takes the darkening away for a picture the app knows is dark; a start or end corner follows a right-to-left layout. `MEDIA_MARK` holds the measures.
+- Docs: the Media Mark page, its Overview with every setting (placement, radius, the darkening, a light or dark photo), Platforms rows and props.
+- Example: the Content screen's Media mark section (a heart, a play button and a page control over a white photo, a corner of 28, a mark with no darkening over a dark photo), tested on both platforms and right to left for the mark's middle on the arc's center and the darkening's paint and size.
+
 ## @plexui/react-native 0.34.0 (2026-11-30)
 
 ### Added
