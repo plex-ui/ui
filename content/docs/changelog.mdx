@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.0 (2026-11-30)
+
+### Added
+
+- **Composer: a chat's composer at the end of the screen, as iOS 27's Messages and Google Messages draw it.** A "+", a field that grows with its text and a send button.
+  - iOS, measured in Messages on the simulator at 3x: a glass circle of 40 with its plus and a glass field capsule of 40, 12 apart, 28 from the screen's sides and bottom edge; 17pt text on 22, 16 in. Once there is text, the send button appears 6 in from the field's end: a 38×28 capsule in the accent with an arrow up. With the keyboard up, the composer stands 16 from the sides and 16 over the keyboard.
+  - Android, measured in Google Messages on the emulator: a field capsule of 56 in the surface container with the add inside its start and the text at 49.5, 16sp on 24; a send circle of 56 in the primary color 8 after the field, 8 from the screen's sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material's disabled button (the container at 12%, the icon at 38%).
+  - The field grows a line at a time up to `maxLines` (six), then its text scrolls; the send button stays on its last line. `onSend` is called by the send button, and in a browser by the return key (shift and return start a new line).
+  - `onAdd` is called by a press on the "+"; `addMenu` takes Menu items the "+" opens instead, as Messages's does. `endAdornment` puts controls inside the field's end; `Composer.Adornment` is one (24dp in a 48dp target on Android, 22pt in the secondary gray on iOS). `accessory` stands over the field; `disabled` dims the composer.
+  - `floating` stands the composer over the end of the screen, the transcript running on under it; on iOS, where the window does not resize for the keyboard, it rises over it. Inside a `ToolbarInsetProvider`, its room (its height, and the keyboard under it once it rises) is the bottom of `useToolbarInset`, so a list can end clear of it. Between its parts, touches reach what is under it.
+  - The field's lines follow a phone's larger text. A return that ends an input method's composition picks its word and does not send. `disabled` also stops the controls inside the field.
+- Docs: the Composer page, with an Overview of every setting over a conversation. Example: a Composer on the Chat screen, tested for the size and spacing on both platforms, the send button, the field's growth to six lines, a tap on the field, the menu, and touches between its parts.
+
 ## @plexui/react-native 0.30.0 (2026-11-30)
 
 ### Added

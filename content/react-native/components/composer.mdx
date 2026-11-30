@@ -1,0 +1,108 @@
+---
+title: Composer
+description: A chat's composer at the end of the screen, with a "+", a field that grows and a send button.
+metaDescription: A chat's message composer as iOS 27's Messages and Google Messages draw it, with a "+" that adds or opens a menu, a field that grows to six lines, a send button once there is text, controls inside the field and a floating bar over the transcript.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Composer, Menu, ToolbarInsetProvider, useToolbarInset } from "@plexui/react-native"
+import { CameraPhoto, ImageSquare, MapPin } from "@plexui/react-native/icons"
+
+const [add, setAdd] = useState("menu") // or "press", "none"
+const [endAdornment, setEndAdornment] = useState(false)
+const [disabled, setDisabled] = useState(false)
+const [text, setText] = useState("")
+// Inside a ToolbarInsetProvider: the room the floating composer takes at the screen's end
+const bar = useToolbarInset()
+
+<View style={{ flex: 1 }}>
+  <ScrollView contentContainerStyle={{ paddingBottom: bar.bottom + 8 }}>
+    {messages}
+  </ScrollView>
+  <Composer
+    floating
+    value={text}
+    onChangeText={setText}
+    onSend={() => {
+      send(text.trim())
+      setText("")
+    }}
+    disabled={disabled}
+    onAdd={add === "press" ? openPicker : undefined}
+    addMenu={
+      add === "menu" ? (
+        <>
+          <Menu.Item icon={<CameraPhoto />}>Camera</Menu.Item>
+          <Menu.Item icon={<ImageSquare />}>Photos</Menu.Item>
+          <Menu.Item icon={<MapPin />}>Location</Menu.Item>
+        </>
+      ) : undefined
+    }
+    endAdornment={
+      endAdornment ? (
+        <Composer.Adornment icon={<ImageSquare />} accessibilityLabel="Photos" onPress={openPhotos} />
+      ) : undefined
+    }
+  />
+</View>`
+
+<UsageBlock>{`import { Composer } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+<span id="add" />
+<span id="floating" />
+<span id="adornment" />
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>The composer stands at the end of a chat screen: a &quot;+&quot;, a field for the message and a send button. On iOS it is iOS 27&apos;s Messages composer, measured on the simulator: a glass circle of 40 with its plus, then a glass field capsule of 40, 12 apart, 28 from the screen&apos;s sides and bottom edge. The text is 17pt on 22, 16 in. Once there is text, the send button appears 6 in from the field&apos;s end, a 38×28 capsule in the accent with an arrow up. With the keyboard up, the composer moves in to 16 from the sides and stands 16 over the keyboard. On Android it is Google Messages&apos;s, measured on the emulator: a field capsule of 56 in the surface container, the add inside its start and the text 16sp on 24. A send circle of 56 in the primary color stands 8 after the field, 8 from the screen&apos;s sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material&apos;s disabled button.</p>
+  <p>The field grows with its text, a line at a time, up to <code>maxLines</code> (six), then its text scrolls; the send button stays on its last line. <code>onSend</code> is called by the send button, and in a browser by the return key (shift and return start a new line). On a phone, return always starts a new line.</p>
+  <p><code>onAdd</code> is called by a press on the &quot;+&quot;. <code>addMenu</code> takes Menu items instead: the &quot;+&quot; opens them, as Messages&apos;s does. With neither, there is no &quot;+&quot;. <code>endAdornment</code> puts controls inside the field&apos;s end, before the send button: <code>Composer.Adornment</code> is one, Google Messages&apos;s emoji or gallery button. Its icon is 24dp in a 48dp target on Android, 22pt in the secondary gray on iOS. <code>accessory</code> stands over the field, within the composer: a reply or an edit the message belongs to. <code>disabled</code> dims the composer and stops its parts.</p>
+  <p><code>floating</code> stands the composer over the end of the screen. The transcript runs on under it, as under a floating bar. On iOS the window does not resize for the keyboard, so the composer rises over it; on Android the window ends over the keyboard. Inside a <code>ToolbarInsetProvider</code>, its room is the bottom of <code>useToolbarInset</code>: its height, and the keyboard under it once it rises, so a list can end clear of it. Without <code>floating</code>, it takes its own room at the end of the screen. Between its parts, touches reach what is under it.</p>
+</>} code={overviewCode} previewMinHeight={560}>
+  <RNExample demo="composer/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: the Messages composer | None: the Google Messages composer |
+| Look | A glass &quot;+&quot; circle of 40 and a glass field of 40, the send a 38×28 accent capsule inside the field once there is text | A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
+
+## API
+
+### Composer
+
+<PropsTable data={[
+  { prop: "value", type: "string", description: "The text being written" },
+  { prop: "onChangeText", type: "(text: string) => void", description: "Called as the text changes" },
+  { prop: "onSend", type: "() => void", description: "Sends the text: the send button, and the return key in a browser" },
+  { prop: "placeholder", type: "string", default: '"Message"', description: "The field's placeholder and its name for assistive technologies" },
+  { prop: "onAdd", type: "() => void", description: "A press on the \"+\": iOS's glass circle before the field, Android's add inside the field's start" },
+  { prop: "addMenu", type: "ReactNode", description: "Menu items the \"+\" opens instead of calling onAdd" },
+  { prop: "addLabel", type: "string", default: '"Add"', description: "The \"+\"'s name for assistive technologies" },
+  { prop: "sendLabel", type: "string", default: '"Send"', description: "The send button's name for assistive technologies" },
+  { prop: "endAdornment", type: "ReactNode", description: "Controls inside the field's end, before the send button: Composer.Adornment" },
+  { prop: "accessory", type: "ReactNode", description: "Content over the field, within the composer: a reply or an edit the message belongs to" },
+  { prop: "maxLines", type: "number", default: "6", description: "The lines the field grows to before its text scrolls" },
+  { prop: "floating", type: "boolean", default: "false", description: "Over the end of the screen, the transcript running on under it, rising over the keyboard on iOS; its room is the bottom of useToolbarInset inside a ToolbarInsetProvider" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Dims the composer and stops its parts, the controls inside its field too" },
+  { prop: "autoFocus", type: "boolean", description: "Focuses the field when it mounts" },
+  { prop: "inputRef", type: "Ref<TextInput>", description: "Ref to the field's TextInput" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the composer" },
+  { prop: "testID", type: "string", description: "Test id of the composer; its parts are testID-add, testID-input and testID-send" },
+]} />
+
+### Composer.Adornment
+
+<PropsTable data={[
+  { prop: "icon", type: "ReactNode", description: "The icon, at the field's icon size and color unless it sets its own" },
+  { prop: "accessibilityLabel", type: "string", description: "Its name for assistive technologies" },
+  { prop: "onPress", type: "() => void", description: "A press on it" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Dims it and stops its press" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />

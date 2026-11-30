@@ -75,3 +75,6 @@ export const MaterialSchedule = createIcon("MaterialSchedule", "0 -960 960 960",
     },
   ],
 ])
+
+/** `send`, filled: Google Messages' send button (Material Icons, a 24dp box). */
+export const MaterialSend = createIcon("MaterialSend", "0 0 24 24", [["path", { d: "M2.01 21L23 12 2.01 3 2 10l15 2-15 2z", fill: 0 }]])

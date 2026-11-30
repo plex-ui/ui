@@ -1,5 +1,5 @@
-import { ContextMenu, Message } from "@plexui/react-native"
-import { Copy, Reply } from "@plexui/react-native/icons"
+import { Composer, ContextMenu, Menu, Message } from "@plexui/react-native"
+import { CameraPhoto, Copy, ImageSquare, Reply } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { Section } from "../demo"
@@ -8,6 +8,8 @@ import { Section } from "../demo"
 export function ChatScreen() {
   const [sent, setSent] = useState(false)
   const [last, setLast] = useState("None")
+  const [draft, setDraft] = useState("")
+  const [sentText, setSentText] = useState("None")
   return (
     <>
       <Section title="Conversation" note="Runs from one sender, the time between them, a status under the last outgoing">
@@ -73,6 +75,29 @@ export function ChatScreen() {
           >
             Hold me
           </Message>
+        </View>
+      </Section>
+      <Section title="Composer" note={`A "+" with a menu, a field that grows, send once there is text. Sent: ${sentText}`}>
+        <View style={styles.bleed}>
+          <Composer
+            testID="chat-composer"
+            value={draft}
+            onChangeText={setDraft}
+            onSend={() => {
+              setSentText(draft.trim())
+              setDraft("")
+            }}
+            addMenu={
+              <>
+                <Menu.Item icon={<CameraPhoto />} onSelect={() => setSentText("Camera")}>
+                  Camera
+                </Menu.Item>
+                <Menu.Item icon={<ImageSquare />} onSelect={() => setSentText("Photos")}>
+                  Photos
+                </Menu.Item>
+              </>
+            }
+          />
         </View>
       </Section>
     </>

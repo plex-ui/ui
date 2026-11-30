@@ -133,6 +133,11 @@ export function ToolbarInsetProvider({ children }: { children?: ReactNode }) {
 export function useToolbarInset(): ToolbarInset {
   return useContext(InsetContext)?.inset ?? NO_INSET
 }
+
+/** Sets the room a floating part of the screen's end takes (a composer), as a floating bar does; internal. */
+export function useToolbarInsetSetter() {
+  return useContext(InsetContext)?.set
+}
 const NO_INSET: ToolbarInset = { top: 0, bottom: 0 }
 
 type Placement = { placement: ToolbarPlacement; plain?: boolean }

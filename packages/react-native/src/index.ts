@@ -136,6 +136,7 @@ export {
   type MessageSystemProps,
   type MessageTimeProps,
 } from "./components/Message/Message"
+export { Composer, type ComposerAdornmentProps, type ComposerProps } from "./components/Composer/Composer"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"
 export { Pager, type PagerProps } from "./components/Pager/Pager"
 export { PageControl, pageControlDots, type PageControlChangeDetails, type PageControlDotSize, type PageControlProps } from "./components/PageControl/PageControl"
