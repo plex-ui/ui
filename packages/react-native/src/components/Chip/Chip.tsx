@@ -1,7 +1,6 @@
 import { holdProps } from "../../internal/row"
 import { useEffect, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
-import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { Pressable } from "../../internal/Pressable"
 import ChevronDownMd from "../../icons/plex/ChevronDownMd"
 import CloseBold from "../../icons/plex/CloseBold"
@@ -9,7 +8,7 @@ import XCircleFilled from "../../icons/plex/XCircleFilled"
 import { spaceToggles } from "../../internal/a11y"
 import { FocusRing, useFocusRing } from "../../internal/focusRing"
 import { Glass } from "../../internal/Glass"
-import { withAlpha } from "../../theme/material"
+import { elevationShadow, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialArrowDropDown } from "../Icon/material"
@@ -40,7 +39,8 @@ export type ChipProps = {
   /**
    * iOS: `tag`, a capsule of the gray fill 40pt tall (a tag cloud in a sheet, as Maps' Filters), or `glass`, a glass
    * capsule 44pt tall (a filter in a row over content, as Maps' filters under its search). Android draws Material's
-   * chip with either; with `glass` it stands on a glass of its size (the bar circles'), readable over content.
+   * chip with either; with `glass` it is Material 3's elevated chip (`surfaceContainerLow` with a level 1 shadow),
+   * which stands apart from what is under it.
    * @default "tag"
    */
   appearance?: "tag" | "glass"
@@ -77,8 +77,8 @@ export type ChipProps = {
 }
 
 /**
- * A compact choice or action. Android: a chip (a 32dp capsule filled with the text color at 5%, Regular 14; a
- * selected one in the Plex primary). iOS has no chip control: the filter capsules of iOS 26 apps (Maps), measured on
+ * A compact choice or action. Android: a chip (a 32dp capsule filled with the text color at 5%, or Material's elevated
+ * chip with `glass`, Regular 14; a selected one in the Plex primary). iOS has no chip control: the filter capsules of iOS 26 apps (Maps), measured on
  * an iPhone: a `tag` 40pt tall in the gray fill, or a `glass` capsule 44pt tall, the label 17/22 Regular; a selected
  * one in the app's accent (its tint) with a white label. The web has
  * no Chip; the props follow Toggle-like controls (`selected`, `onSelectedChange`) and Badge's `onRemove`.
@@ -154,9 +154,12 @@ export function Chip({
   const android = theme.isAndroid
   const glass = !android && appearance === "glass"
   const m = theme.material
-  // Android: the label and the fill of either state, which a selection blends between
+  // Android: the label and the fill of either state, which a selection blends between. An off chip is filled with
+  // the text color at 5%; a `glass` one is Material 3's elevated filter chip (ElevatedFilterChip), its container
+  // `surfaceContainerLow`, a surface role (the theme's grays, tinted with them), not a veil of the text color
+  const elevated = android && appearance === "glass"
   const androidColor = { off: m.onSurface, on: theme.color("--color-text-primary-solid") }
-  const androidFill = { off: withAlpha(m.onSurface, 0.05), on: theme.color("--color-background-primary-solid") }
+  const androidFill = { off: elevated ? m.surfaceContainerLow : withAlpha(m.onSurface, 0.05), on: theme.color("--color-background-primary-solid") }
   // Android dims a disabled chip to half, as its other controls
   const color = android
     ? selected
@@ -233,11 +236,11 @@ export function Chip({
   const glassLayer = glass ? (
     <Glass pointerEvents="none" radius={radius} tint={selected ? fill : undefined} style={[StyleSheet.absoluteFill, { top: inset, bottom: inset }]} />
   ) : null
-  // Android's chip over content (`glass`): it stands on a glass of its size, the Android bar circles' (a see-through
-  // card with a rim and a soft shadow), Material's fill and label over it
-  const androidGlass = useAndroidGlass("bar")
-  const androidBacking =
-    android && appearance === "glass" ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, androidGlass, { top: inset, bottom: inset, borderRadius: radius }]} /> : null
+  // Android's elevated chip (`glass`): Material 3's level 1 shadow under its container, as an elevated card's
+  // (ElevatedFilterChip: 1dp, the same pressed)
+  const androidBacking = elevated ? (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: inset, bottom: inset, borderRadius: radius, backgroundColor: m.surfaceContainerLow, boxShadow: elevationShadow.level1 }]} />
+  ) : null
   const layer = glassLayer ?? (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: inset, bottom: inset, borderRadius: radius, backgroundColor: fillPaint, borderCurve: "continuous" }]}>
       {/* Android's press: the list selector over the chip, 6% black and 5% white at night (the dark theme's); over a

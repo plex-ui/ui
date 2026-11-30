@@ -1242,6 +1242,37 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
+for (const scheme of ["light", "dark"] as const) {
+  test(`an Android glass chip is Material's elevated chip: surfaceContainerLow with a level 1 shadow (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "probes" })
+    // Each painted layer of a chip: its fill and its shadow
+    const layers = (id: string) =>
+      page.getByTestId(id).evaluate((element) =>
+        [...element.querySelectorAll<HTMLElement>("*")]
+          .map((node) => getComputedStyle(node))
+          .filter((style) => style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.boxShadow !== "none")
+          .map((style) => ({ fill: style.backgroundColor, shadow: style.boxShadow })),
+      )
+    const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
+    // Unselected, on white and on the grouped gray: an opaque container of a surface tone (Material's 96 light, 10
+    // dark), no veil of the text color, under Material's level 1 shadow (a 30% key shadow 1px down)
+    for (const id of ["tint-plain-0", "tint-plain-1"]) {
+      const painted = await layers(id)
+      expect(painted.some((layer) => layer.shadow.includes("rgba(0, 0, 0, 0.3) 0px 1px 2px"))).toBe(true)
+      for (const { fill } of painted.filter((layer) => layer.fill !== "rgba(0, 0, 0, 0)")) {
+        const [r, g, b, a = 1] = channels(fill)
+        expect(a).toBe(1)
+        const level = (r + g + b) / 3
+        if (scheme === "light") expect(level).toBeGreaterThan(236)
+        else expect(level).toBeLessThan(40)
+      }
+    }
+    // A selected one keeps the Plex primary over the same shadow
+    const chosen = await layers("tint-primary-0")
+    expect(chosen.some((layer) => layer.shadow.includes("0px 1px 2px"))).toBe(true)
+  })
+}
+
 for (const platform of ["ios", "android"] as const) {
   test(`a bar's prominent action takes the app's --toolbar-prominent-* (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })

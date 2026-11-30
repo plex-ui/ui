@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.11 (2026-11-30)
+
+### Fixed
+
+- **An Android `glass` chip is Material 3's elevated chip (Chip).** It stood on a see-through card (the bar circles' 80% white) under a veil of the text color at 5%: a neutral gray with no edge, close in lightness to a tinted screen, so beside the screen's tone it read as yellowish and its edges were lost. Now it is ElevatedFilterChip: its container `surfaceContainerLow`, a surface role drawn from the theme's grays (a theme that tints its grays tints it), under Material's level 1 shadow, as an elevated `Card`; a selected one keeps the Plex primary over the same shadow, and the plain Android chip keeps its fill.
+- Docs: the Chip page tells how Android draws a `glass` chip.
+- Example: Android's glass chips on white, the grouped gray and black are opaque containers of a surface tone under the level 1 shadow, in both schemes.
+
 ## @plexui/react-native 0.31.10 (2026-11-30)
 
 ### Added
