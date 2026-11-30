@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ContextMenu, Message } from '@plexui/react-native';
+import { Avatar, ContextMenu, Message } from '@plexui/react-native';
 import { Copy, Reply } from '@plexui/react-native/icons';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -52,7 +52,10 @@ export const Overview = docsDemo(function Overview() {
   const [media, setMedia] = useState(false);
   const [menu, setMenu] = useState(true);
   const [reactions, setReactions] = useState(true);
+  const [reacted, setReacted] = useState(true);
   const [last, setLast] = useState<string | null>(null);
+  // The reader's own reaction, from the bar over the held bubble; Sam's heart stands with it
+  const [mine, setMine] = useState<string | null>('\u{1F44D}');
   const other: MessageDirection = direction === 'outgoing' ? 'incoming' : 'outgoing';
   // The run around the message: one before it unless it opens the run, one after it unless it closes it
   const before = group === 'middle' || group === 'last';
@@ -68,6 +71,7 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="media" value={media} onChange={setMedia} />
         <DemoControlBoolean name="menu" value={menu} onChange={setMenu} />
         <DemoControlBoolean name="reactions" value={reactions} onChange={setReactions} />
+        <DemoControlBoolean name="reacted" value={reacted} onChange={setReacted} />
       </div>
       <RNScreen screen minHeight={480}>
         <Thread>
@@ -87,11 +91,27 @@ export const Overview = docsDemo(function Overview() {
             onRetry={() => setFailed(false)}
             media={media}
             accessibilityLabel={media ? 'Photo' : undefined}
+            reacted={
+              reacted && !media ? (
+                <>
+                  <Message.Reaction emoji="❤️" avatars={<Avatar name="Sam" variant="gradient" />} />
+                  {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" />} onPress={() => setMine(null)} /> : null}
+                </>
+              ) : undefined
+            }
             reactions={
               menu && reactions ? (
                 <>
                   {REACTIONS.map(([emoji, name]) => (
-                    <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={last === name} onPress={() => setLast(name)}>
+                    <ContextMenu.AccessoryItem
+                      key={name}
+                      accessibilityLabel={name}
+                      selected={mine === emoji}
+                      onPress={() => {
+                        setLast(name);
+                        setMine((was) => (was === emoji ? null : emoji));
+                      }}
+                    >
                       {emoji}
                     </ContextMenu.AccessoryItem>
                   ))}

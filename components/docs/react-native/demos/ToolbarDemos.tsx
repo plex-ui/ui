@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Composer, IconButton, Input, List, ListItem, Message, NavigationButton, SegmentedControl, Toolbar, ToolbarInsetProvider, useTheme, useToolbarInset } from '@plexui/react-native';
-import { ChevronLeftLg, ChevronRightLg, DotsHorizontal, DotsVertical, Filter, PlusLg, SearchLg, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
+import { ChevronLeftLg, ChevronRightLg, Clip, DotsHorizontal, DotsVertical, Filter, PlusLg, SearchLg, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
 import { Animated, Easing, I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
@@ -725,16 +725,28 @@ function StackStage() {
  * call and more at the end. iOS sets it as Messages does, Android as Google Messages.
  */
 export const Conversation = docsDemo(function Conversation() {
+  const android = useNativePlatform() === 'android';
+  const [placement, setPlacement] = useState<(typeof AVATAR_PLACEMENTS)[number]>('end');
   return (
-    <RNScreen screen minHeight={480}>
-      <ToolbarInsetProvider>
-        <ConversationScreen />
-      </ToolbarInsetProvider>
-    </RNScreen>
+    <>
+      <RNScreen screen minHeight={480}>
+        <ToolbarInsetProvider>
+          <ConversationScreen placement={placement} />
+        </ToolbarInsetProvider>
+      </RNScreen>
+      {/* Android sets the picture from the start whatever the placement */}
+      {android ? null : (
+        <DemoControlsBottom style={controlsTableStyle}>
+          <Segments name="avatarPlacement" options={AVATAR_PLACEMENTS} value={placement} onChange={setPlacement} />
+        </DemoControlsBottom>
+      )}
+    </>
   );
 });
 
-function ConversationScreen() {
+const AVATAR_PLACEMENTS = ['top', 'end'] as const;
+
+function ConversationScreen({ placement }: { placement: (typeof AVATAR_PLACEMENTS)[number] }) {
   const bar = useToolbarInset();
   const [text, setText] = useState('');
   const [details, setDetails] = useState(0);
@@ -746,8 +758,8 @@ function ConversationScreen() {
         <Message group="last">The lake, if the weather holds</Message>
         {details > 0 ? <Message.System>{`Opened the details ${details === 1 ? 'once' : `${details} times`}`}</Message.System> : null}
       </ScrollView>
-      <ChatBar onDetails={() => setDetails((count) => count + 1)} />
-      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} />
+      <ChatBar placement={placement} onDetails={() => setDetails((count) => count + 1)} />
+      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} addIcon={<Clip />} onAdd={() => undefined} onVoice={() => undefined} />
     </View>
   );
 }

@@ -42,11 +42,11 @@ test("iOS: the panel takes the keyboard's place under the composer, the strip, t
   expect(outer.height).toBeCloseTo(335, 0)
   const look = await panel(page).evaluate((element) => ({ radius: getComputedStyle(element).borderTopLeftRadius, color: getComputedStyle(element).backgroundColor }))
   expect(look).toEqual({ radius: "30px", color: "rgb(226, 228, 232)" })
-  // The composer over it stands as over a keyboard: 16 from the sides and 16 over it
+  // The composer over it stands as over a keyboard: 8 from the sides and 8 over it
   const composer = page.getByTestId("chat-panel-composer")
   const box = (await composer.boundingBox())!
   expect(box.y + box.height).toBeCloseTo(outer.y, 0)
-  expect(await composer.evaluate((element) => [getComputedStyle(element).paddingLeft, getComputedStyle(element).paddingRight, getComputedStyle(element).paddingBottom])).toEqual(["16px", "16px", "16px"])
+  expect(await composer.evaluate((element) => [getComputedStyle(element).paddingLeft, getComputedStyle(element).paddingRight, getComputedStyle(element).paddingBottom])).toEqual(["8px", "8px", "8px"])
   // The strip: items 28 square every 36.5 from 12 in, their middles 25 under the top; the recent ones' clock first
   const recents = await at(page, "chat-panel-emoji-strip-recents")
   const smileys = await at(page, "chat-panel-emoji-strip-group:Smileys & Emotion")
@@ -175,12 +175,12 @@ test("iOS: the keyboard's button and the field bring the keys back, the field's 
   await page.getByTestId("chat-panel-emoji-keyboard").click()
   await expect(panel(page)).toHaveCount(0)
   await expect(draft(page)).toBeFocused()
-  // No panel and no keyboard in the browser: the composer at the screen's end again, 28 from the sides
-  expect(await composer.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("28px")
+  // No panel and no keyboard in the browser: the composer at the screen's end again, 26 from the sides
+  expect(await composer.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("26px")
   await page.getByTestId("chat-panel-toggle").click()
   await expect(panel(page)).toBeVisible()
   await expect(draft(page)).not.toBeFocused()
-  expect(await composer.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("16px")
+  expect(await composer.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px")
   // The field's own focus brings the keys back too
   await draft(page).click()
   await expect(panel(page)).toHaveCount(0)

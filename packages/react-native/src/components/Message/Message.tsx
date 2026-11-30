@@ -1,5 +1,6 @@
-import { type ComponentRef, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useContext, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import {
+  Platform,
   StyleSheet,
   View,
   type AccessibilityProps,
@@ -12,8 +13,10 @@ import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleF
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
+import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 
@@ -61,6 +64,11 @@ export type MessageProps = {
   reactions?: ReactNode
   /** The reactions bar's name for assistive technologies. @default "Reactions" */
   reactionsLabel?: string
+  /**
+   * The reactions given to the message, drawn in the bubble under its content (`Message.Reaction`s): a capsule each,
+   * the emoji with the pictures of who gave it or a count, as a messenger draws them.
+   */
+  reacted?: ReactNode
   menuOpen?: boolean
   onMenuOpenChange?: (open: boolean) => void
   style?: StyleProp<ViewStyle>
@@ -180,6 +188,7 @@ type BubbleProps = {
   group: MessageGroup
   media: boolean
   children?: ReactNode
+  reacted?: ReactNode
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
   style?: StyleProp<ViewStyle>
@@ -187,7 +196,7 @@ type BubbleProps = {
 } & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole">
 
 /** The bubble alone: what a touch and hold lifts for the context menu, drawn again from its props. */
-function Bubble({ direction, group, media, children, onPress, onLongPress, style, testID, ...a11y }: BubbleProps) {
+function Bubble({ direction, group, media, children, reacted, onPress, onLongPress, style, testID, ...a11y }: BubbleProps) {
   const theme = useTheme()
   const m = metrics(theme)
   const colors = messageColors(theme, direction)
@@ -208,6 +217,52 @@ function Bubble({ direction, group, media, children, onPress, onLongPress, style
   // layout (a phone's, or the web's CSS direction), so the hook is drawn the other way round there
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const left = outgoing === rtl
+  const tailShape = tail ? (
+    <Svg
+      pointerEvents="none"
+      width={TAIL_WIDTH}
+      height={TAIL_TOP + TAIL_BOTTOM}
+      viewBox={`0 ${-TAIL_TOP} ${TAIL_WIDTH} ${TAIL_TOP + TAIL_BOTTOM}`}
+      style={[styles.tail, outgoing ? { end: 0 } : { start: 0 }]}
+    >
+      <Path d={left ? TAIL_LEFT : TAIL_RIGHT} fill={colors.background} />
+    </Svg>
+  ) : null
+  const content = (
+    <TextColorProvider value={colors.color}>
+      {words ? <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>{children}</Text> : children}
+    </TextColorProvider>
+  )
+  if (reacted != null && reacted !== false) {
+    // The reactions in the bubble are buttons of their own: the content is the bubble's element for presses and screen
+    // readers (its menu, its name), the capsules stand beside it, not inside it, where VoiceOver would read them as one.
+    // The content keeps the bubble's padding over and at its sides; the capsules stand 6 under it, 3 out from the text
+    // and 6 over the bubble's foot
+    const padX = media ? 0 : m.padX
+    const named = a11y.accessibilityLabel != null
+    const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : m.padY, paddingBottom: REACTED.top }
+    return (
+      <View testID={testID} style={styles.bubbleBox}>
+        <View ref={ref} style={[styles.bubble, corners, media ? styles.media : { backgroundColor: colors.background }, style]}>
+          {onPress || onLongPress ? (
+            <Pressable {...a11y} onPress={onPress} onLongPress={onLongPress} style={contentStyle}>
+              {content}
+            </Pressable>
+          ) : (
+            <View {...a11y} accessible={named || undefined} accessibilityRole={a11y.accessibilityRole ?? (named && media ? "image" : undefined)} style={contentStyle}>
+              {content}
+            </View>
+          )}
+          <ReactionToneContext.Provider value={reactionTone(theme, direction)}>
+            <View accessibilityRole="list" style={[styles.reacted, { marginHorizontal: padX - REACTED.out, marginBottom: REACTED.bottom }]}>
+              {reacted}
+            </View>
+          </ReactionToneContext.Provider>
+          {tailShape}
+        </View>
+      </View>
+    )
+  }
   const body = (
     <View
       ref={ref}
@@ -218,20 +273,8 @@ function Bubble({ direction, group, media, children, onPress, onLongPress, style
         style,
       ]}
     >
-      <TextColorProvider value={colors.color}>
-        {words ? <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>{children}</Text> : children}
-      </TextColorProvider>
-      {tail ? (
-        <Svg
-          pointerEvents="none"
-          width={TAIL_WIDTH}
-          height={TAIL_TOP + TAIL_BOTTOM}
-          viewBox={`0 ${-TAIL_TOP} ${TAIL_WIDTH} ${TAIL_TOP + TAIL_BOTTOM}`}
-          style={[styles.tail, outgoing ? { end: 0 } : { start: 0 }]}
-        >
-          <Path d={left ? TAIL_LEFT : TAIL_RIGHT} fill={colors.background} />
-        </Svg>
-      ) : null}
+      {content}
+      {tailShape}
     </View>
   )
   if (!onPress && !onLongPress) {
@@ -278,6 +321,7 @@ function MessageRoot({
   menu,
   reactions,
   reactionsLabel = "Reactions",
+  reacted,
   menuOpen,
   onMenuOpenChange,
   style,
@@ -299,6 +343,7 @@ function MessageRoot({
       direction={direction}
       group={group}
       media={media}
+      reacted={reacted}
       onPress={press}
       onLongPress={onLongPress}
       style={[{ maxWidth: "100%" }, bubbleStyle]}
@@ -454,7 +499,93 @@ function MessageSystem({ children, style, testID }: MessageSystemProps) {
 }
 MessageSystem.displayName = "Message.System"
 
-export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem })
+/**
+ * A reaction's capsule in a bubble, measured on a messenger's conversation (iOS, 430pt @3x): 30 tall, the emoji 10 in,
+ * the pictures of who gave it 24 each, 3 from the capsule's end; a count instead, 10 from it. It stands 3 out from the
+ * bubble's text, 6 under its last line and 6 over the bubble's foot.
+ */
+export const MESSAGE_REACTION = { height: 30, start: 10, emoji: 20, gap: 4, avatar: 24, avatarEnd: 3, countEnd: 10, overlap: 6 } as const
+const REACTED = { top: 6, out: 3, bottom: 6, gap: 6 }
+
+/**
+ * Its colors from the bubble's: in a bubble of the accent (iOS's outgoing) the capsule is the bubble's ink, white,
+ * and white at 20% for others' reactions; elsewhere the accent, and the accent at 12% (Android: the primary).
+ */
+type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string }
+const ReactionToneContext = createContext<ReactionTone | null>(null)
+function reactionTone(theme: Theme, direction: MessageDirection): ReactionTone {
+  const colors = messageColors(theme, direction)
+  const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
+  const onAccent = theme.isAndroid ? theme.material.onPrimary : theme.color("--color-text-accent-solid", "#ffffff")
+  if (!theme.isAndroid && direction === "outgoing") {
+    return { mine: colors.color, mineInk: colors.background, other: withAlpha(colors.color, 0.2), otherInk: colors.color }
+  }
+  return { mine: accent, mineInk: onAccent, other: withAlpha(accent, 0.12), otherInk: accent }
+}
+
+export type MessageReactionProps = {
+  /** The emoji given. */
+  emoji: string
+  /** Who gave it: Avatars (24 each, overlapping), as a small conversation shows them. */
+  avatars?: ReactNode
+  /** How many gave it, shown when there are no `avatars`. */
+  count?: number
+  /** One of them is the reader's: the capsule is filled. */
+  selected?: boolean
+  /** A press: take back or give the reaction. */
+  onPress?: () => void
+  /** Its name for assistive technologies. @default the emoji, and the count */
+  accessibilityLabel?: string
+  testID?: string
+}
+
+/** A reaction given to a message, in its bubble (Message's `reacted`). */
+function MessageReaction({ emoji, avatars, count, selected = false, onPress, accessibilityLabel, testID }: MessageReactionProps) {
+  const theme = useTheme()
+  const tone = useContext(ReactionToneContext) ?? reactionTone(theme, "incoming")
+  const r = MESSAGE_REACTION
+  // A fragment of Avatars is several pictures, each in its own slot
+  const pictures = flattenChildren(avatars).filter(isValidElement) as ReactElement[]
+  const fill = selected ? tone.mine : tone.other
+  const ring = pictures.length > 1 ? 1.5 : 0
+  const ink = selected ? tone.mineInk : tone.otherInk
+  const label = accessibilityLabel ?? (count != null && pictures.length === 0 ? `${emoji} ${count}` : emoji)
+  return (
+    <Pressable
+      accessibilityRole={onPress ? "button" : undefined}
+      accessible
+      accessibilityLabel={label}
+      accessibilityState={onPress ? { selected } : undefined}
+      // A button's chosen state on the web is aria-pressed (accessibilityState's selected does not reach the DOM)
+      {...(Platform.OS === "web" && onPress ? ({ "aria-pressed": selected } as object) : null)}
+      onPress={onPress}
+      disabled={!onPress}
+      testID={testID}
+      style={[styles.reaction, { height: r.height, borderRadius: r.height / 2, paddingStart: r.start, paddingEnd: pictures.length > 0 ? r.avatarEnd : r.countEnd, backgroundColor: fill }]}
+    >
+      <Text allowFontScaling={false} style={{ fontSize: r.emoji, lineHeight: r.height - 6 }}>
+        {emoji}
+      </Text>
+      {pictures.length > 0 ? (
+        <View style={[styles.reactionAvatars, { marginStart: r.gap }]}>
+          {pictures.map((picture, index) => (
+            // Overlapping pictures are parted by a ring of the capsule's color
+            <View key={picture.key ?? index} style={[styles.reactionAvatar, { width: r.avatar, height: r.avatar, borderRadius: r.avatar / 2, borderWidth: ring, borderColor: fill, marginStart: index > 0 ? -r.overlap : 0, zIndex: pictures.length - index }]}>
+              {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar - ring * 2 }) : picture}
+            </View>
+          ))}
+        </View>
+      ) : count != null ? (
+        <Text weight="semibold" style={{ marginStart: r.gap, fontSize: 15, lineHeight: 20, color: ink, fontVariant: ["tabular-nums"] }}>
+          {count}
+        </Text>
+      ) : null}
+    </Pressable>
+  )
+}
+MessageReaction.displayName = "Message.Reaction"
+
+export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Reaction: MessageReaction })
 
 const styles = StyleSheet.create({
   row: { alignSelf: "stretch" },
@@ -466,6 +597,10 @@ const styles = StyleSheet.create({
   media: { overflow: "hidden" },
   tail: { position: "absolute", bottom: -TAIL_BOTTOM },
   mark: { marginStart: MARK_GAP },
+  reacted: { flexDirection: "row", flexWrap: "wrap", gap: REACTED.gap },
+  reaction: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start" },
+  reactionAvatars: { flexDirection: "row", alignItems: "center" },
+  reactionAvatar: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
   status: { flexDirection: "row", alignItems: "center" },
   statusMark: { marginEnd: 4 },
   center: { alignSelf: "stretch", alignItems: "center" },

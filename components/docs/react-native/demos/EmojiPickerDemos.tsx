@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Composer, ContextMenu, EmojiPicker, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
-import { Copy, Reply } from '@plexui/react-native/icons';
+import { Avatar, Composer, ContextMenu, EmojiPicker, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
+import { Clip, Copy, Reply } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
 import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
@@ -30,15 +30,20 @@ const REACTIONS = [
 ] as const;
 
 const MESSAGES = [
-  { id: 'free', text: 'Are you free on Saturday?', group: 'first' as const },
-  { id: 'lake', text: 'The lake, if the weather holds', group: 'last' as const },
+  { id: 'free', text: 'Are you free on Saturday?', direction: 'incoming' as const, group: 'first' as const },
+  { id: 'lake', text: 'The lake, if the weather holds', direction: 'incoming' as const, group: 'last' as const },
+  { id: 'in', text: 'Count me in', direction: 'outgoing' as const, group: 'single' as const },
 ];
+
+/** A reaction given: to which message, the emoji, and whether it is the reader's or Sam's. */
+type Given = { id: string; symbol: string; mine: boolean };
 
 type Settings = { recents: boolean; closes: boolean; open: boolean; onOpenChange: (open: boolean) => void };
 
 /**
  * A conversation: a touch and hold on a bubble lifts it with Tapback's reactions over it, and their More opens the
- * picker for any other emoji. A reaction, from the bar or the picker, stands as a line under the messages.
+ * picker for any other emoji. A reaction, from the bar or the picker, stands in the bubble with the picture of who gave
+ * it, as a messenger draws it; a press on the reader's own takes it back.
  */
 function Chat({ recents, closes, open, onOpenChange }: Settings) {
   const bar = useToolbarInset();
@@ -46,8 +51,13 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
   const [used, setUsed] = useState(['❤️', '👍', '😂', '🔥', '🙏']);
   // The bubble the picker reacts to, and the reactions so far
   const [target, setTarget] = useState<string>(MESSAGES[1].id);
-  const [reacted, setReacted] = useState<{ id: string; symbol: string }[]>([]);
-  const react = (id: string, symbol: string) => setReacted((was) => [...was.filter((one) => one.id !== id), { id, symbol }]);
+  const [given, setGiven] = useState<Given[]>([{ id: 'in', symbol: '\u{1F525}', mine: false }]);
+  // The reader gives one reaction to a message: another replaces it, the same one takes it back
+  const react = (id: string, symbol: string) =>
+    setGiven((was) => {
+      const same = was.some((one) => one.mine && one.id === id && one.symbol === symbol);
+      return [...was.filter((one) => !(one.mine && one.id === id)), ...(same ? [] : [{ id, symbol, mine: true }])];
+    });
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
@@ -55,14 +65,16 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
         {MESSAGES.map((message) => (
           <Message
             key={message.id}
+            direction={message.direction}
             group={message.group}
+            reacted={reactedIn(given.filter((one) => one.id === message.id), (symbol) => react(message.id, symbol))}
             reactions={
               <>
                 {REACTIONS.map(([symbol, name]) => (
                   <ContextMenu.AccessoryItem
                     key={name}
                     accessibilityLabel={name}
-                    selected={reacted.some((one) => one.id === message.id && one.symbol === symbol)}
+                    selected={given.some((one) => one.mine && one.id === message.id && one.symbol === symbol)}
                     onPress={() => react(message.id, symbol)}
                   >
                     {symbol}
@@ -92,12 +104,9 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
             {message.text}
           </Message>
         ))}
-        {reacted.map((one) => (
-          <Message.System key={one.id}>{`You reacted ${one.symbol} to “${MESSAGES.find((message) => message.id === one.id)?.text}”`}</Message.System>
-        ))}
       </ScrollView>
       <ChatBar />
-      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} />
+      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} addIcon={<Clip />} onAdd={() => undefined} onVoice={() => undefined} />
       <EmojiPicker
         open={open}
         onOpenChange={onOpenChange}
@@ -111,6 +120,29 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
         }}
       />
     </View>
+  );
+}
+
+/** A message's reactions in its bubble, none when no one reacted: a capsule an emoji, the pictures of who gave it. */
+function reactedIn(given: Given[], onPress: (symbol: string) => void) {
+  const symbols = [...new Set(given.map((one) => one.symbol))];
+  if (symbols.length === 0) return undefined;
+  return (
+    <>
+      {symbols.map((symbol) => {
+        const by = given.filter((one) => one.symbol === symbol);
+        const mine = by.some((one) => one.mine);
+        return (
+          <Message.Reaction
+            key={symbol}
+            emoji={symbol}
+            selected={mine}
+            onPress={mine ? () => onPress(symbol) : undefined}
+            avatars={by.map((one) => (one.mine ? <Avatar key="you" name="You" /> : <Avatar key="sam" name="Sam" variant="gradient" />))}
+          />
+        );
+      })}
+    </>
   );
 }
 

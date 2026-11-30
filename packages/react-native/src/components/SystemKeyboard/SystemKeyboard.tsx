@@ -236,7 +236,13 @@ function useFocusedField(enabled: boolean) {
     const doc = page()
     if (!enabled || !doc) return
     let timer: ReturnType<typeof setTimeout> | undefined
-    const read = () => setField(readKeyboardField(doc.activeElement))
+    const read = () => {
+      const active = doc.activeElement as { closest?: (selector: string) => unknown } | null
+      // A menu opened over the field (a chat composer's add) takes the focus into its overlay and gives it back as it
+      // closes: the keyboard stays up under the menu, as a phone's does
+      if (active?.closest?.('[role="menu"]')) return
+      setField(readKeyboardField(doc.activeElement))
+    }
     // Focus moving from one field to the next blurs the first: the keyboard waits for the next before it goes
     const later = () => {
       clearTimeout(timer)
@@ -555,7 +561,7 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own }: S
   useEffect(() => {
     if (!owning) return
     // The navigation bar under Gboard stands still: the inset is the risen height less it
-    const publish = (value: number) => setDrawnKeyboard(id, Math.max(0, full * value - (full - inset)), full * value)
+    const publish = (value: number) => setDrawnKeyboard(id, Math.max(0, full * value - (full - inset)), full * value, full)
     publish(shown.current)
     const listener = progress.addListener(({ value }) => publish(value))
     return () => progress.removeListener(listener)

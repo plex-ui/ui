@@ -3,19 +3,36 @@ import { DotsVertical, Phone } from '@plexui/react-native/icons';
 
 /**
  * A conversation's bar for the chat demos, floating over the transcript (its height is the ToolbarInsetProvider's top
- * inset): back, and the conversation's picture and name, a press on them for its details. iOS sets it as Messages does,
- * the picture over the name's capsule; Android as Google Messages, an opaque bar with the picture and the name from the
- * start, call and more at the end.
+ * inset): back, and the conversation's picture and name, a press on them for its details. iOS sets it as a messenger
+ * does, the name over its status in a glass capsule and the picture in a glass circle at the end (`placement="top"`:
+ * as Messages, the picture over the name's capsule); Android as Google Messages, an opaque bar with the picture and the
+ * name from the start, call and more at the end.
  */
-export function ChatBar({ name = 'Lake trip', onDetails }: { name?: string; onDetails?: () => void }) {
+export function ChatBar({
+  name = 'Lake trip',
+  status = '3 members',
+  placement = 'end',
+  onDetails,
+}: {
+  name?: string;
+  status?: string;
+  placement?: 'top' | 'end';
+  onDetails?: () => void;
+}) {
   const theme = useTheme();
   const android = theme.isAndroid;
+  const end = !android && placement === 'end';
   return (
     <Toolbar floating background={android ? 'hard' : undefined}>
       <Toolbar.Leading>
         <NavigationButton action="back" />
       </Toolbar.Leading>
-      <Toolbar.Title avatar={<Avatar name={name} variant="gradient" />} onPress={onDetails ?? (() => undefined)}>
+      <Toolbar.Title
+        avatar={<Avatar name={name} variant="gradient" />}
+        avatarPlacement={placement}
+        subtitle={end ? status : undefined}
+        onPress={onDetails ?? (() => undefined)}
+      >
         {name}
       </Toolbar.Title>
       {android ? (

@@ -7,6 +7,29 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.34.0 (2026-11-30)
+
+### Added
+
+- Message `reacted` and `Message.Reaction`: the reactions given to a message, in its bubble under the words, as a messenger draws them (measured on its iOS conversation, 430pt @3x): a capsule 30 tall each, the emoji 10 in, the pictures of who gave it (Avatars at 24, 3 from the capsule's end, overlapping by 6) or a `count` 15 semibold 10 from it; 6 apart, 3 out from the bubble's text, 6 under its last line and 6 over its foot, wrapping onto more rows. The reader's own is `selected`, filled with the accent (in iOS's outgoing bubble white with the accent's ink), the others' the accent at 12% (white at 20% there); Android takes the primary. A press runs `onPress`; each capsule is a button of its own beside the bubble's content, which keeps the bubble's menu and name, and screen readers read the capsules as a list. Its measures are `MESSAGE_REACTION`.
+- Toolbar.Title `avatarPlacement="end"`: a conversation's bar on iOS as a messenger sets it: the name 17 semibold over its `subtitle` (a status, 12 in the secondary gray) centered in a glass capsule 44 tall with the text 15.33 in, and the picture 38 in a glass circle of 44 as the bar's last item, a press on either opening the details (the picture repeats the title's button for touch, hidden from screen readers); Android keeps Google Messages' bar. `TOOLBAR_CONVERSATION.iosEnd` holds the measures.
+- Composer `addIcon`: the add button's icon in place of the plus, a paperclip as a messenger attaches (28 on iOS, as the messenger's paperclip stands 23pt tall in its circle of 40; 24 on Android).
+- Composer `onVoice` and `voiceLabel`: a voice message. While the field is empty a microphone stands at the end, on iOS a glass circle of 40 after the field with the microphone at 30, 24pt tall, as a messenger's, on Android the end circle in the primary container as Google Messages'; text turns it into send, on iOS a circle of 40 in the accent in its place, so the field keeps its width.
+- Docs: the chat demos as a messenger's chat (owner: the chat as in a messenger's screenshot): the bar with the picture at its end and the name over "3 members", a paperclip and a microphone in the composer; the Emoji Picker demo's reactions in the bubbles; the Message page's `reacted` setting, example text, Platforms row and props; the Composer page's `addIcon` and `onVoice` settings, Platforms row and props; the Toolbar page's `avatarPlacement` setting on the Conversation example, Platforms row and props.
+- Example: the chat's messenger bar, Reacted section and a composer with a paperclip and a microphone, tested on iOS for the capsule's height, place and text inset, the name's and the status's sizes, the picture in its circle at the end and a press on either; for the reaction capsules on both platforms (30 tall, the emoji 10 in, a picture of 24 3 from the end, 6 apart, 3 out from the text, 6 over the bubble's foot, the colors, a count 10 from the end, a list, a press taking the reader's back); for the microphone (40 after the field on iOS, 56 in the primary container on Android, the icons at 28 and 30), a press on it, and send in its place with the field as wide; a probe with the composer over the drawn keyboard, tested for its sides and gap over the keys, a press held as a hand holds it on the paperclip and the microphone keeping the field's focus and the keys up, the menu standing over the keys, and its way down with them.
+
+### Changed
+
+- Composer on iOS as a messenger's composer, measured at 3x (owner: the padding over the keyboard is wrong, with the messenger's screenshot): the circles and the field 6 apart, 26 from the screen's sides and 28 from its bottom without the keyboard, 8 from the sides and 8 over it with it, the text 12 in (it was Messages': 12 apart, 28 in, 16 in and 16 over the keys, the text 16 in); Messages' send stays in the field without `onVoice`. Over an Emoji Keyboard it stands as over the keys, 8 and 8.
+
+### Fixed
+
+- Composer over the keyboard drawn on the web: a press on its buttons took the field's focus as it began, so the keys went, the composer moved from under the pointer and the press was lost (owner: it doesn't press, or the keyboard closes). Its buttons leave the field its focus, as a phone's buttons leave its keyboard up; the drawn keyboard stays up under a menu opened over the field and comes back to the field as the menu closes.
+- Menu over a keyboard: it ends its room at the keyboard's top (iOS's and the drawn one on the web), so a menu from a composer's button opens up over the keys; it opened down under them.
+- Composer with the drawn keyboard: as the keys went it stood 22 over its place for their last 200ms, then jumped down and 12 out, and it jumped up at their first frame (owner: the keyboard's movement lags, above all going down). It goes with the keys now, from its place at rest until they pass it, its sides moving from 26 to 8 as they rise.
+- Message.Reaction: on the web the reader's own reaction says so (`aria-pressed`) (Codex r2).
+- Toolbar: a move from a bar whose picture stands at its end (`avatarPlacement="end"`) to a bar with no trailing items fades the picture out with the bar; it went at once (Codex r2).
+
 ## @plexui/react-native 0.33.0 (2026-11-30)
 
 ### Added

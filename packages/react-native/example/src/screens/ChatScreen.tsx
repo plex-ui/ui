@@ -2,6 +2,7 @@ import { Avatar, Composer, ContextMenu, EmojiKeyboard, EmojiPicker, IconButton, 
 import {
   Apple,
   CameraPhoto,
+  Clip,
   ConfettiParty,
   Copy,
   DotsVertical,
@@ -90,6 +91,10 @@ export function ChatScreen() {
   const noteField = useRef<ComponentRef<typeof TextInput>>(null)
   const android = useTheme().isAndroid
   const [details, setDetails] = useState(0)
+  // The reader's own reaction in the bubble, Sam's heart beside it; a press on the reader's takes it back
+  const [mine, setMine] = useState<string | null>("\u{1F44D}")
+  const [voiceDraft, setVoiceDraft] = useState("")
+  const [voiced, setVoiced] = useState(0)
   return (
     <>
       <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}`}>
@@ -109,6 +114,24 @@ export function ChatScreen() {
             ) : null}
           </Toolbar>
         </View>
+        {/* A messenger's bar: the name over its status in a capsule, the picture at the end (iOS; Android keeps its bar) */}
+        {android ? null : (
+          <View style={styles.bleed}>
+            <Toolbar safeArea={false} testID="chat-bar-end">
+              <Toolbar.Leading>
+                <NavigationButton action="back" testID="chat-bar-end-back" />
+              </Toolbar.Leading>
+              <Toolbar.Title
+                avatar={<Avatar name="Lake trip" variant="gradient" />}
+                avatarPlacement="end"
+                subtitle="3 members"
+                onPress={() => setDetails((count) => count + 1)}
+              >
+                Lake trip
+              </Toolbar.Title>
+            </Toolbar>
+          </View>
+        )}
       </Section>
       <Section title="Conversation" note="Runs from one sender, the time between them, a status under the last outgoing">
         <View style={styles.bleed} testID="chat">
@@ -197,7 +220,44 @@ export function ChatScreen() {
           testID="chat-emoji"
         />
       </Section>
-      <Section title="Composer" note={`A "+" with a menu, a field that grows, send once there is text. Sent: ${sentText}`}>
+      <Section title="Reacted" note={`Reactions in the bubble, with who gave them or a count. Mine: ${mine ?? "None"}`}>
+        <View style={styles.bleed}>
+          <Message
+            testID="chat-reacted-in"
+            menu={
+              <ContextMenu.Item icon={<Reply />} onSelect={() => setLast("Reply")}>
+                Reply
+              </ContextMenu.Item>
+            }
+            reacted={
+              <>
+                <Message.Reaction emoji="❤️" avatars={<Avatar name="Sam" variant="gradient" />} testID="chat-reacted-heart" />
+                {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" />} onPress={() => setMine(null)} testID="chat-reacted-mine" /> : null}
+              </>
+            }
+          >
+            Hello
+          </Message>
+          <Message
+            direction="outgoing"
+            testID="chat-reacted-out"
+            reacted={
+              <>
+                <Message.Reaction emoji={"\u{1F525}"} count={3} testID="chat-reacted-count" />
+                <Message.Reaction emoji={"\u{1F602}"} selected avatars={
+                    <>
+                      <Avatar name="You" />
+                      <Avatar name="Sam" variant="gradient" />
+                    </>
+                  } testID="chat-reacted-two" />
+              </>
+            }
+          >
+            The lake was colder than it looks
+          </Message>
+        </View>
+      </Section>
+      <Section title="Composer" note={`A "+" with a menu, a field that grows, send once there is text; a paperclip and a microphone, as a messenger's. Sent: ${sentText}. Voice: ${voiced}`}>
         <View style={styles.bleed}>
           <Composer
             testID="chat-composer"
@@ -217,6 +277,21 @@ export function ChatScreen() {
                 </Menu.Item>
               </>
             }
+          />
+        </View>
+        <View style={styles.bleed}>
+          <Composer
+            testID="chat-voice"
+            value={voiceDraft}
+            onChangeText={setVoiceDraft}
+            onSend={() => {
+              setSentText(voiceDraft.trim())
+              setVoiceDraft("")
+            }}
+            addIcon={<Clip />}
+            onAdd={() => setSentText("Attach")}
+            addLabel="Attach"
+            onVoice={() => setVoiced((count) => count + 1)}
           />
         </View>
       </Section>

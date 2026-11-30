@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
-import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
+import { ActionSheet, Badge, BottomSheet, Button, Chip, Composer, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 
 const ALERTS = [
@@ -485,6 +485,7 @@ export function ProbesScreen() {
       <IconPagesProbe />
       <SheetSearchProbe />
       <EmojiPanelProbe />
+      <ComposerKeysProbe />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -973,6 +974,47 @@ function EmojiPanelProbe() {
             <Button color="secondary" variant="soft" onPress={() => setShown(false)} testID="emoji-panel-close">Close</Button>
           </View>
           <EmojiKeyboard emojis={EMOJIS} groups={EMOJI_GROUPS} recents={["😂", "❤️"]} onSelect={() => undefined} testID="probe-panel" />
+          <SystemKeyboard />
+        </View>
+      </Modal>
+    </>
+  )
+}
+
+/**
+ * A chat's composer over the phone's keyboard, drawn in the browser: a press on its buttons leaves the field its focus
+ * and the keys up, its menu opens over the keys, and it goes down with the keys as they go.
+ */
+function ComposerKeysProbe() {
+  const theme = useTheme()
+  const [shown, setShown] = useState(false)
+  const [draft, setDraft] = useState("")
+  const [said, setSaid] = useState("None")
+  const inset = useKeyboardInset()
+  return (
+    <>
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="composer-keys-open">Composer over the keys</Button>
+      <Modal visible={shown} transparent animationType="none" onRequestClose={() => setShown(false)}>
+        <View style={[styles.barMenus, { position: "absolute", backgroundColor: theme.colors.background, justifyContent: "flex-end", paddingBottom: inset }]} testID="composer-keys-window">
+          <View style={styles.barMenusMiddle}>
+            <Button color="secondary" variant="soft" onPress={() => setShown(false)} testID="composer-keys-close">Close</Button>
+            <Text testID="composer-keys-said">{`Chose: ${said}`}</Text>
+          </View>
+          <Composer
+            value={draft}
+            onChangeText={setDraft}
+            onSend={() => setDraft("")}
+            addIcon={<Clip />}
+            addLabel="Attach"
+            addMenu={
+              <>
+                <Menu.Item onSelect={() => setSaid("Camera")}>Camera</Menu.Item>
+                <Menu.Item onSelect={() => setSaid("Photos")}>Photos</Menu.Item>
+              </>
+            }
+            onVoice={() => setSaid("Voice")}
+            testID="composer-keys"
+          />
           <SystemKeyboard />
         </View>
       </Modal>

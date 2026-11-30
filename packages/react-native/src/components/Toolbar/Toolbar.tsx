@@ -396,7 +396,14 @@ export type ToolbarTitleProps = {
    * Avatar takes the size; any other picture is cut to the circle. See TOOLBAR_CONVERSATION.
    */
   avatar?: ReactNode
-  /** A press on a conversation's title: the person's details. On iOS a chevron follows the name. */
+  /**
+   * Where a conversation's picture stands on iOS: `top`, over the name's capsule, as Messages sets it; `end`, in a
+   * glass circle at the bar's end, the name over the `subtitle` (a status: "last seen recently") in a glass capsule in
+   * the middle, as a messenger's conversation sets its bar. Android keeps the picture at the start beside the name,
+   * the subtitle under it. @default "top"
+   */
+  avatarPlacement?: "top" | "end"
+  /** A press on a conversation's title: the person's details. On iOS a chevron follows the name (`top`). */
   onPress?: () => void
 }
 
@@ -409,6 +416,10 @@ export type ToolbarTitleProps = {
  */
 export const TOOLBAR_CONVERSATION = {
   ios: { avatar: 60, capsule: 33, overlap: 5.33, inset: 14, chevronGap: 6.67, endInset: 11.67, chevron: 12.25 },
+  // `avatarPlacement="end"`, a messenger's conversation on iOS (430pt @3x): a glass capsule 44 tall, its text 15.33 in,
+  // the name 17 semibold over a 12pt status (baselines 20.67 and 36 from its top); the picture 38 in a glass circle 44
+  // at the bar's end
+  iosEnd: { capsule: 44, inset: 15.33, avatar: 38, circle: 44 },
   android: { avatar: 36, start: 8, gap: 12 },
 } as const
 
@@ -592,6 +603,7 @@ function avatarAt(avatar: ReactNode, size: number) {
 function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitleProps; plain: boolean; afterLeading: boolean }) {
   const theme = useTheme()
   const name = textOf(title.children)
+  const subtitle = title.subtitle != null && title.subtitle !== false
   const press = title.onPress
   // A title that opens the details is one button named by the name; one that does not is the bar's header
   const role = press ? { accessibilityRole: "button" as const, accessibilityLabel: title.accessibilityLabel ?? (name || undefined) } : { accessible: true, accessibilityRole: "header" as const, accessibilityLabel: title.accessibilityLabel ?? (name || undefined) }
@@ -600,9 +612,36 @@ function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitle
     return (
       <Pressable {...role} onPress={press} disabled={!press} style={[styles.conversationRow, { minHeight: plain ? 48 : 46, marginStart: afterLeading ? m.start : 14 }]}>
         {avatarAt(title.avatar, m.avatar)}
-        <Text numberOfLines={1} weight={plain ? "regular" : "medium"} style={[styles.conversationName, { marginStart: m.gap, fontSize: plain ? 18 : 17, lineHeight: 22 }]}>
-          {title.children}
-        </Text>
+        <View style={[styles.conversationName, { marginStart: m.gap }]}>
+          <Text numberOfLines={1} weight={plain ? "regular" : "medium"} style={{ fontSize: plain ? 18 : 17, lineHeight: subtitle ? 20 : 22 }}>
+            {title.children}
+          </Text>
+          {subtitle ? (
+            <Text numberOfLines={1} color={plain ? theme.colors.labelSecondary : theme.colors.textSecondary} style={{ fontSize: 14, lineHeight: 18 }}>
+              {title.subtitle}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
+    )
+  }
+  if (title.avatarPlacement === "end") {
+    // The name over its status in a glass capsule; the picture is the bar's last item (EndAvatar)
+    const e = TOOLBAR_CONVERSATION.iosEnd
+    return (
+      <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
+        <Glass radius={e.capsule / 2} interactive={!!press} style={{ height: e.capsule }}>
+          <View style={[styles.conversationLines, { paddingHorizontal: e.inset }]}>
+            <Text numberOfLines={1} weight="semibold" align="center" style={{ fontSize: 17, lineHeight: subtitle ? 20 : 22 }}>
+              {title.children}
+            </Text>
+            {subtitle ? (
+              <Text numberOfLines={1} align="center" color={theme.colors.labelSecondary} style={{ fontSize: 12, lineHeight: 16 }}>
+                {title.subtitle}
+              </Text>
+            ) : null}
+          </View>
+        </Glass>
       </Pressable>
     )
   }
@@ -619,6 +658,43 @@ function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitle
           </Text>
           {press ? <ChevronRightMd size={box} color={textColor(theme, "tertiary")} style={{ marginStart: m.chevronGap - (box * 9) / 24 }} /> : null}
         </View>
+      </Glass>
+    </Pressable>
+  )
+}
+
+/**
+ * A conversation's picture at the bar's end (`avatarPlacement="end"`, iOS): 38 in a glass circle 44, a press the same
+ * as the title's. The title is the one button a screen reader and the Tab key reach; the picture repeats it for touch.
+ */
+/**
+ * A bar's trailing items as it draws them: iOS sets a conversation's picture with `avatarPlacement="end"` as the bar's
+ * last item, after the app's own.
+ */
+function withEndAvatar(trailing: ReactElement | undefined, title: ReactElement<ToolbarTitleProps> | undefined, android: boolean) {
+  if (android || title?.props.avatar == null || title.props.avatarPlacement !== "end") return trailing
+  return (
+    <ToolbarTrailing {...(trailing?.props as ViewProps | undefined)}>
+      {(trailing?.props as ViewProps | undefined)?.children}
+      <EndAvatar title={title.props} />
+    </ToolbarTrailing>
+  )
+}
+
+function EndAvatar({ title }: { title: ToolbarTitleProps }) {
+  const e = TOOLBAR_CONVERSATION.iosEnd
+  return (
+    <Pressable
+      onPress={title.onPress}
+      disabled={!title.onPress}
+      focusable={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      aria-hidden
+      style={{ width: e.circle, height: e.circle }}
+    >
+      <Glass radius={e.circle / 2} interactive={!!title.onPress} style={[styles.endAvatar, { width: e.circle, height: e.circle }]}>
+        {avatarAt(title.avatar, e.avatar)}
       </Glass>
     </Pressable>
   )
@@ -664,13 +740,16 @@ function ToolbarRoot({
   const insets = useSafeAreaInsets()
   // In a floating sheet, which stands over the screen's bottom: the safe area under the sheet is that much less
   const sheetLift = useContext(SheetFloatInsetContext)
-  const { leading, title, content, trailing, rows } = parts(children)
+  const { leading, title, content, trailing: trailingPart, rows } = parts(children)
+  const trailing = withEndAvatar(trailingPart, title, theme.isAndroid)
   const top = placement === "top"
   const mode = background ?? (top && !theme.isAndroid ? "glass" : "soft")
   // An opaque top bar on Android is its classic bar: plain icons, the title from the start, drawn at all times
   const plain = theme.isAndroid && top && mode === "hard"
   // A conversation's title stands from the start on Android, as Google Messages sets it
   const conversation = title?.props.avatar != null
+  // Messages' picture over the name: the bar's items stand at the top of the taller title
+  const avatarOnTop = conversation && title.props.avatarPlacement !== "end"
   const titleAlign = titleAlignProp ?? (plain || (theme.isAndroid && conversation) ? "start" : "center")
   const bar = { placement, plain }
   // Android's bars keep their title in the row: no large title
@@ -972,7 +1051,7 @@ function ToolbarRoot({
                 styles.iosRow,
                 { minHeight: item.height, gap: start || content?.props.fill ? slotGap(theme, bar) : 0 },
                 // A conversation's title is taller than the row: the items stand at its top, as the picture's top
-                conversation && !android && !large ? styles.rowTop : null,
+                avatarOnTop && !android && !large ? styles.rowTop : null,
                 collapsing ? styles.overBackdrop : null,
               ]}
             >
@@ -1082,7 +1161,7 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
   const top = (now.placement ?? "top") === "top"
   const large = (bar: FrameOf) => top && !android && bar.titleStyle === "large"
   // A title's text is the screen's own; its shape sets the row's height
-  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image, avatar: bar.title.props.avatar != null })
+  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image, avatar: bar.title.props.avatar != null, end: bar.title.props.avatarPlacement === "end" })
   const size = (style: StyleProp<ViewStyle>) => {
     const flat = StyleSheet.flatten(style) ?? {}
     return [flat.height, flat.minHeight, flat.maxHeight, flat.paddingTop, flat.paddingBottom, flat.paddingVertical, flat.padding].join()
@@ -1120,7 +1199,8 @@ function planMove(
     fadeThrough: android && !theme.reducedMotion,
     push: (transition.direction ?? "push") === "push",
     keepLeading: alike && sameLook(before.leading, now.leading),
-    keepTrailing: alike && sameLook(before.trailing, now.trailing),
+    // The bar it comes from as it drew its end: with its conversation's picture there, which leaves with it
+    keepTrailing: alike && sameLook(withEndAvatar(before.trailing, before.title, android), now.trailing),
     // A large title riding a scroll sets its background by where the title stands, which each bar knows alone (a shared
     // background is drawn by a copy that lays out no title): each bar draws its own
     keepBackdrop:
@@ -1553,6 +1633,8 @@ const styles = StyleSheet.create({
   // Over the capsule's top
   conversationAvatar: { zIndex: 1 },
   conversationCapsule: { flexDirection: "row", alignItems: "center", height: "100%" },
+  conversationLines: { height: "100%", justifyContent: "center", alignItems: "center" },
+  endAvatar: { alignItems: "center", justifyContent: "center" },
   conversationRow: { flexDirection: "row", alignItems: "center", minWidth: 0 },
   conversationName: { flexShrink: 1 },
   side: { flex: 1, flexBasis: 0 },

@@ -16,21 +16,23 @@ const fieldBox = async (page: Page) => {
 const type = (page: Page, text: string) => page.getByTestId("chat-composer-input").fill(text)
 
 /**
- * iOS 27.2's Messages composer measured at 3x: a glass "+" of 40 and a glass field of 40, 12 apart, 28 from the
- * screen's sides without the keyboard; the send button a 38×28 capsule 6 in from the field's end, there once there is
- * text. Google Messages: a field of 56 with the add inside it and the text at 49.5, the send button a circle of 56
- * 8 after it, 8 from the sides.
+ * A messenger's composer measured at 3x: a glass circle of 40 and a glass field of 40, 6 apart, 26 from the screen's
+ * sides without the keyboard, the text 12 in; Messages' send button in the field, a 38×28 capsule 6 in from its end,
+ * there once there is text. Google Messages: a field of 56 with the add inside it and the text at 49.5, the send
+ * button a circle of 56 8 after it, 8 from the sides.
  */
-test("iOS: a glass plus and field of 40, 12 apart and 28 in; send 38×28 once there is text", async ({ page }) => {
+test("iOS: a glass plus and field of 40, 6 apart and 26 in, the text 12 in; send 38×28 once there is text", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const root = await rect(page, "chat-composer")
   const add = await rect(page, "chat-composer-add")
   expect([Math.round(add.width), Math.round(add.height)]).toEqual([40, 40])
-  expect(Math.abs(add.x - root.x - 28)).toBeLessThan(0.6)
+  expect(Math.abs(add.x - root.x - 26)).toBeLessThan(0.6)
   const box = await fieldBox(page)
   expect(Math.round(box.height)).toBe(40)
-  expect(Math.abs(box.x - (add.x + add.width) - 12)).toBeLessThan(0.6)
-  expect(Math.abs(root.x + root.width - (box.x + box.width) - 28)).toBeLessThan(0.6)
+  expect(Math.abs(box.x - (add.x + add.width) - 6)).toBeLessThan(0.6)
+  expect(Math.abs(root.x + root.width - (box.x + box.width) - 26)).toBeLessThan(0.6)
+  const input = await rect(page, "chat-composer-input")
+  expect(Math.abs(input.x - box.x - 12)).toBeLessThan(0.6)
   // No send while the field is empty
   await expect(page.getByTestId("chat-composer-send")).toHaveCount(0)
   await type(page, "Sounds good, see you there")
@@ -100,4 +102,143 @@ test("Android: Google Messages' field of 56 with the add inside, a send circle o
   expect(ready).not.toBe(empty)
   await page.getByTestId("chat-composer-send").click()
   await expect(page.getByText("Sent: Ok")).toBeVisible()
+})
+
+const voiceField = async (page: Page) => {
+  const handle = await page.getByTestId("chat-voice-input").evaluateHandle((input) => {
+    let element = input as HTMLElement
+    while (element.parentElement && getComputedStyle(element).borderTopLeftRadius === "0px") element = element.parentElement
+    return element
+  })
+  return (await handle.asElement()!.boundingBox())!
+}
+
+/**
+ * A messenger's composer on iOS: a paperclip in the glass circle of the "+", a glass microphone circle of 40 after the
+ * field while it is empty, turning into a send circle of 40 in the accent with text, the field keeping its width.
+ */
+test("iOS: a paperclip and a microphone circle of 40 after the field, send in its place with text", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
+  const root = await rect(page, "chat-voice")
+  const add = page.getByTestId("chat-voice-add")
+  await expect(add).toHaveAttribute("aria-label", "Attach")
+  await expect(add.locator("svg")).toHaveCount(1)
+  // The messenger's paperclip and microphone stand 23 and 24 tall in their circles: the icons at 28 and 30
+  expect(await add.locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(28)
+  expect(await page.getByTestId("chat-voice-voice").locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(30)
+  const box = await voiceField(page)
+  const voice = await rect(page, "chat-voice-voice")
+  await expect(page.getByTestId("chat-voice-voice")).toHaveAttribute("aria-label", "Record Audio")
+  expect([Math.round(voice.width), Math.round(voice.height)]).toEqual([40, 40])
+  expect(Math.abs(voice.x - (box.x + box.width) - 6)).toBeLessThan(0.6)
+  expect(Math.abs(root.x + root.width - (voice.x + voice.width) - 26)).toBeLessThan(0.6)
+  await expect(page.getByTestId("chat-voice-send")).toHaveCount(0)
+  await page.getByTestId("chat-voice-voice").click()
+  await expect(page.getByText(/Voice: 1$/)).toBeVisible()
+  // With text the circle sends: the accent, an arrow, the field as wide as before
+  await page.getByTestId("chat-voice-input").fill("On my way")
+  await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
+  const send = await rect(page, "chat-voice-send")
+  const typed = await voiceField(page)
+  expect([Math.round(send.width), Math.round(send.height)]).toEqual([40, 40])
+  expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
+  expect(Math.abs(typed.width - box.width)).toBeLessThan(0.6)
+  expect(await page.getByTestId("chat-voice-send").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(2, 133, 255)")
+  await page.getByTestId("chat-voice-send").click()
+  await expect(page.getByText(/Sent: On my way\./)).toBeVisible()
+  await expect(page.getByTestId("chat-voice-voice")).toHaveCount(1)
+})
+
+test("Android: the end circle records while the field is empty, in the primary container, and sends with text", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
+  const box = await voiceField(page)
+  const voice = await rect(page, "chat-voice-voice")
+  expect([Math.round(voice.width), Math.round(voice.height)]).toEqual([56, 56])
+  expect(Math.abs(voice.x - (box.x + box.width) - 8)).toBeLessThan(0.6)
+  const container = await page.getByTestId("chat-voice-voice").evaluate((element) => getComputedStyle(element).backgroundColor)
+  // The paperclip inside the field's start
+  const add = await rect(page, "chat-voice-add")
+  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([0, 48])
+  await page.getByTestId("chat-voice-voice").click()
+  await expect(page.getByText(/Voice: 1$/)).toBeVisible()
+  await page.getByTestId("chat-voice-input").fill("Ok")
+  await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
+  const send = await rect(page, "chat-voice-send")
+  expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
+  const primary = await page.getByTestId("chat-voice-send").evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(primary).not.toBe(container)
+  await page.getByTestId("chat-voice-send").click()
+  await expect(page.getByText(/Sent: Ok\./)).toBeVisible()
+})
+
+/**
+ * Over the phone's keyboard drawn in the browser (a probe): 8 from the sides and 8 over the keys; a press on its buttons
+ * leaves the field its focus and the keys up (it took the focus as it began, the keys went and the composer moved from
+ * under the pointer), its menu opens over the keys, and it goes down with them, never stopping over its place at rest
+ * (it stood 22 over it for 200ms, then jumped down and 12 out).
+ */
+test("iOS: over the drawn keyboard a press keeps the keys up, the menu opens over them, the composer goes down with them", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("composer-keys-open").click()
+  const input = page.getByTestId("composer-keys-input")
+  await input.click()
+  await expect(page.getByTestId("keyboard")).toBeVisible()
+  await page.waitForTimeout(600)
+  const keys = (await page.getByTestId("keyboard").boundingBox())!
+  const root = page.getByTestId("composer-keys")
+  const add = page.getByTestId("composer-keys-add")
+  const at = (await add.boundingBox())!
+  expect(await root.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px")
+  expect(keys.y - (at.y + at.height)).toBeCloseTo(8, 0)
+  // A press as a hand makes it, the button down a moment before it lets go
+  const press = async (box: { x: number; y: number; width: number; height: number }) => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(120)
+    await page.mouse.up()
+  }
+  await press(at)
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await page.waitForTimeout(500)
+  // The keys stay up under it and the menu stands over them, its foot on the button's
+  await expect(page.getByTestId("keyboard")).toBeVisible()
+  expect(((await page.getByTestId("keyboard").boundingBox())!).y).toBeCloseTo(keys.y, 0)
+  const panel = (await menu.boundingBox())!
+  expect(panel.y + panel.height).toBeCloseTo(at.y + at.height, 0)
+  await page.getByRole("menuitem", { name: "Photos" }).click()
+  await expect(page.getByTestId("composer-keys-said")).toHaveText("Chose: Photos")
+  await expect(input).toBeFocused()
+  await expect(page.getByTestId("keyboard")).toBeVisible()
+  // The microphone too
+  await press((await page.getByTestId("composer-keys-voice").boundingBox())!)
+  await expect(page.getByTestId("composer-keys-said")).toHaveText("Chose: Voice")
+  await expect(input).toBeFocused()
+  // Down with the keys: the button's place each frame, from the keys' going to their end
+  const frames = await page.evaluate(async () => {
+    const button = document.querySelector('[data-testid="composer-keys-add"]')!
+    const field = document.querySelector('[data-testid="composer-keys-input"]') as HTMLElement
+    const out: number[] = []
+    field.blur()
+    await new Promise<void>((done) => {
+      const step = () => {
+        out.push(button.getBoundingClientRect().y)
+        if (out.length < 40) requestAnimationFrame(step)
+        else done()
+      }
+      requestAnimationFrame(step)
+    })
+    return out
+  })
+  const rest = frames[frames.length - 1]
+  // It reaches its place at rest without standing still over it on the way: from its first move on, never three
+  // frames in one place before it is there
+  const start = frames.findIndex((y) => y > frames[0] + 0.5)
+  const reached = frames.findIndex((y) => Math.abs(y - rest) < 0.5)
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(reached).toBeGreaterThan(start)
+  for (let index = start + 2; index < reached; index++) expect(frames[index] - frames[index - 2]).toBeGreaterThan(0.1)
+  expect(await root.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("26px")
 })

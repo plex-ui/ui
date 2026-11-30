@@ -7,9 +7,11 @@ metaDescription: A chat's message composer as iOS 27's Messages and Google Messa
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Composer, Menu, ToolbarInsetProvider, useToolbarInset } from "@plexui/react-native"
-import { CameraPhoto, ImageSquare, MapPin } from "@plexui/react-native/icons"
+import { CameraPhoto, Clip, ImageSquare, MapPin } from "@plexui/react-native/icons"
 
 const [add, setAdd] = useState("menu") // or "press", "none"
+const [addIcon, setAddIcon] = useState("paperclip") // or "plus"
+const [voice, setVoice] = useState(true)
 const [endAdornment, setEndAdornment] = useState(false)
 const [disabled, setDisabled] = useState(false)
 const [text, setText] = useState("")
@@ -30,6 +32,8 @@ const bar = useToolbarInset()
     }}
     disabled={disabled}
     onAdd={add === "press" ? openPicker : undefined}
+    addIcon={addIcon === "paperclip" ? <Clip /> : undefined}
+    onVoice={voice ? recordVoice : undefined}
     addMenu={
       add === "menu" ? (
         <>
@@ -58,9 +62,9 @@ const bar = useToolbarInset()
 ### Overview
 
 <ComponentPreview details={<>
-  <p>The composer stands at the end of a chat screen: a &quot;+&quot;, a field for the message and a send button. On iOS it is iOS 27&apos;s Messages composer, measured on the simulator: a glass circle of 40 with its plus, then a glass field capsule of 40, 12 apart, 28 from the screen&apos;s sides and bottom edge. The text is 17pt on 22, 16 in. Once there is text, the send button appears 6 in from the field&apos;s end, a 38×28 capsule in the accent with an arrow up. With the keyboard up, the composer moves in to 16 from the sides and stands 16 over the keyboard. On Android it is Google Messages&apos;s, measured on the emulator: a field capsule of 56 in the surface container, the add inside its start and the text 16sp on 24. A send circle of 56 in the primary color stands 8 after the field, 8 from the screen&apos;s sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material&apos;s disabled button. Over an <a href="/react-native/components/emoji-keyboard">Emoji Keyboard</a> in the keyboard&apos;s place it stands as over the keyboard; <code>onFocus</code> tells the app the field has the focus, for the keys to come back in the panel&apos;s place.</p>
+  <p>The composer stands at the end of a chat screen: a &quot;+&quot;, a field for the message and a send button. On iOS it is a messenger&apos;s composer, measured at 3x: a glass circle of 40 with its plus, then a glass field capsule of 40, 6 apart, 26 from the screen&apos;s sides and 28 from its bottom edge. The text is 17pt on 22, 12 in. Once there is text, Messages&apos;s send button appears 6 in from the field&apos;s end, a 38×28 capsule in the accent with an arrow up. With the keyboard up, the composer moves in to 8 from the sides and stands 8 over the keyboard, moving with it as it rises and goes. A press on its buttons leaves the field its focus, so the keyboard stays up, as a phone&apos;s buttons leave it; a menu from the &quot;+&quot; opens over the keyboard. On Android it is Google Messages&apos;s, measured on the emulator: a field capsule of 56 in the surface container, the add inside its start and the text 16sp on 24. A send circle of 56 in the primary color stands 8 after the field, 8 from the screen&apos;s sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material&apos;s disabled button. Over an <a href="/react-native/components/emoji-keyboard">Emoji Keyboard</a> in the keyboard&apos;s place it stands as over the keyboard; <code>onFocus</code> tells the app the field has the focus, for the keys to come back in the panel&apos;s place.</p>
   <p>The field grows with its text, a line at a time, up to <code>maxLines</code> (six), then its text scrolls; the send button stays on its last line. <code>onSend</code> is called by the send button, and in a browser by the return key (shift and return start a new line). On a phone, return always starts a new line.</p>
-  <p><code>onAdd</code> is called by a press on the &quot;+&quot;. <code>addMenu</code> takes Menu items instead: the &quot;+&quot; opens them, as Messages&apos;s does. With neither, there is no &quot;+&quot;. <code>endAdornment</code> puts controls inside the field&apos;s end, before the send button: <code>Composer.Adornment</code> is one, Google Messages&apos;s emoji or gallery button. Its icon is 24dp in a 48dp target on Android, 22pt in the secondary gray on iOS. <code>accessory</code> stands over the field, within the composer: a reply or an edit the message belongs to. <code>disabled</code> dims the composer and stops its parts.</p>
+  <p><code>onAdd</code> is called by a press on the &quot;+&quot;. <code>addMenu</code> takes Menu items instead: the &quot;+&quot; opens them, as Messages&apos;s does. With neither, there is no &quot;+&quot;. <code>addIcon</code> puts another icon in its place: a paperclip, as a messenger attaches (28 on iOS, as a messenger&apos;s paperclip stands 23pt tall in its circle; 24dp on Android). <code>onVoice</code> records a voice message: while the field is empty a microphone stands at the end, on iOS a glass circle of 40 after the field with the microphone at 30, 24pt tall, as a messenger&apos;s, on Android the end circle in the primary container as Google Messages&apos;s; text turns it into send, on iOS a circle of 40 in the accent in its place so the field keeps its width. <code>voiceLabel</code> names it (Record Audio). <code>endAdornment</code> puts controls inside the field&apos;s end, before the send button: <code>Composer.Adornment</code> is one, Google Messages&apos;s emoji or gallery button. Its icon is 24dp in a 48dp target on Android, 22pt in the secondary gray on iOS. <code>accessory</code> stands over the field, within the composer: a reply or an edit the message belongs to. <code>disabled</code> dims the composer and stops its parts.</p>
   <p><code>floating</code> stands the composer over the end of the screen. The transcript runs on under it, as under a floating bar. On iOS the window does not resize for the keyboard, so the composer rises over it; on Android the window ends over the keyboard. Inside a <code>ToolbarInsetProvider</code>, its room is the bottom of <code>useToolbarInset</code>: its height, and the keyboard under it once it rises, so a list can end clear of it. Without <code>floating</code>, it takes its own room at the end of the screen. Between its parts, touches reach what is under it.</p>
 </>} code={overviewCode} previewMinHeight={560}>
   <RNExample demo="composer/Overview" />
@@ -70,8 +74,9 @@ const bar = useToolbarInset()
 
 | | iOS 27 | Android |
 | --- | --- | --- |
-| Native component | None: the Messages composer | None: the Google Messages composer |
-| Look | A glass &quot;+&quot; circle of 40 and a glass field of 40, the send a 38×28 accent capsule inside the field once there is text | A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
+| Native component | None: a messenger&apos;s composer, Messages&apos;s send in the field | None: the Google Messages composer |
+| Look | A glass &quot;+&quot; circle of 40 and a glass field of 40, 6 apart, 26 from the sides (8 over the keyboard), the send a 38×28 accent capsule inside the field once there is text | A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
+| `onVoice` | A glass microphone circle of 40 after the field, an accent send circle once there is text | The end circle with a microphone in the primary container, send once there is text |
 
 ## API
 
@@ -85,6 +90,9 @@ const bar = useToolbarInset()
   { prop: "onAdd", type: "() => void", description: "A press on the \"+\": iOS's glass circle before the field, Android's add inside the field's start" },
   { prop: "addMenu", type: "ReactNode", description: "Menu items the \"+\" opens instead of calling onAdd" },
   { prop: "addLabel", type: "string", default: '"Add"', description: "The \"+\"'s name for assistive technologies" },
+  { prop: "addIcon", type: "ReactNode", description: "The add button's icon in place of the plus: a paperclip, as a messenger attaches; 28 on iOS, 24 on Android" },
+  { prop: "onVoice", type: "() => void", description: "Records a voice message: a microphone at the end while the field is empty (a glass circle after the field on iOS, the end circle in the primary container on Android), send once there is text" },
+  { prop: "voiceLabel", type: "string", default: '"Record Audio"', description: "The microphone's name for assistive technologies" },
   { prop: "sendLabel", type: "string", default: '"Send"', description: "The send button's name for assistive technologies" },
   { prop: "endAdornment", type: "ReactNode", description: "Controls inside the field's end, before the send button: Composer.Adornment" },
   { prop: "accessory", type: "ReactNode", description: "Content over the field, within the composer: a reply or an edit the message belongs to" },
@@ -95,7 +103,7 @@ const bar = useToolbarInset()
   { prop: "onFocus", type: "() => void", description: "Called as the field takes the focus: an Emoji Keyboard in the keyboard's place gives way to the keys" },
   { prop: "inputRef", type: "Ref<TextInput>", description: "Ref to the field's TextInput" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the composer" },
-  { prop: "testID", type: "string", description: "Test id of the composer; its parts are testID-add, testID-input and testID-send" },
+  { prop: "testID", type: "string", description: "Test id of the composer; its parts are testID-add, testID-input, testID-send and testID-voice" },
 ]} />
 
 ### Composer.Adornment

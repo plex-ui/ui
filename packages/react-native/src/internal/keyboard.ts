@@ -7,17 +7,20 @@ const current = () => (Platform.OS !== "web" && Keyboard.isVisible() ? (Keyboard
 // The keyboard SystemKeyboard draws on the web: its inset, as the system reports a real one
 let drawn = 0
 let drawnFull = 0
+let drawnUp = 0
 let drawnBy: symbol | null = null
 const drawnListeners = new Set<() => void>()
 /**
  * `inset`: what the system would report (Android's leaves out the navigation bar); `full`: from the screen's bottom
- * edge. `by` is the keyboard that draws; another one's clearing it later leaves its height as it is.
+ * edge; `up`: `full` once it is all the way up, as it moves. `by` is the keyboard that draws; another one's clearing it
+ * later leaves its height as it is.
  */
-export function setDrawnKeyboard(by: symbol, inset: number, full = inset) {
+export function setDrawnKeyboard(by: symbol, inset: number, full = inset, up = full) {
   drawnBy = by
-  if (inset === drawn && full === drawnFull) return
+  if (inset === drawn && full === drawnFull && up === drawnUp) return
   drawn = inset
   drawnFull = full
+  drawnUp = up
   drawnListeners.forEach((listener) => listener())
 }
 export function clearDrawnKeyboard(by: symbol) {
@@ -78,6 +81,14 @@ export function useKeyboardHeight(active: boolean) {
  */
 export function useKeyboardInset() {
   return useSyncExternalStore(subscribeDrawn, () => (Platform.OS === "web" ? drawnFull : 0), () => 0)
+}
+
+/**
+ * How far the drawn keyboard has risen, 0 (down) to 1 (up), for what moves with it (a composer's sides): the share of
+ * its height that stands over the screen's edge. 0 on iOS and Android, where the keyboard's own events tell it.
+ */
+export function useKeyboardRise() {
+  return useSyncExternalStore(subscribeDrawn, () => (Platform.OS === "web" && drawnUp > 0 ? Math.min(1, drawnFull / drawnUp) : 0), () => 0)
 }
 
 // The software keyboard's last height on a phone (iOS from the screen's bottom edge, Android over its navigation bar),

@@ -1,6 +1,7 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, I18nManager, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
+import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
 import ArrowLeftLg from "../../icons/plex/ArrowLeftLg"
@@ -461,6 +462,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
+  // The keyboard's top from the screen's bottom edge: iOS keeps a field's keyboard up over a menu's window, and the web
+  // keeps the drawn one up under a menu opened over a field
+  const keyboardHeight = useKeyboardHeight(open)
+  const drawnKeyboard = useKeyboardInset()
+  const keyboardTop = Platform.OS === "web" ? drawnKeyboard : keyboardHeight
   // Unknown until the panel's first layout, which stands off the screen: a guess would show it flip
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [barSize, setBarSize] = useState<Size | null>(null)
@@ -510,7 +516,8 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // At least 30 from the top and the bottom and 12 from the sides, as the web's phone menu keeps (its collision padding)
   const margin = 12
   const topEdge = Math.max(insets.top + 8, 30)
-  const bottomEdge = Math.max(insets.bottom + 8, 30)
+  // A keyboard up under the menu (one opened over a field, a chat composer's add) ends the room as the screen's edge
+  const bottomEdge = Math.max(insets.bottom + 8, 30, keyboardTop > 0 ? keyboardTop + 8 : 0)
   const rtl = isRTL()
   // UIKit lines a button's menu up by where the button stands, as it places a context menu (ref-app menus-context):
   // in the left third at the button's left edge, in the right third at its right edge, else centred on it; `align`
@@ -531,7 +538,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const fitsBelow = below + height <= window.height - bottomEdge
   // Opened up over its trigger, its foot on the trigger's but no lower than the safe area's: a bottom bar's button
   // reaches 6 under it, the menu's foot at the safe area's (iOS 27.2, menus-bar4: 840 over a button down to 846)
-  const above = over ? Math.min(box.y + box.height, window.height - insets.bottom) - height : box.y - gap - height
+  const above = over ? Math.min(box.y + box.height, window.height - Math.max(insets.bottom, keyboardTop)) - height : box.y - gap - height
   let top = size == null ? -window.height - 1000 : fitsBelow ? below : Math.max(topEdge, above)
   // It grows from the middle of the edge it is tied to: its top as it opens down, its bottom as it opens up
   let opensUp = size != null && !fitsBelow
@@ -1269,6 +1276,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
+  const drawnKeyboard = useKeyboardInset()
   const m = theme.material
   const reduced = theme.reducedMotion
   const rtl = isRTL()
@@ -1319,7 +1327,8 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const over = cover !== false
   const margin = 8
   const topEdge = insets.top + margin
-  const bottomEdge = insets.bottom + margin
+  // The keyboard drawn on the web stays up under a menu opened over a field: the room ends over it
+  const bottomEdge = Math.max(insets.bottom + margin, web && drawnKeyboard > 0 ? drawnKeyboard + margin : 0)
   // The start edges line up (Compose's MenuPosition follows the layout direction)
   const alignsLeft = (align === "start") !== rtl
   // A context menu's accessory bar: 8 over the element when it fits there, else 8 under it; by the third of the

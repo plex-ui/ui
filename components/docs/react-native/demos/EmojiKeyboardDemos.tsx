@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactElement } from 'react';
 import { Composer, EmojiKeyboard, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
-import { Apple, ConfettiParty, Flag, Heart, Keyboard, Lightbulb, Paw, Plane, SimpleSmile, User } from '@plexui/react-native/icons';
+import { Apple, Clip, ConfettiParty, Flag, Heart, Keyboard, Lightbulb, Paw, Plane, SimpleSmile, User } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
 import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
@@ -58,6 +58,9 @@ function Chat({ recents, clears, keyboard, backspace }: Settings) {
         value={text}
         onChangeText={setText}
         onSend={() => setText('')}
+        addIcon={<Clip />}
+        onAdd={() => undefined}
+        onVoice={() => undefined}
         // The field's focus brings the keys back in the panel's place
         onFocus={() => setPanel(false)}
         inputRef={field}

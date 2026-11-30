@@ -334,3 +334,165 @@ test("Android: a conversation's bar as Google Messages', the picture 36 8 after 
   expect(Number(bar.font[1]) === 400 && !/[5-9]00|medium|semi|bold/i.test(bar.font[2])).toBe(true)
   expect(bar.call).not.toBeNull()
 })
+
+/**
+ * A messenger's bar on iOS (`avatarPlacement="end"`, measured at 430pt @3x): Back's glass circle, the name over its
+ * status in a glass capsule 44 tall with the text 15.33 in, and the picture 38 in a glass circle of 44 at the end.
+ */
+test("iOS: a messenger's bar, the name over its status in a capsule of 44, the picture 38 in a circle of 44 at the end", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bar = await page.getByTestId("chat-bar-end").evaluate((root) => {
+    const origin = root.getBoundingClientRect()
+    const at = (element: Element | null | undefined) => {
+      if (!element) return null
+      const box = element.getBoundingClientRect()
+      return { x: +(box.x - origin.x).toFixed(2), y: +(box.y - origin.y).toFixed(2), width: +box.width.toFixed(2), height: +box.height.toFixed(2) }
+    }
+    const title = root.querySelector('[role="button"][aria-label="Lake trip"]')!
+    const sized = (scope: Element, width: number | null, height: number) =>
+      Array.from(scope.querySelectorAll("div")).find((element) => {
+        const box = element.getBoundingClientRect()
+        return Math.abs(box.height - height) < 0.3 && (width == null || Math.abs(box.width - width) < 0.3)
+      })
+    const text = (content: string) => Array.from(title.querySelectorAll("div")).find((element) => element.textContent === content && element.children.length === 0)!
+    const name = text("Lake trip")
+    const status = text("3 members")
+    // The picture's circle: the last 44 box of the bar, past its middle
+    const end = Array.from(root.querySelectorAll("div"))
+      .filter((element) => {
+        const box = element.getBoundingClientRect()
+        return Math.abs(box.width - 44) < 0.3 && Math.abs(box.height - 44) < 0.3 && box.x - origin.x > origin.width / 2
+      })
+      .pop()!
+    return {
+      width: origin.width,
+      back: at(root.querySelector('[data-testid="chat-bar-end-back"]')),
+      capsule: at(sized(title, null, 44)),
+      name: at(name),
+      status: at(status),
+      fonts: [getComputedStyle(name).fontSize, getComputedStyle(name).fontWeight, getComputedStyle(name).fontFamily, getComputedStyle(status).fontSize],
+      circle: at(end),
+      hidden: end.closest('[aria-hidden="true"]') != null,
+      picture: at(sized(end, 38, 38)),
+    }
+  })
+  // The capsule 44 in the middle of the bar, in line with Back
+  expect(bar.capsule!.height).toBeCloseTo(44, 1)
+  expect(bar.capsule!.x + bar.capsule!.width / 2).toBeCloseTo(bar.width / 2, 0)
+  expect(bar.capsule!.y + 22).toBeCloseTo(bar.back!.y + bar.back!.height / 2, 0)
+  // The name 17 semibold over the status 12, centered, the longer 15.33 in
+  expect(bar.fonts[0]).toBe("17px")
+  expect(Number(bar.fonts[1]) >= 590 || /600|semi/i.test(bar.fonts[2])).toBe(true)
+  expect(bar.fonts[3]).toBe("12px")
+  expect(bar.name!.x - bar.capsule!.x).toBeCloseTo(15.33, 0)
+  expect(bar.name!.x + bar.name!.width / 2).toBeCloseTo(bar.capsule!.x + bar.capsule!.width / 2, 0)
+  expect(bar.status!.y).toBeGreaterThan(bar.name!.y + bar.name!.height - 1)
+  // The picture 38 in a glass circle 44 at the end, as far from it as Back from the start
+  expect([bar.circle!.width, bar.circle!.height]).toEqual([44, 44])
+  expect(bar.picture!.width).toBeCloseTo(38, 1)
+  expect(bar.picture!.x + 19).toBeCloseTo(bar.circle!.x + 22, 1)
+  expect(bar.width - (bar.circle!.x + 44)).toBeCloseTo(bar.back!.x, 0)
+  expect(bar.circle!.y).toBeCloseTo(bar.back!.y, 0)
+  expect(bar.hidden).toBe(true)
+  // The title is one button for the details; the picture repeats it for touch, hidden from screen readers
+  const before = Number((await page.getByText(/Details opened: \d+/).textContent())!.match(/\d+/)![0])
+  await page.getByTestId("chat-bar-end").getByRole("button", { name: "Lake trip" }).click()
+  await expect(page.getByText(`Details opened: ${before + 1}`)).toBeVisible()
+  const circle = (await page.getByTestId("chat-bar-end").boundingBox())!
+  await page.mouse.click(circle.x + bar.circle!.x + 22, circle.y + bar.circle!.y + 22)
+  await expect(page.getByText(`Details opened: ${before + 2}`)).toBeVisible()
+})
+
+/** A reaction's capsule in its bubble: the capsule, its pictures, its words and the bubble around it. */
+const reaction = (page: Page, id: string, message: string) =>
+  page.evaluate(
+    ([id, message]) => {
+      const chip = document.querySelector(`[data-testid="${id}"]`)!
+      const bubble = document.querySelector(`[data-testid="${message}-bubble"] > div`)!
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect()
+        return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
+      }
+      // An Avatar's outermost round box each (its fill nests boxes of the same size)
+      const round = (element: Element) => {
+        const rect = element.getBoundingClientRect()
+        return Math.abs(rect.width - rect.height) < 0.3 && rect.width >= 20 && rect.width <= 25 && getComputedStyle(element).borderTopLeftRadius !== "0px"
+      }
+      const pictures = Array.from(chip.querySelectorAll("div")).filter((element) => round(element) && !(element.parentElement && round(element.parentElement)))
+      const words = Array.from(chip.querySelectorAll("div")).filter((element) => element.children.length === 0 && element.textContent)
+      const range = (element: Element) => {
+        const selection = document.createRange()
+        selection.selectNodeContents(element)
+        const rect = selection.getBoundingClientRect()
+        return { x: rect.x, width: rect.width, size: getComputedStyle(element).fontSize, weight: getComputedStyle(element).fontWeight, family: getComputedStyle(element).fontFamily, color: getComputedStyle(element).color }
+      }
+      return {
+        chip: box(chip),
+        fill: getComputedStyle(chip).backgroundColor,
+        radius: getComputedStyle(chip).borderTopLeftRadius,
+        label: chip.getAttribute("aria-label"),
+        bubble: box(bubble),
+        pictures: pictures.map(box),
+        words: words.map(range),
+        list: chip.parentElement?.getAttribute("role"),
+        // A button of its own, not inside the bubble's: no element around it takes the focus or a press
+        nested: chip.parentElement?.closest('[tabindex], [role="button"]') != null,
+      }
+    },
+    [id, message] as const,
+  )
+
+for (const platform of ["ios", "android"] as const) {
+  test(`reactions in the bubble: capsules of 30, pictures of 24 3 from the end, 6 over the bubble's foot (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "chat" })
+    await page.getByTestId("chat-reacted-in").scrollIntoViewIfNeeded()
+    const mine = await reaction(page, "chat-reacted-mine", "chat-reacted-in")
+    const heart = await reaction(page, "chat-reacted-heart", "chat-reacted-in")
+    // A capsule 30 tall, the emoji 10 in, one picture of 24 3 from its end and its top
+    expect(mine.chip.height).toBeCloseTo(30, 1)
+    expect(mine.radius).toBe("15px")
+    expect(mine.pictures).toHaveLength(1)
+    expect(mine.pictures[0].width).toBeCloseTo(24, 1)
+    expect(mine.chip.x + mine.chip.width - (mine.pictures[0].x + 24)).toBeCloseTo(3, 1)
+    expect(mine.pictures[0].y - mine.chip.y).toBeCloseTo(3, 1)
+    expect(mine.words[0].x - mine.chip.x).toBeCloseTo(10, 0)
+    // In a row 6 apart, 3 out from the bubble's text, 6 over the bubble's foot; read as a list
+    expect(mine.chip.x - (heart.chip.x + heart.chip.width)).toBeCloseTo(6, 1)
+    const padX = platform === "ios" ? 15 : 16
+    expect(heart.chip.x - heart.bubble.x).toBeCloseTo(padX - 3, 1)
+    expect(heart.bubble.y + heart.bubble.height - (heart.chip.y + heart.chip.height)).toBeCloseTo(6, 1)
+    expect(mine.list).toBe("list")
+    expect(mine.nested).toBe(false)
+    // The bubble's content still opens its menu
+    await page.getByTestId("chat-reacted-in-bubble").getByText("Hello").click({ button: "right" })
+    await expect(page.getByRole("menuitem", { name: "Reply" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("menuitem", { name: "Reply" })).toHaveCount(0)
+    // The reader's own filled with the accent, Sam's the accent at 12%
+    if (platform === "ios") {
+      expect(mine.fill).toBe("rgb(2, 133, 255)")
+      expect(heart.fill).toBe("rgba(2, 133, 255, 0.12)")
+    } else {
+      expect(heart.fill.startsWith("rgba(") && heart.fill.endsWith(", 0.12)")).toBe(true)
+      expect(heart.fill.replace("rgba", "rgb").replace(", 0.12)", ")")).toBe(mine.fill)
+    }
+    // In iOS's outgoing bubble the reader's is white with the accent's ink; a count stands 10 from the end, 15 semibold
+    const two = await reaction(page, "chat-reacted-two", "chat-reacted-out")
+    const count = await reaction(page, "chat-reacted-count", "chat-reacted-out")
+    expect(two.pictures).toHaveLength(2)
+    expect(two.pictures[1].x - two.pictures[0].x).toBeCloseTo(24 - 6, 0)
+    if (platform === "ios") {
+      expect(two.fill).toBe("rgb(255, 255, 255)")
+      expect(count.fill).toBe("rgba(255, 255, 255, 0.2)")
+    }
+    const digits = count.words.find((word) => word.size === "15px")!
+    expect(digits).toBeTruthy()
+    expect(count.chip.x + count.chip.width - (digits.x + digits.width)).toBeCloseTo(10, 0)
+    expect(Number(digits.weight) >= 590 || /600|semi/i.test(digits.family)).toBe(true)
+    expect(count.label).toBe("\u{1F525} 3")
+    // A press on the reader's own takes it back
+    await page.getByTestId("chat-reacted-mine").click()
+    await expect(page.getByText("Mine: None")).toBeVisible()
+    await expect(page.getByTestId("chat-reacted-mine")).toHaveCount(0)
+  })
+}

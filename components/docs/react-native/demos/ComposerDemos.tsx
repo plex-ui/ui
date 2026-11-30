@@ -1,19 +1,32 @@
 import { useState } from 'react';
 import { Composer, Menu, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
-import { CameraPhoto, ImageSquare, MapPin } from '@plexui/react-native/icons';
+import { CameraPhoto, Clip, ImageSquare, MapPin } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { ChatBar } from './chatBar';
 
 const ADDS = ['none', 'press', 'menu'] as const;
+const ADD_ICONS = ['plus', 'paperclip'] as const;
 
 type Sent = { id: number; text: string };
 
 /**
  * A conversation between its bar and its composer: the transcript runs on under both and ends clear of them.
  */
-function Chat({ add, disabled, adornment }: { add: (typeof ADDS)[number]; disabled: boolean; adornment: boolean }) {
+function Chat({
+  add,
+  addIcon,
+  voice,
+  disabled,
+  adornment,
+}: {
+  add: (typeof ADDS)[number];
+  addIcon: (typeof ADD_ICONS)[number];
+  voice: boolean;
+  disabled: boolean;
+  adornment: boolean;
+}) {
   const bar = useToolbarInset();
   const [text, setText] = useState('');
   const [sent, setSent] = useState<Sent[]>([]);
@@ -43,6 +56,8 @@ function Chat({ add, disabled, adornment }: { add: (typeof ADDS)[number]; disabl
         onSend={send}
         disabled={disabled}
         onAdd={add === 'press' ? () => setAdded('Add') : undefined}
+        addIcon={addIcon === 'paperclip' ? <Clip /> : undefined}
+        onVoice={voice ? () => setAdded('Record Audio') : undefined}
         addMenu={
           add === 'menu' ? (
             <>
@@ -71,22 +86,27 @@ function AdornmentButton({ onPress }: { onPress: () => void }) {
 
 /**
  * The composer with every setting, over a conversation: what is sent comes in as an outgoing message, the "+" adds
- * by a press or opens a menu, and a control can stand inside the field's end.
+ * by a press or opens a menu (a paperclip in its place, as a messenger attaches), a microphone at the end records a
+ * voice message while the field is empty, and a control can stand inside the field's end.
  */
 export const Overview = docsDemo(function Overview() {
   const [add, setAdd] = useState<(typeof ADDS)[number]>('menu');
   const [disabled, setDisabled] = useState(false);
   const [adornment, setAdornment] = useState(false);
+  const [addIcon, setAddIcon] = useState<(typeof ADD_ICONS)[number]>('paperclip');
+  const [voice, setVoice] = useState(true);
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="add" options={ADDS} value={add} onChange={setAdd} />
+        {add !== 'none' && <Segments name="addIcon" options={ADD_ICONS} value={addIcon} onChange={setAddIcon} />}
+        <DemoControlBoolean name="onVoice" value={voice} onChange={setVoice} />
         <DemoControlBoolean name="endAdornment" value={adornment} onChange={setAdornment} />
         <DemoControlBoolean name="disabled" value={disabled} onChange={setDisabled} />
       </div>
       <RNScreen screen minHeight={560}>
         <ToolbarInsetProvider>
-          <Chat add={add} disabled={disabled} adornment={adornment} />
+          <Chat add={add} addIcon={addIcon} voice={voice} disabled={disabled} adornment={adornment} />
         </ToolbarInsetProvider>
       </RNScreen>
     </>

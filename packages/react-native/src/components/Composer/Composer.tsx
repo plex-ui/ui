@@ -13,14 +13,16 @@ import {
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import ArrowUpLg from "../../icons/plex/ArrowUpLg"
+import Mic from "../../icons/plex/Mic"
 import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
 import { Glass } from "../../internal/Glass"
-import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel } from "../../internal/keyboard"
+import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardRise } from "../../internal/keyboard"
 import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialSend } from "../Icon/material"
 import { Menu } from "../Menu/Menu"
 import { textColor } from "../Text/Text"
@@ -42,6 +44,20 @@ export type ComposerProps = {
   addMenu?: ReactNode
   /** The name of the "+" for assistive technologies. @default "Add" */
   addLabel?: string
+  /**
+   * The add button's icon instead of the plus: a paperclip, as a messenger attaches. iOS draws it at 28 (a messenger's
+   * paperclip stands 23pt tall in its circle of 40), Android at 24.
+   */
+  addIcon?: ReactNode
+  /**
+   * A voice message: while the field is empty a microphone stands at the end, a glass circle of 40 after the field on
+   * iOS with the microphone at 30, 24pt tall (as a messenger's), the end button in the primary container on Android
+   * (Google Messages'). Text turns it into
+   * send: on iOS the circle fills with the accent and send leaves the field, so the field keeps its width.
+   */
+  onVoice?: () => void
+  /** The microphone's name for assistive technologies. @default "Record Audio" */
+  voiceLabel?: string
   /** The name of the send button. @default "Send" */
   sendLabel?: string
   /** Controls inside the field at its end, before the send button (Android: an emoji or a gallery button). */
@@ -79,26 +95,27 @@ type Metrics = {
 }
 
 /**
- * iOS 27.2's Messages measured at 3x: a glass "+" circle of 40 and a glass field capsule of 40, 12 apart; 28 from the
- * screen's sides and bottom edge without the keyboard (a bottom bar's place), 16 from the sides and over the keyboard
- * with it; 17pt text 16 in; the send button a 38×28 accent capsule 6 in from the field's end, there once there is
- * text. Google Messages on Android: a field capsule of 56 in the surface container, its add 24 from its start and the
- * text at 49.5, 16sp on 24; the send button a 56dp circle in the primary 8 from it; 8 from the screen's sides and over
- * the keyboard or the navigation bar.
+ * On iOS a messenger's composer measured at 3x: a glass circle of 40 before the field (and one after it, `onVoice`) and
+ * a glass field capsule of 40, 6 apart; 26 from the screen's sides and 28 from its bottom edge without the keyboard (a
+ * bottom bar's place), 8 from the sides and over the keyboard with it; 17pt text 12 in. The send button in the field is
+ * Messages' (iOS 27.2), a 38×28 accent capsule 6 in from the field's end, there once there is text. Google Messages on
+ * Android: a field capsule of 56 in the surface container, its add 24 from its start and the text at 49.5, 16sp on
+ * 24; the send button a 56dp circle in the primary 8 from it; 8 from the screen's sides and over the keyboard or the
+ * navigation bar.
  */
 function metrics(theme: Theme, keyboard: boolean): Metrics {
   if (theme.isAndroid) {
     return { side: 8, bottom: 8, gap: 8, height: 56, radius: 28, fontSize: 16, lineHeight: 24, textStart: 20, textEnd: 16 }
   }
   return {
-    side: keyboard ? 16 : 28,
-    bottom: keyboard ? 16 : 28,
-    gap: 12,
+    side: keyboard ? 8 : 26,
+    bottom: keyboard ? 8 : 28,
+    gap: 6,
     height: 40,
     radius: 20,
     fontSize: 17,
     lineHeight: 22,
-    textStart: 16,
+    textStart: 12,
     textEnd: 8,
   }
 }
@@ -123,6 +140,9 @@ function ComposerRoot({
   onAdd,
   addMenu,
   addLabel = "Add",
+  addIcon,
+  onVoice,
+  voiceLabel = "Record Audio",
   sendLabel = "Send",
   endAdornment,
   accessory,
@@ -146,6 +166,13 @@ function ComposerRoot({
   const panel = useKeyboardPanel()
   const keyboard = keyboardHeight > 0 || panel > 0
   const m = metrics(theme, keyboard)
+  // The keyboard drawn on the web (iOS): the composer moves with it, as a phone animates it with its keyboard, its sides
+  // from their place at rest to their place over the keys as the keys rise (at once, it jumped at the first and the last
+  // of the keyboard's frames)
+  const rise = useKeyboardRise()
+  const riding = web && !android && panel === 0 && drawnKeyboard > 0
+  const rest = metrics(theme, false)
+  const side = riding ? rest.side + (m.side - rest.side) * rise : m.side
   const hasText = value.trim().length > 0
   const canSend = hasText && !disabled && onSend != null
 
@@ -164,11 +191,13 @@ function ComposerRoot({
   // home indicator, as a bottom bar; Android over its navigation bar). A docs stage ends the screen over its drawn
   // keyboard with the safe area still under it, as a bar keeps its inset over the keys, so there it stays under the
   // composer too
-  const bottom = keyboard
-    ? m.bottom + (web && drawnKeyboard > 0 ? insets.bottom : 0)
-    : android
-      ? m.bottom + insets.bottom
-      : Math.max(16, insets.bottom - 6)
+  const restBottom = android ? m.bottom + insets.bottom : Math.max(16, insets.bottom - 6)
+  const bottom = !keyboard
+    ? restBottom
+    : riding
+      ? // Over the drawn keyboard: it stays at its place at rest until the keys pass it, then rides its gap over them
+        Math.max(restBottom, drawnKeyboard + m.bottom) - Math.max(0, drawnKeyboard - insets.bottom)
+      : m.bottom + (web && drawnKeyboard > 0 ? insets.bottom : 0)
   // Floating on iOS, it stands over the keyboard: the window does not resize for it (an Android window does, and a
   // docs stage ends its screen over the drawn one)
   const lift = floating && Platform.OS === "ios" ? keyboardHeight : 0
@@ -188,6 +217,13 @@ function ComposerRoot({
   const send = () => {
     if (canSend) onSend?.()
   }
+  // On the web a press on its buttons took the focus from the field as it began: the keyboard went, the composer moved
+  // from under the pointer and the press was lost. They leave the field its focus, as a phone's buttons leave its
+  // keyboard up
+  const keepFocus = (event: { target: unknown; preventDefault: () => void }) => {
+    const tag = (event.target as { tagName?: string } | null)?.tagName
+    if (tag !== "TEXTAREA" && tag !== "INPUT") event.preventDefault()
+  }
   const textStyle = { fontSize: m.fontSize, lineHeight: m.lineHeight, ...theme.font("regular") }
   const textColorValue = android ? theme.material.onSurface : theme.colors.text
   const placeholderColor = android ? theme.material.onSurfaceVariant : textColor(theme, "tertiary")
@@ -204,10 +240,16 @@ function ComposerRoot({
         style={[styles.androidAdd, { height: m.height }]}
         testID={testID ? `${testID}-add` : undefined}
       >
-        <PlusCircle size={24} color={iconColor} />
+        {addIcon != null ? (
+          <IconDefaultsProvider size={24} color={iconColor}>
+            {addIcon}
+          </IconDefaultsProvider>
+        ) : (
+          <PlusCircle size={24} color={iconColor} />
+        )}
       </Pressable>
     ) : (
-      <AddCircle label={addLabel} onPress={addMenu == null ? onAdd : undefined} disabled={disabled} color={iconColor} testID={testID ? `${testID}-add` : undefined} />
+      <AddCircle label={addLabel} icon={addIcon} onPress={addMenu == null ? onAdd : undefined} disabled={disabled} color={iconColor} testID={testID ? `${testID}-add` : undefined} />
     )
     if (addMenu == null) return button
     return (
@@ -284,7 +326,42 @@ function ComposerRoot({
     </View>
   )
 
-  const sendButton = android ? (
+  // A voice message while the field is empty: the end button on Android, a glass circle after the field on iOS that
+  // turns into send with text, as a messenger's, so the field keeps its width as one types
+  const voice = onVoice != null && !hasText
+  const endCircle = onVoice != null && !android
+  const voiceButton = !endCircle && !voice ? null : android ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={voiceLabel}
+      onPress={onVoice}
+      disabled={disabled}
+      style={[styles.androidSend, { width: m.height, height: m.height, borderRadius: m.height / 2, backgroundColor: theme.material.primaryContainer }]}
+      testID={testID ? `${testID}-voice` : undefined}
+    >
+      <Mic size={24} color={theme.material.onPrimaryContainer} />
+    </Pressable>
+  ) : hasText ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={sendLabel}
+      accessibilityState={{ disabled: !canSend }}
+      onPress={send}
+      disabled={!canSend}
+      style={[styles.iosAdd, styles.iosSend, { backgroundColor: theme.colors.accent }, canSend ? null : styles.dim]}
+      testID={testID ? `${testID}-send` : undefined}
+    >
+      <ArrowUpLg size={20} color={theme.color("--color-text-accent-solid", "#ffffff")} />
+    </Pressable>
+  ) : (
+    <Glass radius={20} interactive style={styles.iosAdd}>
+      <Pressable accessibilityRole="button" accessibilityLabel={voiceLabel} onPress={onVoice} disabled={disabled} style={styles.fill} testID={testID ? `${testID}-voice` : undefined}>
+        <Mic size={30} color={iconColor} />
+      </Pressable>
+    </Glass>
+  )
+
+  const sendButton = voice && android ? voiceButton : android ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={sendLabel}
@@ -300,7 +377,7 @@ function ComposerRoot({
     >
       <MaterialSend size={24} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
     </Pressable>
-  ) : hasText ? (
+  ) : hasText && !endCircle ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={sendLabel}
@@ -327,7 +404,7 @@ function ComposerRoot({
   const fieldContent = (
     <>
       {android ? addButton : null}
-      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && hasText) ? 0 : m.textEnd }]}>
+      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && hasText && !endCircle) ? 0 : m.textEnd }]}>
         <View style={{ paddingVertical: (m.height - m.lineHeight) / 2 }}>{input}</View>
       </View>
       {endAdornment != null ? (
@@ -355,9 +432,10 @@ function ComposerRoot({
       testID={testID}
       pointerEvents="box-none"
       onLayout={onLayout}
+      {...(web ? ({ onMouseDown: keepFocus } as object) : null)}
       style={[
         styles.root,
-        { paddingHorizontal: m.side, paddingBottom: bottom, paddingTop: android ? 8 : 0 },
+        { paddingHorizontal: side, paddingBottom: bottom, paddingTop: android ? 8 : 0 },
         floating ? [styles.floating, { bottom: lift }] : null,
         disabled ? styles.disabled : null,
         style,
@@ -371,7 +449,7 @@ function ComposerRoot({
       <View pointerEvents="box-none" style={[styles.row, { gap: m.gap }]}>
         {android ? null : addButton}
         {field}
-        {android ? sendButton : null}
+        {android ? sendButton : voiceButton}
       </View>
     </View>
   )
@@ -379,21 +457,29 @@ function ComposerRoot({
 ComposerRoot.displayName = "Composer"
 
 /**
- * iOS 27.2's "+": a glass circle of 40 (no button size is 40 on iOS) with its 14.7pt plus, PlusLg at 20. A Menu.Trigger
- * gives it its press and its popup state.
+ * iOS 27.2's "+": a glass circle of 40 (no button size is 40 on iOS) with its 14.7pt plus, PlusLg at 20; an app's own
+ * icon at 28, as a messenger's paperclip stands 23pt tall in its circle. A Menu.Trigger gives it its press and its
+ * popup state.
  */
 function AddCircle({
   label,
+  icon,
   onPress,
   disabled,
   color,
   testID,
   ...aria
-}: { label: string; onPress?: (event: GestureResponderEvent) => void; disabled: boolean; color: string; testID?: string; "aria-haspopup"?: string; "aria-expanded"?: boolean }) {
+}: { label: string; icon?: ReactNode; onPress?: (event: GestureResponderEvent) => void; disabled: boolean; color: string; testID?: string; "aria-haspopup"?: string; "aria-expanded"?: boolean }) {
   return (
     <Glass radius={20} interactive style={styles.iosAdd}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={styles.fill} testID={testID} {...aria}>
-        <PlusLg size={20} color={color} />
+        {icon != null ? (
+          <IconDefaultsProvider size={28} color={color}>
+            {icon}
+          </IconDefaultsProvider>
+        ) : (
+          <PlusLg size={20} color={color} />
+        )}
       </Pressable>
     </Glass>
   )
