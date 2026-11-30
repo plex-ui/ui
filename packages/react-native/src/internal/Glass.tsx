@@ -49,11 +49,13 @@ const MENU_GLASS = {
   filterLight: "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
   filterDark: "blur(12px)",
   toneLight: "none",
-  // iOS 27.2's dark menu glass bends: what is under it rises from black 32 to 129 at a light gray and comes back to 122
-  // at white, a color keeping its own. Over the blur, a gray that follows the light of what is under it up to 1/2.34 and
-  // stays there, at 33.4%; a gray that stays at full up to 1 - 1/4.9 and falls to none at white, at 21.8%; then all of
-  // it dimmed and its color brought back
-  toneDark: "grayscale(1) brightness(2.34) 33.4%; grayscale(1) invert(1) brightness(4.9) 21.8%; brightness(0.62) saturate(295%)",
+  // iOS 27.2's dark menu glass bends: what is under it rises from black 32 to 116 at gray 128 and on to 129 at a light
+  // gray, then comes back to 122 at white, a color keeping its own. Here it rises as native's to the middle and then
+  // levels off at 119, never past it: white words read over a light photo at least as they do over white, 4.1:1 and
+  // more over light grays and skin, beige, leaves and sky (native's 129 gives 3.5). Over the blur, a gray that follows
+  // the light of what is under it up to 1/2.9 and stays there, at 33%; a gray that stays at full up to 1 - 1/3.4 and
+  // falls to none at white, at 20.8%, which holds the rest level; then all of it dimmed and its color brought back
+  toneDark: "grayscale(1) brightness(2.9) 33%; grayscale(1) invert(1) brightness(3.4) 20.8%; brightness(0.59) saturate(305%)",
 }
 
 /** One layer of a glass's tone over its blur: its backdrop filter and how much of it shows. */
@@ -119,9 +121,10 @@ function toneMask(alpha: number, opacity: unknown): ViewStyle | null {
  * contrast, a brightness and a saturation over blur(12px): under white at 35% in light, within 4 levels of native in
  * Safari and Chrome alike. In dark the blur and then its tone, layers over it (MENU_GLASS.toneDark): a curve needs a
  * clamp, and Safari composes a filter's steps where Chrome clamps each, so each bend is a layer of its own whose gray
- * never passes white, shown through a mask (toneMask), which both clamp alike: black reads 34, the 28 sheet 54 (native
- * 56), gray 116, the light gray of 192 131 (129), white 123 (122), the light warm 150 126 93, and a strong color keeps
- * itself (pink 254 55 90), within 2 levels of each other in Safari and Chrome. A popover
+ * never passes white, shown through a mask (toneMask), which both clamp alike: black reads 31, the 28 sheet 53 (native
+ * 56), gray 111 (116), and from there it levels off rather than rising to native's 129 at a light gray: 117 at 192,
+ * white 119 (122), the light warm 140 115 82, so white words read over a light photo at 4.1:1 and more; a strong color
+ * keeps itself (pink 254 55 91), within 2 levels of each other in Safari and Chrome. A popover
  * (and an action sheet from its source) is the same glass, as iOS 27.2 draws one. Each a
  * token a theme may set (the denser glass of 0.2.19, a label reading over any photo: `--mobile-glass-web-background`
  * rgba(250, 250, 252, 0.62), rgba(52, 52, 56, 0.74) in dark, and `--mobile-glass-web-backdrop-filter`

@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.29.2 (2026-11-30)
+
+### Fixed
+
+- **A menu's dark glass over a light photo no longer reads lighter than over white, in a browser** (Menu, Select, Popover, ActionSheet from its source). 0.29.1 bent the glass as iOS 27.2's does, rising from black 32 to 129 over a light gray and coming back to 122 at white, and over a light photo, a face or a sunny wall, white words read at 3.5:1, worse than over white.
+  - The dark glass now rises as native's to the middle and then levels off at 119, never past it: black reads 32, a sheet's gray 53 (native 56), a middle gray 111 (116), a light gray 117, white 119 (122). White words read at 4.1:1 and more over light grays and over skin, beige, leaves and sky, and a strong color keeps itself (pink 254 56 90). Safari and Chrome draw it within 2 levels of each other.
+  - A theme that wants native's curve, light gray and all, sets `--menu-mobile-web-tone` to `grayscale(1) brightness(2.34) 33.4%; grayscale(1) invert(1) brightness(4.9) 21.8%; brightness(0.62) saturate(295%)`.
+- Docs: the level dark glass on the Menu page. Example: the dark menu over a light gray and a skin tone, tested.
+
 ## @plexui/react-native 0.29.1 (2026-11-30)
 
 ### Fixed
