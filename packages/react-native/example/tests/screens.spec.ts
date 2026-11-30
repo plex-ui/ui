@@ -58,8 +58,8 @@ const FULL: Record<string, Omit<State, "screen">[]> = {
   ],
 }
 
-/** Screens of measured probes, checked by probes.spec.ts rather than drawn. */
-const PROBES = ["probes"]
+/** Screens of measured probes, checked by probes.spec.ts and motion.spec.ts rather than drawn. */
+const PROBES = ["probes", "motion"]
 
 test("every screen of the gallery has screenshots", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "theme" })

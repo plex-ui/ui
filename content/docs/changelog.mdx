@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.29.3 (2026-11-30)
+
+### Fixed
+
+- **A menu grows out of its trigger as iOS 27.2's does** (Menu, Select). Read frame by frame from 60fps recordings of the simulator, with a frame clock drawn by the app over a checkerboard the glass blurs, for a button in the middle, at the leading and the trailing edge, low on the screen, a full-width one, a bar's button and a context menu.
+  - Where it starts: a drop of glass 52pt across on the trigger's middle (it was an 18pt round), a context menu's at the edge of its element that faces the menu. The trigger squeezes across and fades in 50ms as the drop comes up, where it used to vanish at once; the glass comes up in about 70ms.
+  - How it moves: the drop's middle and size spring to the panel's from the first frame (they waited 26ms), its middle pushed on toward where the menu opens, so it runs about 20pt past its place at 110ms and comes back by 300ms (down ζ 0.62 at ω 17.2; across ζ 0.83 at ω 16; the width ζ 0.74 at ω 17.5, the height ζ 0.82 at ω 18). It stays round, an ellipse in a browser as iOS's is, for about 130ms, and the panel's corners (34) come in over about 0.1s (they used to come in from the start).
+  - The rows: they stood where they end, cut by the growing glass; now they sit in the drop's middle, faint, at 0.4 of their size and blurred (10px, in a browser), and swell a little past their size (about 1.1 at 190ms) as they clear, settling in about 0.3s, as iOS's do.
+  - In a browser the opening starts a frame after the placed menu is first drawn, so the frames that lay it out no longer eat the drop: the first frame drawn is the 52pt drop, where it was a 162-by-122 glass.
+  - Measured in Safari on the simulator against native, frame for frame from the drop's second frame: the width within 5pt and the height within 6pt, the middle 19pt past its place at most (native 23) and back on the same frames, and the corners coming in on the same frames.
+- Docs: the opening on the Menu page. Example: a Motion stage (a checkerboard, a frame clock and a menu where the link puts it), and the opening tested frame by frame for a button in the middle, at the trailing edge and in a bar, and the closing, also from partway through the opening, where the glass fades from where it stood.
+
 ## @plexui/react-native 0.29.2 (2026-11-30)
 
 ### Fixed

@@ -1,5 +1,5 @@
 import { Fragment, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react"
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
+import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Path } from "react-native-svg"
 import ChevronUpDown from "../../icons/plex/ChevronUpDown"
@@ -15,7 +15,7 @@ import { ChoiceDialog } from "../Dialog/Dialog"
 import { FieldOutline, fieldLook, type InputVariant } from "../Input/Input"
 import { List, ListItem, ListStack } from "../List/List"
 import { NavigationButton } from "../NavigationButton/NavigationButton"
-import { Menu, menuKeyDown, MenuRadioItems, MenuSurface, useMenuAnchor } from "../Menu/Menu"
+import { Menu, menuKeyDown, MenuRadioItems, MenuSurface, useCoveredStyle, useMenuAnchor } from "../Menu/Menu"
 import { selectionColor } from "../Switch/Switch"
 import { Text } from "../Text/Text"
 
@@ -168,6 +168,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   const { anchor, row: menuRow, place, setTrigger, setRowFrame } = useMenuAnchor(shown && !dialog && !sheet)
   // iOS's menu covering the field whole (a capsule): the field is not drawn until the menu has gone back into it
   const [covered, setCovered] = useState(false)
+  const coveredStyle = useCoveredStyle(covered)
   const values: readonly string[] = props.multiple ? props.value : props.value != null ? [props.value] : []
   const chosenOptions = options.filter((option) => values.includes(option.value))
   // A multiple select's dialog, and the sheet, keep their checked rows here from their opening until OK or the sheet's
@@ -261,7 +262,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
   const m = theme.material
   return (
     // A field that moves while its menu is open takes the menu with it
-    <View ref={setTrigger as never} collapsable={false} onLayout={shown && !apart ? () => place() : undefined} style={[block ? styles.block : styles.hug, style, covered ? styles.covered : null]}>
+    <Animated.View ref={setTrigger as never} collapsable={false} onLayout={shown && !apart ? () => place() : undefined} style={[block ? styles.block : styles.hug, style, coveredStyle]}>
       <Pressable
         accessibilityRole="button"
         // Its text handed to the row, it still names its value
@@ -447,7 +448,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
           })}
         </MenuSurface>
       )}
-    </View>
+    </Animated.View>
   )
 }
 
@@ -535,7 +536,6 @@ const styles = StyleSheet.create({
   turned: { transform: [{ rotate: "180deg" }] },
   block: { alignSelf: "stretch" },
   hug: { alignSelf: "flex-start" },
-  covered: { opacity: 0 },
   box: { flexDirection: "row", alignItems: "center" },
   grow: { flex: 1, minWidth: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },

@@ -374,7 +374,8 @@ export function Glass({
   const boxShadow = typeof shadow === "string" ? shadow : undefined
   // iOS 26's own glass turns frostier by itself with Reduce Transparency
   if (native) {
-    const { GlassView } = native
+    // A glass whose corners move (a menu's drop) is drawn by an Animated GlassView
+    const GlassView = hasAnimatedRadius(style) ? animatedGlassView(native.GlassView) : native.GlassView
     return (
       <GlassView
         {...rest}
@@ -484,10 +485,14 @@ export function Glass({
     )
   }
   const radiusPx = Number(/blur\(\s*([\d.]+)px\s*\)/.exec(filter)?.[1] ?? 12)
+  // A caller's corners (a menu's drop, which moves) cut the blur and the fill as they round the glass
+  const flatStyle = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
+  const ownRadii: Record<string, unknown> = {}
+  for (const key of RADIUS_KEYS) if (key in flatStyle) ownRadii[key] = flatStyle[key]
   return (
     // An Animated.View as the web's glass is, so a panel's animated style reaches the opaque glass as well
     <Animated.View {...rest} style={[shape, { boxShadow }, style]}>
-      <View style={[StyleSheet.absoluteFill, shape, { overflow: "hidden" }]} pointerEvents="none">
+      <Animated.View style={[StyleSheet.absoluteFill, shape, ownRadii as ViewStyle, { overflow: "hidden" }]} pointerEvents="none">
         {opaque ? (
           // Clear glass carries a light label over a photo or a color: opaque, it stands on a dark gray so the label reads
           <View style={[StyleSheet.absoluteFill, { backgroundColor: clear ? theme.color("--mobile-glass-clear-opaque-background", CLEAR_OPAQUE) : theme.color("--mobile-surface-elevated-plain-primary", theme.colors.surfaceElevated) }]} />
@@ -499,10 +504,27 @@ export function Glass({
           />
         ) : null}
         <View style={[StyleSheet.absoluteFill, { backgroundColor: fill }]} />
-      </View>
+      </Animated.View>
       {children}
     </Animated.View>
   )
+}
+
+/** A style whose corner radius is an Animated value. */
+function hasAnimatedRadius(style: StyleProp<ViewStyle>) {
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
+  return RADIUS_KEYS.some((key) => typeof (flat[key] as { __getValue?: unknown } | null)?.__getValue === "function")
+}
+
+const animatedGlassViews = new WeakMap<object, unknown>()
+/** iOS 26's GlassView as an Animated component, made once. */
+function animatedGlassView<T extends object>(view: T): T {
+  let animated = animatedGlassViews.get(view)
+  if (animated == null) {
+    animated = Animated.createAnimatedComponent(view as never)
+    animatedGlassViews.set(view, animated)
+  }
+  return animated as T
 }
 
 /** The style keys that lay out a glass's children, which a fading glass hands to its children's own layer (EdgeGlass). */
@@ -597,7 +619,7 @@ function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter
   const blur = filter === "none" ? null : ({ backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle)
   return (
     <Animated.View {...rest} ref={node as never} style={[ownShape, box as ViewStyle]}>
-      <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, edgeStyles.clip]}>
+      <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, edgeStyles.clip]}>
         {clipped ? (
           <Animated.View ref={setLayer as never} style={[{ position: "absolute" }, blur, fade]} />
         ) : (
@@ -610,7 +632,7 @@ function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter
           />
         ))}
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill }, fade]} />
-      </View>
+      </Animated.View>
       {shadow && shadow !== "none" ? <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, { boxShadow: shadow } as ViewStyle, fade]} /> : null}
       {fades && children != null ? <Animated.View style={[edgeStyles.content, content as ViewStyle, fade]}>{children}</Animated.View> : children}
     </Animated.View>

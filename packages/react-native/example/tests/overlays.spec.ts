@@ -77,7 +77,8 @@ for (const platform of ["ios", "android"] as const) {
     await trigger.click()
     const menu = page.getByTestId("menu").getByRole("menu")
     await expect(menu).toBeVisible()
-    await page.waitForTimeout(300)
+    // iOS's menu settles in about 0.45s, as iOS 27.2's does
+    await page.waitForTimeout(650)
     const triggerBox = (await trigger.boundingBox())!
     const menuBox = (await menu.boundingBox())!
     expect(Math.round(menuBox.x)).toBe(Math.round(triggerBox.x))

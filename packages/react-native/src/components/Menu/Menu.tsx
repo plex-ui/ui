@@ -194,8 +194,40 @@ function MenuTrigger(props: MenuTriggerProps) {
   return useUnwired() ? <View style={[styles.trigger, props.style]}>{props.children}</View> : <WiredMenuTrigger {...props} />
 }
 
+/**
+ * A trigger the menu stands on (iOS) goes as the drop shows: it squeezes to 0.6 of its width and fades in 50ms, as
+ * UIKit's button turns into its menu (iOS 27.2, the simulator at 60fps); it shows again at once as the menu has gone.
+ */
+export function useCoveredStyle(covered: boolean) {
+  const theme = useTheme()
+  const [gone] = useState(() => new Animated.Value(covered ? 1 : 0))
+  useEffect(() => {
+    gone.stopAnimation()
+    if (!covered || theme.reducedMotion) {
+      gone.setValue(covered ? 1 : 0)
+      return
+    }
+    gone.setValue(0)
+    const run = Animated.timing(gone, { toValue: 1, duration: 50, easing: Easing.out(Easing.quad), useNativeDriver: false })
+    run.start()
+    return () => run.stop()
+  }, [covered, gone, theme.reducedMotion])
+  // Only while covered: a transform over a glass button would stop its blur on the web. Gone, the trigger takes its
+  // size again, unseen, so a menu that measures it again (on a scroll, a turn of the screen) stands where it did
+  return covered
+    ? {
+        opacity: gone.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
+        transform: [
+          { scaleX: gone.interpolate({ inputRange: [0, 0.999, 1], outputRange: [1, 0.6, 1] }) },
+          { scaleY: gone.interpolate({ inputRange: [0, 0.999, 1], outputRange: [1, 0.9, 1] }) },
+        ],
+      }
+    : null
+}
+
 function WiredMenuTrigger({ children, style }: MenuTriggerProps) {
   const { open, setOpen, setTrigger, place, covered } = useMenuPlace("Menu.Trigger")
+  const coveredStyle = useCoveredStyle(covered)
   const onPress = isValidElement(children) ? children.props.onPress : undefined
   const child = isValidElement(children)
     ? cloneElement(children, {
@@ -211,9 +243,9 @@ function WiredMenuTrigger({ children, style }: MenuTriggerProps) {
     // A trigger that moves while its menu is open takes the menu with it
     // A trigger the panel stands on is not drawn while it does (iOS), as UIKit turns a button into its menu: the end of
     // a capsule would show past the panel's rounder corner, and a wide button's ends on both sides of it
-    <View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style, covered ? styles.gone : null]}>
+    <Animated.View ref={setTrigger as never} collapsable={false} onLayout={open && place ? place : undefined} style={[styles.trigger, style, coveredStyle]}>
       {child}
-    </View>
+    </Animated.View>
   )
 }
 MenuTrigger.displayName = "Menu.Trigger"
@@ -441,10 +473,13 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const content = <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>
   const subItems = sub != null ? <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple }}>{sub.items}</SurfaceContext.Provider> : null
   const scale = !theme.reducedMotion && canTransformGlass
-  // A menu grows out of its trigger and goes back into it (MORPH); a context menu lifts its element and scales in by it,
-  // and with reduced motion a menu fades in place
-  const morph = !theme.reducedMotion && context == null
-  const seed: Frame = { x: centre - MORPH.seed / 2, y: box.y + box.height / 2 - MORPH.seed / 2, width: MORPH.seed, height: MORPH.seed }
+  // A menu grows out of its trigger and goes back into it (MORPH), a context menu out of the edge of its element that
+  // faces it; with reduced motion a menu fades in place
+  const morph = !theme.reducedMotion
+  // The drop it grows from: on the trigger's middle, or on the middle of the lifted element's edge toward the menu
+  const seedMiddle = context ? { x: seen.x + seen.width / 2, y: opensUp ? previewTop : previewTop + seen.height } : { x: centre, y: box.y + box.height / 2 }
+  const seedSize = Math.min(MORPH.seed, panelWidth, height > 0 ? height : MORPH.seed)
+  const seed: Frame = { x: seedMiddle.x - seedSize / 2, y: seedMiddle.y - seedSize / 2, width: seedSize, height: seedSize }
   const final: Frame = { x: left, y: top, width: panelWidth, height }
   // The element the menu stands on is hidden while it does, whatever its size, as UIKit turns a menu's source into the
   // menu (ref-app menu-wide, menu-wide-row, menu-tile, 30.11: a full-width button, a row's label and a 300pt tile are
@@ -464,20 +499,35 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const subPanel = useRef<unknown>(null)
   const web = Platform.OS === "web"
   const placed = size != null
-  // The opening runs once the panel is placed, from the seed on the trigger
+  // The opening runs once the panel is placed, from the drop on the trigger, a frame after the placed panel is first
+  // drawn: that frame lays out the glass and its rows (in a browser it can take several frames' time), which would
+  // otherwise eat the drop's first frames. Settled, the glass takes its own corners again
+  const [settled, setSettled] = useState(false)
   useEffect(() => {
+    setSettled(false)
     if (!morph || !open || !placed) return
     clock.setValue(0)
     const run = Animated.timing(clock, { toValue: 1, duration: MORPH.open.duration, easing: Easing.linear, useNativeDriver: false })
-    run.start()
-    return () => run.stop()
+    const frame = requestAnimationFrame(() => run.start(({ finished }) => finished && setSettled(true)))
+    return () => {
+      cancelAnimationFrame(frame)
+      run.stop()
+    }
   }, [morph, open, placed, clock])
   // The closing starts from where the opening has got to
   useEffect(() => {
     if (!morph || open || !placed) return
     clock.stopAnimation((at) => {
       back.setValue(0)
-      setClosing({ ...morphAt(MORPH.open, seed, final, at), rows: MORPH.open.rows(Math.min(at, 1)) })
+      const done = Math.min(at, 1)
+      setClosing({
+        ...morphAt(MORPH.open, seed, final, done),
+        corner: MORPH.open.corner(done),
+        glass: MORPH.open.glass(done),
+        rows: MORPH.open.rows(done),
+        scale: MORPH.rowsStart + (1 - MORPH.rowsStart) * MORPH.open.scale(done),
+        blur: MORPH.blur * (1 - MORPH.open.blur(done)),
+      })
     })
     // Only as it closes: the frames are the ones it closes from
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -525,23 +575,42 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const side = swap ? "right" : "left"
   const morphing = morph && placed ? (closing ? morphStyle(back, MORPH.close, closing, seed) : morphStyle(clock, MORPH.open, seed, final)) : null
   const morphFrame = morphing ? { [side]: morphing.x, top: morphing.y, width: morphing.width, height: morphing.height } : { [side]: 0, top: -window.height - 1000, width: panelWidth, height: 1 }
+  // The drop's corners (half its shorter side) give way to the panel's
+  const corner = closing
+    ? back.interpolate({ inputRange: [0, 1], outputRange: [closing.corner, 0], easing: MORPH.close.corner })
+    : clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.corner })
+  const short = morphing == null ? null : final.height <= final.width ? morphing.height : morphing.width
+  // In a browser the drop is an ellipse, as iOS's is: each corner in shares of the width and the height (RN-web gives
+  // every corner the value, where "x% y%" is a corner's two radii), from half of each to the panel's radius
+  const radius =
+    short == null || (settled && closing == null)
+      ? glass.radius
+      : web && height > 0
+        ? corner.interpolate({ inputRange: [0, 1], outputRange: ["50% 50%", `${(100 * glass.radius) / panelWidth}% ${(100 * glass.radius) / height}%`] })
+        : Animated.add(Animated.multiply(Animated.multiply(short, 0.5), Animated.subtract(1, corner)), Animated.multiply(corner, glass.radius))
+  // The glass comes up in about 70ms; closing, it fades as it ends on the drop, where the trigger shows again (from
+  // where its fade had got to, when it closes as it opens)
+  const glassFade = closing ? back.interpolate({ inputRange: [0, 0.7, 1], outputRange: [closing.glass, closing.glass, 0] }) : morphing ? clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.glass }) : 1
+  // The rows sit in the glass's middle, faint, small and blurred, and swell past their size as they clear; closing, they
+  // go down to a fifth as they fade and blur
+  const rowsOpacity = closing ? back.interpolate({ inputRange: [0, 1], outputRange: [closing.rows, 0], easing: MORPH.close.rows }) : clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.rows })
+  const rowsScale = closing
+    ? back.interpolate({ inputRange: [0, 1], outputRange: [closing.scale, MORPH.rowsEnd], easing: MORPH.close.scale })
+    : clock.interpolate({ inputRange: [0, 1], outputRange: [MORPH.rowsStart, 1], easing: MORPH.open.scale })
+  const rowsBlur = closing
+    ? back.interpolate({ inputRange: [0, 1], outputRange: [`blur(${closing.blur}px)`, `blur(${MORPH.blur}px)`], easing: MORPH.close.blur })
+    : clock.interpolate({ inputRange: [0, 1], outputRange: [`blur(${MORPH.blur}px)`, "blur(0px)"], easing: MORPH.open.blur })
   const morphRows =
     morphing == null
       ? { [side]: 0, top: 0 }
       : {
-          [side]: Animated.subtract(final.x, morphing.x),
-          top: Animated.subtract(final.y, morphing.y),
-          opacity: closing ? back.interpolate({ inputRange: [0, 1], outputRange: [closing.rows, 0], easing: MORPH.close.rows }) : clock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: MORPH.open.rows }),
-          // Closing, the rows go into the trigger with the glass: down to a fifth about the seed's middle
-          ...(closing
-            ? {
-                transformOrigin: `${seed.x + seed.width / 2 - final.x}px ${seed.y + seed.height / 2 - final.y}px`,
-                transform: [{ scale: back.interpolate({ inputRange: [0, 1], outputRange: [1, MORPH.rowsEnd], easing: MORPH.close.rows }) }],
-              }
-            : null),
+          [side]: Animated.multiply(Animated.subtract(morphing.width, panelWidth), 0.5),
+          top: Animated.multiply(Animated.subtract(morphing.height, height), 0.5),
+          opacity: rowsOpacity,
+          transform: [{ scale: rowsScale }],
+          // A browser blurs them; a phone's view has no blur of its own
+          ...(web ? { filter: rowsBlur } : null),
         }
-  // The glass fades as it ends on the seed, where the trigger shows again
-  const glassFade = closing ? back.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }) : 1
   // The submenu's heading row covers the row that opened it (its top a gutter above), inside the screen
   const subTop =
     sub == null || subHeight == null
@@ -585,17 +654,17 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
             </>
           ) : null}
           {morph ? (
-            // The glass grows from the seed to the panel, its rows stand where they end and fade in, clipped to it
+            // The glass grows from the drop to the panel, its rows in its middle, clipped to it
             <Animated.View key={openings} style={[styles.surface, morphFrame, scale ? stepBack : null]}>
               {web ? (
                 // On the web the glass and the clip step back by themselves: a transform above the glass would stop its blur
-                <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: glassFade } as unknown as ViewStyle, !scale ? (stepBack as ViewStyle) : null]} />
+                <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: glassFade, borderRadius: radius } as unknown as ViewStyle, !scale ? (stepBack as ViewStyle) : null]} />
               ) : (
                 <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glassFade }]}>
-                  <Glass {...glass} style={StyleSheet.absoluteFill} />
+                  <Glass {...glass} style={[StyleSheet.absoluteFill, { borderRadius: radius } as unknown as ViewStyle]} />
                 </Animated.View>
               )}
-              <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: glass.radius }, web && !scale ? stepBack : null]}>
+              <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: radius }, web && !scale ? stepBack : null]}>
                 <Animated.View
                   ref={panel as never}
                   {...(web ? { tabIndex: -1 as const } : null)}
@@ -700,55 +769,103 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
 
 type Size = { width: number; height: number }
 type Frame = { x: number; y: number; width: number; height: number }
-/** Where a closing menu starts from: its frame and its rows' opacity as it closed. */
-type MorphFrom = Frame & { rows: number }
-
-type MorphPhase = ReturnType<typeof morphPhase>
-const morphPhase = (duration: number, across: Spring, tall: Spring, middle: Spring & { kick: number }, rows: Spring) => ({
-  duration,
-  across: springEasing(across, duration),
-  tall: springEasing(tall, duration),
-  middle: springEasing(middle, duration),
-  push: springKickEasing(middle, duration),
-  kick: middle.kick,
-  rows: springEasing(rows, duration),
-})
-
 /**
- * iOS 27.2's menu grows out of its trigger, as UIKit morphs a button into its menu (the presentation layers read frame
- * by frame on the simulator, a toolbar button's menu of four rows): its glass grows from an 18pt square on the trigger's
- * middle to the panel, across on one spring (the left edge and the width, ζ 0.75 at ω 18) and down on another (the
- * height, ζ 0.78 at ω 19.2), its middle 26ms later on a softer one pushed on toward the panel (ζ 0.58 at ω 18.2, at 21.8
- * times its way a second): so the glass drops past its place and comes back. Its rows stand where they end and fade in
- * (no bounce, ω 15.8), clipped to the glass. Closing, the glass goes back to the square (ζ 0.8 at ω 12.9 across,
- * ζ 0.78 at ω 12.2 down), its middle pushed away from the trigger first (ζ 0.85 at ω 17.1, at 26.1 times its way a
- * second), and the rows go down to a fifth about the square's middle as they fade (ζ 0.85 at ω 18.2). No dim.
+ * Where a closing menu starts from: its frame, how far its corners had gone from the blob's to the panel's (0 to 1), and
+ * its rows' opacity, scale and blur as it closed.
  */
-const MORPH = {
-  seed: 18,
-  rowsEnd: 0.2,
-  open: morphPhase(560, { zeta: 0.751, omega: 17.99 }, { zeta: 0.778, omega: 19.22 }, { zeta: 0.577, omega: 18.21, delay: 26, kick: 21.8 }, { zeta: 1, omega: 15.8 }),
-  close: morphPhase(350, { zeta: 0.801, omega: 12.86 }, { zeta: 0.777, omega: 12.16 }, { zeta: 0.845, omega: 17.1, delay: 15, kick: -26.1 }, { zeta: 0.85, omega: 18.2 }),
+type MorphFrom = Frame & { corner: number; glass: number; rows: number; scale: number; blur: number }
+
+/** A spring with a push: `kick` times its way a second, toward where it goes (a negative one pushes it away first). */
+type Kicked = Spring & { kick?: number }
+type MorphPhase = ReturnType<typeof morphPhase>
+const morphPhase = (
+  duration: number,
+  springs: { x: Kicked; y: Kicked; width: Kicked; height: Kicked; corner: Spring; glass: Spring; rows: Spring; scale: Spring; blur: Spring },
+) => {
+  const way = (spring: Kicked) => ({ step: springEasing(spring, duration), push: springKickEasing(spring, duration), kick: spring.kick ?? 0 })
+  return {
+    duration,
+    x: way(springs.x),
+    y: way(springs.y),
+    width: way(springs.width),
+    height: way(springs.height),
+    corner: springEasing(springs.corner, duration),
+    glass: springEasing(springs.glass, duration),
+    rows: springEasing(springs.rows, duration),
+    scale: springEasing(springs.scale, duration),
+    blur: springEasing(springs.blur, duration),
+  }
 }
 
-/** The morph's frame at its clock, from one frame to another. */
+/**
+ * iOS 27.2's menu grows out of its trigger as a drop of glass (UIKit's morph of a button into its menu, read frame by
+ * frame from 60fps recordings of the simulator with a frame clock drawn by the app, over a checkerboard the glass blurs:
+ * a button in the middle, at the leading and the trailing edge, low on the screen, a full-width one, a bar's button).
+ * The trigger squeezes and fades as a round drop 52pt across shows on its middle (a context menu's at the edge of its
+ * element that faces the menu), the glass coming up in about 70ms; the drop's middle and size spring to the panel's at
+ * once, its middle pushed on toward the panel so it runs past its place and comes back (down ζ 0.62 at ω 17.2, 24
+ * times its way a second; across ζ 0.83 at ω 16, 12; the width ζ 0.74 at ω 17.5, the height ζ 0.82 at ω 18), an
+ * ellipse (in a browser; a capsule natively) for about 130ms, when the panel's corners (34) come in over about 0.1s
+ * (no bounce, ω 28). The rows sit in the drop's middle, blurred (10px, the web),
+ * faint and at 0.4 of their size, and swell past it (ζ 0.48 at ω 19, about 1.1 at 190ms) as they clear, settling in
+ * about 0.3s. Closing, the glass goes back to the drop (ζ 0.8 at ω 12.9 across, ζ 0.78 at ω 12.2 down), its middle
+ * pushed away from the trigger first (ζ 0.85 at ω 17.1, at 26.1 times its way a second), the rows going down to a fifth
+ * as they fade and blur (ζ 0.85 at ω 18.2). No dim.
+ */
+const MORPH = {
+  seed: 52,
+  /** The rows' blur at the start, in px (the web) */
+  blur: 10,
+  rowsStart: 0.4,
+  rowsEnd: 0.2,
+  open: morphPhase(600, {
+    x: { zeta: 0.83, omega: 16, kick: 12 },
+    y: { zeta: 0.62, omega: 17.2, kick: 24 },
+    width: { zeta: 0.74, omega: 17.5, kick: 4 },
+    height: { zeta: 0.82, omega: 18, kick: 8 },
+    corner: { zeta: 1, omega: 28, delay: 130 },
+    glass: { zeta: 1, omega: 40 },
+    rows: { zeta: 1, omega: 20 },
+    scale: { zeta: 0.48, omega: 19 },
+    blur: { zeta: 1, omega: 24 },
+  }),
+  close: morphPhase(350, {
+    x: { zeta: 0.801, omega: 12.86 },
+    y: { zeta: 0.845, omega: 17.1, delay: 15, kick: -26.1 },
+    width: { zeta: 0.801, omega: 12.86 },
+    height: { zeta: 0.777, omega: 12.16 },
+    corner: { zeta: 1, omega: 18 },
+    glass: { zeta: 1, omega: 18 },
+    rows: { zeta: 0.85, omega: 18.2 },
+    scale: { zeta: 0.85, omega: 18.2 },
+    blur: { zeta: 0.85, omega: 18.2 },
+  }),
+}
+
+/** A quantity's way from `a` to `b` on a phase's spring and push, at a point of its clock (0 to 1). */
+const wayAt = (way: MorphPhase["x"], a: number, b: number, at: number) => a + (b - a) * (way.step(at) + way.kick * way.push(at))
+
+/** The same as an Animated node on the clock. */
+function wayOn(clock: Animated.Value, way: MorphPhase["x"], a: number, b: number) {
+  return clock.interpolate({ inputRange: [0, 1], outputRange: [a, b], easing: (x) => way.step(x) + way.kick * way.push(x) })
+}
+
+/** The morph's frame at its clock, from one frame to another, by its middle and its size. */
 function morphStyle(clock: Animated.Value, phase: MorphPhase, from: Frame, to: Frame) {
-  const lerp = (a: number, b: number, easing: (x: number) => number) => clock.interpolate({ inputRange: [0, 1], outputRange: [a, b], easing })
-  const fromMiddle = from.y + from.height / 2
-  const toMiddle = to.y + to.height / 2
-  const height = lerp(from.height, to.height, phase.tall)
-  const middle = Animated.add(lerp(fromMiddle, toMiddle, phase.middle), lerp(0, phase.kick * (toMiddle - fromMiddle), phase.push))
-  return { x: lerp(from.x, to.x, phase.across), y: Animated.subtract(middle, Animated.multiply(height, 0.5)), width: lerp(from.width, to.width, phase.across), height }
+  const width = wayOn(clock, phase.width, from.width, to.width)
+  const height = wayOn(clock, phase.height, from.height, to.height)
+  const middleX = wayOn(clock, phase.x, from.x + from.width / 2, to.x + to.width / 2)
+  const middleY = wayOn(clock, phase.y, from.y + from.height / 2, to.y + to.height / 2)
+  return { x: Animated.subtract(middleX, Animated.multiply(width, 0.5)), y: Animated.subtract(middleY, Animated.multiply(height, 0.5)), width, height }
 }
 
 /** The same frame as numbers, at a point of the clock. */
 function morphAt(phase: MorphPhase, from: Frame, to: Frame, at: number): Frame {
-  const lerp = (a: number, b: number, easing: (x: number) => number) => a + (b - a) * easing(at)
-  const fromMiddle = from.y + from.height / 2
-  const toMiddle = to.y + to.height / 2
-  const height = lerp(from.height, to.height, phase.tall)
-  const middle = lerp(fromMiddle, toMiddle, phase.middle) + phase.kick * (toMiddle - fromMiddle) * phase.push(at)
-  return { x: lerp(from.x, to.x, phase.across), y: middle - height / 2, width: lerp(from.width, to.width, phase.across), height }
+  const width = wayAt(phase.width, from.width, to.width, at)
+  const height = wayAt(phase.height, from.height, to.height, at)
+  const middleX = wayAt(phase.x, from.x + from.width / 2, to.x + to.width / 2, at)
+  const middleY = wayAt(phase.y, from.y + from.height / 2, to.y + to.height / 2, at)
+  return { x: middleX - width / 2, y: middleY - height / 2, width, height }
 }
 const sameSize = (next: Size) => (current: Size | null) => (current && current.width === next.width && current.height === next.height ? current : next)
 
