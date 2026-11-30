@@ -1761,3 +1761,121 @@ for (const platform of ["ios", "android"] as const) {
     expect((await wheelRows(page, "wheels-noon-hours")).get(0)?.label).toBe("12")
   })
 }
+
+/**
+ * iOS 27.2 sets a bar button's menu on the button's corner (ref-app menus-bar4, 30.11): a top bar's on its top leading
+ * or trailing corner; a bottom bar's 3pt past its side, its foot on the button's (no lower than the safe area's, which a
+ * browser has none of), and, opened up, its items listed from the button: the first nearest it, the groups the other
+ * way round. Android's popup keeps its order.
+ */
+const BAR_ITEMS = ["Select", "View as Gallery", "Delete All"]
+const NOTES = Array.from({ length: 12 }, (_, index) => `Note ${index + 1}`)
+const TEMPLATES = Array.from({ length: 12 }, (_, index) => `Template ${index + 1}`)
+const BAR_MENUS = [
+  { id: "tl", label: "Filter", side: "left", up: false, items: BAR_ITEMS },
+  { id: "tr", label: "More", side: "right", up: false, items: BAR_ITEMS },
+  { id: "bl", label: "Folders", side: "left", up: true, items: [...BAR_ITEMS].reverse() },
+  // Taller than the screen, its sections begun by labels alone: each label keeps its own items under it
+  { id: "br", label: "Compose", side: "right", up: true, items: [...TEMPLATES].reverse().concat([...NOTES].reverse()) },
+] as const
+
+test("a bar's menus stand on their buttons' corners, a bottom bar's 3pt past its side and listed from its button (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("bar-menus-open").click()
+  for (const { id, label, side, up, items } of BAR_MENUS) {
+    await page.getByTestId(`bar-menu-${id}`).click()
+    const menu = page.getByRole("menu", { name: label })
+    await expect(menu).toBeVisible()
+    await page.waitForTimeout(700)
+    const [trigger, panel] = await Promise.all([box(page, `bar-menu-${id}`), menu.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)])
+    const out = up ? 3 : 0
+    if (side === "left") expect(panel.left).toBeCloseTo(trigger.left - out, 0)
+    else expect(panel.right).toBeCloseTo(trigger.right + out, 0)
+    if (up) expect(panel.bottom).toBeCloseTo(trigger.bottom, 0)
+    else expect(panel.top).toBeCloseTo(trigger.top, 0)
+    expect(await menu.getByRole("menuitem").allTextContents()).toEqual(items)
+    if (id === "br") {
+      // The label "Recent" over its notes, under the templates; the menu starts at its foot, Note 1 by the button
+      const [lastTemplate, recent, lastNote, first] = await Promise.all(
+        ["Template 1", "Recent", "Note 12", "Note 1"].map((text) => menu.getByText(text, { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)),
+      )
+      expect(recent.top).toBeGreaterThan(lastTemplate.bottom - 1)
+      expect(recent.bottom).toBeLessThan(lastNote.top + 1)
+      expect(first.bottom).toBeLessThan(panel.bottom)
+      expect(first.top).toBeGreaterThan(panel.bottom - 80)
+      await expect(menu.getByText("Template 12", { exact: true })).not.toBeInViewport()
+    }
+    await page.keyboard.press("Escape")
+    await expect(menu).toHaveCount(0)
+  }
+})
+
+test("a bottom bar's menu keeps its order on Android (android)", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("bar-menus-open").click()
+  await page.getByTestId("bar-menu-tl").click()
+  await expect(page.getByRole("menu", { name: "Filter" })).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu", { name: "Filter" })).toHaveCount(0)
+  await page.getByTestId("bar-menu-bl").click()
+  const menu = page.getByRole("menu", { name: "Folders" })
+  await expect(menu).toBeVisible()
+  expect(await menu.getByRole("menuitem").allTextContents()).toEqual(BAR_ITEMS)
+})
+
+/**
+ * Each bar menu grows from its own corner, as iOS 27.2's (menus-bar4, read frame by frame): the drop leaves the button
+ * toward the screen's middle, the edges that end on the button's corner coming to it from inside, never past it, and the
+ * far edge across the screen's height running past its place (16 of 167 from a bottom bar) and back.
+ */
+for (const id of ["tl", "bl"] as const) {
+  test(`a bar's menu grows from its corner: its corner's edges come from inside, the far one runs past its place (${id}, ios)`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+    await page.getByTestId("bar-menus-open").click()
+    // Opened and closed once, the bar stands where the screen's edges are
+    await page.getByTestId("bar-menu-tl").click()
+    await expect(page.getByRole("menu", { name: "Filter" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("menu", { name: "Filter" })).toHaveCount(0)
+    await page.waitForTimeout(400)
+    await page.evaluate((menuId) => {
+      const frames: { left: number; top: number; right: number; bottom: number }[] = []
+      ;(window as unknown as { barFrames: typeof frames }).barFrames = frames
+      let start = 0
+      const tick = (time: number) => {
+        const menu = document.querySelector(`[data-testid="${menuId}"]`)
+        const glass = menu
+          ? [...menu.querySelectorAll("*")].find((element) => {
+              const box = element.getBoundingClientRect()
+              return getComputedStyle(element).borderTopLeftRadius !== "0px" && box.width > 2 && box.top > -100
+            })
+          : undefined
+        if (glass) {
+          if (!start) start = time
+          const box = glass.getBoundingClientRect()
+          frames.push({ left: box.left, top: box.top, right: box.right, bottom: box.bottom })
+        }
+        if (!start || time - start < 600) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    }, `bar-menu-${id}-menu`)
+    await page.getByTestId(`bar-menu-${id}`).click()
+    await page.waitForTimeout(900)
+    const frames = await page.evaluate(() => (window as unknown as { barFrames: { left: number; top: number; right: number; bottom: number }[] }).barFrames)
+    const last = frames[frames.length - 1]
+    expect(frames.length).toBeGreaterThan(10)
+    // Once the drop (52 across, on the button's middle, a little wider than a 44 or 48 button) has left the button
+    const grown = frames.filter((frame) => frame.right - frame.left > 60)
+    for (const frame of grown) expect(frame.left).toBeGreaterThan(last.left - 1)
+    if (id === "tl") {
+      for (const frame of grown) expect(frame.top).toBeGreaterThan(last.top - 1)
+      // Down past its place and back
+      expect(Math.max(...frames.map((frame) => frame.bottom)) - last.bottom).toBeGreaterThan(6)
+    } else {
+      for (const frame of grown) expect(frame.bottom).toBeLessThan(last.bottom + 1)
+      // Its foot leaves the button and comes back to it; its top runs up past its place and back
+      expect(last.bottom - Math.min(...frames.map((frame) => frame.bottom))).toBeGreaterThan(15)
+      expect(last.top - Math.min(...frames.map((frame) => frame.top))).toBeGreaterThan(8)
+    }
+  })
+}

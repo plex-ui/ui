@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, I18nManager, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -42,6 +42,9 @@ type MenuContextValue = {
   /** The trigger stands in a bar (Android's header menu: the bar's glass). */
   header: boolean
   setHeader: (header: boolean) => void
+  /** The trigger stands in a bottom bar (iOS: the menu stands as UIKit sets a bottom bar's). */
+  bottomBar: boolean
+  setBottomBar: (bottom: boolean) => void
   setTrigger: (node: Measurable | null) => void
   setRowFrame: (frame: RowFrame | null) => void
   /** Measures the trigger again, as it moves while the menu is open. */
@@ -131,6 +134,7 @@ function MenuRoot({ children, open: openProp, onOpenChange }: MenuProps) {
   // A menu opened from outside (the controlled `open`) is placed at its trigger too
   const { anchor, row, place, setTrigger, setRowFrame } = useMenuAnchor(open)
   const [header, setHeader] = useState(false)
+  const [bottomBar, setBottomBar] = useState(false)
   const [covered, setCovered] = useState(false)
   // Listens for the input from the start, so a menu opened from the keyboard knows it (the web)
   useEffect(() => {
@@ -144,7 +148,7 @@ function MenuRoot({ children, open: openProp, onOpenChange }: MenuProps) {
     if (next) place(apply)
     else apply()
   }
-  return <MenuContext.Provider value={{ open, setOpen, anchor, row, header, setHeader, setTrigger, setRowFrame, place: () => place(), covered, setCovered }}>{children}</MenuContext.Provider>
+  return <MenuContext.Provider value={{ open, setOpen, anchor, row, header, setHeader, bottomBar, setBottomBar, setTrigger, setRowFrame, place: () => place(), covered, setCovered }}>{children}</MenuContext.Provider>
 }
 MenuRoot.displayName = "Menu"
 
@@ -160,11 +164,14 @@ function useMenu(part: string) {
  */
 function useMenuPlace(part: string) {
   const menu = useMenu(part)
-  const { setRowFrame, setHeader } = menu
+  const { setRowFrame, setHeader, setBottomBar } = menu
   const copy = useStillCopy()
-  // A trigger in a List row tells the menu its row; one in a bar that it is the bar's (Android's header menu)
+  // A trigger in a List row tells the menu its row; one in a bar that it is the bar's (Android's header menu), and
+  // whether the bar is a bottom one
   const frame = useContext(RowFrameContext)
-  const inBar = useContext(BarItemContext) != null
+  const bar = useContext(BarItemContext)
+  const inBar = bar != null
+  const inBottomBar = bar?.bottom === true
   useLayoutEffect(() => {
     if (copy) return
     setRowFrame(frame)
@@ -173,8 +180,12 @@ function useMenuPlace(part: string) {
   useLayoutEffect(() => {
     if (copy) return
     setHeader(inBar)
-    return () => setHeader(false)
-  }, [copy, inBar, setHeader])
+    setBottomBar(inBottomBar)
+    return () => {
+      setHeader(false)
+      setBottomBar(false)
+    }
+  }, [copy, inBar, inBottomBar, setHeader, setBottomBar])
   return copy ? { ...menu, setTrigger: undefined, place: undefined } : menu
 }
 
@@ -301,7 +312,7 @@ function MenuContent(props: MenuContentProps) {
 function WiredMenuContent(props: MenuContentProps) {
   const menu = useMenu("Menu.Content")
   // A menu whose items say `checked` (true or false) is a set of options: it keeps the checkmark's column, as Select's
-  return <MenuSurface {...props} check={hasCheckedItems(props.children)} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} onClose={() => menu.setOpen(false)} onCover={menu.setCovered} />
+  return <MenuSurface {...props} check={hasCheckedItems(props.children)} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} bottomBar={menu.bottomBar} nearFirst onClose={() => menu.setOpen(false)} onCover={menu.setCovered} />
 }
 
 export function hasCheckedItems(children: ReactNode): boolean {
@@ -321,6 +332,17 @@ type SurfaceProps = MenuContentProps & {
   /** Opened from a bar's button: on Android the header menu, in the bar's glass. */
   header?: boolean
   /**
+   * Opened from a bottom bar's button: on iOS it stands 3pt past the button's side, as UIKit sets a bottom bar's menu
+   * (iOS 27.2, ref-app menus-bar4: 24.33 from the screen's side under a button 27.33 from it).
+   */
+  bottomBar?: boolean
+  /**
+   * A button's menu (Menu.Content): on iOS, opened up from its button, its first item stands nearest the button, as
+   * UIKit's automatic order lists a menu from where it is touched. A context menu over its element and a field's list
+   * keep their order.
+   */
+  nearFirst?: boolean
+  /**
    * A context menu's touch and hold (ContextMenu): on iOS the screen dims and blurs but the element, drawn again
    * over the dimming as its lifted `preview`, and the menu stands 16 from it, by the third of the screen it is in.
    */
@@ -333,6 +355,80 @@ type SurfaceProps = MenuContentProps & {
   onCover?: (covered: boolean) => void
 }
 
+/** How far past a bottom bar's button its menu's side stands (iOS 27.2). */
+const BAR_MENU_OUT = 3
+
+/**
+ * A button's menu opened up from it, listed from the button: its groups (each begun by a separator or a label) in the
+ * other order, the items of each the other way round under its label, as UIKit's automatic order puts the first item
+ * nearest where the menu is touched (iOS 27.2, ref-app menus-bar4 and menu-wide-bottom: Select, View as Gallery, then
+ * Delete All after a separator, read from the foot up). A label keeps its own items under it, a separator stays
+ * between the groups it stood between. Keys are made again from each item's place in the nesting, so fragments keep
+ * their items apart.
+ */
+function nearestFirst(children: ReactNode, path = ""): ReactNode[] {
+  const flat: ReactNode[] = []
+  const flatten = (nodes: ReactNode, at: string) =>
+    Children.toArray(nodes).forEach((child, index) => {
+      if (!isValidElement<{ children?: ReactNode }>(child)) return flat.push(child)
+      const key = `${at}${child.key ?? index}`
+      if (child.type === Fragment) return flatten(child.props.children, `${key}/`)
+      flat.push(child.type === MenuRadioItems ? cloneElement(child, { key }, nearestFirst(child.props.children, `${key}/`)) : cloneElement(child, { key }))
+    })
+  flatten(children, path)
+  const isA = (child: ReactNode, type: unknown) => isValidElement(child) && child.type === type
+  // Each group with what stood before it: a separator, or nothing where a label began it
+  const groups: { before: ReactNode; items: ReactNode[] }[] = [{ before: null, items: [] }]
+  for (const child of flat) {
+    const last = groups[groups.length - 1]
+    if (isA(child, MenuSeparator)) groups.push({ before: child, items: [] })
+    else if (isA(child, MenuLabel) && last.items.length > 0) groups.push({ before: null, items: [child] })
+    else last.items.push(child)
+  }
+  return groups.flatMap((_, index) => {
+    const at = groups.length - 1 - index
+    const { items } = groups[at]
+    const between = index > 0 ? groups[at + 1].before : null
+    return [
+      ...(between != null ? [between] : []),
+      ...items.filter((child) => isA(child, MenuLabel)),
+      ...items.filter((child) => !isA(child, MenuLabel)).reverse(),
+    ]
+  })
+}
+
+/**
+ * A long menu scrolls inside the screen. One listed from its button (opened up) starts at its foot, its first item
+ * nearest the button, as UIKit shows a long menu's first items wherever they stand.
+ */
+function MenuScroll({ fromFoot, children }: { fromFoot: boolean; children: ReactNode }) {
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  // Its own height and its content's, as they come: it goes to its foot once, when it first runs past the screen or
+  // learns it opened up (its place is known once it is measured, after both heights came)
+  const heights = useRef({ own: 0, content: 0, placed: false })
+  const place = useCallback(
+    (next: Partial<{ own: number; content: number }>) => {
+      const at = Object.assign(heights.current, next)
+      if (!fromFoot || at.placed || at.own <= 0 || at.content <= at.own + 1) return
+      at.placed = true
+      scroll.current?.scrollToEnd({ animated: false })
+    },
+    [fromFoot],
+  )
+  useLayoutEffect(() => place({}), [place])
+  return (
+    <ScrollView
+      ref={scroll}
+      style={styles.scroll}
+      bounces={false}
+      onLayout={(event) => place({ own: event.nativeEvent.layout.height })}
+      onContentSizeChange={(_, height) => place({ content: height })}
+    >
+      {children}
+    </ScrollView>
+  )
+}
+
 /** The floating panel of a menu, placed under its anchor (over it when the screen ends first). */
 export function MenuSurface(props: SurfaceProps) {
   const theme = useTheme()
@@ -340,7 +436,7 @@ export function MenuSurface(props: SurfaceProps) {
 }
 
 /** iOS 26's pop-up menu: glass, a submenu over the menu at its row while the menu steps back. */
-function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, multiple = false, cover, context, onCover, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
+function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, multiple = false, cover, context, onCover, bottomBar = false, nearFirst = false, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
@@ -403,11 +499,16 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     : centre < window.width / 3 ? "left"
     : centre > (window.width * 2) / 3 ? "right"
     : "centre"
-  let left = edge === "left" ? box.x : edge === "right" ? box.x + box.width - measured : centre - measured / 2
+  // A bottom bar's button: its menu's side 3pt past the button's, as UIKit sets it (iOS 27.2, ref-app menus-bar4: 24.33
+  // from the screen's side under a button 27.33 from it)
+  const out = bottomBar && context == null ? BAR_MENU_OUT : 0
+  let left = edge === "left" ? box.x - out : edge === "right" ? box.x + box.width + out - measured : centre - measured / 2
   left = Math.max(margin, Math.min(left, window.width - measured - margin))
   const below = over ? box.y : box.y + box.height + gap
   const fitsBelow = below + height <= window.height - bottomEdge
-  const above = over ? box.y + box.height - height : box.y - gap - height
+  // Opened up over its trigger, its foot on the trigger's but no lower than the safe area's: a bottom bar's button
+  // reaches 6 under it, the menu's foot at the safe area's (iOS 27.2, menus-bar4: 840 over a button down to 846)
+  const above = over ? Math.min(box.y + box.height, window.height - insets.bottom) - height : box.y - gap - height
   let top = size == null ? -window.height - 1000 : fitsBelow ? below : Math.max(topEdge, above)
   // It grows from the middle of the edge it is tied to: its top as it opens down, its bottom as it opens up
   let opensUp = size != null && !fitsBelow
@@ -480,7 +581,10 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // A multiple choice keeps the submenu open: its items follow the app's state while it shows
   const refreshSub = (owner: object, items: ReactNode) => setSub((current) => (current == null || current.owner !== owner || current.items === items ? current : { ...current, items }))
   const surface = { close: onClose, check, multiple, openSub, refreshSub, subOpen: sub != null }
-  const content = <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>
+  // A button's menu opened up from it lists its first item nearest the button (UIKit's automatic order)
+  const fromFoot = nearFirst && opensUp && context == null
+  const items = fromFoot ? nearestFirst(children) : children
+  const content = <SurfaceContext.Provider value={surface}>{items}</SurfaceContext.Provider>
   const subItems = sub != null ? <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple }}>{sub.items}</SurfaceContext.Provider> : null
   const scale = !theme.reducedMotion && canTransformGlass
   // A menu grows out of its trigger and goes back into it (MORPH), a context menu out of the edge of its element that
@@ -730,11 +834,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                   onLayout={(event) => setSize(sameSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height }))}
                   style={[styles.surface, morphRows, { width: panelWidth, maxHeight, padding: gutter }]}
                 >
-                  <ScrollView style={styles.scroll} bounces={false}>
+                  <MenuScroll fromFoot={fromFoot}>
                     <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
                       {content}
                     </Animated.View>
-                  </ScrollView>
+                  </MenuScroll>
                 </Animated.View>
               </Animated.View>
               {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
@@ -769,11 +873,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                 {/* On the web the glass scales itself: a transform above it would stop its blur */}
                 <Glass {...glass} style={[styles.shrink, { padding: gutter }, !scale && web && !theme.reducedMotion ? (stepBack as ViewStyle) : null]}>
                   {/* A long menu scrolls inside the screen */}
-                  <ScrollView style={styles.scroll} bounces={false}>
+                  <MenuScroll fromFoot={fromFoot}>
                     <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
                       {content}
                     </Animated.View>
-                  </ScrollView>
+                  </MenuScroll>
                 </Glass>
                 {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
               </Animated.View>
@@ -873,9 +977,12 @@ const morphPhase = (
  * The opening here runs on stiffer springs than the recording: a phone's menu opens on the touch and draws its first
  * frame at once, where this one opens as the press ends and shows once its panel is laid out, and on the recording's
  * springs it read slow, its drop of glass long in view. In 420ms: the glass up in about 35ms (ω 75), the corners in from
- * 20ms over about 0.1s (ω 40), the drop's middle and size on springs about 1.35 times as quick with less of a run past
- * its place (down ζ 0.7 at ω 23, 16 times its way a second; across ζ 0.83 at ω 22, 12; the width ζ 0.78 at ω 23, the
- * height ζ 0.85 at ω 24), the rows clear by about 0.1s (ω 30), swelling less (ζ 0.62 at ω 26). The closing runs the
+ * 20ms over about 0.1s (ω 40), the drop's middle and size across on springs about 1.35 times as quick (ζ 0.83 at ω 22,
+ * 12 times its way a second; the width ζ 0.78 at ω 23); down they run past their place as far as the recording's,
+ * fitted to the menus of a bar's four buttons (menus-bar4, 30.11): the drop leaves its button toward the screen's
+ * middle, the edge that ends on the button's corner running away from it and back, the far one past its place (16 of a
+ * 167 menu's height from a bottom bar) and back, so each menu grows from its own corner (ζ 0.65 at ω 19, 28 times its
+ * way a second; the height ζ 0.8 at ω 24). The rows clear by about 0.1s (ω 30), swelling less (ζ 0.62 at ω 26). The closing runs the
  * recording's springs 1.35 times as quick, in 260ms (350 at the recording's pace), its push away from the trigger the
  * same 26.1 ways a second, so a shorter run.
  */
@@ -887,9 +994,9 @@ const MORPH = {
   rowsEnd: 0.2,
   open: morphPhase(420, {
     x: { zeta: 0.83, omega: 22, kick: 12 },
-    y: { zeta: 0.7, omega: 23, kick: 16 },
+    y: { zeta: 0.65, omega: 19, kick: 28 },
     width: { zeta: 0.78, omega: 23, kick: 3 },
-    height: { zeta: 0.85, omega: 24, kick: 6 },
+    height: { zeta: 0.8, omega: 24, kick: 6 },
     corner: { zeta: 1, omega: 40, delay: 20 },
     glass: { zeta: 1, omega: 75 },
     rows: { zeta: 1, omega: 30 },

@@ -1,11 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Button, IconButton, List as Rows, ListItem, Menu, NavigationButton, Toolbar } from '@plexui/react-native';
 import {
   CheckCircle,
   Copy,
+  DotsHorizontal,
   EditPencil,
   FileDocument,
+  Filter,
+  Folder,
   FolderPlus,
   List,
   RemoveTrash,
@@ -225,7 +228,8 @@ export const FromRow = docsDemo(function FromRow() {
 /**
  * A wide capsule's menu at the foot of the screen, as Notes opens New: with no `align` the menu stands where UIKit puts
  * it, centred on a button in the middle of the screen, and it opens up over the button, since there is no room under
- * it, growing from the middle of its bottom edge. In the phone preview it stands open.
+ * it, growing from the button up toward the screen's middle, its items listed from the button (Document nearest it). In
+ * the phone preview it stands open.
  */
 export const FromButton = docsDemo(function FromButton() {
   const embed = usePreviewEmbed() !== null;
@@ -262,6 +266,68 @@ export const FromButton = docsDemo(function FromButton() {
               </Menu.Content>
             </Menu>
           </View>
+        )}
+      >
+        <View />
+      </PhonePage>
+    </RNScreen>
+  );
+});
+
+/** A bar button's menu, its items given as its own children so a menu opened up lists them from its button. */
+function BarMenu({ label, icon, open, onOpenChange }: { label: string; icon: ComponentProps<typeof IconButton>['icon']; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  return (
+    <Menu open={open} onOpenChange={onOpenChange}>
+      <Menu.Trigger>
+        <IconButton icon={icon} accessibilityLabel={label} />
+      </Menu.Trigger>
+      <Menu.Content aria-label={label}>
+        <Menu.Item icon={<CheckCircle />} onSelect={noop}>
+          Select
+        </Menu.Item>
+        <Menu.Item icon={<VideoGrid />} onSelect={noop}>
+          View as Gallery
+        </Menu.Item>
+        <Menu.Separator />
+        <Menu.Item icon={<RemoveTrash />} danger onSelect={noop}>
+          Delete All
+        </Menu.Item>
+      </Menu.Content>
+    </Menu>
+  );
+}
+
+/**
+ * The menus of a top bar's and a bottom bar's buttons, as iOS 27.2 sets each on its button's corner and grows it from
+ * there toward the screen's middle; a bottom bar's, opened up, lists its items from the button. In the phone preview
+ * the bottom bar's leading menu stands open.
+ */
+export const FromBar = docsDemo(function FromBar() {
+  const embed = usePreviewEmbed() !== null;
+  const [open, setOpen] = useState(embed);
+  return (
+    <RNScreen screen minHeight={560}>
+      <PhonePage
+        top={(scrolled, canvas) => (
+          <Toolbar scrolled={scrolled} canvasColor={canvas}>
+            <Toolbar.Leading>
+              <BarMenu label="Filter" icon={<Filter />} />
+            </Toolbar.Leading>
+            <Toolbar.Title>Notes</Toolbar.Title>
+            <Toolbar.Trailing>
+              <BarMenu label="More" icon={<DotsHorizontal />} />
+            </Toolbar.Trailing>
+          </Toolbar>
+        )}
+        bottom={(scrolled, canvas) => (
+          <Toolbar placement="bottom" scrolled={scrolled} canvasColor={canvas}>
+            <Toolbar.Leading>
+              <BarMenu label="Folders" icon={<Folder />} open={open} onOpenChange={setOpen} />
+            </Toolbar.Leading>
+            <Toolbar.Trailing>
+              <BarMenu label="Compose" icon={<EditPencil />} />
+            </Toolbar.Trailing>
+          </Toolbar>
         )}
       >
         <View />

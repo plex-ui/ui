@@ -450,6 +450,8 @@ function barItem(theme: Theme, placement: ToolbarPlacement, plain: boolean): Bar
     prominentWeight: weight("--toolbar-label-prominent-font-weight", 590),
     iconSize: theme.length("--toolbar-icon-size", 26),
     gutter: theme.length(bottom ? "--toolbar-bottom-label-gutter" : "--toolbar-label-gutter", 16),
+    // A menu from a bottom bar's button stands as UIKit sets it
+    bottom: bottom || undefined,
   }
 }
 

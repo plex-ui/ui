@@ -1,8 +1,8 @@
-import { memo, useRef, useState, type ComponentRef } from "react"
-import { Animated, ScrollView, StyleSheet, View } from "react-native"
+import { memo, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
+import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { Badge, BottomSheet, Button, Chip, DatePicker, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll } from "@plexui/react-native"
-import { Bell, Chat, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
+import { Badge, BottomSheet, Button, Chip, DatePicker, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
+import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VideoGrid } from "@plexui/react-native/icons"
 
 const ALERTS = [
   { value: "messages", label: "Messages" },
@@ -479,6 +479,7 @@ export function ProbesScreen() {
         <TabBar.Item value="dot" label="Dot" icon={<Home />} badge testID="tab-own-dot" />
       </TabBar>
       <WheelProbes />
+      <BarMenusProbe />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -752,6 +753,107 @@ function OwnScrollStrip() {
   )
 }
 
+/**
+ * The rows of each bar menu: as the ref app's, a check, a grid and a destructive one after a separator, given to the
+ * menu as its own children (a fragment), so a menu opened up can list them from its button.
+ */
+function barMenuItems() {
+  return (
+    <>
+      <Menu.Item icon={<CheckCircle />} onSelect={() => {}}>Select</Menu.Item>
+      <Menu.Item icon={<VideoGrid />} onSelect={() => {}}>View as Gallery</Menu.Item>
+      <Menu.Separator />
+      <Menu.Item icon={<RemoveTrash />} danger onSelect={() => {}}>Delete All</Menu.Item>
+    </>
+  )
+}
+
+const NOTES = Array.from({ length: 12 }, (_, index) => `Note ${index + 1}`)
+const TEMPLATES = Array.from({ length: 12 }, (_, index) => `Template ${index + 1}`)
+
+/**
+ * A menu taller than the screen, in sections each begun by a label alone (no separator between them): it scrolls, and
+ * opened up it lists each label's items under it and starts at its foot, its first item nearest the button.
+ */
+function longMenuItems() {
+  return (
+    <>
+      <Menu.Label>Recent</Menu.Label>
+      {NOTES.map((note) => (
+        <Menu.Item key={note} onSelect={() => {}}>{note}</Menu.Item>
+      ))}
+      <Menu.Label>Templates</Menu.Label>
+      {TEMPLATES.map((template) => (
+        <Menu.Item key={template} onSelect={() => {}}>{template}</Menu.Item>
+      ))}
+    </>
+  )
+}
+
+/** A bar button that opens a menu. */
+function BarMenu({ id, label, icon, items = barMenuItems() }: { id: string; label: string; icon: ComponentProps<typeof IconButton>["icon"]; items?: ReactNode }) {
+  return (
+    <Menu>
+      <Menu.Trigger>
+        <IconButton icon={icon} accessibilityLabel={label} testID={id} />
+      </Menu.Trigger>
+      <Menu.Content aria-label={label} testID={`${id}-menu`}>
+        {items}
+      </Menu.Content>
+    </Menu>
+  )
+}
+
+/**
+ * Menus from the four corners of a screen, as the ref app's menus-bar4: a top bar's leading and trailing buttons and a
+ * bottom bar's, over the whole viewport (fixed in a browser, a Modal on a phone, where nothing stands fixed).
+ */
+function BarMenusProbe() {
+  const theme = useTheme()
+  const [shown, setShown] = useState(false)
+  return (
+    <>
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="bar-menus-open">Bar menus</Button>
+      {shown && (
+        <BarMenusLayer onClose={() => setShown(false)}>
+          <View style={[styles.barMenus, { position: Platform.OS === "web" ? ("fixed" as "absolute") : "absolute", backgroundColor: theme.colors.groupedBackground }]} testID="bar-menus">
+            <Toolbar>
+              <Toolbar.Leading>
+                <BarMenu id="bar-menu-tl" label="Filter" icon={<Filter />} />
+              </Toolbar.Leading>
+              <Toolbar.Title>Bar menus</Toolbar.Title>
+              <Toolbar.Trailing>
+                <BarMenu id="bar-menu-tr" label="More" icon={<DotsHorizontal />} />
+              </Toolbar.Trailing>
+            </Toolbar>
+            <View style={styles.barMenusMiddle}>
+              <Button color="secondary" variant="soft" onPress={() => setShown(false)} testID="bar-menus-close">Close</Button>
+            </View>
+            <Toolbar placement="bottom">
+              <Toolbar.Leading>
+                <BarMenu id="bar-menu-bl" label="Folders" icon={<Folder />} />
+              </Toolbar.Leading>
+              <Toolbar.Trailing>
+                <BarMenu id="bar-menu-br" label="Compose" icon={<EditPencil />} items={longMenuItems()} />
+              </Toolbar.Trailing>
+            </Toolbar>
+          </View>
+        </BarMenusLayer>
+      )}
+    </>
+  )
+}
+
+/** The probe's layer over the viewport: in a browser the page itself, on a phone a Modal. */
+function BarMenusLayer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  if (Platform.OS === "web") return <>{children}</>
+  return (
+    <Modal visible animationType="none" onRequestClose={onClose}>
+      {children}
+    </Modal>
+  )
+}
+
 /** "2006-02-28 11:59": a picker's value as the probes read it. */
 function stamp(date: Date) {
   const two = (value: number) => String(value).padStart(2, "0")
@@ -795,6 +897,8 @@ const WheelProbes = memo(function WheelProbes() {
 })
 
 const styles = StyleSheet.create({
+  barMenus: { left: 0, top: 0, right: 0, bottom: 0, zIndex: 100, justifyContent: "space-between" },
+  barMenusMiddle: { alignItems: "center" },
   // The sheet's content gives its room to the list, which starts at the sheet's top and scrolls under its bar
   ownScrollContent: { flexGrow: 1, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
   // Over the whole content, so the list's own height is the sheet's and it scrolls within it

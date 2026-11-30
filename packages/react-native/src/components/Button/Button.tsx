@@ -124,7 +124,10 @@ export type BarItemStyle = {
    * action is the accent's ink, as Android's classic bars draw them.
    */
   plain?: boolean
-  /** A bottom bar's item (Android: a confirm there keeps its circle, not a top bar's text pill). */
+  /**
+   * A bottom bar's item (Android: a confirm there keeps its circle, not a top bar's text pill; iOS: its menu stands 3pt
+   * past its side, as UIKit sets a bottom bar's).
+   */
   bottom?: boolean
   /**
    * In a Toolbar.Content, between the bar's edges: a button with words gives way to them and cuts a one-line label

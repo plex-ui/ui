@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.9 (2026-11-30)
+
+### Fixed
+
+- **A bar's menus each grow from their own button's corner, as iOS 27.2's (Menu on iOS).** Read frame by frame on the simulator from a top bar's leading and trailing buttons and a bottom bar's: each menu stands on its button's corner (a top bar's on its top leading or trailing corner) and its drop of glass leaves the button toward the screen's middle as it grows, the edges that end on the button's corner coming to it from inside and the far edge running past its place and back. The drop ran too little past its place down the screen (3pt where iOS runs 16 of a 167pt menu from a bottom bar), so a bottom bar's menu grew up in place over its button; now its vertical spring is fitted to the four corners (ζ 0.65 at ω 19, 28 times its way a second; the height ζ 0.8 at ω 24), the drop's path within about 4pt of iOS's where it was 12.
+- **A bottom bar's menu stands as iOS sets it (Menu from a `Toolbar placement="bottom"` button on iOS).** Its side 3pt past the button's (24.33 from the screen's side under a button 27.33 from it, where it stood on the button's edge), and its foot on the button's but no lower than the safe area's (840 over a button reaching 846 on a 874pt screen).
+- **A menu opened up from its button lists its items from the button (Menu on iOS).** As UIKit's automatic order does: the first item nearest the button, the groups the other way round, a `Menu.Label` still over its own items (read on the simulator from a bottom bar, a wide button at the foot of the screen and a titled section); a separator and a label each begin a group, so sections that follow one another with no separator keep their items. A menu taller than the screen starts at its foot, its first item by the button. It reads the items given to `Menu.Content` directly or in fragments; a context menu over its element and Android's popup keep their order.
+- Docs: the Menu page shows the menus of a top bar's and a bottom bar's buttons, and tells how each grows from its corner and how a menu opened up lists its items.
+- Example: the menus of a top bar's and a bottom bar's buttons (in a Modal on a phone), each on its button's corner, a bottom bar's 3pt past its side and listed from its button, one of them taller than the screen in sections begun by labels alone, their drops' corner edges coming from inside.
+
 ## @plexui/react-native 0.31.8 (2026-11-30)
 
 ### Fixed
