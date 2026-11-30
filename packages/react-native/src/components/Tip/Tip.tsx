@@ -1,5 +1,5 @@
-import { cloneElement, isValidElement, useId, useState, type ReactElement, type ReactNode } from "react"
-import { I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { Animated, Easing, I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
 import X from "../../icons/plex/X"
@@ -13,6 +13,7 @@ import type { Theme } from "../../theme/types"
 import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { useMenuAnchor } from "../Menu/Menu"
+import { criticalSpringEasing } from "../../internal/motion"
 import { Text, TextColorProvider } from "../Text/Text"
 
 /** Material's text button sets its label 12dp in: the row moves out by as much, so the labels line up with the text. */
@@ -688,6 +689,21 @@ function TipShape({ size, edge, at, corners, arrow, fill, rim }: { size: { width
 }
 
 /**
+ * An inline tip's card. iOS: TipKit's own card (TipView, iOS 27.2): the label color at 5% (10% at night) over the
+ * screen, 242 on white and 28 on black, so it reads on a plain and a grouped background alike, with its hairline rim
+ * (the label color at 5% fading inward over 1pt); Android the card of the screen's cells.
+ */
+function inlineCard(theme: Theme) {
+  const fill = theme.isAndroid ? theme.colors.groupedSurface : theme.color("--tip-mobile-background", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(13, 13, 13, 0.05)")
+  const rimColor = theme.color("--tip-mobile-rim-color", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(13, 13, 13, 0.05)")
+  const rim: ViewStyle | null = theme.isAndroid ? null : { boxShadow: `inset 0 0 1px 0.5px ${rimColor}` }
+  return { fill, rimColor, rim }
+}
+
+/** In a Tip.Group the group draws an arrowless tip's card, so a tip that takes another's place keeps one card. */
+const TipGroupContext = createContext(false)
+
+/**
  * A tip inside the page, as @plexui/ui's Tip on a phone (TipKit's inline tip): a title, a description, an optional
  * symbol, actions and Close, on the card of a grouped list; `arrowEdge` adds TipKit's annotation arrow. On Android the
  * same card in the Plex Android look, laid out as Material 3's rich tooltip.
@@ -696,11 +712,8 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
   const theme = useTheme()
   const m = metricsOf(theme)
   const { arrow } = m
-  // iOS: TipKit's own card (TipView, iOS 27.2): the label color at 5% (10% at night) over the screen, 242 on white and
-  // 28 on black, so it reads on a plain and a grouped background alike, with its hairline rim (the label color at 5%
-  // fading inward over 1pt); Android the card of the screen's cells
-  const fill = theme.isAndroid ? theme.colors.groupedSurface : theme.color("--tip-mobile-background", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(13, 13, 13, 0.05)")
-  const rimColor = theme.color("--tip-mobile-rim-color", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(13, 13, 13, 0.05)")
+  const { fill, rimColor, rim: cardRim } = inlineCard(theme)
+  const groupCard = useContext(TipGroupContext) && arrowEdge == null
   // The tip's size, for an arrow set off the middle: it keeps clear of the far corner too. Both sides are measured
   // from the first layout (React Native Web observes a view only from its mount), the edge's length read from the
   // current edge, so an arrow turned to another edge or given an offset later clamps against the size it has now.
@@ -724,7 +737,7 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
     !theme.isAndroid && arrowEdge && size != null && length != null ? (
       <TipShape size={size} edge={arrowEdge} at={at ?? length / 2} corners={tipCorners(theme, arrowEdge, at ?? length / 2, length, m.radius, arrow)} arrow={arrow} fill={fill} rim={rimColor} />
     ) : null
-  const rim: ViewStyle | null = theme.isAndroid || arrowEdge ? null : { boxShadow: `inset 0 0 1px 0.5px ${rimColor}` }
+  const rim = arrowEdge || groupCard ? null : cardRim
   return (
     <TipBody
       {...content}
@@ -732,7 +745,7 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
       closeLabel={closeLabel}
       role="note"
       testID={testID}
-      background={shape ? "transparent" : fill}
+      background={shape || groupCard ? "transparent" : fill}
       onLayout={(event) => {
         const { width, height } = event.nativeEvent.layout
         setSize((prev) => (prev != null && prev.width === width && prev.height === height ? prev : { width, height }))
@@ -888,6 +901,282 @@ function TipPopover({
   )
 }
 
+export type TipGroupProps = {
+  /**
+   * The tip shown now, keyed by what it teaches (`<Tip key="welcome" … />`), or nothing. A tip with another key takes
+   * the place of the one before; without a key a tip is known by its title.
+   */
+  children?: ReactNode
+  /**
+   * The room between the tip and what follows it, which comes and goes with the tip, as a stack's spacing beside a
+   * TipView: nothing is left where a tip was. @default 0
+   */
+  spacing?: number
+  style?: StyleProp<ViewStyle>
+  testID?: string
+}
+
+/**
+ * TipKit's TipView over a TipGroup (iOS 27.2, measured on the simulator at 60fps): one critically damped spring of 4π
+ * rad/s (SwiftUI's default spring, a response of 0.5s) runs it all, in place within about 0.55s. A tip that comes
+ * fades in where it stands while what is under it moves down to make room; one that goes fades where it stands while
+ * what is under it moves up over it; one that takes another's place keeps one card, whose height goes to the new
+ * tip's, the old words fading out and the new in on the same spring.
+ */
+const IOS_GROUP = { duration: 700, ease: criticalSpringEasing(4 * Math.PI, 700) }
+/**
+ * Android: Compose's motion for content that changes (AnimatedContent's defaults: the old content out over 90ms, the
+ * new in over the 220ms after, from 92% of its size, both FastOutSlowIn; the size on a spring of stiffness 400 with no
+ * bounce, clipped to it) and for content that comes and goes (AnimatedVisibility in a column: a fade and the space on
+ * that spring, the content clipped to the space and pulled in from above).
+ */
+const ANDROID_GROUP = { duration: 450, ease: criticalSpringEasing(20, 450), out: 90, in: 220, scale: 0.92, curve: Easing.bezier(0.4, 0, 0.2, 1) }
+
+type GroupTip = { key: string; element: ReactElement<TipProps> }
+
+/** A move of the group's place: a tip comes, goes or takes another's place. */
+type GroupMove = {
+  id: number
+  from: string | null
+  to: string | null
+  /** A tip takes another's place (else one comes or goes alone). */
+  swap: boolean
+  /** The place's height as the move begins, when no move was under way: the old tip's. */
+  start: number
+  /** The new tip's height once it has been laid out; 0 when none comes. */
+  end: number | null
+}
+
+/** A tip that goes: what it last said and how tall it stood. */
+type LeavingTip = GroupTip & { height: number }
+
+/** The group's tip: its first element (fragments opened, the element as given), known by its key, or by its title. */
+function groupTip(children: ReactNode): GroupTip | null {
+  const found: ReactElement<TipProps>[] = []
+  const visit = (node: ReactNode) =>
+    Children.forEach(node, (child) => {
+      if (found.length > 0 || !isValidElement(child)) return
+      if (child.type === Fragment) visit((child as ReactElement<{ children?: ReactNode }>).props.children)
+      else found.push(child as ReactElement<TipProps>)
+    })
+  visit(children)
+  const element = found[0]
+  if (element == null) return null
+  return { key: element.key != null ? `key:${element.key}` : `title:${textOf(element.props.title)}`, element }
+}
+
+/**
+ * The place of one inline tip at a time, as TipView over TipKit's TipGroup: pass the tip to show now, or nothing, and
+ * the place moves itself, a tip coming, going or taking another's place with the platform's motion (iOS: TipKit's
+ * spring; Android: Compose's AnimatedContent and AnimatedVisibility). With reduced motion the change is at once.
+ */
+function TipGroup({ children, spacing = 0, style, testID }: TipGroupProps) {
+  const theme = useTheme()
+  const android = theme.isAndroid
+  const reduced = theme.reducedMotion
+  const m = metricsOf(theme)
+  const card = inlineCard(theme)
+  const current = groupTip(children)
+  const key = current?.key ?? null
+  // The place's height over a move, how much of the tip that comes shows and how much of the one that goes
+  const [place] = useState(() => new Animated.Value(0))
+  const [incoming] = useState(() => new Animated.Value(1))
+  const [outgoing] = useState(() => new Animated.Value(0))
+  const [seen, setSeen] = useState<GroupTip | null>(current)
+  const [leaving, setLeaving] = useState<LeavingTip | null>(null)
+  const [move, setMove] = useState<GroupMove | null>(null)
+  const [heights, setHeights] = useState<Record<string, number>>({})
+  if (key !== (seen?.key ?? null)) {
+    // A tip came, went or took another's place: the old one stays to go from where it stood, as it last was
+    setSeen(current)
+    if (reduced) {
+      setLeaving(null)
+      setMove(null)
+    } else {
+      // A tip still going when another comes (none on show between) keeps going, from as much of it as shows
+      const still = seen == null && move != null && leaving != null && leaving.key !== key ? leaving : null
+      setLeaving(seen != null ? { ...seen, height: heights[seen.key] ?? 0 } : still)
+      setMove({
+        id: (move?.id ?? 0) + 1,
+        from: seen?.key ?? still?.key ?? null,
+        to: key,
+        swap: seen != null && current != null,
+        start: seen != null ? (heights[seen.key] ?? 0) : 0,
+        end: current == null ? 0 : (heights[current.key] ?? null),
+      })
+    }
+  } else if (current != null && seen != null && current.element !== seen.element) {
+    // The same tip drawn anew: a tip that goes says what it last said
+    setSeen(current)
+  }
+
+  // The move under way (its tips, for one that cuts it short), the tip on show, and how far the move's parts have got
+  const under = useRef<{ from: string | null; to: string | null } | null>(null)
+  const shown = useRef(key)
+  const done = useRef({ id: 0, fades: false, place: false })
+  // On the web a tip that goes is inert, out of the keyboard's way too; the focus it held goes on to the tip that comes
+  const hadFocus = useRef(false)
+  const currentNode = useRef<unknown>(null)
+  const [bindLeaving] = useState(() => (node: unknown) => {
+    if (Platform.OS !== "web" || node == null) return
+    const element = node as { inert?: boolean; contains?: (other: unknown) => boolean }
+    const active = (globalThis as { document?: { activeElement?: unknown } }).document?.activeElement
+    if (active != null && element.contains?.(active)) hadFocus.current = true
+    element.inert = true
+  })
+  const [bindCurrent] = useState(() => (node: unknown) => {
+    currentNode.current = node
+    if (Platform.OS === "web" && node != null) (node as { inert?: boolean }).inert = false
+  })
+  useLayoutEffect(() => {
+    shown.current = key
+  })
+
+  // As a move begins, before it is drawn: the place at the old tip's height, or where a move cut short had got to;
+  // the tip that goes from as much of it as showed, the one that comes from nothing (or from as much as showed). The
+  // move cut short has been stopped where it stood as its effects were cleaned up.
+  const moveId = move?.id ?? null
+  useLayoutEffect(() => {
+    if (move == null) return
+    const before = under.current
+    let placeAt = move.start
+    let incomingAt = 1
+    let outgoingAt = 0
+    place.stopAnimation((value) => {
+      if (before) placeAt = value
+    })
+    incoming.stopAnimation((value) => {
+      incomingAt = value
+    })
+    outgoing.stopAnimation((value) => {
+      outgoingAt = value
+    })
+    place.setValue(placeAt)
+    outgoing.setValue(before == null ? 1 : before.to === move.from ? incomingAt : before.from === move.from ? outgoingAt : 0)
+    incoming.setValue(before != null && before.from === move.to ? outgoingAt : 0)
+    under.current = { from: move.from, to: move.to }
+    done.current = { id: move.id, fades: false, place: false }
+    if (hadFocus.current) {
+      hadFocus.current = false
+      const next = currentNode.current as { querySelector?: (selector: string) => { focus?: () => void } | null } | null
+      next?.querySelector?.('button, [role="button"], a[href], input, textarea, select, [tabindex]:not([tabindex="-1"])')?.focus?.()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a move begins once, as its id first shows
+  }, [moveId])
+
+  // The move runs once the new tip's height is known: its fades once, the place again toward a height the new tip
+  // takes on over the move. It ends when both have got where they were going (or stopped for anything but a newer move
+  // or target: Animated also stops a value whose last view leaves).
+  const ready = move != null && move.end != null ? move.id : null
+  const end = move?.end ?? null
+  const settle = (id: number, part: "fades" | "place") => {
+    if (done.current.id !== id) return
+    done.current = { ...done.current, [part]: true }
+    if (!done.current.fades || !done.current.place) return
+    under.current = null
+    setMove((now) => (now?.id === id ? null : now))
+    setLeaving(null)
+    // Only the tip on show keeps its height: one that comes back is measured again
+    setHeights((now) => {
+      const at = shown.current
+      return at != null && now[at] != null ? { [at]: now[at] } : {}
+    })
+  }
+  const timing = (value: Animated.Value, toValue: number, duration: number, easing: (x: number) => number, delay = 0) =>
+    Animated.timing(value, { toValue, duration, easing, delay, useNativeDriver: false })
+  const spring = android ? ANDROID_GROUP : IOS_GROUP
+  useLayoutEffect(() => {
+    if (ready == null || move == null) return
+    const swapAndroid = android && move.swap
+    const fades = Animated.parallel([
+      swapAndroid ? timing(outgoing, 0, ANDROID_GROUP.out, ANDROID_GROUP.curve) : timing(outgoing, 0, spring.duration, spring.ease),
+      swapAndroid ? timing(incoming, 1, ANDROID_GROUP.in, ANDROID_GROUP.curve, ANDROID_GROUP.out) : timing(incoming, 1, spring.duration, spring.ease),
+    ])
+    let replaced = false
+    fades.start(({ finished }) => {
+      if (finished || !replaced) settle(ready, "fades")
+    })
+    return () => {
+      replaced = true
+      fades.stop()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a move's fades run once, as its height first shows
+  }, [ready])
+  useLayoutEffect(() => {
+    if (ready == null || end == null) return
+    const animation = timing(place, end, spring.duration, spring.ease)
+    let replaced = false
+    animation.start(({ finished }) => {
+      if (finished || !replaced) settle(ready, "place")
+    })
+    return () => {
+      replaced = true
+      animation.stop()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the place runs to each height the new tip takes on
+  }, [ready, end])
+
+  const measure = (at: string) => (event: LayoutChangeEvent) => {
+    const { height } = event.nativeEvent.layout
+    setHeights((now) => (now[at] === height ? now : { ...now, [at]: height }))
+    // The new tip's height: the move starts toward it, or turns toward a height it takes on
+    setMove((now) => (now != null && now.to === at && now.end !== height ? { ...now, end: height } : now))
+  }
+
+  const swap = move?.swap ?? false
+  const comes = move != null && current != null && move.to === current.key
+  const goes = move != null && leaving != null && leaving.key !== key ? leaving : null
+  const plain = (tip: GroupTip | null) => tip != null && tip.element.props.arrowEdge == null
+  // Android pulls a tip that comes in from above and one that goes out at the top, as the space it has
+  const pull = (height: number) => (android && !swap ? [{ translateY: Animated.subtract(place, height) }] : undefined)
+  const placeStyle: Animated.WithAnimatedValue<ViewStyle> | null = move == null ? null : { height: place, overflow: android ? "hidden" : "visible" }
+  const currentStyle = !comes
+    ? null
+    : { opacity: incoming, transform: android && swap ? [{ scale: incoming.interpolate({ inputRange: [0, 1], outputRange: [ANDROID_GROUP.scale, 1] }) }] : pull(move.end ?? 0) }
+
+  // The group's card under an arrowless tip: one card across a change between two, its height the place's; a card
+  // that comes or goes alone fades (and on Android moves) with its tip
+  const shared = comes && swap && plain(current) && plain(goes)
+  const leavingCard: Animated.WithAnimatedValue<ViewStyle> | null =
+    goes != null && plain(goes) && !shared ? { height: Math.max(0, goes.height - spacing), opacity: outgoing, transform: pull(goes.height) } : null
+  const currentCard: Animated.WithAnimatedValue<ViewStyle> | null = !plain(current)
+    ? null
+    : move == null || shared
+      ? { bottom: spacing }
+      : comes
+        ? { height: Math.max(0, (move.end ?? 0) - spacing), opacity: incoming, transform: pull(move.end ?? 0) }
+        : null
+  const cardLook = [styles.groupCard, { borderRadius: m.radius, backgroundColor: card.fill }, card.rim]
+  const room = spacing > 0 ? { paddingBottom: spacing } : null
+
+  return (
+    <Animated.View testID={testID} style={[styles.group, placeStyle, style]}>
+      {leavingCard ? <Animated.View pointerEvents="none" style={[cardLook, leavingCard]} /> : null}
+      {currentCard ? <Animated.View pointerEvents="none" style={[cardLook, currentCard]} /> : null}
+      <TipGroupContext.Provider value>
+        {goes ? (
+          <Animated.View
+            key={goes.key}
+            ref={bindLeaving}
+            pointerEvents="none"
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            aria-hidden
+            style={[styles.groupLeaving, room, { opacity: outgoing, transform: pull(goes.height) }]}
+          >
+            {goes.element}
+          </Animated.View>
+        ) : null}
+        {current ? (
+          <Animated.View key={current.key} ref={bindCurrent} onLayout={measure(current.key)} style={[room, currentStyle]}>
+            {current.element}
+          </Animated.View>
+        ) : null}
+      </TipGroupContext.Provider>
+    </Animated.View>
+  )
+}
+
 /** The tip's edge that faces the control: the arrow points back at it. */
 const opposite: Record<FloatingSide, TipArrowEdge> = { bottom: "top", top: "bottom", left: "right", right: "left" }
 
@@ -910,6 +1199,10 @@ const styles = StyleSheet.create({
   arrow: { position: "absolute" },
   layer: { position: "absolute" },
   popupSurface: { borderRadius: 12, borderCurve: "continuous" },
+  group: { alignSelf: "stretch" },
+  groupCard: { position: "absolute", top: 0, left: 0, right: 0, borderCurve: "continuous" },
+  groupLeaving: { position: "absolute", top: 0, left: 0, right: 0 },
 })
 
 Tip.Popover = TipPopover
+Tip.Group = TipGroup

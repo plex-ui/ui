@@ -131,7 +131,7 @@ export { Slider, type SliderMark, type SliderProps } from "./components/Slider/S
 export { Pager, type PagerProps } from "./components/Pager/Pager"
 export { PageControl, pageControlDots, type PageControlChangeDetails, type PageControlDotSize, type PageControlProps } from "./components/PageControl/PageControl"
 export { Alert, type AlertColor, type AlertMobileActions, type AlertProps, type AlertVariant } from "./components/Alert/Alert"
-export { Tip, type TipArrowEdge, type TipMobileActions, type TipPopoverProps, type TipProps } from "./components/Tip/Tip"
+export { Tip, type TipArrowEdge, type TipGroupProps, type TipMobileActions, type TipPopoverProps, type TipProps } from "./components/Tip/Tip"
 export { CopyTooltip, Tooltip, type CopyTooltipProps, type TooltipGutterSize, type TooltipProps, type TriggerDecoratorProps } from "./components/Tooltip/Tooltip"
 export {
   Popover,

@@ -1337,3 +1337,147 @@ test("a swipe back takes a sheet's page with the finger: let go short and slow i
   await expect(page.getByTestId("paged-sort")).toContainText("Distance")
   await expect(page.getByTestId("paged-sheet")).toBeVisible()
 })
+
+/** Frames of the tour's tips in their group over `ms`: the place's height, where the block under it stands, and each tip. */
+const sampleTipGroup = (page: Page, ms: number) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<{ t: number; place: number; below: number; tips: Record<string, { seen: number; top: number; height: number } | null> }[]>((resolve) => {
+        const frames: { t: number; place: number; below: number; tips: Record<string, { seen: number; top: number; height: number } | null> }[] = []
+        const start = performance.now()
+        const seen = (element: Element) => {
+          let opacity = 1
+          for (let node: Element | null = element; node && node !== document.body; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+          return opacity
+        }
+        const tick = () => {
+          const group = document.querySelector('[data-testid="tip-group"]')!.getBoundingClientRect()
+          const tips: Record<string, { seen: number; top: number; height: number } | null> = {}
+          for (const name of ["welcome", "explore"]) {
+            const element = document.querySelector(`[data-testid="tip-group-${name}"]`)
+            const box = element?.getBoundingClientRect()
+            tips[name] = element && box ? { seen: seen(element), top: box.top - group.top, height: box.height } : null
+          }
+          frames.push({ t: performance.now() - start, place: group.height, below: document.querySelector('[data-testid="tip-group-below"]')!.getBoundingClientRect().top - group.top, tips })
+          if (performance.now() - start < ms) requestAnimationFrame(tick)
+          else resolve(frames)
+        }
+        requestAnimationFrame(tick)
+      }),
+    ms,
+  )
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a tip group's tips take each other's place and go with the platform's motion, what is under them moving (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("tip-group-stage").scrollIntoViewIfNeeded()
+    await expect(page.getByTestId("tip-group-welcome")).toBeVisible()
+    const spacing = 12
+    const welcome = (await box(page, "tip-group-welcome")).height
+    expect((await box(page, "tip-group")).height).toBeCloseTo(welcome + spacing, 0)
+
+    // The next tip takes the welcome's place: the place goes from one tip's height to the other's, never past either
+    const swapping = sampleTipGroup(page, 1200)
+    await page.getByTestId("tip-group-next").click()
+    const swap = (await swapping).filter((frame) => frame.tips.explore != null)
+    const explore = swap[swap.length - 1].tips.explore!.height
+    expect(swap[swap.length - 1].place).toBeCloseTo(explore + spacing, 0)
+    expect(swap[swap.length - 1].tips.welcome).toBeNull()
+    for (const [index, frame] of swap.entries()) {
+      expect(frame.place).toBeLessThanOrEqual(welcome + spacing + 0.5)
+      expect(frame.place).toBeGreaterThanOrEqual(explore + spacing - 0.5)
+      if (index > 0) expect(frame.place).toBeLessThanOrEqual(swap[index - 1].place + 0.5)
+      // What is under the place moves with it
+      expect(frame.below).toBeCloseTo(frame.place, 0)
+    }
+    const both = swap.filter((frame) => frame.tips.welcome != null && frame.tips.welcome.seen > 0.05 && frame.tips.welcome.seen < 0.95)
+    // (Android's old content is out in 90ms, a few frames)
+    expect(both.length).toBeGreaterThan(platform === "ios" ? 10 : 1)
+    if (platform === "ios") {
+      // One spring for it all: the words cross over as the height goes, both tips where they stood
+      for (const frame of both) {
+        expect(frame.tips.welcome!.seen + frame.tips.explore!.seen).toBeCloseTo(1, 1)
+        expect(frame.tips.welcome!.top).toBeCloseTo(0, 0)
+        expect(frame.tips.explore!.top).toBeCloseTo(0, 0)
+      }
+    } else {
+      // AnimatedContent: the old content out before the new comes in, the new from 92% of its size
+      for (const frame of both) expect(frame.tips.explore!.seen).toBeLessThan(0.05)
+      const coming = swap.find((frame) => frame.tips.explore!.seen > 0.05 && frame.tips.explore!.seen < 0.5)!
+      expect(coming.tips.explore!.height).toBeLessThan(explore * 0.99)
+      expect(coming.tips.explore!.height).toBeGreaterThan(explore * 0.9)
+    }
+    // Settled within the spring
+    const settled = swap.find((frame) => Math.abs(frame.place - (explore + spacing)) < 0.5 && frame.tips.explore!.seen > 0.99)!
+    expect(settled.t - swap[0].t).toBeLessThan(platform === "ios" ? 700 : 550)
+
+    // The last tip goes: nothing is left where it was, and what was under it moves up
+    const going = sampleTipGroup(page, 1200)
+    await page.getByTestId("tip-group-next").click()
+    const gone = await going
+    const last = gone[gone.length - 1]
+    expect(last.tips.explore).toBeNull()
+    expect(last.place).toBeCloseTo(0, 0)
+    expect(last.below).toBeCloseTo(0, 0)
+    const fading = gone.filter((frame) => frame.tips.explore != null && frame.tips.explore.seen > 0.05 && frame.tips.explore.seen < 0.95)
+    expect(fading.length).toBeGreaterThan(3)
+    for (const frame of fading) {
+      // iOS: it fades where it stands, what is under it moving up over it; Android: pulled out at the top with its space
+      if (platform === "ios") expect(frame.tips.explore!.top).toBeCloseTo(0, 0)
+      else expect(frame.tips.explore!.top).toBeCloseTo(frame.place - (explore + spacing), 0)
+    }
+    // A tip that goes takes no touches and is hidden from assistive technologies
+    await expect(page.getByTestId("tip-group-explore")).toHaveCount(0)
+
+    // A tip that comes: it fades in (iOS where it stands, Android pulled in from above) as the place opens
+    const coming = sampleTipGroup(page, 1200)
+    await page.getByTestId("tip-group-reset").click()
+    const back = (await coming).filter((frame) => frame.tips.welcome != null)
+    expect(back[back.length - 1].place).toBeCloseTo(welcome + spacing, 0)
+    expect(back[back.length - 1].tips.welcome!.seen).toBe(1)
+    const opening = back.filter((frame) => frame.place > 2 && frame.place < welcome)
+    expect(opening.length).toBeGreaterThan(3)
+    for (const frame of opening) {
+      if (platform === "ios") expect(frame.tips.welcome!.top).toBeCloseTo(0, 0)
+      else expect(frame.tips.welcome!.top).toBeCloseTo(frame.place - (welcome + spacing), 0)
+    }
+  })
+}
+
+test("a tip closed from the keyboard hands the focus to the next, and a tip going when another comes keeps going (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("tip-group-stage").scrollIntoViewIfNeeded()
+  await expect(page.getByTestId("tip-group-welcome")).toBeVisible()
+  // Enter on the welcome's Close: the welcome goes inert at once (Enter again cannot reach it), the focus on the next tip
+  await page.getByTestId("tip-group-welcome").getByRole("button", { name: "Close tip" }).focus()
+  await page.keyboard.press("Enter")
+  const state = await page.evaluate(() => {
+    const welcome = document.querySelector('[data-testid="tip-group-welcome"]')
+    const explore = document.querySelector('[data-testid="tip-group-explore"]')
+    return {
+      welcomeInert: welcome?.closest("[inert]") != null,
+      focusInExplore: explore != null && explore.contains(document.activeElement),
+    }
+  })
+  expect(state.welcomeInert).toBe(true)
+  expect(state.focusInExplore).toBe(true)
+  await expect(page.getByTestId("tip-group-welcome")).toHaveCount(0)
+  await expect(page.getByTestId("tip-group-explore")).toBeVisible()
+
+  // The last tip goes, and part way the tour starts again: the one going keeps going from where it was, never back to full
+  await page.waitForTimeout(800)
+  const sampling = sampleTipGroup(page, 1100)
+  await page.getByTestId("tip-group-next").click()
+  await page.waitForTimeout(150)
+  await page.getByTestId("tip-group-reset").click()
+  const frames = (await sampling).filter((frame) => frame.tips.explore != null)
+  const seen = frames.map((frame) => frame.tips.explore!.seen)
+  // It was on its way out when the welcome came, and fades on, frame after frame, to nothing
+  expect(Math.min(...seen)).toBeLessThan(0.05)
+  for (let index = 1; index < seen.length; index++) expect(seen[index]).toBeLessThanOrEqual(seen[index - 1] + 0.01)
+  const cut = frames.findIndex((frame) => frame.tips.welcome != null)
+  expect(cut).toBeGreaterThan(0)
+  expect(frames[cut].tips.explore!.seen).toBeGreaterThan(0.1)
+  await expect(page.getByTestId("tip-group-welcome")).toBeVisible()
+  await expect(page.getByTestId("tip-group-explore")).toHaveCount(0)
+})

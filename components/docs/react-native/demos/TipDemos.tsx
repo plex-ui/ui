@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Button, Tip } from '@plexui/react-native';
-import { Bell, Filter } from '@plexui/react-native/icons';
+import { Button, List, ListItem, Tip } from '@plexui/react-native';
+import { Bell, Filter, Search } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { usePreviewEmbed } from '../../PreviewEmbed';
@@ -162,5 +162,36 @@ export const PopoverTip = docsDemo(function PopoverTip() {
         </View>
       </RNScreen>
     </>
+  );
+});
+
+/**
+ * A tour's inline tips in one place (a peer session 30.11, tip-inline-motion): Tip.Group shows the tip of the step,
+ * each Close takes the tour on, the next tip takes the closed one's place and the last goes, the list under them moving
+ * with the platform's motion. A button starts the tour again.
+ */
+export const Group = docsDemo(function Group() {
+  const [step, setStep] = useState(0);
+  const next = () => setStep((now) => now + 1);
+  return (
+    <RNScreen grouped>
+      <View style={{ alignSelf: 'stretch' }}>
+        <Tip.Group spacing={20}>
+          {step === 0 ? (
+            <Tip key="filter" icon={<Filter />} title="Filter the list" description="Show only the items from the last week, month or year." onClose={next} />
+          ) : step === 1 ? (
+            <Tip key="search" icon={<Search />} title="Search the list" onClose={next} />
+          ) : null}
+        </Tip.Group>
+        <List>
+          <ListItem label="Inbox" />
+          <ListItem label="Drafts" />
+          <ListItem label="Archive" />
+        </List>
+        <Button color="secondary" variant="soft" disabled={step === 0} onPress={() => setStep(0)} style={{ alignSelf: 'center', marginTop: 20 }}>
+          Start the tour again
+        </Button>
+      </View>
+    </RNScreen>
   );
 });

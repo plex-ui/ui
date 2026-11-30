@@ -1,7 +1,7 @@
 ---
 title: Tip
 description: "A short message that points out a feature people might miss, in the screen or anchored to a control."
-metaDescription: React Native tip after Apple TipKit, with inline tips, an arrow pointing at a control, popover tips anchored to a control, a symbol, actions and a close button, drawn as TipKit's tips on iOS 26 and with Material 3's rich tooltip layout on Android.
+metaDescription: React Native tip after Apple TipKit, with inline tips, an arrow pointing at a control, popover tips anchored to a control, tips that take each other's place with the platform's motion, a symbol, actions and a close button, drawn as TipKit's tips on iOS 26 and with Material 3's rich tooltip layout on Android.
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
@@ -74,6 +74,25 @@ const [open, setOpen] = useState(true)
   </Button>
 </Tip.Popover>`
 
+export const groupCode = `import { Button, List, ListItem, Tip } from "@plexui/react-native"
+import { Filter, Search } from "@plexui/react-native/icons"
+
+const [step, setStep] = useState(0)
+const next = () => setStep((now) => now + 1)
+
+<Tip.Group spacing={20}>
+  {step === 0 ? (
+    <Tip key="filter" icon={<Filter />} title="Filter the list" description="Show only the items from the last week, month or year." onClose={next} />
+  ) : step === 1 ? (
+    <Tip key="search" icon={<Search />} title="Search the list" onClose={next} />
+  ) : null}
+</Tip.Group>
+<List>
+  <ListItem label="Inbox" />
+  <ListItem label="Drafts" />
+  <ListItem label="Archive" />
+</List>`
+
 <UsageBlock>{`import { Tip } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
@@ -101,6 +120,16 @@ const [open, setOpen] = useState(true)
   <p>On iOS both materials have the light rim iOS 27.2 draws along a popover tip's top and bottom, so a dark tip keeps its edge over a dark page: it follows the outline, thinning round the corners to nothing at the sides and running along the arrow without a line across its foot. In a browser it is a filter that adds to what shows through it, <code>--tip-popover-rim-backdrop-filter</code> (<code>none</code> takes it away); on a phone a solid tip's rim is white at the alpha that lifts its surface as much, and iOS draws the glass's own.</p>
 </>} code={popoverCode} previewMinHeight={440}>
   <RNExample demo="tip/PopoverTip" />
+</ComponentPreview>
+
+### Group
+
+<ComponentPreview details={<>
+  <p><code>Tip.Group</code> holds the place of one inline tip at a time, as TipKit's TipView over a TipGroup: a page that shows its tips one after another, a tour, passes the tip of the step, keyed by what it teaches, or nothing, and the place moves itself. Each Close here takes the tour on: the next tip takes the closed one's place and the last one goes, the list under them moving instead of jumping.</p>
+  <p>On iOS one spring runs it all, as iOS 27.2 draws it (SwiftUI's default spring, critically damped at a response of 0.5s, in place within about 0.55s): a tip that takes another's place keeps one card, whose height goes to the new tip's while the old words fade out and the new fade in; a tip that goes fades where it stands while what is under it moves up over it; one that comes fades in while what is under it moves down to make room. On Android it is Compose's motion: a change of tip as AnimatedContent (the old content out over 90ms, the new in over the next 220ms from 92% of its size, the height on a spring with no bounce), a tip that comes or goes as AnimatedVisibility (a fade and the space on that spring, the tip pulled in from above or out at the top). With reduced motion the change is at once.</p>
+  <p><code>spacing</code> is the room between the tip and what follows it, which comes and goes with the tip: give the group's parent no gap, so nothing is left where a tip was. A tip without a key is known by its title. A tip that goes is hidden from assistive technologies and takes no touches or keys; on the web the focus it held goes on to the tip that comes.</p>
+</>} code={groupCode} previewMinHeight={360}>
+  <RNExample demo="tip/Group" />
 </ComponentPreview>
 
 ## Platforms
@@ -143,6 +172,17 @@ Takes `title`, `description`, `icon`, `actions` and `mobileActions` as Tip does,
   { prop: "material", type: '"glass" | "solid"', default: '"glass"', description: "The tip's surface on iOS: the glass, or the opaque elevated surface (--tip-popover-background) iOS draws it on with Reduce Transparency, for a tip over a photo; Android's is always solid" },
   { prop: "closeLabel", type: "string", default: '"Close tip"', description: "Accessible name of the Close button" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the popover around the tip" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### Tip.Group
+
+Takes the tip to show now as its child, or nothing.
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The tip shown now, keyed by what it teaches (<Tip key=\"welcome\" … />), or nothing. A tip with another key takes the place of the one before; a tip without a key is known by its title" },
+  { prop: "spacing", type: "number", default: "0", description: "The room between the tip and what follows it, which comes and goes with the tip" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the place" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 

@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.29.0 (2026-11-30)
+
+### Added
+
+- **`Tip.Group`: one inline tip at a time in one place, as TipKit's TipView over a TipGroup.** A page that shows its tips one after another passes the tip of the step, keyed by what it teaches, or nothing. A tip that takes another's place, goes or comes moves with the platform's motion, and what is under it moves instead of jumping.
+  - iOS: iOS 27.2's TipView, measured on the simulator at 60fps. One critically damped spring of 4π rad/s (SwiftUI's default spring, a response of 0.5s) runs the place's height and both fades, in place within about 0.55s.
+  - A tip that takes another's place keeps one card, whose height goes to the new tip's while the old words fade out and the new fade in. A tip that goes fades where it stands while what is under it moves up over it. One that comes fades in while what is under it moves down.
+  - Android: Compose's motion. A change of tip is AnimatedContent: the old content out over 90ms, the new in over the next 220ms from 92% of its size, the height on a spring of stiffness 400 with no bounce, clipped to it. A tip that comes or goes is AnimatedVisibility: a fade and the space on that spring, the tip pulled in from above or out at the top.
+  - With reduced motion the change is at once.
+  - `spacing` is the room between the tip and what follows it, which comes and goes with the tip, so nothing is left where a tip was.
+  - A tip without a key is known by its title. A tip that goes is hidden from assistive technologies and takes no touches or keys; on the web the focus it held goes on to the tip that comes. A move cut short by another goes on from where it had got to, and a tip still going when another comes keeps going.
+- Docs: a Group example and Tip.Group's props. Example: a tour's tips in one place, tested frame by frame on both platforms.
+
 ## @plexui/react-native 0.28.14 (2026-11-30)
 
 ### Fixed
