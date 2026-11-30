@@ -1,5 +1,5 @@
-import { Children, cloneElement, Fragment, isValidElement, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react"
-import { InSheetContext, SheetFloatInsetContext } from "./context"
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { InSheetContext, SheetFloatInsetContext, SheetScrollContext } from "./context"
 import { Animated, Easing, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -210,6 +210,15 @@ function sheetGesture(drag: Animated.Value) {
     if (!entry) metrics.set(key, (entry = { scrollY: 0, viewport: 0, contentHeight: 0 }))
     return entry
   }
+  // The scroll views of the app's own in each screen (useSheetScroll), each with its own scroll and size: the drag reads
+  // the one the touch started on in place of the screen's own scroll (the sheet's content then fills its view and
+  // never scrolls)
+  const own = new Map<string, Set<ContentMetrics>>()
+  // The scroll view of the app's own the touch started on (Android)
+  let touched: ContentMetrics | null = null
+  const read = (key: string) => (touched && own.get(key)?.has(touched) ? touched : metric(key))
+  // Whether anything in a screen can scroll: its own content or a scroll view of the app's own in it
+  const scrolls = (key: string) => [metric(key), ...(own.get(key) ?? [])].some((entry) => entry.contentHeight > entry.viewport + 1)
   // Whether the touch started on the content (Android)
   let onContent = false
   // Whether the touch started on the title or the footer (Android)
@@ -234,7 +243,7 @@ function sheetGesture(drag: Animated.Value) {
   }
   const vertical = (dx: number, dy: number) => Math.abs(dy) > 4 && Math.abs(dy) > Math.abs(dx)
   // Android's sheet starts tracking a drag down past its slop, three times as far as sideways
-  const androidDown = (dx: number, dy: number) => dy >= ANDROID_SLOP && dy / 3 > Math.abs(dx) && (!onContent || metric(state.active).scrollY <= 0)
+  const androidDown = (dx: number, dy: number) => dy >= ANDROID_SLOP && dy / 3 > Math.abs(dx) && (!onContent || read(state.active).scrollY <= 0)
   const native = Platform.OS !== "web"
   const responder = PanResponder.create({
     // Each touch starts off the title and the footer until they say otherwise (they hear it after the sheet)
@@ -244,8 +253,7 @@ function sheetGesture(drag: Animated.Value) {
     },
     // On a phone the sheet takes a touch that nothing in it took, before the Modal does
     onStartShouldSetPanResponder: () => {
-      const top = metric(state.active)
-      tookStart = native && state.dismissible && (!state.android || onChrome || top.contentHeight <= top.viewport + 1)
+      tookStart = native && state.dismissible && (!state.android || onChrome || !scrolls(state.active))
       return tookStart
     },
     // A sheet that cannot be dismissed does not follow the finger
@@ -270,6 +278,7 @@ function sheetGesture(drag: Animated.Value) {
     },
     onPanResponderRelease: (_, gesture) => {
       onContent = false
+      touched = null
       const followed = tracking
       tracking = false
       // A tap, or a touch that never moved past the slop, leaves the sheet in its place
@@ -293,6 +302,7 @@ function sheetGesture(drag: Animated.Value) {
     },
     onPanResponderTerminate: () => {
       onContent = false
+      touched = null
       tracking = false
       settle()
     },
@@ -311,6 +321,42 @@ function sheetGesture(drag: Animated.Value) {
     /** A screen that has gone (a page closed): its content starts again at its top when it opens again. */
     forget: (key: string) => {
       metrics.delete(key)
+      own.delete(key)
+    },
+    /**
+     * A scroll view of the app's own in a screen (useSheetScroll), by the screen's key: its handlers, which give the drag
+     * its own scroll and size (each view's apart, the one touched read in place of the screen's), and `drop`, as it goes.
+     */
+    ownContent: (key: string) => {
+      const entry: ContentMetrics = { scrollY: 0, viewport: 0, contentHeight: 0 }
+      // In the screen's views while it gives word (again after a drop that React's strict mode undoes)
+      const keep = () => {
+        let views = own.get(key)
+        if (!views) own.set(key, (views = new Set()))
+        views.add(entry)
+        return entry
+      }
+      keep()
+      const handlers: ContentHandlers = {
+        onTouchStart: () => {
+          onContent = true
+          touched = keep()
+        },
+        onScroll: (event) => {
+          keep().scrollY = event.nativeEvent.contentOffset.y
+        },
+        onLayout: (event) => {
+          keep().viewport = event.nativeEvent.layout.height
+        },
+        onContentSizeChange: (_, height) => {
+          keep().contentHeight = height
+        },
+      }
+      const drop = () => {
+        own.get(key)?.delete(entry)
+        if (touched === entry) touched = null
+      }
+      return { handlers, drop }
     },
     /** A screen's content's scroll and size (Android), by the screen's key. */
     content: (key: string): ContentHandlers => {
@@ -342,6 +388,7 @@ function sheetGesture(drag: Animated.Value) {
     /** A touch on the sheet ends. */
     end: () => {
       onContent = false
+      touched = null
     },
   }
 }
@@ -556,6 +603,8 @@ type SheetFrame = {
   /** A touch starts on a title or a footer (Android). */
   chrome: () => boolean
   content: (key: string) => ContentHandlers
+  /** A scroll view of the app's own in a screen, which the drag reads in place of the screen's own (Android). */
+  ownContent: (key: string) => { handlers: ContentHandlers; drop: () => void }
   forget: (key: string) => void
 }
 
@@ -601,7 +650,24 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   const ownId = useId()
   const titleId = titleIdProp ?? ownId
   // Android: content scrolled under the bar fades out under it; the footer's height sets the room under the content
-  const [scrolled, setScrolled] = useState(false)
+  const [ownScrolled, setScrolled] = useState(false)
+  // Content of the app's own that scrolls in a view of its own (useSheetScroll) shows the bar's edge too, while one of
+  // its views stands scrolled
+  const [appScrolled, setAppScrolled] = useState(false)
+  const [scrollers] = useState(() => new Set<object>())
+  const reportScroll = useCallback(
+    (key: object, under: boolean) => {
+      if (under) scrollers.add(key)
+      else scrollers.delete(key)
+      setAppScrolled(scrollers.size > 0)
+    },
+    [scrollers],
+  )
+  const scrolled = ownScrolled || appScrolled
+  // What a scroll view of the app's own hears from the screen: where to say it stands scrolled, and the handlers that give
+  // the drag its scroll and size (Android)
+  const { ownContent } = frame
+  const scrollLink = useMemo(() => ({ report: reportScroll, own: () => ownContent(screen) }), [reportScroll, ownContent, screen])
   // The Android bar's height: 69 with a title on one line, a line more when it wraps to a second
   const [androidBarHeight, setAndroidBarHeight] = useState(ANDROID_BAR_HEIGHT)
   // The footer's actions, over its bottom padding: the web's layout events miss a change of padding alone, so the
@@ -715,7 +781,7 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   }
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const under = event.nativeEvent.contentOffset.y > 0
-    if (under !== scrolled) setScrolled(under)
+    if (under !== ownScrolled) setScrolled(under)
   }
   const content = frame.content(screen)
   // A screen that goes (a page closed) forgets its scroll: it opens again at its top
@@ -758,7 +824,9 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
         bounces={false}
       >
         {hero ? <SheetHero hero={hero} id={titleId} /> : null}
-        {grouped ? <GroupedSurfaceProvider surface={cards}>{children}</GroupedSurfaceProvider> : children}
+        <SheetScrollContext.Provider value={scrollLink}>
+          {grouped ? <GroupedSurfaceProvider surface={cards}>{children}</GroupedSurfaceProvider> : children}
+        </SheetScrollContext.Provider>
       </Animated.ScrollView>
       {/* Android's bar stands over the content, which scrolls under it */}
       {android && bar ? header : null}
@@ -933,6 +1001,7 @@ export function BottomSheetBase({
     dragHandlers: responder.panHandlers,
     chrome: gesture.chrome,
     content: gesture.content,
+    ownContent: gesture.ownContent,
     forget: gesture.forget,
   }
   // The pages' moves: the page on top 1 off at the trailing side, 0 in place

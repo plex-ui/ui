@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react"
 import { Animated, ScrollView, StyleSheet, View } from "react-native"
-import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip } from "@plexui/react-native"
+import { Badge, BottomSheet, Button, Chip, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll } from "@plexui/react-native"
 import { Bell, Heart, Home, Search, SettingsCog, Share, ThumbDown, ThumbUp } from "@plexui/react-native/icons"
 
 const ALERTS = [
@@ -44,6 +44,8 @@ export function ProbesScreen() {
   // confirm on its page
   const [paged, setPaged] = useState(false)
   const [sortPage, setSortPage] = useState(false)
+  // A sheet mounted only while it shows (mounted open each time), its list scrolling in a view of its own
+  const [ownScroll, setOwnScroll] = useState(false)
   const [sort, setSort] = useState("Distance")
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
@@ -534,6 +536,14 @@ export function ProbesScreen() {
           </List>
         </BottomSheet.Page>
       </BottomSheet>
+      <Button size="sm" onPress={() => setOwnScroll(true)} testID="open-own-scroll-sheet">
+        Own scroll
+      </Button>
+      {ownScroll ? (
+        <BottomSheet open onOpenChange={(next) => setOwnScroll(next)} title="Places" detent="large" contentStyle={styles.ownScrollContent} testID="own-scroll-sheet">
+          <OwnScrollList />
+        </BottomSheet>
+      ) : null}
       {/* A row whose menu picks an option is a picker (Select's chevrons on iOS); a menu of actions draws More */}
       <List testID="menu-rows">
         <ListItem
@@ -698,3 +708,47 @@ function PushedTabs() {
     </View>
   )
 }
+
+/**
+ * A list in a scroll view of its own in a sheet, from under the sheet's bar: scrolled, it shows the bar's edge. A strip
+ * at the sheet's foot scrolls apart: the drag reads each view's scroll by itself.
+ */
+function OwnScrollList() {
+  const sheetScroll = useSheetScroll()
+  return (
+    <>
+      <ScrollView {...sheetScroll} style={styles.ownScroll} contentContainerStyle={styles.ownScrollList} testID="own-scroll-list">
+        {Array.from({ length: 60 }, (_, index) => (
+          <Text key={index} style={styles.ownScrollRow}>
+            Place {index + 1}
+          </Text>
+        ))}
+      </ScrollView>
+      <OwnScrollStrip />
+    </>
+  )
+}
+
+function OwnScrollStrip() {
+  const sheetScroll = useSheetScroll()
+  return (
+    <ScrollView {...sheetScroll} style={styles.ownScrollStrip} contentContainerStyle={styles.ownScrollStripList} testID="own-scroll-strip">
+      {Array.from({ length: 8 }, (_, index) => (
+        <Text key={index} style={styles.ownScrollRow}>
+          Nearby {index + 1}
+        </Text>
+      ))}
+    </ScrollView>
+  )
+}
+
+const styles = StyleSheet.create({
+  // The sheet's content gives its room to the list, which starts at the sheet's top and scrolls under its bar
+  ownScrollContent: { flexGrow: 1, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
+  // Over the whole content, so the list's own height is the sheet's and it scrolls within it
+  ownScroll: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
+  ownScrollList: { paddingTop: 106, paddingHorizontal: 20, paddingBottom: 40 },
+  ownScrollRow: { paddingVertical: 12 },
+  ownScrollStrip: { position: "absolute", bottom: 0, left: 0, right: 0, height: 88 },
+  ownScrollStripList: { paddingHorizontal: 20 },
+})

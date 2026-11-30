@@ -139,7 +139,9 @@ export function usePresence(open: boolean, timing: Partial<OverlayTiming> = {}, 
     setWasOpen(open)
     setExiting(!open)
   }
-  const [progress] = useState(() => new Animated.Value(open ? 1 : 0))
+  // From nothing even when it mounts open: an overlay mounted open comes in as one opened later does, as UIKit animates
+  // a presentation whenever it comes (iOS already waited a frame before showing one)
+  const [progress] = useState(() => new Animated.Value(0))
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: open ? 1 : 0,

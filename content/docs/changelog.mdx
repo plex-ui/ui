@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.6 (2026-11-30)
+
+### Added
+
+- **`useSheetScroll()`: a scroll view of the app's own in a sheet shows the sheet bar's edge (BottomSheet).** Spread its handlers on the view (`<FlatList {...useSheetScroll()} />`): while it stands scrolled under the bar, the bar shows its edge as over the sheet's own scroll (on iOS the veil at 55% over a blur of 10, on Android the fade under the bar), and back at its top the edge goes. A list with a search field of its own needs no soft edge of its own inside the sheet's round corners. On Android the sheet's drag reads that view's scroll too: a drag down moves the sheet only once the list it starts on is back at its top (it took the sheet while the list stood scrolled), as over the sheet's own scroll; two such views in a screen each keep their own.
+
+### Fixed
+
+- **An overlay mounted already open comes in as one opened later does, on Android and in a browser (BottomSheet, Dialog, Menu).** A sheet rendered with `open` true from the start stood in its place at once (its motion started at the end); now it rises from the screen's edge, its clock from its first frame drawn, as iOS already showed it.
+- Docs: the BottomSheet page tells of `useSheetScroll()`.
+- Example: a sheet mounted only while it shows rises from the screen's edge; its list, in a scroll view of its own from under the bar, shows the bar's soft edge once scrolled and hides it back at its top.
+
 ## @plexui/react-native 0.31.5 (2026-11-30)
 
 ### Fixed
