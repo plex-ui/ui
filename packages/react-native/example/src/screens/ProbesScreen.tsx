@@ -760,16 +760,24 @@ function stamp(date: Date) {
 
 /** The last day one may choose: a date's wheels at their latest, and how they run on past it. */
 const WHEELS_MAX = new Date(2006, 1, 28, 12, 0)
+/** The first day one may choose: on Android the day and month spinners stop there, and turn round off it. */
+const WHEELS_MIN = new Date(2005, 0, 1, 12, 0)
+/** A 12-hour time between 9:00 and 12:30: the 12 under 11 is noon, in range. */
+const NOON_MIN = new Date(2026, 10, 13, 9, 0)
+const NOON_MAX = new Date(2026, 10, 13, 12, 30)
 
 /**
  * Wheels at their ends: a date at its latest (28 February 2006), a date in no range at a month's last day (31 January
- * 2005), and a 12-hour time at 11:59, each with its value written under it.
+ * 2005), a 12-hour time at 11:59, a date at its earliest (1 January 2005) and a 12-hour time at 11:30 between 9:00 and
+ * 12:30, each with its value written under it.
  */
 // Drawn once: the screen's own state (a tip, a sheet) changing leaves the wheels as they are
 const WheelProbes = memo(function WheelProbes() {
   const [latest, setLatest] = useState(WHEELS_MAX)
   const [free, setFree] = useState(() => new Date(2005, 0, 31, 12, 0))
   const [time, setTime] = useState(() => new Date(2026, 10, 13, 11, 59))
+  const [earliest, setEarliest] = useState(WHEELS_MIN)
+  const [noon, setNoon] = useState(() => new Date(2026, 10, 13, 11, 30))
   return (
     <View style={{ gap: 8 }}>
       <DatePicker display="wheels" value={latest} onChange={setLatest} max={WHEELS_MAX} locale="en-US" testID="wheels-max" />
@@ -778,6 +786,10 @@ const WheelProbes = memo(function WheelProbes() {
       <Text testID="wheels-free-value">{stamp(free)}</Text>
       <DatePicker display="wheels" mode="time" value={time} onChange={setTime} locale="en-US" hour12 testID="wheels-12h" />
       <Text testID="wheels-12h-value">{stamp(time)}</Text>
+      <DatePicker display="wheels" value={earliest} onChange={setEarliest} min={WHEELS_MIN} locale="en-US" testID="wheels-min" />
+      <Text testID="wheels-min-value">{stamp(earliest)}</Text>
+      <DatePicker display="wheels" mode="time" value={noon} onChange={setNoon} min={NOON_MIN} max={NOON_MAX} locale="en-US" hour12 testID="wheels-noon" />
+      <Text testID="wheels-noon-value">{stamp(noon)}</Text>
     </View>
   )
 })

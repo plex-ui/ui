@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Animated, Platform, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
+import { Animated, Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
 import { Pressable } from "../../internal/Pressable"
+import { nativeDriver } from "../../internal/transition"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 
@@ -30,6 +31,11 @@ export type WheelColumn = {
    * NumberPicker that wraps. @default false
    */
   cyclic?: boolean
+  /**
+   * Whether the row `turn` rows from the value's cannot be chosen, where that differs round a turning column: on a
+   * 12-hour clock the 12 under 11 is noon and the 12 over 1 midnight. By default each item's `disabled`.
+   */
+  disabledAt?: (turn: number) => boolean
 }
 
 export type WheelsProps = {
@@ -112,7 +118,7 @@ export function Wheels({ columns, height: heightProp, bandInset = 20, disabled =
 function Wheel({ column, row, height, ink, disabled, turned, testID }: { column: WheelColumn; row: number; height: number; ink: string; disabled: boolean; turned: { at: number }; testID?: string }) {
   const theme = useTheme()
   const android = theme.isAndroid
-  const { items, index, width, label, align = "center", inset = 4, cyclic = false } = column
+  const { items, index, width, label, align = "center", inset = 4, cyclic = false, disabledAt } = column
   const count = items.length
   // A turning column is its rows round after round, the wheel resting in the middle round
   const rounds = cyclic && count > 0 ? 2 * Math.ceil(ROUND_ROOM / count) + 1 : 1
@@ -131,12 +137,17 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
   const scroll = useRef<{ scrollTo: (options: { y: number; animated?: boolean }) => void } | null>(null)
   const [offset] = useState(() => new Animated.Value(home(index) * row))
   const last = useRef(home(index) * row)
-  // The value's row, from which a turn is counted
+  // The value's row, from which a turn is counted (and the rows' tones, round a turning column)
   const rest = useRef(home(index))
+  const [restRow, setRestRow] = useState(() => home(index))
+  const rested = (position: number) => {
+    rest.current = position
+    setRestRow(position)
+  }
   // The row at the band as last drawn: the rows round it (and round the value's) are drawn
   const [center, setCenter] = useState(() => home(index))
   const centerAt = useRef(home(index))
-  const counted = useRef(count)
+  const shaped = useRef({ count, cyclic })
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const back = useRef<ReturnType<typeof setTimeout> | null>(null)
   const touching = useRef(false)
@@ -151,23 +162,29 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
   const turnTo = (position: number, animated: boolean) => {
     scroll.current?.scrollTo({ y: position * row, animated: animated && !theme.reducedMotion })
   }
-  // The wheel tells the picker the item it stopped on; on one that cannot be chosen it turns back to the value the
-  // picker keeps (a value it changed turns it there itself)
+  // A row that cannot be chosen, by its turn from the value's row
+  const outAt = (position: number) => {
+    const { disabledAt: out, items: now } = latest.current
+    return out ? out(position - rest.current) : !!now[itemAt(position)]?.disabled
+  }
+  // The wheel tells the picker the item it stopped on and how far it turned (a whole round too: a 12-hour clock's AM
+  // turns PM); on one that cannot be chosen it turns back to the value the picker keeps (a value it changed turns it
+  // there itself)
   const report = (item: number, position: number) => {
     const turn = position - rest.current
-    rest.current = position
+    const out = outAt(position)
+    if (!out) rested(position)
     turned.at = Date.now()
     latest.current.onChange(item, turn)
-    if (!latest.current.items[item]?.disabled) return
+    if (!out) return
     if (back.current) clearTimeout(back.current)
     back.current = setTimeout(() => {
       back.current = null
       if (touching.current) return
-      const value = latest.current.index
       const from = at()
-      if (itemAt(from) === value) return
-      rest.current = near(value, from)
-      turnTo(rest.current, true)
+      const target = near(latest.current.index, from)
+      rested(target)
+      if (target !== from) turnTo(target, true)
     }, 80)
   }
   // The wheel comes to rest on the row nearest the band
@@ -178,17 +195,17 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     const item = itemAt(position)
     const inPlace = Math.abs(last.current - position * row) <= 0.5
     if (!inPlace) turnTo(position, true)
-    if (item !== latest.current.index) report(item, position)
+    if (position !== rest.current) report(item, position)
     else if (inPlace && position !== home(item)) {
       // Back to the middle round, unseen: its rows are the same
-      rest.current = home(item)
+      rested(home(item))
       turnTo(home(item), false)
     }
   }
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = event.nativeEvent.contentOffset.y
     last.current = y
-    offset.setValue(y)
+    if (!nativeDriver) offset.setValue(y)
     const position = Math.round(y / row)
     if (Math.abs(position - centerAt.current) >= 3) {
       centerAt.current = position
@@ -197,6 +214,18 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(settle, web ? 120 : 90)
   }
+  // On a phone the scroll drives the rows' turn and the band's copy on the UI thread, with the scroll itself: a copy
+  // moved from JS a frame or more behind it doubled and cut the labels in the band as the wheel turned
+  const scrolled = useRef(onScroll)
+  scrolled.current = onScroll
+  const [onNativeScroll] = useState(() =>
+    nativeDriver
+      ? Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
+          useNativeDriver: true,
+          listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => scrolled.current(event),
+        })
+      : null,
+  )
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current)
@@ -205,27 +234,28 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     [],
   )
   // A value that changes turns the wheel to it: at once when it was set from outside (or the column's rows changed, a
-  // month of other days on Android), turning when a wheel was just turned by hand (a settle still waiting gives way)
+  // month of other days on Android, or it began or ceased to turn round, Android's off its earliest date), turning when
+  // a wheel was just turned by hand (a settle still waiting gives way)
   useEffect(() => {
     if (touching.current) return
     if (timer.current) {
       clearTimeout(timer.current)
       timer.current = null
     }
-    const recounted = counted.current !== count
-    counted.current = count
+    const recounted = shaped.current.count !== count || shaped.current.cyclic !== cyclic
+    shaped.current = { count, cyclic }
     const from = at()
     if (!recounted && itemAt(from) === index) {
       const inPlace = Math.abs(last.current - from * row) <= 0.5
-      rest.current = inPlace ? home(index) : from
+      rested(inPlace ? home(index) : from)
       if (inPlace && from !== home(index)) turnTo(home(index), false)
       return
     }
     const follows = !recounted && Date.now() - turned.at < TURN_FOLLOWS_MS
-    rest.current = follows ? near(index, from) : home(index)
+    rested(follows ? near(index, from) : home(index))
     turnTo(rest.current, follows)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, row, count])
+  }, [index, row, count, cyclic])
   const textAlign = align === "start" ? "left" : align === "end" ? "right" : "center"
   const fontSize = android ? 20 : 22
   // A row's look by its distance from the band: it turns away and fades as on a cylinder (iOS); Android fades it. Made
@@ -258,21 +288,30 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     turnTo(position, true)
     report(itemAt(position), position)
   }
+  // A row drawn in the lighter tone: one that cannot be chosen, by its turn from the value's row
+  const outDrawn = (position: number) => (disabledAt ? disabledAt(position - restRow) : !!items[itemAt(position)]?.disabled)
   // The rows drawn: round the band's and round the value's (where the wheel goes when it is set)
   const drawn = new Set<number>()
   for (const around of [center, home(index)]) {
     for (let position = Math.max(0, around - DRAWN); position <= Math.min(rows - 1, around + DRAWN); position += 1) drawn.add(position)
   }
   const positions = [...drawn].sort((a, b) => a - b)
-  const gray = withAlpha(ink, android ? 0.38 : 0.35)
+  const grayAlpha = android ? 0.38 : 0.35
+  const gray = withAlpha(ink, grayAlpha)
+  // In a browser the rows are drawn once, in the ink, and the scroll is masked to the gray outside the band: a mask
+  // on the scroll stands still as its rows move, where a copy in the band, moved from the scroll's events, lagged it
+  const masked = web
+  const fade = `rgba(0, 0, 0, ${grayAlpha})`
+  const bandMask = `linear-gradient(to bottom, ${fade} ${pad}px, #000 ${pad}px, #000 ${pad + row}px, ${fade} ${pad + row}px)`
   const labelFor = (position: number, color: string, top: number, pressable: boolean) => {
     const item = items[itemAt(position)]
     if (!item) return null
+    const out = outDrawn(position)
     const text = (
       <Animated.Text
         numberOfLines={1}
         style={[
-          { width, height: row, fontSize, lineHeight: row, textAlign, color: item.disabled ? withAlpha(ink, 0.2) : color, paddingStart: align === "end" ? 4 : inset, paddingEnd: align === "start" ? 4 : align === "end" ? inset : 4 },
+          { width, height: row, fontSize, lineHeight: row, textAlign, color: out ? withAlpha(ink, masked && pressable ? 0.2 / grayAlpha : 0.2) : color, paddingStart: align === "end" ? 4 : inset, paddingEnd: align === "start" ? 4 : align === "end" ? inset : 4 },
           theme.font("regular"),
           web ? ({ userSelect: "none" } as object) : null,
           rowStyle(position),
@@ -287,12 +326,12 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
       <Pressable
         key={position}
         style={place}
-        disabled={item.disabled || disabled}
+        disabled={out || disabled}
         importantForAccessibility="no"
         accessibilityElementsHidden
         onPress={() => {
           turnTo(position, true)
-          if (itemAt(position) !== index) report(itemAt(position), position)
+          if (position !== rest.current) report(itemAt(position), position)
         }}
       >
         {text}
@@ -321,14 +360,14 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
       style={{ width, height }}
       testID={testID}
     >
-      <ScrollView
+      <Animated.ScrollView
         ref={scroll as never}
         scrollEnabled={!disabled}
         showsVerticalScrollIndicator={false}
         snapToInterval={row}
         decelerationRate="fast"
         scrollEventThrottle={16}
-        onScroll={onScroll}
+        onScroll={onNativeScroll ?? onScroll}
         onScrollBeginDrag={() => {
           touching.current = true
         }}
@@ -339,18 +378,20 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
         }}
         contentOffset={{ x: 0, y: home(index) * row }}
         onLayout={() => {
-          rest.current = home(latest.current.index)
+          rested(home(latest.current.index))
           turnTo(rest.current, false)
         }}
         contentContainerStyle={{ height: rows * row + 2 * pad }}
-        style={web ? ({ scrollbarWidth: "none" } as object) : null}
+        style={masked ? ({ scrollbarWidth: "none", maskImage: bandMask, WebkitMaskImage: bandMask } as object) : null}
       >
-        {positions.map((position) => labelFor(position, gray, pad, true))}
-      </ScrollView>
-      {/* The rows on the band, in the ink: a copy clipped to the band, moving with the wheel */}
-      <View pointerEvents="none" style={[styles.clip, { top: pad, height: row, width }]}>
-        <Animated.View style={{ transform: [{ translateY: Animated.multiply(offset, -1) }] }}>{positions.map((position) => labelFor(position, ink, 0, false))}</Animated.View>
-      </View>
+        {positions.map((position) => labelFor(position, masked ? ink : gray, pad, true))}
+      </Animated.ScrollView>
+      {/* On a phone the rows on the band, in the ink: a copy clipped to the band, moving with the wheel */}
+      {!masked && (
+        <View pointerEvents="none" style={[styles.clip, { top: pad, height: row, width }]}>
+          <Animated.View style={{ transform: [{ translateY: Animated.multiply(offset, -1) }] }}>{positions.map((position) => labelFor(position, ink, 0, false))}</Animated.View>
+        </View>
+      )}
     </View>
   )
 }

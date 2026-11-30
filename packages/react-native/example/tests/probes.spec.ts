@@ -1603,7 +1603,8 @@ async function wheelRows(page: Page, id: string) {
   })
   const row = (await page.getByTestId(id).evaluate((column) => column.getBoundingClientRect().height)) > 180 ? 32 : 48
   const byPlace = new Map<number, { label: string; disabled: boolean }>()
-  for (const found of rows) byPlace.set(Math.round(found.place / row), { label: found.label, disabled: found.alpha < 0.3 })
+  // The rows stand in the ink under the scroll's mask, a row that cannot be chosen in a lighter tone of it
+  for (const found of rows) byPlace.set(Math.round(found.place / row), { label: found.label, disabled: found.alpha < 0.9 })
   return byPlace
 }
 
@@ -1664,6 +1665,17 @@ test.describe("the date wheels run on past the latest date as UIDatePicker's (io
     await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-01 12:00")
     await turnWheel(page, "wheels-free-day", -1)
     await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-28 12:00")
+    // The months turn round on their own: the year stays
+    await turnWheel(page, "wheels-free-month", -3)
+    await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-11-28 12:00")
+  })
+
+  test("the band's labels are drawn once, under a mask on the scroll that stands still as it turns", async ({ page }) => {
+    await page.getByTestId("wheels-12h").scrollIntoViewIfNeeded()
+    const column = page.getByTestId("wheels-12h-hours")
+    expect(await column.evaluate((element) => getComputedStyle(element.firstElementChild!).maskImage || getComputedStyle(element.firstElementChild!).webkitMaskImage)).toContain("linear-gradient")
+    // The scroll alone: no copy of the band's rows beside it to lag the scroll
+    expect(await column.evaluate((element) => element.childElementCount)).toBe(1)
   })
 })
 
@@ -1687,6 +1699,17 @@ test("the date wheels stop at the latest date, and turn round short of it, as An
   await turnWheel(page, "wheels-free-month", 1)
   await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-02-28 12:00")
   expect((await wheelRows(page, "wheels-free-day")).get(1)?.label).toBe("1")
+  // A day turned on from the month's last turns the month, months turned back past January the year
+  await turnWheel(page, "wheels-free-day", 1)
+  await expect(page.getByTestId("wheels-free-value")).toHaveText("2005-03-01 12:00")
+  await turnWheel(page, "wheels-free-month", -3)
+  await expect(page.getByTestId("wheels-free-value")).toHaveText("2004-12-01 12:00")
+  // On the earliest date the days and the months stop at it; a day on, they turn round again
+  await page.getByTestId("wheels-min").scrollIntoViewIfNeeded()
+  expect((await wheelRows(page, "wheels-min-month")).has(-1)).toBe(false)
+  await turnWheel(page, "wheels-min-day", 1)
+  await expect(page.getByTestId("wheels-min-value")).toHaveText("2005-01-02 12:00")
+  expect((await wheelRows(page, "wheels-min-month")).get(-1)?.label).toBe("December")
 })
 
 for (const platform of ["ios", "android"] as const) {
@@ -1701,5 +1724,30 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("wheels-12h-value")).toHaveText(platform === "ios" ? "2026-11-13 12:00" : "2026-11-13 13:00")
     await turnWheel(page, "wheels-12h-hours", -2)
     await expect(page.getByTestId("wheels-12h-value")).toHaveText(platform === "ios" ? "2026-11-13 10:00" : "2026-11-13 11:00")
+    // A whole round of the hours passes 11 to 12 once: AM turns PM
+    await turnWheel(page, "wheels-12h-hours", 12)
+    await expect(page.getByTestId("wheels-12h-value")).toHaveText(platform === "ios" ? "2026-11-13 22:00" : "2026-11-13 23:00")
+    expect((await wheelRows(page, "wheels-12h-period")).get(0)?.label).toBe("PM")
+  })
+
+  test(`a 12-hour time's rows stand in range by the hour their turn reaches: the 12 under 11 is noon (${platform})`, async ({ page }) => {
+    await page.setViewportSize({ width: 402, height: 874 })
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("wheels-noon").scrollIntoViewIfNeeded()
+    const hours = await wheelRows(page, "wheels-noon-hours")
+    expect(hours.get(0)).toEqual({ label: "11", disabled: false })
+    expect(hours.get(1)).toEqual({ label: "12", disabled: false })
+    if (platform === "ios") {
+      expect(hours.get(-2)).toEqual({ label: "9", disabled: false })
+      expect(hours.get(2)).toEqual({ label: "1", disabled: true })
+      expect(hours.get(-3)).toEqual({ label: "8", disabled: true })
+    }
+    await turnWheel(page, "wheels-noon-hours", 1)
+    await expect(page.getByTestId("wheels-noon-value")).toHaveText("2026-11-13 12:30")
+    expect((await wheelRows(page, "wheels-noon-period")).get(0)?.label).toBe("PM")
+    // Past the latest the wheel turns back to it, the value kept
+    await turnWheel(page, "wheels-noon-hours", 1)
+    await expect(page.getByTestId("wheels-noon-value")).toHaveText("2026-11-13 12:30")
+    expect((await wheelRows(page, "wheels-noon-hours")).get(0)?.label).toBe("12")
   })
 }

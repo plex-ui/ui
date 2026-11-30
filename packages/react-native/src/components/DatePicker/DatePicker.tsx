@@ -256,8 +256,11 @@ function iosDateColumns(shared: Shared, base: Date): Record<"month" | "day" | "y
 
 /**
  * Android: DatePicker's spinners (AOSP's DatePickerSpinnerDelegate): the month's days and the months turn round, the
- * years run from the earliest to the latest (1900 to 2100 by default) and stop. On the earliest or the latest date
- * itself the days and the months stop at it, with nothing past it; a date turned out of range goes to it.
+ * years run from the earliest to the latest (1900 to 2100 by default) and stop. A day turned on from the month's last
+ * to 1 (or back) turns the month, a month from December to January the year, each row a day or a month on (a month on
+ * from 31 January is 28 February, the next 28 March); a year turned from 29 February is 1 March, as Calendar sets it.
+ * On the earliest or the latest date itself the days and the months stop at it, with nothing past it; a date turned
+ * out of range goes to it.
  */
 function androidDateColumns(shared: Shared, base: Date): Record<"month" | "day" | "year", WheelColumn> {
   const { set, min, max, locale } = shared
@@ -273,6 +276,16 @@ function androidDateColumns(shared: Shared, base: Date): Record<"month" | "day" 
   const monthTo = atMax ? month : 11
   const yearFrom = Math.min(min?.getFullYear() ?? 1900, year)
   const yearTo = Math.max(max?.getFullYear() ?? 2100, year)
+  const hours = base.getHours()
+  const minutes = base.getMinutes()
+  // A turn that agrees with the row it stopped on: the row `turn` rows on round the column from the value's
+  const agrees = (index: number, turn: number, from: number, count: number) => mod(from + turn, count) === index
+  // Months on (or back) one at a time, each keeping the day where the month has it
+  const turnMonths = (turn: number) => {
+    let date = base
+    for (let step = 0; step < Math.abs(turn); step += 1) date = onDay(date, date.getFullYear(), date.getMonth() + Math.sign(turn), date.getDate())
+    return date
+  }
   return {
     month: {
       key: "month",
@@ -282,7 +295,8 @@ function androidDateColumns(shared: Shared, base: Date): Record<"month" | "day" 
       cyclic: !atMin && !atMax,
       items: names.slice(monthFrom, monthTo + 1).map((label) => ({ label })),
       index: month - monthFrom,
-      onChange: (index) => set(onDay(base, year, monthFrom + index, day)),
+      onChange: (index, turn) =>
+        set(agrees(index, turn, month - monthFrom, monthTo - monthFrom + 1) ? turnMonths(turn) : onDay(base, year, monthFrom + index, day)),
     },
     day: {
       key: "day",
@@ -291,7 +305,8 @@ function androidDateColumns(shared: Shared, base: Date): Record<"month" | "day" 
       cyclic: !atMin && !atMax,
       items: Array.from({ length: dayTo - dayFrom + 1 }, (_, index) => ({ label: String(dayFrom + index) })),
       index: day - dayFrom,
-      onChange: (index) => set(onDay(base, year, month, dayFrom + index)),
+      onChange: (index, turn) =>
+        set(agrees(index, turn, day - dayFrom, dayTo - dayFrom + 1) ? new Date(year, month, day + turn, hours, minutes) : onDay(base, year, month, dayFrom + index)),
     },
     year: {
       key: "year",
@@ -299,7 +314,7 @@ function androidDateColumns(shared: Shared, base: Date): Record<"month" | "day" 
       width: 105,
       items: Array.from({ length: yearTo - yearFrom + 1 }, (_, index) => ({ label: String(yearFrom + index) })),
       index: year - yearFrom,
-      onChange: (index) => set(onDay(base, yearFrom + index, month, day)),
+      onChange: (index) => set(new Date(yearFrom + index, month, day, hours, minutes)),
     },
   }
 }
@@ -349,6 +364,8 @@ function timeColumns(shared: Shared, base: Date, set: (next: Date) => void, andr
           cyclic: true,
           items: Array.from({ length: 12 }, (_, index) => ({ label: String(index === 0 ? 12 : index), disabled: hourOut(index + (hours >= 12 ? 12 : 0)) })),
           index: hours % 12,
+          // The 12 under 11 is noon, the one over 1 midnight: each row's range by the hour its turn reaches
+          disabledAt: (turn) => hourOut(turnHours(turn)),
           onChange: (index, turn) => {
             const next = turnHours(turn)
             set(withTime(base, next % 12 === index ? next : index + (hours >= 12 ? 12 : 0), minutes))
@@ -370,6 +387,13 @@ function timeColumns(shared: Shared, base: Date, set: (next: Date) => void, andr
       cyclic: true,
       items: Array.from({ length: 60 }, (_, minute) => ({ label: pad2(minute), disabled: timeOutside(withTime(base, hours, minute), min, max) })),
       index: minutes,
+      // Android's minutes carry the hour: each row's range by the time its turn reaches
+      disabledAt: android
+        ? (turn) => {
+            const next = turnMinutes(turn)
+            return timeOutside(withTime(base, Math.floor(next / 60), next % 60), min, max)
+          }
+        : undefined,
       onChange: (minute, turn) => {
         const next = turnMinutes(turn)
         set(android && next % 60 === minute ? withTime(base, Math.floor(next / 60), minute) : withTime(base, hours, minute))
