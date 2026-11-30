@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import { PageControl, Text, cardColors, textColor, useTheme } from '@plexui/react-native';
-import { Folders, Heart, Images, LockKeyHole, MapPin, Pencil, RemoveTrash, Search, ShieldCheck, Sparkles, Users, Video } from '@plexui/react-native/icons';
+import { Folders, Heart, Images, LockKeyHole, MapPin, Pencil, RemoveTrash, Search, ShieldCheck, Sparkles, Users, VerifiedFilled, Video } from '@plexui/react-native/icons';
 import { Animated, ScrollView, View } from 'react-native';
-import { DemoControlRow, Segments, controlsTableStyle } from '../../ButtonDemos';
+import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { ONBOARDING_CARDS } from '../../pageControlData';
 import { SliderValueControl } from '../../SliderValueControl';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -21,7 +21,7 @@ const DIRECTIONS = ['horizontal', 'vertical'] as const;
 type Direction = (typeof DIRECTIONS)[number];
 const FOLLOWS = ['scroll', 'value'] as const;
 type Follow = (typeof FOLLOWS)[number];
-type Look = { background: Background; indicator: Indicator; tone: Tone; placement: Placement; size: Size; direction: Direction; follow: Follow };
+type Look = { background: Background; indicator: Indicator; icon: boolean; tone: Tone; placement: Placement; size: Size; direction: Direction; follow: Follow };
 // `react-native` is untyped in the docs (types/plexui-react-native.d.ts): what the demo uses of the scroller and its events
 type Scroller = { scrollTo: (to: { x?: number; y?: number; animated: boolean }) => void; getScrollableNode?: () => HTMLElement | null };
 type LayoutEvent = { nativeEvent: { layout: { width: number } } };
@@ -39,6 +39,7 @@ export const Overview = docsDemo(function Overview() {
   const [count, setCount] = useState(5);
   const [background, setBackground] = useState<Background>('automatic');
   const [indicator, setIndicator] = useState<Indicator>('dots');
+  const [icon, setIcon] = useState(false);
   const [tone, setTone] = useState<Tone>('default');
   const [placement, setPlacement] = useState<Placement>('below');
   const [size, setSize] = useState<Size>('md');
@@ -52,6 +53,7 @@ export const Overview = docsDemo(function Overview() {
         </DemoControlRow>
         <Segments name="background" options={BACKGROUNDS} value={background} onChange={setBackground} />
         <Segments name="indicator" options={INDICATORS} value={indicator} onChange={setIndicator} />
+        <DemoControlBoolean name="indicatorIcon" value={icon} onChange={setIcon} />
         <Segments name="tone" options={TONES} value={tone} onChange={setTone} />
         <Segments name="placement" options={PLACEMENTS} value={placement} onChange={setPlacement} />
         <Segments name="size" options={SIZES} value={size} onChange={setSize} />
@@ -59,7 +61,7 @@ export const Overview = docsDemo(function Overview() {
         <Segments name="position" options={FOLLOWS} value={follow} onChange={setFollow} />
       </div>
       <RNScreen minHeight={260}>
-        <Carousel count={count} look={{ background, indicator, tone, placement, size, direction, follow }} />
+        <Carousel count={count} look={{ background, indicator, icon, tone, placement, size, direction, follow }} />
       </RNScreen>
     </>
   );
@@ -112,6 +114,8 @@ function Carousel({ count, look }: { count: number; look: Look }) {
       position={look.follow === 'scroll' ? scrolled : undefined}
       background={look.background}
       indicator={look.indicator}
+      // A seal in place of the first page's dot, as UIPageControl's setIndicatorImage(_:forPage:)
+      indicatorIcon={look.icon ? (index: number) => (index === 0 ? <VerifiedFilled /> : undefined) : undefined}
       tone={inside ? look.tone : 'default'}
       size={look.size}
       direction={look.direction}

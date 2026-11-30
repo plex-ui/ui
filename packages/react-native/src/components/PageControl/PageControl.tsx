@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import { isRTL } from "../../internal/direction"
 import { curves } from "../../internal/motion"
 import { useTheme } from "../../theme/ThemeProvider"
+import { IconDefaultsProvider } from "../Icon/createIcon"
 
 export type PageControlDotSize = "full" | "small" | "smaller" | "hidden"
 
@@ -41,6 +42,14 @@ export type PageControlProps = {
    * short capsule (two and a half dots wide) among the dots, as many onboarding pagers draw it. @default "dots"
    */
   indicator?: "dots" | "pill"
+  /**
+   * An icon in place of a page's dot, as UIPageControl's `setIndicatorImage(_:forPage:)`: return an icon for each page
+   * that has one, nothing for a dot. It takes the dots' colors, the current page's in full and the others dimmed as
+   * the dots are, crossing over with them as the pages move, and stands in the dots' line in either direction. iOS
+   * fits it into 12pt, as UIPageControl fits a symbol (read on iOS 27.2: a 12pt slot, the dots' spacing on either
+   * side, the capsule growing round it); Android 10dp. A page with an icon keeps it when current, a pill too.
+   */
+  indicatorIcon?: (index: number) => ReactNode
   /**
    * `default` draws the dots in the label colors; `onColor` in white for a page of color or a photo behind them (the
    * current white, the rest white at 40%), the capsule a white veil. @default "default"
@@ -119,6 +128,7 @@ export function PageControl({
   onChange,
   background = "automatic",
   indicator = "dots",
+  indicatorIcon,
   tone = "default",
   direction = "horizontal",
   size = "md",
@@ -198,7 +208,6 @@ export function PageControl({
   const dot = small ? (android ? 4 : 5) : android ? ANDROID_DOT : theme.length("--page-control-dot-size", 8)
   const gap = small ? 4 : android ? ANDROID_GAP : theme.length("--page-control-gap", 8)
   const padding = small ? 6 : theme.length("--page-control-padding-inline", 12)
-  const pitch = dot + gap
   // Android draws every page's dot at full size up to ANDROID_MAX_DOTS; past that, and on iOS from seven pages, the
   // dots are a window that holds the current page, so a long run of pages never runs off the screen
   const windowed = !android || count > ANDROID_MAX_DOTS
@@ -213,7 +222,18 @@ export function PageControl({
   const pill = indicator === "pill"
   // A pill: the current page two and a half dots long (14 at `sm`), along the direction
   const pillLength = small ? 14 : dot * 2.5
-  const dotWidth = (kind: PageControlDotSize, index: number) => (pill && index === current ? pillLength : dotSize(kind))
+  // The pages' icons in place of their dots (none for a dot), in a square slot: 12pt on iOS (UIPageControl's
+  // measured symbol, half as wide again as a dot), 10dp on Android (twice its dot, so the icon still reads); a slot at
+  // a window's small and smaller ends shrinks as their dots do. A kit icon draws its glyph in about 20 of its 24, so
+  // it is drawn a fifth larger than its slot for its glyph to fill it, as a symbol fills UIPageControl's
+  const icons = Array.from({ length: Math.max(0, count) }, (_, index) => {
+    const icon = indicatorIcon?.(index)
+    return icon == null || icon === false ? null : icon
+  })
+  const iconSlot = android ? dot * 2 : dot * 1.5
+  const slot = (kind: PageControlDotSize) => (iconSlot * dotSize(kind)) / dot
+  const showsIcon = icons.some((icon, index) => icon != null && sizes[index] !== "hidden")
+  const dotWidth = (kind: PageControlDotSize, index: number) => (icons[index] != null ? slot(kind) : pill && index === current ? pillLength : dotSize(kind))
   // The center of the current dot, for a tap on either side of it
   let x = padding
   let currentCenter = padding
@@ -227,10 +247,12 @@ export function PageControl({
   // Android's page dots: #BBBBBB, #555555 in a dark theme
   const off = onColor ? "rgba(255, 255, 255, 0.4)" : android ? (theme.scheme === "dark" ? "#555555" : "#BBBBBB") : theme.color("--page-control-dot-color", theme.colors.labelTertiary)
   // Android's current dot is drawn over the gray ones (it stretches between pages) unless the pages' scroll drives the
-  // dots, when their color crosses over as on iOS; a pill is a dot of its own
-  const worm = android && !pill && positionProp == null && !windowed
+  // dots, when their color crosses over as on iOS; a pill is a dot of its own, and so is an icon
+  const worm = android && !pill && positionProp == null && !windowed && !showsIcon
   // Android draws no capsule, not even for `prominent`
-  const capsuleHeight = small ? 16 : theme.length("--page-control-height", 24)
+  // An icon's slot thickens the capsule by as much as it passes a dot (UIPageControl's: 30pt round a symbol, 25.7 round
+  // dots alone), so its padding stays round it
+  const capsuleHeight = (small ? 16 : theme.length("--page-control-height", 24)) + (showsIcon ? iconSlot - dot : 0)
   const target = android ? 48 : theme.length("--page-control-target-size", 44)
   const showBackground = !android && (background === "prominent" || (background === "automatic" && press != null))
   const text = valueText(current, count)
@@ -249,12 +271,27 @@ export function PageControl({
           },
         }
       : {}
+  // The page a drag of `dx` from a page's mark reaches: the nearest mark's, page by page, an icon's slot being wider
+  // than a dot (a dot pitch apart where no page has an icon)
+  const scrubTo = (from: number, dx: number) => {
+    const width = (index: number) => (icons[index] != null ? iconSlot : dot)
+    const ahead = dx < 0 ? -1 : 1
+    let index = from
+    let left = Math.abs(dx)
+    while (index + ahead >= 0 && index + ahead < count) {
+      const step = (width(index) + width(index + ahead)) / 2 + gap
+      if (left < step / 2) break
+      left -= step
+      index += ahead
+    }
+    return index
+  }
   const onMove = (event: GestureResponderEvent) => {
     if (!press || background === "minimal") return
     const dx = ((vertical ? event.nativeEvent.locationY : event.nativeEvent.locationX) - press.startX) * (press.rtl ? -1 : 1)
     if (!press.scrubbing && Math.abs(dx) < SCRUB_THRESHOLD) return
     if (!press.scrubbing) setPress({ ...press, scrubbing: true })
-    go(press.startIndex + Math.round(dx / pitch), true)
+    go(scrubTo(press.startIndex, dx), true)
   }
   return (
     <View
@@ -312,6 +349,25 @@ export function PageControl({
       >
         {sizes.map((size, index) => {
           if (size === "hidden") return null
+          const icon = icons[index]
+          if (icon != null) {
+            // The icon in the dimmed color, and over it in the current one by how much its page is the current
+            const box = slot(size)
+            const draw = box * 1.2
+            const weight = position.interpolate(pageControlWeight(index))
+            return (
+              <View key={index} testID={testID ? `${testID}-mark-${index}` : undefined} style={[styles.icon, { width: box, height: box }]}>
+                <IconDefaultsProvider size={draw} color={off}>
+                  {icon}
+                </IconDefaultsProvider>
+                <Animated.View style={[StyleSheet.absoluteFill, styles.icon, { opacity: weight }]}>
+                  <IconDefaultsProvider size={draw} color={on}>
+                    {icon}
+                  </IconDefaultsProvider>
+                </Animated.View>
+              </View>
+            )
+          }
           const across = dotSize(size)
           if (worm) return <View key={index} style={{ width: vertical ? across : dotWidth(size, index), height: vertical ? dotWidth(size, index) : across, borderRadius: dot / 2, backgroundColor: off }} />
           // How much of the current page this mark is: 1 on its page, 0 a page away, a line between
@@ -395,4 +451,6 @@ function AndroidCurrent({ start, color, reduced, dot, vertical }: { start: numbe
 const styles = StyleSheet.create({
   target: { alignSelf: "center", alignItems: "center", justifyContent: "center" },
   capsule: { flexDirection: "row", alignItems: "center" },
+  // An icon a fifth larger than its slot, centred on it
+  icon: { alignItems: "center", justifyContent: "center", overflow: "visible" },
 })

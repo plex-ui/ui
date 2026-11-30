@@ -1242,6 +1242,61 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
+for (const platform of ["ios", "android"] as const) {
+  test(`a page's icon stands in place of its dot in the dots' colors, in a row and a column (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    // UIPageControl's indicator image on iOS 27.2: a symbol fitted into 12pt, the dots' spacing on either side, the
+    // capsule thicker by as much as the slot passes a dot; Android's slot is twice its 5dp dot
+    const want = platform === "ios" ? { slot: 12, dot: 8, gap: 8 } : { slot: 10, dot: 5, gap: 6 }
+    const mark = (id: string, index: number) => box(page, `${id}-mark-${index}`)
+    const [seal, first, second] = await Promise.all([mark("icon-pages", 0), mark("icon-pages", 1), mark("icon-pages", 2)])
+    expect(seal.width).toBeCloseTo(want.slot, 1)
+    expect(seal.height).toBeCloseTo(want.slot, 1)
+    expect(first.width).toBeCloseTo(want.dot, 1)
+    expect(first.left - seal.right).toBeCloseTo(want.gap, 1)
+    expect(second.left - first.right).toBeCloseTo(want.gap, 1)
+    // The icon's colors against the dots': dimmed as a dot away from the current page, in full on it
+    const look = (id: string) =>
+      page.getByTestId(id).evaluate((control) => {
+        const norm = (color: string | null) => {
+          const probe = document.createElement("div")
+          probe.style.color = color ?? ""
+          document.body.appendChild(probe)
+          const out = getComputedStyle(probe).color
+          probe.remove()
+          return out
+        }
+        const icon = control.querySelector('[data-testid$="-mark-0"]') as HTMLElement
+        const [base, over] = [icon.children[0] as Element, icon.children[icon.children.length - 1] as HTMLElement]
+        const dot = control.querySelector('[data-testid$="-mark-1"]') as HTMLElement
+        const current = [...control.querySelectorAll<HTMLElement>('[data-testid*="-mark-"]')].find((m) => m !== icon && Number(getComputedStyle(m.firstElementChild as HTMLElement).opacity) > 0.99)
+        return {
+          base: norm(base.querySelector("[fill]")?.getAttribute("fill") ?? null),
+          over: norm(over.querySelector("[fill]")?.getAttribute("fill") ?? null),
+          shown: Number(getComputedStyle(over).opacity),
+          off: getComputedStyle(dot).backgroundColor,
+          on: current ? getComputedStyle(current.firstElementChild as HTMLElement).backgroundColor : null,
+        }
+      })
+    const away = await look("icon-pages")
+    expect(away.base).toBe(away.off)
+    expect(away.over).toBe(away.on)
+    expect(away.shown).toBeLessThan(0.01)
+    // On its page (Home from the keyboard): the icon in full
+    await page.getByTestId("icon-pages").focus()
+    await page.keyboard.press("Home")
+    await expect.poll(async () => (await look("icon-pages")).shown).toBeGreaterThan(0.99)
+    // The capsule round an icon: thicker by what the slot passes a dot
+    const capsule = (id: string) => page.getByTestId(id).evaluate((control) => (control.firstElementChild as HTMLElement).getBoundingClientRect().height)
+    expect((await capsule("icon-pages-prominent")) - (await capsule("plain-pages-prominent"))).toBeCloseTo(want.slot - want.dot, 1)
+    // A column: the icon's slot along it, the dots' spacing after it, the first page current
+    const [top, next] = await Promise.all([mark("icon-pages-column", 0), mark("icon-pages-column", 1)])
+    expect(top.height).toBeCloseTo(want.slot, 1)
+    expect(next.top - top.bottom).toBeCloseTo(want.gap, 1)
+    expect((await look("icon-pages-column")).shown).toBeGreaterThan(0.99)
+  })
+}
+
 for (const scheme of ["light", "dark"] as const) {
   test(`an Android glass chip is Material's elevated chip: surfaceContainerLow with a level 1 shadow (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "probes" })

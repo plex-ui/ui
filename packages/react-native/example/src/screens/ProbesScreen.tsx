@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
-import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VideoGrid } from "@plexui/react-native/icons"
+import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
+import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 
 const ALERTS = [
   { value: "messages", label: "Messages" },
@@ -481,6 +481,7 @@ export function ProbesScreen() {
       <WheelProbes />
       <BarMenusProbe />
       <RestoreProbe />
+      <IconPagesProbe />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -861,6 +862,24 @@ function BarMenusLayer({ onClose, children }: { onClose: () => void; children: R
  * they stand in place, with no entrance; one opened afterwards comes in as usual. An action sheet's actions close it:
  * in a browser `window.restoreRedraw()` draws the screen again under it.
  */
+/**
+ * A page's icon in place of its dot (indicatorIcon), as UIPageControl's setIndicatorImage(_:forPage:) on iOS 27.2: a
+ * seal on the first of five pages, the current page away from it and on it, a column, and plain dots beside for the
+ * capsule's thickness.
+ */
+function IconPagesProbe() {
+  const [page, setPage] = useState(2)
+  const seal = (index: number) => (index === 0 ? <VerifiedFilled /> : undefined)
+  return (
+    <View style={styles.iconPages}>
+      <PageControl count={5} value={page} onChange={setPage} indicatorIcon={seal} testID="icon-pages" />
+      <PageControl count={5} defaultValue={2} background="prominent" indicatorIcon={seal} testID="icon-pages-prominent" />
+      <PageControl count={5} defaultValue={2} background="prominent" testID="plain-pages-prominent" />
+      <PageControl count={5} defaultValue={0} direction="vertical" background="prominent" indicatorIcon={seal} testID="icon-pages-column" />
+    </View>
+  )
+}
+
 function RestoreProbe() {
   const [drawn, setDrawn] = useState(0)
   const [dialog, setDialog] = useState(false)
@@ -952,6 +971,7 @@ const styles = StyleSheet.create({
   barMenus: { left: 0, top: 0, right: 0, bottom: 0, zIndex: 100, justifyContent: "space-between" },
   barMenusMiddle: { alignItems: "center" },
   restore: { flexDirection: "row", gap: 8 },
+  iconPages: { alignItems: "center", gap: 24, paddingVertical: 12 },
   // The sheet's content gives its room to the list, which starts at the sheet's top and scrolls under its bar
   ownScrollContent: { flexGrow: 1, paddingTop: 0, paddingBottom: 0, paddingHorizontal: 0 },
   // Over the whole content, so the list's own height is the sheet's and it scrolls within it

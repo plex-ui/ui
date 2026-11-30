@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.12 (2026-11-30)
+
+### Added
+
+- **`indicatorIcon`: an icon in place of a page's dot (PageControl).** As UIPageControl's `setIndicatorImage(_:forPage:)`, a function returns an icon for each page that has one (a seal on the first page, say) and nothing for a dot. The icon takes the dots' colors, the current page's in full and the others dimmed as the dots, crossing over with them as the pages move, in a row or a column (`direction="vertical"`). On iOS it fits into 12pt, as iOS 27.2 fits a symbol (read on the simulator with a seal, a star, a wide and a tall shape, in both directions: a 12pt slot, the dots' spacing on either side, the prominent capsule 30pt round it where it is 25.7 round dots alone, so thicker by what the slot passes a dot); on Android it fits into 10dp, twice its dot, so that it still reads, and the current page crosses over in color there instead of stretching. A page with an icon keeps it when current, with `indicator="pill"` too, and a window's small and smaller ends shrink an icon as their dots.
+- Docs: the Page Control page has an `indicatorIcon` setting (a seal on the first page), its code and its prop.
+- Example: a seal on the first of five pages in a row and a column, tested on both platforms for its slot, the dots' spacing after it, its colors against the dots' away from its page and on it, and the capsule round it.
+
 ## @plexui/react-native 0.31.11 (2026-11-30)
 
 ### Fixed
