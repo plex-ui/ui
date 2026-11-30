@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.29.4 (2026-11-30)
+
+### Fixed
+
+- **Clear glass is lit as iOS 27.2's in a browser** (Button, IconButton, NavigationButton, Badge and Toolbar groups with `mobileMaterial="clear"`, and `Glass clear`). Read at 3x from an empty capsule, circles, pills and buttons in `.glassEffect(.clear)` on the simulator over black, gray, white, blue, orange and a gradient, and matched within a few levels in Safari and Chrome alike.
+  - The glass: what is under it lifted a little and a touch more vivid, the color drawn out after the lift as iOS does (black 32, gray 128 154, white stays white, blue 0 122 255 reads 21 150 255, orange 255 148 0 reads 255 172 15); it was a white veil of 12.5% after the saturation, so blue read 32 153 255.
+  - The rim along its top and bottom lifts what is under it, held to white only at the end as iOS holds it: over black 131, 102 and 79 in its three pixels, over gray 255, 255 and 226, over a mauve 245 200 252; it was one lift for every ground, too bright over colors (over a mauve 238 190 255 a pixel in) and too thin over gray.
+  - The glow under it fades by how far below the edge, straight down, as iOS's does (over gray 30 levels a point in, 17 at 2, 10 at 3): on a 44pt circle it was a blur that gathered light from either side of the round top and stood 5 to 8 levels brighter.
+  - The side lines take the same levels off whatever is under them, 38 on the outer pixel and 76 on the inner, as iOS's do (white 217 and 179, gray 90 and 52, blue's green 85 and 48, black stays black); they were a shadow, too dark over white (201 and 139) and too light over gray.
+  - Chrome: the bottom of the glass no longer goes unlit (over black its glow was all but gone and its rim a third dimmer than its top: Chrome blurs thinly near a blurring element's edge, and the light read what lay under the glass there); the blur is a layer three blur radii wider, cut back to the glass. A lit pixel no longer stands down the sides.
+  - Tokens: `--mobile-glass-clear-web-backdrop-filter` (the blur and the lift), `--mobile-glass-clear-web-background` and `-active` (a fill over it: none at rest, white at 11% pressed), `--mobile-glass-clear-web-shadow` (side lines as a shadow in place of the drawn ones), `--mobile-glass-clear-web-light: none` (no rim, glow or side lines).
+- Docs: the clear glass on the Button page. Example: a Clear glass stage (the parts of the reference screen over a ground the link sets), and the light tested over five grounds against the simulator's pixels.
+
 ## @plexui/react-native 0.29.3 (2026-11-30)
 
 ### Fixed

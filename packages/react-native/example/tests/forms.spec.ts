@@ -34,7 +34,7 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "fields" })
     const search = page.getByRole("searchbox", { name: "Search" })
     await expect(search).toHaveValue("Coffee")
-    await page.getByRole("button", { name: "Clear" }).first().click()
+    await page.getByRole("button", { name: "Clear", exact: true }).first().click()
     await expect(search).toHaveValue("")
     await search.fill("Tea")
     await expect(search).toHaveValue("Tea")

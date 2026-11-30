@@ -40,19 +40,26 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("badge-presses")).toHaveText("Pressed 2")
   })
 
+  // iOS: the light blur with the veil in its filters and the saturation after it, then the glow, the rim's two layers
+  // and the sides' lines, each its filters seen through a mask; Android: the light blur under a gray
+  const isClearGlass = (layers: string[]) =>
+    platform === "ios"
+      ? layers.some((layer) => layer.includes("blur(4px) contrast(0.794) brightness(1.212) saturate(1.1)")) &&
+        ["contrast(0.787) brightness(1.583) saturate(1.05)", "contrast(0.853) brightness(1.505)", "contrast(0.918) brightness(1.231)", "brightness(0.627) contrast(1.594)"].every((light) =>
+          layers.some((layer) => layer.startsWith(light) && layer.endsWith("mask")),
+        )
+      : layers.some((layer) => layer.includes("blur(4px)") && layer.includes("rgba(153, 153, 153, 0.17)"))
+
   test(`a close in a bar and a label take the clear glass, its light blur in a browser (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const filters = (id: string) =>
       page.getByTestId(id).evaluate((element) =>
         [element, ...element.querySelectorAll("*")].map((node) => {
           const style = getComputedStyle(node)
-          return `${style.backdropFilter || style.getPropertyValue("-webkit-backdrop-filter")} ${style.backgroundColor}`
+          return `${style.backdropFilter || style.getPropertyValue("-webkit-backdrop-filter")} ${style.backgroundColor}${style.maskImage && style.maskImage !== "none" ? " mask" : ""}`
         }),
       )
-    for (const id of ["close-clear", "badge-press"]) {
-      const layers = await filters(id)
-      expect(layers.some((layer) => layer.includes("blur(4px)") && layer.includes("rgba(153, 153, 153, 0.17)")), id).toBe(true)
-    }
+    for (const id of ["close-clear", "badge-press"]) expect(isClearGlass(await filters(id)), id).toBe(true)
   })
 
   test(`a group in clear glass takes the clear glass, its items its label and no glass of their own (${platform})`, async ({ page }) => {
@@ -61,10 +68,10 @@ for (const platform of ["ios", "android"] as const) {
       page.getByTestId(id).evaluate((element) =>
         [element, ...element.querySelectorAll("*")].map((node) => {
           const style = getComputedStyle(node)
-          return `${style.backdropFilter || style.getPropertyValue("-webkit-backdrop-filter")} ${style.backgroundColor}`
+          return `${style.backdropFilter || style.getPropertyValue("-webkit-backdrop-filter")} ${style.backgroundColor}${style.maskImage && style.maskImage !== "none" ? " mask" : ""}`
         }),
       )
-    expect((await layers("group-clear")).some((layer) => layer.includes("blur(4px)") && layer.includes("rgba(153, 153, 153, 0.17)"))).toBe(true)
+    expect(isClearGlass(await layers("group-clear"))).toBe(true)
     expect((await layers("group-clear-share")).some((layer) => layer.includes("blur("))).toBe(false)
     const label = await page.getByTestId("group-clear").getByText("3 of 10").evaluate((element) => getComputedStyle(element).color)
     expect(label).toBe("rgb(245, 245, 245)")

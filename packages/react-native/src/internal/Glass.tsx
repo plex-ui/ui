@@ -176,6 +176,135 @@ const WEB_GLASS: Record<
     tone: "--popover-mobile-web-tone",
     ...MENU_GLASS,
   },
+  // iOS 27.2's clear glass (`.glassEffect(.clear)`, ref-app cc-<ground>, 30.11, @3x): what is under it lifted a little,
+  // the same in both schemes: black reads 32 through it, gray 128 154, white 255 (the kit's gray at 17% drew white
+  // down to 238), a color a little more vivid (blue 0 122 255 reads 21 150 255, orange 255 148 0 255 172 15): a white
+  // veil of 12.5% with the color drawn out after it. On the web all in the light blur's filters, the veil a contrast
+  // and a brightness (x 0.794 + 26 x 1.212: 0 reads 32, 255 stays 255), so the saturation comes after it as on iOS:
+  // black 32, gray 155, white 255, blue 22 151 255, orange 255 174 17
+  "--mobile-glass-clear-background": {
+    fill: "--mobile-glass-clear-web-background",
+    light: "rgba(255, 255, 255, 0)",
+    dark: "rgba(255, 255, 255, 0)",
+    filter: "--mobile-glass-clear-web-backdrop-filter",
+    filterLight: "blur(4px) contrast(0.794) brightness(1.212) saturate(110%)",
+    filterDark: "blur(4px) contrast(0.794) brightness(1.212) saturate(110%)",
+  },
+  // Pressed, a step lighter: white at 11% over it (black 56)
+  "--mobile-glass-clear-background-active": {
+    fill: "--mobile-glass-clear-web-background-active",
+    light: "rgba(255, 255, 255, 0.11)",
+    dark: "rgba(255, 255, 255, 0.11)",
+    filter: "--mobile-glass-clear-web-backdrop-filter",
+    filterLight: "blur(4px) contrast(0.794) brightness(1.212) saturate(110%)",
+    filterDark: "blur(4px) contrast(0.794) brightness(1.212) saturate(110%)",
+  },
+}
+
+/**
+ * The clear glass's light in a browser, as iOS 27.2 draws `.glassEffect(.clear)` (ref-app cc-<ground>, an empty 240 x 60
+ * capsule over black, gray 128, white, blue, orange and a gradient, @3x): along its top and its bottom a bright rim a
+ * point deep and under it a soft glow fading over about 6pt (over black 19 levels a point in, 7 at 3; over gray 30 and
+ * 12), both following the corners round and thinning to nothing as the edge turns upright; down its sides, outside it,
+ * a dark line two pixels wide (over white 217 and 179, over gray 128 90 and 52, nothing over black); no shadow under
+ * it, so over white the glass all but vanishes. The rim lifts what is under it, x 1.45 + 45 on its first pixel, a
+ * little less on the next two (x 1.28 + 28, x 1.16 + 16), all held to white only at the end (over black 131, 102 and
+ * 79 on 55; over gray 255, 255 and 226; over a gradient's mauve 245 200 252, 203 164 212 and 170 136 179). The light
+ * is drawn from what shows through: a layer for the glow, one for the rim's three pixels and one for its first, each
+ * its filters over what is under it seen through a mask of its shape (the glow's an inset shadow 0 6px 6px -6px
+ * blurred, the rim's bands of a third of a point), so that a lift held to white in one layer is still white after the
+ * next, as iOS holds it at the end; white stays white. The side lines take the same levels off whatever is under them
+ * (38 on the outer pixel, 76 on the inner: white 217 and 179, gray 128 90 and 52, blue's green 122 85 and 48, black
+ * stays black), a layer a point wider than the glass seen through two crescents outside it; a glass with no light (a
+ * fading one, or one a theme draws without it) takes them as a shadow, `--mobile-glass-clear-web-shadow`, and a theme
+ * that sets that shadow draws it in their place. A blend mode would be simpler and is not used: an element under a blend
+ * makes the View around it a group of its own (every View is a stacking context in RN-web), where a blur sees nothing.
+ * `--mobile-glass-clear-web-light: none` draws no light.
+ */
+const WEB_CLEAR = {
+  shadow: {
+    token: "--mobile-glass-clear-web-shadow",
+    value: "-1px 0 0 -0.33px rgb(0 0 0 / 22%), 1px 0 0 -0.33px rgb(0 0 0 / 22%), -0.67px 0 0 -0.33px rgb(0 0 0 / 30%), 0.67px 0 0 -0.33px rgb(0 0 0 / 30%)",
+  },
+  light: "--mobile-glass-clear-web-light",
+  // At the mask's full: x 1.25 + 43 (over black 51 levels added, over gray 154 81; a point in the mask is 0.37 of it),
+  // the color kept as iOS keeps it (over blue's red 16 added a point in, over orange's blue 14)
+  glow: "contrast(0.787) brightness(1.583) saturate(105%)",
+  // x 1.28 + 28 (a contrast and a brightness: x 0.853 + 19, x 1.505), full over two pixels, 0.556 of it on the third
+  rim: "contrast(0.853) brightness(1.505)",
+  // Over the rim, its first pixel on to x 1.45 + 45 of what is under it: x 1.13 + 13 of the rim
+  line: "contrast(0.918) brightness(1.231)",
+  // Down the sides, outside: 76 levels taken off (a brightness then a contrast, x 0.627 then 1.594 about the middle),
+  // half of it on the outer pixel
+  side: "brightness(0.627) contrast(1.594)",
+}
+
+/** A rounded rectangle's outline as an SVG path, its corners `rx` across and `ry` down. */
+const roundedPath = (x: number, y: number, w: number, h: number, rx: number, ry: number) => {
+  const f = (n: number) => +n.toFixed(2)
+  return (
+    `M${f(x + rx)} ${f(y)}H${f(x + w - rx)}A${f(rx)} ${f(ry)} 0 0 1 ${f(x + w)} ${f(y + ry)}V${f(y + h - ry)}` +
+    `A${f(rx)} ${f(ry)} 0 0 1 ${f(x + w - rx)} ${f(y + h)}H${f(x + rx)}A${f(rx)} ${f(ry)} 0 0 1 ${f(x)} ${f(y + h - ry)}` +
+    `V${f(y + ry)}A${f(rx)} ${f(ry)} 0 0 1 ${f(x + rx)} ${f(y)}Z`
+  )
+}
+
+/**
+ * The glow's share of its lift a third of a point at a time from the edge in, over 7pt: iOS 27.2's glow over gray 128
+ * (30 levels added a point in, 17 at 2, 10 at 3, 6 at 4 on a lift of 81 at full) the same on a 44 circle as on a
+ * capsule's flat top, so a share of how far below the edge, straight down, not of a blur, which over a round top
+ * gathers light from either side as well.
+ */
+const CLEAR_GLOW = [
+  0.478, 0.434, 0.391, 0.362, 0.3, 0.25, 0.21, 0.177, 0.149, 0.125, 0.105, 0.088, 0.074, 0.062, 0.052, 0.043, 0.036, 0.03, 0.025, 0.02, 0.016,
+]
+
+/**
+ * The clear glass's light as a mask over its box, in bands along the top and the bottom, each the glass less itself
+ * moved down (up) by the band's depth, so a band follows the corners round and thins to nothing as the edge turns
+ * upright; the parts that fall outside the glass are cut by its corners. `rim`: two thirds of a point full and a point
+ * at 0.556; `line`: a third of a point; `glow`: a band every third of a point to 7pt, the shares of `CLEAR_GLOW`.
+ */
+const clearLightMask = (width: number, height: number, radius: number, kind: "glow" | "rim" | "line" | "side") => {
+  const f = (n: number) => +n.toFixed(3)
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2))
+  if (kind === "side") {
+    // Over a box a point wider on either side, the glass a point in: the glass a third of a point smaller, moved out a
+    // point (half) and two thirds (full), outside the glass alone, as a shadow -1px 0 0 -0.33px draws a crescent that
+    // thins out before the top and the bottom
+    const inner = Math.max(0, r - 0.33)
+    const crescents = [
+      [1, 0.5],
+      [2 / 3, 1],
+    ]
+      .map(([dx, share]) => [-dx, dx].map((x) => `<path fill-opacity="${share}" d="${roundedPath(1.33 + x, 0.33, width - 0.66, height - 0.66, inner, inner)}"/>`).join(""))
+      .join("")
+    const svg =
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${f(width + 2)}" height="${f(height)}">` +
+      `<clipPath id="o"><path clip-rule="evenodd" d="M-20 -20H${f(width + 22)}V${f(height + 20)}H-20Z${roundedPath(1, 0, width, height, r, r)}"/></clipPath>` +
+      `<g clip-path="url(#o)" fill="#fff">${crescents}</g></svg>`
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+  }
+  // Each band's depth and its own share, laid over the deeper ones: the glow's from its shares, deepest first
+  const bands: [number, number][] =
+    kind === "rim"
+      ? [
+          [1, 0.556],
+          [2 / 3, 1],
+        ]
+      : kind === "line"
+        ? [[1 / 3, 1]]
+        : CLEAR_GLOW.map((share, index) => [(index + 1) / 3, 1 - (1 - share) / (1 - (CLEAR_GLOW[index + 1] ?? 0))] as [number, number]).reverse()
+  // Everything but the glass, moved: within the glass, the band (its corners cut the rest). The moved glass reaches a
+  // point past either side (its corners as wide again), as an edge on the mask's own edge lights its first pixel
+  const band = `<path id="b" fill="#fff" fill-rule="evenodd" d="M-20 -20H${f(width + 20)}V${f(height + 20)}H-20Z${roundedPath(-1, 0, width + 2, height, r + 1, r)}"/>`
+  const body =
+    `<defs>${band}</defs>` +
+    bands
+      .map(([depth, share]) => [depth, -depth].map((dy) => `<use href="#b" y="${f(dy)}" fill-opacity="${f(share)}"/>`).join(""))
+      .join("")
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${f(width)}" height="${f(height)}">${body}</svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
 /**
@@ -424,6 +553,17 @@ export function Glass({
       return typeof value === "string" ? value : part[scheme]
     }
     const ownShadow = shadowToken == null && surface == null && overrides?.["--mobile-glass-shadow"] == null && overrides?.["--mobile-glass-shadow-raised"] == null
+    // Clear glass (iOS's, not Android's gray) takes iOS 27.2's light: its rim and glow added, its sides' dark lines
+    const clearLight = clear && webGlass != null
+    const clearToken = (part: { token: string; value: string }) => {
+      const value = theme.token(part.token)
+      return typeof value === "string" ? value : part.value
+    }
+    const clearShadow = clearLight && shadowToken == null && overrides?.["--mobile-glass-clear-shadow"] == null ? clearToken(WEB_CLEAR.shadow) : boxShadow
+    const lightToken = theme.token(WEB_CLEAR.light)
+    const light = clearLight && !(typeof lightToken === "string" && lightToken.trim() === "none")
+    // The side lines from what is under them, unless a theme sets the clear glass's shadow
+    const ownSides = light && clearShadow === WEB_CLEAR.shadow.value && typeof theme.token(WEB_CLEAR.shadow.token) !== "string"
     // A see-through tint (a popover's own surface) is the plain glass, with its own shadow
     const tinted = tint != null && tint !== "transparent"
     const liquidShadow =
@@ -443,6 +583,29 @@ export function Glass({
         </EdgeGlass>
       )
     }
+    // Clear glass draws its blur and its fill in a layer of its own, so its light, a layer beside it, adds itself to what
+    // the glass shows: inside the blurred element the light would add itself to the glass's fill alone (the blur's
+    // element is a group of its own), lighting black more than a gray, where iOS lights a gray more. A glass that fades
+    // keeps the blur on itself (an element under an opacity leaves a blur inside it nothing to blur)
+    const flatStyle = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
+    const layered = clearLight && !visible.clipped && !("opacity" in flatStyle)
+    const blurred = !visible.clipped && !layered
+    // A caller's own filter (none among them) is the blur layer's, as EdgeGlass takes it
+    const layerFilter = (flatStyle.backdropFilter as string | undefined) ?? (flatStyle.WebkitBackdropFilter as string | undefined) ?? filter
+    const clearEdge = Math.ceil(3 * Number(/blur\(\s*([\d.]+)px\s*\)/.exec(layerFilter)?.[1] ?? 4))
+    // The side lines, over the blur rather than under it (a shadow of the glass itself would be blurred into its sides)
+    // A caller's own shadow (set, not a key left undefined) takes the sides' place
+    const callerShadow = flatStyle.boxShadow as string | undefined
+    const sides = ownSides && (layered || visible.clipped) && callerShadow == null
+    const layeredShadow = layered && !sides ? (callerShadow ?? clearShadow) : undefined
+    // A glass that clips its children (a button's) clips them in a layer of their own, which takes their layout, so the
+    // side lines outside it show: the glass itself clips nothing
+    const overflow = flatStyle.overflow as ViewStyle["overflow"]
+    const clipsChildren = sides && overflow != null && overflow !== "visible"
+    const outerStyle = clipsChildren ? Object.fromEntries(Object.entries(flatStyle).filter(([key]) => key !== "overflow" && !CONTENT_KEYS.has(key))) : null
+    const contentStyle = clipsChildren ? { ...Object.fromEntries(Object.entries(flatStyle).filter(([key]) => CONTENT_KEYS.has(key) || RADIUS_KEYS.includes(key))), overflow } : null
+    // The light follows the corners the glass shows, a caller's own as well
+    const lightRadius = typeof flatStyle.borderRadius === "number" ? flatStyle.borderRadius : radius
     // An Animated.View, so a panel can move its own glass (a transform above the blur would stop it)
     return (
       <Animated.View
@@ -450,17 +613,66 @@ export function Glass({
         ref={visible.node as never}
         style={[
           shape,
-          { backgroundColor: visible.clipped ? "transparent" : fill, boxShadow: liquidShadow },
-          (visible.clipped ? null : { backdropFilter: filter, WebkitBackdropFilter: filter, backgroundImage: sheen }) as unknown as ViewStyle,
-          style,
+          { backgroundColor: blurred ? fill : "transparent", boxShadow: clear ? (sides ? "none" : clearShadow) : liquidShadow },
+          (blurred ? { backdropFilter: filter, WebkitBackdropFilter: filter, backgroundImage: sheen } : null) as unknown as ViewStyle,
+          clipsChildren ? (outerStyle as ViewStyle) : style,
+          (layered ? { backgroundColor: "transparent", boxShadow: "none", backdropFilter: "none", WebkitBackdropFilter: "none" } : null) as unknown as ViewStyle,
         ]}
       >
+        {layered ? (
+          // The blur a layer three blur radii wider than the glass, cut back to its shape: Chrome blurs thinly near a
+          // blurring element's edge, and the light over it read what was under the glass there, not the glass (an
+          // empty capsule over black lit at its top, all but unlit at its bottom); Safari does not (EdgeGlass)
+          <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style), edgeStyles.clip]}>
+            <View style={[{ position: "absolute", top: -clearEdge, left: -clearEdge, right: -clearEdge, bottom: -clearEdge }, { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter } as ViewStyle]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
+          </View>
+        ) : null}
         {visible.clipped ? (
           <>
             {/* Cut off by a scroller: the blur over the part that shows, the fill over the whole glass */}
             <View ref={visible.setLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle} />
             <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, { backgroundColor: fill, backgroundImage: sheen } as ViewStyle]} />
           </>
+        ) : null}
+        {light && (layered || visible.clipped)
+          ? (sides ? (["glow", "rim", "line", "side"] as const) : (["glow", "rim", "line"] as const)).map((kind) => {
+              const mask = size != null && size.width > 0 && size.height > 0 ? clearLightMask(size.width, size.height, lightRadius, kind) : undefined
+              return (
+                <Animated.View
+                  key={kind}
+                  pointerEvents="none"
+                  aria-hidden
+                  onLayout={
+                    kind === "glow"
+                      ? (event) => {
+                          const { width, height } = event.nativeEvent.layout
+                          if (size?.width !== width || size?.height !== height) setSize({ width, height })
+                        }
+                      : undefined
+                  }
+                  style={[
+                    StyleSheet.absoluteFill,
+                    // The sides' layer a point wider than the glass either side, its mask drawing them outside it
+                    kind === "side" ? { left: -1, right: -1 } : [shape, radiiOf(style)],
+                    // Until the glass has a size, no light: unmasked it would light the whole glass
+                    mask == null
+                      ? { opacity: 0 }
+                      : ({
+                          backdropFilter: WEB_CLEAR[kind],
+                          WebkitBackdropFilter: WEB_CLEAR[kind],
+                          maskImage: mask,
+                          WebkitMaskImage: mask,
+                          maskSize: "100% 100%",
+                          WebkitMaskSize: "100% 100%",
+                        } as ViewStyle),
+                  ]}
+                />
+              )
+            })
+          : null}
+        {layeredShadow && layeredShadow !== "none" ? (
+          <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style), { boxShadow: layeredShadow } as ViewStyle]} />
         ) : null}
         {liquid && lensFilter !== "none" && !visible.clipped ? (
           <View
@@ -480,7 +692,7 @@ export function Glass({
             ]}
           />
         ) : null}
-        {children}
+        {clipsChildren ? <View style={[edgeStyles.content, shape, contentStyle as ViewStyle]}>{children}</View> : children}
       </Animated.View>
     )
   }
@@ -508,6 +720,14 @@ export function Glass({
       {children}
     </Animated.View>
   )
+}
+
+/** The corner radii a style sets, as they are (numbers or Animated values). */
+function radiiOf(style: StyleProp<ViewStyle>) {
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
+  const radii: Record<string, unknown> = {}
+  for (const key of RADIUS_KEYS) if (key in flat) radii[key] = flat[key]
+  return radii as ViewStyle
 }
 
 /** A style whose corner radius is an Animated value. */
