@@ -457,6 +457,7 @@ export function ProbesScreen() {
           </Toolbar.Row>
         </Toolbar>
       </View>
+      <PushedTabs />
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (
         <TabBar key={labels} labels={labels} background="none" safeArea={false} defaultValue="home" aria-label={`Tabs ${labels}`} testID={`tabs-${labels}`}>
@@ -662,6 +663,38 @@ export function ProbesScreen() {
           ))}
         </ScrollView>
       ))}
+    </View>
+  )
+}
+
+/**
+ * A tab bar on a screen pushed aside and back, as a stack pushes a page over it (the screen under the page moves 30% of
+ * its width to the leading side): glass measured while the screen stood aside must measure again once it is back.
+ */
+function PushedTabs() {
+  const [shift] = useState(() => new Animated.Value(0))
+  const [width, setWidth] = useState(0)
+  const move = (to: number) => Animated.timing(shift, { toValue: to * width, duration: 350, useNativeDriver: false }).start()
+  return (
+    <View style={{ gap: 8 }} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <View style={{ overflow: "hidden" }}>
+        <Animated.View style={{ transform: [{ translateX: shift }] }} testID="pushed-tabs">
+          <TabBar background="none" safeArea={false} defaultValue="home" aria-label="Pushed tabs">
+            <TabBar.Item value="home" label="Home" icon={<Home />} />
+            <TabBar.Item value="alerts" label="Alerts" icon={<Bell />} />
+            <TabBar.Item value="find" label="Find" icon={<Search />} />
+            <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} />
+          </TabBar>
+        </Animated.View>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button size="sm" onPress={() => move(-0.3)} testID="push-aside">
+          Push
+        </Button>
+        <Button size="sm" onPress={() => move(0)} testID="push-back">
+          Back
+        </Button>
+      </View>
     </View>
   )
 }

@@ -1501,3 +1501,28 @@ test("a tip closed from the keyboard hands the focus to the next, and a tip goin
   await expect(page.getByTestId("tip-group-welcome")).toBeVisible()
   await expect(page.getByTestId("tip-group-explore")).toHaveCount(0)
 })
+
+// A tab bar's glass measured while its screen stood pushed aside (the browser's edge cut its leading part) kept that cut
+// once the screen came back: a transform moves it with no scroll or resize. How much of it shows is watched, so it
+// measures again
+test("a tab bar's glass on a screen pushed aside and back blurs all of itself again (ios, web)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const tabs = page.getByTestId("pushed-tabs")
+  await tabs.scrollIntoViewIfNeeded()
+  await page.getByTestId("push-aside").click()
+  await page.waitForTimeout(150)
+  // Measured mid-push, as a page's own change (here a resize) measures it
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")))
+  await page.waitForTimeout(400)
+  const cut = () =>
+    tabs.evaluate((root) =>
+      [...root.querySelectorAll<HTMLElement>("*")]
+        .filter((element) => getComputedStyle(element).backdropFilter !== "none")
+        .map((element) => Math.max(parseFloat(element.style.left) || 0, parseFloat(element.style.right) || 0)),
+    )
+  // Aside, the browser's edge cuts it
+  expect(Math.max(...(await cut()))).toBeGreaterThan(10)
+  await page.getByTestId("push-back").click()
+  await page.waitForTimeout(600)
+  expect(Math.max(...(await cut()))).toBeLessThan(0.5)
+})

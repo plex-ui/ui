@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.2 (2026-11-30)
+
+### Fixed
+
+- **A tab bar's glass blurs all of itself after its screen is pushed aside and comes back, in a browser (TabBar, and glass on any screen a stack moves).** Measured while its screen stood aside under a pushed page (30% of the width to the leading side), its blur kept the cut the browser's edge made then, its leading part over the first tab clear and sharp under the tone, until the page was loaded again: a transform moves it with no scroll or resize, and a screen's root that hides its overflow counted as a scroller.
+  - Glass is cut to the part that shows only under an ancestor that scrolls (`overflow` auto or scroll); a bar under clips that do not scroll is left whole, as it was meant to be.
+  - Glass in a scroller measures again as it moves by a transform: how much of it shows is watched (an IntersectionObserver at every hundredth).
+- Example: a tab bar on a screen pushed aside and back, measured mid-push, blurs all of itself once back (the test reads the stale cut of 54 without the fix).
+
 ## @plexui/react-native 0.31.1 (2026-11-30)
 
 ### Fixed

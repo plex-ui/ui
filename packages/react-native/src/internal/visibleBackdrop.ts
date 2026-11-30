@@ -21,19 +21,32 @@ type DomWindow = {
   requestAnimationFrame: (callback: () => void) => number
   cancelAnimationFrame: (handle: number) => void
   ResizeObserver?: new (callback: () => void) => { observe: (node: DomNode) => void; disconnect: () => void }
+  IntersectionObserver?: new (callback: () => void, options: { threshold: number[] }) => { observe: (node: DomNode) => void; disconnect: () => void }
   document: { documentElement: DomNode; body: DomNode }
 }
 
-/** The ancestors that clip a node as they scroll (an `overflow` other than visible), the document's own left out. */
-function scrollers(node: DomNode, view: DomWindow): DomNode[] {
-  const found: DomNode[] = []
+const SCROLLS = new Set(["auto", "scroll", "overlay"])
+
+/**
+ * The ancestors that clip a node (an `overflow` other than visible), the document's own left out, and whether one of
+ * them scrolls: only then is the glass cut while it moves. A screen's root that hides its overflow is no scroller: a
+ * tab bar in it, its screen pushed aside and back, kept the cut it was measured with mid-push.
+ */
+function scrollers(node: DomNode, view: DomWindow): { clips: DomNode[]; scrolls: boolean } {
+  const clips: DomNode[] = []
+  let scrolls = false
   const { documentElement, body } = view.document
   for (let at = node.parentElement; at != null && at !== documentElement && at !== body; at = at.parentElement) {
     const style = view.getComputedStyle(at)
-    if (style.overflowX !== "visible" || style.overflowY !== "visible") found.push(at)
+    if (style.overflowX === "visible" && style.overflowY === "visible") continue
+    clips.push(at)
+    if (SCROLLS.has(style.overflowX) || SCROLLS.has(style.overflowY)) scrolls = true
   }
-  return found
+  return { clips, scrolls }
 }
+
+/** Every hundredth of the glass seen, so a move by a transform (a screen pushed aside and back) measures again. */
+const SEEN_STEPS = Array.from({ length: 101 }, (_, index) => index / 100)
 
 /** How far in from each side the part of the node inside every clip and the viewport stands; null when all of it shows or none */
 function clippedInsets(node: DomNode, clips: DomNode[], view: DomWindow): Insets | null {
@@ -79,8 +92,9 @@ function placeLayer(target: DomNode, at: Insets, radius: number) {
  * past a scroller's clip as clear while it scrolls, so a glass capsule with less than its blur's reach on the screen
  * took a gray (217 where its neighbours read 245) and flickered between the two as a row of them scrolled; a blur that
  * ends at the clip mirrors what shows at its edge instead. `clipped` moves the glass's blur to a layer of its own,
- * `setLayer` takes that layer's node, whose insets follow the scroll frame by frame. Glass in no scroller (a bar, a tab
- * bar) is left as it is.
+ * `setLayer` takes that layer's node, whose insets follow the scroll frame by frame, and a move by a transform above it
+ * (the screen it is on pushed aside and back). Glass in no scroller (a bar, a tab bar, under clips that do not scroll)
+ * is left as it is.
  */
 export function useVisibleBackdrop(enabled: boolean, radius: number) {
   const node = useRef<DomNode | null>(null)
@@ -94,8 +108,8 @@ export function useVisibleBackdrop(enabled: boolean, radius: number) {
     const own = node.current
     const view = (globalThis as unknown as { window?: DomWindow }).window
     if (!web || own == null || view == null || typeof own.getBoundingClientRect !== "function") return
-    const clips = scrollers(own, view)
-    if (clips.length === 0) return
+    const { clips, scrolls } = scrollers(own, view)
+    if (!scrolls) return
     let frame = 0
     const place = () => {
       frame = 0
@@ -116,12 +130,16 @@ export function useVisibleBackdrop(enabled: boolean, radius: number) {
     const resize = view.ResizeObserver ? new view.ResizeObserver(schedule) : null
     resize?.observe(own)
     for (const clip of clips) resize?.observe(clip)
+    // A transform above it moves it with no scroll or resize: how much of it shows changes, which the browser reports
+    const seen = view.IntersectionObserver ? new view.IntersectionObserver(schedule, { threshold: SEEN_STEPS }) : null
+    seen?.observe(own)
     return () => {
       if (frame !== 0) view.cancelAnimationFrame(frame)
       for (const clip of clips) clip.removeEventListener("scroll", schedule)
       view.removeEventListener("resize", schedule)
       view.removeEventListener("scroll", schedule)
       resize?.disconnect()
+      seen?.disconnect()
     }
   }, [web])
   // The layer mounts once `clipped` turns on: it takes the insets measured then
