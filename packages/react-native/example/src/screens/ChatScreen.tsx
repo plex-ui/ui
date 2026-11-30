@@ -95,6 +95,9 @@ export function ChatScreen() {
   const [mine, setMine] = useState<string | null>("\u{1F44D}")
   const [voiceDraft, setVoiceDraft] = useState("")
   const [voiced, setVoiced] = useState(0)
+  // The bar's chevron opens it into the emoji panel; a pick reacts and joins the recent ones, first in the panel
+  const [panelLast, setPanelLast] = useState("None")
+  const [panelRecents, setPanelRecents] = useState<string[]>(REACTIONS.map(([emoji]) => emoji))
   return (
     <>
       <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}`}>
@@ -219,6 +222,46 @@ export function ChatScreen() {
           }}
           testID="chat-emoji"
         />
+      </Section>
+      <Section title="Reactions panel" note={`The bar's chevron opens it into every emoji, the menu going. Last: ${panelLast}`}>
+        <View style={styles.bleed}>
+          <Message
+            direction="outgoing"
+            testID="chat-reactions"
+            reactions={
+              <>
+                {REACTIONS.map(([emoji, name]) => (
+                  <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={panelLast === name} onPress={() => setPanelLast(name)}>
+                    {emoji}
+                  </ContextMenu.AccessoryItem>
+                ))}
+                <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" testID="chat-reactions-more" />
+                <ContextMenu.AccessoryEmojiPanel
+                  emojis={EMOJIS}
+                  groups={EMOJI_GROUPS}
+                  recents={panelRecents}
+                  onSelect={(emoji) => {
+                    setPanelLast(emoji.name)
+                    setPanelRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 24))
+                  }}
+                  testID="chat-reactions-emoji"
+                />
+              </>
+            }
+            menu={
+              <>
+                <ContextMenu.Item icon={<Reply />} onSelect={() => setPanelLast("Reply")}>
+                  Reply
+                </ContextMenu.Item>
+                <ContextMenu.Item icon={<Copy />} onSelect={() => setPanelLast("Copy")}>
+                  Copy
+                </ContextMenu.Item>
+              </>
+            }
+          >
+            Hold me for every emoji
+          </Message>
+        </View>
       </Section>
       <Section title="Reacted" note={`Reactions in the bubble, with who gave them or a count. Mine: ${mine ?? "None"}`}>
         <View style={styles.bleed}>

@@ -11,7 +11,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import { SheetViewportContext, createSheetViewport, type SheetViewport } from "../BottomSheet/context"
 import { Button } from "../Button/Button"
-import { EmojiGrid, EmojiHeading, gridMetrics, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
+import { EmojiGrid, EmojiHeading, gridMetrics, sectionAt, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
 import type { IconProps } from "../Icon/createIcon"
 import { IconButton } from "../IconButton/IconButton"
 import { Input } from "../Input/Input"
@@ -364,21 +364,6 @@ function FootButton({ icon, label, onPress, testID }: { icon: ReactElement<IconP
         {cloneElement(icon, { size: 20, color: theme.colors.text })}
       </Pressable>
     </Glass>
-  )
-}
-
-/** The group at the top of the grid's view: the last whose heading has reached the view's top. */
-function sectionAt(offset: number, places: { sections: GridSection[]; top: number }) {
-  let index = 0
-  for (let i = 0; i < places.sections.length; i++) if (places.top + places.sections[i].top <= offset + 1) index = i
-  return index
-}
-
-function useCurrentSection(viewport: SheetViewport, places: { sections: GridSection[]; top: number }) {
-  return useSyncExternalStore(
-    viewport.listen,
-    () => sectionAt(viewport.offset, places),
-    () => 0,
   )
 }
 

@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { memo, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
 import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native"
 import X from "../../icons/plex/X"
 import { isRTL, previousKey } from "../../internal/direction"
@@ -6,7 +6,7 @@ import { FocusRing, useFocusRing } from "../../internal/focusRing"
 import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
-import { SheetViewportContext } from "../BottomSheet/context"
+import { SheetViewportContext, type SheetViewport } from "../BottomSheet/context"
 import { Text, textColor } from "../Text/Text"
 
 /** An emoji the app gives the picker: its symbol, its name (what a screen reader says and a search finds) and its group. */
@@ -48,7 +48,16 @@ export const EMOJI_KEYBOARD_GRID = {
   ios: { column: 42, minColumns: 8, inset: 5, cellHeight: 42, rowHeight: 49, emoji: 32, heading: { height: 26, top: 7 } },
 } as const
 
-export type GridVariant = "sheet" | "panel"
+/**
+ * A context menu's emoji panel (ContextMenu.AccessoryEmojiPanel) on iOS, as a messenger's reactions panel measures on a
+ * 430pt phone (@3x): columns of at least 42 across the panel less 3 a side (8 in its 356, never under 6), rows 44 apart
+ * (44.5 there), the emoji 30, each group under the keyboard panel's heading. Android keeps the sheet's grid.
+ */
+export const EMOJI_ACCESSORY_GRID = {
+  ios: { column: 42, minColumns: 6, inset: 3, cellHeight: 44, rowHeight: 44, emoji: 30, heading: { height: 26, top: 7 } },
+} as const
+
+export type GridVariant = "sheet" | "panel" | "accessory"
 
 /** A group's place in the grid, for a strip that follows the scroll and a heading that stays at the top. */
 export type GridSection = { id: string; label: string; top: number }
@@ -90,7 +99,14 @@ export function gridMetrics(width: number, android: boolean, fontScale: number, 
   const grow = (line: number, heading: { height: number; top: number }) => ({ height: heading.height + Math.ceil(line * (Math.max(1, fontScale) - 1)), top: heading.top })
   if (android) {
     const cell = width / EMOJI_PICKER.android.columns
-    return { columns: EMOJI_PICKER.android.columns, cell, cellHeight: cell, rowHeight: cell, emoji: Math.min(EMOJI_PICKER.android.emoji, Math.floor(cell * 0.7)), inset: 0, heading: grow(HEADING_LINE.android, EMOJI_PICKER.android.heading), centered: false, headingInset: variant === "panel" ? 16 : 0 }
+    return { columns: EMOJI_PICKER.android.columns, cell, cellHeight: cell, rowHeight: cell, emoji: Math.min(EMOJI_PICKER.android.emoji, Math.floor(cell * 0.7)), inset: 0, heading: grow(HEADING_LINE.android, EMOJI_PICKER.android.heading), centered: false, headingInset: variant === "sheet" ? 0 : 16 }
+  }
+  if (variant === "accessory") {
+    const { column, minColumns, inset, cellHeight, rowHeight, emoji, heading } = EMOJI_ACCESSORY_GRID.ios
+    const room = Math.max(0, width - inset * 2)
+    const columns = Math.max(minColumns, Math.floor(room / column))
+    const cell = room / columns
+    return { columns, cell, cellHeight, rowHeight, emoji: Math.min(emoji, Math.floor(cell * 0.8)), inset, heading: grow(HEADING_LINE.ios, heading), centered: true, headingInset: 40 }
   }
   if (variant === "panel") {
     const { column, minColumns, inset, cellHeight, rowHeight, emoji, heading } = EMOJI_KEYBOARD_GRID.ios
@@ -102,6 +118,22 @@ export function gridMetrics(width: number, android: boolean, fontScale: number, 
   const { item, minColumns, rowGap, emoji, heading } = EMOJI_PICKER.ios
   const columns = Math.max(minColumns, Math.floor(width / item))
   return { columns, cell: width / columns, cellHeight: item, rowHeight: item + rowGap, emoji: Math.min(emoji, Math.floor((width / columns) * 0.8)), inset: 0, heading: grow(HEADING_LINE.ios, heading), centered: true, headingInset: 40 }
+}
+
+/** The group at the top of the view: the last whose heading the scroll has reached. */
+export function sectionAt(offset: number, places: { sections: GridSection[]; top: number }) {
+  let index = 0
+  for (let i = 0; i < places.sections.length; i++) if (places.top + places.sections[i].top <= offset + 1) index = i
+  return index
+}
+
+/** The group at the top of a viewport's view, as it scrolls (a strip's current item). */
+export function useCurrentSection(viewport: SheetViewport, places: { sections: GridSection[]; top: number }) {
+  return useSyncExternalStore(
+    viewport.listen,
+    () => sectionAt(viewport.offset, places),
+    () => 0,
+  )
 }
 
 /** What splits a name, its keywords and a search into words: spaces, hyphens and punctuation ("T-rex": "t", "rex"). */
@@ -198,11 +230,15 @@ export function EmojiGrid({
     const places: GridSection[] = []
     let top = 0
     let line = 0
-    for (const section of sections) {
+    for (const [index, section] of sections.entries()) {
       if (section.label != null) {
         places.push({ id: section.id, label: section.label, top })
-        rows.push({ kind: "heading", key: `${section.id}:heading`, top, height: metrics.heading.height, label: section.label, recents: section.id === "recents" })
-        top += metrics.heading.height
+        // A context menu's panel starts with its first group's emoji right under its search, no heading over them (a
+        // messenger's reactions panel)
+        if (variant !== "accessory" || index > 0) {
+          rows.push({ kind: "heading", key: `${section.id}:heading`, top, height: metrics.heading.height, label: section.label, recents: section.id === "recents" })
+          top += metrics.heading.height
+        }
       }
       for (let start = 0; start < section.emojis.length; start += metrics.columns) {
         rows.push({ kind: "cells", key: `${section.id}:${start}`, top, height: metrics.rowHeight, line: line++, emojis: section.emojis.slice(start, start + metrics.columns) })
@@ -219,7 +255,7 @@ export function EmojiGrid({
       out.push({ key: slice[0].key, top: slice[0].top, rows: slice })
     }
     return { blocks: out, height: top, tops: places }
-  }, [sections, metrics, emptyHeight])
+  }, [sections, metrics, emptyHeight, variant])
   // The groups' places for the one who scrolls (an EmojiKeyboard's strip and its heading at the top)
   const report = useRef(onSections)
   useEffect(() => {

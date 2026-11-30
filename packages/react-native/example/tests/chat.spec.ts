@@ -496,3 +496,107 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("chat-reacted-mine")).toHaveCount(0)
   })
 }
+
+/** The reactions panel's message: its menu opened, the bar placed. */
+async function openPanelBar(page: Page) {
+  const trigger = page.getByTestId("chat-reactions-bubble")
+  await trigger.scrollIntoViewIfNeeded()
+  await trigger.click({ button: "right" })
+  const bar = page.getByRole("toolbar", { name: "Reactions" })
+  await expect(bar).toBeVisible()
+  await expect.poll(async () => (await bar.boundingBox())?.y ?? -1, { timeout: 2000 }).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  return (await bar.boundingBox())!
+}
+
+for (const [platform, look] of [
+  ["ios", { strip: 44, tab: 28, tabInset: 11, tabPitch: 35, fieldTop: 7, fieldInset: 12, gridTop: 11, row: 44, inset: 3 }],
+  ["android", { strip: 48, tab: 36, tabInset: 12, tabPitch: 40, fieldTop: 8, fieldInset: 12, gridTop: 8, row: 0, inset: 0 }],
+] as const) {
+  test(`the bar's chevron opens it into a panel of emoji, the menu going; a pick reacts and closes (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "chat" })
+    const bar = await openPanelBar(page)
+    const more = page.getByTestId("chat-reactions-more")
+    await expect(more).toHaveAttribute("aria-expanded", "false")
+    await more.click()
+    const panel = page.getByRole("group", { name: "Emoji" })
+    await expect(panel).toBeVisible()
+    await page.waitForTimeout(700)
+    const box = (await panel.boundingBox())!
+    // The bar's width (at least 300) and 300 tall, its foot and its end on the bar's (the bubble is at the screen's end)
+    expect(box.width).toBeCloseTo(Math.max(bar.width, 300), 0)
+    expect(box.height).toBeCloseTo(300, 0)
+    expect(box.y + box.height).toBeCloseTo(bar.y + bar.height, 0)
+    expect(box.x + box.width).toBeCloseTo(bar.x + bar.width, 0)
+    // The menu went with the bar's row
+    await expect(page.getByRole("menu")).toHaveCount(0)
+    await expect(page.getByRole("toolbar", { name: "Reactions" })).toHaveCount(0)
+    // The row of reactions faded where it stood and left: out of the Tab order
+    await expect(page.getByRole("button", { name: "Heart", exact: true })).toHaveCount(0)
+    await expect(page.getByTestId("chat-reactions-more")).toHaveCount(0)
+    // The strip: round items from the side, on its middle
+    const tabs = await page
+      .getByTestId("chat-reactions-emoji-strip")
+      .getByRole("tab")
+      .evaluateAll((elements) => elements.slice(0, 2).map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
+    expect(tabs[0].width).toBeCloseTo(look.tab, 0)
+    expect(tabs[0].x - box.x).toBeCloseTo(look.tabInset, 0)
+    expect(tabs[1].x - tabs[0].x).toBeCloseTo(look.tabPitch, 0)
+    expect(tabs[0].y + tabs[0].height / 2 - box.y).toBeCloseTo(look.strip / 2, 0)
+    await expect(page.getByTestId("chat-reactions-emoji-strip").getByRole("tab").first()).toHaveAttribute("aria-selected", "true")
+    // The field under the strip, the first row under the field: the recent ones, no heading over them
+    const field = (await page.getByTestId("chat-reactions-emoji-field").boundingBox())!
+    expect(field.y - (box.y + look.strip)).toBeCloseTo(look.fieldTop, 0)
+    expect(field.x - box.x).toBeCloseTo(look.fieldInset, 0)
+    const cells = page.getByTestId("chat-reactions-emoji-grid").getByRole("button")
+    const first = (await cells.first().boundingBox())!
+    expect(first.y - (field.y + field.height)).toBeCloseTo(look.gridTop, 0)
+    expect(first.x - box.x).toBeCloseTo(look.inset, 0)
+    if (look.row) {
+      const columns = Math.max(6, Math.floor((box.width - look.inset * 2) / 42))
+      expect(first.width).toBeCloseTo((box.width - look.inset * 2) / columns, 0)
+      expect(first.height).toBeCloseTo(look.row, 0)
+    }
+    await expect(cells.first()).toHaveAttribute("aria-label", "Heavy black heart")
+    // A search that finds nothing says so; one that finds, picks
+    const search = page.getByTestId("chat-reactions-emoji-field").locator("input")
+    await search.fill("zzzz")
+    await expect(panel.getByText("No Emoji Found")).toBeVisible()
+    await search.fill("party popper")
+    await expect(cells).toHaveCount(1)
+    await cells.first().click()
+    await expect(page.getByRole("group", { name: "Emoji" })).toHaveCount(0)
+    await expect(page.getByText("Last: Party popper")).toBeVisible()
+    // Opened again: the bar and its menu, the pick first among the recent ones
+    await openPanelBar(page)
+    await expect(page.getByRole("menu")).toHaveCount(1)
+    await page.getByTestId("chat-reactions-more").click()
+    await expect(page.getByTestId("chat-reactions-emoji-grid").getByRole("button").first()).toHaveAttribute("aria-label", "Party popper")
+  })
+}
+
+test("the keyboard opens the reactions panel: Enter on the chevron, the field takes the focus, Tab to the grid, Enter picks", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await openPanelBar(page)
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.getAttribute("role") ?? "")
+  await expect.poll(focused).toBe("menu")
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab")
+  await expect.poll(focused).toBe("Heart")
+  await page.keyboard.press("End")
+  await expect.poll(focused).toBe("More Reactions")
+  await page.keyboard.press("Enter")
+  await expect.poll(focused).toBe("Search Emoji")
+  await page.keyboard.type("party popper")
+  await expect(page.getByTestId("chat-reactions-emoji-grid").getByRole("button")).toHaveCount(1)
+  await page.keyboard.press("Tab")
+  await expect.poll(focused).toBe("Party popper")
+  // The menu went: Tab from the grid never reaches its items
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("Tab")
+    expect(["Reply", "Copy"]).not.toContain(await focused())
+  }
+  await page.getByTestId("chat-reactions-emoji-grid").getByRole("button").first().focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByText("Last: Party popper")).toBeVisible()
+  await expect(page.getByRole("group", { name: "Emoji" })).toHaveCount(0)
+})

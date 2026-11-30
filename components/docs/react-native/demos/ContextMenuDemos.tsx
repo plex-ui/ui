@@ -10,6 +10,20 @@ import {
 import { Copy, Reply, RemoveTrash, Share } from "@plexui/react-native/icons";
 import { Pressable, ScrollView, View } from "react-native";
 import { RNScreen, docsDemo } from "../RNScreen";
+import data from "./emoji-groups.json";
+
+type Emoji = { symbol: string; name: string; group: string };
+
+/** Sample data: Unicode's emoji in Unicode's groups (an app brings its own, with keywords). */
+const GROUPS = (data as { group: string }[]).map(({ group }) => ({
+  id: group,
+  label: group,
+}));
+const EMOJIS: Emoji[] = (
+  data as { group: string; emojis: [string, string][] }[]
+).flatMap(({ group, emojis }) =>
+  emojis.map(([symbol, name]) => ({ symbol, name, group })),
+);
 
 const NOTES = [
   { id: "groceries", title: "Groceries", detail: "Milk, eggs, bread" },
@@ -100,7 +114,8 @@ const REACTIONS = [
 /**
  * A chat with reactions: a touch and hold lifts the bubble between a bar of reactions over it
  * (`ContextMenu.Accessory`) and its menu under it, as Tapback in Messages. A reaction marks the bubble and closes
- * the menu; the one chosen is marked in the bar the next time.
+ * the menu; the one chosen is marked in the bar the next time. The bar's chevron opens it into a panel of every emoji
+ * (`ContextMenu.AccessoryEmojiPanel`), the menu going: a pick reacts and joins the recent ones, first in the panel.
  */
 export const Accessory = docsDemo(function Accessory() {
   return (
@@ -114,6 +129,9 @@ export const Accessory = docsDemo(function Accessory() {
 function Chat({ reactions = false }: { reactions?: boolean }) {
   const theme = useTheme();
   const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [recents, setRecents] = useState<string[]>(
+    REACTIONS.map(([emoji]) => emoji),
+  );
   return (
     // With reactions a run leaves room over each bubble for its reaction on the corner
     <View
@@ -182,7 +200,20 @@ function Chat({ reactions = false }: { reactions?: boolean }) {
                   <ContextMenu.AccessoryItem
                     more
                     accessibilityLabel="More Reactions"
-                    onPress={() => {}}
+                  />
+                  <ContextMenu.AccessoryEmojiPanel
+                    emojis={EMOJIS}
+                    groups={GROUPS}
+                    recents={recents}
+                    onSelect={(emoji: Emoji) => {
+                      setChosen((all) => ({ ...all, [message.id]: emoji.symbol }));
+                      setRecents((was) =>
+                        [
+                          emoji.symbol,
+                          ...was.filter((symbol) => symbol !== emoji.symbol),
+                        ].slice(0, 24),
+                      );
+                    }}
                   />
                 </ContextMenu.Accessory>
               ) : null}
@@ -206,7 +237,7 @@ function Chat({ reactions = false }: { reactions?: boolean }) {
             {chosen[message.id] ? (
               // The reaction on the bubble's top corner, away from its side, as Tapback: no room of its own
               <View
-                accessibilityLabel={`Reacted ${REACTIONS.find(([emoji]) => emoji === chosen[message.id])?.[1] ?? ""}`}
+                accessibilityLabel={`Reacted ${EMOJIS.find((emoji) => emoji.symbol === chosen[message.id])?.name ?? REACTIONS.find(([emoji]) => emoji === chosen[message.id])?.[1] ?? ""}`}
                 accessible
                 style={{
                   position: "absolute",

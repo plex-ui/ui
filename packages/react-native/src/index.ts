@@ -106,7 +106,9 @@ export { Select, type SelectGroup, type SelectOption, type SelectProps } from ".
 export { MEDIA_MARK, MediaMark, type MediaMarkPlacement, type MediaMarkProps } from "./components/MediaMark/MediaMark"
 export { Menu, type MenuContentProps, type MenuItemProps, type MenuProps } from "./components/Menu/Menu"
 export {
+  ACCESSORY_EMOJI_PANEL,
   ContextMenu,
+  type ContextMenuAccessoryEmojiPanelProps,
   type ContextMenuAccessoryItemProps,
   type ContextMenuAccessoryProps,
   type ContextMenuContentProps,

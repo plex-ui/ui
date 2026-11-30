@@ -3,6 +3,7 @@ import { Dimensions, Platform, View, type AccessibilityActionEvent, type StylePr
 import { childrenOfType } from "../../internal/children"
 import { useStillCopy } from "../../internal/stillCopy"
 import { useTheme } from "../../theme/ThemeProvider"
+import { ContextMenuAccessoryEmojiPanel } from "./AccessoryEmojiPanel"
 import { Menu, MenuAccessoryItem, MenuSurface, hasCheckedItems, measure, type MenuAccessory, type MenuAnchor, type MenuContentProps, type Measurable } from "../Menu/Menu"
 
 /** A touch and hold opens the menu after half a second, as the web's ContextMenu (CONTEXT_MENU_LONG_PRESS). */
@@ -216,7 +217,10 @@ function WiredContextMenuContent(props: ContextMenuContentProps) {
 ContextMenuContent.displayName = "ContextMenu.Content"
 
 export type ContextMenuAccessoryProps = {
-  /** Its items: `ContextMenu.AccessoryItem`s, the bar's More last. */
+  /**
+   * Its items: `ContextMenu.AccessoryItem`s, the bar's More last; and a `ContextMenu.AccessoryEmojiPanel` the bar's
+   * More opens it into.
+   */
   children: ReactNode
   /** The bar's name for assistive technologies ("Reactions"). */
   accessibilityLabel?: string
@@ -236,12 +240,14 @@ function ContextMenuAccessory(_props: ContextMenuAccessoryProps) {
 ContextMenuAccessory.displayName = "ContextMenu.Accessory"
 
 export type { MenuAccessoryItemProps as ContextMenuAccessoryItemProps } from "../Menu/Menu"
+export { ACCESSORY_EMOJI_PANEL, type ContextMenuAccessoryEmojiPanelProps } from "./AccessoryEmojiPanel"
 
 export const ContextMenu = Object.assign(ContextMenuRoot, {
   Trigger: ContextMenuTrigger,
   Content: ContextMenuContent,
   Accessory: ContextMenuAccessory,
   AccessoryItem: MenuAccessoryItem,
+  AccessoryEmojiPanel: ContextMenuAccessoryEmojiPanel,
   Item: Menu.Item,
   Separator: Menu.Separator,
   Label: Menu.Label,

@@ -6,10 +6,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
 import ArrowLeftLg from "../../icons/plex/ArrowLeftLg"
 import CheckMd from "../../icons/plex/CheckMd"
+import ChevronDownMd from "../../icons/plex/ChevronDownMd"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import EmojiAdd from "../../icons/plex/EmojiAdd"
 import { focusVisible, lastInputKeyboard, spaceToggles } from "../../internal/a11y"
-import { textOf } from "../../internal/children"
+import { flattenChildren, textOf } from "../../internal/children"
 import { isRTL, mirrored, previousKey } from "../../internal/direction"
 import { curves, springEasing, springKickEasing, type Spring } from "../../internal/motion"
 import { useRipple } from "../../internal/ripple"
@@ -44,6 +45,122 @@ export const ACCESSORY = {
   android: { height: 48, item: 40, more: 32, gap: 4, pad: 4, off: 8, emoji: 28 },
 } as const
 type AccessoryLook = (typeof ACCESSORY)["ios"] | (typeof ACCESSORY)["android"]
+/**
+ * The panel an accessory bar opens into (an accessory with a panel, as ContextMenu.AccessoryEmojiPanel, opened by its
+ * More), as a messenger's reactions panel measures on a 430pt phone (@3x): the bar's width (at least 300, no wider
+ * than the screen less the bar's margins), 300 tall, its foot on the bar's (lower where the top of the screen leaves it
+ * no room over the bar), corners of 26 on iOS's glass and 28 on Android's card. The menu fades out as it opens. iOS's
+ * glass grows on a spring with no bounce to speak of (ζ 0.86 at ω 20 rad/s, 420ms); Android's card on Material's
+ * emphasized decelerate curve over 400ms.
+ */
+export const ACCESSORY_PANEL = {
+  ios: { height: 300, minWidth: 300, radius: 26 },
+  android: { height: 300, minWidth: 300, radius: 28 },
+} as const
+const ACCESSORY_PANEL_MOTION = {
+  ios: { duration: 420, easing: springEasing({ zeta: 0.86, omega: 20 }, 420) },
+  android: { duration: 400, easing: Easing.bezier(0.05, 0.7, 0.1, 1) },
+}
+type AccessoryPanelLook = (typeof ACCESSORY_PANEL)["ios"] | (typeof ACCESSORY_PANEL)["android"]
+
+/** The panel an accessory bar opened into: its size and the menu's close. A panel's content draws only inside it. */
+export const AccessoryPanelContext = createContext<{ width: number; height: number; close: () => void } | null>(null)
+/** The bar's More opens its panel through this, where the accessory has one. */
+const AccessoryExpandContext = createContext<(() => void) | null>(null)
+
+/** A part of an accessory that is its panel (ContextMenu.AccessoryEmojiPanel): its type marked `accessoryPanel`. */
+function isAccessoryPanel(node: ReactNode): node is ReactElement {
+  return isValidElement(node) && (node.type as { accessoryPanel?: boolean }).accessoryPanel === true
+}
+
+/** Where an accessory's panel stands, in the bar's terms: `x` from the edge the bar's `x` is from. */
+type PanelFrame = { x: number; y: number; width: number; height: number; radius: number }
+
+/**
+ * The panel's frame: by the third of the screen the element is in, as the bar (at its left edge, its right edge or its
+ * middle, `margin` from the screen's sides); its foot on the bar's, moved down as far as the top edge asks and up from
+ * the bottom edge; no taller than the room between them.
+ */
+function accessoryPanelFrame({
+  element,
+  bar,
+  screen,
+  margin,
+  topEdge,
+  bottomEdge,
+  look,
+}: {
+  element: { x: number; width: number }
+  bar: { width: number; top: number; height: number }
+  screen: { width: number; height: number }
+  margin: number
+  topEdge: number
+  bottomEdge: number
+  look: AccessoryPanelLook
+}): PanelFrame {
+  const width = Math.min(screen.width - margin * 2, Math.max(bar.width, look.minWidth))
+  const centre = element.x + element.width / 2
+  const start = centre < screen.width / 3 ? element.x : centre > (screen.width * 2) / 3 ? element.x + element.width - width : centre - width / 2
+  const x = Math.max(margin, Math.min(start, screen.width - margin - width))
+  const height = Math.max(bar.height, Math.min(look.height, screen.height - topEdge - bottomEdge))
+  const y = Math.min(Math.max(topEdge, bar.top + bar.height - height), screen.height - bottomEdge - height)
+  return { x, y, width, height, radius: look.radius }
+}
+
+/**
+ * The bar's opening into its panel, on `grow` (0 to 1): the surface's state, reset as the menu opens again. The menu
+ * fades out over the first 0.4 of the way and takes no touches once it has begun.
+ */
+function useAccessoryExpansion(open: boolean, motion: { duration: number; easing: (t: number) => number }, reducedMotion: boolean) {
+  const [expanded, setExpanded] = useState(false)
+  const [grow] = useState(() => new Animated.Value(0))
+  const [wasOpen, setWasOpen] = useState(open)
+  if (wasOpen !== open) {
+    setWasOpen(open)
+    if (open) {
+      setExpanded(false)
+      grow.stopAnimation()
+      grow.setValue(0)
+    }
+  }
+  const expand = useCallback(() => {
+    setExpanded(true)
+    grow.stopAnimation()
+    if (reducedMotion) return grow.setValue(1)
+    Animated.timing(grow, { toValue: 1, duration: motion.duration, easing: motion.easing, useNativeDriver: false }).start()
+  }, [grow, motion, reducedMotion])
+  const menuFade = useMemo(() => grow.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" }), [grow])
+  return { expanded, grow, expand, menuFade }
+}
+
+/** On the web a part that has gone is inert: out of the keyboard's way as well as the pointer's and the screen reader's. */
+const inertAs = (inert: boolean) => (node: unknown) => {
+  if (Platform.OS === "web" && node) (node as { inert?: boolean }).inert = inert
+}
+const INERT = inertAs(true)
+const LIVE = inertAs(false)
+
+/**
+ * The menu beside an accessory: once the bar opens into its panel the menu fades out, takes no touches and is hidden
+ * from assistive technologies (inert on the web, so Tab from the panel never reaches its items). A menu with no
+ * accessory is drawn as it is.
+ */
+function AccessoryMenuShade({ on, expanded, fade, children }: { on: boolean; expanded: boolean; fade: Animated.AnimatedInterpolation<number>; children: ReactNode }) {
+  if (!on) return <>{children}</>
+  return (
+    <Animated.View
+      ref={expanded ? INERT : LIVE}
+      pointerEvents={expanded ? "none" : "box-none"}
+      accessibilityElementsHidden={expanded}
+      importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
+      {...(Platform.OS === "web" && expanded ? ({ "aria-hidden": true } as object) : null)}
+      style={[StyleSheet.absoluteFill, { opacity: fade }]}
+    >
+      {children}
+    </Animated.View>
+  )
+}
+
 /** The least height of a menu beside an accessory's element where the screen leaves it less: a row, the rest scrolling. */
 const ACCESSORY_MENU_MIN = 48
 const AccessoryLookContext = createContext<AccessoryLook | null>(null)
@@ -470,6 +587,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // Unknown until the panel's first layout, which stands off the screen: a guess would show it flip
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [barSize, setBarSize] = useState<Size | null>(null)
+  const { expanded, grow, expand, menuFade } = useAccessoryExpansion(open, ACCESSORY_PANEL_MOTION.ios, theme.reducedMotion)
   const [sub, setSub] = useState<OpenSub | null>(null)
   // The submenu's height, measured off the screen before it shows; the menu's step (0 to 1) back behind it
   const [subHeight, setSubHeight] = useState<number | null>(null)
@@ -592,6 +710,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const barStart = barCentre < window.width / 3 ? seen.x : barCentre > (window.width * 2) / 3 ? seen.x + seen.width - barWidth : barCentre - barWidth / 2
   const barLeft = Math.max(fit, Math.min(barStart, window.width - fit - barWidth))
   const barTop = size == null || barSize == null ? -window.height - 1000 : previewTop - ACCESSORY.ios.off - barHeight
+  // The panel the bar opens into, once the bar is placed
+  const barPanel =
+    accessory && size != null && barSize != null
+      ? accessoryPanelFrame({ element: seen, bar: { width: barWidth, top: barTop, height: barHeight }, screen: window, margin: fit, topEdge, bottomEdge, look: ACCESSORY_PANEL.ios })
+      : null
   // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
   const swap = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const horizontal = swap ? { right: left } : { left }
@@ -871,13 +994,20 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                   look={ACCESSORY.ios}
                   glass={glass}
                   progress={progress}
-                  place={[swap ? { right: barLeft } : { left: barLeft }, { top: barTop }]}
+                  side={swap ? "right" : "left"}
+                  at={{ x: barLeft, y: barTop }}
+                  size={barSize}
+                  panel={barPanel}
+                  expanded={expanded}
+                  grow={grow}
+                  onExpand={expand}
                   onSize={(next) => setBarSize(sameSize(next))}
                   close={onClose}
                 />
               ) : null}
             </>
           ) : null}
+          <AccessoryMenuShade on={accessory != null} expanded={expanded} fade={menuFade}>
           {morph ? (
             // The glass grows from the drop to the panel, its rows in its middle, clipped to it
             <Animated.View key={openings} style={[styles.surface, morphFrame, scale ? stepBack : null]}>
@@ -987,6 +1117,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
               </Animated.View>
             </Animated.View>
           ) : null}
+          </AccessoryMenuShade>
         </>
       )}
     </Overlay>
@@ -1286,6 +1417,10 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const [sub, setSub] = useState<OpenSub | null>(null)
   const [subSize, setSubSize] = useState<Size | null>(null)
   const [barSize, setBarSize] = useState<Size | null>(null)
+  const { expanded, grow, expand, menuFade } = useAccessoryExpansion(open, ACCESSORY_PANEL_MOTION.android, reduced)
+  // The panel's search brings the keyboard up: on a phone the panel stands over it, as the overlay's Modal does not
+  // resize around it (Android reports its height over the navigation bar); the web's drawn one is in bottomEdge
+  const keyboard = useKeyboardHeight(open && accessory != null && Platform.OS !== "web")
   // 0 at the menu, 1 at the submenu (the swipe's progress)
   const [swipe] = useState(() => new Animated.Value(0))
   const swipeAt = useRef(0)
@@ -1357,6 +1492,19 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const barCentre = bar ? row.box.x + row.box.width / 2 : 0
   const barStart = !bar ? 0 : barCentre < window.width / 3 ? row.box.x : barCentre > (window.width * 2) / 3 ? row.box.x + row.box.width - barWidth : barCentre - barWidth / 2
   const barLeft = Math.max(margin, Math.min(barStart, window.width - margin - barWidth))
+  // The panel the bar opens into, once the bar is placed
+  const barPanel =
+    bar && row && barSize != null
+      ? accessoryPanelFrame({
+          element: row.box,
+          bar: { width: barWidth, top: barTopAt, height: barHeight },
+          screen: window,
+          margin,
+          topEdge,
+          bottomEdge: keyboard > 0 ? Math.max(bottomEdge, insets.bottom + keyboard + margin) : bottomEdge,
+          look: ACCESSORY_PANEL.android,
+        })
+      : null
   const placeFor = (panel: Size) => {
     if (row) {
       // From a List row: at the row's end edge, 8 under the row, or 8 over it when it does not fit under
@@ -1571,11 +1719,18 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
                 look={ACCESSORY.android}
                 card={card}
                 progress={popIn ? popFade : progress}
-                place={[swapped ? { right: barLeft } : { left: barLeft }, { top: barSize == null || !placed ? -window.height - 1000 : barTopAt }]}
+                side={swapped ? "right" : "left"}
+                at={{ x: barLeft, y: barSize == null || !placed ? -window.height - 1000 : barTopAt }}
+                size={barSize}
+                panel={placed ? barPanel : null}
+                expanded={expanded}
+                grow={grow}
+                onExpand={expand}
                 onSize={(next) => setBarSize(sameSize(next))}
                 close={onClose}
               />
             ) : null}
+            <AccessoryMenuShade on={bar} expanded={expanded} fade={menuFade}>
             <Animated.View
               ref={panel as never}
               // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
@@ -1638,6 +1793,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
                 ) : null}
               </Animated.View>
             </Animated.View>
+            </AccessoryMenuShade>
           </>
         )
       }}
@@ -2071,6 +2227,9 @@ export const Menu = Object.assign(MenuRoot, {
  * A context menu's accessory bar (ContextMenu.Accessory) over the lifted element: a toolbar of its items, in the menu's
  * glass on iOS and on the popup's card on Android, coming and going with the menu (on iOS growing from 0.8 toward the
  * element; on the web it only fades, as a transform over a glass stops its blur). Its items close the menu through it.
+ * An accessory with a panel (ContextMenu.AccessoryEmojiPanel) opens into it from its More: the glass or the card grows
+ * from the bar to the panel's frame (ACCESSORY_PANEL) as the row fades out where it stood and the panel's content,
+ * standing at its own place, shows through the growing shape.
  */
 function AccessoryBar({
   accessory,
@@ -2078,7 +2237,13 @@ function AccessoryBar({
   glass,
   card,
   progress,
-  place,
+  side,
+  at,
+  size,
+  panel,
+  expanded,
+  grow,
+  onExpand,
   onSize,
   close,
 }: {
@@ -2087,7 +2252,16 @@ function AccessoryBar({
   glass?: { radius: number; elevation: "raised"; fillToken: string }
   card?: string
   progress: Animated.Value | Animated.AnimatedInterpolation<number>
-  place: StyleProp<ViewStyle>
+  /** The screen edge `at.x` is from (`right` on a phone that swaps left and right in a right-to-left layout). */
+  side: "left" | "right"
+  at: { x: number; y: number }
+  /** The bar's measured size. */
+  size: Size | null
+  /** Where the panel stands once opened, in the bar's terms. */
+  panel: PanelFrame | null
+  expanded: boolean
+  grow: Animated.Value
+  onExpand: () => void
   onSize: (size: Size) => void
   close: () => void
 }) {
@@ -2095,39 +2269,121 @@ function AccessoryBar({
   const web = Platform.OS === "web"
   const round = look.height / 2
   const grows = glass != null && !web && !theme.reducedMotion
+  const parts = flattenChildren(accessory.children)
+  const content = parts.find(isAccessoryPanel) ?? null
+  const items = parts.filter((part) => !isAccessoryPanel(part))
+  // Opened: the bar's shape runs from its own frame to the panel's
+  const opened = expanded && content != null && panel != null && size != null ? { panel, size } : null
+  const span = (from: number, to: number) => grow.interpolate({ inputRange: [0, 1], outputRange: [from, to] })
+  const frame = opened
+    ? {
+        [side]: span(at.x, opened.panel.x),
+        top: span(at.y, opened.panel.y),
+        width: span(opened.size.width, opened.panel.width),
+        height: span(look.height, opened.panel.height),
+      }
+    : { [side]: at.x, top: at.y, height: look.height }
+  const corner = opened ? span(round, opened.panel.radius) : round
+  // The row's items leave once it has faded (0.3 of the way), out of the Tab order; with reduced motion at once. The bar
+  // is drawn anew for each opening, so this starts over with it
+  const isOpened = opened != null
+  const [rowGone, setRowGone] = useState(false)
+  useEffect(() => {
+    if (!isOpened) return
+    const id = grow.addListener(({ value }) => {
+      if (value >= 0.3) setRowGone(true)
+    })
+    return () => grow.removeListener(id)
+  }, [isOpened, grow])
+  // The panel's content draws at the panel's size, kept while the frame grows
+  const panelWidth = opened?.panel.width
+  const panelHeight = opened?.panel.height
+  const panelValue = useMemo(() => (panelWidth != null && panelHeight != null ? { width: panelWidth, height: panelHeight, close } : null), [panelWidth, panelHeight, close])
+  const row = (
+    <SurfaceContext.Provider value={{ close, check: false }}>
+      <AccessoryLookContext.Provider value={look}>
+        <AccessoryExpandContext.Provider value={content != null ? onExpand : null}>{items}</AccessoryExpandContext.Provider>
+      </AccessoryLookContext.Provider>
+    </SurfaceContext.Provider>
+  )
   return (
     <Animated.View
-      accessibilityRole="toolbar"
+      accessibilityRole={opened ? undefined : "toolbar"}
       aria-label={accessory.accessibilityLabel}
       testID={accessory.testID}
       // The web's keys in a toolbar (WAI-ARIA): the arrows move to the next item round the row, Home and End to its ends
-      {...(web ? { onKeyDown: accessoryKeyDown } : null)}
-      onLayout={(event) => onSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+      {...(web && !opened ? { onKeyDown: accessoryKeyDown } : null)}
+      // Its size is the bar's until it opens: the growing shape reports none
+      onLayout={opened ? undefined : (event) => onSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
       style={[
         styles.accessory,
-        place,
-        { height: look.height, borderRadius: round },
+        frame,
+        { borderRadius: corner },
         // On the web the glass fades by itself (an opacity over it leaves its blur nothing to blur)
         glass != null && web ? null : { opacity: progress },
         grows ? { transformOrigin: "50% 100%", transform: [{ scale: (progress as Animated.Value).interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] } : null,
       ]}
     >
       {glass != null ? (
-        <Glass {...glass} radius={round} style={[StyleSheet.absoluteFill, { borderRadius: round, opacity: web ? progress : 1 } as unknown as ViewStyle]} />
+        <Glass
+          {...glass}
+          radius={opened ? opened.panel.radius : round}
+          style={[StyleSheet.absoluteFill, { borderRadius: corner, opacity: web ? progress : 1 } as unknown as ViewStyle]}
+        />
       ) : (
-        <View
+        <Animated.View
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
-            { backgroundColor: card, borderRadius: round, boxShadow: theme.scheme === "dark" ? "0 3px 8px rgba(0, 0, 0, 0.4)" : "0 3px 8px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.12)" } as ViewStyle,
+            { backgroundColor: card, borderRadius: corner, boxShadow: theme.scheme === "dark" ? "0 3px 8px rgba(0, 0, 0, 0.4)" : "0 3px 8px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.12)" } as ViewStyle,
           ]}
         />
       )}
-      <Animated.View style={[styles.accessoryRow, { paddingHorizontal: look.pad, gap: look.gap }, glass != null && web ? { opacity: progress } : null]}>
-        <SurfaceContext.Provider value={{ close, check: false }}>
-          <AccessoryLookContext.Provider value={look}>{accessory.children}</AccessoryLookContext.Provider>
-        </SurfaceContext.Provider>
-      </Animated.View>
+      {opened ? (
+        // The growing shape's clip: the row stays where the bar stood as it fades, the panel stands at its own place
+        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: corner }, glass != null && web ? { opacity: progress } : null]}>
+          {rowGone || theme.reducedMotion ? null : (
+          <Animated.View
+            ref={INERT}
+            pointerEvents="none"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            {...(web ? ({ "aria-hidden": true } as object) : null)}
+            style={[
+              styles.accessoryRow,
+              styles.accessoryLayer,
+              {
+                [side]: span(0, at.x - opened.panel.x),
+                top: span(0, at.y - opened.panel.y),
+                width: opened.size.width,
+                height: look.height,
+                paddingHorizontal: look.pad,
+                gap: look.gap,
+                opacity: grow.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: "clamp" }),
+              },
+            ]}
+          >
+            {row}
+          </Animated.View>
+          )}
+          <Animated.View
+            style={[
+              styles.accessoryLayer,
+              {
+                [side]: span(opened.panel.x - at.x, 0),
+                top: span(opened.panel.y - at.y, 0),
+                width: opened.panel.width,
+                height: opened.panel.height,
+                opacity: grow.interpolate({ inputRange: [0.15, 0.6], outputRange: [0, 1], extrapolate: "clamp" }),
+              },
+            ]}
+          >
+            <AccessoryPanelContext.Provider value={panelValue}>{content}</AccessoryPanelContext.Provider>
+          </Animated.View>
+        </Animated.View>
+      ) : (
+        <Animated.View style={[styles.accessoryRow, { height: look.height, paddingHorizontal: look.pad, gap: look.gap }, glass != null && web ? { opacity: progress } : null]}>{row}</Animated.View>
+      )}
     </Animated.View>
   )
 }
@@ -2153,11 +2409,14 @@ export type MenuAccessoryItemProps = {
   accessibilityLabel: string
   /** The one the person already chose: a circle of the gray fill (the secondary container on Android) behind it. */
   selected?: boolean
-  /** The bar's More, at its end: a smaller circle of the gray fill with `icon` (a face with a plus by default). */
+  /**
+   * The bar's More, at its end: a smaller circle of the gray fill with `icon` (a face with a plus by default). In an
+   * accessory with a panel (ContextMenu.AccessoryEmojiPanel) it opens the bar into the panel, a chevron down by default.
+   */
   more?: boolean
   /** More's icon. */
   icon?: ReactNode
-  /** A press closes the menu after `onPress`. @default true */
+  /** A press closes the menu after `onPress` (More that opens a panel keeps it open). @default true */
   closes?: boolean
   disabled?: boolean
   testID?: string
@@ -2171,6 +2430,9 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
   const theme = useTheme()
   const surface = useContext(SurfaceContext)
   const look = useContext(AccessoryLookContext) ?? (theme.isAndroid ? ACCESSORY.android : ACCESSORY.ios)
+  const expand = useContext(AccessoryExpandContext)
+  // More in an accessory with a panel opens the bar into it
+  const opens = more && expand != null
   const across = more ? look.more : look.item
   const gray = theme.isAndroid ? withAlpha(theme.material.onSurface, 0.08) : theme.color("--color-background-secondary-soft-alpha")
   const chosen = theme.isAndroid ? theme.material.secondaryContainer : gray
@@ -2179,14 +2441,15 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected, disabled }}
+      accessibilityState={{ selected, disabled, ...(opens ? { expanded: false } : null) }}
       // A button's chosen state on the web is aria-pressed (aria-selected belongs to tabs and options)
-      {...(Platform.OS === "web" ? ({ "aria-pressed": selected } as object) : null)}
+      {...(Platform.OS === "web" ? ({ "aria-pressed": selected, ...(opens ? { "aria-expanded": false } : null) } as object) : null)}
       disabled={disabled}
       testID={testID}
       onPress={() => {
         onPress?.()
-        if (closes) surface.close()
+        if (opens) expand()
+        else if (closes) surface.close()
       }}
       style={({ pressed }: { pressed: boolean }) => [
         styles.accessoryItem,
@@ -2194,7 +2457,9 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
       ]}
     >
       {more ? (
-        (icon ?? <EmojiAdd size={theme.isAndroid ? 20 : 18} color={glyph} />)
+        (icon ??
+        // The messenger's chevron: 13 across and 7 down in its 30 circle (ChevronDownMd at 22)
+        (opens ? <ChevronDownMd size={theme.isAndroid ? 24 : 22} color={glyph} /> : <EmojiAdd size={theme.isAndroid ? 20 : 18} color={glyph} />))
       ) : typeof children === "string" ? (
         <Text style={{ fontSize: look.emoji, lineHeight: look.emoji * 1.2, textAlign: "center" }} accessible={false}>
           {children}
@@ -2209,6 +2474,7 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
 const styles = StyleSheet.create({
   accessory: { position: "absolute", flexDirection: "row", alignItems: "center" },
   accessoryRow: { flexDirection: "row", alignItems: "center" },
+  accessoryLayer: { position: "absolute" },
   accessoryItem: { alignItems: "center", justifyContent: "center" },
   preview: { position: "absolute", overflow: "hidden" },
   trigger: { alignSelf: "flex-start" },
