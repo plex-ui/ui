@@ -18,6 +18,7 @@ import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../
 import { NavigationButton } from "../NavigationButton/NavigationButton"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text } from "../Text/Text"
+import { Toolbar } from "../Toolbar/Toolbar"
 
 /** The tones of a hero's symbol. */
 export type BottomSheetHeroTone = "accent" | "secondary" | "success" | "warning" | "danger"
@@ -107,6 +108,32 @@ function BottomSheetFooter(_: BottomSheetFooterProps) {
   return null
 }
 
+export type BottomSheetToolbarProps = {
+  /**
+   * The bar's parts, as a bottom `Toolbar`'s: a `Toolbar.Content fill` holding a search `Input`, and while the search is
+   * active a `Toolbar.Trailing` with a `NavigationButton action="close"` that ends it.
+   */
+  children?: ReactNode
+  /**
+   * The search is active (its field focused, or holding a query): on iOS the sheet's bar goes, Close and the title
+   * with it, and the content rises into its room, as iOS 27.2's searchable sheet does. @default false
+   */
+  active?: boolean
+  testID?: string
+}
+
+/**
+ * A bar at the foot of the sheet, as iOS 26 sets a search over a list in a sheet (`.searchable`): on iOS a bottom
+ * `Toolbar` over the content, which scrolls on under it into its soft edge and ends 7 over its field; the field stands
+ * 28 from the sheet's sides and 28 over the screen's edge, and over the keyboard 8 from the sides and 7 over it, an
+ * ending X 12 after it (iOS 27.2). In a sheet as tall as its content the sheet keeps the height it had at its fullest,
+ * so a query that leaves fewer rows does not move the field. On Android the search stands at the top of the content,
+ * under the sheet's title, as Material's. A child of `BottomSheet` or of a `BottomSheet.Page`, which lays it out.
+ */
+function BottomSheetToolbar(_: BottomSheetToolbarProps) {
+  return null
+}
+
 export type BottomSheetPageProps = {
   /** The page stands over the sheet's root (or over the page before it among the children). */
   open: boolean
@@ -118,7 +145,7 @@ export type BottomSheetPageProps = {
   action?: ReactNode
   /** The accessible name of Back. @default "Back" */
   backLabel?: string
-  /** The page's content; a `BottomSheet.Footer` among it pins actions under it. */
+  /** The page's content; a `BottomSheet.Footer` among it pins actions under it, a `BottomSheet.Toolbar` a bar. */
   children?: ReactNode
   /** The page's content area. */
   contentStyle?: StyleProp<ViewStyle>
@@ -624,6 +651,8 @@ type SheetScreenProps = {
   bar: boolean
   children?: ReactNode
   footer?: ReactElement<BottomSheetFooterProps>
+  /** A bar at the foot (a search): iOS's over the content's end, Android's at its top. */
+  toolbar?: ReactElement<BottomSheetToolbarProps>
   contentStyle?: StyleProp<ViewStyle>
   grouped: boolean
   /** A page fills its layer: its content takes the room left. */
@@ -642,7 +671,7 @@ type SheetScreenProps = {
  * One screen of a sheet, its root or a page: the bar (iOS's over the content, Android's after it), the content that
  * scrolls, and a footer pinned under it. Each keeps its own scroll, its bar's measures and its footer's height.
  */
-function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
+function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
   const theme = useTheme()
   const m = theme.material
   const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight } = frame
@@ -675,6 +704,11 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   const [footerTop, setFooterTop] = useState(0)
   // iOS: the bar and the footer stand over the content, which scrolls under them (iOS 26's sheets)
   const [iosBarHeight, setIosBarHeight] = useState(0)
+  // iOS: a bar at the foot (BottomSheet.Toolbar) stands over the content's end: its height once laid out, and whether
+  // rows run on under it (its glass then casts the raised shadow)
+  const [toolbarHeight, setToolbarHeight] = useState<number | null>(null)
+  const [underToolbar, setUnderToolbar] = useState(false)
+  const scrollBox = useRef({ viewport: 0, content: 0, offset: 0 })
   // The trailing action's width: a word (Select All, Edit) is wider than a circle, and the leading place takes as much,
   // so the title stays in the bar's middle, as a navigation bar centers it, while the title keeps its room between
   // them; past that the leading place gives way and the title moves off the middle
@@ -761,6 +795,11 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
       </Animated.View>
     </Animated.View>
   ) : null
+  // iOS 27.2's searchable sheet: while its search is active the sheet's bar goes and the content rises into its room
+  const searching = !android && toolbar?.props.active === true
+  // The bar at the foot before it is laid out, as the bottom Toolbar sets it: its items 48 tall, 4 over them, and under
+  // them 7 over the keyboard, else 28 over the screen's edge (16 at the least)
+  const toolbarRoom = toolbar && !android ? (toolbarHeight ?? 4 + 48 + (keyboard ? IOS_TOOLBAR_KEYBOARD.paddingBottom : Math.max(16, insetBottom - floatInset - 6))) : 0
   // The content starts where the bar's soft edge ends (--page-bar-soft-tail under the bar, Dialog.module.css), and
   // ends 16 over a footer, or over the home indicator
   // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric
@@ -772,16 +811,29 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   const footerHeight = footerTop + footerPad
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
   const iosContent = {
-    paddingTop: (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
+    paddingTop: searching ? IOS_SEARCH_TOP : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
     // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
     // and its lists); the action at the foot stands further in, concentric with the screen's corners
     paddingHorizontal: IOS_BAR_INSET,
-    // Over a footer: 16 above its actions, which stand over the content's end
-    paddingBottom: footer ? Math.max(0, footerHeight - keyboard) + 16 : bottom,
+    // Over a footer: 16 above its actions, which stand over the content's end; over a bar at the foot, 7 above its
+    // field (iOS 27.2's list in a searchable sheet ends 6.67 over the search capsule), the bar standing on a footer's
+    // actions when there are both
+    paddingBottom: toolbar
+      ? toolbarRoom + IOS_TOOLBAR_CLEAR + (footer ? Math.max(0, footerHeight - keyboard) : 0)
+      : footer
+        ? Math.max(0, footerHeight - keyboard) + 16
+        : bottom,
+  }
+  // Rows run on under the bar at the foot: the content goes on past its field's top
+  const measureUnder = (next: Partial<typeof scrollBox.current>) => {
+    const box = Object.assign(scrollBox.current, next)
+    const under = toolbar != null && !android && box.viewport > 0 && box.content - box.offset - box.viewport > IOS_TOOLBAR_CLEAR + 0.5
+    if (under !== underToolbar) setUnderToolbar(under)
   }
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const under = event.nativeEvent.contentOffset.y > 0
     if (under !== ownScrolled) setScrolled(under)
+    measureUnder({ offset: event.nativeEvent.contentOffset.y })
   }
   const content = frame.content(screen)
   // A screen that goes (a page closed) forgets its scroll: it opens again at its top
@@ -789,7 +841,14 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   useEffect(() => () => forget(screen), [forget, screen])
   return (
     <>
-      {android && bar ? null : header}
+      {android && bar ? null : searching ? null : header}
+      {/* The search took the bar and its title: the sheet keeps its name for a screen reader (the dialog's
+          aria-labelledby) in a title no one sees */}
+      {searching && title != null && hero == null ? (
+        <Text nativeID={titleId} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.unseenTitle}>
+          {title}
+        </Text>
+      ) : null}
       {/* Content taller than the screen scrolls; on iOS the drag stays on the bar, on Android it starts at the
           content's top */}
       <Animated.ScrollView
@@ -805,7 +864,12 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
               },
               scrollEventThrottle: 16,
             }
-          : { onScroll, scrollEventThrottle: 16 })}
+          : {
+              onScroll,
+              scrollEventThrottle: 16,
+              onLayout: (event: LayoutChangeEvent) => measureUnder({ viewport: event.nativeEvent.layout.height }),
+              onContentSizeChange: (_: number, height: number) => measureUnder({ content: height }),
+            })}
         contentContainerStyle={[
           android
             ? [
@@ -824,12 +888,42 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
         bounces={false}
       >
         {hero ? <SheetHero hero={hero} id={titleId} /> : null}
+        {/* Android: a search at the top of the content, under the sheet's title, as Material's */}
+        {android && toolbar ? (
+          <View testID={toolbar.props.testID} style={styles.androidToolbar}>
+            <Toolbar placement="top" background="none" safeArea={false} canvasColor={background} style={ANDROID_TOOLBAR}>
+              {toolbar.props.children}
+            </Toolbar>
+          </View>
+        ) : null}
         <SheetScrollContext.Provider value={scrollLink}>
           {grouped ? <GroupedSurfaceProvider surface={cards}>{children}</GroupedSurfaceProvider> : children}
         </SheetScrollContext.Provider>
       </Animated.ScrollView>
       {/* Android's bar stands over the content, which scrolls under it */}
       {android && bar ? header : null}
+      {toolbar && !android ? (
+        // The bottom Toolbar over the content's end, on the keyboard while it is up (the sheet stands on it, less its
+        // float); over it the field stands 8 from the sides and 7 over the keyboard (iOS 27.2's searchable sheet)
+        <Animated.View
+          {...reach}
+          pointerEvents={reach.pointerEvents ?? "box-none"}
+          onLayout={(event) => setToolbarHeight(event.nativeEvent.layout.height)}
+          // On a footer it stands over the footer's actions, which keep the safe area and the keyboard under them
+          style={[styles.iosToolbar, { bottom: footer ? footerHeight : Math.max(0, keyboard - floatInset) }, motion]}
+          testID={toolbar.props.testID}
+        >
+          <Toolbar
+            placement="bottom"
+            canvasColor={background}
+            scrolled={underToolbar}
+            safeArea={!keyboard && !footer}
+            style={keyboard && !footer ? IOS_TOOLBAR_KEYBOARD : undefined}
+          >
+            {toolbar.props.children}
+          </Toolbar>
+        </Animated.View>
+      ) : null}
       {footer ? (
         <Animated.View
           {...reach}
@@ -985,7 +1079,13 @@ export function BottomSheetBase({
   const androidBar = android && (title != null || (dismissible && androidClose) || action != null)
   const hasIosBar = !android && (dismissible || title != null || action != null)
   const footer = childrenOfType<BottomSheetFooterProps>(children, BottomSheetFooter)[0]
-  const content = footer || pages.length > 0 ? flattenChildren(children).filter((child) => !isFooter(child) && !isPage(child)) : children
+  const toolbar = childrenOfType<BottomSheetToolbarProps>(children, BottomSheetToolbar)[0]
+  const content =
+    footer || toolbar || pages.length > 0 ? flattenChildren(children).filter((child) => !isFooter(child) && !isToolbar(child) && !isPage(child)) : children
+  // A sheet as tall as its content with a bar at the foot keeps the height it had at its fullest, so a query that
+  // leaves fewer rows does not move the field (iOS 27.2's searchable sheet keeps its detent)
+  const holdsHeight = detent === "content" && (toolbar != null || pages.some((page) => childrenOfType(page.props.children, BottomSheetToolbar).length > 0))
+  const [held, setHeld] = useState(0)
   // Over the keyboard: Android's height is over its navigation bar, iOS's from the screen's edge
   const sheetPadding = android ? androidBottom : Math.max(0, keyboard - floatInset)
   const frame: SheetFrame = {
@@ -1190,6 +1290,7 @@ export function BottomSheetBase({
       // before it rises, and a phone's way up starts under the screen's edge, not from the last height
       onExited={() => {
         setHeight(0)
+        setHeld(0)
         onExited?.()
       }}
       testID={testID}
@@ -1211,6 +1312,8 @@ export function BottomSheetBase({
             onLayout={(event) => {
               const next = event.nativeEvent.layout.height
               setHeight(next)
+              // Held without the keyboard's room, which comes and goes under the content
+              if (holdsHeight) setHeld((last) => Math.max(last, next - sheetPadding))
               setSheetWidth(event.nativeEvent.layout.width)
               sheetRef.current?.measureInWindow((x) => {
                 sheetLeft.current = x
@@ -1224,6 +1327,7 @@ export function BottomSheetBase({
                 maxHeight,
                 // A fixed sheet grows by the keyboard it stands over, within the screen, so its content keeps its room
                 height: fixedHeight == null ? undefined : Math.min(fixedHeight + keyboard, maxHeight),
+                minHeight: holdsHeight && held > 0 ? Math.min(held + sheetPadding, maxHeight) : undefined,
                 maxWidth,
                 borderTopLeftRadius: topRadius,
                 borderTopRightRadius: topRadius,
@@ -1248,6 +1352,7 @@ export function BottomSheetBase({
               action={action}
               bar={android ? androidBar : hasIosBar}
               footer={footer}
+              toolbar={toolbar}
               contentStyle={contentStyle}
               grouped={grouped}
               page={false}
@@ -1264,7 +1369,9 @@ export function BottomSheetBase({
               const { hidden, still, opacity, transform, items } = look(id)
               const pageGrouped = page.props.grouped ?? grouped
               const pageFooter = childrenOfType<BottomSheetFooterProps>(page.props.children, BottomSheetFooter)[0]
-              const pageContent = pageFooter ? flattenChildren(page.props.children).filter((child) => !isFooter(child)) : page.props.children
+              const pageToolbar = childrenOfType<BottomSheetToolbarProps>(page.props.children, BottomSheetToolbar)[0]
+              const pageContent =
+                pageFooter || pageToolbar ? flattenChildren(page.props.children).filter((child) => !isFooter(child) && !isToolbar(child)) : page.props.children
               // iOS: the screen under a moving page dims as the page comes over it
               const dim = !android && !reduced && move != null && move.top === id ? shift.interpolate({ inputRange: [0, 1], outputRange: [IOS_PAGE.dim, 0] }) : null
               return (
@@ -1306,6 +1413,7 @@ export function BottomSheetBase({
                       action={page.props.action}
                       bar
                       footer={pageFooter}
+                      toolbar={pageToolbar}
                       contentStyle={page.props.contentStyle}
                       grouped={pageGrouped}
                       page
@@ -1396,6 +1504,14 @@ const TITLE_ROOM = 96
 const IOS_ACTION_SIDE = 36
 /** Close and Back in an iOS 26 sheet's bar: 20 from its top and sides. */
 const IOS_BAR_INSET = 20
+/** iOS 27.2's searchable sheet: the list ends 6.67 over the search capsule (7 over the bar's 4 above its field). */
+const IOS_TOOLBAR_CLEAR = 3
+/** Over the keyboard the search capsule stands 8 from the sheet's sides and 7 over the keyboard (iOS 27.2). */
+const IOS_TOOLBAR_KEYBOARD = { paddingLeft: 8, paddingRight: 8, paddingBottom: 7 }
+/** While the search is active the sheet's bar has gone: its first rows stand 50 under the sheet's top (iOS 27.2). */
+const IOS_SEARCH_TOP = 50
+/** Android's search at the top of the content: in line with the content's sides, 8 over the rows under it. */
+const ANDROID_TOOLBAR = { paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 8 }
 const IOS_ACTION_HEIGHT = 52
 
 /** The footer's Buttons on iOS: blocks 52 tall, capsules, as BottomActions sets them; other elements stand as given. */
@@ -1412,6 +1528,7 @@ function iosActions(children: ReactNode) {
 }
 
 const isFooter = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetFooter
+const isToolbar = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetToolbar
 const isPage = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetPage
 /** A screen's own bar items while the layer over the moving screens shows them. */
 const ITEMS_AWAY = { leading: { opacity: 0 }, trailing: { opacity: 0 } }
@@ -1454,7 +1571,7 @@ function SheetBarFade({ fill, shown }: { fill: string; shown: boolean }) {
  * plain parts keep the drag for the scroll).
  * `BottomSheet.Footer` pins actions under the content; `BottomSheet.Page` opens a page inside the sheet.
  */
-export const BottomSheet = Object.assign(BottomSheetRoot, { Footer: BottomSheetFooter, Page: BottomSheetPage })
+export const BottomSheet = Object.assign(BottomSheetRoot, { Footer: BottomSheetFooter, Page: BottomSheetPage, Toolbar: BottomSheetToolbar })
 
 /** An Android sheet's bar: Close's 46dp circle 12 under the top edge and 11 over the bar's end. */
 const ANDROID_BAR_HEIGHT = 12 + 46 + 11
@@ -1483,6 +1600,9 @@ const styles = StyleSheet.create({
   // (71 from the sheet's top, 2 under the bar)
   androidContent: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },
   iosFooter: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1, gap: 8, paddingTop: 12 },
+  iosToolbar: { position: "absolute", left: 0, right: 0, zIndex: 1 },
+  unseenTitle: { position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" },
+  androidToolbar: { marginBottom: 4 },
   // Android's sheet actions: 48dp buttons 4 apart, 12 from the sides and above, 12 over the gesture bar, over the
   // content that scrolls under them
   androidFooter: { position: "absolute", left: 0, right: 0, bottom: 0, gap: 4, paddingHorizontal: 12, paddingTop: 12 },

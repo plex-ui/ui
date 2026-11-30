@@ -2053,3 +2053,100 @@ for (const { kind, platform } of [
     expect(again.some((frame) => frame.dim < dim - 0.05 || (frame.strength > 0.01 && (frame.strength < 0.9 || Math.abs(frame.top - rest.top) > 2)))).toBe(true)
   })
 }
+/** A box once it stands still: the sheet has come up (two reads 120ms apart agree). */
+async function settledBox(page: Page, id: string) {
+  let last = await box(page, id)
+  await expect
+    .poll(async () => {
+      await page.waitForTimeout(120)
+      const next = await box(page, id)
+      const still = Math.abs(next.top - last.top) < 0.5 && Math.abs(next.left - last.left) < 0.5
+      last = next
+      return still
+    })
+    .toBe(true)
+  return last
+}
+
+test(`a sheet's search stands at its foot as iOS 27.2's searchable sheet, and over the keyboard while active (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("sheet-search-open").click()
+  const field = page.getByTestId("sheet-search-field")
+  await expect(field).toBeVisible()
+  const view = page.viewportSize()!
+  // Idle: the capsule 48 tall, 28 from the sides (native 27.33), over the screen's edge as a bottom bar stands: 28 on a
+  // phone with a home indicator (native 27.7), 16 in this browser, which has no inset at the foot
+  const idle = await settledBox(page, "sheet-search-field")
+  expect(idle.height).toBeCloseTo(48, 0)
+  expect(idle.left).toBeCloseTo(28, 0)
+  expect(view.width - idle.right).toBeCloseTo(28, 0)
+  expect(view.height - idle.bottom).toBeCloseTo(16, 0)
+  // The list scrolled to its end ends 7 over the field (native 6.67)
+  const last = page.getByTestId("sheet-search-row-Zurich")
+  await last.evaluate((row) => {
+    let node: HTMLElement | null = row
+    while (node && !(node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== "visible")) node = node.parentElement
+    if (node) node.scrollTop = node.scrollHeight
+  })
+  await expect.poll(async () => idle.top - (await box(page, "sheet-search-row-Zurich")).bottom).toBeCloseTo(7, 0)
+  // Active: the sheet's bar goes (its title with it), an X 12 after the field; over the keyboard the field stands 8
+  // from the sides and 7 over it
+  await field.locator("input").click()
+  await expect(page.getByTestId("sheet-search").getByRole("heading", { name: "Cities" })).toHaveCount(0)
+  const end = page.getByTestId("sheet-search-end")
+  await expect(end).toBeVisible()
+  await expect.poll(async () => (await box(page, "sheet-search-field")).left).toBeCloseTo(8, 0)
+  const [active, x] = await Promise.all([box(page, "sheet-search-field"), box(page, "sheet-search-end")])
+  expect(x.left - active.right).toBeCloseTo(12, 0)
+  expect(view.width - x.right).toBeCloseTo(8, 0)
+  // Ending it: the X clears the query and the field leaves the keyboard, the bar comes back
+  await end.click()
+  await expect(page.getByTestId("sheet-search").getByRole("heading", { name: "Cities" })).toBeVisible()
+  await expect(page.getByTestId("sheet-search-end")).toHaveCount(0)
+})
+
+test(`a content-height sheet keeps its fullest height while its search leaves fewer rows (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("sheet-search-short-open").click()
+  await expect(page.getByTestId("sheet-search-field")).toBeVisible()
+  const before = await settledBox(page, "sheet-search-field")
+  await page.getByTestId("sheet-search-field").locator("input").fill("zz")
+  await page.getByTestId("sheet-search-field").locator("input").blur()
+  // No rows: the field stays where it was
+  await expect(page.getByTestId("sheet-search-row-Amsterdam")).toHaveCount(0)
+  await expect.poll(async () => (await box(page, "sheet-search-field")).top).toBeCloseTo(before.top, 0)
+})
+
+test(`a sheet's search stands at the top of its content on Android, under the title`, async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("sheet-search-open").click()
+  const [title, field, first] = await Promise.all([
+    page.getByTestId("sheet-search").getByText("Cities", { exact: true }).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+    box(page, "sheet-search-field"),
+    box(page, "sheet-search-row-Amsterdam"),
+  ])
+  expect(field.top).toBeGreaterThan(title.bottom)
+  expect(first.top).toBeGreaterThan(field.bottom)
+})
+
+test(`a sheet's search stands on its footer's actions, and the sheet keeps its name while searching (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("sheet-search-footer-open").click()
+  const field = await settledBox(page, "sheet-search-field")
+  const apply = await box(page, "sheet-search-apply")
+  // The field over the actions, clear of them
+  expect(field.bottom).toBeLessThanOrEqual(apply.top - 8)
+  // The list scrolled to its end ends over the field, not under the actions
+  await page.getByTestId("sheet-search-row-Zurich").evaluate((row) => {
+    let node: HTMLElement | null = row
+    while (node && !(node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== "visible")) node = node.parentElement
+    if (node) node.scrollTop = node.scrollHeight
+  })
+  await expect.poll(async () => field.top - (await box(page, "sheet-search-row-Zurich")).bottom).toBeCloseTo(7, 0)
+  // Searching takes the bar and its title, not the sheet's name
+  await page.getByTestId("sheet-search-field").locator("input").click()
+  await expect(page.getByTestId("sheet-search-end")).toBeVisible()
+  await expect(page.getByRole("dialog", { name: "Cities" })).toBeVisible()
+  // Still over the actions with the keyboard up
+  await expect.poll(async () => (await box(page, "sheet-search-field")).bottom <= (await box(page, "sheet-search-apply")).top).toBe(true)
+})

@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { BottomSheet, Button, Card, Chip, Input, List, ListItem, NavigationButton, Text } from '@plexui/react-native';
+import { useRef, useState } from 'react';
+import { BottomSheet, Button, Card, Chip, Input, List, ListItem, NavigationButton, Text, Toolbar } from '@plexui/react-native';
 import { View } from 'react-native';
-import { Email } from '@plexui/react-native/icons';
+import { Email, SearchSm } from '@plexui/react-native/icons';
 import { DemoControlBoolean, controlsTableStyle, Segments } from '../../ButtonDemos';
 import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -243,3 +243,46 @@ function TagCard({ selected, onChange }: { selected: string[]; onChange: (next: 
     </Card>
   );
 }
+
+const CITIES = ['Amsterdam', 'Athens', 'Barcelona', 'Berlin', 'Brussels', 'Budapest', 'Copenhagen', 'Dublin', 'Helsinki', 'Lisbon', 'London', 'Madrid', 'Milan', 'Oslo', 'Paris', 'Prague', 'Rome', 'Stockholm', 'Vienna', 'Warsaw'];
+
+/**
+ * A search at the sheet's foot (`BottomSheet.Toolbar`), as iOS 27.2's .searchable in a sheet: the list of cities
+ * scrolls on under the field, which filters it; while the search is active (focused or holding a query) the sheet's
+ * bar goes and an X after the field ends it. Android sets the field at the top of the content, under the title.
+ */
+export const Search = docsDemo(function Search() {
+  const { open, setOpen, hideTrigger } = useSheetState();
+  const [query, setQuery] = useState('');
+  const [focused, setFocused] = useState(false);
+  // The docs build types the package as an untyped module: the field's ref by what the demo calls on it
+  const field = useRef<{ blur: () => void } | null>(null);
+  const active = focused || query.length > 0;
+  const shown = CITIES.filter((city) => city.toLowerCase().includes(query.trim().toLowerCase()));
+  // The X ends the search: the query goes and the field lets the keyboard go (a native button takes no focus)
+  const end = () => {
+    setQuery('');
+    setFocused(false);
+    field.current?.blur();
+  };
+  return (
+    <RNScreen screen minHeight={200}>
+      <Trigger label="Choose a city" hidden={hideTrigger} onPress={() => setOpen(true)} />
+      <BottomSheet open={open} onOpenChange={(next: boolean) => { setOpen(next); if (!next) end(); }} detent="large" title="City">
+        <List>
+          {shown.map((city) => <ListItem key={city} label={city} disclosure={false} onPress={() => setOpen(false)} />)}
+        </List>
+        <BottomSheet.Toolbar active={active}>
+          <Toolbar.Content fill>
+            <Input ref={field} variant="soft" pill value={query} onChangeText={setQuery} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} placeholder="Search" accessibilityLabel="Search cities" startAdornment={<SearchSm />} />
+          </Toolbar.Content>
+          {active ? (
+            <Toolbar.Trailing>
+              <NavigationButton action="close" onPress={end} />
+            </Toolbar.Trailing>
+          ) : null}
+        </BottomSheet.Toolbar>
+      </BottomSheet>
+    </RNScreen>
+  );
+});

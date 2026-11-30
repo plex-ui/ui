@@ -110,6 +110,37 @@ const apply = <NavigationButton action="confirm" accessibilityLabel="Apply" onPr
   </BottomSheet.Page>
 </BottomSheet>`
 
+export const searchCode = `import { BottomSheet, Input, List, ListItem, NavigationButton, Toolbar } from "@plexui/react-native"
+import { SearchSm } from "@plexui/react-native/icons"
+
+const [query, setQuery] = useState("")
+const [focused, setFocused] = useState(false)
+const field = useRef<ComponentRef<typeof Input>>(null)
+const active = focused || query.length > 0
+// The X ends the search: the query goes and the field lets the keyboard go
+const end = () => {
+  setQuery("")
+  setFocused(false)
+  field.current?.blur()
+}
+
+<BottomSheet open={open} onOpenChange={setOpen} detent="large" title="City">
+  <List>
+    {cities.filter((city) => city.includes(query)).map((city) => <ListItem key={city} label={city} />)}
+  </List>
+  <BottomSheet.Toolbar active={active}>
+    <Toolbar.Content fill>
+      <Input ref={field} variant="soft" pill value={query} onChangeText={setQuery} onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)} placeholder="Search" startAdornment={<SearchSm />} />
+    </Toolbar.Content>
+    {active ? (
+      <Toolbar.Trailing>
+        <NavigationButton action="close" onPress={end} />
+      </Toolbar.Trailing>
+    ) : null}
+  </BottomSheet.Toolbar>
+</BottomSheet>`
+
 <UsageBlock>{`import { BottomSheet } from "@plexui/react-native"`}</UsageBlock>
 
 A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
@@ -150,6 +181,12 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
   <RNExample demo="bottom-sheet/Pages" />
 </ComponentPreview>
 
+### Search at the foot
+
+<ComponentPreview details={<><code>BottomSheet.Toolbar</code> sets a search at the sheet&apos;s foot, as iOS 26 sets <code>.searchable</code> over a list in a sheet: a bottom <a href="/react-native/components/toolbar">Toolbar</a> over the content, which scrolls on under it into its soft edge and ends 7pt over the field (6.67 on iOS 27.2). The capsule stands 28pt from the sheet&apos;s sides, and over the screen&apos;s edge as a bottom bar does. While the search is <code>active</code> (its field focused or holding a query) the sheet&apos;s bar goes, Close and the title with it, and the content rises into its room; over the keyboard the field stands 8pt from the sides and 7pt over it, an X 12pt after it ending the search. A sheet as tall as its content keeps the height it had at its fullest, so a query that leaves fewer rows does not move the field. On Android the search stands at the top of the content, under the title, as Material&apos;s.</>} code={searchCode} previewMinHeight={168}>
+  <RNExample demo="bottom-sheet/Search" />
+</ComponentPreview>
+
 ## Platforms
 
 | | iOS 26 | Android |
@@ -157,6 +194,7 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
 | Native component | Sheet | Modal bottom sheet |
 | Look | Bar with Close and a centered title | A sheet with 35dp top corners, no handle; Close in a glass circle concentric with the corner and a centered title |
 | Pages | A push from the trailing edge on a spring, the root 0.3 of the width aside under a dim; swipe back | Material's shared axis X, 30dp and a fade through |
+| Search | A bottom toolbar at the sheet's foot; while active the bar goes and the field rides the keyboard | A search field at the top of the content, under the title |
 
 On Android the content and the actions stand 12dp from the sheet's sides, as a page's groups; a screen that keeps its content at Material's compact 16dp sets `--bottom-sheet-android-padding-inline`.
 
@@ -169,7 +207,7 @@ On Android the content and the actions stand 12dp from the sheet's sides, as a p
   { prop: "onOpenChange", type: "(open: boolean) => void", description: "Called with false when a tap on the dim, a drag down, Close or Back closes it (required)" },
   { prop: "title", type: "ReactNode", description: "A title in the sheet's bar: centered on iOS, at the start on Android" },
   { prop: "hero", type: '{ icon?: ReactNode; title: ReactNode; description?: ReactNode; tone?: "accent" | "secondary" | "success" | "warning" | "danger" }', description: "A hero header at the top of the content instead of a title in the bar: a symbol over a large centered title; the bar keeps Close alone" },
-  { prop: "children", type: "ReactNode", description: "The content; it scrolls when it is taller than the screen. BottomSheet.Footer pins actions under it; BottomSheet.Page opens a page over it" },
+  { prop: "children", type: "ReactNode", description: "The content; it scrolls when it is taller than the screen. BottomSheet.Footer pins actions under it; BottomSheet.Toolbar sets a search at its foot; BottomSheet.Page opens a page over it" },
   { prop: "floating", type: 'boolean | "auto"', default: "false", description: "iOS 26: the sheet floats 8pt in from the sides and bottom, its top corners 36pt and its bottom ones 44pt; \"auto\" floats a sheet short of the screen only (large, and a content sheet that reaches the top, meet the edges); by default the sheet meets the edges; a bottom Toolbar inside reads the safe area less the 8, and useSheetFloatInset() gives the number (8 floating, else 0) to an app's own chrome on the safe area. Android keeps its sheet at the edge" },
   { prop: "action", type: "ReactNode", description: "The bar's trailing action across from Close: a NavigationButton action=\"confirm\", the bar's prominent action, gray while disabled; or a word that acts on the list under it, a Button variant=\"ghost\" (Select All, Edit): on iOS a glass capsule in the label color, on Android the bar's glass pill. The title stays in the bar's middle, Close's side taking the word's width" },
   { prop: "detent", type: '"content" | "medium" | "large" | number', default: '"content"', description: "The sheet's height: as tall as its content, half the screen, as tall as it can be (16pt under the status bar on iOS, at it on Android), or a height in points; a fixed height leaves the room under short content empty" },
@@ -195,10 +233,18 @@ On Android the content and the actions stand 12dp from the sheet's sides, as a p
   { prop: "title", type: "ReactNode", description: "The page's title in its bar" },
   { prop: "action", type: "ReactNode", description: "The bar's trailing action, as the sheet's own; one both screens have stays in place through the move" },
   { prop: "backLabel", type: "string", default: '"Back"', description: "Accessible name of Back" },
-  { prop: "children", type: "ReactNode", description: "The page's content; a BottomSheet.Footer among it pins actions under it" },
+  { prop: "children", type: "ReactNode", description: "The page's content; a BottomSheet.Footer among it pins actions under it, a BottomSheet.Toolbar a search at its foot" },
   { prop: "grouped", type: "boolean", description: "The page holds grouped Lists; the sheet's own setting by default" },
   { prop: "contentStyle", type: "StyleProp<ViewStyle>", description: "Style of the page's content area" },
   { prop: "testID", type: "string", description: "Test id of the page" },
+]} />
+
+### BottomSheet.Toolbar
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The bar's parts, as a bottom Toolbar's: a Toolbar.Content fill with a search Input, and while active a Toolbar.Trailing with a NavigationButton action=\"close\" that ends it" },
+  { prop: "active", type: "boolean", default: "false", description: "The search is active (focused or holding a query): on iOS the sheet's bar goes and the content rises into its room" },
+  { prop: "testID", type: "string", description: "Test id of the bar" },
 ]} />
 
 ### Hooks

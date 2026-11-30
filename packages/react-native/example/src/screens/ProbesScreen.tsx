@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Badge, BottomSheet, Button, Chip, DatePicker, Dialog, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 
 const ALERTS = [
@@ -482,6 +482,7 @@ export function ProbesScreen() {
       <BarMenusProbe />
       <RestoreProbe />
       <IconPagesProbe />
+      <SheetSearchProbe />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],
@@ -867,6 +868,90 @@ function BarMenusLayer({ onClose, children }: { onClose: () => void; children: R
  * seal on the first of five pages, the current page away from it and on it, a column, and plain dots beside for the
  * capsule's thickness.
  */
+/** The cities a searchable sheet lists, filtered by its field */
+const CITIES = ["Amsterdam", "Athens", "Barcelona", "Berlin", "Brussels", "Budapest", "Copenhagen", "Dublin", "Helsinki", "Lisbon", "London", "Madrid", "Milan", "Oslo", "Paris", "Prague", "Reykjavik", "Riga", "Rome", "Stockholm", "Tallinn", "Vienna", "Vilnius", "Warsaw", "Zurich"]
+
+/**
+ * A search at the foot of a sheet (BottomSheet.Toolbar), as iOS 27.2's .searchable in a sheet: a large sheet of
+ * cities and a sheet as tall as its content (six), the field filtering them; while the search is active (focused or
+ * holding a query) an X after the field ends it.
+ */
+function SheetSearchProbe() {
+  const [open, setOpen] = useState<"large" | "content" | "footer" | null>(null)
+  const [query, setQuery] = useState("")
+  const [focused, setFocused] = useState(false)
+  const field = useRef<ComponentRef<typeof Input>>(null)
+  const active = focused || query.length > 0
+  const shown = CITIES.slice(0, open === "content" ? 6 : CITIES.length).filter((city) => city.toLowerCase().includes(query.trim().toLowerCase()))
+  const end = () => {
+    setQuery("")
+    setFocused(false)
+    field.current?.blur()
+  }
+  return (
+    <View style={styles.restore}>
+      <Button size="sm" onPress={() => setOpen("large")} testID="sheet-search-open">
+        Search sheet
+      </Button>
+      <Button size="sm" onPress={() => setOpen("content")} testID="sheet-search-short-open">
+        Short search
+      </Button>
+      <Button size="sm" onPress={() => setOpen("footer")} testID="sheet-search-footer-open">
+        Search and apply
+      </Button>
+      <BottomSheet
+        open={open != null}
+        onOpenChange={(next) => {
+          if (next) return
+          setOpen(null)
+          end()
+        }}
+        detent={open === "content" ? "content" : "large"}
+        title="Cities"
+        testID="sheet-search"
+      >
+        <List testID="sheet-search-list">
+          {shown.map((city) => (
+            <ListItem key={city} label={city} testID={`sheet-search-row-${city}`} />
+          ))}
+        </List>
+        <BottomSheet.Toolbar active={active} testID="sheet-search-bar">
+          <Toolbar.Content fill>
+            <Input
+              ref={field}
+              variant="soft"
+              pill
+              value={query}
+              onChangeText={setQuery}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              placeholder="Search"
+              accessibilityLabel="Search cities"
+              startAdornment={<Search />}
+              testID="sheet-search-field"
+            />
+          </Toolbar.Content>
+          {active ? (
+            <Toolbar.Trailing>
+              <NavigationButton action="close" onPress={end} testID="sheet-search-end" />
+            </Toolbar.Trailing>
+          ) : null}
+        </BottomSheet.Toolbar>
+        {/* A search over an action: the bar stands on the footer's actions */}
+        {open === "footer" ? (
+          <BottomSheet.Footer>
+            <Button onPress={() => setOpen(null)} testID="sheet-search-apply">
+              Apply
+            </Button>
+          </BottomSheet.Footer>
+        ) : null}
+      </BottomSheet>
+      {/* The phone's keyboard, drawn in the browser while the field has focus: the sheet and its bar stand on it */}
+      {open != null ? <SystemKeyboard /> : null}
+    </View>
+  )
+}
+
 function IconPagesProbe() {
   const [page, setPage] = useState(2)
   const seal = (index: number) => (index === 0 ? <VerifiedFilled /> : undefined)

@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.13 (2026-11-30)
+
+### Added
+
+- **`BottomSheet.Toolbar`: a search at a sheet's foot (BottomSheet).** As iOS 26 sets `.searchable` over a list in a sheet, a bottom Toolbar stands over the content, which scrolls on under it into its soft edge and ends 7pt over the field (6.67 on iOS 27.2). Measured on the iOS 27.2 simulator:
+  - idle, the search capsule is 48pt tall, 28pt from the sheet's sides, and over the screen's edge as a bottom bar stands (28pt on a phone with a home indicator);
+  - while the search is `active` (its field focused or holding a query) the sheet's bar goes, Close and the title with it, and the content rises into its room;
+  - over the keyboard the field stands 8pt from the sides and 7pt over it, and an X 12pt after it ends the search;
+  - a sheet as tall as its content keeps the height it had at its fullest, so a query that leaves fewer rows does not move the field;
+  - with a `BottomSheet.Footer` the bar stands on the footer's actions, the content ending over both;
+  - the sheet keeps its name for a screen reader while the search has taken its title;
+  - on Android the search stands at the top of the content, under the title, as Material's;
+  - it works in a `BottomSheet.Page` as well.
+- Docs: the Bottom Sheet page has a Search at the foot example (a large sheet of cities, its X letting the keyboard go), its code, a row in Platforms and the `BottomSheet.Toolbar` props.
+- Example: a large and a content-height searchable sheet. Tested on iOS for the field's place idle and over the keyboard, the list's end 7 over the field, the bar going and coming back, the content-height sheet holding its height with no rows, and a sheet with Apply in its footer (the field over the action, the list ending over the field, the sheet's name kept while searching); on Android for the field under the title.
+
 ## @plexui/react-native 0.31.12 (2026-11-30)
 
 ### Added
