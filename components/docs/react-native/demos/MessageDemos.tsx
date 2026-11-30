@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ContextMenu, Message, type MessageDirection, type MessageGroup } from '@plexui/react-native';
+import { ContextMenu, Message } from '@plexui/react-native';
 import { Copy, Reply } from '@plexui/react-native/icons';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,6 +9,10 @@ import { RNScreen, docsDemo } from '../RNScreen';
 const DIRECTIONS = ['outgoing', 'incoming'] as const;
 const GROUPS = ['single', 'first', 'middle', 'last'] as const;
 const STATUSES = ['none', 'Delivered', 'Read'] as const;
+// The docs build types @plexui/react-native as an untyped module (its dist is not built there), so the demo's
+// unions come from its own lists rather than the package's types.
+type MessageDirection = (typeof DIRECTIONS)[number];
+type MessageGroup = (typeof GROUPS)[number];
 
 /** Shapes stand in for a photo, so the example draws the same everywhere. */
 function Photo() {
