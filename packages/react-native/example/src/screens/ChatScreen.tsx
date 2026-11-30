@@ -1,8 +1,9 @@
-import { Composer, ContextMenu, Menu, Message } from "@plexui/react-native"
+import { Composer, ContextMenu, EmojiPicker, Menu, Message } from "@plexui/react-native"
 import { CameraPhoto, Copy, ImageSquare, Reply } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { Section } from "../demo"
+import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 
 /** Tapback's six, then More. */
 const REACTIONS = [
@@ -18,6 +19,9 @@ const REACTIONS = [
 export function ChatScreen() {
   const [sent, setSent] = useState(false)
   const [last, setLast] = useState("None")
+  // More opens the emoji picker; a pick from it joins the ones used lately
+  const [picking, setPicking] = useState(false)
+  const [recents, setRecents] = useState<string[]>(["❤️", "👍", "😂"])
   const [draft, setDraft] = useState("")
   const [sentText, setSentText] = useState("None")
   return (
@@ -79,7 +83,7 @@ export function ChatScreen() {
                     {emoji}
                   </ContextMenu.AccessoryItem>
                 ))}
-                <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" onPress={() => setLast("More")} testID="chat-reaction-more" />
+                <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" onPress={() => setPicking(true)} testID="chat-reaction-more" />
               </>
             }
             menu={
@@ -96,6 +100,18 @@ export function ChatScreen() {
             Hold me
           </Message>
         </View>
+        <EmojiPicker
+          open={picking}
+          onOpenChange={setPicking}
+          emojis={EMOJIS}
+          groups={EMOJI_GROUPS}
+          recents={recents}
+          onSelect={(emoji) => {
+            setLast(emoji.name)
+            setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 16))
+          }}
+          testID="chat-emoji"
+        />
       </Section>
       <Section title="Composer" note={`A "+" with a menu, a field that grows, send once there is text. Sent: ${sentText}`}>
         <View style={styles.bleed}>

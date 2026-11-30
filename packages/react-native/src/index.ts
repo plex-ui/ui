@@ -117,6 +117,7 @@ export { DatePicker, type DatePickerDisplay, type DatePickerMode, type DatePicke
 export { ActionSheet, type ActionSheetAction, type ActionSheetProps } from "./components/ActionSheet/ActionSheet"
 export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetPageProps, type BottomSheetProps, type BottomSheetToolbarProps } from "./components/BottomSheet/BottomSheet"
 export { useInSheet, useSheetFloatInset, useSheetScroll } from "./components/BottomSheet/context"
+export { EMOJI_PICKER, EmojiPicker, type EmojiPickerEmoji, type EmojiPickerGroup, type EmojiPickerProps } from "./components/EmojiPicker/EmojiPicker"
 export { OverlayRestore, type OverlayRestoreProps } from "./internal/Overlay"
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog/Dialog"
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"

@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.32.0 (2026-11-30)
+
+### Added
+
+- EmojiPicker: a sheet of emoji to pick from, a search over a grid in groups, the recent ones first:
+  - the emoji come from the app (`emojis`: symbol, name, group, keywords), `groups` sets their order and headings, `recents` the symbols used lately, first under `recentsLabel` ("Frequently Used"); a pick calls `onSelect` and closes the sheet (`closes`);
+  - on iOS, as iOS 27.2's searchable sheet (measured on the simulator): the field under the sheet's bar, 44pt tall, 10pt under its row and in line with Close, the grid scrolling under both into one soft edge; at least 8 items of 40pt a row, 9pt between rows, emoji 32pt, footnote headings; while the search is active the bar goes, the field rises into its row and an X 10.67pt after it ends the search;
+  - on Android the search at the top of the content under the title, 8 square columns, 14sp medium headings;
+  - under a larger system text size the emoji keep their size, as the system's emoji grids do, and the headings grow with it;
+  - a search finds the emoji whose name or keywords have a word beginning with each word typed, in one grid, or `emptyLabel`; the grid draws only the rows near the screen, in the sheet's own scroll (some 300 cells of 1,590);
+  - each emoji a button named by its name; in a browser the grid is one Tab stop, the arrows, Home and End move between emoji, Enter picks.
+- BottomSheet.Toolbar `placement="top"`: the search under the sheet's bar on iOS, as iOS 27.2's `.searchable` in a navigation bar's drawer; it comes before the content in the tab order.
+- Docs: the Emoji Picker page (Overview with recents and closes, Platforms, props); the Bottom Sheet page's placement.
+- Example: the chat's More reaction opens the picker; tested on both platforms for the field's place and size, the grid's columns, item size and row pitch, the recent ones first, scrolling to the last flag and back with no more than 400 cells drawn, a search and its X, an empty search, a pick closing and joining the recent ones, and the keyboard.
+
 ## @plexui/react-native 0.31.16 (2026-11-30)
 
 ### Added

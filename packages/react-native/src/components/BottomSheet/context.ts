@@ -90,3 +90,53 @@ export function useSheetScroll() {
     [link, own, key],
   )
 }
+
+/**
+ * Where a sheet's screen stands in its scroll: how far its content is scrolled and how tall its view is, told to each
+ * listener as either changes. Content that draws only its rows in view (EmojiPicker's grid) reads it from the sheet's
+ * own scroll, so it scrolls as the sheet's content does (its bar's edge, the keyboard, Android's drag) while drawing a
+ * few hundred cells of thousands.
+ */
+export type SheetViewport = {
+  offset: number
+  height: number
+  listen: (listener: () => void) => () => void
+  set: (next: { offset?: number; height?: number }) => void
+  /** Moves the sheet's content to an offset at once (a grid whose rows have changed starts again at its top). */
+  scrollTo: (offset: number) => void
+  /** Gives the store what moves the sheet's scroll view, for `scrollTo` (the sheet's, as its view mounts). */
+  scrollWith: (scroller: ((offset: number) => void) | null) => void
+}
+
+export function createSheetViewport(): SheetViewport {
+  const listeners = new Set<() => void>()
+  let scroller: ((offset: number) => void) | null = null
+  const viewport: SheetViewport = {
+    offset: 0,
+    height: 0,
+    listen: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    set: (next) => {
+      const offset = next.offset ?? viewport.offset
+      const height = next.height ?? viewport.height
+      if (offset === viewport.offset && height === viewport.height) return
+      viewport.offset = offset
+      viewport.height = height
+      for (const listener of listeners) listener()
+    },
+    scrollTo: (offset) => {
+      scroller?.(offset)
+      viewport.set({ offset })
+    },
+    scrollWith: (next) => {
+      scroller = next
+    },
+  }
+  return viewport
+}
+
+export const SheetViewportContext = createContext<SheetViewport | null>(null)
