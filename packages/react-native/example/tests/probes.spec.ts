@@ -2150,3 +2150,37 @@ test(`a sheet's search stands on its footer's actions, and the sheet keeps its n
   // Still over the actions with the keyboard up
   await expect.poll(async () => (await box(page, "sheet-search-field")).bottom <= (await box(page, "sheet-search-apply")).top).toBe(true)
 })
+
+test(`a glass chip cut by its row's edge blurs within its capsule's arc (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("tint-row-2")
+  await row.scrollIntoViewIfNeeded()
+  const chip = page.getByTestId("tint-plain-2")
+  // Scroll the row until 13 of the chip shows at its leading edge, its trailing end with its arc
+  await row.evaluate((element, id) => {
+    const scroller = [element, ...element.querySelectorAll<HTMLElement>("*")].find((node) => node.scrollWidth > node.clientWidth + 1)!
+    const target = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+    const by = target.getBoundingClientRect().right - 13 - scroller.getBoundingClientRect().left
+    scroller.scrollLeft += by
+  }, "tint-plain-2")
+  // The blur's layer over the part that shows: cut to the whole capsule, moved by the part that is hidden
+  const read = () =>
+    chip.evaluate((element) => {
+      const own = element.getBoundingClientRect()
+      const layer = [...element.querySelectorAll<HTMLElement>("*")].find((node) => /blur/.test(getComputedStyle(node).backdropFilter) && node.style.clipPath.startsWith("path("))
+      if (!layer) return null
+      const box = layer.getBoundingClientRect()
+      return { clip: layer.style.clipPath, layerWidth: box.width, chipWidth: own.width, chipHeight: own.height }
+    })
+  await expect.poll(async () => (await read())?.layerWidth ?? 0).toBeGreaterThan(10)
+  const seen = (await read())!
+  expect(seen.layerWidth).toBeLessThan(16)
+  const radius = Math.min(seen.chipHeight / 2, seen.chipWidth / 2)
+  // The path starts at the hidden part's far side (its top left corner, a radius in) and arcs with the capsule's radius
+  // (the browser writes it back spaced: "M -19.97 0 H -9.26 A 22.14 22.14 …")
+  const start = /^path\("M\s*(-?[\d.]+)[\s,]+(-?[\d.]+)\s*H\s*(-?[\d.]+)\s*A\s*([\d.]+)[\s,]+([\d.]+)/.exec(seen.clip)
+  expect(start).not.toBeNull()
+  const [, x, , , rx] = start!.map(Number)
+  expect(x).toBeCloseTo(-(seen.chipWidth - seen.layerWidth) + radius, 0)
+  expect(rx).toBeCloseTo(radius, 0)
+})

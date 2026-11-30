@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react"
 import { Platform } from "react-native"
 
 type Box = { left: number; top: number; right: number; bottom: number }
-type Insets = Box
+/** How far in from each side the part that shows stands, and the glass's whole size, in its own points */
+type Insets = Box & { width: number; height: number }
 
 /** The part of a DOM element the hook reads and sets (the package builds without the DOM's types) */
 type DomNode = {
   parentElement: DomNode | null
+  offsetWidth?: number
   getBoundingClientRect: () => Box & { width: number; height: number }
   addEventListener: (type: string, listener: () => void, options?: { passive?: boolean }) => void
   removeEventListener: (type: string, listener: () => void) => void
@@ -62,14 +64,36 @@ function clippedInsets(node: DomNode, clips: DomNode[], view: DomWindow): Insets
   for (const clip of clips) within(clip.getBoundingClientRect())
   within({ left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight })
   if (seen.right <= seen.left || seen.bottom <= seen.top) return null
-  const insets = { left: seen.left - box.left, top: seen.top - box.top, right: box.right - seen.right, bottom: box.bottom - seen.bottom }
+  // In the glass's own points: a scale over it (a phone drawn at half its size) reads the page's
+  const scale = node.offsetWidth ? box.width / node.offsetWidth : 1
+  const insets = {
+    left: (seen.left - box.left) / scale,
+    top: (seen.top - box.top) / scale,
+    right: (box.right - seen.right) / scale,
+    bottom: (box.bottom - seen.bottom) / scale,
+    width: box.width / scale,
+    height: box.height / scale,
+  }
   // Half a point is the edge's own rounding, not a clip
   return insets.left < 0.5 && insets.top < 0.5 && insets.right < 0.5 && insets.bottom < 0.5 ? null : insets
 }
 
+/** A rounded rectangle's outline as an SVG path, its corners `radius`. */
+function roundedRect(x: number, y: number, width: number, height: number, radius: number) {
+  const f = (value: number) => Number(value.toFixed(2))
+  const r = radius
+  return (
+    `M${f(x + r)} ${f(y)}H${f(x + width - r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + width)} ${f(y + r)}V${f(y + height - r)}` +
+    `A${f(r)} ${f(r)} 0 0 1 ${f(x + width - r)} ${f(y + height)}H${f(x + r)}A${f(r)} ${f(r)} 0 0 1 ${f(x)} ${f(y + height - r)}` +
+    `V${f(y + r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}Z`
+  )
+}
+
 /**
- * The blur layer over the part of the glass that shows, its corners the glass's where the glass's own edge shows and
- * square where the clip cuts it (the scroller hides what lies past the cut).
+ * The blur layer over the part of the glass that shows, cut to the glass's own shape, whole, moved by the cut: a strip
+ * of a capsule at the screen's edge keeps the capsule's arc. Its corners alone (the glass's where its edge shows,
+ * square at the cut) were fitted to the strip by the browser, a 13pt strip of a 44pt capsule taking 13 for 22, and
+ * blurred the capsule's rim where the box stood past the arc. The corners stay where a path cannot clip a blur.
  */
 function placeLayer(target: DomNode, at: Insets, radius: number) {
   target.style.left = `${at.left}px`
@@ -85,6 +109,8 @@ function placeLayer(target: DomNode, at: Insets, radius: number) {
   target.style.borderTopRightRadius = corner(right || top)
   target.style.borderBottomRightRadius = corner(right || bottom)
   target.style.borderBottomLeftRadius = corner(left || bottom)
+  const r = Math.max(0, Math.min(radius, at.width / 2, at.height / 2))
+  target.style.clipPath = `path("${roundedRect(-at.left, -at.top, at.width, at.height, r)}")`
 }
 
 /**

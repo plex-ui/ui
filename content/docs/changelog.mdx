@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.14 (2026-11-30)
+
+### Fixed
+
+- **A glass chip cut by its row's edge blurs within its capsule, in a browser (Chip, any glass in a scroller).** The blur of a glass partly scrolled past its row's edge stands on a layer over the part that shows, and that layer took the glass's corners. A browser fits corners too big for the layer to its size, so a 13pt strip of a 44pt capsule took corners of 13 for 22 and blurred past the capsule's rim at the strip's end. Now the layer is cut to the whole capsule's outline, moved by the hidden part, so the strip keeps the capsule's arc (a path of the glass's own size, in its own points under a scaled phone frame).
+- Example: a glass chip scrolled to a 13pt strip at its row's edge, tested for the layer cut to the capsule's arc and radius.
+
 ## @plexui/react-native 0.31.13 (2026-11-30)
 
 ### Added
