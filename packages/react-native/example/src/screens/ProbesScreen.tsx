@@ -670,6 +670,28 @@ export function ProbesScreen() {
           </Toolbar.Trailing>
         </Toolbar>
       </ThemeProvider>
+      {/* Counts in a color role of their own: a selection recolored to the ink through --color-background-accent-solid
+          keeps the accent counts in the accent; the role's tokens color them apart */}
+      <ThemeProvider brand={{ tokens: { "--color-background-accent-solid": "#111111" } }}>
+        <SegmentedControl aria-label="View" value="day" onChange={() => {}} showBadges badgeColor="accent" testID="badge-role-accent">
+          <SegmentedControl.Tab value="day" badge={3}>
+            Day
+          </SegmentedControl.Tab>
+          <SegmentedControl.Tab value="week" badge={12}>
+            Week
+          </SegmentedControl.Tab>
+        </SegmentedControl>
+      </ThemeProvider>
+      <ThemeProvider brand={{ tokens: { "--segmented-control-badge-background": "#123456", "--segmented-control-badge-color": "#fedcba" } }}>
+        <SegmentedControl aria-label="View" value="day" onChange={() => {}} showBadges badgeColor="accent" testID="badge-role-own">
+          <SegmentedControl.Tab value="day" badge={3}>
+            Day
+          </SegmentedControl.Tab>
+          <SegmentedControl.Tab value="week" badge={12}>
+            Week
+          </SegmentedControl.Tab>
+        </SegmentedControl>
+      </ThemeProvider>
       {/* Tinted glass: chosen glass chips (the label's color and the accent) on white, the grouped gray and black, as
           iOS 27.2's .glassEffect(.regular.tint(_:)) capsules over the same grounds; a row that scrolls past its edge */}
       {(["#ffffff", "#f2f2f7", "#000000"] as const).map((ground, index) => (

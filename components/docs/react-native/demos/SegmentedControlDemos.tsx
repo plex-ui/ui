@@ -63,6 +63,8 @@ function Agenda() {
  * or a symbol alone; `showBadges` draws each view's count of events after it. Vertical tabs, the underline variant,
  * flush, block and pill are not drawn on a phone.
  */
+/** The drawn counts' colors: the label's, or one accent capsule */
+const BADGE_COLORS = ['label', 'accent'] as const;
 /** Each view's count of events, read with its name and drawn with `showBadges` */
 const EVENTS: Record<string, number | undefined> = { day: 3, week: 12, month: 41 };
 
@@ -78,6 +80,7 @@ export const Overview = docsDemo(function Overview() {
   const [disabled, setDisabled] = useState(false);
   const [monthDisabled, setMonthDisabled] = useState(false);
   const [showBadges, setShowBadges] = useState(false);
+  const [badgeColor, setBadgeColor] = useState<(typeof BADGE_COLORS)[number]>('label');
   const inContent = placement === 'content';
   // Without a bar of its own at the top, the screen keeps the app's top bar, titled as a phone page's (the calendar's
   // own name where the page gives none)
@@ -92,6 +95,7 @@ export const Overview = docsDemo(function Overview() {
       mobileSegmentWidth={segmentWidth}
       disabled={disabled}
       showBadges={showBadges}
+      badgeColor={badgeColor}
     >
       {VIEWS.map((view) => (
         <SegmentedControl.Tab
@@ -118,6 +122,7 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="disabled" value={disabled} onChange={setDisabled} />
         <DemoControlBoolean name="monthDisabled" value={monthDisabled} onChange={setMonthDisabled} />
         <DemoControlBoolean name="showBadges" value={showBadges} onChange={setShowBadges} />
+        {showBadges && <Segments name="badgeColor" options={BADGE_COLORS} value={badgeColor} onChange={setBadgeColor} />}
       </div>
       <RNScreen screen grouped minHeight={320}>
         {/* The day scrolls under the bars, which show its edge once content is under them */}

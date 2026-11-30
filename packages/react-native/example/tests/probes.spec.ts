@@ -2237,3 +2237,33 @@ test(`a glass chip cut by its row's edge blurs within its capsule's arc (ios)`, 
   expect(x).toBeCloseTo(-(seen.chipWidth - seen.layerWidth) + radius, 0)
   expect(rx).toBeCloseTo(radius, 0)
 })
+
+for (const platform of ["ios", "android"] as const) {
+  test(`accent counts keep the accent when the selection is recolored, and take their own role (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    // Each count's capsule (the element round its digits) and the chosen segment's label color
+    const read = (id: string) =>
+      page.getByTestId(id).evaluate((control) => {
+        const capsule = (digits: string) => {
+          const text = [...control.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === digits)!
+          let node: Element | null = text
+          while (node && getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)") node = node.parentElement
+          return { fill: node ? getComputedStyle(node).backgroundColor : null, ink: getComputedStyle(text).color }
+        }
+        const day = [...control.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === "Day")!
+        return { counts: [capsule("3"), capsule("12")], chosen: getComputedStyle(day).color }
+      })
+    const accent = await read("badge-role-accent")
+    for (const count of accent.counts) {
+      expect(count.fill).toBe("rgb(2, 133, 255)")
+      expect(count.ink).toBe("rgb(255, 255, 255)")
+    }
+    // Android's chosen segment is Material's primary: the recolor took there, the counts stayed
+    if (platform === "android") expect(accent.chosen).toBe("rgb(17, 17, 17)")
+    const own = await read("badge-role-own")
+    for (const count of own.counts) {
+      expect(count.fill).toBe("rgb(18, 52, 86)")
+      expect(count.ink).toBe("rgb(254, 220, 186)")
+    }
+  })
+}

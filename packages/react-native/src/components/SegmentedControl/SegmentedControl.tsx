@@ -57,6 +57,10 @@ export type SegmentedControlProps<T extends string> = {
    * The drawn counts' color. `label`: the label's on the selected segment, the secondary one on the others (Android:
    * the selected segment's ink, the gray on the others), so a count changes with the selection. `accent`: one accent
    * capsule with white digits on every segment, as TabBar's `badgeColor="accent"`, the same whichever is selected.
+   * The accent capsule is a color role of its own: `--segmented-control-badge-background` and
+   * `--segmented-control-badge-color`, the accent (`--color-accent`) and its words by default, so a selection
+   * recolored through `--color-background-accent-solid` (Android's chosen segment, Material's primary) keeps the counts
+   * in the accent.
    * @default "label"
    */
   badgeColor?: "label" | "accent"
@@ -755,7 +759,9 @@ function TabsControl({ options, value, select, keys, disabled, showBadges, badge
  * A tab's count drawn after its label (`showBadges`): a capsule 18 tall, the digits 12 semibold in the screen's color.
  * iOS: the label's color on the selected segment, so it reads on the thumb, the secondary label on the others.
  * Android: the accent on the selected segment, as its label, the gray on the others. `accent`: the accent's capsule and
- * white digits on every segment, on both platforms.
+ * white digits on every segment, on both platforms, in the count's own role (`--segmented-control-badge-background`,
+ * `--segmented-control-badge-color`): the accent itself, not the selection's fill, so it stays when the selection is
+ * recolored.
  */
 function SegmentCount({ badge, selected, off, color }: { badge: SegmentedControlBadgeProp | undefined; selected: boolean; off: boolean; color: "label" | "accent" }) {
   const theme = useTheme()
@@ -768,7 +774,7 @@ function SegmentCount({ badge, selected, off, color }: { badge: SegmentedControl
   const fill = off
     ? theme.color("--alpha-20")
     : accent
-      ? theme.color("--color-background-accent-solid")
+      ? theme.color("--segmented-control-badge-background", theme.colors.accent)
       : theme.isAndroid
       ? selected
         ? theme.material.onSecondaryContainer
@@ -776,7 +782,7 @@ function SegmentCount({ badge, selected, off, color }: { badge: SegmentedControl
       : selected
         ? theme.colors.text
         : theme.colors.labelSecondary
-  const ink = accent && !off ? theme.color("--color-text-accent-solid", "#FFFFFF") : theme.isAndroid ? (selected ? theme.material.secondaryContainer : theme.material.surface) : theme.colors.background
+  const ink = accent && !off ? theme.color("--segmented-control-badge-color", theme.color("--color-text-accent-solid", "#FFFFFF")) : theme.isAndroid ? (selected ? theme.material.secondaryContainer : theme.material.surface) : theme.colors.background
   return (
     <View aria-hidden style={[styles.count, { backgroundColor: fill }]}>
       <Text numberOfLines={1} weight="semibold" color={ink} style={styles.countText}>

@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.36.0 (2026-11-30)
+
+### Changed
+
+- SegmentedControl `badgeColor="accent"`: the counts take a color role of their own, `--segmented-control-badge-background` and `--segmented-control-badge-color`, the accent (`--color-accent`) and its words by default, in place of the selection's fill (`--color-background-accent-solid`, Android's chosen segment and Material's primary). A selection recolored to the buttons' main color through that token no longer recolors the counts, which stay in the accent as TabBar's; the role's tokens in the ThemeProvider's brand color them apart. Unchanged in the kit's own theme, where the two are the same color.
+- Docs: the Segmented Control Overview's `badgeColor` setting (with `showBadges`), the role in its details and props.
+- Example: probes of a selection recolored to the ink with accent counts, and of the role's own tokens, tested on both platforms.
+
 ## @plexui/react-native 0.35.0 (2026-11-30)
 
 ### Added
