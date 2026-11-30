@@ -1229,7 +1229,7 @@ for (const scheme of ["light", "dark"] as const) {
   test(`a tinted glass chip draws a faint rim of its own, no white line and no gray bands (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "ios", scheme, screen: "probes" })
     // iOS 27.2's .glassEffect(.regular.tint(_:)) capsule: white at 25% at its top and bottom edge, gone in 1.3pt, and a
-    // 4% lift over 5pt; the plain glass beside it keeps its bright rim
+    // 4% lift over 5pt; the plain glass beside it keeps a rim of its own
     const look = (id: string) =>
       page.getByTestId(id).evaluate((element) => {
         const glass = [...element.querySelectorAll("*")].find((node) => getComputedStyle(node).backgroundImage.includes("gradient"))
@@ -1242,7 +1242,60 @@ for (const scheme of ["light", "dark"] as const) {
       expect(shadow).not.toMatch(/rgb\(255, 255, 255\) 0px 1px/)
       expect([...bands.matchAll(/rgba\(255, 255, 255, ([\d.]+)\)/g)].every((match) => Number(match[1]) <= 0.04)).toBe(true)
     }
-    expect((await look("tint-plain-0")).shadow).not.toContain("0.67px")
+    expect((await look("tint-plain-0")).shadow).not.toContain("rgba(255, 255, 255, 0.12) 0px 0.67px 0px 0px inset")
+  })
+}
+
+/**
+ * The plain glass capsule's light, as iOS 27.2 draws a regular `.glass` capsule (ref-app glass-bands, @3x, down its
+ * middle): in light a rim of white two pixels deep (over black it lifts 31 levels, which white over the glass cannot
+ * follow, so it is held under 225 there), under it next to no sheen (over black 3 levels at 2pt) and a shallow dip of
+ * 4 levels at 7-13pt, the fill 5 over the grouped gray and 133 over black, a line 25 below the ground above it and a
+ * little darker below; in dark a faint rim (over black 42 levels) and the fill 32 over black (41 here, dark grounds
+ * first) and 185 over white
+ */
+const CAPSULE_LIGHT = {
+  light: [
+    { row: 0, ground: 255, fill: 253, dip: 249, rim: [250, 255], sheen: 3 },
+    { row: 1, ground: 242, fill: 247, dip: 243, rim: [250, 255], sheen: 3, line: [212, 222] },
+    { row: 2, ground: 0, fill: 133, dip: 131, rim: [140, 225], sheen: 6 },
+  ],
+  dark: [
+    { row: 0, ground: 255, fill: 186, dip: 183, rim: [188, 215], sheen: 8 },
+    { row: 2, ground: 0, fill: 41, dip: 41, rim: [55, 95], sheen: 8 },
+  ],
+} as const
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a glass capsule is lit as iOS 27.2's: its fill over the ground, a thin rim, no bright sheen (ios, ${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    for (const want of CAPSULE_LIGHT[scheme]) {
+      const chip = page.getByTestId(`tint-plain-${want.row}`)
+      await chip.scrollIntoViewIfNeeded()
+      // Its label out of the way: the column runs down its middle
+      await chip.evaluate((element) => element.querySelectorAll<HTMLElement>("*").forEach((node) => (node.style.color = "transparent")))
+      const r = (await chip.boundingBox())!
+      const x = r.x + r.width / 2
+      // The ground above; the line over the top; the rim; 2.5pt in; the dip at 9pt; the fill a little over the middle
+      // (Chrome's blur thins toward a glass's foot, Safari's does not); the line under the foot
+      const ys = [-4, -1, -0.5, 0.25, 0.5, 2.5, 9, r.height * 0.45, r.height + 0.25, r.height + 0.75]
+      const read = async () => (await colorsAt(page, ys.map((dy) => ({ x, y: r.y + dy })))).map((color) => color[0])
+      await expect.poll(async () => Math.abs((await read())[7] - want.fill)).toBeLessThanOrEqual(3)
+      const [ground, lineA, lineB, rimA, rimB, sheen, dip, fill, footA, footB] = await read()
+      expect(ground).toBe(want.ground)
+      expect(Math.abs(dip - want.dip)).toBeLessThanOrEqual(3)
+      const rim = Math.max(rimA, rimB)
+      expect(rim).toBeGreaterThanOrEqual(want.rim[0])
+      expect(rim).toBeLessThanOrEqual(want.rim[1])
+      // Next to no sheen under the rim: the old 75% white read 207 over black at a point in
+      expect(sheen - fill).toBeLessThanOrEqual(want.sheen)
+      if ("line" in want) {
+        const top = Math.min(lineA, lineB)
+        expect(top).toBeGreaterThanOrEqual(want.line[0])
+        expect(top).toBeLessThanOrEqual(want.line[1])
+        expect(Math.min(footA, footB)).toBeLessThanOrEqual(top + 1)
+      }
+    }
   })
 }
 

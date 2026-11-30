@@ -64,8 +64,8 @@ test("a colored soft button in glass is the glass, its label in its color (ios)"
     return { filter: glass ? getComputedStyle(glass).backdropFilter : "", fill: glass ? getComputedStyle(glass).backgroundColor : "", color: label ? getComputedStyle(label).color : "" }
   })
   // iOS 27.2's glass tone in dark: a gray veil over a contrast, a brightness and a saturation of what is under it
-  expect(look.filter).toContain("contrast(0.8)")
-  expect(look.fill).toBe("rgba(190, 190, 190, 0.18)")
+  expect(look.filter).toContain("contrast(0.75)")
+  expect(look.fill).toBe("rgba(190, 190, 190, 0.09)")
   // The label in the accent, as .glass draws its label in the tint
   const [r, , b] = look.color.match(/\d+/g)!.map(Number)
   expect(b).toBeGreaterThan(r + 60)

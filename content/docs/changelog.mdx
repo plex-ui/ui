@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.15 (2026-11-30)
+
+### Fixed
+
+- **The glass of buttons, chips and bars takes iOS 27.2's tone and light, in a browser.** Measured down a 50pt `.glass` capsule, a bar's button and the tab bar on the simulator (@3x, over white, the grouped gray, gray 128, black, blue and orange). In light the glass was 5 levels darker than iOS's everywhere (white read 248 through it for 253, the grouped gray 242 for 247, black 127 for 133): it is now white at 46.5% over `contrast(0.806) brightness(1.091) saturate(190%)`, the grays within 2 levels of native, the lift in the veil so a glass where Chrome's blur thins near its foot stays near native. Its light was a band of white at 75% under its top and 55% over its foot: over a dark ground it read 207 a point in where iOS adds 5 levels, and its full white rim 255 where iOS adds about 30 (164 over black). Now a rim two pixels deep at 65% and a third at 10% (white over a light ground, 218 over black), next to no sheen under it, a dip of 4 levels some 7 to 13pt in as iOS's, and in light a line round it 25 under the ground above and a little darker under its foot, all within 2 levels of native over white and the grouped gray. In dark black reads 41 through it (was 50, iOS 32) and white 188, the rim adds about 40 over black (was 88, iOS 36 to 42), the dark ring round it and its 20% shadow are gone (iOS's dark capsule has neither; the side lines stay, at 30%).
+- Docs: the Menu page's paragraph on the web's glass gives the new tone and light.
+- Example: a glass chip over white, the grouped gray and black in both schemes, read down its middle for its fill, its rim, the sheen under it, the dip and the lines over its top and under its foot.
+
 ## @plexui/react-native 0.31.14 (2026-11-30)
 
 ### Fixed

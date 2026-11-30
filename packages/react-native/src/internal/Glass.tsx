@@ -130,12 +130,17 @@ function toneMask(alpha: number, opacity: unknown): ViewStyle | null {
 
 /**
  * In a browser the glass is a fill over a CSS backdrop filter. The plain glass takes the tone of iOS 27.2's own regular
- * glass, measured on native `.glass` buttons over grays and colors in both schemes: in light it lifts what is under it
- * toward white (black reads 131 through it, white 246), in dark it draws it toward a middle gray (black 32, white 179),
- * and in both it makes a color more vivid, so over a color the glass takes that color. On the web a contrast, a
- * brightness and a saturation over the blur, under a white veil (light) or a gray one (dark): within 3 levels of
- * native in light and 10 in dark, white held at native's 179 in dark, so a white label reads over a light picture as it
- * does on iOS. The blur (8px) leaves a third of a 16pt pattern, as iOS's glass does. Pressed, the fill a step more
+ * glass, measured where nothing else lights it (the lower half of a 50pt `.glass` capsule, a bar's button and the tab
+ * bar alike, ref-app glass-bands over white, the grouped gray, gray 128, black, blue and orange, @3x): in light it lifts
+ * what is under it toward white (black reads 133 through it, gray 195, the grouped gray 247, white 253: a white veil of
+ * about half), in dark it draws it toward a middle gray (black 32, the 28 of a sheet 59, gray 134, white 185), and in
+ * both it makes a color more vivid, so over a color the glass takes that color (blue 0 136 255 reads 80 208 255). On the
+ * web a contrast, a brightness and a saturation over the blur, under a white veil (light) or a gray one (dark). In
+ * light the grays within 2 levels of native, a strong color a little paler (blue reads 119 205 255): the lift is the
+ * veil's, not the filter's, so where Chrome's blur thins (a glass near a scroller's edge reads less of what is under
+ * it) black stays near 133 instead of sinking toward the veil alone. In dark, which bends where a filter cannot, black
+ * 41, the sheet's 28 57, gray 115 and white 188, dark grounds first and white held near native's, so a white label
+ * reads over a light picture as it does on iOS. The blur (8px) leaves a third of a 16pt pattern, as iOS's glass does. Pressed, the fill a step more
  * opaque. A menu is iOS 27.2's regular glass as its menus draw it (ref-app menu-glass, a Menu over white, black, gray
  * 128, green, pink, blue and a black|white edge in both schemes, @3x), clear, so a picture's colors show through it
  * blurred and lit: in light black reads 136 through it, gray 203, white 254, and a color turns paler and more vivid
@@ -161,20 +166,20 @@ const WEB_GLASS: Record<
 > = {
   "--mobile-glass-background": {
     fill: "--mobile-glass-web-background",
-    light: "rgba(255, 255, 255, 0.44)",
-    dark: "rgba(190, 190, 190, 0.18)",
+    light: "rgba(255, 255, 255, 0.465)",
+    dark: "rgba(190, 190, 190, 0.09)",
     filter: "--mobile-glass-web-backdrop-filter",
-    filterLight: "blur(8px) contrast(0.8) brightness(1.06) saturate(190%)",
-    filterDark: "blur(8px) contrast(0.8) brightness(0.78) saturate(230%)",
+    filterLight: "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)",
+    filterDark: "blur(8px) contrast(0.75) brightness(0.84) saturate(230%)",
   },
-  // Pressed, a step more opaque: grayer in light, lighter in dark
+  // Pressed, a step more opaque: grayer in light (black 158, white 243), lighter in dark (black 62)
   "--mobile-glass-background-active": {
     fill: "--mobile-glass-web-background-active",
     light: "rgba(238, 238, 242, 0.62)",
-    dark: "rgba(190, 190, 190, 0.3)",
+    dark: "rgba(190, 190, 190, 0.22)",
     filter: "--mobile-glass-web-backdrop-filter",
-    filterLight: "blur(8px) contrast(0.8) brightness(1.06) saturate(190%)",
-    filterDark: "blur(8px) contrast(0.8) brightness(0.78) saturate(230%)",
+    filterLight: "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)",
+    filterDark: "blur(8px) contrast(0.75) brightness(0.84) saturate(230%)",
   },
   // The large segmented control's track, iOS 27.2's in a bar over a ground (ref-app seg-ground, 30.11, @3x): in light
   // black reads 130 through it, 28 144, gray 192, white 249, pink 255 132 167; in dark black 31, 28 58, gray 132, white
@@ -338,9 +343,18 @@ const clearLightMask = (width: number, height: number, radius: number, kind: "gl
  * itself) over a fainter even ring, so along its top and bottom the line is about a third of the sides' (a glass circle
  * in Maps, Health and Settings, light, @3x: the edge 33% darker than the screen at the sides, 18% at the diagonals,
  * 10–12% at the top and bottom). The side line is a crescent, offset 0.75 and drawn 0.25 in, 0.5 at the sides and
- * gone before the top and bottom, at 28% over 8% all round (70% and 26% in the dark), as the Back button of Notes on
- * iOS 27 integrates around its edge (within 7 of it in every 45° sector); inside, a bright band under its top edge and a fainter one over its
- * bottom, nothing down its sides; a shadow hardly there (1.5%). The lens is off: a browser's blur inside a blur sees only the
+ * gone before the top and bottom, at 28% over 10% all round, as the Back button of Notes on iOS 27 integrates around
+ * its edge (within 7 of it in every 45° sector); in dark the crescent alone at 30%, no ring (iOS 27.2's dark capsule
+ * over white: 217 and 174 beside it, nothing over its top). Inside, its light as iOS 27.2's 50pt `.glass` capsule draws
+ * it (ref-app glass-bands, @3x, down its middle): a rim two pixels deep along its top and its foot that adds some 30
+ * levels to what shows (over black 164 on 133, over the grouped gray white), which white over the glass can only hold
+ * to, so it is white at 65% (over the grouped gray 253, over black 218 where the old full white read 255); a third
+ * pixel at 10%; next to no sheen under it (5% gone in 2.5pt: over black 3 levels at 2pt, where 75% read 207) and a
+ * little more over its foot; a dip of 1.6% from 3 to 20pt, deepest at 7-13pt, as iOS's 4 levels under its fill there
+ * (over white 249 on 253, over the grouped gray 243 on 247); in light a line round it 25 below the ground over its top
+ * and a little darker under its foot, its shadow there; a shadow hardly there (1.5%, iOS's capsule casts one of 2-3
+ * levels in both schemes). In dark the rim 4% and 12% (over black 42 levels, iOS's 36 to 42), the sheen 5% over 4pt and
+ * the dip 2%. The lens is off: a browser's blur inside a blur sees only the
  * glass's own fill, not what is under it, so the ring would come out whiter than the middle. Each part a token a theme
  * may set (`--mobile-glass-web-lens-filter` turns a lens on).
  */
@@ -348,8 +362,8 @@ const WEB_LIQUID = {
   sheen: {
     token: "--mobile-glass-web-sheen",
     light:
-      "linear-gradient(to bottom, rgb(255 255 255 / 75%), rgb(255 255 255 / 0) 7px), linear-gradient(to top, rgb(255 255 255 / 55%), rgb(255 255 255 / 0) 6px), linear-gradient(to bottom, rgb(0 0 0 / 2.5%), rgb(0 0 0 / 0) 30%)",
-    dark: "linear-gradient(to bottom, rgb(255 255 255 / 14%), rgb(255 255 255 / 0) 7px), linear-gradient(to top, rgb(255 255 255 / 12%), rgb(255 255 255 / 0) 6px)",
+      "linear-gradient(to bottom, rgb(255 255 255 / 5%), rgb(255 255 255 / 0) 2.5px), linear-gradient(to top, rgb(255 255 255 / 8%), rgb(255 255 255 / 0) 3px), linear-gradient(to bottom, rgb(0 0 0 / 0) 3px, rgb(0 0 0 / 1.6%) 7px, rgb(0 0 0 / 1.6%) 13px, rgb(0 0 0 / 0) 20px)",
+    dark: "linear-gradient(to bottom, rgb(255 255 255 / 5%), rgb(255 255 255 / 0) 4px), linear-gradient(to top, rgb(255 255 255 / 5%), rgb(255 255 255 / 0) 4px), linear-gradient(to bottom, rgb(0 0 0 / 0) 4px, rgb(0 0 0 / 2%) 9px, rgb(0 0 0 / 2%) 15px, rgb(0 0 0 / 0) 22px)",
   },
   // A tinted glass (a chosen filter, a prominent button) is its color with a faint light of its own, as iOS 27.2 draws
   // `.glassEffect(.regular.tint(_:))` and `.glassProminent` (read on the simulator, a black, a blue and a light gray
@@ -362,14 +376,14 @@ const WEB_LIQUID = {
   shadow: {
     token: "--mobile-glass-web-shadow",
     light:
-      "-0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0 0 0 0.5px rgb(0 0 0 / 8%), 0 6px 16px rgb(0 0 0 / 1.5%), inset 0 1px 0 rgb(255 255 255), inset 0 -1px 0 rgb(255 255 255 / 85%)",
-    dark: "-0.75px 0 0 -0.25px rgb(0 0 0 / 70%), 0.75px 0 0 -0.25px rgb(0 0 0 / 70%), 0 0 0 0.5px rgb(0 0 0 / 26%), 0 6px 16px rgb(0 0 0 / 20%), inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 -1px 0 rgb(255 255 255 / 30%)",
+      "-0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0 0 0 0.5px rgb(0 0 0 / 10%), 0 6px 16px rgb(0 0 0 / 1.5%), inset 0 0.67px 0 rgb(255 255 255 / 65%), inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 -0.67px 0 rgb(255 255 255 / 65%), inset 0 -1px 0 rgb(255 255 255 / 10%)",
+    dark: "-0.75px 0 0 -0.25px rgb(0 0 0 / 30%), 0.75px 0 0 -0.25px rgb(0 0 0 / 30%), 0 6px 16px rgb(0 0 0 / 1.5%), inset 0 0.67px 0 rgb(255 255 255 / 4%), inset 0 1px 0 rgb(255 255 255 / 12%), inset 0 -0.67px 0 rgb(255 255 255 / 4%), inset 0 -1px 0 rgb(255 255 255 / 12%)",
   },
   shadowRaised: {
     token: "--mobile-glass-web-shadow-raised",
     light:
-      "-0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0 0 0 0.5px rgb(0 0 0 / 8%), 0 8px 40px rgb(0 0 0 / 12%), inset 0 1px 0 rgb(255 255 255), inset 0 -1px 0 rgb(255 255 255 / 85%)",
-    dark: "-0.75px 0 0 -0.25px rgb(0 0 0 / 70%), 0.75px 0 0 -0.25px rgb(0 0 0 / 70%), 0 0 0 0.5px rgb(0 0 0 / 26%), 0 8px 40px rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 -1px 0 rgb(255 255 255 / 30%)",
+      "-0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0.75px 0 0 -0.25px rgb(0 0 0 / 28%), 0 0 0 0.5px rgb(0 0 0 / 10%), 0 8px 40px rgb(0 0 0 / 12%), inset 0 0.67px 0 rgb(255 255 255 / 65%), inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 -0.67px 0 rgb(255 255 255 / 65%), inset 0 -1px 0 rgb(255 255 255 / 10%)",
+    dark: "-0.75px 0 0 -0.25px rgb(0 0 0 / 30%), 0.75px 0 0 -0.25px rgb(0 0 0 / 30%), 0 8px 40px rgb(0 0 0 / 30%), inset 0 0.67px 0 rgb(255 255 255 / 4%), inset 0 1px 0 rgb(255 255 255 / 12%), inset 0 -0.67px 0 rgb(255 255 255 / 4%), inset 0 -1px 0 rgb(255 255 255 / 12%)",
   },
   // and a thin rim: a light line along its top and bottom edges, white at 25% at the edge, 12% a point in and gone at
   // 1.3pt (two lines of 12%), thinning to nothing at its sides as the edge turns upright, inside a hairline a little
