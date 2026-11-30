@@ -121,3 +121,77 @@ test.describe("a menu grows out of its trigger as iOS's does (web)", () => {
     await expect(shown).toHaveCSS("transform", "none")
   })
 })
+
+type SubFrame = { t: number; x: number; y: number; width: number; height: number; turn: string }
+
+/** The submenu's glass frame and its heading's chevron in every frame from its first on the screen, for `ms`. */
+async function recordSubmenu(page: Page, ms: number) {
+  await page.evaluate((ms) => {
+    const frames: SubFrame[] = []
+    ;(window as unknown as { subFrames: SubFrame[] }).subFrames = frames
+    let start = 0
+    const tick = (time: number) => {
+      const panel = document.querySelector('[role="menu"][aria-label="Group by"]')
+      // The submenu's frame: its glass and the clip over its rows fill it
+      const frame = panel?.parentElement?.parentElement
+      const box = frame?.getBoundingClientRect()
+      if (box && box.top > -100) {
+        if (!start) start = time
+        const chevron = [...panel!.querySelectorAll<HTMLElement>("*")].find((element) => element.style.transform.includes("rotate"))
+        frames.push({ t: time - start, x: box.left, y: box.top, width: box.width, height: box.height, turn: chevron?.style.transform ?? "" })
+      }
+      if (!start || time - start < ms) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }, ms)
+}
+
+/**
+ * iOS 27.2 unrolls a submenu from the row that opens it (UIKit's, read from a 60fps recording of the simulator): the
+ * glass grows from the row's frame down over the submenu's rows, its top on the row, its sides out to the menu's, on a
+ * spring of ζ 0.84 at ω 16 (about half of the way at 90ms, settled by about 320ms); the heading's chevron turns down in
+ * about 67ms. Going back, it goes back toward the row and fades.
+ */
+test("a submenu unrolls from its row and goes back into it, as iOS's does (web)", async ({ page }) => {
+  await page.goto("/#platform=ios&scheme=light&screen=motion&variant=sub")
+  await page.getByTestId("motion-open").click()
+  await page.waitForTimeout(800)
+  const row = (await page.getByTestId("motion-sub").boundingBox())!
+  const menu = (await page.locator('[role="menu"][aria-label="Actions"]').boundingBox())!
+  await recordSubmenu(page, 600)
+  await page.getByTestId("motion-sub").click()
+  await page.waitForTimeout(900)
+  const frames = await page.evaluate(() => (window as unknown as { subFrames: SubFrame[] }).subFrames)
+  const [first] = frames
+  const last = frames[frames.length - 1]
+  // It starts on the row
+  expect(Math.abs(first.x - row.x)).toBeLessThan(1)
+  expect(Math.abs(first.y - row.y)).toBeLessThan(1)
+  expect(Math.abs(first.width - row.width)).toBeLessThan(1)
+  expect(Math.abs(first.height - row.height)).toBeLessThan(1)
+  // It ends as wide as the menu, where the menu stood, its top a gutter over the row
+  expect(Math.abs(last.x - menu.x)).toBeLessThan(1)
+  expect(last.width).toBeCloseTo(250, 0)
+  expect(Math.abs(last.y - (row.y - 10))).toBeLessThan(1)
+  // Its top stays on the row as its end comes down: about half of the way at 90ms, nearly all of it at 250ms
+  for (const frame of frames) expect(frame.y).toBeGreaterThan(row.y - 11)
+  const share = (t: number) => {
+    const frame = frames.reduce((best, frame) => (Math.abs(frame.t - t) < Math.abs(best.t - t) ? frame : best))
+    return (frame.y + frame.height - (row.y + row.height)) / (last.y + last.height - (row.y + row.height))
+  }
+  expect(share(90)).toBeGreaterThan(0.3)
+  expect(share(90)).toBeLessThan(0.7)
+  expect(share(250)).toBeGreaterThan(0.9)
+  // The heading's chevron turns down by 100ms
+  expect(frames.find((frame) => frame.t >= 100)!.turn).toBe("rotate(90deg)")
+  // Going back, it closes up toward the row, its chevron turns forward, and it goes, the menu's row there again
+  await recordSubmenu(page, 400)
+  await page.locator('[role="menu"][aria-label="Group by"] [role="menuitem"]').first().click()
+  await expect(page.locator('[role="menu"][aria-label="Group by"]')).toHaveCount(0)
+  const back = await page.evaluate(() => (window as unknown as { subFrames: SubFrame[] }).subFrames)
+  const ends = back.map((frame) => frame.y + frame.height)
+  for (let index = 1; index < ends.length; index++) expect(ends[index]).toBeLessThanOrEqual(ends[index - 1] + 0.5)
+  expect(Math.min(...ends)).toBeLessThan(row.y + row.height + 30)
+  expect(back[back.length - 1].turn).toBe("rotate(0deg)")
+  await expect(page.getByTestId("motion-sub")).toBeVisible()
+})

@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
 import ArrowLeftLg from "../../icons/plex/ArrowLeftLg"
 import CheckMd from "../../icons/plex/CheckMd"
-import ChevronDown from "../../icons/plex/ChevronDown"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { lastInputKeyboard, spaceToggles } from "../../internal/a11y"
 import { textOf } from "../../internal/children"
@@ -15,7 +14,7 @@ import { useRipple } from "../../internal/ripple"
 import { RowFrameContext, type RowFrame } from "../../internal/row"
 import { useStillCopy } from "../../internal/stillCopy"
 import { Glass } from "../../internal/Glass"
-import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, Overlay, overlayTiming } from "../../internal/Overlay"
+import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, Overlay } from "../../internal/Overlay"
 import { androidGray, androidSelector, barSurface, withAlpha, dangerText } from "../../theme/material"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { BarItemContext } from "../Button/Button"
@@ -348,9 +347,14 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // Unknown until the panel's first layout, which stands off the screen: a guess would show it flip
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [sub, setSub] = useState<OpenSub | null>(null)
-  // The submenu's height, measured off the screen before it shows; its step (0 to 1) moves it in and the menu back
+  // The submenu's height, measured off the screen before it shows; the menu's step (0 to 1) back behind it
   const [subHeight, setSubHeight] = useState<number | null>(null)
   const [step] = useState(() => new Animated.Value(0))
+  // The submenu's clocks (SUB), each 0 to 1 at an even pace: its unrolling from its row, and its going back into the
+  // row from where it stood (`leaving`)
+  const [subClock] = useState(() => new Animated.Value(0))
+  const [subBack] = useState(() => new Animated.Value(0))
+  const [leaving, setLeaving] = useState<SubFrom | null>(null)
   // The morph's clocks (MORPH), each 0 to 1 at an even pace: the opening's, and the closing's, which starts from where
   // the menu stood as it closed (mid-opening as well)
   const [clock] = useState(() => new Animated.Value(0))
@@ -367,8 +371,10 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
       setOpenings((count) => count + 1)
       setSize(null)
       setSub(null)
+      setLeaving(null)
       // A menu closed over its submenu comes back whole
       step.setValue(0)
+      subClock.setValue(0)
       clock.setValue(0)
       setClosing(null)
     }
@@ -445,28 +451,32 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const swap = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const horizontal = swap ? { right: left } : { left }
   const maxHeight = window.height - topEdge - bottomEdge
-  const timing = overlayTiming(theme, "menu")
-  const moveTo = (value: Animated.Value, to: number, enter: boolean, done?: () => void) => {
-    value.stopAnimation()
-    if (theme.reducedMotion) {
-      value.setValue(to)
-      done?.()
-      return
-    }
-    Animated.timing(value, {
-      toValue: to,
-      duration: enter ? timing.enter : timing.exit,
-      easing: enter ? timing.enterEasing : timing.exitEasing,
-      useNativeDriver: false,
-    }).start(({ finished }) => finished && done?.())
+  // The menu steps back behind its submenu and forward again (SUB)
+  const stepTo = (to: number) => {
+    step.stopAnimation()
+    if (theme.reducedMotion) return step.setValue(to)
+    Animated.timing(step, { toValue: to, duration: to ? SUB.step.in : SUB.step.out, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start()
   }
   const openSub = (next: OpenSub) => {
     setSubHeight(null)
+    setLeaving(null)
+    subBack.stopAnimation()
+    subClock.stopAnimation()
+    subClock.setValue(0)
     setSub(next)
-    step.setValue(0)
-    moveTo(step, 1, true)
+    stepTo(1)
   }
-  const collapse = () => moveTo(step, 0, false, () => setSub(null))
+  // The submenu goes back into its row from where it stands (mid-unrolling as well), and the menu comes forward
+  const collapse = () => {
+    if (sub == null || leaving != null) return
+    stepTo(0)
+    if (theme.reducedMotion || subTarget == null) return setSub(null)
+    const row = sub
+    const target = subTarget
+    subClock.stopAnimation((at) =>
+      setLeaving({ ...subFrameAt(SUB.open.edges, SUB.open.end, row, target, at), glass: Math.min(1, SUB.open.glass(at)), turn: Math.min(1, at / SUB.open.turn) }),
+    )
+  }
   // A multiple choice keeps the submenu open: its items follow the app's state while it shows
   const refreshSub = (owner: object, items: ReactNode) => setSub((current) => (current == null || current.owner !== owner || current.items === items ? current : { ...current, items }))
   const surface = { close: onClose, check, multiple, openSub, refreshSub, subOpen: sub != null }
@@ -551,6 +561,26 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   }, [web, open, placed])
   // A submenu takes the focus as it opens, on its first item from the keyboard; back at the menu, its row has it
   const subShown = sub != null && subHeight != null
+  // It unrolls once it is measured, and goes back into its row from where it stood
+  useLayoutEffect(() => {
+    if (!subShown) return
+    if (theme.reducedMotion) return subClock.setValue(1)
+    subClock.setValue(0)
+    const run = Animated.timing(subClock, { toValue: 1, duration: SUB.open.duration, easing: Easing.linear, useNativeDriver: false })
+    run.start()
+    return () => run.stop()
+  }, [subShown, subClock, theme.reducedMotion])
+  useLayoutEffect(() => {
+    if (leaving == null) return
+    subBack.setValue(0)
+    const run = Animated.timing(subBack, { toValue: 1, duration: SUB.close.duration, easing: Easing.linear, useNativeDriver: false })
+    run.start(({ finished }) => {
+      if (!finished) return
+      setSub(null)
+      setLeaving(null)
+    })
+    return () => run.stop()
+  }, [leaving, subBack])
   useEffect(() => {
     if (!web || !open || !placed) return
     const keyboard = lastInputKeyboard()
@@ -615,6 +645,25 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     sub == null || subHeight == null
       ? -window.height - 1000
       : Math.max(topEdge, Math.min(sub.y - gutter, window.height - bottomEdge - subHeight))
+  const subTarget: Frame | null = sub != null && subHeight != null ? { x: left, y: subTop, width: panelWidth, height: subHeight } : null
+  // Its glass unrolls from the row's frame to its own (SUB), or goes back into the row; off the screen until measured
+  const subFrame =
+    sub == null ? null
+    : leaving != null ? subFrameStyle(subBack, SUB.close.edges, SUB.close.edges, leaving, sub)
+    : subTarget != null ? subFrameStyle(subClock, SUB.open.edges, SUB.open.end, sub, subTarget)
+    : null
+  const subFrameView = subFrame ? { [side]: subFrame.x, top: subFrame.y, width: subFrame.width, height: subFrame.height } : { [side]: 0, top: -window.height - 1000, width: panelWidth, height: 1 }
+  // Its rows stand at their places as the glass goes over them
+  const subRows = subFrame && subTarget ? { [side]: Animated.subtract(subTarget.x, subFrame.x), top: Animated.subtract(subTarget.y, subFrame.y) } : { [side]: 0, top: 0 }
+  // The glass comes up in about 35ms, and fades as it reaches the row going back; its rows with it
+  const subGlass = leaving
+    ? subBack.interpolate({ inputRange: [0, SUB.close.fade[0], SUB.close.fade[1], 1], outputRange: [leaving.glass, leaving.glass, 0, 0] })
+    : subClock.interpolate({ inputRange: [0, 1], outputRange: [0, 1], easing: SUB.open.glass })
+  // The heading's chevron turns down as the submenu opens and forward as it goes (mirrored, it turns the other way)
+  const turned = rtl ? -90 : 90
+  const subTurn = leaving
+    ? subBack.interpolate({ inputRange: SUB.close.turn, outputRange: [`${turned * leaving.turn}deg`, "0deg"], extrapolate: "clamp" })
+    : subClock.interpolate({ inputRange: [0, SUB.open.turn], outputRange: ["0deg", `${turned}deg`], extrapolate: "clamp" })
   return (
     <Overlay open={open} onDismiss={onClose} motion="menu" enter={morph ? MORPH.open.duration : undefined} exit={morph ? MORPH.close.duration + 30 : undefined} onExited={() => onCover?.(false)} testID={testID}>
       {(progress, opening) => (
@@ -724,40 +773,41 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
             </Animated.View>
           )}
           {sub ? (
-            <Animated.View
-              ref={subPanel as never}
-              {...(web ? { tabIndex: -1 as const } : null)}
-              accessibilityRole="menu"
-              aria-label={textOf(sub.label) || undefined}
-              {...keysOf(subPanel)}
-              onLayout={(event) => setSubHeight(event.nativeEvent.layout.height)}
-              style={[
-                styles.surface,
-                horizontal,
-                {
-                  top: subTop,
-                  width: panelWidth,
-                  maxHeight,
-                  // On the web the glass fades itself: Chromium kept the blur of a panel faded from above unblurred
-                  opacity: web ? 1 : Animated.multiply(glassOpacity(progress, opening), step),
-                  // It grows from the middle of its top, where its heading covers the row, as the menu steps back
-                  transformOrigin: "50% 0",
-                  transform: scale ? [{ scale: step.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] : undefined,
-                },
-              ]}
-            >
-              <Glass {...glass} style={[styles.shrink, { padding: gutter }, web ? ({ opacity: Animated.multiply(glassOpacity(progress, opening), step) } as unknown as ViewStyle) : null]}>
-                <SurfaceContext.Provider value={{ close: onClose, check: false }}>
-                  <MenuRow heading stay={collapse}>
-                    {sub.label}
-                  </MenuRow>
-                  <MenuSeparator />
-                </SurfaceContext.Provider>
-                {/* The heading stays in reach and the items scroll under it */}
-                <ScrollView style={styles.scroll} bounces={false}>
-                  {subItems}
-                </ScrollView>
-              </Glass>
+            // The submenu's glass unrolls from its row over its rows, which stand at their places under a clip
+            <Animated.View pointerEvents="box-none" style={[styles.surface, subFrameView]}>
+              {web ? (
+                // On the web the glass fades itself: Chromium kept the blur of a panel faded from above unblurred
+                <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) } as unknown as ViewStyle]} />
+              ) : (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) }]}>
+                  <Glass {...glass} style={StyleSheet.absoluteFill} />
+                </Animated.View>
+              )}
+              <Animated.View
+                pointerEvents={leaving ? "none" : "box-none"}
+                style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: glass.radius, opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) }]}
+              >
+                <Animated.View
+                  ref={subPanel as never}
+                  {...(web ? { tabIndex: -1 as const } : null)}
+                  accessibilityRole="menu"
+                  aria-label={textOf(sub.label) || undefined}
+                  {...keysOf(subPanel)}
+                  onLayout={(event) => setSubHeight(event.nativeEvent.layout.height)}
+                  style={[styles.surface, subRows, { width: panelWidth, maxHeight, padding: gutter }]}
+                >
+                  <SurfaceContext.Provider value={{ close: onClose, check: false }}>
+                    <MenuRow heading turn={subTurn} stay={collapse}>
+                      {sub.label}
+                    </MenuRow>
+                    <MenuSeparator />
+                  </SurfaceContext.Provider>
+                  {/* The heading stays in reach and the items scroll under it */}
+                  <ScrollView style={styles.scroll} bounces={false}>
+                    {subItems}
+                  </ScrollView>
+                </Animated.View>
+              </Animated.View>
             </Animated.View>
           ) : null}
         </>
@@ -776,12 +826,14 @@ type MorphFrom = Frame & { corner: number; glass: number; rows: number; scale: n
 
 /** A spring with a push: `kick` times its way a second, toward where it goes (a negative one pushes it away first). */
 type Kicked = Spring & { kick?: number }
+/** A kicked spring as easings over `duration` ms of an even clock. */
+const kickedWay = (spring: Kicked, duration: number) => ({ step: springEasing(spring, duration), push: springKickEasing(spring, duration), kick: spring.kick ?? 0 })
 type MorphPhase = ReturnType<typeof morphPhase>
 const morphPhase = (
   duration: number,
   springs: { x: Kicked; y: Kicked; width: Kicked; height: Kicked; corner: Spring; glass: Spring; rows: Spring; scale: Spring; blur: Spring },
 ) => {
-  const way = (spring: Kicked) => ({ step: springEasing(spring, duration), push: springKickEasing(spring, duration), kick: spring.kick ?? 0 })
+  const way = (spring: Kicked) => kickedWay(spring, duration)
   return {
     duration,
     x: way(springs.x),
@@ -876,6 +928,35 @@ function morphAt(phase: MorphPhase, from: Frame, to: Frame, at: number): Frame {
   return { x: middleX - width / 2, y: middleY - height / 2, width, height }
 }
 const sameSize = (next: Size) => (current: Size | null) => (current && current.width === next.width && current.height === next.height ? current : next)
+
+/**
+ * iOS 27.2's submenu unrolls from the row that opens it (UIKit's, read frame by frame from a 60fps recording of the
+ * simulator over a checkerboard): the row turns into the submenu's heading, Semibold, its chevron turning down in about
+ * 67ms, and the glass grows from the row's frame to the submenu's, its top on the row, its sides out to the menu's and
+ * its end down over the rows, which stand at their places under it (a spring of ζ 0.84 at ω 16, its end pushed on at
+ * twice its way a second, settled by about 320ms); the menu steps back to 0.968 of its size over about 135ms, its rows
+ * at half strength. Going back, the glass goes back toward the row (ζ 0.82 at ω 14.5) and fades from 140ms to 185ms,
+ * short of it, the chevron turning forward from about 55ms to 140ms, as the menu comes forward.
+ */
+const SUB = {
+  open: { duration: 420, edges: kickedWay({ zeta: 0.84, omega: 16 }, 420), end: kickedWay({ zeta: 0.84, omega: 16, kick: 2 }, 420), glass: springEasing({ zeta: 1, omega: 75 }, 420), turn: 67 / 420 },
+  close: { duration: 280, edges: kickedWay({ zeta: 0.82, omega: 14.5 }, 280), fade: [0.5, 0.66], turn: [0.2, 0.5] },
+  /** The menu's step back and forward, in ms */
+  step: { in: 135, out: 200 },
+}
+type SubWay = ReturnType<typeof kickedWay>
+/** Where a submenu going back starts from: its frame, its glass's opacity and its chevron's turn (0 to 1). */
+type SubFrom = Frame & { glass: number; turn: number }
+
+/** The submenu's frame on its clock, from one frame to another by its edges, its height on a way of its own. */
+function subFrameStyle(clock: Animated.Value, edges: SubWay, end: SubWay, from: Frame, to: Frame) {
+  return { x: wayOn(clock, edges, from.x, to.x), y: wayOn(clock, edges, from.y, to.y), width: wayOn(clock, edges, from.width, to.width), height: wayOn(clock, end, from.height, to.height) }
+}
+
+/** The same frame as numbers, at a point of the clock. */
+function subFrameAt(edges: SubWay, end: SubWay, from: Frame, to: Frame, at: number): Frame {
+  return { x: wayAt(edges, from.x, to.x, at), y: wayAt(edges, from.y, to.y, at), width: wayAt(edges, from.width, to.width, at), height: wayAt(end, from.height, to.height, at) }
+}
 
 /**
  * The rows of an Android popup coming in as it unrolls: as the popup's edge passes 24 short of
@@ -1445,6 +1526,8 @@ type RowExtras = {
   opens?: boolean
   /** The row heads an open submenu (iOS): Semibold, with no checkmark column, a chevron down at its end. */
   heading?: boolean
+  /** The heading's chevron's turn from forward (iOS: it turns down as the submenu opens). @default down */
+  turn?: Animated.AnimatedInterpolation<string>
   expanded?: boolean
   rowRef?: { current: unknown }
 }
@@ -1454,7 +1537,7 @@ export function MenuItem(props: MenuItemProps) {
 }
 MenuItem.displayName = "Menu.Item"
 
-function MenuRow({ children, icon, description, danger = false, disabled = false, checked, onSelect, testID, stay, opens = false, heading = false, expanded, rowRef }: MenuItemProps & RowExtras) {
+function MenuRow({ children, icon, description, danger = false, disabled = false, checked, onSelect, testID, stay, opens = false, heading = false, turn, expanded, rowRef }: MenuItemProps & RowExtras) {
   const theme = useTheme()
   const surface = useContext(SurfaceContext)
   const own = useRef<unknown>(null)
@@ -1608,10 +1691,12 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
       </View>
       {opens || heading ? (
         // The chevron of a submenu in the label's color, 18 across and 2 past the row's end: forward on its trigger,
-        // down on the heading of the open one
-        <View style={[styles.chevron, { width: chevron, height: chevron }, opens ? mirrored(rtl) : null]}>
-          {heading ? <ChevronDown size={chevron} color={color} /> : <ChevronRightMd size={chevron} color={color} />}
-        </View>
+        // turning down on the heading of the open one (iOS 27.2's turns in about 67ms)
+        <Animated.View style={[styles.chevron, { width: chevron, height: chevron }, heading ? { transform: [{ rotate: turn ?? (rtl ? "-90deg" : "90deg") }] } : null]}>
+          <View style={mirrored(rtl)}>
+            <ChevronRightMd size={chevron} color={color} />
+          </View>
+        </Animated.View>
       ) : null}
     </Pressable>
   )
@@ -1621,8 +1706,8 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
 const inlineExtra = (theme: Theme) => theme.length("--menu-padding-inline", 16) - theme.length("--menu-gutter", 10)
 
 /** The heading of a submenu stays and its items scroll; the menu's own items are a submenu's `items`. */
-/** An open submenu; `owner` is the row that opened it, the only one whose items it follows. */
-type OpenSub = { label: ReactNode; items: ReactNode; backLabel: string; y: number; owner?: object }
+/** An open submenu, by the frame of the row that opened it; `owner` is that row, the only one whose items it follows. */
+type OpenSub = Frame & { label: ReactNode; items: ReactNode; backLabel: string; owner?: object }
 
 export type MenuSubContentProps = {
   /** The submenu's items: Menu.Item, Menu.Separator, Menu.Label. */
@@ -1634,12 +1719,12 @@ export type MenuSubContentProps = {
 const SubContext = createContext<MenuSubContentProps | null>(null)
 
 /**
- * A submenu: a `Menu.SubTrigger` row and its `Menu.SubContent`. On iOS, as iOS 26 and the web's phone menu, the
- * submenu opens over the menu at its row, headed by that row in Semibold with a chevron down (a press on it, or on the
- * menu behind, goes back), while the menu steps back (0.968 of its size, its rows at half strength). On Android, as
- * a page of its popup, the submenu slides in from the end over 300ms, headed by Back and an 8dp
- * band, while the menu moves back under a dim and the popup takes the submenu's size; Back, a drag towards the end or
- * a flick goes back. Choosing an item closes the whole menu.
+ * A submenu: a `Menu.SubTrigger` row and its `Menu.SubContent`. On iOS, as iOS 27.2 opens one, the submenu unrolls
+ * over the menu from its row (SUB), headed by that row in Semibold, its chevron turning down (a press on it, or on the
+ * menu behind, goes back), while the menu steps back (0.968 of its size, its rows at half strength). On Android, as a
+ * page of its popup, the submenu slides in from the end over 300ms, headed by Back and an 8dp band, while the menu
+ * moves back under a dim and the popup takes the submenu's size; Back, a drag towards the end or a flick goes back.
+ * Choosing an item closes the whole menu.
  */
 function MenuSub({ children }: { children: ReactNode }) {
   const parts = Children.toArray(children)
@@ -1660,7 +1745,7 @@ function MenuSubTrigger({ children, icon, description, disabled, testID }: MenuS
   const row = useRef<unknown>(null)
   const open = () => {
     if (!sub) return
-    measure(row.current as Measurable | null, (box) => surface.openSub?.({ label: children, items: sub.children, backLabel: sub.backLabel ?? "Back", y: box.y, owner: row }))
+    measure(row.current as Measurable | null, (box) => surface.openSub?.({ ...box, label: children, items: sub.children, backLabel: sub.backLabel ?? "Back", owner: row }))
   }
   // The submenu this row opened follows the app's state while it shows (a multiple choice keeps it open)
   const items = sub?.children

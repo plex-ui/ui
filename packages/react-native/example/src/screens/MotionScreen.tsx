@@ -11,7 +11,7 @@ declare function cancelAnimationFrame(handle: number): void
  * A stage for reading a menu's motion frame by frame in a screen recording, as the iOS reference app's: a 4pt
  * checkerboard the glass blurs to gray (so the glass's frame reads), a 12-bit frame clock in the bottom leading corner
  * (each frame carries its own time) and a menu where `variant=` in the link puts it: `center`, `leading`, `trailing`,
- * `low`, `wide`, `bar`, `bar-leading`. On the web the stage covers the gallery.
+ * `low`, `wide`, `bar`, `bar-leading`, and `sub`, a menu with a submenu (Group by), 120 from the top. On the web the stage covers the gallery.
  */
 export function MotionScreen() {
   const variant = VARIANT
@@ -21,6 +21,19 @@ export function MotionScreen() {
       <Menu.Item icon={<Copy />}>Copy</Menu.Item>
       <Menu.Item icon={<Share />}>Share</Menu.Item>
       <Menu.Separator />
+      {variant === "sub" ? (
+        <>
+          <Menu.Sub>
+            <Menu.SubTrigger testID="motion-sub">Group by</Menu.SubTrigger>
+            <Menu.SubContent>
+              {["None", "Kind", "Date", "Size", "Shared by"].map((name) => (
+                <Menu.Item key={name}>{name}</Menu.Item>
+              ))}
+            </Menu.SubContent>
+          </Menu.Sub>
+          <Menu.Separator />
+        </>
+      ) : null}
       <Menu.Item icon={<RemoveTrash />} danger>
         Delete
       </Menu.Item>
@@ -41,7 +54,7 @@ export function MotionScreen() {
           </Menu>
         </View>
       ) : (
-        <View style={[styles.inline, { top: variant === "low" ? 420 : 236, alignItems: align }]}>
+        <View style={[styles.inline, { top: variant === "low" ? 420 : variant === "sub" ? 120 : 236, alignItems: align }]}>
           <Menu>
             <Menu.Trigger style={{ alignSelf: align }}>
               <Button variant="soft" size={variant === "wide" ? "lg" : undefined} testID="motion-open">
