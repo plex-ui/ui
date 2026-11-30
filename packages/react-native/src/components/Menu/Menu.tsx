@@ -6,7 +6,7 @@ import Svg, { Path } from "react-native-svg"
 import ArrowLeftLg from "../../icons/plex/ArrowLeftLg"
 import CheckMd from "../../icons/plex/CheckMd"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
-import { lastInputKeyboard, spaceToggles } from "../../internal/a11y"
+import { focusVisible, lastInputKeyboard, spaceToggles } from "../../internal/a11y"
 import { textOf } from "../../internal/children"
 import { isRTL, mirrored } from "../../internal/direction"
 import { curves, springEasing, springKickEasing, type Spring } from "../../internal/motion"
@@ -561,6 +561,13 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   }, [web, open, placed])
   // A submenu takes the focus as it opens, on its first item from the keyboard; back at the menu, its row has it
   const subShown = sub != null && subHeight != null
+  // The web measures the submenu before the browser draws it, so it unrolls from the first frame: React Native Web's
+  // onLayout comes a frame later, after a frame of nothing and a second render
+  useLayoutEffect(() => {
+    if (!web || sub == null || subHeight != null) return
+    const height = (subPanel.current as { offsetHeight?: number } | null)?.offsetHeight
+    if (height) setSubHeight(height)
+  }, [web, sub, subHeight])
   // It unrolls once it is measured, and goes back into its row from where it stood
   useLayoutEffect(() => {
     if (!subShown) return
@@ -1477,20 +1484,6 @@ function cssBox(theme: Theme, name: string, fallback: [number, number, number, n
   const parts = typeof value === "number" ? [value] : typeof value === "string" ? value.trim().split(/\s+/).map((part) => parseFloat(part)) : []
   const [top, right = top, bottom = top, left = right] = parts.length && !parts.some(Number.isNaN) ? parts : fallback
   return { top, right, bottom, left }
-}
-
-/**
- * Whether the web's focus on an item came from the keyboard (`:focus-visible`): a menu opened by a pointer focuses its
- * first item too, which then stays unmarked, as on Android.
- */
-const focusVisible = (node: unknown) => {
-  const element = node as { matches?: (selector: string) => boolean } | null
-  if (!element?.matches) return false
-  try {
-    return element.matches(":focus-visible")
-  } catch {
-    return true
-  }
 }
 
 /**

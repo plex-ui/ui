@@ -4,7 +4,6 @@ import { Button, IconButton, List as Rows, ListItem, Menu, NavigationButton, Too
 import {
   CheckCircle,
   Copy,
-  Desktop,
   EditPencil,
   FileDocument,
   FolderPlus,
@@ -72,15 +71,11 @@ export const Overview = docsDemo(function Overview() {
     { value: 'none', label: 'None' },
     { value: 'kind', label: 'Kind' },
     { value: 'date', label: 'Date' },
-    { value: 'size', label: 'Size' },
-    { value: 'shared', label: 'Shared by' },
   ];
   const sorts = [
     { value: 'name', label: 'Name' },
-    { value: 'kind', label: 'Kind' },
     { value: 'date', label: 'Date' },
     { value: 'size', label: 'Size' },
-    { value: 'tags', label: 'Tags' },
   ];
   return (
     <>
@@ -99,15 +94,9 @@ export const Overview = docsDemo(function Overview() {
         <Menu.Item icon={icons ? <FolderPlus /> : undefined} onSelect={noop}>
           New folder
         </Menu.Item>
-        <Menu.Item icon={icons ? <FileDocument /> : undefined} onSelect={noop}>
-          Scan documents
-        </Menu.Item>
-        <Menu.Item icon={icons ? <Desktop /> : undefined} onSelect={noop}>
-          Connect to server
-        </Menu.Item>
-        <Menu.Separator />
         {checkmarks && (
           <>
+            <Menu.Separator />
             {labels && <Menu.Label>View</Menu.Label>}
             <Menu.Item icon={icons ? <VideoGrid /> : undefined} checked={view === 'icons'} onSelect={() => setView('icons')}>
               Icons
@@ -127,22 +116,23 @@ export const Overview = docsDemo(function Overview() {
                 {option.label}
               </Menu.Item>
             ))}
-            <Menu.Separator />
             {submenu && (
-              <Menu.Sub>
-                <Menu.SubTrigger>Group by</Menu.SubTrigger>
-                <Menu.SubContent>
-                  {groups.map((option) => (
-                    <Menu.Item key={option.value} checked={group === option.value} onSelect={() => setGroup(option.value)}>
-                      {option.label}
-                    </Menu.Item>
-                  ))}
-                </Menu.SubContent>
-              </Menu.Sub>
+              <>
+                <Menu.Separator />
+                <Menu.Sub>
+                  <Menu.SubTrigger>Group by</Menu.SubTrigger>
+                  <Menu.SubContent>
+                    {groups.map((option) => (
+                      <Menu.Item key={option.value} checked={group === option.value} onSelect={() => setGroup(option.value)}>
+                        {option.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.SubContent>
+                </Menu.Sub>
+              </>
             )}
           </>
         )}
-        <Menu.Item onSelect={noop}>View options</Menu.Item>
         {danger && (
           <>
             <Menu.Separator />

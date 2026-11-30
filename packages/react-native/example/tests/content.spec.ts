@@ -35,6 +35,63 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByRole("img", { name: "Ada" }).first()).toBeVisible()
   })
 
+  test(`a chip shows the platform's focus ring from the keyboard, none from a press (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "content" })
+    // The chip's own ring (a 3 wide border) against the chip's target, and the browser's outline
+    const ringOf = (name: string) =>
+      page.getByRole("checkbox", { name }).evaluate((chip) => {
+        const ring = [...chip.querySelectorAll<HTMLElement>("*")].find((element) => getComputedStyle(element).borderTopWidth === "3px")
+        const own = chip.getBoundingClientRect()
+        const box = ring?.getBoundingClientRect()
+        return {
+          outline: getComputedStyle(chip).outlineStyle,
+          ring: box ? { top: box.top - own.top, left: box.left - own.left, right: own.right - box.right, height: box.height, color: getComputedStyle(ring!).borderTopColor } : null,
+        }
+      })
+    await page.getByRole("checkbox", { name: "Open now" }).focus()
+    await page.keyboard.press("Tab")
+    const top = page.getByRole("checkbox", { name: "Top rated" })
+    await expect(top).toBeFocused()
+    const focused = await ringOf("Top rated")
+    expect(focused.outline).toBe("none")
+    // iOS: 3 in the accent round the 40 capsule (2 in from the 44 target); Android: Material's indicator, 3dp in the
+    // secondary role 2dp outside the 32dp chip (8 in from the 48dp target)
+    const out = platform === "ios" ? 3 : 5
+    const inset = platform === "ios" ? 2 : 8
+    expect(focused.ring).not.toBeNull()
+    expect(focused.ring!.top).toBeCloseTo(inset - out, 1)
+    expect(focused.ring!.left).toBeCloseTo(-out, 1)
+    expect(focused.ring!.right).toBeCloseTo(-out, 1)
+    expect(focused.ring!.height).toBeCloseTo((platform === "ios" ? 40 : 32) + out * 2, 1)
+    expect(focused.ring!.color).toBe(platform === "ios" ? "rgb(2, 133, 255)" : "rgb(88, 94, 115)")
+    // Space chooses it from the keyboard, and the ring stays
+    await page.keyboard.press(" ")
+    await expect(top).toHaveAttribute("aria-checked", "true")
+    expect((await ringOf("Top rated")).ring).not.toBeNull()
+    // A press shows none, and takes the last one away
+    await page.getByRole("checkbox", { name: "Nearby" }).click()
+    await expect(page.getByRole("checkbox", { name: "Nearby" })).toBeFocused()
+    expect((await ringOf("Nearby")).ring).toBeNull()
+    expect((await ringOf("Nearby")).outline).toBe("none")
+    expect((await ringOf("Top rated")).ring).toBeNull()
+    // A key on a chip a press focused brings its ring, as the browser's own focus-visible does
+    await page.keyboard.press(" ")
+    expect((await ringOf("Nearby")).ring).not.toBeNull()
+    if (platform === "android") {
+      // An input chip's cross has a ring of its own, round its 18dp symbol
+      await page.getByRole("button", { name: "Filters" }).focus()
+      await page.keyboard.press("Tab")
+      const remove = page.getByRole("button", { name: "Remove Design" })
+      await expect(remove).toBeFocused()
+      const cross = await remove.evaluate((button) => {
+        const ring = [...button.querySelectorAll<HTMLElement>("*")].find((element) => getComputedStyle(element).borderTopWidth === "3px")
+        const box = ring?.getBoundingClientRect()
+        return box ? { width: box.width, height: box.height, outline: getComputedStyle(button).outlineStyle } : null
+      })
+      expect(cross).toEqual({ width: 28, height: 28, outline: "none" })
+    }
+  })
+
   test(`a label: one size, a hairline rim, a chevron when it leads somewhere, glass over a color (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "content" })
     const quiet = page.getByTestId("label-quiet")

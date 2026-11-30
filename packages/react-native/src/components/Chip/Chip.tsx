@@ -7,6 +7,7 @@ import ChevronDownMd from "../../icons/plex/ChevronDownMd"
 import CloseBold from "../../icons/plex/CloseBold"
 import XCircleFilled from "../../icons/plex/XCircleFilled"
 import { spaceToggles } from "../../internal/a11y"
+import { FocusRing, useFocusRing } from "../../internal/focusRing"
 import { Glass } from "../../internal/Glass"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -222,6 +223,11 @@ export function Chip({
   // A capsule, which stays one when a large text size makes it taller
   const radius = 999
   const [pressed, setPressed] = useState(false)
+  // The web's keyboard focus ring round the capsule (iOS's focus ring, Material's focus indicator), and round an
+  // input chip's cross when that is focused
+  const focus = useFocusRing()
+  const crossFocus = useFocusRing()
+  const ring = focus.shown ? <FocusRing theme={theme} radius={height / 2} top={inset} bottom={inset} /> : null
   // iOS's glass filter: a glass capsule (its rim and sheen), filled with the accent once chosen
   // a chosen one stays glass, tinted with its color: the color with a faint rim of its own, as Maps' chosen filter
   const glassLayer = glass ? (
@@ -311,10 +317,15 @@ export function Chip({
     "aria-expanded": menu ? expanded : undefined,
     disabled,
     onPress: press,
-    // A token: VoiceOver's action and a keyboard's Delete remove it; leaving it lets the selection go
+    onFocus: focus.onFocus,
+    // Leaving a token lets its selection go
+    onBlur: () => {
+      focus.onBlur()
+      if (token && armed) setArmed(false)
+    },
+    // A token: VoiceOver's action and a keyboard's Delete remove it
     ...(token
       ? {
-          onBlur: () => armed && setArmed(false),
           onKeyDown: (event: { nativeEvent: { key?: string } }) => {
             if ((event.nativeEvent.key === "Backspace" || event.nativeEvent.key === "Delete") && !disabled) onRemove?.()
           },
@@ -330,7 +341,10 @@ export function Chip({
         if (event.nativeEvent.actionName === "delete" && !disabled) onRemove?.()
       },
     ),
-    onPressIn: () => setPressed(true),
+    onPressIn: () => {
+      setPressed(true)
+      focus.pressIn()
+    },
     onPressOut: () => setPressed(false),
   }
   // An input chip holds its cross beside the chip's own press, never a button inside a button; each takes the
@@ -340,8 +354,9 @@ export function Chip({
       <View testID={testID} style={[styles.chip, { minHeight: target }, dim, style]}>
         {androidBacking}
         {layer}
+        {ring}
         {interactive ? (
-          <Pressable {...handlers} style={[styles.part, box]}>
+          <Pressable {...handlers} style={[styles.part, box, styles.ownRing]}>
             {body}
           </Pressable>
         ) : (
@@ -352,9 +367,15 @@ export function Chip({
           accessibilityLabel={removeLabel}
           disabled={disabled}
           onPress={onRemove}
-          style={[styles.part, android ? { paddingLeft: 4, paddingRight: 8 } : { width: 44, justifyContent: "center" }]}
+          onFocus={crossFocus.onFocus}
+          onBlur={crossFocus.onBlur}
+          onPressIn={crossFocus.pressIn}
+          style={[styles.part, android ? { paddingLeft: 4, paddingRight: 8 } : { width: 44, justifyContent: "center" }, styles.ownRing]}
         >
-          {android ? <CloseBold size={18} color={color} /> : <XCircleFilled size={clearSize} color={theme.color("--mobile-label-tertiary")} />}
+          <View>
+            {android ? <CloseBold size={18} color={color} /> : <XCircleFilled size={clearSize} color={theme.color("--mobile-label-tertiary")} />}
+            {crossFocus.shown ? <FocusRing theme={theme} radius={(android ? 18 : clearSize) / 2} /> : null}
+          </View>
         </Pressable>
       </View>
     )
@@ -369,9 +390,10 @@ export function Chip({
     )
   }
   return (
-    <Pressable {...handlers} testID={testID} style={[styles.chip, styles.part, box, dim, style]}>
+    <Pressable {...handlers} testID={testID} style={[styles.chip, styles.part, box, dim, styles.ownRing, style]}>
       {androidBacking}
       {layer}
+      {ring}
       {body}
     </Pressable>
   )
@@ -381,4 +403,6 @@ const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "stretch", alignSelf: "flex-start" },
   part: { flexDirection: "row", alignItems: "center" },
   dim: { opacity: 0.5 },
+  // The browser's square ring round the target gives way to the chip's own (FocusRing)
+  ownRing: Platform.OS === "web" ? ({ outlineWidth: 0, outlineStyle: "none" } as unknown as ViewStyle) : {},
 })

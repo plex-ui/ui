@@ -7,7 +7,7 @@ metaDescription: "A menu of actions from a trigger, with icons, descriptions, op
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Button, Menu, Toolbar } from "@plexui/react-native"
-import { CheckCircle, Desktop, DotsHorizontal, FileDocument, FolderPlus, List, RemoveTrash, VideoGrid } from "@plexui/react-native/icons"
+import { CheckCircle, DotsHorizontal, FolderPlus, List, RemoveTrash, VideoGrid } from "@plexui/react-native/icons"
 
 const [icons] = useState(true)
 const [checkmarks] = useState(true)
@@ -18,8 +18,8 @@ const [danger] = useState(false)
 const [view, setView] = useState("list")
 const [sort, setSort] = useState("date")
 const [group, setGroup] = useState("date")
-const SORTS = [["name", "Name"], ["kind", "Kind"], ["date", "Date"], ["size", "Size"], ["tags", "Tags"]]
-const GROUPS = [["none", "None"], ["kind", "Kind"], ["date", "Date"], ["size", "Size"], ["shared", "Shared by"]]
+const SORTS = [["name", "Name"], ["date", "Date"], ["size", "Size"]]
+const GROUPS = [["none", "None"], ["kind", "Kind"], ["date", "Date"]]
 
 // The More button of the top bar opens the menu
 <Toolbar titleStyle="large">
@@ -32,11 +32,9 @@ const GROUPS = [["none", "None"], ["kind", "Kind"], ["date", "Date"], ["size", "
       <Menu.Content align="end" aria-label="Downloads">
         <Menu.Item icon={icons ? <CheckCircle /> : undefined} disabled={disabled} onSelect={() => {}}>Select</Menu.Item>
         <Menu.Item icon={icons ? <FolderPlus /> : undefined} onSelect={() => {}}>New folder</Menu.Item>
-        <Menu.Item icon={icons ? <FileDocument /> : undefined} onSelect={() => {}}>Scan documents</Menu.Item>
-        <Menu.Item icon={icons ? <Desktop /> : undefined} onSelect={() => {}}>Connect to server</Menu.Item>
-        <Menu.Separator />
         {checkmarks && (
           <>
+            <Menu.Separator />
             {labels && <Menu.Label>View</Menu.Label>}
             <Menu.Item icon={icons ? <VideoGrid /> : undefined} checked={view === "icons"} onSelect={() => setView("icons")}>Icons</Menu.Item>
             <Menu.Item icon={icons ? <List /> : undefined} checked={view === "list"} onSelect={() => setView("list")}>List</Menu.Item>
@@ -52,20 +50,21 @@ const GROUPS = [["none", "None"], ["kind", "Kind"], ["date", "Date"], ["size", "
                 {label}
               </Menu.Item>
             ))}
-            <Menu.Separator />
             {submenu && (
-              <Menu.Sub>
-                <Menu.SubTrigger>Group by</Menu.SubTrigger>
-                <Menu.SubContent>
-                  {GROUPS.map(([value, label]) => (
-                    <Menu.Item key={value} checked={group === value} onSelect={() => setGroup(value)}>{label}</Menu.Item>
-                  ))}
-                </Menu.SubContent>
-              </Menu.Sub>
+              <>
+                <Menu.Separator />
+                <Menu.Sub>
+                  <Menu.SubTrigger>Group by</Menu.SubTrigger>
+                  <Menu.SubContent>
+                    {GROUPS.map(([value, label]) => (
+                      <Menu.Item key={value} checked={group === value} onSelect={() => setGroup(value)}>{label}</Menu.Item>
+                    ))}
+                  </Menu.SubContent>
+                </Menu.Sub>
+              </>
             )}
           </>
         )}
-        <Menu.Item onSelect={() => {}}>View options</Menu.Item>
         {danger && (
           <>
             <Menu.Separator />

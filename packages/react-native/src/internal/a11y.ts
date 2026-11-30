@@ -70,3 +70,17 @@ export function lastInputKeyboard() {
   }
   return keyboardLast
 }
+
+/**
+ * Whether the web's focus on a node came from the keyboard (`:focus-visible`): a menu opened by a pointer focuses its
+ * first item too, which then stays unmarked, as on Android; a pressed control takes no ring.
+ */
+export function focusVisible(node: unknown) {
+  const element = node as { matches?: (selector: string) => boolean } | null
+  if (!element?.matches) return false
+  try {
+    return element.matches(":focus-visible")
+  } catch {
+    return true
+  }
+}

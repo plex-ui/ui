@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.31.4 (2026-11-30)
+
+### Fixed
+
+- **A chip shows the platform's focus ring when it is reached from the keyboard, in a browser (Chip).** A chip reached by Tab held the focus with nothing drawn, and Space or Enter chose a chip that showed no mark. Now a chip focused from the keyboard draws the ring of its platform, and a press draws none:
+  - iOS: the focus ring of a hardware keyboard, 3pt in the app's accent round the capsule (UIKit's focus ring style, a border thickness of 3);
+  - Android: Material 3's focus indicator, 3dp in the secondary role, 2dp outside the chip;
+  - an input chip's cross has a ring of its own round its symbol; the browser's square ring round the target is gone.
+  - Space or Enter keep the ring as they choose the chip; a press from a pointer takes it away, and a key on a chip a press focused brings it, as the browser's own `:focus-visible` does.
+- **A submenu unrolls from the first frame the browser draws (Menu.Sub on iOS, in a browser).** It was measured by its layout, which a browser reports a frame later, and stood a frame on its row before it moved; it is now measured before the frame is drawn, in one render.
+- Docs: the Menu page's Overview is shorter: with every setting on, its menu fits the phone with no few pixels of scrolling (two actions, three ways to sort, a submenu of three). The Chip page tells how a chip shows its keyboard focus.
+- Example: Tab to a chip draws the platform's ring (its size, place and color on both platforms), Space chooses it and the ring stays, a press shows none, and an input chip's cross has a ring of its own.
+
 ## @plexui/react-native 0.31.3 (2026-11-30)
 
 ### Fixed
