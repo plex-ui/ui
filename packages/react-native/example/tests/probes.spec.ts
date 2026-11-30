@@ -333,8 +333,8 @@ for (const [scheme, kind] of [["dark", "rate"], ["dark", "solid"], ["light", "ra
 
 /**
  * A menu's clear glass over a ground (iOS 27.2's menus on the simulator, ref-app menu-glass): light reads black 136,
- * pink 255 140 177; dark is a linear map Safari and Chrome draw alike, black 54 and white 143 (native 32 and 122, which
- * no CSS filter bends to without a clamp only Chrome applies), pink 251 38 77.
+ * pink 255 140 177; dark bends as native's (black 32, the 28 sheet 56, gray 116, white 122, a light warm 144 126 102,
+ * pink 255 49 90) through its tone's layers, which Safari and Chrome draw alike.
  */
 const MENU_GLASS = {
   light: [
@@ -343,9 +343,12 @@ const MENU_GLASS = {
     ["rgb(0, 122, 255)", [89, 208, 255]],
   ],
   dark: [
-    ["rgb(0, 0, 0)", [54, 54, 54]],
-    ["rgb(255, 255, 255)", [143, 143, 143]],
-    ["rgb(255, 46, 84)", [251, 38, 77]],
+    ["rgb(0, 0, 0)", [34, 34, 34]],
+    ["rgb(28, 28, 28)", [54, 54, 54]],
+    ["rgb(128, 128, 128)", [116, 116, 116]],
+    ["rgb(255, 255, 255)", [124, 124, 124]],
+    ["rgb(240, 214, 180)", [150, 126, 93]],
+    ["rgb(255, 46, 84)", [254, 55, 90]],
   ],
 } as const
 

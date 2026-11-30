@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.29.1 (2026-11-30)
+
+### Fixed
+
+- **A menu's glass at night bends what shows through it as iOS 27.2's does, in a browser** (Menu, Select, Popover, ActionSheet from its source). iOS's dark menu glass draws light content down: measured on the simulator over flat grounds, black reads 32 through it, a middle gray 116, a light gray 129 and white 122, and a light warm ground keeps its color at that light. The web's glass was a linear map of the blur, black 54 and white 143, so a light label over a light picture read at about 3:1 where iOS reads 4:1.
+  - The dark glass is now the blur under its tone, three layers over it: a gray that follows the light of what is under it and stops, a gray that stays and falls away toward white, and then all of it dimmed with its color brought back. Black reads 34, a middle gray 116, white 123, a light warm ground 150 126 93 (native 144 126 102), and a strong color keeps itself (pink 254 55 90, native 255 49 90).
+  - Safari composes a filter's steps and keeps a grayscale's values past white when a layer blends at an opacity under 1, while Chrome clamps each step. Through a mask both clamp alike, so each bend is a layer shown through a mask, and a glass that fades fades its masks. Safari and Chrome draw it within 2 levels of each other.
+  - Its own token, `--menu-mobile-web-tone` (and `--popover-mobile-web-tone`): layers separated by semicolons, each its filters and then how much of it shows; `none` for none. A theme that sets the glass's filter has its filter alone. The light glass is as it was.
+- Docs: the dark glass in a browser on the Menu page. Example: the dark menu over black, a sheet's gray, a middle gray, white, a light warm ground and pink, tested.
+
 ## @plexui/react-native 0.29.0 (2026-11-30)
 
 ### Added

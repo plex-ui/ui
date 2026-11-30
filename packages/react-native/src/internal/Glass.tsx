@@ -45,9 +45,60 @@ export type GlassCorners = { topLeft?: number; topRight?: number; bottomRight?: 
 /** The clear glass of the menus and the popovers in a browser (WEB_GLASS below). */
 const MENU_GLASS = {
   light: "rgba(254, 254, 254, 0.35)",
-  dark: "rgba(238, 238, 238, 0.06)",
+  dark: "rgba(0, 0, 0, 0)",
   filterLight: "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
-  filterDark: "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
+  filterDark: "blur(12px)",
+  toneLight: "none",
+  // iOS 27.2's dark menu glass bends: what is under it rises from black 32 to 129 at a light gray and comes back to 122
+  // at white, a color keeping its own. Over the blur, a gray that follows the light of what is under it up to 1/2.34 and
+  // stays there, at 33.4%; a gray that stays at full up to 1 - 1/4.9 and falls to none at white, at 21.8%; then all of
+  // it dimmed and its color brought back
+  toneDark: "grayscale(1) brightness(2.34) 33.4%; grayscale(1) invert(1) brightness(4.9) 21.8%; brightness(0.62) saturate(295%)",
+}
+
+/** One layer of a glass's tone over its blur: its backdrop filter and how much of it shows. */
+type ToneLayer = { filter: string; alpha: number }
+
+/**
+ * A glass's tone, read from its token: layers over the blur separated by semicolons, each its filters and, after them,
+ * how much of it shows (`grayscale(1) brightness(2.34) 33.4%`, all of it without one); `none` for none.
+ */
+function toneLayers(value: string | undefined): ToneLayer[] {
+  if (value == null || value.trim() === "none") return []
+  return value
+    .split(";")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part) => {
+      const match = /^(.*\))\s+([\d.]+)%$/.exec(part)
+      return match ? { filter: match[1], alpha: Math.min(1, Number(match[2]) / 100) } : { filter: part, alpha: 1 }
+    })
+}
+
+/**
+ * A mask that shows all of a layer at `alpha`. Its color in `color()`, not `rgba()`: Animated reads an `rgba(` anywhere in
+ * a string it interpolates as the whole value, a color, and the gradient would be lost
+ */
+const uniformMask = (alpha: number) => `linear-gradient(color(srgb 0 0 0 / ${alpha}), color(srgb 0 0 0 / ${alpha}))`
+
+/**
+ * How much of a tone layer shows, as a mask: its alpha, times the glass's opacity as it fades. Not the layer's own
+ * opacity: Safari keeps a grayscale's values past white when it blends a backdrop filter at an opacity under 1 (its
+ * brightness and contrast alone it clamps), but clamps them under a mask, as Chrome does in both.
+ */
+function toneMask(alpha: number, opacity: unknown): ViewStyle | null {
+  let image: unknown
+  if (opacity == null) {
+    if (alpha >= 1) return null
+    image = uniformMask(alpha)
+  } else if (typeof opacity === "number") {
+    image = uniformMask(alpha * Math.max(0, Math.min(1, opacity)))
+  } else if (typeof (opacity as { interpolate?: unknown }).interpolate === "function") {
+    image = (opacity as Animated.Value).interpolate({ inputRange: [0, 1], outputRange: [uniformMask(0), uniformMask(alpha)], extrapolate: "clamp" })
+  } else {
+    image = uniformMask(alpha)
+  }
+  return { maskImage: image, WebkitMaskImage: image } as unknown as ViewStyle
 }
 
 /**
@@ -63,17 +114,23 @@ const MENU_GLASS = {
  * blurred and lit: in light black reads 136 through it, gray 203, white 254, and a color turns paler and more vivid
  * (green 51 199 89 reads 110 255 148); in dark white reads 122, gray 116, black 32, and a strong color keeps itself
  * (pink 255 46 84 reads 255 49 90, blue 0 122 255 reads 0 123 255), as dark glass draws light content down to a
- * middle gray and leaves the color. The edge smears with a sigma of 12pt. On the web a contrast, a brightness and a
- * saturation over blur(12px): under white at 35% in light, within 4 levels of native in Safari and Chrome alike; in
- * dark under white at 6%, a linear map both draw alike (Safari composes the filter's steps, Chrome clamps each, so a
- * curve that leans on a clamp reads differently in each), which cannot bend as iOS's does: black reads 54, the 28
- * sheet 63 (native 56), gray 98 (116), white 143 (122), and a strong color keeps itself (pink 251 38 77). A popover
+ * middle gray and leaves the color (white over the light gray of 192 reads 129, a light warm 240 214 180 reads 144
+ * 126 102: the light of what is under it bends, its color stays). The edge smears with a sigma of 12pt. On the web a
+ * contrast, a brightness and a saturation over blur(12px): under white at 35% in light, within 4 levels of native in
+ * Safari and Chrome alike. In dark the blur and then its tone, layers over it (MENU_GLASS.toneDark): a curve needs a
+ * clamp, and Safari composes a filter's steps where Chrome clamps each, so each bend is a layer of its own whose gray
+ * never passes white, shown through a mask (toneMask), which both clamp alike: black reads 34, the 28 sheet 54 (native
+ * 56), gray 116, the light gray of 192 131 (129), white 123 (122), the light warm 150 126 93, and a strong color keeps
+ * itself (pink 254 55 90), within 2 levels of each other in Safari and Chrome. A popover
  * (and an action sheet from its source) is the same glass, as iOS 27.2 draws one. Each a
  * token a theme may set (the denser glass of 0.2.19, a label reading over any photo: `--mobile-glass-web-background`
  * rgba(250, 250, 252, 0.62), rgba(52, 52, 56, 0.74) in dark, and `--mobile-glass-web-backdrop-filter`
  * `blur(8px) saturate(180%)`); the shared web tokens stay as they are, and a brand that sets the shared token keeps it.
  */
-const WEB_GLASS: Record<string, { fill: string; light: string; dark: string; filter: string; filterLight: string; filterDark: string }> = {
+const WEB_GLASS: Record<
+  string,
+  { fill: string; light: string; dark: string; filter: string; filterLight: string; filterDark: string; tone?: string; toneLight?: string; toneDark?: string }
+> = {
   "--mobile-glass-background": {
     fill: "--mobile-glass-web-background",
     light: "rgba(255, 255, 255, 0.44)",
@@ -107,11 +164,13 @@ const WEB_GLASS: Record<string, { fill: string; light: string; dark: string; fil
   "--menu-mobile-background": {
     fill: "--menu-mobile-web-background",
     filter: "--menu-mobile-web-backdrop-filter",
+    tone: "--menu-mobile-web-tone",
     ...MENU_GLASS,
   },
   "--popover-mobile-background": {
     fill: "--popover-mobile-web-background",
     filter: "--popover-mobile-web-backdrop-filter",
+    tone: "--popover-mobile-web-tone",
     ...MENU_GLASS,
   },
 }
@@ -341,6 +400,13 @@ export function Glass({
     ? (theme.token(webFilter.filter) ?? (theme.scheme === "dark" ? webFilter.filterDark : webFilter.filterLight))
     : theme.token(filterName)
   const filter = blur != null ? `blur(${blur}px)` : typeof filterValue === "string" ? filterValue : clear ? CLEAR_FILTER : "blur(12px)"
+  // The tone over the blur (a menu's at night): its own token, else the kit's, unless a theme set the filter (its glass then
+  // is its filter alone)
+  const toneToken = webFiltered && webGlass?.tone != null ? theme.token(webGlass.tone) : undefined
+  const tone =
+    !webFiltered || webGlass?.tone == null
+      ? []
+      : toneLayers(typeof toneToken === "string" ? toneToken : theme.token(webGlass.filter) != null ? "none" : theme.scheme === "dark" ? webGlass.toneDark : webGlass.toneLight)
   const module = web || Platform.OS !== "ios" ? null : blurModule()
   const opaque = reduceTransparency || (!web && module == null)
   if (web && !opaque) {
@@ -368,7 +434,7 @@ export function Glass({
     // A panel (a menu, a popover, a toast, an alert, a tip) blurs to its edge; a control's glass keeps one layer
     if (surface != null && !liquid) {
       return (
-        <EdgeGlass {...rest} node={visible.node} clipped={visible.clipped} setLayer={visible.setLayer} shape={shape} filter={filter} fill={fill} shadow={liquidShadow} style={style}>
+        <EdgeGlass {...rest} node={visible.node} clipped={visible.clipped} setLayer={visible.setLayer} shape={shape} filter={filter} tone={tone} fill={fill} shadow={liquidShadow} style={style}>
           {children}
         </EdgeGlass>
       )
@@ -484,6 +550,8 @@ type EdgeGlassProps = ViewProps & {
   setLayer: (node: never) => void
   shape: ViewStyle
   filter: string
+  /** The tone's layers over the blur (MENU_GLASS.toneDark), under the fill */
+  tone: ToneLayer[]
   fill: string
   shadow: string | undefined
   style?: StyleProp<ViewStyle>
@@ -494,17 +562,20 @@ type EdgeGlassProps = ViewProps & {
  * glass on every side, cut back to the glass's shape. Chrome blurs a backdrop thinly within about two radii of the
  * filtered element's edge (what is under it leaks there: a row's words read through a menu's right and bottom edges),
  * Safari does not; the wider layer takes what lies past the edge into the blur, as iOS's glass does. The fill lies over
- * the blur and the shadow over the fill. A glass's opacity (a menu fading in) goes to each layer and to the children,
+ * the blur (and the blur's tone, its layers each shown through a mask) and the shadow over the fill. A glass's opacity (a menu fading in) goes to each layer and to the children,
  * not to the glass: an ancestor at an opacity under 1 is a backdrop root, which would leave the blur nothing to read.
  * A glass a scroller cuts off blurs the part that shows (visibleBackdrop) in the same tree, so its children keep their
  * state as it scrolls in and out.
  */
-function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter, fill: ownFill, shadow: ownShadow, style, children, ...rest }: EdgeGlassProps) {
+function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter, tone: ownTone, fill: ownFill, shadow: ownShadow, style, children, ...rest }: EdgeGlassProps) {
   const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
   // A caller's own fill, shadow, filter and corners (a popover's style) are the layers' as they were the glass's
   const fill = (flat.backgroundColor as string | undefined) ?? ownFill
   const shadow = "boxShadow" in flat ? (flat.boxShadow as string | undefined) : ownShadow
+  const ownFilterSet = flat.backdropFilter != null || flat.WebkitBackdropFilter != null
   const filter = (flat.backdropFilter as string | undefined) ?? (flat.WebkitBackdropFilter as string | undefined) ?? ownFilter
+  // A caller's own filter is its glass, with no tone over it
+  const tone = ownFilterSet ? [] : ownTone
   const radii: Record<string, unknown> = {}
   for (const key of RADIUS_KEYS) if (key in flat) radii[key] = flat[key]
   const shape = [ownShape, radii as ViewStyle]
@@ -529,6 +600,12 @@ function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter
         ) : (
           <Animated.View style={[{ position: "absolute", top: out, left: out, right: out, bottom: out }, blur, fade]} />
         )}
+        {tone.map((layer, index) => (
+          <Animated.View
+            key={index}
+            style={[StyleSheet.absoluteFill, { backdropFilter: layer.filter, WebkitBackdropFilter: layer.filter } as ViewStyle, toneMask(layer.alpha, fades ? flat.opacity : undefined)]}
+          />
+        ))}
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill }, fade]} />
       </View>
       {shadow && shadow !== "none" ? <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, ...shape, { boxShadow: shadow } as ViewStyle, fade]} /> : null}
