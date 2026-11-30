@@ -144,12 +144,15 @@ export { RollingNumber, rollingNumberParts, type RollingNumberProps } from "./co
 export { EmptyMessage, EmptyState, type EmptyMessageProps } from "./components/EmptyMessage/EmptyMessage"
 export {
   Message,
+  MESSAGE_PILL,
   MESSAGE_REACTION,
+  MESSAGE_RECEIPT,
   MESSAGE_TIME,
   messageColors,
   type MessageDirection,
   type MessageGroup,
   type MessageProps,
+  type MessageReceipt,
   type MessageReactionProps,
   type MessageSystemProps,
   type MessageTimeProps,

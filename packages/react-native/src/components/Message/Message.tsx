@@ -17,11 +17,14 @@ import { Pressable } from "../../internal/Pressable"
 import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { Avatar, type AvatarProps } from "../Avatar/Avatar"
+import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 
 export type MessageDirection = "incoming" | "outgoing"
+
+/** What became of an outgoing message: sent (one check) or read (two). */
+export type MessageReceipt = "sent" | "read"
 
 /** A message's place in a run of messages from one sender, close in time. */
 export type MessageGroup = "single" | "first" | "middle" | "last"
@@ -47,8 +50,30 @@ export type MessageProps = {
   onRetry?: () => void
   /** The name of the retry for assistive technologies: iOS's mark's label, the hint of Android's bubble. @default "Try Again" */
   retryLabel?: string
-  /** The sender's name over the bubble, the first of a run in a group chat. */
+  /**
+   * The sender's name, on the first of a run in a group chat: on iOS inside the bubble over its words, as the messenger
+   * sets it (semibold 14 in the sender's color, its baseline 18.67 under the bubble's top, the words' first 40.33); over
+   * the bubble on Android (Google Messages) and over a photo.
+   */
   author?: ReactNode
+  /**
+   * The name's color on iOS, as an `Avatar`'s `color`: by default the one of the messenger's seven its code keys to the
+   * person, the same as a gradient `Avatar`'s for that name, so a name and its picture match.
+   */
+  authorColor?: AvatarColor
+  /**
+   * The sender's picture in a group chat (an `Avatar`), beside the last bubble of a run (`group` "single" or "last"),
+   * its foot on the bubble's; every bubble of the run keeps its room, so pass it to each. The messenger's: 34 at 7 from
+   * the screen's edge with the bubbles 38 further in on iOS; 42 at 6, 48 further in on Android.
+   */
+  avatar?: ReactNode
+  /**
+   * The messenger's checks after the time in an outgoing bubble: one when sent, two when read (11 by 9 each, the second
+   * 6 after the first, their foot on the time's baseline). Drawn with `time`.
+   */
+  receipt?: MessageReceipt
+  /** The receipt's words for assistive technologies, read after the time. @default "Sent" or "Read" */
+  receiptLabel?: string
   /** A photo or a GIF: the content fills the bubble's shape, with no padding, fill or tail. */
   media?: boolean
   onPress?: (event: GestureResponderEvent) => void
@@ -102,6 +127,13 @@ type Metrics = {
   statusTop: number
   statusInset: number
   tail: boolean
+  avatarSize: number
+  avatarEdge: number
+  avatarInset: number
+  authorSize: number
+  authorLineHeight: number
+  authorTop: number
+  authorGap: number
 }
 
 /** How far a line's baseline stands under its top: half its leading and the face's ascent (its box 1.21 of the size). */
@@ -125,6 +157,11 @@ function metrics(theme: Theme): Metrics {
   const padY = theme.length("--message-padding-block", 8)
   const gutter = theme.length("--message-gutter", ios ? 10 : 8)
   const padX = theme.length("--message-padding-inline", ios ? 10 : 16)
+  // The messenger's name in a group's bubble: semibold 14 (its 17pt text's 14/17), on a line of 17, its baseline 18.67
+  // under the bubble's top, the words' first baseline 40.33 (measured at 3x)
+  const authorSize = theme.length("--message-author-font-size", 14)
+  const authorLineHeight = theme.length("--message-author-line-height", 17)
+  const authorBaseline = theme.length("--message-author-baseline", 56 / 3)
   return {
     gutter,
     far: ios ? theme.length("--message-gutter-far", 41) : gutter,
@@ -145,6 +182,14 @@ function metrics(theme: Theme): Metrics {
     statusTop: ios ? 6 : 4,
     statusInset: ios ? padX : 16,
     tail: ios,
+    avatarSize: theme.length("--message-avatar-size", ios ? 34 : 42),
+    avatarEdge: theme.length("--message-avatar-edge", ios ? 7 : 6),
+    avatarInset: theme.length("--message-avatar-inset", ios ? 38 : 48),
+    authorSize,
+    authorLineHeight,
+    // The name's line set by its baseline, the words' first by theirs: the name's box from its top, the words' after it
+    authorTop: authorBaseline - baselineIn(authorLineHeight, authorSize),
+    authorGap: theme.length("--message-author-text-baseline", 121 / 3) - authorBaseline - (authorLineHeight - baselineIn(authorLineHeight, authorSize)) - baseline,
   }
 }
 
@@ -201,6 +246,11 @@ type BubbleProps = {
   children?: ReactNode
   reacted?: ReactNode
   time?: ReactNode
+  /** The name inside the bubble over its content (iOS), in its color. */
+  author?: ReactNode
+  authorColor?: string
+  receipt?: MessageReceipt
+  receiptLabel?: string
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
   style?: StyleProp<ViewStyle>
@@ -208,7 +258,7 @@ type BubbleProps = {
 } & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole">
 
 /** The bubble alone: what a touch and hold lifts for the context menu, drawn again from its props. */
-function Bubble({ direction, group, media, children, reacted, time, onPress, onLongPress, style, testID, ...given }: BubbleProps) {
+function Bubble({ direction, group, media, children, reacted, time, author, authorColor, receipt, receiptLabel, onPress, onLongPress, style, testID, ...given }: BubbleProps) {
   const theme = useTheme()
   const m = metrics(theme)
   const colors = messageColors(theme, direction)
@@ -231,7 +281,16 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
   const timed = time != null && time !== false
   const timeWords = typeof time === "string" || typeof time === "number" ? String(time) : null
   const timeAt = !timed ? null : media ? "photo" : hasReacted ? "row" : words && timeWords != null ? "line" : "below"
-  const a11y = timeWords != null && given.accessibilityLabel != null ? { ...given, accessibilityLabel: `${given.accessibilityLabel}, ${timeWords}` } : given
+  // The checks after the time of an outgoing message, read after it
+  const checks = timed && outgoing && receipt != null ? receipt : null
+  const checksWords = checks != null ? (receiptLabel ?? (checks === "read" ? "Read" : "Sent")) : null
+  const hasAuthor = author != null && author !== false
+  const authorWords = hasAuthor && (typeof author === "string" || typeof author === "number") ? String(author) : null
+  // A bubble with a name of its own reads the name inside it first, the time and the checks after it
+  const a11y =
+    given.accessibilityLabel != null
+      ? { ...given, accessibilityLabel: [authorWords, given.accessibilityLabel, timeWords, checksWords].filter((part) => part != null).join(", ") }
+      : given
   const named = a11y.accessibilityLabel != null
   const timeInk = timeColor(theme, direction)
   const timeText = (color: string) => (
@@ -239,6 +298,21 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
       {time}
     </Text>
   )
+  // The time and its checks: the drawn time is not read again where the words or the bubble's name read it; the
+  // checks are read on their own, or in the bubble's name
+  const timeBlock = (color: string, checksColor: string, hideTime: boolean, style: StyleProp<ViewStyle>) =>
+    checks == null ? (
+      <View pointerEvents="none" {...(hideTime ? UNSEEN : null)} style={style}>
+        {timeText(color)}
+      </View>
+    ) : (
+      <View pointerEvents="none" style={[style, styles.timeRow]}>
+        <View {...(hideTime ? UNSEEN : null)}>{timeText(color)}</View>
+        <Receipt receipt={checks} color={checksColor} label={named ? undefined : (checksWords ?? undefined)} />
+      </View>
+    )
+  // The checks are opaque in the bubble's ink on iOS (the time is the ink at 65%), the time's ink on Android
+  const checksInk = theme.isAndroid ? timeInk : colors.color
   // The tail stands at the sender's side: the start of the line when incoming, which is the right in a right-to-left
   // layout (a phone's, or the web's CSS direction), so the hook is drawn the other way round there. It reaches up into
   // the body's corner, so it is drawn first, under the words
@@ -261,11 +335,27 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
   const room =
     timeAt === "line" && timeWords != null ? (
       <RNText style={{ fontSize: MESSAGE_TIME.size, letterSpacing: theme.tracking(MESSAGE_TIME.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: MESSAGE_TIME.lineHeight } : null) }}>
-        {`  ${timeWords.replace(/ /g, " ")}`}
+        {`  ${timeWords.replace(/ /g, " ")}${checks != null ? RECEIPT_ROOM : ""}`}
       </RNText>
     ) : null
+  // The name over the words, as the messenger sets it: one line in its color, the words' first baseline under it
+  const authorLine = hasAuthor ? (
+    <View style={{ marginBottom: m.authorGap }}>
+      <TextColorProvider value={authorColor ?? colors.color}>
+        {hasWords(author) ? (
+          <Text weight="semibold" numberOfLines={1} style={{ fontSize: m.authorSize, lineHeight: m.authorLineHeight, color: authorColor ?? colors.color }}>
+            {author}
+          </Text>
+        ) : (
+          author
+        )}
+      </TextColorProvider>
+    </View>
+  ) : null
+  const padTop = hasAuthor ? m.authorTop : m.padTop
   const content = (
     <TextColorProvider value={colors.color}>
+      {authorLine}
       {words ? (
         <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>
           {children}
@@ -274,23 +364,17 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
       ) : (
         children
       )}
-      {timeAt === "below" ? <View {...(named ? UNSEEN : null)} style={styles.timeBelow}>{timeText(timeInk)}</View> : null}
+      {timeAt === "below" ? timeBlock(timeInk, checksInk, named, styles.timeBelow) : null}
     </TextColorProvider>
   )
   // The time drawn over the bubble's foot at its end, on the room the last line keeps for it
   const lineTime =
-    timeAt === "line" ? (
-      <View pointerEvents="none" {...UNSEEN} style={[styles.timeOver, { bottom: timeBottom(m), end: m.padX }]}>
-        {timeText(timeInk)}
-      </View>
-    ) : null
+    timeAt === "line" ? timeBlock(timeInk, checksInk, true, [styles.timeOver, { bottom: timeBottom(m), end: m.padX }]) : null
   // Over a photo, white in a dark capsule at its corner
   const photoTime =
-    timeAt === "photo" ? (
-      <View pointerEvents="none" {...(named ? UNSEEN : null)} style={[styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset, end: MESSAGE_TIME.pill.inset }]}>
-        {timeText("#ffffff")}
-      </View>
-    ) : null
+    timeAt === "photo"
+      ? timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset, end: MESSAGE_TIME.pill.inset }])
+      : null
   if (hasReacted) {
     // The reactions in the bubble are buttons of their own: the content is the bubble's element for presses and screen
     // readers (its menu, its name), the capsules stand beside it, not inside it, where VoiceOver would read them as one.
@@ -299,7 +383,7 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
     // the bubble, 6 under it at the sender's side, in the incoming bubble's colors
     const padX = media ? 0 : m.padX
     const lineFoot = m.lineHeight - baselineIn(m.lineHeight, m.fontSize)
-    const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : m.padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
+    const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
     const element =
       onPress || onLongPress ? (
         <Pressable {...a11y} onPress={onPress} onLongPress={onLongPress} style={contentStyle}>
@@ -323,11 +407,7 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
         >
           {reacted}
           {/* At the end of the row, its foot near the capsules' (on a row of its own where the last one has no room) */}
-          {timeAt === "row" ? (
-            <View {...(named ? UNSEEN : null)} style={[styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom }]}>
-              {timeText(timeInk)}
-            </View>
-          ) : null}
+          {timeAt === "row" ? timeBlock(timeInk, checksInk, named, [styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom }]) : null}
         </View>
       </ReactionToneContext.Provider>
     )
@@ -352,7 +432,7 @@ function Bubble({ direction, group, media, children, reacted, time, onPress, onL
       style={[
         styles.bubble,
         corners,
-        media ? styles.media : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: m.padTop, paddingBottom: m.padBottom },
+        media ? styles.media : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
         style,
       ]}
     >
@@ -400,6 +480,10 @@ function MessageRoot({
   onRetry,
   retryLabel = "Try Again",
   author,
+  authorColor,
+  avatar,
+  receipt,
+  receiptLabel,
   media = false,
   onPress,
   onLongPress,
@@ -424,6 +508,12 @@ function MessageRoot({
   // Android retries with a press on the bubble, Google Messages' "Tap to try again"
   const retries = failed && theme.isAndroid && onRetry != null && !onPress
   const press = retries ? () => onRetry() : onPress
+  // On iOS the name stands in the bubble over its words, as the messenger's group; over the bubble on Android and over
+  // a photo
+  const hasAuthor = author != null && author !== false
+  const authorInside = hasAuthor && !theme.isAndroid && !media
+  // The sender's picture: every incoming bubble of a run keeps its room, the last one shows it
+  const pictured = avatar != null && avatar !== false && !outgoing
   const bubble = (
     <Bubble
       direction={direction}
@@ -431,6 +521,10 @@ function MessageRoot({
       media={media}
       reacted={reacted}
       time={time}
+      author={authorInside ? author : undefined}
+      authorColor={authorInside ? authorInk(theme, author, authorColor) : undefined}
+      receipt={receipt}
+      receiptLabel={receiptLabel}
       onPress={press}
       onLongPress={onLongPress}
       style={[{ maxWidth: "100%" }, bubbleStyle]}
@@ -495,16 +589,29 @@ function MessageRoot({
       style={[
         styles.row,
         // The sender's side keeps the gutter, the other the room a bubble never takes
-        { paddingStart: outgoing ? m.far : m.gutter, paddingEnd: outgoing ? m.gutter : m.far, marginBottom: end ? m.groupGap : m.gap, alignItems: outgoing ? "flex-end" : "flex-start" },
+        {
+          paddingStart: outgoing ? m.far : m.gutter + (pictured ? m.avatarInset : 0),
+          paddingEnd: outgoing ? m.gutter : m.far,
+          marginBottom: end ? m.groupGap : m.gap,
+          alignItems: outgoing ? "flex-end" : "flex-start",
+        },
         style,
       ]}
     >
-      {author != null ? (
+      {hasAuthor && !authorInside ? (
         <View style={{ paddingHorizontal: m.padX, marginBottom: theme.isAndroid ? 4 : 2 }}>
           {caption(author, theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary"))}
         </View>
       ) : null}
       <View style={[styles.line, { maxWidth: `${m.maxWidth}%` }, outgoing ? styles.lineOutgoing : null]}>
+        {pictured && end ? (
+          // At the screen's edge, its foot on the bubble's
+          <View style={[styles.avatar, { start: m.avatarEdge - m.gutter - m.avatarInset }]}>
+            {isValidElement(avatar) && avatar.type === Avatar && (avatar.props as AvatarProps).size == null
+              ? cloneElement(avatar as ReactElement<AvatarProps>, { size: m.avatarSize })
+              : avatar}
+          </View>
+        ) : null}
         <View style={styles.bubbleSlot}>{lifted}</View>
         {mark}
       </View>
@@ -535,19 +642,39 @@ export type MessageTimeProps = {
 }
 
 /**
- * The time between messages, centered: on iOS 27 the day semibold and the time regular in 11 of the secondary label
- * ("Today 09:41"); on Android Google Messages' 12 in the variant gray.
+ * The time between messages, centered: on iOS the messenger's date pill (22 tall and round, 13 medium 6 in, in a row of
+ * 34: "Today", "November 28"); on Android Google Messages' 12 in the variant gray, the day medium.
  */
 function MessageTime({ day, time, children, style, testID }: MessageTimeProps) {
   const theme = useTheme()
-  const color = theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
-  const variant = theme.isAndroid ? "caption1" : "caption2"
+  if (!theme.isAndroid) {
+    const pill = pillColors(theme, false)
+    return (
+      <View testID={testID} accessibilityRole="header" style={[styles.pillRow, style]}>
+        <View style={[styles.pill, { minHeight: MESSAGE_PILL.height, paddingHorizontal: MESSAGE_PILL.dateInset, backgroundColor: pill.background }]}>
+          <TextColorProvider value={pill.color}>
+            <Text weight="medium" numberOfLines={1} align="center" style={{ fontSize: MESSAGE_PILL.size, lineHeight: MESSAGE_PILL.height, color: pill.color }}>
+              {children ?? (
+                <>
+                  {day}
+                  {day != null && time != null ? " " : null}
+                  {time}
+                </>
+              )}
+            </Text>
+          </TextColorProvider>
+        </View>
+      </View>
+    )
+  }
+  const color = theme.material.onSurfaceVariant
+  const variant = "caption1"
   return (
-    <View testID={testID} accessibilityRole="header" style={[styles.center, theme.isAndroid ? styles.centerAndroid : styles.centerIOS, style]}>
+    <View testID={testID} accessibilityRole="header" style={[styles.center, styles.centerAndroid, style]}>
       <Text variant={variant} weight="regular" align="center" style={{ color }}>
         {children ?? (
           <>
-            {day != null ? <Text variant={variant} weight={theme.isAndroid ? "medium" : "semibold"} style={{ color }}>{day}</Text> : null}
+            {day != null ? <Text variant={variant} weight="medium" style={{ color }}>{day}</Text> : null}
             {day != null && time != null ? " " : null}
             {time}
           </>
@@ -565,17 +692,45 @@ export type MessageSystemProps = {
   testID?: string
 }
 
-/** A quiet line between messages, centered in the secondary gray: what happened in the conversation, not a message. */
+/**
+ * A quiet line between messages, centered: what happened in the conversation, not a message. On iOS the messenger's
+ * service pill (13 regular 7 in, 22 tall a line); on Android Google Messages' 12 in the variant gray.
+ */
 function MessageSystem({ children, style, testID }: MessageSystemProps) {
   const theme = useTheme()
-  const color = theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
   // Words, with any inline text among them, are set in the line's text; a Text of its own takes its color
   const words = hasWords(children)
+  if (!theme.isAndroid) {
+    const pill = pillColors(theme, true)
+    // The messenger's lines 22 tall each, their text 17 apart: the pill 2.5 over the first and under the last
+    const line = theme.length("--message-service-line-height", 17)
+    return (
+      <View testID={testID} style={[styles.pillRow, style]}>
+        <View
+          style={[
+            styles.pill,
+            { minHeight: MESSAGE_PILL.height, paddingHorizontal: MESSAGE_PILL.serviceInset, paddingVertical: (MESSAGE_PILL.height - line) / 2, backgroundColor: pill.background },
+          ]}
+        >
+          <TextColorProvider value={pill.color}>
+            {words ? (
+              <Text weight="regular" align="center" style={{ fontSize: MESSAGE_PILL.size, lineHeight: line, color: pill.color }}>
+                {children}
+              </Text>
+            ) : (
+              children
+            )}
+          </TextColorProvider>
+        </View>
+      </View>
+    )
+  }
+  const color = theme.material.onSurfaceVariant
   return (
-    <View testID={testID} style={[styles.center, theme.isAndroid ? styles.centerAndroid : styles.centerIOS, styles.system, style]}>
+    <View testID={testID} style={[styles.center, styles.centerAndroid, style]}>
       <TextColorProvider value={color}>
         {words ? (
-          <Text variant={theme.isAndroid ? "caption1" : "caption2"} weight="regular" align="center" style={{ color }}>
+          <Text variant="caption1" weight="regular" align="center" style={{ color }}>
             {children}
           </Text>
         ) : (
@@ -605,7 +760,80 @@ const REACTED = { baseline: 29 / 3, out: 1, bottom: 17 / 3, gap: 6, under: 6 }
  * baseline 3 over their foot (a row of its own where that one has no room); over a photo, white in a capsule of black
  * at 30%, 18 tall with the time 7 in, 6 from the photo's end and foot.
  */
-export const MESSAGE_TIME = { size: 11, lineHeight: 13, drop: 4, rowBottom: 0.5, pill: { height: 18, inset: 6, padding: 7, fill: "rgba(0, 0, 0, 0.3)" } } as const
+export const MESSAGE_TIME = { size: 11, lineHeight: 13, drop: 4, rowBottom: 0.5, pill: { height: 18, inset: 6, padding: 7, fill: "rgba(0, 0, 0, 0.3)", color: "#ffffff" } } as const
+
+/**
+ * The messenger's checks after the time of an outgoing message, as its open-source iOS code draws them: 11 by 9 (its
+ * 11 of 17), a stroke of 0.99 with round ends and joins from 1 in; the sent one 1 after the time, the read one's second
+ * stroke 6 further (the long arm alone, its short one under the first's); the time keeps 13 for them, so they reach 5
+ * into the bubble's padding; their foot on the time's baseline (the box's top 8.47 over it).
+ */
+export const MESSAGE_RECEIPT = { width: 11, height: 9, room: 13, sent: 1, read: 7, top: 8.47, stroke: 0.99 } as const
+const CHECK_FULL =
+  "M0,4 L2.95157047,6.95157047 C2.97734507,6.97734507 3.01913396,6.97734507 3.04490857,6.95157047 C3.04548448,6.95099456 3.04604969,6.95040803 3.04660389,6.9498112 L9.5,0"
+const CHECK_PARTIAL = "M0.5,7 L7,0"
+/** The checks' room in the last line's unseen copy: two figure spaces of the time's size, a digit's width each. */
+const RECEIPT_ROOM = "\u2007\u2007"
+
+/** The checks: one when sent, two when read. A name of its own for assistive technologies, or none. */
+function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: string; label?: string }) {
+  const r = MESSAGE_RECEIPT
+  const check = (path: string, start: number) => (
+    <Svg width={r.width} height={r.height} viewBox={`-1 -1 ${r.width} ${r.height}`} style={[styles.check, { start }]}>
+      <Path d={path} stroke={color} strokeWidth={r.stroke} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </Svg>
+  )
+  return (
+    <View
+      {...(label != null ? { accessible: true, accessibilityRole: "image" as const, accessibilityLabel: label } : UNSEEN)}
+      pointerEvents="none"
+      style={styles.receipt}
+    >
+      {check(CHECK_FULL, r.sent)}
+      {receipt === "read" ? check(CHECK_PARTIAL, r.read) : null}
+    </View>
+  )
+}
+
+/**
+ * The messenger's seven colors of a sender's name in a group, in the order of Avatar's gradients: its day theme's,
+ * and its night's (their saturation at 0.7 and brightness at 1.2, as its code makes them).
+ */
+const AUTHOR_COLORS = {
+  light: ["#cc5049", "#d67722", "#955cdb", "#40a920", "#309eba", "#368ad1", "#c7508b"],
+  dark: ["#f58d87", "#ffb069", "#c697ff", "#73cb58", "#6bc8df", "#79bffb", "#ef8bbc"],
+} as const
+
+/**
+ * A sender's name color: the one of the seven the name keys to, as a gradient Avatar of that name (or the given
+ * color's); a name of other content takes the given color, blue by default. Each a token: --message-author-red, ...
+ */
+function authorInk(theme: Theme, author: ReactNode, color?: AvatarColor): string {
+  const index =
+    typeof author === "string" || typeof author === "number"
+      ? avatarColorIndex(String(author), color)
+      : color != null && color !== "secondary"
+        ? avatarColorIndex("", color)
+        : GRADIENT_NAMES.indexOf("blue")
+  const dark = theme.scheme === "dark"
+  return theme.color(`--message-author-${GRADIENT_NAMES[index]}`, (dark ? AUTHOR_COLORS.dark : AUTHOR_COLORS.light)[index]!)
+}
+
+/**
+ * The messenger's pills between messages: the date 22 tall and round, 13 medium 6 in, in a row of 34; a service line
+ * 13 regular 7 in. Without a wallpaper its day theme's are white at 80% with the words in 141,142,147, its night's
+ * black at 20% (the date) and 31,31,31 (a service line) under white words; --message-pill-background,
+ * --message-pill-color, --message-service-background.
+ */
+export const MESSAGE_PILL = { height: 22, size: 13, dateInset: 6, serviceInset: 7, margin: 6, edge: 16 } as const
+function pillColors(theme: Theme, service: boolean): { background: string; color: string } {
+  const dark = theme.scheme === "dark"
+  const date = theme.color("--message-pill-background", dark ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.8)")
+  return {
+    background: service ? theme.color("--message-service-background", dark ? "rgb(31, 31, 31)" : date) : date,
+    color: theme.color("--message-pill-color", dark ? "#ffffff" : "rgb(141, 142, 147)"),
+  }
+}
 
 /**
  * The time's color: the secondary gray in a gray bubble, the bubble's ink at 65% in the accent (the messenger's
@@ -761,12 +989,16 @@ const styles = StyleSheet.create({
   reactionAvatar: { overflow: "hidden", alignItems: "center", justifyContent: "center" },
   timeBelow: { alignSelf: "flex-end", marginTop: 2 },
   timeOver: { position: "absolute" },
+  timeRow: { flexDirection: "row", alignItems: "center" },
+  receipt: { width: MESSAGE_RECEIPT.room, height: MESSAGE_TIME.lineHeight },
+  check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },
+  avatar: { position: "absolute", bottom: 0 },
   timePill: { height: MESSAGE_TIME.pill.height, borderRadius: MESSAGE_TIME.pill.height / 2, paddingHorizontal: MESSAGE_TIME.pill.padding, justifyContent: "center", backgroundColor: MESSAGE_TIME.pill.fill },
+  pillRow: { alignSelf: "stretch", alignItems: "center", marginVertical: MESSAGE_PILL.margin, paddingHorizontal: MESSAGE_PILL.edge },
+  pill: { borderRadius: MESSAGE_PILL.height / 2, justifyContent: "center", maxWidth: "100%" },
   timeEnd: { marginStart: "auto", alignSelf: "flex-end" },
   status: { flexDirection: "row", alignItems: "center" },
   statusMark: { marginEnd: 4 },
   center: { alignSelf: "stretch", alignItems: "center" },
-  centerIOS: { marginTop: 4, marginBottom: 7, paddingHorizontal: 22 },
   centerAndroid: { marginTop: 8, marginBottom: 8, paddingHorizontal: 16 },
-  system: {},
 })

@@ -124,9 +124,10 @@ test("iOS: a paperclip and a microphone circle of 40 after the field, send in it
   const add = page.getByTestId("chat-voice-add")
   await expect(add).toHaveAttribute("aria-label", "Attach")
   await expect(add.locator("svg")).toHaveCount(1)
-  // The messenger's paperclip and microphone stand 23 and 24 tall in their circles: the icons at 28 and 30
-  expect(await add.locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(28)
-  expect(await page.getByTestId("chat-voice-voice").locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(30)
+  // Every icon of the composer at one size and stroke, --composer-icon-size (the kit's 20 on iOS): the paperclip, the
+  // microphone and, with text, the arrow
+  expect(await add.locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(20)
+  expect(await page.getByTestId("chat-voice-voice").locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(20)
   const box = await voiceField(page)
   const voice = await rect(page, "chat-voice-voice")
   await expect(page.getByTestId("chat-voice-voice")).toHaveAttribute("aria-label", "Record Audio")
@@ -145,6 +146,7 @@ test("iOS: a paperclip and a microphone circle of 40 after the field, send in it
   expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
   expect(Math.abs(typed.width - box.width)).toBeLessThan(0.6)
   expect(await page.getByTestId("chat-voice-send").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(2, 133, 255)")
+  expect(await page.getByTestId("chat-voice-send").locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(20)
   await page.getByTestId("chat-voice-send").click()
   await expect(page.getByText(/Sent: On my way\./)).toBeVisible()
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(1)
@@ -161,6 +163,10 @@ test("Android: the end circle records while the field is empty, in the primary c
   // The paperclip inside the field's start
   const add = await rect(page, "chat-voice-add")
   expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([0, 48])
+  // Every icon at the kit's 24 on Android
+  for (const id of ["chat-voice-add", "chat-voice-voice"]) {
+    expect(await page.getByTestId(id).locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(24)
+  }
   await page.getByTestId("chat-voice-voice").click()
   await expect(page.getByText(/Voice: 1$/)).toBeVisible()
   await page.getByTestId("chat-voice-input").fill("Ok")

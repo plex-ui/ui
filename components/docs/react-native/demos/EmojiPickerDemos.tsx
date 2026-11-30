@@ -139,7 +139,7 @@ function reactedIn(given: Given[], onPress: (symbol: string) => void) {
             emoji={symbol}
             selected={mine}
             onPress={mine ? () => onPress(symbol) : undefined}
-            avatars={by.map((one) => (one.mine ? <Avatar key="you" name="You" variant="gradient" color="info" /> : <Avatar key="sam" name="Sam" variant="gradient" />))}
+            avatars={by.map((one) => (one.mine ? <Avatar key="you" name="You" variant="gradient" color="success" /> : <Avatar key="sam" name="Sam" variant="gradient" />))}
           />
         );
       })}

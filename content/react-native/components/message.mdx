@@ -1,7 +1,7 @@
 ---
 title: Message
-description: A chat message in its bubble, with its run, its status, a failed send, the sender's name, a photo and a menu.
-metaDescription: A chat message in its bubble as a messenger draws it on iOS and Google Messages on Android, with runs from one sender, a status, a failed send that retries, the sender's name, a photo, a touch-and-hold menu, and the time and system lines between messages.
+description: A chat message in its bubble, with its run, its status, a failed send, the sender's name and picture, the time and checks, a photo and a menu.
+metaDescription: A chat message in its bubble as a messenger draws it on iOS and Google Messages on Android, with runs from one sender, a status, a failed send that retries, the sender's name and picture in a group, the time and read checks, a photo, a touch-and-hold menu, and the date and service pills between messages.
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
@@ -14,6 +14,8 @@ const [group, setGroup] = useState("single") // or "first", "middle", "last"
 const [status, setStatus] = useState("Delivered") // or "Read", none
 const [failed, setFailed] = useState(false)
 const [author, setAuthor] = useState(false)
+const [avatar, setAvatar] = useState(false)
+const [receipt, setReceipt] = useState("read") // or "sent", none
 const [media, setMedia] = useState(false)
 const [menu, setMenu] = useState(true)
 const [reactions, setReactions] = useState(true)
@@ -23,12 +25,13 @@ const [mine, setMine] = useState("👍") // the reader's own reaction
 const other = direction === "outgoing" ? "incoming" : "outgoing"
 const before = group === "middle" || group === "last"
 const after = group === "first" || group === "middle"
+const picture = avatar ? <Avatar name="Sam" variant="gradient" /> : undefined
 
 <ScrollView>
   <Message.Time day="Today" time="09:41" />
   <Message direction={other} time={time ? "09:41" : undefined}>Are you free on Saturday?</Message>
   {before && (
-    <Message direction={direction} group="first" author={author && direction === "incoming" ? "Sam" : undefined} time={time ? "09:42" : undefined}>
+    <Message direction={direction} group="first" author={author && direction === "incoming" ? "Sam" : undefined} avatar={picture} receipt={receipt} time={time ? "09:42" : undefined}>
       Yes, all day
     </Message>
   )}
@@ -36,6 +39,8 @@ const after = group === "first" || group === "middle"
     direction={direction}
     group={group}
     author={author && !before ? "Sam" : undefined}
+    avatar={picture}
+    receipt={receipt}
     status={after ? undefined : status}
     failed={failed}
     onRetry={() => setFailed(false)}
@@ -46,7 +51,7 @@ const after = group === "first" || group === "middle"
       reacted ? (
         <>
           <Message.Reaction emoji="❤️" avatars={<Avatar name="Sam" variant="gradient" />} />
-          {mine && <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" variant="gradient" color="info" />} onPress={() => setMine(null)} />}
+          {mine && <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" variant="gradient" color="success" />} onPress={() => setMine(null)} />}
         </>
       ) : undefined
     }
@@ -74,26 +79,52 @@ const after = group === "first" || group === "middle"
     {media ? <Image source={photo} style={{ width: 300, height: 225 }} /> : "Let’s go to the lake"}
   </Message>
   {after && (
-    <Message direction={direction} group="last" status={status} time={time ? "09:43" : undefined}>
+    <Message direction={direction} group="last" avatar={picture} receipt={receipt} status={status} time={time ? "09:43" : undefined}>
       I’ll bring a picnic
     </Message>
   )}
 </ScrollView>`
 
-export const conversationCode = `import { Message } from "@plexui/react-native"
+export const conversationCode = `import { Avatar, Composer, Message, Toolbar } from "@plexui/react-native"
+import { Clip } from "@plexui/react-native/icons"
+
+const anna = <Avatar name="Anna" variant="gradient" />
+const marco = <Avatar name="Marco" variant="gradient" />
+const nora = <Avatar name="Nora" variant="gradient" />
+const you = <Avatar name="You" variant="gradient" color="success" />
 
 <ScrollView>
-  <Message.System>You’re connected</Message.System>
-  <Message.Time day="Today" time="09:41" />
-  <Message direction="outgoing">Is the lake as cold as it looks?</Message>
-  <Message group="first">Colder. I swam anyway</Message>
-  <Message group="last">It was great</Message>
-  <Message direction="outgoing" group="first">Respect</Message>
-  <Message direction="outgoing" group="last" status="Read">
-    I need a warm-up lake first.
+  <Message.Time day="Today" />
+  <Message.System>Anna created the group</Message.System>
+  <Message author="Anna" avatar={anna} group="first" time="09:12">Who’s up for the lake on Saturday?</Message>
+  <Message
+    avatar={anna}
+    group="last"
+    time="09:12"
+    reacted={<Message.Reaction emoji="👍" selected avatars={<>{you}{marco}</>} onPress={takeBack} />}
+  >
+    The forecast says 24° and sunny
   </Message>
-  <Message.System>Message deleted</Message.System>
-</ScrollView>`
+  <Message direction="outgoing" group="first" time="09:14" receipt="read">Count me in</Message>
+  <Message direction="outgoing" group="last" time="09:14" receipt="read" reacted={<Message.Reaction emoji="🔥" count={3} />}>
+    I can bring the boat
+  </Message>
+  <Message author="Marco" avatar={marco} time="09:20">I’ll drive. Leaving at 8 from the station, two seats left</Message>
+  <Message author="Nora" avatar={nora} group="first" time="09:31">Last year’s view from the pier</Message>
+  <Message
+    avatar={nora}
+    group="last"
+    media
+    accessibilityLabel="Photo"
+    time="09:31"
+    reacted={<Message.Reaction emoji="❤️" avatars={<>{anna}{marco}</>} />}
+  >
+    <Image source={photo} style={{ width: 300, height: 225 }} />
+  </Message>
+  <Message direction="outgoing" time="09:41" receipt="read">Can’t wait!</Message>
+</ScrollView>
+<Toolbar floating>…</Toolbar>
+<Composer floating value={text} onChangeText={setText} onSend={send} addIcon={<Clip />} onAdd={attach} onVoice={record} />`
 
 <UsageBlock>{`import { Message } from "@plexui/react-native"`}</UsageBlock>
 
@@ -103,6 +134,8 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
 <span id="status" />
 <span id="failed" />
 <span id="author" />
+<span id="avatar" />
+<span id="receipt" />
 <span id="photo" />
 <span id="menu" />
 <span id="reactions" />
@@ -112,7 +145,8 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
 <ComponentPreview details={<>
   <p>A message stands at the trailing side in the sender&apos;s color when <code>direction</code> is <code>outgoing</code>, and at the leading side in gray when it is <code>incoming</code>, its row running the screen&apos;s width. On iOS the bubble is a messenger&apos;s, as its open-source iOS code lays it out and its conversations show at 430pt @3x: radius 16 with circular corners around 17pt words on lines of 22.67, the first baseline 21.33 under the top and the foot 11.67 under the last baseline (so one line is 33 tall), 10 at the sides; the bubble 10 from the screen&apos;s edge on the sender&apos;s side, where the tail&apos;s column is, and at least 41 from the other; in the accent with white words (outgoing) or a light gray (233, 233, 235; 38, 38, 41 at night). On Android Google Messages&apos;s, measured on the emulator: radius 20 around 16sp words on 24, 8 over and under and 16 at the sides, 8 from the screen&apos;s sides and at most 82% of the row, the incoming bubble in the surface container and the outgoing one in the accent&apos;s soft container.</p>
   <p><code>group</code> places the message in a run from one sender: <code>first</code>, <code>middle</code>, <code>last</code>, or <code>single</code> when it stands alone. On iOS the corners between the bubbles of a run are 8 on the sender&apos;s side, and the last of a run and a single message have the messenger&apos;s tail: the corner squared and a hook out of it whose foot is the bubble&apos;s, 4.75 out, cut by an ellipse, with a dip in the foot where it leaves the corner; 2pt between the bubbles of a run and 6.67 after it. On Android no message has a tail: the corners between the bubbles of a run are 4dp on the sender&apos;s side, 2dp between them and 16 after the run.</p>
-  <p><code>status</code> stands under the message, at its side: iOS&apos;s 11pt semibold gray, 6pt under the bubble and in line with its words, and Android&apos;s 12sp. A message that <code>failed</code> to send shows Not Delivered in red; on iOS a red exclamation mark beside the bubble retries (<code>onRetry</code>, named by <code>retryLabel</code>), on Android a press on the bubble does, as Google Messages&apos;s Tap to try again. <code>author</code> names the sender over the bubble in a group chat. <code>media</code> lets a photo fill the bubble, cut to its corners (on iOS 16, and 8 inside a run), with no padding and no tail.</p>
+  <p><code>status</code> stands under the message, at its side: iOS&apos;s 11pt semibold gray, 6pt under the bubble and in line with its words, and Android&apos;s 12sp. A message that <code>failed</code> to send shows Not Delivered in red; on iOS a red exclamation mark beside the bubble retries (<code>onRetry</code>, named by <code>retryLabel</code>), on Android a press on the bubble does, as Google Messages&apos;s Tap to try again.</p>
+  <p><code>author</code> names the sender on the first of a run in a group chat. On iOS it stands in the bubble over the words, as the messenger sets it: 14 semibold on one line, its baseline 18.67 under the bubble&apos;s top and the words&apos; first 40.33, 10 in as the words, in one of the messenger&apos;s seven name colors (red, orange, violet, green, cyan, blue, pink: its day theme&apos;s 204, 80, 73 and so on, its night&apos;s at 0.7 of their saturation and 1.2 of their brightness), the one a gradient <code>Avatar</code> of that name has, so a name and its picture match; <code>authorColor</code> sets it as an Avatar&apos;s <code>color</code>. On Android, and over a photo, the name stands over the bubble in the caption&apos;s gray. <code>avatar</code> sets the sender&apos;s picture by the last of an incoming run, its foot on the bubble&apos;s, every bubble of the run keeping its room: on iOS the messenger&apos;s 34 at 7 from the screen&apos;s edge with the bubbles at 48, on Android its Android app&apos;s 42 at 6 with the bubbles 48 further in; an Avatar is set to that size unless it has its own. <code>receipt</code> draws the messenger&apos;s checks after an outgoing message&apos;s time: one when <code>sent</code>, two when <code>read</code>, as its open-source iOS code draws them (11 by 9, a stroke of 0.99 with round ends, the second 6 after the first and only its long arm, their foot on the time&apos;s baseline; the time keeps 13 for them, so the second reaches 7.5 from the bubble&apos;s edge), opaque in the bubble&apos;s ink on iOS (white over a photo) and in the time&apos;s on Android; read after the time as Sent or Read (<code>receiptLabel</code>). <code>MESSAGE_RECEIPT</code> holds the measures. <code>media</code> lets a photo fill the bubble, cut to its corners (on iOS 16, and 8 inside a run), with no padding and no tail.</p>
   <p><code>menu</code> takes a context menu&apos;s items: a touch and hold lifts the bubble, its tail with it, and opens the menu over the screen (a right-click or a long press in a browser). <code>reactions</code> sets a bar of <code>ContextMenu.AccessoryItem</code>s over the lifted bubble, More last: Tapback&apos;s glass capsule on iOS, 7 over the bubble with the menu under it, and a popup card 8dp over it on Android (see <a href="/react-native/components/context-menu#accessory">Context Menu</a>); a press of one runs its <code>onPress</code> and closes the menu, and <code>reactionsLabel</code> names the bar (Reactions). <code>onPress</code> and <code>onLongPress</code> take a press of your own instead.</p>
   <p><code>reacted</code> shows the reactions given in the bubble, under its words, as a messenger draws them: a <code>Message.Reaction</code> each, laid out as the messenger&apos;s open-source iOS code does it and checked on its conversations (430pt @3x): a capsule 30 tall with the emoji&apos;s box of 20 at 11 in, then the pictures of who gave it (Avatars at 24, 4 after the emoji, every 14, each over the next, which is cut 1.5 around it so the capsule shows between them, their initials Avatar&apos;s own, half the circle as in every avatar; the capsule 68 wide with one, 82 with two, 94 with three) or a <code>count</code> (11 medium in the capsule&apos;s ink, 5 after the emoji and 9 from the end: 52 for one digit); 6 apart both ways, 1 out from the bubble&apos;s text, 9.67 under its last line&apos;s baseline (3 under the text&apos;s frame) and 5.67 over its foot. The colors are the messenger&apos;s day theme&apos;s: the reader&apos;s own is <code>selected</code>, the capsule filled with the accent and its count knocked out to the bubble&apos;s color (in iOS&apos;s outgoing bubble, white with the accent&apos;s), the others&apos; the accent at 10% (white at 10% there) flattened over the bubble&apos;s color; on Android the primary. A press on one runs its <code>onPress</code>: take back or give it. The capsules wrap onto more rows; each is a button of its own beside the bubble&apos;s content, which keeps the menu and the bubble&apos;s name, and VoiceOver and TalkBack read them as a list. Under a photo (<code>media</code>) they stand outside the bubble, 6 under it at the sender&apos;s side, in the colors of an incoming bubble&apos;s. The messenger shows the pictures while a message has three reactions or fewer in all, and counts after that. <code>MESSAGE_REACTION</code> holds the measures.</p>
   <p><code>time</code> sets the time inside the bubble at its end, as the messenger draws it: 11 regular, the secondary gray in the incoming bubble and the bubble&apos;s ink at 65% in iOS&apos;s outgoing one (Android&apos;s variant ink). It shares the last line where there is room for it, its baseline 4 under the line&apos;s, and takes a line of its own where there is none (the last line keeps room for an unseen copy, which a screen reader reads with the words); with reactions it stands at the end of their last row, 6 after the last capsule, its baseline 3 over their foot, and the bubble widens for it; over a photo it is white in a capsule of black at 30%, 18 tall, 6 from the photo&apos;s corner. A bubble with an <code>accessibilityLabel</code> reads the time after it. Words share the last line; other content (a Text with read marks) stands under the bubble&apos;s. <code>MESSAGE_TIME</code> holds the measures.</p>
@@ -123,8 +157,9 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
 ### Conversation
 
 <ComponentPreview details={<>
-  <p>Between the messages, <code>Message.Time</code> gives the day and time a run starts, centered: on iOS the day in 11pt semibold and the time regular, on Android 12sp with the day in medium. <code>Message.System</code> is a line of the app&apos;s own, centered and gray: a message deleted, a person added. A run&apos;s spacing comes with each message&apos;s <code>group</code>.</p>
-</>} code={conversationCode} previewMinHeight={480}>
+  <p>A messenger&apos;s group chat with every part of a conversation: the day and a service line, runs from three people with their names in the bubbles and their pictures by the last of each run, the reader&apos;s runs with the time and the checks, reactions with who gave them or a count, a photo, the conversation&apos;s bar over it and the composer under it. A message sent joins the reader&apos;s last run with one check; a press on the reader&apos;s thumbs up takes it back.</p>
+  <p><code>Message.Time</code> gives the day a run starts, centered: on iOS the messenger&apos;s date pill, 22 tall and round with its words 13 medium 6 in, in a row of 34; on Android 12sp with the day in medium. <code>Message.System</code> is a line of the app&apos;s own: a person added, a message pinned; on iOS the messenger&apos;s service pill, 13 regular 7 in, 22 tall a line. Without a wallpaper the messenger&apos;s pills are white at 80% under its gray words (141, 142, 147) by day, and black at 20% (the date) or 31, 31, 31 (a service line) under white ones at night; <code>MESSAGE_PILL</code> holds the measures. A run&apos;s spacing comes with each message&apos;s <code>group</code>.</p>
+</>} code={conversationCode} previewMinHeight={720}>
   <RNExample demo="message/Conversation" />
 </ComponentPreview>
 
@@ -136,6 +171,10 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
 | Look | Radius 16 with 8 inside a run, the messenger&apos;s tail on the last of a run, the accent and a light gray | Radius 20 with 4dp corners inside a run, no tail, the accent&apos;s soft container and the surface container |
 | `reacted` | A messenger&apos;s capsules in the bubble: 30 tall, the emoji and pictures of 24, the reader&apos;s in the accent (white in an outgoing bubble); under a photo, outside it | The same capsules, the reader&apos;s in the primary |
 | `time` | The messenger&apos;s time in the bubble: 11pt on the last line or the reactions&apos; row, a dark capsule over a photo | The same, 11sp in the variant ink |
+| `author` | The messenger&apos;s name in the bubble over the words, 14 semibold in the sender&apos;s color | Over the bubble, Google Messages&apos;s caption |
+| `avatar` | 34 at 7 by the last of a run, the bubbles at 48 | 42 at 6, the bubbles 48 further in |
+| `receipt` | The messenger&apos;s checks after the time, in the bubble&apos;s ink | The same checks in the time&apos;s ink |
+| `Message.Time`, `Message.System` | The messenger&apos;s date and service pills | Google Messages&apos;s centered lines |
 
 ## API
 
@@ -149,7 +188,11 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
   { prop: "failed", type: "boolean", default: "false", description: "The message was not sent: Not Delivered in red, and a retry (a red mark beside the bubble on iOS, a press on the bubble on Android)" },
   { prop: "onRetry", type: "() => void", description: "Called by the retry of a failed message" },
   { prop: "retryLabel", type: "string", default: '"Try Again"', description: "The retry's name for assistive technologies" },
-  { prop: "author", type: "ReactNode", description: "The sender's name over the bubble, in a group chat" },
+  { prop: "author", type: "ReactNode", description: "The sender's name on the first of a run in a group chat: in the bubble over the words in the sender's color on iOS, over the bubble on Android and over a photo" },
+  { prop: "authorColor", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', description: "The name's color on iOS, as an Avatar's color; by default the one a gradient Avatar of that name has" },
+  { prop: "avatar", type: "ReactNode", description: "The sender's picture by the last of an incoming run, its foot on the bubble's: an Avatar, set to 34 on iOS and 42 on Android unless it has a size; pass it to every message of the run" },
+  { prop: "receipt", type: '"sent" | "read"', description: "The checks after an outgoing message's time: one when sent, two when read" },
+  { prop: "receiptLabel", type: "string", default: '"Sent" or "Read"', description: "The checks' words for assistive technologies, read after the time" },
   { prop: "media", type: "boolean", default: "false", description: "The content fills the bubble, cut to its corners, with no padding and no tail: a photo (the messenger shows a 4:3 one 300 wide)" },
   { prop: "menu", type: "ReactNode", description: "ContextMenu items: a touch and hold lifts the bubble and opens them" },
   { prop: "reactions", type: "ReactNode", description: "ContextMenu.AccessoryItems over the lifted bubble, with its menu: a row of reactions, More last" },
@@ -179,13 +222,13 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 
-`MESSAGE_REACTION` holds its measures: `height` 30, `start` 11 (the emoji in), `emoji` 20 (its box), `gap` 4 (to the pictures), `avatar` 24, `overlap` 10, `cut` 1.5, `avatarEnd` 9 (7 with three pictures), `countGap` 5, `count` 11, `countEnd` 9. `MESSAGE_TIME` holds the time&apos;s: `size` 11, `lineHeight` 13, `drop` 4 (under the last line&apos;s baseline), `rowBottom` 0.5 (its box over the capsules&apos; foot), and the photo&apos;s capsule (`pill`: `height` 18, `inset` 6, `padding` 7, `fill` black at 30%).
+`MESSAGE_REACTION` holds its measures: `height` 30, `start` 11 (the emoji in), `emoji` 20 (its box), `gap` 4 (to the pictures), `avatar` 24, `overlap` 10, `cut` 1.5, `avatarEnd` 9 (7 with three pictures), `countGap` 5, `count` 11, `countEnd` 9. `MESSAGE_TIME` holds the time&apos;s: `size` 11, `lineHeight` 13, `drop` 4 (under the last line&apos;s baseline), `rowBottom` 0.5 (its box over the capsules&apos; foot), and the photo&apos;s capsule (`pill`: `height` 18, `inset` 6, `padding` 7, `fill` black at 30%, `color` white). `MESSAGE_RECEIPT` holds the checks&apos;: `width` 11, `height` 9, `room` 13 (after the time), `sent` 1 and `read` 7 (their start after the time), `top` 8.47 (their box over the time&apos;s baseline), `stroke` 0.99. `MESSAGE_PILL` holds the pills&apos;: `height` 22, `size` 13, `dateInset` 6, `serviceInset` 7, `margin` 6 (over and under), `edge` 16 (from the screen&apos;s sides).
 
 ### Message.Time
 
 <PropsTable data={[
-  { prop: "day", type: "ReactNode", description: "The day, semibold on iOS: Today, Mon, Mar 3" },
-  { prop: "time", type: "ReactNode", description: "The time after it, regular: 09:41" },
+  { prop: "day", type: "ReactNode", description: "The day: Today, Mon, November 28; in the pill on iOS, medium on Android" },
+  { prop: "time", type: "ReactNode", description: "A time after it: 09:41" },
   { prop: "children", type: "ReactNode", description: "Any content instead of day and time" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
   { prop: "testID", type: "string", description: "Test id" },
@@ -194,11 +237,11 @@ export const conversationCode = `import { Message } from "@plexui/react-native"
 ### Message.System
 
 <PropsTable data={[
-  { prop: "children", type: "ReactNode", description: "The line: a message deleted, a person added" },
+  { prop: "children", type: "ReactNode", description: "The line: a person added, a message pinned; in the service pill on iOS" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 
 ### Tokens
 
-`--message-gutter` (the sender's side), `--message-radius`, `--message-join-radius`, `--message-padding-inline`, `--message-font-size`, `--message-line-height`, `--message-gap`, `--message-group-gap`, on iOS `--message-gutter-far` (the other side), `--message-first-baseline`, `--message-last-baseline-foot` and `--message-min-width` (32, the messenger's least bubble), on Android `--message-max-width` (a percent of the row) and `--message-padding-block`, `--message-outgoing-background`, `--message-outgoing-color`, `--message-incoming-background` and `--message-incoming-color` set the bubble on both platforms; each defaults to the platform's measure.
+`--message-gutter` (the sender's side), `--message-radius`, `--message-join-radius`, `--message-padding-inline`, `--message-font-size`, `--message-line-height`, `--message-gap`, `--message-group-gap`, on iOS `--message-gutter-far` (the other side), `--message-first-baseline`, `--message-last-baseline-foot` and `--message-min-width` (32, the messenger's least bubble), the name's `--message-author-font-size`, `--message-author-line-height`, `--message-author-baseline` and `--message-author-text-baseline` and its colors `--message-author-red`, `--message-author-orange`, `--message-author-violet`, `--message-author-green`, `--message-author-cyan`, `--message-author-blue` and `--message-author-pink`, the pills' `--message-pill-background`, `--message-pill-color`, `--message-service-background` and `--message-service-line-height`, the picture's `--message-avatar-size`, `--message-avatar-edge` and `--message-avatar-inset` (both platforms), on Android `--message-max-width` (a percent of the row) and `--message-padding-block`, `--message-outgoing-background`, `--message-outgoing-color`, `--message-incoming-background` and `--message-incoming-color` set the bubble on both platforms; each defaults to the platform's measure.

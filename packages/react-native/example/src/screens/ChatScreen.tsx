@@ -98,8 +98,132 @@ export function ChatScreen() {
   // The bar's chevron opens it into the emoji panel; a pick reacts and joins the recent ones, first in the panel
   const [panelLast, setPanelLast] = useState("None")
   const [panelRecents, setPanelRecents] = useState<string[]>(REACTIONS.map(([emoji]) => emoji))
+  // The group chat: the reader's thumbs up on Anna's message, what the reader sends joins their last run
+  const [groupThumb, setGroupThumb] = useState(true)
+  const [groupDraft, setGroupDraft] = useState("")
+  const [groupSent, setGroupSent] = useState<string[]>([])
+  const groupRun = ["Can't wait!", ...groupSent]
   return (
     <>
+      <Section
+        title="Group chat"
+        note={`A messenger's group: the day, a service line, names in the bubbles in their colors, the pictures by the last of a run, times and checks, reactions, a photo. Sent: ${groupSent.length}`}
+      >
+        <View style={styles.bleed} testID="group">
+          <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="group-bar">
+            <Toolbar.Leading>
+              <NavigationButton action="back" />
+            </Toolbar.Leading>
+            <Toolbar.Title avatar={<Avatar name="Lake Saturday" variant="gradient" />} avatarPlacement={android ? undefined : "end"} subtitle="4 members">
+              Lake Saturday
+            </Toolbar.Title>
+            {android ? (
+              <Toolbar.Trailing>
+                <IconButton icon={<Phone />} accessibilityLabel="Call" />
+                <IconButton icon={<DotsVertical />} accessibilityLabel="More" />
+              </Toolbar.Trailing>
+            ) : null}
+          </Toolbar>
+          <Message.Time day="Today" testID="group-day" />
+          <Message.System testID="group-service">Anna created the group</Message.System>
+          <Message author="Anna" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time="09:12" testID="group-anna-1">
+            Who's up for the lake on Saturday?
+          </Message>
+          <Message
+            avatar={<Avatar name="Anna" variant="gradient" />}
+            group="last"
+            time="09:12"
+            testID="group-anna-2"
+            reacted={
+              <Message.Reaction
+                emoji={"\u{1F44D}"}
+                selected={groupThumb}
+                avatars={
+                  groupThumb ? (
+                    <>
+                      <Avatar name="You" variant="gradient" color="success" />
+                      <Avatar name="Marco" variant="gradient" />
+                    </>
+                  ) : (
+                    <Avatar name="Marco" variant="gradient" />
+                  )
+                }
+                onPress={() => setGroupThumb((was) => !was)}
+                testID="group-thumb"
+              />
+            }
+          >
+            The forecast says 24° and sunny
+          </Message>
+          <Message direction="outgoing" group="first" time="09:14" receipt="read" testID="group-out-1">
+            Count me in
+          </Message>
+          <Message
+            direction="outgoing"
+            group="last"
+            time="09:14"
+            receipt="read"
+            testID="group-out-2"
+            reacted={<Message.Reaction emoji={"\u{1F525}"} count={3} testID="group-fire" />}
+          >
+            I can bring the boat
+          </Message>
+          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20" testID="group-marco">
+            I'll drive. Leaving at 8 from the station, two seats left
+          </Message>
+          <Message author="Nora" avatar={<Avatar name="Nora" variant="gradient" />} group="first" time="09:31" testID="group-nora-1">
+            Last year's view from the pier
+          </Message>
+          <Message
+            avatar={<Avatar name="Nora" variant="gradient" />}
+            group="last"
+            media
+            accessibilityLabel="Photo"
+            time="09:31"
+            testID="group-nora-photo"
+            reacted={
+              <Message.Reaction
+                emoji={"\u2764\uFE0F"}
+                avatars={
+                  <>
+                    <Avatar name="Anna" variant="gradient" />
+                    <Avatar name="Marco" variant="gradient" />
+                  </>
+                }
+                testID="group-heart"
+              />
+            }
+          >
+            <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
+          </Message>
+          {groupRun.map((text, index) => (
+            <Message
+              key={index}
+              direction="outgoing"
+              group={groupRun.length === 1 ? "single" : index === 0 ? "first" : index === groupRun.length - 1 ? "last" : "middle"}
+              time="09:41"
+              receipt={index === 0 ? "read" : "sent"}
+              testID={`group-out-run-${index}`}
+            >
+              {text}
+            </Message>
+          ))}
+          <Composer
+            testID="group-composer"
+            value={groupDraft}
+            onChangeText={setGroupDraft}
+            onSend={() => {
+              const text = groupDraft.trim()
+              if (text) setGroupSent((was) => [...was, text])
+              setGroupDraft("")
+            }}
+            addIcon={<Clip />}
+            addLabel="Attach"
+            onAdd={() => undefined}
+            onVoice={() => undefined}
+          />
+        </View>
+      </Section>
       <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}`}>
         <View style={styles.bleed}>
           <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="chat-bar">
@@ -275,7 +399,7 @@ export function ChatScreen() {
             reacted={
               <>
                 <Message.Reaction emoji="❤️" avatars={<Avatar name="Sam" variant="gradient" />} testID="chat-reacted-heart" />
-                {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" variant="gradient" color="info" />} onPress={() => setMine(null)} testID="chat-reacted-mine" /> : null}
+                {mine ? <Message.Reaction emoji={mine} selected avatars={<Avatar name="You" variant="gradient" color="success" />} onPress={() => setMine(null)} testID="chat-reacted-mine" /> : null}
               </>
             }
           >
@@ -290,7 +414,7 @@ export function ChatScreen() {
                 <Message.Reaction emoji={"\u{1F525}"} count={3} testID="chat-reacted-count" />
                 <Message.Reaction emoji={"\u{1F602}"} selected avatars={
                     <>
-                      <Avatar name="You" variant="gradient" color="info" />
+                      <Avatar name="You" variant="gradient" color="success" />
                       <Avatar name="Sam" variant="gradient" />
                     </>
                   } testID="chat-reacted-two" />
@@ -360,10 +484,8 @@ export function ChatScreen() {
         </View>
       </Section>
       <Section title="Emoji keyboard" note={`In the keyboard's place under the composer. Draft: ${note || "None"}`}>
-        <View style={[styles.bleed, styles.panelChat]} testID="chat-panel">
-          <View style={styles.panelTranscript}>
-            <Message group="single">Send me something nice</Message>
-          </View>
+        <View style={styles.bleed} testID="chat-panel">
+          <Message group="single">Send me something nice</Message>
           <Composer
             testID="chat-panel-composer"
             value={note}
@@ -413,9 +535,6 @@ const LAKE = { uri: "https://images.unsplash.com/photo-1439066615861-d1af74d7400
 const styles = StyleSheet.create({
   // The section's 16 aside: a conversation runs the screen's width, its messages keep their own insets
   bleed: { marginHorizontal: -16 },
-  // A chat's end: the conversation over its composer, the emoji panel under it
-  panelChat: { height: 560, justifyContent: "flex-end" },
-  panelTranscript: { flex: 1, justifyContent: "flex-end", paddingBottom: 8 },
-  // A 4:3 photo as wide as the messenger shows one (300, the most its code gives a photo); the lake's blue till it loads
-  photo: { width: 300, height: 225, backgroundColor: "#5B7FA6" },
+  // A 4:3 photo as wide as the messenger shows one (300, the most its code gives a photo)
+  photo: { width: 300, height: 225 },
 })

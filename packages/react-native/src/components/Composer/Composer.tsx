@@ -1,4 +1,4 @@
-import { cloneElement, createContext, isValidElement, useContext, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from "react"
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from "react"
 import {
   Platform,
   Text as NativeText,
@@ -6,7 +6,6 @@ import {
   View,
   StyleSheet,
   useWindowDimensions,
-  type GestureResponderEvent,
   type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
@@ -22,6 +21,7 @@ import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialSend } from "../Icon/material"
 import { Menu } from "../Menu/Menu"
@@ -45,15 +45,16 @@ export type ComposerProps = {
   /** The name of the "+" for assistive technologies. @default "Add" */
   addLabel?: string
   /**
-   * The add button's icon instead of the plus: a paperclip, as a messenger attaches. iOS draws it at 28 (a messenger's
-   * paperclip stands 23pt tall in its circle of 40), Android at 24.
+   * The add button's icon instead of the plus: a paperclip, as a messenger attaches, at the composer's one icon size
+   * (`--composer-icon-size`: 20 on iOS, 24 on Android), so it matches the plus and the microphone in size and stroke;
+   * on iOS it is the kit's glass Button, as a bar's.
    */
   addIcon?: ReactNode
   /**
-   * A voice message: while the field is empty a microphone stands at the end, a glass circle of 40 after the field on
-   * iOS with the microphone at 30, 24pt tall (as a messenger's), the end button in the primary container on Android
-   * (Google Messages'). Text turns it into
-   * send: on iOS the circle fills with the accent and send leaves the field, so the field keeps its width.
+   * A voice message: while the field is empty a microphone stands at the end, the kit's glass Button of 40 after the
+   * field on iOS with the microphone at the composer's icon size, the end button in the primary container on Android
+   * (Google Messages'). Text turns it into send: on iOS the bar's prominent Button in the accent, and send leaves the
+   * field, so the field keeps its width.
    */
   onVoice?: () => void
   /** The microphone's name for assistive technologies. @default "Record Audio" */
@@ -95,10 +96,12 @@ type Metrics = {
 }
 
 /**
- * On iOS a messenger's composer measured at 3x: a glass circle of 40 before the field (and one after it, `onVoice`) and
+ * On iOS a messenger's composer measured at 3x: a glass circle of 40 before the field (and one after it, `onVoice`), the
+ * kit's Buttons as a bar's items at the field's height, and
  * a glass field capsule of 40, 6 apart; 26 from the screen's sides and 28 from its bottom edge without the keyboard (a
  * bottom bar's place), 8 from the sides and over the keyboard with it; 17pt text 12 in. The send button in the field is
- * Messages' (iOS 27.2), a 38×28 accent capsule 6 in from the field's end, there once there is text. Google Messages on
+ * Messages' (iOS 27.2), a 38×28 accent capsule 6 in from the field's end (the bar's prominent Button at 28, its icon
+ * 9 from its ends), there once there is text. Google Messages on
  * Android: a field capsule of 56 in the surface container, its add 24 from its start and the text at 49.5, 16sp on
  * 24; the send button a 56dp circle in the primary 8 from it; 8 from the screen's sides and over the keyboard or the
  * navigation bar.
@@ -166,6 +169,15 @@ function ComposerRoot({
   const panel = useKeyboardPanel()
   const keyboard = keyboardHeight > 0 || panel > 0
   const m = metrics(theme, keyboard)
+  const icon = iconSize(theme)
+  // The composer's buttons are the kit's Button, as a bar's items: on iOS 26's glass circles at the field's height for
+  // the add and the microphone, the send the bar's prominent one in the accent, every glyph at the one icon size
+  const barItem = useMemo<BarItemStyle>(
+    () => ({ height: m.height, fontSize: m.fontSize, lineHeight: m.lineHeight, weight: "regular", prominentWeight: "semibold", iconSize: icon, gutter: (m.height - icon) / 2 }),
+    [m.height, m.fontSize, m.lineHeight, icon],
+  )
+  // Messages' send in the field: the prominent Button at 28, its icon 9 from its ends (38 wide)
+  const fieldSend = useMemo<BarItemStyle>(() => ({ ...barItem, height: SEND_IOS.height, gutter: (SEND_IOS.width - icon) / 2 }), [barItem, icon])
   // The keyboard drawn on the web (iOS): the composer moves with it, as a phone animates it with its keyboard, its sides
   // from their place at rest to their place over the keys as the keys rise (at once, it jumped at the first and the last
   // of the keyboard's frames)
@@ -241,15 +253,26 @@ function ComposerRoot({
         testID={testID ? `${testID}-add` : undefined}
       >
         {addIcon != null ? (
-          <IconDefaultsProvider size={24} color={iconColor}>
+          <IconDefaultsProvider size={icon} color={iconColor}>
             {addIcon}
           </IconDefaultsProvider>
         ) : (
-          <PlusCircle size={24} color={iconColor} />
+          <PlusCircle size={icon} color={iconColor} />
         )}
       </Pressable>
     ) : (
-      <AddCircle label={addLabel} icon={addIcon} onPress={addMenu == null ? onAdd : undefined} disabled={disabled} color={iconColor} testID={testID ? `${testID}-add` : undefined} />
+      <ComposerButton
+        bar={barItem}
+        uniform
+        variant="ghost"
+        accessibilityLabel={addLabel}
+        onPress={addMenu == null ? onAdd : undefined}
+        disabled={disabled}
+        style={styles.end}
+        testID={testID ? `${testID}-add` : undefined}
+      >
+        {addIcon ?? <PlusLg />}
+      </ComposerButton>
     )
     if (addMenu == null) return button
     return (
@@ -339,26 +362,16 @@ function ComposerRoot({
       style={[styles.androidSend, { width: m.height, height: m.height, borderRadius: m.height / 2, backgroundColor: theme.material.primaryContainer }]}
       testID={testID ? `${testID}-voice` : undefined}
     >
-      <Mic size={24} color={theme.material.onPrimaryContainer} />
+      <Mic size={icon} color={theme.material.onPrimaryContainer} />
     </Pressable>
   ) : hasText ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={sendLabel}
-      accessibilityState={{ disabled: !canSend }}
-      onPress={send}
-      disabled={!canSend}
-      style={[styles.iosAdd, styles.iosSend, { backgroundColor: theme.colors.accent }, canSend ? null : styles.dim]}
-      testID={testID ? `${testID}-send` : undefined}
-    >
-      <ArrowUpLg size={20} color={theme.color("--color-text-accent-solid", "#ffffff")} />
-    </Pressable>
+    <ComposerButton bar={barItem} uniform variant="solid" accessibilityLabel={sendLabel} onPress={send} disabled={!canSend} style={styles.end} testID={testID ? `${testID}-send` : undefined}>
+      <ArrowUpLg />
+    </ComposerButton>
   ) : (
-    <Glass radius={20} interactive style={styles.iosAdd}>
-      <Pressable accessibilityRole="button" accessibilityLabel={voiceLabel} onPress={onVoice} disabled={disabled} style={styles.fill} testID={testID ? `${testID}-voice` : undefined}>
-        <Mic size={30} color={iconColor} />
-      </Pressable>
-    </Glass>
+    <ComposerButton bar={barItem} uniform variant="ghost" accessibilityLabel={voiceLabel} onPress={onVoice} disabled={disabled} style={styles.end} testID={testID ? `${testID}-voice` : undefined}>
+      <Mic />
+    </ComposerButton>
   )
 
   const sendButton = voice && android ? voiceButton : android ? (
@@ -375,30 +388,20 @@ function ComposerRoot({
       ]}
       testID={testID ? `${testID}-send` : undefined}
     >
-      <MaterialSend size={24} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
+      <MaterialSend size={icon} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
     </Pressable>
   ) : hasText && !endCircle ? (
-    <Pressable
-      accessibilityRole="button"
+    <ComposerButton
+      bar={fieldSend}
+      variant="solid"
       accessibilityLabel={sendLabel}
-      accessibilityState={{ disabled: !canSend }}
       onPress={send}
       disabled={!canSend}
-      style={[
-        styles.iosSend,
-        {
-          width: SEND_IOS.width,
-          height: SEND_IOS.height,
-          borderRadius: SEND_IOS.height / 2,
-          margin: SEND_IOS.inset,
-          backgroundColor: theme.colors.accent,
-        },
-        canSend ? null : styles.dim,
-      ]}
+      style={[styles.end, { margin: SEND_IOS.inset }]}
       testID={testID ? `${testID}-send` : undefined}
     >
-      <ArrowUpLg size={18} color={theme.color("--color-text-accent-solid", "#ffffff")} />
-    </Pressable>
+      <ArrowUpLg />
+    </ComposerButton>
   ) : null
 
   const fieldContent = (
@@ -457,31 +460,26 @@ function ComposerRoot({
 ComposerRoot.displayName = "Composer"
 
 /**
- * iOS 27.2's "+": a glass circle of 40 (no button size is 40 on iOS) with its 14.7pt plus, PlusLg at 20; an app's own
- * icon at 28, as a messenger's paperclip stands 23pt tall in its circle. A Menu.Trigger gives it its press and its
- * popup state.
+ * The composer's icons at one size, so at one stroke (the kit draws its icons with a stroke of 2 on 24): the control
+ * scale's lg (20) on iOS, where iOS 27.2's plus stands 14.7pt tall in its circle (PlusLg at 20), and its 2xl (24) on
+ * Android, Material's; `--composer-icon-size`. A messenger's paperclip and microphone are taller (23 and 24pt) but
+ * thinner: the kit's set draws them at the plus's size and stroke rather than thicker. The iOS buttons take it as their
+ * bar's icon size.
  */
-function AddCircle({
-  label,
-  icon,
-  onPress,
-  disabled,
-  color,
-  testID,
-  ...aria
-}: { label: string; icon?: ReactNode; onPress?: (event: GestureResponderEvent) => void; disabled: boolean; color: string; testID?: string; "aria-haspopup"?: string; "aria-expanded"?: boolean }) {
+function iconSize(theme: Theme): number {
+  return theme.length("--composer-icon-size", theme.isAndroid ? theme.length("--control-icon-size-2xl", 24) : theme.length("--control-icon-size-lg", 20))
+}
+
+/**
+ * A button of the composer: the kit's Button as a bar's item (BarItemContext), so it draws as the Toolbar's do, glass
+ * for a ghost one and the prominent accent for a solid one, at the bar's height and icon size. A Menu.Trigger gives
+ * it its press and its popup state through its props.
+ */
+function ComposerButton({ bar, ...props }: ButtonProps & { bar: BarItemStyle }) {
   return (
-    <Glass radius={20} interactive style={styles.iosAdd}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} disabled={disabled} style={styles.fill} testID={testID} {...aria}>
-        {icon != null ? (
-          <IconDefaultsProvider size={28} color={color}>
-            {icon}
-          </IconDefaultsProvider>
-        ) : (
-          <PlusLg size={20} color={color} />
-        )}
-      </Pressable>
-    </Glass>
+    <BarItemContext.Provider value={bar}>
+      <Button {...props} />
+    </BarItemContext.Provider>
   )
 }
 
@@ -497,7 +495,8 @@ export type ComposerAdornmentProps = {
 
 /**
  * A control inside the field's end (`endAdornment`): Google Messages' emoji and gallery, a 24dp icon in the variant
- * gray in a 48dp target; on iOS a 22pt icon in the secondary gray, its target the field's height.
+ * gray in a 48dp target; on iOS an icon in the secondary gray, its target the field's height; at the composer's one icon
+ * size (20 on iOS, 24 on Android).
  */
 function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDisabled, testID }: ComposerAdornmentProps) {
   const theme = useTheme()
@@ -505,7 +504,7 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
   const composer = useContext(ComposerContext)
   const disabled = ownDisabled || composer.disabled
   const android = theme.isAndroid
-  const size = android ? 24 : 22
+  const size = iconSize(theme)
   const color = android ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
   return (
     <Pressable
@@ -545,10 +544,9 @@ const styles = StyleSheet.create({
   mirror: { position: "absolute", start: 0, end: 0, top: 0, opacity: 0 },
   input: { margin: 0, padding: 0, textAlignVertical: "top" },
   adornment: { flexDirection: "row", alignItems: "center" },
-  iosSend: { alignItems: "center", justifyContent: "center", borderCurve: "continuous" },
   androidAdd: { width: 48, alignItems: "center", justifyContent: "center" },
-  iosAdd: { width: 40, height: 40, borderRadius: 20 },
-  fill: { flex: 1, alignItems: "center", justifyContent: "center", borderRadius: 20 },
+  // A button stands on the row's foot and the field's, as the field grows (a Button stands at its top by default)
+  end: { alignSelf: "flex-end" },
   androidSend: { alignItems: "center", justifyContent: "center" },
   dim: { opacity: 0.38 },
   adornmentButton: { alignItems: "center", justifyContent: "center" },

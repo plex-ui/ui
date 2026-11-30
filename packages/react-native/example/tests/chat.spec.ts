@@ -120,12 +120,13 @@ test("a failed send retries: the red mark on iOS, a press on the bubble on Andro
   await expect(page.getByTestId("chat-failed").getByText("Delivered", { exact: true })).toBeVisible()
 })
 
-test("a group chat names the sender over the bubble; a photo fills its bubble with no tail", async ({ page }) => {
+test("a group chat names the sender in the bubble on iOS; a photo fills its bubble with no tail", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const name = (await page.getByTestId("chat-author").getByText("Sam", { exact: true }).boundingBox())!
   const first = await box(page, "chat-author")
-  expect(name.y + name.height).toBeLessThanOrEqual(first.y + 0.5)
-  expect(Math.abs(name.x - (first.x + 10))).toBeLessThan(1.5)
+  expect(name.y).toBeGreaterThan(first.y)
+  expect(name.y + name.height).toBeLessThan(first.y + first.height)
+  expect(Math.abs(name.x - (first.x + 10))).toBeLessThan(0.5)
   // A 4:3 photo as wide as the messenger shows one, cut to the bubble's corners (8 on the sender's side after a run's
   // first), with no tail
   const photo = await box(page, "chat-photo")
@@ -767,4 +768,120 @@ test("the keyboard opens the reactions panel: Enter on the chevron, the field ta
   await page.keyboard.press("Enter")
   await expect(page.getByText("Last: Party popper")).toBeVisible()
   await expect(page.getByRole("group", { name: "Emoji" })).toHaveCount(0)
+})
+
+/** A text's baseline from its box: its half leading and the face's ascent (Inter's 0.969 of 1.211, Roboto's 0.928 of 1.172). */
+const textBaseline = (page: Page, message: string, text: RegExp) =>
+  page
+    .getByTestId(message)
+    .getByText(text)
+    .first()
+    .evaluate((element) => {
+      const style = getComputedStyle(element)
+      const size = parseFloat(style.fontSize)
+      const roboto = /roboto/i.test(style.fontFamily)
+      const [ascent, descent] = roboto ? [0.928, 0.244] : [0.969, 0.242]
+      // The first line's: its height the text's line height
+      const rect = element.getBoundingClientRect()
+      const line = parseFloat(style.lineHeight)
+      return { x: rect.x, y: rect.y, baseline: rect.y + (line - size * (ascent + descent)) / 2 + size * ascent, color: style.color, size }
+    })
+
+/** The checks after a message's time: each one's box, and the drawn time's end. */
+const checksOf = (page: Page, message: string) =>
+  page.getByTestId(`${message}-bubble`).evaluate((root) => {
+    const body = root.querySelector(":scope > div")!.getBoundingClientRect()
+    const checks = Array.from(root.querySelectorAll("svg"))
+      .map((svg) => svg.getBoundingClientRect())
+      .filter((rect) => Math.round(rect.width) === 11 && Math.round(rect.height) === 9)
+      .map((rect) => ({ fromEnd: body.right - rect.right, top: rect.y - body.y }))
+    const label = root.querySelector('[role="img"]')?.getAttribute("aria-label") ?? null
+    // The checks' color as the browser resolves it
+    const probe = document.createElement("span")
+    probe.style.color = root.querySelector("svg path[stroke]")?.getAttribute("stroke") ?? ""
+    document.body.appendChild(probe)
+    const stroke = getComputedStyle(probe).color
+    probe.remove()
+    return { checks, label, stroke }
+  })
+
+test("iOS group chat: the name in the bubble in its color, the picture by the last of a run, the checks, the pills", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await page.getByTestId("group").scrollIntoViewIfNeeded()
+  const group = (await page.getByTestId("group").boundingBox())!
+  // The name inside the first of a run: semibold 14, its baseline 18.67 under the bubble's top, the words' first
+  // 40.33; 10 in, as the words; in the color its avatar's gradient has for that name (Anna orange, Marco red, Nora
+  // violet)
+  const anna = await box(page, "group-anna-1")
+  const name = await textBaseline(page, "group-anna-1", /^Anna$/)
+  const words = await textBaseline(page, "group-anna-1", /Who's up/)
+  expect(name.baseline - anna.y).toBeCloseTo(56 / 3, 1)
+  expect(words.baseline - anna.y).toBeCloseTo(121 / 3, 1)
+  expect([name.x - anna.x, words.x - anna.x, name.size]).toEqual([10, 10, 14])
+  expect(name.color).toBe("rgb(214, 119, 34)")
+  expect((await textBaseline(page, "group-marco", /^Marco$/)).color).toBe("rgb(204, 80, 73)")
+  expect((await textBaseline(page, "group-nora-1", /^Nora$/)).color).toBe("rgb(149, 92, 219)")
+  // Not over the bubble: the run's second has no name
+  await expect(page.getByTestId("group-anna-2").getByText(/^Anna$/)).toHaveCount(0)
+  // The bubbles 48 from the edge, the picture 34 at 7 by the last of the run only, its foot on the bubble's
+  const last = await box(page, "group-anna-2")
+  expect([anna.x - group.x, last.x - group.x]).toEqual([48, 48])
+  const picture = async (id: string) =>
+    page.getByTestId(id).evaluate((row) => {
+      const found = Array.from(row.querySelectorAll("div")).find((element) => getComputedStyle(element).position === "absolute" && element.getBoundingClientRect().x < row.getBoundingClientRect().x + 45)
+      return found ? found.getBoundingClientRect() : null
+    })
+  expect(await picture("group-anna-1")).toBeNull()
+  const avatar = (await picture("group-anna-2"))!
+  expect([avatar.x - group.x, avatar.width, avatar.height]).toEqual([7, 34, 34])
+  expect(Math.abs(avatar.y + avatar.height - (last.y + last.height))).toBeLessThan(0.5)
+  // The checks: read, the second 6 after the first; the time 23 from the bubble's end (its 10 and the checks' 13),
+  // the sent check's box 11 from it and the read one's 5 (its ink 7.5); their box 8.47 over the time's baseline; opaque
+  // white in the accent, read as "Read"
+  const out = await checksOf(page, "group-out-1")
+  expect(out.checks.map((check) => Math.round(check.fromEnd * 100) / 100)).toEqual([11, 5])
+  const outBox = await box(page, "group-out-1")
+  const time = await textBaseline(page, "group-out-1-bubble", /^09:14$/)
+  expect(time.baseline - outBox.y - out.checks[0].top).toBeCloseTo(8.47, 1)
+  expect(out.stroke).toBe("rgb(255, 255, 255)")
+  expect(out.label).toBe("Read")
+  const sent = await checksOf(page, "group-out-run-0")
+  expect(sent.checks).toHaveLength(2)
+  // The day and a service line: pills 22 tall, white at 80% (13 medium, 13 regular)
+  for (const id of ["group-day", "group-service"]) {
+    const pill = page.getByTestId(id).locator(":scope > div").first()
+    expect(Math.round((await pill.boundingBox())!.height)).toBe(22)
+    expect(await pill.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(255, 255, 255, 0.8)")
+  }
+  // The reader's thumbs up taken back and given again; a message sent joins the reader's run with one check
+  await expect(page.getByTestId("group-thumb").locator(":scope > div").nth(1).locator(":scope > div")).toHaveCount(2)
+  await page.getByTestId("group-thumb").click()
+  await expect(page.getByTestId("group-thumb").locator(":scope > div").nth(1).locator(":scope > div")).toHaveCount(1)
+  await page.getByTestId("group-composer-input").fill("On my way")
+  await page.getByTestId("group-composer-send").click()
+  await expect(page.getByTestId("group-out-run-1")).toBeVisible()
+  const added = await checksOf(page, "group-out-run-1")
+  expect([added.checks.length, added.label]).toEqual([1, "Sent"])
+  expect(await corners(page, "group-out-run-0")).toEqual(["16px", "16px", "8px", "16px"])
+})
+
+test("Android group chat: the name over the bubble, the picture 42 at 6, the checks in the time's ink", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  await page.getByTestId("group").scrollIntoViewIfNeeded()
+  const group = (await page.getByTestId("group").boundingBox())!
+  const anna = await box(page, "group-anna-1")
+  const name = await textBaseline(page, "group-anna-1", /^Anna$/)
+  expect(name.y).toBeLessThan(anna.y)
+  const last = await box(page, "group-anna-2")
+  expect(last.x - group.x).toBe(56)
+  const avatar = await page.getByTestId("group-anna-2").evaluate((row) => {
+    const found = Array.from(row.querySelectorAll("div")).find((element) => getComputedStyle(element).position === "absolute" && element.getBoundingClientRect().x < row.getBoundingClientRect().x + 50)
+    return found!.getBoundingClientRect()
+  })
+  expect([avatar.x - group.x, avatar.width, avatar.height]).toEqual([6, 42, 42])
+  expect(Math.abs(avatar.y + avatar.height - (last.y + last.height))).toBeLessThan(0.5)
+  const out = await checksOf(page, "group-out-1")
+  expect(out.checks).toHaveLength(2)
+  const time = await textBaseline(page, "group-out-1-bubble", /^09:14$/)
+  expect(out.stroke).toBe(time.color)
 })

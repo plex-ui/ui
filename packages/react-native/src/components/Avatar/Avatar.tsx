@@ -58,7 +58,7 @@ function twoInitials(name: string) {
  * Android app's avatar backgrounds). Each end is a token of its own (`--avatar-gradient-red-top`, `-bottom`, ...), so a
  * brand recolors them; these are the defaults.
  */
-const GRADIENT_NAMES = ["red", "orange", "violet", "green", "cyan", "blue", "pink"] as const
+export const GRADIENT_NAMES = ["red", "orange", "violet", "green", "cyan", "blue", "pink"] as const
 const GRADIENTS: Record<"ios" | "android", readonly (readonly [string, string])[]> = {
   ios: [
     ["#FF885E", "#FF516A"],
@@ -82,14 +82,21 @@ const GRADIENTS: Record<"ios" | "android", readonly (readonly [string, string])[
 /** A color the avatar was given, as the nearest gradient; the secondary default goes by the name. */
 const GRADIENT_OF: Partial<Record<AvatarColor, number>> = { danger: 0, discovery: 2, success: 3, info: 5, primary: 5 }
 
+/**
+ * Which of the seven a person is: the color they were given, else one for their name, the same each time. The messenger
+ * keys a person's picture and their name in a group's bubbles by the same one, so `Message`'s author takes it too.
+ */
+export function avatarColorIndex(name: string, color: AvatarColor = "secondary"): number {
+  const given = GRADIENT_OF[color]
+  if (given != null) return given
+  let hash = 0
+  for (const char of name.trim()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
+  return hash % GRADIENT_NAMES.length
+}
+
 /** One of the seven for a name, the same each time, as its tokens give it on the platform. */
 function gradientFor(theme: Theme, name: string, color: AvatarColor): readonly [string, string] {
-  let index = GRADIENT_OF[color]
-  if (index == null) {
-    let hash = 0
-    for (const char of name.trim()) hash = (hash * 31 + char.codePointAt(0)!) >>> 0
-    index = hash % GRADIENT_NAMES.length
-  }
+  const index = avatarColorIndex(name, color)
   const [top, bottom] = GRADIENTS[theme.isAndroid ? "android" : "ios"][index]!
   const token = `--avatar-gradient-${GRADIENT_NAMES[index]}`
   return [theme.color(`${token}-top`, top), theme.color(`${token}-bottom`, bottom)]
