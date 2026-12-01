@@ -18,7 +18,6 @@ import {
 } from "react-native"
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
-import { baselineIn, baselineShift } from "../../internal/baseline"
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
 import { NO_HOLD } from "../../internal/noSelect"
@@ -163,15 +162,18 @@ type Metrics = {
   authorGap: number
 }
 
+/** How far a line's baseline stands under its top: half its leading and the face's ascent (its box 1.21 of the size). */
+const baselineIn = (lineHeight: number, size: number) => (lineHeight - size * 1.21) / 2 + size * 0.968
+
 /**
  * On iOS a messenger's bubble, as its open-source iOS code lays it out and its conversations show at 430pt @3x: radius
  * 16, 8 between the bubbles of a run on the sender's side, circular corners; the body 10 from the screen's edge on the
  * sender's side (its 3 and the tail's column of 6, the drawn bubble 1 inside its frame) and at least 41 from the other
  * (the screen less 36, the edges and the column); text 17 on lines of 22.67, 10 in at the sides, its first baseline
- * 21.67 under the top and the foot 11.33 under the last, so one line is 33 tall (in a browser as on a phone, each
- * placing the line by its own rounding); 2 between the bubbles of a run, 6.67 between runs (2.33 a side and the drawn bubble's 1). Google Messages
- * (Material 3) on Android: radius 20 and 4 between the bubbles of a run on the sender's side, 16/24 text 16 and 8 in,
- * 2 between bubbles of a run, 16 between runs, 8 from the sides, at most 82% of the row.
+ * 21.67 under the top and the foot 11.33 under the last, so one line is 33 tall; 2 between the bubbles of a run, 6.67
+ * between runs (2.33 a side and the drawn bubble's 1). Google Messages (Material 3) on Android: radius 20 and 4
+ * between the bubbles of a run on the sender's side, 16/24 text 16 and 8 in, 2 between bubbles of a run, 16 between
+ * runs, 8 from the sides, at most 82% of the row.
  */
 function metrics(theme: Theme): Metrics {
   const ios = !theme.isAndroid
@@ -562,7 +564,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         >
           {reacted}
           {/* At the end of the row, its foot near the capsules' (on a row of its own where the last one has no room) */}
-          {timeAt === "row" ? timeBlock(timeInk, checksInk, named, [styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom + baselineShift(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) }]) : null}
+          {timeAt === "row" ? timeBlock(timeInk, checksInk, named, [styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom }]) : null}
         </View>
       </ReactionToneContext.Provider>
     )
