@@ -1,9 +1,10 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
-import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
+import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
 import { ActionSheet, Avatar, AvatarGroup, Badge, BottomSheet, Button, Chip, Composer, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
+import lake from "../../assets/lake.jpg"
 
 const ALERTS = [
   { value: "messages", label: "Messages" },
@@ -725,6 +726,16 @@ export function ProbesScreen() {
           <Avatar name="Anna" size={48} variant="gradient" />
           <Avatar name="Marco" size={32} variant="gradient" />
         </AvatarGroup>
+      </View>
+      {/* Photos at a run's end with no tail drawn for them or a tail drawn to the size they are laid out at: a blurred
+          one keeps its Image's own drawing, and one held to a bubble of 200 has its outline 200 wide */}
+      <View testID="probe-photos">
+        <Message media accessibilityLabel="Blurred photo" testID="probe-photo-blurred">
+          <Image source={lake} blurRadius={1} style={{ width: 40, height: 30 }} accessibilityIgnoresInvertColors />
+        </Message>
+        <Message media accessibilityLabel="Held photo" bubbleStyle={{ width: 200 }} testID="probe-photo-held">
+          <Image source={lake} style={{ width: 300, height: 225, maxWidth: "100%" }} accessibilityIgnoresInvertColors />
+        </Message>
       </View>
     </View>
   )

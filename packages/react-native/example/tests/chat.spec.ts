@@ -663,6 +663,18 @@ test("a see-through avatar group cuts each avatar where the one before it is, at
   expect(cut.hole.slice(0, 2)).toEqual([-14, 16])
 })
 
+test("a photo's tail only for a still Image drawn as it is, its outline the size the photo is laid out at", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-photos").scrollIntoViewIfNeeded()
+  // A blurred Image keeps its own drawing: no tail drawn over it, its picture seen
+  expect(await page.getByTestId("probe-photo-blurred-bubble").locator('clipPath[id^="photo"]').count()).toBe(0)
+  // One held to a bubble of 200 has its outline 200 wide and the tail 4.75 out past it, not its style's 300
+  const held = await box(page, "probe-photo-held")
+  const shape = (await page.getByTestId("probe-photo-held-bubble").locator("svg").first().boundingBox())!
+  expect(Math.round(held.width)).toBe(200)
+  expect([shape.x - held.x, shape.width, shape.height]).toEqual([-4.75, held.width + 4.75, held.height])
+})
+
 for (const platform of ["ios", "android"] as const) {
   test(`the time in the bubble: on the last line, at the reactions' end, over a photo (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })

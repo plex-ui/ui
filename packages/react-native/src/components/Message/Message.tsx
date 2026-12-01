@@ -85,7 +85,8 @@ export type MessageProps = {
   /**
    * A photo or a GIF: the content fills the bubble's shape, with no padding or fill. On iOS a photo given as React
    * Native's `Image` has the tail when it is the last of a run, as the messenger's: the picture drawn into it, within
-   * the bubble's rim, cut where the tail meets the body; with reactions under it, none.
+   * the bubble's rim, cut where the tail meets the body; with reactions under it, none. Only a still picture drawn as
+   * it is: a GIF, a blurred or tinted Image keeps its own drawing and no tail.
    */
   media?: boolean
   onPress?: (event: GestureResponderEvent) => void
@@ -302,15 +303,24 @@ function tailedOutline(width: number, height: number, corners: { top: number; to
   ].join(" ")
 }
 
-/** A photo given as React Native's Image: its source, its fit and its size when its style sets one. */
+/**
+ * A photo given as React Native's Image: its source, its fit and its size when its style sets one. Only a still one
+ * drawn as it is: an SVG image draws neither an Image's blur or tint nor a GIF's frames, so those keep the Image.
+ */
 function photoOf(children: ReactNode): { source: ImageSourcePropType; fit: string; width?: number; height?: number } | null {
   const parts = flattenChildren(children)
   const only = parts.length === 1 ? parts[0] : null
   if (!isValidElement<ImageProps>(only) || only.type !== Image || only.props.source == null) return null
-  const style = (StyleSheet.flatten(only.props.style) ?? {}) as { width?: unknown; height?: unknown }
+  const { source, blurRadius } = only.props
+  const style = (StyleSheet.flatten(only.props.style) ?? {}) as { width?: unknown; height?: unknown; tintColor?: unknown }
+  if (Array.isArray(source)) return null
+  const uri = typeof source === "object" ? (source as { uri?: string }).uri : undefined
+  if ((blurRadius ?? 0) > 0 || style.tintColor != null || (uri != null && /^data:image\/gif|\.gif(?:[?#]|$)/i.test(uri))) {
+    return null
+  }
   const fit = only.props.resizeMode === "contain" ? "xMidYMid meet" : only.props.resizeMode === "stretch" ? "none" : "xMidYMid slice"
   return {
-    source: only.props.source,
+    source,
     fit,
     width: typeof style.width === "number" ? style.width : undefined,
     height: typeof style.height === "number" ? style.height : undefined,
@@ -568,8 +578,9 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   // A tailed photo: its picture is drawn into the bubble's one shape, the tail's notch and all, over the bubble's fill
   // and under a rim of it inside the outline, as the messenger's (its picture reaching into the tail); the Image itself
   // stays, unseen, for the bubble's size, its loading and its name
+  // Its box as laid out (a constrained Image is smaller than its style says); the style's size until the first layout
   const photoBox =
-    photo != null && photo.width != null && photo.height != null ? { width: photo.width + 2 * rim, height: photo.height + 2 * rim } : measured
+    measured ?? (photo != null && photo.width != null && photo.height != null ? { width: photo.width + 2 * rim, height: photo.height + 2 * rim } : null)
   const photoShape =
     photo != null && photoBox != null
       ? (() => {
@@ -606,7 +617,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         })()
       : null
   const measure =
-    photo != null && (photo.width == null || photo.height == null)
+    photo != null
       ? (event: LayoutChangeEvent) => {
           const { width, height } = event.nativeEvent.layout
           if (measured?.width !== width || measured?.height !== height) setMeasured({ width, height })
