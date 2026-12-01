@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.53.2 (2026-12-01)
+
+### Changed
+
+- [Empty Message](/react-native/components/empty-message) on iOS: under the description (`actionPosition="inline"`) a [Button](/react-native/components/button) keeps its own size again, the default `md`, a prominent button's regular 34pt capsule with a 15pt label (owner, on the Overview: "the inline action's size is wrong, the button must be bigger"). 0.52.1 gave a capsule Button with no size ContentUnavailableView's own 28pt one (`sm`); SwiftUI's prominent button under a ContentUnavailableView set to the regular size draws 34pt on iOS 27.2, its top where the 28pt one's stands.
+
 ## @plexui/react-native 0.53.1 (2026-12-01)
 
 ### Fixed

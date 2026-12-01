@@ -192,15 +192,12 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
   // 48dp pill. At an iOS message's foot each spans it too, the large 50pt capsule. A Button that sets no width or
   // size of its own takes them
   const wide = (theme.isAndroid && !compact) || foot
-  // iOS, under the description: ContentUnavailableView's prominent button is a 28pt capsule with a 15pt label
-  // (iOS 27.2 on the simulator), the small one. A capsule Button that sets no size of its own takes it
-  const capsule = !theme.isAndroid && !compact && !foot
-  const action = (child: ReactNode) => {
-    if (!isValidElement<ButtonProps>(child) || child.type !== Button) return child
-    if (wide) return cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
-    if (capsule && child.props.variant !== "ghost" && child.props.size == null) return cloneElement(child, { size: "sm" })
-    return child
-  }
+  // Under the description a Button keeps its own size: the default md is a prominent button's regular 34pt capsule
+  // (owner 01.12: ContentUnavailableView's own 28pt one is too small)
+  const action = (child: ReactNode) =>
+    wide && isValidElement<ButtonProps>(child) && child.type === Button
+      ? cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
+      : child
   // iOS: ContentUnavailableView's actions are plain buttons (iOS 27.2 on the simulator): the words of the first 28
   // under the description, where a capsule's top stands, and the words of the next 32.67 under the words before.
   // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it. A ghost Button
