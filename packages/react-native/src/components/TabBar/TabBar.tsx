@@ -698,6 +698,9 @@ function AndroidBar({
   const insets = useSafeAreaInsets()
   const m = theme.material
   const [width, setWidth] = useState(0)
+  // The accessory's capsule (56) and its gap over the tabs (8), tokens a screen reads to know how much higher the bar stands
+  const accessoryHeight = theme.length("--tab-bar-accessory-height-android", ANDROID_ACCESSORY.height)
+  const accessoryGap = theme.length("--tab-bar-accessory-gap-android", ANDROID_ACCESSORY.gap)
   const [labels, setLabels] = useState<Record<string, number>>({})
   // The room for the tabs: the bar less its sides, the circle beside the capsule and the capsule's 4dp padding
   const sideInsets = safeArea ? insets.left + insets.right : 0
@@ -729,7 +732,7 @@ function AndroidBar({
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       style={[
         styles.androidBar,
-        { paddingBottom: 8 + (safeArea ? insets.bottom : 0) },
+        { gap: accessoryGap, paddingBottom: 8 + (safeArea ? insets.bottom : 0) },
         physicalPadding(ANDROID_SIDE + (safeArea ? insets.left : 0), ANDROID_SIDE + (safeArea ? insets.right : 0)),
         style,
       ]}
@@ -749,7 +752,7 @@ function AndroidBar({
           </View>
         </View>
       )}
-      {accessory ? <View style={[styles.androidAccessory, glass]}>{accessory}</View> : null}
+      {accessory ? <View style={[styles.androidAccessory, { minHeight: accessoryHeight, borderRadius: accessoryHeight / 2 }, glass]}>{accessory}</View> : null}
       <View accessibilityRole="tablist" aria-label={ariaLabel} pointerEvents="box-none" style={styles.androidRow}>
         <View style={[styles.androidCapsule, glass]}>
           {tabs.map((tab, index) => (
@@ -1002,19 +1005,61 @@ export const TabBar = Object.assign(TabBarRoot, { Item: TabBarItem })
 /** A scroll of at least this many points in one direction minimizes or expands the bar, as on the web. */
 const MINIMIZE_AFTER = 8
 
+/** Android's bottom accessory: a 56dp capsule 8 over the tabs. */
+const ANDROID_ACCESSORY = { height: 56, gap: 8 }
+
+/** Where a tab bar's capsules stand: `useTabBarMetrics`. */
+export type TabBarMetrics = {
+  /** The tabs' capsule's height. */
+  capsuleHeight: number
+  /** From the screen's bottom edge to the tabs' capsule's. */
+  bottom: number
+  /** The accessory's capsule's height and its gap over the tabs (0 when the bar shows none, or shows it beside the minimized tabs). */
+  accessoryHeight: number
+  accessoryGap: number
+  /** From the screen's bottom edge to the top of the bar's highest capsule: the accessory's, or the tabs'. */
+  top: number
+}
+
 /**
- * Where the tab bar's capsule stands, for what floats over it (a screen's floating buttons a set gap above it, a
- * scroll that ends over it): `capsuleHeight`, and `bottom`, from the screen's bottom edge to the capsule's. iOS 26: the
- * 54pt tabs in a capsule 4 above and below (62), 21 over the screen's bottom (or over the home indicator); Android:
- * 56dp, 8 over the gesture bar. The bar itself (its soft edge) reaches higher. Pass the bar's `safeArea`.
+ * Where the tab bar's capsules stand, for what floats over them (a screen's floating buttons a set gap above, a
+ * scroll that ends over them): `capsuleHeight`, `bottom` from the screen's bottom edge to the tabs' capsule, and with
+ * `accessory` the accessory's capsule over it (`accessoryHeight`, `accessoryGap`); `top` is the highest capsule's top
+ * from the screen's bottom. iOS 26: the 54pt tabs in a capsule 4 above and below (62), 21 over the screen's bottom (or
+ * over the home indicator), an accessory 48 high 8 over them (beside the minimized tabs, between the two circles);
+ * Android: 56dp, 8 over the gesture bar, an accessory 56 high 8 over them. Each length is the bar's token. The bar
+ * itself (its soft edge) reaches higher. Pass the bar's `safeArea`, `minimized` and whether it shows an `accessory`.
  */
-export function useTabBarMetrics({ safeArea = true, minimized = false }: { safeArea?: boolean; minimized?: boolean } = {}): { capsuleHeight: number; bottom: number } {
+export function useTabBarMetrics({ safeArea = true, minimized = false, accessory = false }: { safeArea?: boolean; minimized?: boolean; accessory?: boolean } = {}): TabBarMetrics {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  if (theme.isAndroid) return { capsuleHeight: 56, bottom: 8 + (safeArea ? insets.bottom : 0) }
+  const above = (capsuleHeight: number, bottom: number, accessoryHeight: number, accessoryGap: number) => ({
+    capsuleHeight,
+    bottom,
+    accessoryHeight,
+    accessoryGap,
+    top: bottom + capsuleHeight + (accessoryHeight > 0 ? accessoryGap + accessoryHeight : 0),
+  })
+  // Android's bar does not minimize: its accessory stands over the tabs
+  if (theme.isAndroid) {
+    const shown = accessory
+    return above(
+      56,
+      8 + (safeArea ? insets.bottom : 0),
+      shown ? theme.length("--tab-bar-accessory-height-android", ANDROID_ACCESSORY.height) : 0,
+      shown ? theme.length("--tab-bar-accessory-gap-android", ANDROID_ACCESSORY.gap) : 0,
+    )
+  }
   const padBottom = minimized ? theme.length("--tab-bar-minimized-padding-bottom", 28) : theme.length("--tab-bar-padding-bottom", 21)
   const capsuleHeight = minimized ? theme.length("--tab-bar-minimized-size", 48) : theme.length("--tab-bar-item-height", 54) + 2 * theme.length("--tab-bar-capsule-padding-block", 4)
-  return { capsuleHeight, bottom: safeArea ? Math.max(padBottom, insets.bottom - 13) : padBottom }
+  // Minimized, the accessory stands beside the tabs, not over them
+  const shown = accessory && !minimized
+  return above(
+    capsuleHeight,
+    safeArea ? Math.max(padBottom, insets.bottom - 13) : padBottom,
+    shown ? theme.length("--tab-bar-accessory-height", 48) : 0,
+    shown ? theme.length("--tab-bar-accessory-gap", 8) : 0,
+  )
 }
 
 /**
@@ -1087,12 +1132,12 @@ const styles = StyleSheet.create({
   countLeaving: { position: "absolute", top: 0, bottom: 0, start: -20, end: -20, alignItems: "center" },
   measureBox: { position: "absolute", top: 0, left: 0, width: 0, height: 0, overflow: "hidden", opacity: 0 },
   measureRow: { position: "absolute", top: 0, left: 0, width: 2000, flexDirection: "row", alignItems: "flex-start" },
-  androidBar: { paddingTop: 8, gap: 8 },
+  androidBar: { paddingTop: 8 },
   androidRow: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: ANDROID_GAP },
   androidCapsule: { height: 56, borderRadius: 28, padding: 4, flexDirection: "row", alignItems: "center" },
   androidPill: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, borderRadius: 24 },
   androidTab: { height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", gap: 0 },
   androidCircle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   androidCircleLayer: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0 },
-  androidAccessory: { minHeight: 56, borderRadius: 28, paddingStart: 8, paddingEnd: 4, flexDirection: "row", alignItems: "center" },
+  androidAccessory: { paddingStart: 8, paddingEnd: 4, flexDirection: "row", alignItems: "center" },
 })

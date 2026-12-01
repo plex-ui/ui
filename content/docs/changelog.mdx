@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.58.0 (2026-12-01)
+
+### Added
+
+- `--title-description-gap` (iOS) and `--title-description-gap-android` (Android), 2 on each: the gap between a title's line box and its description's, which a brand sets in its tokens, and `titleDescriptionGap(theme, title, description)`, the gap for a pair an app sets from [`Text`](/react-native/components/text) (the token, or no less than the two lines' sizes need).
+- [`TabBar`](/react-native/components/tab-bar) `useTabBarMetrics({ accessory })`: the accessory's capsule and its gap over the tabs (`accessoryHeight`, `accessoryGap`) and `top`, from the screen's bottom to the highest capsule's top, so a screen knows how much higher a bar with an accessory stands; on Android the accessory's 56dp and its 8 over the tabs are tokens, `--tab-bar-accessory-height-android` and `--tab-bar-accessory-gap-android`.
+
+### Fixed
+
+- A title over a description: the description's first line stands at least as far under the title's words as its own lines stand apart, measured face to face (owner: a larger title over a smaller description read as one block where their line boxes touched). On iOS [`Card`](/react-native/components/card)'s header, [`Tip`](/react-native/components/tip) and [`Alert`](/react-native/components/alert) keep the token's 2 between them (a card's header had 0, a tip 0; an alert, a card's caption and every Android pair kept their own); a pair the platform measured goes no closer than the rule: a [`ListItem`](/react-native/components/list)'s and a list header's description and a control's ([`Checkbox`](/react-native/components/checkbox), [`Switch`](/react-native/components/switch)) a third of a point under the label, an iPhone's pixel, the room taken from the row's padding so a two-line row stays 62; [`EmptyMessage`](/react-native/components/empty-message)'s description 2 under the title (was 1); a [`toast`](/react-native/components/toast)'s two thirds; a [`ConversationList`](/react-native/components/conversation-list) row's message a third of a point under the messenger's baselines (42.64 and 61.64), its row 76 still. Any size a brand gives either line is held to it the same way.
+- [`Card.Header`](/react-native/components/card): a second `Card.Description` stands under the first as the next line of its words; each took back the spacing under the title, so two in a row lay over each other on iOS.
 ## @plexui/react-native 0.57.2 (2026-12-01)
 
 ### Changed

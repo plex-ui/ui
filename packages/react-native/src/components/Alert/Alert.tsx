@@ -6,6 +6,8 @@ import InfoCircle from "../../icons/plex/InfoCircle"
 import Warning from "../../icons/plex/Warning"
 import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable } from "../../internal/children"
+import { titleDescriptionGap } from "../../internal/titleGap"
+import { typeStyle } from "../../theme/typography"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Button, buttonColors, type ButtonProps } from "../Button/Button"
@@ -220,7 +222,7 @@ export function Alert({
             <Text
               variant="subheadline"
               color={colors.description}
-              style={[hasTitle ? (android ? styles.androidDescription : styles.description) : closeRoom]}
+              style={[hasTitle ? [{ marginTop: titleDescriptionGap(theme, typeStyle(theme.platform, "headline"), typeStyle(theme.platform, "subheadline")) }, android ? null : styles.description] : closeRoom]}
             >
               {description}
             </Text>
@@ -271,8 +273,7 @@ const styles = StyleSheet.create({
   alert: { position: "relative", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", alignSelf: "stretch", borderCurve: "continuous" },
   indicator: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   message: { flex: 1, minWidth: 0 },
-  description: { marginTop: 2, marginBottom: 4 },
-  androidDescription: { marginTop: 2 },
+  description: { marginBottom: 4 },
   actions: { flexBasis: "100%", flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   capsule: { flexGrow: 1, flexShrink: 0, flexBasis: "auto", maxWidth: "100%" },
   close: { position: "absolute", alignItems: "center", justifyContent: "center" },

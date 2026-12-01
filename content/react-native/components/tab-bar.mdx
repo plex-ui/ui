@@ -132,6 +132,6 @@ Android's Tabs are a different component (they switch views inside one screen): 
 
 ### useTabBarMetrics
 
-`useTabBarMetrics({ safeArea, minimized })` returns `{ capsuleHeight, bottom }`: the bar's height and its distance from the screen's bottom (iOS 62pt over the home indicator, Android 56dp over the gesture bar), for content that stands clear of it (a floating button, the room under a list).
+`useTabBarMetrics({ safeArea, minimized, accessory })` returns `{ capsuleHeight, bottom, accessoryHeight, accessoryGap, top }`: the tabs' capsule's height and its distance from the screen's bottom (iOS 62pt over the home indicator, Android 56dp over the gesture bar), the accessory's capsule over it when the bar shows one (iOS 48pt, 8 over the tabs, beside them when minimized; Android 56dp, 8 over the tabs), and `top`, from the screen's bottom to the highest capsule's top, for content that stands clear of the bar (a floating button, the room under a list). Each length is the bar's token: on Android `--tab-bar-accessory-height-android` and `--tab-bar-accessory-gap-android` size the accessory, as `--tab-bar-accessory-height` and `--tab-bar-accessory-gap` on iOS.
 
 The bar is a tab list named Tabs, each tab a tab with its selected state, and a badge is read after the label. Minimized, the selected tab that stays expands the bar when pressed.

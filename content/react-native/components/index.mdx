@@ -56,6 +56,31 @@ export default function App() {
 
 `viewportWidth` is the width the phone layer is laid out for, in place of the window's: a phone drawn in a frame inside a wider window, such as a gallery or a review page, sets the frame's width (402 for an iPhone 17 Pro). A nested `ThemeProvider` takes its parent's.
 
+## Titles over descriptions
+
+Wherever a title stands over a description (a card's header and caption, a tip, an alert, an empty message, a list row and a list's header, a control's label, a toast, a chat row), the description's first line stands at least as far under the title's words as its own lines stand apart, measured face to face: a larger title over a smaller description has less room under its words than the description has between its lines, so line boxes that touch read as one block. A card, a tip and an alert keep `--title-description-gap` between the two on iOS and `--title-description-gap-android` on Android, 2 on each, which a brand sets in its tokens; a pair the platform measured (a list row, a chat row, a toast, an empty message) keeps its own spacing and goes no closer than that. Any size a brand gives either line is held to it the same way.
+
+A pair an app sets from `Text` takes the same gap from `titleDescriptionGap(theme, title, description)`: the platform's token, or no less than the two lines' sizes need.
+
+```tsx
+import { Text, titleDescriptionGap, useTheme } from "@plexui/react-native"
+
+const TITLE = { fontSize: 17, lineHeight: 22 }
+const DESCRIPTION = { fontSize: 15, lineHeight: 20 }
+
+function Offer() {
+  const theme = useTheme()
+  return (
+    <>
+      <Text style={TITLE}>Weekly summary</Text>
+      <Text color="secondary" style={[DESCRIPTION, { marginTop: titleDescriptionGap(theme, TITLE, DESCRIPTION) }]}>
+        12 new places this week.
+      </Text>
+    </>
+  )
+}
+```
+
 ## Components
 
 One name on every platform, as in `@plexui/ui`. The table gives each component's native name, in the order of the sidebar's groups; a dash means the platform has no system component, and Plex draws one in the platform's style.

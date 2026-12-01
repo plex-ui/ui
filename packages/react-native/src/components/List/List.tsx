@@ -28,6 +28,7 @@ import { Text } from "../Text/Text"
 import { Menu, hasCheckedItems } from "../Menu/Menu"
 import { MaterialExpandMore } from "../Icon/material"
 import { stiffSpring } from "../../internal/motion"
+import { titleDescriptionGap } from "../../internal/titleGap"
 
 export type ListProps = {
   children: ReactNode
@@ -363,6 +364,10 @@ export function List({
   }
   const inset = theme.length("--list-row-inset", 20)
   const footerBox = cssBox(theme, "--field-group-footer-padding", [8, inset, 6, inset])
+  const groupTitleType = increased
+    ? { fontSize: 20, lineHeight: 25 }
+    : { fontSize: theme.length("--field-group-title-font-size", 17), lineHeight: theme.length("--field-group-title-line-height", 22) }
+  const groupDescriptionType = { fontSize: theme.length("--field-group-description-font-size", 15), lineHeight: theme.length("--field-group-description-line-height", 20) }
   return (
     // A list starts at its own edge, also one in a sheet opened from a disclosure group's row
     <IndentContext.Provider value={0}>
@@ -386,10 +391,7 @@ export function List({
                 accessibilityRole="header"
                 weight="semibold"
                 color={increased ? theme.colors.text : theme.colors.labelSecondary}
-                style={[
-                  increased ? { fontSize: 20, lineHeight: 25 } : { fontSize: theme.length("--field-group-title-font-size", 17), lineHeight: theme.length("--field-group-title-line-height", 22) },
-                  action != null ? styles.grow : null,
-                ]}
+                style={[groupTitleType, action != null ? styles.grow : null]}
               >
                 {header}
               </Text>}
@@ -409,7 +411,11 @@ export function List({
           {description != null ? (
             <Text
               color={theme.colors.labelSecondary}
-              style={{ fontSize: theme.length("--field-group-description-font-size", 15), lineHeight: theme.length("--field-group-description-line-height", 20) }}
+              style={[
+                groupDescriptionType,
+                // As far under the header's words as under its own first line's at least (titleDescriptionGap)
+                header != null ? { marginTop: titleDescriptionGap(theme, groupTitleType, groupDescriptionType, 0) } : null,
+              ]}
             >
               {description}
             </Text>
@@ -1460,6 +1466,11 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const labelType = { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
   const descriptionLine = theme.length("--field-row-description-line-height", 20)
+  const descriptionType = { fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: descriptionLine }
+  // Settings' label and description touch, line box to line box; the description stands as far under the label's words
+  // as under its own first line's at least (titleDescriptionGap), the room taken from the row's padding, so a two-line
+  // row stays 62
+  const descriptionGap = description != null ? titleDescriptionGap(theme, labelType, descriptionType, 0) : 0
   // A label alone stands centred in the row's 52; one that wraps keeps 13.83 above and below, as an iOS 27.2 List row
   // whose label wraps (71.67 for two lines, with a checkmark at its end, a chevron or nothing; filmed 28.11). It was 4
   // beside a control, so two lines filled a 52 row edge to edge (owner, 28.11: «сломана высота»).
@@ -1468,9 +1479,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   const descriptionPadding = theme.length("--field-row-description-padding-block", 10)
   const textPadding =
     description != null
-      ? formRow
-        ? descriptionPadding
-        : Math.max(descriptionPadding, (iosMinHeight(theme, true) - labelType.lineHeight - descriptionLine) / 2)
+      ? (formRow ? descriptionPadding : Math.max(descriptionPadding, (iosMinHeight(theme, true) - labelType.lineHeight - descriptionLine) / 2)) - descriptionGap / 2
       : Math.max(theme.length("--field-row-text-padding-block", 12), 83 / 6)
   // A field at the end fills the room after the label (`RowEnd.fill`)
   const [fill, setFill] = useState(false)
@@ -1568,11 +1577,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
             </Text>
           ) : null}
           {description != null ? (
-            <Text
-              nativeID={descriptionId}
-              color={secondary}
-              style={{ fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: descriptionLine }}
-            >
+            <Text nativeID={descriptionId} color={secondary} style={[descriptionType, { marginTop: descriptionGap }]}>
               {description}
             </Text>
           ) : null}

@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native"
 import { Text } from "../components/Text/Text"
 import { materialType } from "../theme/typography"
 import { useTheme } from "../theme/ThemeProvider"
+import { titleDescriptionGap } from "./titleGap"
 
 /** The phone layer's label and description tokens of each selection control (touch.css). */
 const TOKENS = {
@@ -64,7 +65,12 @@ export function ControlLabel({
         </Text>
       ) : null}
       {description != null ? (
-        <Text nativeID={descriptionId} color={grayed ? "disabled" : "secondary"} style={{ fontSize: small.fontSize, lineHeight: small.lineHeight }}>
+        // Touching the label as a list row's, and as far under its words as under its own first line's at least
+        <Text
+          nativeID={descriptionId}
+          color={grayed ? "disabled" : "secondary"}
+          style={{ fontSize: small.fontSize, lineHeight: small.lineHeight, marginTop: label != null ? titleDescriptionGap(theme, body, small, 0) : 0 }}
+        >
           {description}
         </Text>
       ) : null}

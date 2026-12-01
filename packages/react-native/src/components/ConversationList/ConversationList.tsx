@@ -17,6 +17,7 @@ import { Avatar } from "../Avatar/Avatar"
 import { RowHighlight } from "../List/List"
 import { MessageClock } from "../Message/Message"
 import { Text } from "../Text/Text"
+import { titleDescriptionGap } from "../../internal/titleGap"
 
 /** The state of the last message when it is the reader's own: a clock while it sends, one check, two, a red mark. */
 export type ConversationStatus = "sending" | "sent" | "read" | "failed"
@@ -379,14 +380,17 @@ function IOSContent({ theme, colors, picture, title, message, author, time, stat
   const titleTop = m.title.baseline - baselineIn(m.title.lineHeight, m.title.size)
   const timeTop = m.time.baseline - baselineIn(m.time.lineHeight, m.time.size)
   const firstLine = titleTop + m.title.lineHeight
-  const messageTop = m.message.baseline - baselineIn(m.message.lineHeight, m.message.size)
+  // The messenger's first line of the message, lowered as far as keeps it as far under the name's words as under its own
+  // (the name's 16 leaves less room under its words than the message's 15): a third of a point
+  const titleType = { fontSize: m.title.size, lineHeight: m.title.lineHeight }
+  const messageType = { fontSize: m.message.size, lineHeight: m.message.lineHeight }
+  const placed = m.message.baseline - baselineIn(m.message.lineHeight, m.message.size)
+  const messageTop = firstLine + titleDescriptionGap(theme, titleType, messageType, placed - firstLine)
   // The second line of the preview, or the message under the author's line
   const authorDrop = m.authorMessageBaseline - m.message.baseline - m.message.lineHeight
   const messageBox = m.message.lineHeight * 2
   const bottom = m.height - messageTop - messageBox
   const counterTop = m.counter.top - messageTop
-  const titleType = { fontSize: m.title.size, lineHeight: m.title.lineHeight }
-  const messageType = { fontSize: m.message.size, lineHeight: m.message.lineHeight }
   const start = theme.length("--conversation-content-start", m.content)
   const end = (
     <Badges theme={theme} colors={colors} count={count} muted={muted} pinned={pinned} testID={unreadTestID} />

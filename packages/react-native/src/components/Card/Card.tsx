@@ -3,6 +3,7 @@ import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type Style
 import { Pressable } from "../../internal/Pressable"
 import { flattenChildren } from "../../internal/children"
 import { space } from "../../internal/spacing"
+import { titleDescriptionGap } from "../../internal/titleGap"
 import { barShadow, controlHighlight, elevationShadow, withAlpha } from "../../theme/material"
 import { ThemeProvider, useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -66,6 +67,8 @@ function useCard(part: string) {
 }
 
 const PADDING: Record<CardSize, number> = { sm: 12, md: 16, lg: 20 }
+/** The gap Android's header keeps between its title and description (and any words after them). */
+const ANDROID_HEADER_GAP = 2
 /** The web card's gaps between its parts, in steps of `--spacing`: 12, 16 and 20. */
 const GAP_STEPS: Record<CardSize, number> = { sm: 3, md: 4, lg: 5 }
 
@@ -191,7 +194,14 @@ function CardHeader({ children, style, testID }: SlotProps) {
   const parts = flattenChildren(children)
   const atEnd = (child: ReactNode) => isValidElement(child) && (child.type === CardAction || child.type === CardValue)
   const actions = parts.filter(atEnd)
-  const text = parts.filter((child) => !atEnd(child))
+  // A description stands under the title by the pair's gap, and under another description as the next line of its words
+  const text = parts
+    .filter((child) => !atEnd(child))
+    .map((child, index, all) => {
+      if (!isValidElement(child) || child.type !== CardDescription) return child
+      const before = all[index - 1]
+      return cloneElement(child as ReactElement<DescriptionProps>, { after: isValidElement(before) && before.type === CardTitle ? "title" : index > 0 ? "words" : "none" })
+    })
   return (
     // A value stands on the title's baseline, as a summary card's figure beside its name
     <View testID={testID} style={[styles.header, parts.some((child) => isValidElement(child) && child.type === CardValue) ? styles.baseline : null, style]}>
@@ -201,6 +211,16 @@ function CardHeader({ children, style, testID }: SlotProps) {
   )
 }
 CardHeader.displayName = "Card.Header"
+
+/** A card title's size and line: the phone's tokens on iOS, Material's Title Medium on Android unless a brand sets its own. */
+function cardTitleType(theme: Theme, overrides: Record<string, unknown> | null | undefined) {
+  if (!theme.isAndroid) return { fontSize: theme.length("--card-title-font-size", 17), lineHeight: theme.length("--card-title-line-height", 22) }
+  const type = materialType.titleMedium
+  return {
+    fontSize: overrides?.["--card-title-font-size"] != null ? theme.length("--card-title-font-size", type.fontSize) : type.fontSize,
+    lineHeight: overrides?.["--card-title-line-height"] != null ? theme.length("--card-title-line-height", type.lineHeight) : type.lineHeight,
+  }
+}
 
 function CardTitle({ children }: { children: ReactNode }) {
   const { theme, ink } = useCard("Card.Title")
@@ -227,13 +247,23 @@ function CardTitle({ children }: { children: ReactNode }) {
 }
 CardTitle.displayName = "Card.Title"
 
-function CardDescription({ children }: { children: ReactNode }) {
+type DescriptionProps = {
+  children: ReactNode
+  /** What the header set it under (Card.Header tells): a title, other words, or nothing. A description elsewhere is under a title. */
+  after?: "title" | "words" | "none"
+}
+
+function CardDescription({ children, after = "title" }: DescriptionProps) {
   const { theme, ink } = useCard("Card.Description")
+  const overrides = useThemeOverrides()
   const type = theme.isAndroid ? materialType.bodyMedium : { fontSize: theme.length("--card-description-font-size", 15), lineHeight: theme.length("--card-description-line-height", 20) }
+  // Under the title by the pair's gap (--title-description-gap): on iOS past the spacing the title keeps under it, on
+  // Android past the header's gap of 2
+  const gap = titleDescriptionGap(theme, cardTitleType(theme, overrides), type)
   return (
     <Text
       color={ink ? withAlpha(ink, 0.8) : theme.isAndroid ? "secondary" : theme.color("--card-description-color", theme.colors.textSecondary)}
-      style={[{ fontSize: type.fontSize, lineHeight: type.lineHeight }, theme.isIOS ? { marginTop: -space(theme, 1.5) } : null]}
+      style={[{ fontSize: type.fontSize, lineHeight: type.lineHeight, marginTop: after === "title" ? gap - (theme.isIOS ? space(theme, 1.5) : ANDROID_HEADER_GAP) : 0 }]}
     >
       {children}
     </Text>
@@ -428,6 +458,10 @@ function CardMedia({
       : { fontSize: theme.length("--card-title-font-size", 17), lineHeight: theme.length("--card-title-line-height", 22) }
   const bodyType = theme.isAndroid ? materialType.bodyMedium : large ? { fontSize: 15, lineHeight: 20 } : { fontSize: theme.length("--card-description-font-size", 15), lineHeight: theme.length("--card-description-line-height", 20) }
   const titleSize = large ? { fontSize: theme.length("--media-card-title-font-size", titleType.fontSize), lineHeight: theme.length("--media-card-title-line-height", titleType.lineHeight) } : titleType
+  // The words' gap (4 in a large card and in Android's under the media, 2 in a small one), and the description under the
+  // title by the pair's: the token in a small card, at least the gap its words keep
+  const wordsGap = large ? 4 : 2
+  const pairGap = titleDescriptionGap(theme, titleSize, bodyType, large ? 4 : undefined)
   // The words over the media: white, or the brand's ink; under it (Android's large card) the card's own colors
   const ink = under ? (cardInk ?? theme.material.onSurface) : theme.color("--media-card-ink", "#ffffff")
   const soft = under ? (cardInk ? withAlpha(cardInk, 0.8) : theme.material.onSurfaceVariant) : withAlpha(ink, 0.8)
@@ -447,7 +481,7 @@ function CardMedia({
         </Text>
       ) : null}
       {description != null ? (
-        <Text color={soft} style={{ fontSize: bodyType.fontSize, lineHeight: bodyType.lineHeight }}>
+        <Text color={soft} style={{ fontSize: bodyType.fontSize, lineHeight: bodyType.lineHeight, marginTop: title != null ? pairGap - wordsGap : 0 }}>
           {description}
         </Text>
       ) : null}
@@ -490,7 +524,7 @@ function CardMedia({
         />
       ) : null}
       {caption && !under ? (
-        <View style={[styles.caption, { padding: large ? theme.length("--card-padding-lg", PADDING.lg) : inset, gap: large ? 4 : 2 }]}>
+        <View style={[styles.caption, { padding: large ? theme.length("--card-padding-lg", PADDING.lg) : inset, gap: wordsGap }]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, large ? styles.scrimLarge : styles.scrim]} />
           {words}
         </View>
@@ -525,7 +559,7 @@ const styles = StyleSheet.create({
   ghost: { overflow: "visible" },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   headerText: { flex: 1, minWidth: 0 },
-  androidHeaderText: { gap: 2 },
+  androidHeaderText: { gap: ANDROID_HEADER_GAP },
   content: { gap: 8 },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4 },
   footerEnd: { justifyContent: "flex-end" },
