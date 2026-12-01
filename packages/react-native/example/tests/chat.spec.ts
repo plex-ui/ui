@@ -169,17 +169,23 @@ async function reactionsLayout(page: Page) {
 }
 
 for (const [platform, look] of [
-  ["ios", { height: 46, item: 36, gap: 8, more: 30, off: 7, menuGap: 16 }],
+  ["ios", { height: 46, item: 36, gap: 8, more: 30, off: 8, menuGap: 16 }],
   ["android", { height: 48, item: 40, gap: 4, more: 32, off: 8, menuGap: 8 }],
 ] as const) {
   test(`reactions over the lifted bubble, the menu under it, a press reacts and closes (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })
     await page.getByTestId("chat-menu-bubble").click({ button: "right" })
     const { bar, lifted, menu, items } = await reactionsLayout(page)
-    // A capsule of the six and More, its foot over the bubble, at the bubble's end (the right third)
+    // A capsule of the six and More, its foot over the bubble: on Android at the bubble's end (the right third); on
+    // iOS a messenger's bar with its tail, by the side with more room, 27 before the bubble's body, at least 18 from
+    // the screen's edge
     expect(bar.height).toBeCloseTo(look.height, 0)
     expect(lifted.y - (bar.y + bar.height)).toBeCloseTo(look.off, 0)
-    expect(bar.x + bar.width).toBeCloseTo(lifted.x + lifted.width, 0)
+    if (platform === "ios") {
+      const body = (await page.getByTestId("chat-menu-bubble").last().locator(":scope > div").first().boundingBox())!
+      expect(bar.x).toBeCloseTo(Math.min(page.viewportSize()!.width - 18 - bar.width, body.x - 27), 0)
+      await expect(page.getByTestId("chat-menu-reactions-tail-large")).toBeVisible()
+    } else expect(bar.x + bar.width).toBeCloseTo(lifted.x + lifted.width, 0)
     expect(items.map((item) => item.name)).toEqual(["Heart", "Thumbs Up", "Thumbs Down", "Ha Ha", "Exclamation Marks", "Question Mark", "More Reactions"])
     expect(items[0].width).toBeCloseTo(look.item, 0)
     expect(items[1].x - (items[0].x + items[0].width)).toBeCloseTo(look.gap, 0)
@@ -241,10 +247,11 @@ test("a bubble at the screen's top comes down under its reactions (ios)", async 
   // Under the gallery's bar a pointer cannot reach it: the right click is sent to it
   await trigger.dispatchEvent("contextmenu", { bubbles: true, cancelable: true })
   const { bar, lifted, menu } = await reactionsLayout(page)
-  // The bar keeps on the screen, 7 over the bubble, which came down for it; the menu under the bubble
+  // The bar keeps on the screen, 8 over the bubble (a messenger's, its tail between), which came down for it; the
+  // menu under the bubble
   expect(bar.y).toBeGreaterThanOrEqual(0)
   expect(lifted.y).toBeGreaterThan(at.y)
-  expect(lifted.y - (bar.y + bar.height)).toBeCloseTo(7, 0)
+  expect(lifted.y - (bar.y + bar.height)).toBeCloseTo(8, 0)
   expect(menu.y).toBeGreaterThan(lifted.y + lifted.height)
 })
 
@@ -903,4 +910,93 @@ test("Android group chat: the name over the bubble, the picture 42 at 6, the che
   expect(out.checks).toHaveLength(2)
   const time = await textBaseline(page, "group-out-1-bubble", /^09:14$/)
   expect(out.stroke).toBe(time.color)
+})
+
+/** A message of the group opened by a right-click on its bubble (an outgoing one stands at the row's end). */
+async function openGroupMenu(page: Page, id: string) {
+  const row = page.getByTestId(id)
+  await row.evaluate((element) => element.scrollIntoView({ block: "center" }))
+  await bubble(page, id).click({ button: "right" })
+  const bar = page.getByTestId(`${id}-reactions`)
+  await expect(bar).toBeVisible()
+  await expect.poll(async () => (await bar.boundingBox())?.y ?? -1, { timeout: 2000 }).toBeGreaterThan(0)
+  await page.waitForTimeout(500)
+  // The lifted copy of the bubble over the dimming
+  const lifted = (await page.getByTestId(`${id}-bubble`).last().locator(":scope > div").first().boundingBox())!
+  return { bar: (await bar.boundingBox())!, lifted }
+}
+
+/** The pictures of who reacted at the end of the menu's first row: their boxes and how many are cut by a mask. */
+const whoReacted = (page: Page, id: string) =>
+  page.getByTestId(`${id}-who`).evaluate((group) => ({
+    pictures: Array.from(group.children).map((child) => {
+      const r = child.getBoundingClientRect()
+      return { x: r.x, y: r.y, width: r.width, height: r.height }
+    }),
+    masks: group.querySelectorAll("mask").length,
+    // What stands behind the pictures: nothing, so the menu's glass shows between them
+    fills: Array.from(group.querySelectorAll("div")).map((element) => getComputedStyle(element).backgroundColor).filter((color) => color !== "rgba(0, 0, 0, 0)"),
+    row: group.closest('[role="menuitem"]')!.getBoundingClientRect().toJSON() as DOMRect,
+  }))
+
+test("iOS group chat: a message's menu as the messenger's, the bar's tail of two drops, who reacted, its items", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const width = page.viewportSize()!.width
+  // Anna's message at the left: the bar stands at its right, past its far side, no nearer the screen's edge than 18
+  const { bar, lifted } = await openGroupMenu(page, "group-anna-2")
+  expect(lifted.y - (bar.y + bar.height)).toBeCloseTo(8, 0)
+  expect(bar.x).toBeCloseTo(Math.max(18, lifted.x + lifted.width + 28 - bar.width), 0)
+  const large = (await page.getByTestId("group-anna-2-reactions-tail-large").boundingBox())!
+  const small = (await page.getByTestId("group-anna-2-reactions-tail-small").boundingBox())!
+  // The large drop 16 on the bar's foot by the bubble's corner, the small 8, 2 under it and 9 out
+  expect([large.width, large.height, small.width, small.height]).toEqual([16, 16, 8, 8])
+  expect(large.y + large.height / 2).toBeCloseTo(bar.y + bar.height, 0)
+  expect(large.x + large.width / 2).toBeCloseTo(Math.min(bar.x + bar.width - 23, lifted.x + lifted.width + 2), 0)
+  expect(small.y - (large.y + large.height)).toBeCloseTo(2, 1)
+  expect(small.x + small.width / 2 - (large.x + large.width / 2)).toBeCloseTo(9, 1)
+  // Who reacted first: two pictures of 24 every 14 at the row's end, the second cut see-through
+  const who = await whoReacted(page, "group-anna-menu")
+  expect(who.pictures.map((picture) => [picture.width, picture.height])).toEqual([[24, 24], [24, 24]])
+  expect(who.pictures[1].x - who.pictures[0].x).toBe(14)
+  expect([who.masks, who.fills]).toEqual([1, []])
+  await expect(page.getByTestId("group-anna-menu-reacted")).toContainText("2 Reactions")
+  // Read with who reacted, each picture once (the cut one's drawing is hidden, its name is the avatar's)
+  await expect(page.getByTestId("group-anna-menu-reacted")).toHaveAccessibleName("2 Reactions You Marco")
+  const items = await page.getByRole("menuitem").evaluateAll((elements) => elements.map((element) => element.textContent?.replace(/^\d+ Reactions?.*$/, "Reactions")))
+  expect(items).toEqual(["Reactions", "Reply", "Copy", "Speak", "Pin", "Forward", "Report", "Delete", "Select"])
+  // The bar's own reaction is in its circle; another joins the bubble's and closes the menu
+  await expect(page.getByTestId("group-anna-bar-Thumbs Up")).toHaveAttribute("aria-pressed", "true")
+  await page.getByTestId("group-anna-bar-Grinning").click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(page.getByTestId("group-anna-other")).toBeVisible()
+  // The reader's message at the right: the bar at its left, 27 before its near side, the small drop leaning left;
+  // its own message has no Report, and three pictures
+  const out = await openGroupMenu(page, "group-out-2")
+  expect(out.lifted.y - (out.bar.y + out.bar.height)).toBeCloseTo(8, 0)
+  expect(out.bar.x).toBeCloseTo(Math.min(width - 18 - out.bar.width, out.lifted.x - 27), 0)
+  const outLarge = (await page.getByTestId("group-out-2-reactions-tail-large").boundingBox())!
+  const outSmall = (await page.getByTestId("group-out-2-reactions-tail-small").boundingBox())!
+  expect(outLarge.x + outLarge.width / 2).toBeCloseTo(Math.max(out.bar.x + 23, out.lifted.x - 1.5), 0)
+  expect(outSmall.x + outSmall.width / 2 - (outLarge.x + outLarge.width / 2)).toBeCloseTo(-9, 1)
+  const three = await whoReacted(page, "group-boat-menu")
+  expect(three.pictures.map((picture) => picture.x - three.pictures[0].x)).toEqual([0, 14, 28])
+  expect(three.masks).toBe(2)
+  // Their end 14 in from the row's (the menu's 24 less its 10 of inset), the label 4 before them at the least
+  expect(three.row.x + three.row.width - (three.pictures[2].x + 24)).toBeCloseTo(14, 0)
+  await expect(page.getByRole("menuitem", { name: "Report" })).toHaveCount(0)
+  await page.getByRole("menuitem", { name: "Forward" }).click()
+  await expect(page.getByText(/Menu: Forward/)).toBeVisible()
+})
+
+test("Android group chat: a message's menu with who reacted at its first row's end, the bar with no tail", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  await openGroupMenu(page, "group-anna-2")
+  await expect(page.getByTestId("group-anna-2-reactions-tail-large")).toHaveCount(0)
+  const who = await whoReacted(page, "group-anna-menu")
+  expect(who.pictures.map((picture) => [picture.width, picture.height])).toEqual([[24, 24], [24, 24]])
+  expect(who.masks).toBe(1)
+  // The popup widens for the pictures: the label 12 before them at the least, on one line
+  const label = await page.getByTestId("group-anna-menu-reacted").getByText("2 Reactions").boundingBox()
+  expect(who.pictures[0].x - (label!.x + label!.width)).toBeGreaterThanOrEqual(12)
+  expect(label!.height).toBeLessThan(24)
 })

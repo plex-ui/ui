@@ -259,6 +259,7 @@ Where the menu stands when something else opens it through <code>open</code>: a 
   { prop: "danger", type: "boolean", default: "false", description: "A destructive item, in the danger color" },
   { prop: "disabled", type: "boolean", default: "false", description: "Dims the item and takes no presses" },
   { prop: "checked", type: "boolean", description: "The checkmark of a chosen option; a menu whose items set it (true or false) keeps a column for the checkmark and names its items as radio items" },
+  { prop: "trailing", type: "ReactNode", description: "An element at the row's end, after its label (4 after it on iOS, 12 on Android, whose popup widens for it): as a messenger's first row of a message's menu shows who reacted, an AvatarGroup of 24 with cutoutColor=\"transparent\"" },
   { prop: "onSelect", type: "() => void", description: "Called when the item is chosen; the menu closes after it" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

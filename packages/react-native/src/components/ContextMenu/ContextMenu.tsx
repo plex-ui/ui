@@ -224,6 +224,11 @@ export type ContextMenuAccessoryProps = {
   children: ReactNode
   /** The bar's name for assistive technologies ("Reactions"). */
   accessibilityLabel?: string
+  /**
+   * On iOS, a messenger's reactions bar: a tail of two drops of its glass toward the element, the bar on the side of
+   * the element with more room past it and 8 over it (ACCESSORY_TAIL). Message sets it on iOS. @default false
+   */
+  tail?: boolean
   testID?: string
 }
 
@@ -241,6 +246,7 @@ ContextMenuAccessory.displayName = "ContextMenu.Accessory"
 
 export type { MenuAccessoryItemProps as ContextMenuAccessoryItemProps } from "../Menu/Menu"
 export { ACCESSORY_EMOJI_PANEL, type ContextMenuAccessoryEmojiPanelProps } from "./AccessoryEmojiPanel"
+export { ACCESSORY_TAIL } from "../Menu/Menu"
 
 export const ContextMenu = Object.assign(ContextMenuRoot, {
   Trigger: ContextMenuTrigger,

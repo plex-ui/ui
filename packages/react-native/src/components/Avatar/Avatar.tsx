@@ -1,7 +1,8 @@
-import { Children, createContext, isValidElement, useContext, useId, useState, type ComponentType, type ReactNode } from "react"
+import { Children, createContext, isValidElement, useContext, useId, useState, type ComponentType, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
-import Svg, { Circle, Defs, LinearGradient, Stop, Text as SvgText } from "react-native-svg"
+import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Mask, Rect, Stop, Text as SvgText } from "react-native-svg"
+import { isRTL } from "../../internal/direction"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import type { IconProps } from "../Icon/createIcon"
@@ -168,7 +169,40 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
       <Icon size={size * 0.7} color={colors.text} />
     ) : null
   const showImage = source != null && !failed
-  const body = (
+  // Cut by the avatar before it in a see-through group: drawn whole as one drawing, masked round that one's circle
+  const cut = useContext(AvatarCutContext)
+  const maskId = `${gradientId}cut`
+  const cutBody =
+    cut != null && Icon == null ? (
+      <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Defs>
+          {fill ? (
+            <LinearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={fill[0]} />
+              <Stop offset="1" stopColor={fill[1]} />
+            </LinearGradient>
+          ) : null}
+          <Mask id={maskId} maskUnits="userSpaceOnUse" x={0} y={0} width={size} height={size}>
+            <Rect x={0} y={0} width={size} height={size} fill="#FFFFFF" />
+            <Circle cx={cut.x} cy={cut.y} r={cut.r} fill="#000000" />
+          </Mask>
+          <ClipPath id={`${maskId}clip`}>
+            <Circle cx={size / 2} cy={size / 2} r={size / 2} />
+          </ClipPath>
+        </Defs>
+        <G mask={`url(#${maskId})`}>
+          <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={fill ? `url(#${gradientId})` : colors.background} />
+          {letters != null ? <LettersText text={letters} size={size} fontSize={fontSize * (gradient ? 1 : Math.min(fontScale, 1.3))} color={colors.text} /> : null}
+          {showImage ? (
+            <>
+              <SvgImage href={source} x={0} y={0} width={size} height={size} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${maskId}clip)`} />
+              <Circle cx={size / 2} cy={size / 2} r={size / 2 - 0.5} fill="none" stroke={theme.color("--avatar-image-border-color")} strokeWidth={1} />
+            </>
+          ) : null}
+        </G>
+      </Svg>
+    ) : null
+  const body = cutBody ?? (
     <>
       {fill ? (
         <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill}>
@@ -193,7 +227,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
       ) : null}
     </>
   )
-  const box = [styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.background }, style]
+  const box = [styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: cutBody ? "transparent" : colors.background }, style]
   // The drawn letters are hidden from assistive technologies, so a count with no name is read from the avatar itself
   const spoken = accessibilityLabel ?? name ?? (label ? `+${label}` : undefined)
   if (onPress) {
@@ -234,16 +268,29 @@ export const AvatarLettersShiftContext = createContext(0)
  * baseline half a cap height under it) and the advance's middle on its middle, wherever the avatar is.
  */
 function Letters({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
-  const theme = useTheme()
-  const shift = useContext(AvatarLettersShiftContext)
   return (
     <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <SvgText x={size / 2 + shift} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...theme.font("semibold")}>
-        {text}
-      </SvgText>
+      <LettersText text={text} size={size} fontSize={fontSize} color={color} />
     </Svg>
   )
 }
+
+/** The letters' text in an avatar's drawing. */
+function LettersText({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
+  const theme = useTheme()
+  const shift = useContext(AvatarLettersShiftContext)
+  return (
+    <SvgText x={size / 2 + shift} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...theme.font("semibold")}>
+      {text}
+    </SvgText>
+  )
+}
+
+/**
+ * The circle that cuts an avatar, in its own points (the one before it in a see-through AvatarGroup, grown by the
+ * cut): what it covers is not drawn, so what is under the group shows. Not part of the API.
+ */
+const AvatarCutContext = createContext<{ x: number; y: number; r: number } | null>(null)
 
 /**
  * The picture. Android fades it in over `fade` ms, linear, once it has loaded: a device's Image does it itself (its
@@ -278,9 +325,16 @@ export type AvatarGroupProps = {
   size?: number
   /**
    * The ring that cuts each avatar out of the next one: the color the group stands on. @default the screen's
-   * background (`theme.colors.background`); a group on a card passes the card's color
+   * background (`theme.colors.background`); a group on a card passes the card's color. `"transparent"` cuts them
+   * see-through, so a group on glass or a picture shows what is under it between them, as a messenger's pictures of
+   * who reacted stand in its menu
    */
   cutoutColor?: string
+  /** How far each avatar stands from the end of the one before it: negative, they overlap. @default -8 (`--avatar-group-spacing`) */
+  spacing?: number
+  /** The width of the cut round each avatar. @default 3 (`--avatar-group-cutout-width`) */
+  cutoutWidth?: number
+  accessibilityLabel?: string
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -290,17 +344,33 @@ export type AvatarGroupProps = {
  * (`--avatar-group-spacing` -8, `--avatar-group-cutout-width` 3, or `cutoutColor` on another fill), as @plexui/ui's
  * AvatarGroup with its default `stack="start"`; they run from the start, so right to left the first stands at the right.
  */
-export function AvatarGroup({ children, size: sizeProp, cutoutColor, testID, style }: AvatarGroupProps) {
+export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: spacingProp, cutoutWidth, accessibilityLabel, testID, style }: AvatarGroupProps) {
   const theme = useTheme()
   const size = sizeProp ?? theme.length("--avatar-size", 28)
-  const cutout = theme.length("--avatar-group-cutout-width", 3)
+  const cutout = cutoutWidth ?? theme.length("--avatar-group-cutout-width", 3)
+  const spacing = spacingProp ?? theme.length("--avatar-group-spacing", -8)
+  const items = Children.toArray(children).filter(isValidElement)
+  const sized = (child: ReactElement) => (isValidElement<AvatarProps>(child) && child.type === Avatar ? <Avatar {...child.props} size={child.props.size ?? size} /> : child)
+  if (cutoutColor === "transparent") {
+    // See-through: each avatar is drawn without what the one before it covers, grown by the cut (the one before stands
+    // at the start side, at the right in a right-to-left layout)
+    const step = (size + spacing) * (isRTL() ? -1 : 1)
+    return (
+      <View accessibilityRole="list" accessibilityLabel={accessibilityLabel} testID={testID} style={[styles.group, style]}>
+        {items.map((child, index) => (
+          <View key={child.key ?? index} style={{ marginStart: index === 0 ? 0 : spacing, zIndex: items.length - index }}>
+            <AvatarCutContext.Provider value={index === 0 ? null : { x: size / 2 - step, y: size / 2, r: size / 2 + cutout }}>{sized(child)}</AvatarCutContext.Provider>
+          </View>
+        ))}
+      </View>
+    )
+  }
   // The web's `--avatar-group-cutout-color` is its surface, a card's gray at night: on a phone's screen the ring would
   // draw a gray outline round each avatar, so it is the screen's own background
   const ring = cutoutColor ?? theme.colors.background
-  const items = Children.toArray(children).filter(isValidElement)
   return (
     // The group's box is the avatars' own, as the web's: the rings stand over its edges
-    <View accessibilityRole="list" testID={testID} style={[styles.group, style]}>
+    <View accessibilityRole="list" accessibilityLabel={accessibilityLabel} testID={testID} style={[styles.group, style]}>
       {items.map((child, index) => (
         <View
           key={child.key ?? index}
@@ -308,7 +378,7 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, testID, sty
             // The ring of the background around each avatar cuts it out of the next one; the rings on both sides
             // come out of the step, so the avatars stand the web's 8 over each other
             marginVertical: -cutout,
-            marginStart: index === 0 ? -cutout : theme.length("--avatar-group-spacing", -8) - 2 * cutout,
+            marginStart: index === 0 ? -cutout : spacing - 2 * cutout,
             marginEnd: index === items.length - 1 ? -cutout : 0,
             // Each stands over the next, which its ring cuts, as the web's group stacks them
             zIndex: items.length - index,
@@ -317,7 +387,7 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, testID, sty
             backgroundColor: ring,
           }}
         >
-          {isValidElement<AvatarProps>(child) && child.type === Avatar ? <Avatar {...child.props} size={child.props.size ?? size} /> : child}
+          {sized(child)}
         </View>
       ))}
     </View>

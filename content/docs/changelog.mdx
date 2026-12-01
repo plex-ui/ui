@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.39.0 (2026-12-01)
+
+### Added
+
+- ContextMenu.Accessory `tail`: on iOS a messenger's tail under its reactions bar, as its open-source iOS code draws it and its group conversations show at 430pt @3x: two drops of the bar's glass, 16 and 8, the large one on the bar's foot over the element's corner and the small one 2 under it, leaning out (its edge 3 inside the large one's), the bar's foot 8 over the element; the bar stands by the element's side with more room on the screen, 28 past its far edge and at least 18 from the screen's edge, the large drop 2 out from the element's corner and at least 23 in from the bar's end; the drops fade with the bar and as it opens into its emoji panel, which opens where the bar stands; Android keeps its card. `ACCESSORY_TAIL` holds the measures.
+- Menu.Item (and ContextMenu.Item) `trailing`: an element at the row's end after its label, 4 after it on iOS and 12 on Android, whose popup widens for it, as a messenger's first row of a message's menu shows who reacted.
+- AvatarGroup `cutoutColor="transparent"`: each avatar's ring is cut out of the avatar itself (a mask of its circle less the one before it, grown by the cut), so glass or a picture under the group shows between them, as the messenger's pictures of who reacted in its menu; `spacing` and `cutoutWidth` set the step and the cut (the messenger's menu: 24 every 14, a cut of 1.5); `accessibilityLabel` names the group.
+
+### Changed
+
+- Message `reactions` on iOS: the bar over the lifted bubble is the messenger's, with its tail of two drops to the bubble's corner (was Tapback's, 7 over the bubble at the third of the screen it is in).
+- Docs: the Message page's Overview menu opens with how many reacted and their pictures at the row's end, then a separator; the bar's tail on the Message and Context Menu pages (details, Platforms rows, props); Menu.Item's `trailing`; the Avatar page's see-through group, `spacing`, `cutoutWidth` and `accessibilityLabel`.
+- Example: the chat's Group chat gives the messages with reactions a messenger's menu (owner: its screenshots of a message's menu in a group): the bar of seven reactions with the reader's own in a gray circle and the chevron to the emoji panel, the tail to the bubble's corner, the menu's first row with a heart, how many reacted and their pictures, then Reply, Copy, Speak, Pin, Forward, Report (others' messages alone), Delete in red and, after a separator, Select; a reaction from the bar joins the bubble's; tested on both platforms.
+
+### Fixed
+
+- Parity tests: the date pickers' Overview tests set their day themselves (the 15th of November 2026), as the calendar opens on the real month; from December the 0.38.0 release stopped at them.
+
 ## @plexui/react-native 0.38.0 (2026-12-01)
 
 ### Added

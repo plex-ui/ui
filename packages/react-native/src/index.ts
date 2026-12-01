@@ -107,6 +107,7 @@ export { MEDIA_MARK, MediaMark, type MediaMarkPlacement, type MediaMarkProps } f
 export { Menu, type MenuContentProps, type MenuItemProps, type MenuProps } from "./components/Menu/Menu"
 export {
   ACCESSORY_EMOJI_PANEL,
+  ACCESSORY_TAIL,
   ContextMenu,
   type ContextMenuAccessoryEmojiPanelProps,
   type ContextMenuAccessoryItemProps,

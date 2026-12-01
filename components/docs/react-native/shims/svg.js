@@ -52,3 +52,7 @@ export const ClipPath = shape('clipPath');
 // resolves, as a presentation attribute would not
 export const Text = ({ fontFamily, fontWeight, fontSize, style, ...props }) => createElement('text', { ...props, style: { fontFamily, fontWeight, fontSize, ...style } });
 Text.displayName = 'text';
+// A mask and a picture: an avatar cut see-through by the one before it in a group
+export const Mask = shape('mask');
+export const Image = ({ href, ...props }) => createElement('image', { ...props, href: href && typeof href === 'object' ? href.uri : href });
+Image.displayName = 'image';

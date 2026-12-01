@@ -32,7 +32,7 @@ export type MenuAnchor = { x: number; y: number; width: number; height: number }
 export type MenuRow = { box: MenuAnchor; radius: RowFrame["radius"] }
 
 /** A context menu's accessory (ContextMenu.Accessory): its items, its name for assistive technologies and a test id. */
-export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; testID?: string }
+export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; tail?: boolean; testID?: string }
 
 /**
  * A context menu's accessory bar, a capsule of items over the lifted element (a reactions row, as Messages' Tapback
@@ -45,6 +45,15 @@ export const ACCESSORY = {
   android: { height: 48, item: 40, more: 32, gap: 4, pad: 4, off: 8, emoji: 28 },
 } as const
 type AccessoryLook = (typeof ACCESSORY)["ios"] | (typeof ACCESSORY)["android"]
+/**
+ * A messenger's reactions bar on iOS (ContextMenu.Accessory `tail`), from its open-source code and measured on its
+ * conversations at 430pt @3x: a tail of two drops of the bar's glass toward the element, 16 across with its middle on
+ * the bar's foot and 8 across, 2 under it and 3 in from its outer side; the bar's foot 8 over the element; the bar on
+ * the side of the element with more room past it, reaching 28 past the element's far edge or starting 27 before its
+ * near one, at least 18 from the screen's sides; the large drop 2 past the element's edge on the side it reaches past,
+ * 1.5 before it on the other, and no nearer than 23 to the bar's end.
+ */
+export const ACCESSORY_TAIL = { large: 16, small: 8, gap: 2, inset: 3, off: 8, past: 28, before: 27, edge: 18, end: 23, outside: 2, inside: 1.5 } as const
 /**
  * The panel an accessory bar opens into (an accessory with a panel, as ContextMenu.AccessoryEmojiPanel, opened by its
  * More), as a messenger's reactions panel measures on a 430pt phone (@3x): the bar's width (at least 300, no wider
@@ -91,7 +100,8 @@ function accessoryPanelFrame({
   look,
 }: {
   element: { x: number; width: number }
-  bar: { width: number; top: number; height: number }
+  /** `x`: where a bar with a tail stands (ACCESSORY_TAIL), placed by the element's side, not by its third. */
+  bar: { width: number; top: number; height: number; x?: number }
   screen: { width: number; height: number }
   margin: number
   topEdge: number
@@ -100,7 +110,15 @@ function accessoryPanelFrame({
 }): PanelFrame {
   const width = Math.min(screen.width - margin * 2, Math.max(bar.width, look.minWidth))
   const centre = element.x + element.width / 2
-  const start = centre < screen.width / 3 ? element.x : centre > (screen.width * 2) / 3 ? element.x + element.width - width : centre - width / 2
+  // A bar with a tail opens where it stands, growing toward the element where the panel is the wider
+  const start =
+    bar.x != null
+      ? bar.x + (bar.x + bar.width / 2 < centre ? 0 : bar.width - width)
+      : centre < screen.width / 3
+        ? element.x
+        : centre > (screen.width * 2) / 3
+          ? element.x + element.width - width
+          : centre - width / 2
   const x = Math.max(margin, Math.min(start, screen.width - margin - width))
   const height = Math.max(bar.height, Math.min(look.height, screen.height - topEdge - bottomEdge))
   const y = Math.min(Math.max(topEdge, bar.top + bar.height - height), screen.height - bottomEdge - height)
@@ -676,7 +694,9 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // The accessory's bar over the element, measured off the screen as the panel is
   const accessory = context ? (accessoryProp ?? null) : null
   const barHeight = accessory ? (barSize?.height ?? ACCESSORY.ios.height) : 0
-  const barRoom = accessory ? barHeight + ACCESSORY.ios.off : 0
+  const tailed = accessory?.tail === true
+  const barOff = tailed ? ACCESSORY_TAIL.off : ACCESSORY.ios.off
+  const barRoom = accessory ? barHeight + barOff : 0
   if (context) {
     // iOS 27.2 places a context menu by where the element stands (ref-app menus-context): in the left third at its
     // left edge, in the right third at its right edge, else at its centre; 16 under it, or over it when the element
@@ -704,16 +724,33 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     }
   }
   // The bar by the third of the screen the element is in, as the menu: at its left edge, its right edge or its middle,
-  // 16 from the screen's sides; its foot 7 over the element
+  // 16 from the screen's sides; its foot 7 over the element. A bar with a tail stands as a messenger's (ACCESSORY_TAIL):
+  // reaching past the element on its roomier side, its tail at the element's edge there or at its near one
   const barWidth = barSize?.width ?? 0
   const barCentre = seen.x + seen.width / 2
-  const barStart = barCentre < window.width / 3 ? seen.x : barCentre > (window.width * 2) / 3 ? seen.x + seen.width - barWidth : barCentre - barWidth / 2
-  const barLeft = Math.max(fit, Math.min(barStart, window.width - fit - barWidth))
-  const barTop = size == null || barSize == null ? -window.height - 1000 : previewTop - ACCESSORY.ios.off - barHeight
+  const roomPast = seen.x < window.width - (seen.x + seen.width)
+  const barStart = tailed
+    ? roomPast
+      ? seen.x + seen.width + ACCESSORY_TAIL.past - barWidth
+      : seen.x - ACCESSORY_TAIL.before
+    : barCentre < window.width / 3
+      ? seen.x
+      : barCentre > (window.width * 2) / 3
+        ? seen.x + seen.width - barWidth
+        : barCentre - barWidth / 2
+  const barEdge = tailed ? ACCESSORY_TAIL.edge : fit
+  const barLeft = Math.max(barEdge, Math.min(barStart, window.width - barEdge - barWidth))
+  const barTop = size == null || barSize == null ? -window.height - 1000 : previewTop - barOff - barHeight
+  const barTail = tailed
+    ? {
+        x: (roomPast ? Math.min(barLeft + barWidth - ACCESSORY_TAIL.end, seen.x + seen.width + ACCESSORY_TAIL.outside) : Math.max(barLeft + ACCESSORY_TAIL.end, seen.x - ACCESSORY_TAIL.inside)) - barLeft,
+        out: (roomPast ? 1 : -1) as 1 | -1,
+      }
+    : undefined
   // The panel the bar opens into, once the bar is placed
   const barPanel =
     accessory && size != null && barSize != null
-      ? accessoryPanelFrame({ element: seen, bar: { width: barWidth, top: barTop, height: barHeight }, screen: window, margin: fit, topEdge, bottomEdge, look: ACCESSORY_PANEL.ios })
+      ? accessoryPanelFrame({ element: seen, bar: { width: barWidth, top: barTop, height: barHeight, x: tailed ? barLeft : undefined }, screen: window, margin: fit, topEdge, bottomEdge, look: ACCESSORY_PANEL.ios })
       : null
   // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
   const swap = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
@@ -996,6 +1033,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                   progress={progress}
                   side={swap ? "right" : "left"}
                   at={{ x: barLeft, y: barTop }}
+                  tail={barTail}
                   size={barSize}
                   panel={barPanel}
                   expanded={expanded}
@@ -1884,6 +1922,11 @@ export type MenuItemProps = {
   disabled?: boolean
   /** Shows the checkmark of a chosen option (Select, a radio item). A menu with such items keeps the checkmark's column. */
   checked?: boolean
+  /**
+   * An element at the row's end, after its label: as a messenger's row of a message's reactions shows the pictures of
+   * who reacted (an `AvatarGroup` of 24 with `cutoutColor="transparent"`, so the menu's glass shows between them).
+   */
+  trailing?: ReactNode
   onSelect?: () => void
   testID?: string
 }
@@ -1907,7 +1950,7 @@ export function MenuItem(props: MenuItemProps) {
 }
 MenuItem.displayName = "Menu.Item"
 
-function MenuRow({ children, icon, description, danger = false, disabled = false, checked, onSelect, testID, stay, opens = false, heading = false, turn, expanded, rowRef }: MenuItemProps & RowExtras) {
+function MenuRow({ children, icon, description, danger = false, disabled = false, checked, trailing, onSelect, testID, stay, opens = false, heading = false, turn, expanded, rowRef }: MenuItemProps & RowExtras) {
   const theme = useTheme()
   const surface = useContext(SurfaceContext)
   const own = useRef<unknown>(null)
@@ -1984,6 +2027,7 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
               </Text>
             ) : null}
           </View>
+          {trailing != null ? <View style={[styles.trailing, { marginStart: 12 }]}>{trailing}</View> : null}
           {opens ? (
             <View style={[styles.androidArrow, mirrored(rtl)]}>
               <ChevronRightMd size={24} color={color} />
@@ -2059,6 +2103,7 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
           </Text>
         ) : null}
       </View>
+      {trailing != null ? <View style={[styles.trailing, { marginStart: 4 }]}>{trailing}</View> : null}
       {opens || heading ? (
         // The chevron of a submenu in the label's color, 18 across and 2 past the row's end: forward on its trigger,
         // turning down on the heading of the open one (iOS 27.2's turns in about 67ms)
@@ -2224,6 +2269,28 @@ export const Menu = Object.assign(MenuRoot, {
 })
 
 /**
+ * The messenger's tail under a reactions bar (ACCESSORY_TAIL): two drops of the bar's glass. The large one shows only
+ * under the bar's foot, its upper half standing inside the bar (two glasses over each other would tint and blur twice
+ * there), so it reads as part of the bar; the small one stands apart.
+ */
+function AccessoryTail({ tail, glass, side, top, fade, testID }: { tail: { x: number; out: 1 | -1 }; glass: { radius: number; elevation: "raised"; fillToken: string }; side: "left" | "right"; top: number; fade: Animated.Value | Animated.AnimatedInterpolation<number> | number; testID?: string }) {
+  const { large, small, gap, inset } = ACCESSORY_TAIL
+  // Room round the large drop for its shadow, cut at the bar's foot less its rim, which the drop covers where they meet,
+  // as the messenger's bar and drops are one shape with no seam between them
+  const shade = 16
+  const seam = 1.5
+  const smallMiddle = tail.x + tail.out * (large / 2 - inset + small / 2)
+  return (
+    <>
+      <View pointerEvents="none" style={[styles.accessoryLayer, { [side]: tail.x - large / 2 - shade, top: top - seam, width: large + shade * 2, height: large / 2 + seam + shade, overflow: "hidden" }]}>
+        <Glass {...glass} radius={large / 2} testID={testID ? `${testID}-tail-large` : undefined} style={[styles.accessoryLayer, { [side]: shade, top: -large / 2 + seam, width: large, height: large, opacity: fade } as unknown as ViewStyle]} />
+      </View>
+      <Glass {...glass} radius={small / 2} testID={testID ? `${testID}-tail-small` : undefined} style={[styles.accessoryLayer, { [side]: smallMiddle - small / 2, top: top + large / 2 + gap, width: small, height: small, opacity: fade } as unknown as ViewStyle]} />
+    </>
+  )
+}
+
+/**
  * A context menu's accessory bar (ContextMenu.Accessory) over the lifted element: a toolbar of its items, in the menu's
  * glass on iOS and on the popup's card on Android, coming and going with the menu (on iOS growing from 0.8 toward the
  * element; on the web it only fades, as a transform over a glass stops its blur). Its items close the menu through it.
@@ -2239,6 +2306,7 @@ function AccessoryBar({
   progress,
   side,
   at,
+  tail,
   size,
   panel,
   expanded,
@@ -2255,6 +2323,8 @@ function AccessoryBar({
   /** The screen edge `at.x` is from (`right` on a phone that swaps left and right in a right-to-left layout). */
   side: "left" | "right"
   at: { x: number; y: number }
+  /** iOS's tail (ACCESSORY_TAIL): the large drop's middle from the bar's left, and the side the small one leans to. */
+  tail?: { x: number; out: 1 | -1 }
   /** The bar's measured size. */
   size: Size | null
   /** Where the panel stands once opened, in the bar's terms. */
@@ -2287,6 +2357,8 @@ function AccessoryBar({
   // The row's items leave once it has faded (0.3 of the way), out of the Tab order; with reduced motion at once. The bar
   // is drawn anew for each opening, so this starts over with it
   const isOpened = opened != null
+  // The tail goes as the bar opens into its panel, with its row
+  const dropsFade = content != null ? grow.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: "clamp" }) : 1
   const [rowGone, setRowGone] = useState(false)
   useEffect(() => {
     if (!isOpened) return
@@ -2330,7 +2402,9 @@ function AccessoryBar({
           radius={opened ? opened.panel.radius : round}
           style={[StyleSheet.absoluteFill, { borderRadius: corner, opacity: web ? progress : 1 } as unknown as ViewStyle]}
         />
-      ) : (
+      ) : null}
+      {glass != null && tail != null ? <AccessoryTail tail={tail} glass={glass} side={side} top={look.height} testID={accessory.testID} fade={web ? (content != null ? Animated.multiply(progress, dropsFade) : progress) : dropsFade} /> : null}
+      {glass != null ? null : (
         <Animated.View
           pointerEvents="none"
           style={[
@@ -2475,6 +2549,9 @@ const styles = StyleSheet.create({
   accessory: { position: "absolute", flexDirection: "row", alignItems: "center" },
   accessoryRow: { flexDirection: "row", alignItems: "center" },
   accessoryLayer: { position: "absolute" },
+  // After the label 12 at the least on Android, where the popup fits its widest row and so widens for the pictures,
+  // and 4 on iOS, whose menu is 250 wide: a label of 98 still stands on one line beside three pictures
+  trailing: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   accessoryItem: { alignItems: "center", justifyContent: "center" },
   preview: { position: "absolute", overflow: "hidden" },
   trigger: { alignSelf: "flex-start" },

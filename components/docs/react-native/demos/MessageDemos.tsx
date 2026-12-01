@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Avatar, Composer, ContextMenu, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
-import { Clip, Copy, Reply } from '@plexui/react-native/icons';
+import { Avatar, AvatarGroup, Composer, ContextMenu, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
+import { Clip, Copy, Heart, Reply } from '@plexui/react-native/icons';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -142,6 +142,24 @@ export const Overview = docsDemo(function Overview() {
             menu={
               menu ? (
                 <>
+                  {reacted ? (
+                    // Who reacted first, their pictures at the row's end, the menu's glass between them
+                    <>
+                      <ContextMenu.Item
+                        icon={<Heart />}
+                        onSelect={() => setLast('Reactions')}
+                        trailing={
+                          <AvatarGroup size={24} spacing={-10} cutoutWidth={1.5} cutoutColor="transparent">
+                            <Avatar name="Sam" variant="gradient" />
+                            {mine ? <Avatar name="You" variant="gradient" color="success" /> : null}
+                          </AvatarGroup>
+                        }
+                      >
+                        {mine ? '2 Reactions' : '1 Reaction'}
+                      </ContextMenu.Item>
+                      <ContextMenu.Separator />
+                    </>
+                  ) : null}
                   <ContextMenu.Item icon={<Reply />} onSelect={() => setLast('Reply')}>
                     Reply
                   </ContextMenu.Item>

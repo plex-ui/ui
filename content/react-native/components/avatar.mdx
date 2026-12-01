@@ -66,6 +66,7 @@ const [size, setSize] = useState(42)
 <ComponentPreview details={<>
   <p>Put <code>Avatar</code>s inside an <code>AvatarGroup</code>: they overlap, each cutting the next one out by a 3 point ring of the screen's background, and an <code>overflowCount</code> avatar counts the rest. <code>size</code> on the group sets the size of every avatar in it that sets none of its own.</p>
   <p>The first avatar lies on top and each cuts the next one out by a ring of the screen's background, as the web group's default <code>stack="start"</code>; a React Native group has no <code>stack</code>, so this example does not offer it. On a card, pass the card's color as <code>cutoutColor</code>.</p>
+  <p>On glass or over a picture, where no one color is under the group, <code>cutoutColor="transparent"</code> cuts the ring out of each avatar instead, so what is under the group shows between them, as a messenger's pictures of who reacted at the end of a message menu's first row (a <code>Menu.Item</code>'s <code>trailing</code>): there 24 every 14 (<code>spacing=&#123;-10&#125;</code>) with a cut of 1.5 (<code>cutoutWidth</code>). An avatar with an <code>Icon</code> is not cut.</p>
 </>} code={groupCode} previewMinHeight={168}>
   <RNExample demo="avatar/Group" bare />
 </ComponentPreview>
@@ -101,7 +102,10 @@ const [size, setSize] = useState(42)
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The avatars, the first on top, each over the one after it" },
   { prop: "size", type: "number", default: "28", description: "The size of every Avatar in the group that sets none of its own" },
-  { prop: "cutoutColor", type: "string", description: "The ring that cuts each avatar out of the next one: the color the group stands on. Defaults to the screen's background" },
+  { prop: "cutoutColor", type: "string", description: "The ring that cuts each avatar out of the next one: the color the group stands on. Defaults to the screen's background; \"transparent\" cuts it out of the avatar, so glass or a picture under the group shows between them" },
+  { prop: "spacing", type: "number", default: "-8", description: "How far each avatar stands from the end of the one before it: negative, they overlap (--avatar-group-spacing)" },
+  { prop: "cutoutWidth", type: "number", default: "3", description: "The width of the cut round each avatar (--avatar-group-cutout-width)" },
+  { prop: "accessibilityLabel", type: "string", description: "The group's name for screen readers, a list of the avatars" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the row" },
 ]} />
