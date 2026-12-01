@@ -192,13 +192,15 @@ const WEB_GLASS: Record<
   // black reads 130 through it, 28 144, gray 192, white 249, pink 255 132 167; in dark black 31, 28 58, gray 132, white
   // 182, pink 255 56 99. A linear map with the saturation last, so Safari and Chrome clamp alike (light 130 to 248 from
   // black to white, dark 33 to 211: dark grounds first, the 28 of a sheet 56). Its own tokens, apart from the bars'
-  // glass, so a brand that tints the bars keeps the control's gray
+  // glass, so a brand that tints the bars keeps the control's gray. In light the plain glass's tone: on an iPhone
+  // (Calendar's new event sheet over the grouped gray 242 242 246, @3x, 01.12) the track lifts it to 243-248 inside,
+  // as Maps' glass filters do, where the simulator's tone left it at the ground's 242 and the dip under it below that
   "--segmented-control-mobile-glass-background": {
     fill: "--segmented-control-mobile-web-background",
-    light: "rgba(254, 254, 254, 0.35)",
+    light: "rgba(255, 255, 255, 0.465)",
     dark: "rgba(238, 238, 238, 0.06)",
     filter: "--segmented-control-mobile-web-backdrop-filter",
-    filterLight: "blur(8px) contrast(0.592) brightness(1.212) saturate(160%)",
+    filterLight: "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)",
     filterDark: "blur(8px) contrast(0.823) brightness(0.879) saturate(140%)",
   },
   "--menu-mobile-background": {

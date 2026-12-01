@@ -145,10 +145,10 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
-test("the large control is 48 high, the small 32 and the bar's row 40", async ({ page }) => {
+test("the large control is 48 high, the small 32 and the bar's row 44, a glass chip's", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "bars" })
   const heights = await page.getByRole("tablist").evaluateAll((lists) => lists.map((list) => list.getBoundingClientRect().height))
-  expect(heights).toEqual([48, 40])
+  expect(heights).toEqual([48, 44])
   await openGallery(page, { platform: "ios", scheme: "light", screen: "segmented" })
   const sizes = await page.getByRole("tablist").evaluateAll((lists) => lists.slice(0, 5).map((list) => list.getBoundingClientRect().height))
   expect(sizes).toEqual([48, 32, 32, 48, 49])

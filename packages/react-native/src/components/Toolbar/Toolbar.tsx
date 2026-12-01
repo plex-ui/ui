@@ -1,5 +1,5 @@
 import { cloneElement, createContext, createElement, isValidElement, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, I18nManager, Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type LayoutRectangle, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { Animated, I18nManager, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type LayoutRectangle, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   BarBackdrop,
@@ -455,8 +455,16 @@ function ToolbarTitle(_: ToolbarTitleProps): ReactElement | null {
 }
 ToolbarTitle.displayName = "Toolbar.Title"
 
-/** A row under the controls, part of the bar: a segmented control, a search field. Its control fills the row. */
-function ToolbarRow({ children, style, ...rest }: ViewProps) {
+export type ToolbarRowProps = ViewProps & {
+  /**
+   * The row scrolls sideways across the screen's width, its first item at the bar's gutter: a row of filter chips, as
+   * Maps' under its search, 8 apart.
+   */
+  scroll?: boolean
+}
+
+/** A row under the controls, part of the bar: a segmented control, a search field, filter chips. Its control fills the row. */
+function ToolbarRow({ children, style, scroll = false, ...rest }: ToolbarRowProps) {
   // A row holds ordinary controls: the metrics and glass of bar actions belong to the action slots only. A search
   // field learns it stands in a row (on Android it keeps the capsule of the bar's own search)
   const field = useContext(BarFieldContext)
@@ -468,7 +476,7 @@ function ToolbarRow({ children, style, ...rest }: ViewProps) {
       <BarFieldContext.Provider value={rowField}>
         <SegmentedControlRowContext.Provider value={rowContext}>
           <View {...rest} style={[styles.row, style]}>
-            {children}
+            {scroll ? <RowScroll edge={edge}>{children}</RowScroll> : children}
           </View>
         </SegmentedControlRowContext.Provider>
       </BarFieldContext.Provider>
@@ -476,6 +484,28 @@ function ToolbarRow({ children, style, ...rest }: ViewProps) {
   )
 }
 const ROW = { inRow: true }
+/**
+ * A row that scrolls: past the bar's gutters to the screen's edges, its items starting and ending on them. It reaches
+ * 4 over and under its items, so their glass rims and shadows are not cut, and keeps a tap while a keyboard is up (a
+ * filter chosen under a search field being typed in takes one tap).
+ */
+function RowScroll({ edge, children }: { edge?: { left: number; right: number }; children: ReactNode }) {
+  // React Native swaps a physical left and right in a right-to-left layout; the web keeps them
+  const swapped = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
+  const left = (swapped ? edge?.right : edge?.left) ?? 0
+  const right = (swapped ? edge?.left : edge?.right) ?? 0
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={[styles.rowScroll, { marginLeft: -left, marginRight: -right }]}
+      contentContainerStyle={[styles.rowScrollContent, { paddingLeft: left, paddingRight: right }]}
+    >
+      {children}
+    </ScrollView>
+  )
+}
 /** The bar's side padding, handed to its rows: a row's tabs reach past it to the screen's edges. */
 const RowEdgeContext = createContext<{ left: number; right: number } | undefined>(undefined)
 ToolbarRow.displayName = "Toolbar.Row"
@@ -1810,6 +1840,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1, flexDirection: "column", alignItems: "stretch" },
   // A row's control fills it when it is a block control, and stands at the leading edge otherwise
   row: { flexDirection: "column", alignItems: "stretch" },
+  rowScroll: { flexGrow: 0, marginVertical: -4 },
+  rowScrollContent: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
   heading: { justifyContent: "center", minWidth: 0 },
   iosRow: { flexDirection: "row", alignItems: "center" },
   rowTop: { alignItems: "flex-start" },

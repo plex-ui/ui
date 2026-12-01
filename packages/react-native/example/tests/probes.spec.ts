@@ -789,6 +789,52 @@ test("a bar's search swaps at once over a move, keeping no old title (android)",
 })
 
 /**
+ * The controls of one bar stand as tall and read alike: a Toolbar.Row's segmented control is a glass chip's 44 with
+ * its 17pt Regular labels (Maps' filters under its search field, measured on an iPhone), and a row with `scroll` runs
+ * its chips across the bar's width, the first at the gutter where the segments start, 8 apart, 10 under the segments,
+ * their glass rims whole. The small chip keeps its 36 in a 44 box.
+ */
+test("a bar's rows of segments and glass chips stand as tall and in one type (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("rows-bar").scrollIntoViewIfNeeded()
+  const bar = await box(page, "rows-bar")
+  const segments = await box(page, "rows-segments")
+  // The row's scroll, past the row's gutters
+  const filters = await page.getByTestId("rows-filters").evaluate((element) => element.firstElementChild!.getBoundingClientRect().toJSON() as DOMRect)
+  const filter = await box(page, "rows-filter")
+  const sort = await box(page, "rows-sort")
+  const today = await box(page, "rows-chip-0")
+  const small = await box(page, "rows-small")
+  expect(segments.height).toBeCloseTo(44, 1)
+  for (const chip of [filter, sort, today, small]) expect(chip.height).toBeCloseTo(44, 1)
+  // The filter button a 44 circle
+  expect(filter.width).toBeCloseTo(44, 1)
+  // 10 under the segments, the row across the bar, its first chip on the segments' start, the chips 8 apart
+  expect(filter.top - segments.bottom).toBeCloseTo(10, 1)
+  expect(filters.left).toBeCloseTo(bar.left, 1)
+  expect(filters.right).toBeCloseTo(bar.right, 1)
+  expect(filter.left).toBeCloseTo(segments.left, 1)
+  expect(sort.left - filter.right).toBeCloseTo(8, 1)
+  // The scroll reaches 4 over and under the chips, so their rims are not cut
+  expect(filter.top - filters.top).toBeCloseTo(4, 1)
+  expect(filters.bottom - filter.bottom).toBeCloseTo(4, 1)
+  // One type: a segment's label and a chip's alike, 17 Regular
+  const type = (id: string, text: string) =>
+    page
+      .getByTestId(id)
+      .getByText(text, { exact: true })
+      .evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { size: style.fontSize, weight: style.fontWeight, family: style.fontFamily }
+      })
+  const segmentType = await type("rows-segments", "Paid")
+  expect(segmentType).toEqual(await type("rows-sort", "Sort"))
+  expect(segmentType).toEqual(await type("rows-chip-1", "Delivery"))
+  expect(segmentType.size).toBe("17px")
+  expect(segmentType.weight).toBe("400")
+})
+
+/**
  * iOS 26's large title over a scroll (`Toolbar scrollY`): the title rides the content up under the controls, its row
  * stops 10 under them, and once the title has gone under the bar (its bottom at the bar's) the bar shows it inline
  * over 300ms, a glass background with it. Pulled past the top, the title and the row come down with the content.

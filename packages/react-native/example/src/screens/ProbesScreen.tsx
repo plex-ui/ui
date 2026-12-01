@@ -464,6 +464,30 @@ export function ProbesScreen() {
           </Toolbar.Row>
         </Toolbar>
       </View>
+      {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
+      <Toolbar safeArea={false} testID="rows-bar">
+        <Toolbar.Title>Orders</Toolbar.Title>
+        <Toolbar.Row>
+          <SegmentedControl aria-label="Orders view" value="all" onChange={() => {}} block testID="rows-segments">
+            <SegmentedControl.Tab value="all">All</SegmentedControl.Tab>
+            <SegmentedControl.Tab value="paid">Paid</SegmentedControl.Tab>
+          </SegmentedControl>
+        </Toolbar.Row>
+        <Toolbar.Row scroll testID="rows-filters">
+          <Chip appearance="glass" icon={<Filter />} accessibilityLabel="Filters" testID="rows-filter" />
+          <Chip appearance="glass" menu testID="rows-sort">
+            Sort
+          </Chip>
+          {["Today", "Delivery", "Pickup", "Over $50"].map((name, index) => (
+            <Chip key={name} appearance="glass" selected={index === 0} onSelectedChange={() => {}} testID={`rows-chip-${index}`}>
+              {name}
+            </Chip>
+          ))}
+          <Chip appearance="glass" size="sm" testID="rows-small">
+            Small
+          </Chip>
+        </Toolbar.Row>
+      </Toolbar>
       <PushedTabs />
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (

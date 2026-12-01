@@ -25,7 +25,7 @@ export type SegmentedControlProps<T extends string> = {
   "aria-label": string
   /**
    * The two sizes of the iOS segmented control: `sm` and smaller the small 32pt one, `md` and larger the large 48pt one
-   * (49 with `mobileMaterial="flat"`). On Android the capsule: 32dp at `sm` and smaller, 36 at `md`, 40 at `lg`,
+   * (49 with `mobileMaterial="flat"`); in a Toolbar.Row `md` is a 44pt glass one with a filter chip's 17pt type. On Android the capsule: 32dp at `sm` and smaller, 36 at `md`, 40 at `lg`,
    * 44 above; in a bar's row of controls the height of its circles.
    * @default "md"
    */
@@ -106,8 +106,8 @@ type Look = {
   optionGutter: number
   fontSize: number
   lineHeight: number
-  weight: "medium" | "semibold"
-  selectedWeight: "medium" | "semibold"
+  weight: "regular" | "medium" | "semibold"
+  selectedWeight: "regular" | "medium" | "semibold"
   glass: boolean
   /** The plain fill of the capsule (the small control's, also under the small glass). */
   fill?: string
@@ -117,21 +117,23 @@ type Look = {
 
 function iosLook(theme: Theme, size: ControlSize, material: "glass" | "flat" | undefined, inBar: boolean, inRow: boolean): Look {
   const small = ["3xs", "2xs", "xs", "sm"].includes(size)
-  // touch.css: in a bar's own row every control is the large glass one; in a Toolbar.Row the md control is a 40pt
-  // glass one (flat: the small plain one) and the others keep their sizes, as in content
+  // In a bar's own row every control is the large glass one (touch.css). In a Toolbar.Row the md control is a 44pt
+  // glass one, written as a filter chip is (17/22 Regular): the controls of a bar's rows stand as tall and read alike,
+  // as Maps' search field and its filters under it (44pt, 17pt, measured on an iPhone at 3x); flat there is the small
+  // plain one, and the other sizes keep theirs, as in content
   const kind: "small" | "flat" | "large" | "row" =
     inBar && !inRow ? "large" : inRow && size === "md" ? (material === "flat" ? "small" : "row") : small ? "small" : material === "flat" ? "flat" : "large"
   if (kind === "large" || kind === "row") {
     const row = kind === "row"
     return {
-      height: row ? 40 : 48,
-      gutter: row ? 3 : 4,
+      height: row ? 44 : 48,
+      gutter: 4,
       gap: 8,
       optionGutter: row ? 12 : 4,
-      fontSize: 15,
-      lineHeight: 20,
-      weight: "medium",
-      selectedWeight: "medium",
+      fontSize: row ? 17 : 15,
+      lineHeight: row ? 22 : 20,
+      weight: row ? "regular" : "medium",
+      selectedWeight: row ? "regular" : "medium",
       glass: true,
       fill: theme.color("--segmented-control-mobile-glass-background"),
       thumb: theme.color("--segmented-control-mobile-thumb-background"),
@@ -178,7 +180,7 @@ const optionName = (option: SegmentedControlOptionProps) => {
 
 /**
  * A segmented control: on iOS the small plain capsule of SwiftUI's segmented Picker (32pt) or the large glass one of
- * iOS 26 apps (48pt; 40 in a Toolbar.Row), its thumb sliding to the selection; on Android a segmented capsule, white
+ * iOS 26 apps (48pt; 44 in a Toolbar.Row, as tall as the filter chips there and in their type), its thumb sliding to the selection; on Android a segmented capsule, white
  * with a sliding pill of the accent. Props follow @plexui/ui (`SegmentedControl` and `SegmentedControl.Tab`).
  */
 function SegmentedControlRoot<T extends string>({

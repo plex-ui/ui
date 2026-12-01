@@ -7,6 +7,36 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.55.0 (2026-12-01)
+
+### Changed
+
+- [`SegmentedControl`](/react-native/components/segmented-control) in a [`Toolbar.Row`](/react-native/components/toolbar) on iOS: a 44pt glass capsule, its selection 36pt 4pt inside it, its labels 17pt Regular, as tall as a glass filter chip and written as one, so a bar's rows of segments and of filters stand alike (Maps' search field and the filters under it, measured on an iPhone: 44pt, 17pt). It was 40pt with 15pt Medium labels.
+- [`Chip`](/react-native/components/chip) in a [`Toolbar.Row`](/react-native/components/toolbar) is again the glass chip's 44pt, as Maps' filters: the segments come to the chips' height and type instead of 0.54.0's 40pt chip.
+- [`SegmentedControl`](/react-native/components/segmented-control): the large glass track in light mode takes the plain glass's tone, so over a gray ground it is lighter than the ground, as on an iPhone (Calendar's new event sheet over the grouped gray: 243 to 248 inside), where it stayed the ground's gray.
+
+### Fixed
+
+- [`Toolbar.Row`](/react-native/components/toolbar) `scroll`: its chips' glass rims and shadows are whole (the scroll reaches 4pt over and under them, where it cut them), and a chip takes the first tap while a keyboard is up.
+
+### Docs
+
+- [Toolbar](/react-native/components/toolbar), [SegmentedControl](/react-native/components/segmented-control) and [Chip](/react-native/components/chip): the row's 44pt and 17pt.
+
+## @plexui/react-native 0.54.0 (2026-12-01)
+
+### Added
+
+- [`Toolbar.Row`](/react-native/components/toolbar) `scroll`: the row's items scroll sideways across the screen's width, the first at the bar's gutter, 8pt apart. A row of filter chips under the segments, as Maps' under its search, with no width taken by the gutters.
+
+### Changed
+
+- [`Chip`](/react-native/components/chip) in a [`Toolbar.Row`](/react-native/components/toolbar) on iOS is 40pt tall, the row's height, as the segmented control there, so the controls of one bar stand as tall: a glass chip was 44 under a 40pt segmented control. Its box is the capsule, so the rows stand 10 apart as drawn; on a phone the target still reaches 44 past it. `size="sm"` keeps its 36, and Android keeps Material's 32dp chip.
+
+### Docs
+
+- [Toolbar](/react-native/components/toolbar): the Overview's `filters` adds a row of glass chips under the segments, and the rows' text says how chips stand in one.
+
 ## @plexui/react-native 0.53.2 (2026-12-01)
 
 ### Changed
