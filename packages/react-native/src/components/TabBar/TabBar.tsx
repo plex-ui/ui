@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, I18nManager, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -892,6 +892,22 @@ function placeTabs(tabs: TabBarItemProps[], frames: Record<string, TabFrame>, in
 
 const middleOf = (box: { left: number; right: number }) => (box.left + box.right) / 2
 
+/** A copy the lens draws of what is under it: seen, never read (the tabs themselves are). */
+const COPY = { accessibilityElementsHidden: true, importantForAccessibility: "no-hide-descendants", "aria-hidden": true } as const
+
+/**
+ * A tab's symbol in a copy `zoom` times as large: a kit icon takes the zoomed theme's size, or its own size `zoom` times;
+ * any other drawing is scaled as a whole.
+ */
+function zoomedIcon(icon: ReactNode, zoom: number): ReactNode {
+  if (zoom === 1 || !isValidElement(icon)) return icon
+  if (typeof (icon.type as { iconName?: unknown }).iconName === "string") {
+    const size = (icon.props as { size?: unknown }).size
+    return typeof size === "number" ? cloneElement(icon as ReactElement<{ size?: number }>, { size: size * zoom }) : icon
+  }
+  return <View style={{ transform: [{ scale: zoom }] }}>{icon}</View>
+}
+
 type LensPlace = Omit<ReturnType<typeof useSelectionLens>["place"], "back" | "rest" | "scale">
 
 /** The mask of the tabs round a lifted lens: all of the capsule but where the lens stands. */
@@ -991,6 +1007,8 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
   const shown = useRef(false)
   const aim = useRef<number | null>(null)
   const hold = useRef<Hold | null>(null)
+  // The pill slides to its place after a hold, and clears the lens's engagement once there
+  const sliding = useRef(false)
   // A drag let go: the click a browser sends after it (on the tab where it began) is no tap
   const dropped = useRef(false)
   const latest = useRef({ boxes, release, reducedMotion })
@@ -1045,7 +1063,9 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
       return
     }
     if (aim.current != null && Math.abs(aim.current - (pillLeft + pillRight) / 2) > 0.5) setEngaged(true)
+    sliding.current = true
     go(pillLeft, pillRight, false, () => {
+      sliding.current = false
       if (!hold.current) setEngaged(false)
     })
     // `go` reads the latest refs; the effect runs when the place changes or a hold lets go
@@ -1058,7 +1078,10 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
     Animated.timing(clear, { toValue: 0, duration: LENS_GLASS_OUT, useNativeDriver: false }).start(({ finished }) => {
       if (finished && !hold.current) setGlassy(false)
     })
-    spring(lift, 0, DROP_SPRING).start()
+    // Down again, the lens is done unless the pill slides on (no pill in the capsule, or one placed as it appears)
+    spring(lift, 0, DROP_SPRING).start(({ finished }) => {
+      if (finished && !hold.current && !sliding.current) setEngaged(false)
+    })
     spring(grow, 0, LET_GO_SPRING).start()
     spring(squash, 0, SQUASH_SPRING).start()
     setSettled((count) => count + 1)
@@ -1300,7 +1323,7 @@ function TabBarRoot({
               ]}
             >
               <IOSTabFace
-                icon={tab.icon}
+                icon={zoomedIcon(tab.icon, zoom)}
                 label={tab.label}
                 badge={masking ? tab.badge : undefined}
                 badgeColor={tab.badgeColor ?? badgeColor}
@@ -1412,13 +1435,13 @@ function TabBarRoot({
           </Glass>
           {masking && boxes && lens.engaged ? (
             // The tabs round a lifted lens, cut away where it stands
-            <masking.MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={<LensHole place={place} />}>
+            <masking.MaskedView pointerEvents="none" {...COPY} style={StyleSheet.absoluteFill} maskElement={<LensHole place={place} />}>
               <View style={styles.tintRow}>{tabFaces(false)}</View>
             </masking.MaskedView>
           ) : null}
           {masking && lensFaces ? (
             // A phone's lens: its strips, each its own stretch of the tabs, larger in the middle and squeezed toward the ends
-            <Animated.View pointerEvents="none" style={[styles.pill, styles.tint, place]}>
+            <Animated.View pointerEvents="none" {...COPY} style={[styles.pill, styles.tint, place]}>
               {lens.strips.strips.map((strip, index) => (
                 <View key={index} style={[styles.lensStrip, strip.place]}>
                   <Animated.View
@@ -1436,7 +1459,7 @@ function TabBarRoot({
           ) : lensFaces ? (
             // What the lens covers, in the selected color: the tabs' faces again, seen through it (a browser's lens bends
             // and magnifies them with what is under them)
-            <Animated.View pointerEvents="none" style={[styles.pill, styles.tint, place]}>
+            <Animated.View pointerEvents="none" {...COPY} style={[styles.pill, styles.tint, place]}>
               <Animated.View style={[styles.tintRow, lensBack]}>{lensFaces}</Animated.View>
             </Animated.View>
           ) : null}
