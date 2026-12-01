@@ -98,6 +98,7 @@ export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> 
   'progress-scale': 'feedback',
   reveal: 'feedback',
   'scroll-edge': 'navigation',
+  'section-heading': 'content',
   'sign-in-button': 'actions',
   'system-keyboard': 'text-input',
   text: 'content',

@@ -1,0 +1,46 @@
+---
+title: Section Heading
+description: The heading of a page's section, over a row of cards, that can open the whole collection.
+metaDescription: The heading of a page's section as iOS 26's Music and App Store set one over a row of cards, Title 2 bold in the brand's display face, 12 over its content and 32 under the section before it, with a chevron that opens the whole collection; Material's Title Large with an arrow on Android.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+<UsageBlock>{`import { SectionHeading } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A page of sections, as Music's Listen Now or the App Store's Today, names each one with a heading over its content. On iOS the title is Title 2 bold (22/28), 12 over the section's content and 32 under the section before it; the first heading of a page takes <code>first</code> and no room over it. On Android it is Material's Title Large (22/28).</p>
+  <p>With <code>onPress</code> the heading opens the whole collection: it is a button named by its title (or <code>accessibilityLabel</code>), with a chevron right after the words in the secondary label on iOS and an arrow at its end on Android, both turned over in a right-to-left layout; its target reaches 8 over and under the 28 line. Without it the heading is announced as a header. <code>trailing</code> puts something at its end, such as a See All button.</p>
+  <p>A brand sets the face with <code>--section-heading-font-family</code> (its display face), the size with <code>--section-heading-font-size</code> and <code>--section-heading-line-height</code>, and the room with <code>--section-heading-space-before</code> (32) and <code>--section-heading-space-after</code> (12); on Android the size and the room take <code>-android</code> after their names.</p>
+</>} code={`import { SectionHeading } from "@plexui/react-native"
+
+<SectionHeading first[[#onPress]] onPress={openRecent}[[/onPress]]>Recently played</SectionHeading>
+<Shelf />
+<SectionHeading[[#onPress]] onPress={openPicks}[[/onPress]]>Top picks for you</SectionHeading>
+<Shelf />`} codeValues={{ onPress: true }} previewMinHeight={360}>
+  <RNExample demo="section-heading/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 26 | Android |
+| --- | --- | --- |
+| Native component | None: a section's header in Music and the App Store (Title 2 bold with a chevron) | None: a section's header in Google Play (Title Large with an arrow) |
+| Look | Title 2 bold, a chevron after the words that opens the collection | Title Large, an arrow at the end |
+
+## API
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The section's title" },
+  { prop: "onPress", type: "() => void", description: "Opens the whole collection: the heading is a button, with a chevron after the title on iOS and an arrow at its end on Android" },
+  { prop: "chevron", type: "boolean", default: "true with onPress", description: "Shows the chevron (the arrow on Android)" },
+  { prop: "trailing", type: "ReactNode", description: "Something at the heading's end, such as a See All button" },
+  { prop: "first", type: "boolean", default: "false", description: "The heading starts the page: no room over it" },
+  { prop: "accessibilityLabel", type: "string", description: "The button's name for screen readers; the title by default" },
+  { prop: "testID", type: "string", description: "Test id" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the heading" },
+]} />

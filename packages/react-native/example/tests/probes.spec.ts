@@ -2624,7 +2624,7 @@ for (const platform of ["ios", "android"] as const) {
       }
     })
     expect(roles).toMatchObject({ root: null, focusable: false, title: { label: "Open the Lisbon guide", focusable: true }, nested: 0 })
-    expect(roles.buttons).toEqual(["Open the Lisbon guide", "Like", "Share", "Save"])
+    expect(roles.buttons.slice(0, 4)).toEqual(["Open the Lisbon guide", "Like", "Share", "Save"])
     // A tap on the card's surface, on its title and on its own button
     const box = (await card.boundingBox())!
     await page.mouse.click(box.x + box.width - 24, box.y + box.height - 12)
@@ -2634,6 +2634,11 @@ for (const platform of ["ios", "android"] as const) {
     await page.getByTestId("card-opens-save").click()
     await expect(state).toHaveText("Opened 2, saved 1")
     await page.getByTestId("card-opens-like").click()
+    await expect(state).toHaveText("Opened 2, saved 1")
+    // A page control of its own pages without opening the card
+    const pages = (await page.getByTestId("card-opens-pages").boundingBox())!
+    await page.mouse.click(pages.x + pages.width - 6, pages.y + pages.height / 2)
+    await page.waitForTimeout(150)
     await expect(state).toHaveText("Opened 2, saved 1")
     // The keyboard reaches the title and opens the card with it
     await page.getByRole("button", { name: "Open the Lisbon guide" }).focus()
@@ -2679,7 +2684,49 @@ for (const platform of ["ios", "android"] as const) {
     })
     expect(words.width).toBeCloseTo(words.words, 0)
     expect(words.fill).not.toBe("rgba(0, 0, 0, 0)")
-    expect(words.ink).toBe(words.fill)
+    // The words clear over the band, not drawn again in its color over it
+    expect(words.ink).toBe("rgba(0, 0, 0, 0)")
     expect(words.hidden).toBe("true")
+  })
+}
+
+/**
+ * SectionHeading: a page's section title in Title 2 bold (Material's Title Large on Android), 12 over its content and
+ * 32 under the section before it; one that opens its collection is a button with a chevron right after its words on
+ * iOS and an arrow at its end on Android.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a section heading names its section, 12 over its content and 32 under the one before, and opens its collection (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("headings").scrollIntoViewIfNeeded()
+    await expect(page.getByRole("heading", { name: "Recently played" })).toBeVisible()
+    const opens = page.getByRole("button", { name: "Top picks for you" })
+    await expect(opens).toBeVisible()
+    const plain = await box(page, "heading-plain")
+    const plainContent = await box(page, "heading-plain-content")
+    const heading = await box(page, "heading-opens")
+    const content = await box(page, "heading-opens-content")
+    expect(plainContent.top - plain.bottom).toBeCloseTo(12, 1)
+    expect(heading.top - plainContent.bottom).toBeCloseTo(32, 1)
+    expect(content.top - heading.bottom).toBeCloseTo(12, 1)
+    const type = await page.getByTestId("heading-opens").evaluate((root) => {
+      const words = Array.from(root.querySelectorAll("*")).find((node) => node.textContent === "Top picks for you" && !node.children.length)!
+      const style = getComputedStyle(words)
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      const svg = root.querySelector("svg")!.getBoundingClientRect()
+      return { size: style.fontSize, line: style.lineHeight, weight: style.fontWeight, family: style.fontFamily, wordsEnd: range.getBoundingClientRect().right, mark: { left: svg.left, right: svg.right }, end: root.getBoundingClientRect().right }
+    })
+    expect(type).toMatchObject({ size: "22px", line: "28px" })
+    if (platform === "ios") {
+      expect(Number(type.weight) >= 700 || /bold/i.test(type.family)).toBe(true)
+      // The chevron right after the words, not at the row's end
+      expect(type.mark.left - type.wordsEnd).toBeGreaterThan(2)
+      expect(type.mark.left - type.wordsEnd).toBeLessThan(10)
+    } else {
+      expect(type.mark.right).toBeCloseTo(type.end, 0)
+    }
+    await opens.click()
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 1")
   })
 }

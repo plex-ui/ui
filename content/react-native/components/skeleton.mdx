@@ -88,7 +88,7 @@ const roundedLg = { borderRadius: theme.length("--radius-lg") }
 | Native component | Redacted placeholder (.redacted) | None: Material 3's loading indicator is a different component |
 | Look | Gray blocks in the shape of the content, pulsing | Light gray blocks with 4dp corners and one shimmer down the screen across all of them |
 
-`Skeleton.Text` redacts a run of words inside a `Text`: a still band of the skeleton's color behind each line the words take, as wide as they are, the words unseen and unread (`<Text>Total <Skeleton.Text>$1,299.00</Skeleton.Text> a month</Text>`). It does not pulse: hidden words are kept back, not loading.
+`Skeleton.Text` redacts a run of words inside a `Text`: a still band of the skeleton's color behind each line the words take, as wide as they are, the words unseen. It does not pulse: hidden words are kept back, not loading. Give it stand-in words of the length, never the hidden ones, and give the paragraph an `accessibilityLabel` that says what is hidden, as a phone reads a paragraph as one string with its nested runs (a browser leaves the run unread): `<Text accessibilityLabel="Total hidden a month">Total <Skeleton.Text>$0,000.00</Skeleton.Text> a month</Text>`.
 
 ## API
 

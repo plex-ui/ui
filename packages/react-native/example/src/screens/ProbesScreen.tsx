@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type Te
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -467,6 +467,7 @@ export function ProbesScreen() {
       <TitleShownProbe />
       <CardTitleProbe />
       <SkeletonStillProbe />
+      <SectionHeadingProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
         <Toolbar.Title>Orders</Toolbar.Title>
@@ -1344,6 +1345,7 @@ function CardTitleProbe() {
           <Button size="sm" onPress={() => setSaved((count) => count + 1)} testID="card-opens-save">
             Save
           </Button>
+          <PageControl count={3} testID="card-opens-pages" />
         </Card.Content>
       </Card>
       <Text variant="footnote" color="secondary" testID="card-opens-state">{`Opened ${opened}, saved ${saved}`}</Text>
@@ -1356,9 +1358,27 @@ function SkeletonStillProbe() {
   return (
     <View style={{ gap: 8 }}>
       <Skeleton animated={false} width={120} testID="skeleton-still" />
-      <Text testID="skeleton-line">
-        Total <Skeleton.Text testID="skeleton-words">$1,299.00</Skeleton.Text> a month
+      <Text testID="skeleton-line" accessibilityLabel="Total hidden a month">
+        Total <Skeleton.Text testID="skeleton-words">$0,000.00</Skeleton.Text> a month
       </Text>
+    </View>
+  )
+}
+
+/** A page's section headings over their content: one that only names its section, one that opens the collection. */
+function SectionHeadingProbe() {
+  const [opened, setOpened] = useState(0)
+  return (
+    <View testID="headings">
+      <SectionHeading first testID="heading-plain">
+        Recently played
+      </SectionHeading>
+      <View testID="heading-plain-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      <SectionHeading onPress={() => setOpened((count) => count + 1)} testID="heading-opens">
+        Top picks for you
+      </SectionHeading>
+      <View testID="heading-opens-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
     </View>
   )
 }

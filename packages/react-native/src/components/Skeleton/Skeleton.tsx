@@ -37,15 +37,17 @@ export type SkeletonTextProps = {
 
 /**
  * A redacted run of words in a line of text, as iOS draws hidden text: inside a Text, a still band of the skeleton's
- * color behind each line the words take, as wide as they are, the words themselves unseen and unread. It does not pulse:
- * a run of hidden words is kept back, not loading.
+ * color behind each line the words take, as wide as they are, the words themselves unseen. It does not pulse: a run of
+ * hidden words is kept back, not loading. Give it stand-in words of the length (`$0,000.00`), never the hidden ones: a
+ * phone reads a paragraph as one string, nested runs and all, so the paragraph takes an `accessibilityLabel` that says
+ * what is hidden; a browser leaves the run unread.
  */
 function SkeletonText({ children, testID }: SkeletonTextProps) {
   const theme = useTheme()
   const fill = theme.isAndroid ? withAlpha(theme.material.onSurface, theme.scheme === "dark" ? 0.05 : 0.06) : theme.color("--skeleton-background")
-  // A nested Text paints its background behind each line its words take; the words in the same color are not seen
+  // A nested Text paints its background behind each line its words take; the words, clear, are not seen
   return (
-    <Text testID={testID} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.words, { backgroundColor: fill, color: fill }]}>
+    <Text testID={testID} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.words, { backgroundColor: fill, color: "transparent" }]}>
       {children}
     </Text>
   )

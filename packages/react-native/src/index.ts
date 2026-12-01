@@ -149,6 +149,7 @@ export { IntroHeader, type IntroHeaderAlign, type IntroHeaderProps } from "./com
 export { Card, type CardGroupProps, type CardHeaderProps, cardColors, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
 export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
 export { Chip, type ChipProps } from "./components/Chip/Chip"
+export { SectionHeading, type SectionHeadingProps } from "./components/SectionHeading/SectionHeading"
 export { Skeleton, type SkeletonProps, type SkeletonTextProps } from "./components/Skeleton/Skeleton"
 export { Progress, progressSegments, type ProgressColor, type ProgressProps, type ProgressSegment, type ProgressSize } from "./components/Progress/Progress"
 export { ProgressSteps, type ProgressStepsProps, type ProgressStepsSize, type StepDescriptionProps, type StepProps, type StepTitleProps } from "./components/ProgressSteps/ProgressSteps"

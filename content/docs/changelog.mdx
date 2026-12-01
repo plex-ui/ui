@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.60.0 (2026-12-01)
+
+### Added
+
+- [`SectionHeading`](/react-native/components/section-heading): the heading of a page's section, as iOS 26's Music and App Store set one over a row of cards. Title 2 bold (22/28) on iOS, Material's Title Large on Android, 12 over the section's content and 32 under the section before it (`first` drops the room over the page's first). With `onPress` it opens the whole collection: a button named by its title, with a chevron right after the words on iOS and an arrow at its end on Android, both turned over in a right-to-left layout. `trailing` sets something at its end. A brand sets the face with `--section-heading-font-family` (its display face), the size with `--section-heading-font-size` and `--section-heading-line-height`, and the room with `--section-heading-space-before` and `--section-heading-space-after`; on Android the size and the room take `-android` after their names.
+
+### Fixed
+
+- [`Skeleton.Text`](/react-native/components/skeleton): the words clear over the band, not drawn again in its color over it, where a translucent fill let them show (Codex on 0.59.0); its docs ask for stand-in words of the length and an `accessibilityLabel` on the paragraph, which a phone reads as one string.
+- [`Card`](/react-native/components/card) `pressTarget="title"`: in a browser a tap on a control of the card's own that takes the gesture (a page control) no longer opens the card too; on Android the title's press shows on the card, where the card's ripple did not see it (Codex on 0.59.0).
+
 ## @plexui/react-native 0.59.0 (2026-12-01)
 
 ### Added

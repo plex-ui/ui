@@ -1,5 +1,5 @@
 import { cloneElement, createContext, isValidElement, useContext, useState, type ReactElement, type ReactNode } from "react"
-import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
+import { Image, Platform, StyleSheet, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { flattenChildren } from "../../internal/children"
 import { space } from "../../internal/spacing"
@@ -46,6 +46,12 @@ export type CardProps = {
 
 /** `padding`: the card's own (0 on a ghost card); `inset`: its size's, which a picture's caption keeps. */
 type CardContext = { padding: number; inset: number; radius: number; theme: Theme; ink?: string; opens?: TitleOpens }
+/** A node of a browser's page, as much of it as the card asks (the kit's types leave the DOM out). */
+type WebNode = { closest?: (selector: string) => WebNode | null; contains?: (node: WebNode) => boolean }
+
+/** What a card's own controls are in a browser: a tap inside one is the control's, not the card's. */
+const CONTROLS = 'button, a[href], input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="slider"], [role="adjustable"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"]'
+
 /** A card whose title opens it (`pressTarget="title"`): its press, its name and the card's pressed look. */
 type TitleOpens = { onPress: () => void; label?: string; pressed: (pressed: boolean) => void }
 const Context = createContext<CardContext | null>(null)
@@ -125,6 +131,18 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
   const byTitle = onPress != null && pressTarget === "title"
   const [titlePressed, setTitlePressed] = useState(false)
   const opens = byTitle ? { onPress, label: accessibilityLabel, pressed: setTitlePressed } : undefined
+  // A tap on the surface opens the card, one on a control of its own does not: in a browser a control that takes the
+  // gesture (a page control) still lets the click reach the card, so a click inside a control is left to it
+  const surfacePress =
+    byTitle && Platform.OS === "web"
+      ? (event: GestureResponderEvent) => {
+          const target = (event.nativeEvent as unknown as { target?: WebNode }).target
+          const root = event.currentTarget as unknown as WebNode
+          const control = target?.closest?.(CONTROLS)
+          if (control && control !== root && root.contains?.(control)) return
+          onPress?.()
+        }
+      : onPress
   const tint = color ? cardColors(theme, color) : null
   const inset = theme.isAndroid ? (size === "lg" ? 24 : size === "sm" ? 12 : 16) : theme.length(`--card-padding-${size}`, PADDING[size])
   // A ghost card has no padding, as the web's: its parts stand at its edges, unclipped (it has no fill to clip to)
@@ -180,7 +198,7 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
         tabIndex={onPress && !byTitle ? 0 : -1}
         accessibilityRole={onPress && !byTitle ? "button" : undefined}
         accessibilityLabel={byTitle ? undefined : accessibilityLabel}
-        onPress={onPress}
+        onPress={surfacePress}
         android_ripple={nativeRipple ? { color: layer, foreground: true } : undefined}
         testID={testID}
         style={box}
@@ -188,7 +206,8 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
         {({ pressed }) => (
           <>
             {content}
-            {(pressed || titlePressed) && !nativeRipple ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: layer }]} /> : null}
+            {/* The title's press too, where the card's ripple does not see it */}
+            {(pressed && !nativeRipple) || titlePressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: layer }]} /> : null}
           </>
         )}
       </Pressable>
