@@ -7,6 +7,25 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.57.2 (2026-12-01)
+
+### Changed
+
+- [`TabBar`](/react-native/components/tab-bar) on iOS: the selected tab and a minimized bar's circle are in the tint, the accent (#0285FF), and the other tabs in the primary label, as iOS 27.2's tab bar draws them (measured over red bars and over black, white, red and blue columns, light and dark), where the selected tab was in the primary label and the others in gray 40 and 220, so that in the dark a white symbol over a light backdrop all but vanished. The colors come from @plexui/styles 0.17.23's phone tokens.
+- The web glass of iOS bars and buttons blurs 14 rather than 8, so what scrolls under a [`TabBar`](/react-native/components/tab-bar) or a [`Toolbar`](/react-native/components/toolbar) reads as a haze, as through the native glass, where thin shapes kept their outline; over a plain color the glass is as it was. On a phone the glass is the native one.
+
+### Docs
+
+- [Tab Bar](/react-native/components/tab-bar): the selected tab in the tint and the others in the primary label.
+
+## 0.62.25 (2026-12-01)
+
+`@plexui/ui` 0.62.25, `@plexui/vue` 0.42.24 and `@plexui/styles` 0.17.23 (the change is in styles 0.17.23, for ui and vue).
+
+### Changed
+
+- **On a phone the selected tab and a minimized circle take the accent, the others the primary text** ([Tab Bar](/components/tab-bar), React, Vue; owner, iOS 27.2's tab bar measured in light and dark). With `touch.css` `--tab-bar-item-color` is `var(--color-text)` and `--tab-bar-item-color-selected` and `--tab-bar-item-color-minimized` are `var(--color-accent)`; a desktop keeps the primary text for the selected tab and gray for the others.
+
 ## @plexui/react-native 0.57.1 (2026-12-01)
 
 ### Fixed
@@ -19,6 +38,8 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 - [`Toolbar`](/react-native/components/toolbar) `titleShown`: the bar's inline title shown or not by a prop. `false` keeps it unseen and unread in its place, so the bar's buttons stay where they stand; `true` brings it in over the large title's 300ms turn (at once with reduced motion), and it goes the same way. For a heading that stands on the screen (a section's under the large title) and that the bar takes up once the scroll has carried it under the bar. On iOS and on Android's small top bar alike; unset, the title shows as always.
 ## @plexui/react-native 0.56.1 (2026-12-01)
+
+Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.57.1 carries it.
 
 ### Changed
 
