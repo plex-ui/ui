@@ -165,9 +165,11 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
       : child
   // iOS: ContentUnavailableView's actions are plain buttons (iOS 27.2 on the simulator): the words of the first 28
   // under the description, where a capsule's top stands, and the words of the next 32.67 under the words before.
-  // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it
+  // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it. A ghost Button
+  // on glass or a clear material draws a capsule, so it keeps the row's spacing
   const plainInset = (child: ReactNode) => {
     if (theme.isAndroid || compact || !isValidElement<ButtonProps>(child) || child.type !== Button || child.props.variant !== "ghost") return null
+    if (child.props.mobileMaterial != null && child.props.mobileMaterial !== "flat") return null
     const metrics = buttonMetrics(theme, child.props.size ?? "md")
     return { inset: (metrics.height - metrics.lineHeight) / 2, line: metrics.lineHeight }
   }
@@ -185,8 +187,9 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
     <View style={[styles.actions, align === "center" || wide ? styles.centerRow : null]}>
       {/* Each action keeps its own width (a Button hugs its label) and stands centered or at the start; on Android
           each spans the column */}
+      {/* Each wrapper takes its action's key, so an action that comes or goes leaves the others mounted */}
       {shown.map((child, index) => (
-        <View key={index} style={[wide ? styles.wideAction : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}>
+        <View key={isValidElement(child) && child.key != null ? child.key : index} style={[wide ? styles.wideAction : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}>
           {action(child)}
         </View>
       ))}
