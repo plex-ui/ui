@@ -789,6 +789,44 @@ test("a bar's search swaps at once over a move, keeping no old title (android)",
 })
 
 /**
+ * The controls of one bar stand as tall: a Toolbar.Row's segmented control is 40, so a chip in a row is 40 too (its
+ * box the capsule, the target reaching 44 past it), and a row with `scroll` runs its chips across the bar's width,
+ * the first at the gutter where the segments start, 8 apart, 10 under the segments. The small chip keeps its 36.
+ */
+test("a bar's rows of segments and glass chips stand as tall (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("rows-bar").scrollIntoViewIfNeeded()
+  const bar = await box(page, "rows-bar")
+  const segments = await box(page, "rows-segments")
+  // The row's scroll, past the row's gutters
+  const filters = await page.getByTestId("rows-filters").evaluate((element) => element.firstElementChild!.getBoundingClientRect().toJSON() as DOMRect)
+  const filter = await box(page, "rows-filter")
+  const sort = await box(page, "rows-sort")
+  const today = await box(page, "rows-chip-0")
+  const small = await box(page, "rows-small")
+  expect(segments.height).toBeCloseTo(40, 1)
+  for (const chip of [filter, sort, today]) expect(chip.height).toBeCloseTo(40, 1)
+  // The filter button a 40 circle
+  expect(filter.width).toBeCloseTo(40, 1)
+  expect(small.height).toBeCloseTo(44, 1)
+  // 10 under the segments, the row across the bar, its first chip on the segments' start, the chips 8 apart
+  expect(filter.top - segments.bottom).toBeCloseTo(10, 1)
+  expect(filters.left).toBeCloseTo(bar.left, 1)
+  expect(filters.right).toBeCloseTo(bar.right, 1)
+  expect(filter.left).toBeCloseTo(segments.left, 1)
+  expect(sort.left - filter.right).toBeCloseTo(8, 1)
+  // The glass capsule fills the box
+  const glass = await page.getByTestId("rows-chip-1").evaluate((element) => {
+    const own = element.getBoundingClientRect()
+    const layer = Array.from(element.querySelectorAll("div")).find((node) => getComputedStyle(node).position === "absolute" && node.getBoundingClientRect().height > 0)
+    const drawn = layer!.getBoundingClientRect()
+    return { top: drawn.top - own.top, height: drawn.height }
+  })
+  expect(glass.top).toBeCloseTo(0, 1)
+  expect(glass.height).toBeCloseTo(40, 1)
+})
+
+/**
  * iOS 26's large title over a scroll (`Toolbar scrollY`): the title rides the content up under the controls, its row
  * stops 10 under them, and once the title has gone under the bar (its bottom at the bar's) the bar shows it inline
  * over 300ms, a glass background with it. Pulled past the top, the title and the row come down with the content.

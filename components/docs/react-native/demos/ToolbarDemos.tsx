@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Composer, IconButton, Input, List, ListItem, Message, NavigationButton, SegmentedControl, Toolbar, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
+import { Button, Chip, Composer, IconButton, Input, List, ListItem, Message, NavigationButton, SegmentedControl, Toolbar, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
 import { ChevronLeftLg, ChevronRightLg, Clip, DotsHorizontal, DotsVertical, Filter, PlusLg, SearchLg, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
 import { Animated, Easing, I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -130,6 +130,7 @@ const TITLE_ALIGNS = ['center', 'start'] as const satisfies readonly ToolbarTitl
 const SEARCH = ['none', 'row', 'button'] as const;
 const FIELDS = ['top', 'bottom'] as const;
 const ROW_SIZES = ['sm', 'md', 'lg'] as const;
+const FILTERS = ['Today', 'Delivery', 'Pickup', 'Over $50'];
 const BOTTOM = ['none', 'buttons', 'search', 'action'] as const;
 
 /** An inline title stands centered until the reader picks, on iOS and in Android's bars */
@@ -159,7 +160,8 @@ function SearchField({ autoFocus = false, onFocus, bare = false }: { autoFocus?:
 /**
  * The Overview, with every setting of the bars, as the React page's: where the search waits (a field in a row under
  * the controls, or a Search button) and where a Search button opens its field, the title, its style, alignment and
- * subtitle, a group of actions, a segmented row and its size, what the bottom bar holds, and each bar's background.
+ * subtitle, a group of actions, a segmented row and its size, a row of filter chips, what the bottom bar holds, and each
+ * bar's background.
  */
 export const Overview = docsDemo(function Overview() {
   const android = useNativePlatform() === 'android';
@@ -173,6 +175,8 @@ export const Overview = docsDemo(function Overview() {
   const [group, setGroup] = useState(false);
   const [segmented, setSegmented] = useState(false);
   const [rowSize, setRowSize] = useState<(typeof ROW_SIZES)[number]>('md');
+  const [filters, setFilters] = useState(false);
+  const [chosen, setChosen] = useState<string[]>([]);
   const [view, setView] = useState<OrderView>('all');
   const [topBackgroundPick, setTopBackground] = useState<BarBackground>();
   // iOS 26's glass top bar, Android's soft edge, until the reader picks
@@ -222,6 +226,7 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="group" value={group} onChange={setGroup} />
         <DemoControlBoolean name="segmented" value={segmented} onChange={setSegmented} />
         {segmented && <Segments name="size (row)" options={ROW_SIZES} value={rowSize} onChange={setRowSize} />}
+        <DemoControlBoolean name="filters" value={filters} onChange={setFilters} />
         <Segments name="background (top)" options={BAR_BACKGROUNDS} value={topBackground} onChange={setTopBackground} />
       </div>
       <RNScreen screen grouped minHeight={640}>
@@ -288,6 +293,22 @@ export const Overview = docsDemo(function Overview() {
                     </SegmentedControl.Tab>
                     <SegmentedControl.Tab value="refunded">Refunds</SegmentedControl.Tab>
                   </SegmentedControl>
+                </Toolbar.Row>
+              )}
+              {/* Glass filters scrolling across the screen: in a row they stand as tall as the segments over them */}
+              {filters && (
+                <Toolbar.Row scroll>
+                  <Chip appearance="glass" icon={<Filter />} accessibilityLabel="Filters" />
+                  {FILTERS.map((name) => (
+                    <Chip
+                      key={name}
+                      appearance="glass"
+                      selected={chosen.includes(name)}
+                      onSelectedChange={(on) => setChosen((old) => (on ? [...old, name] : old.filter((other) => other !== name)))}
+                    >
+                      {name}
+                    </Chip>
+                  ))}
                 </Toolbar.Row>
               )}
             </Toolbar>

@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.54.0 (2026-12-01)
+
+### Added
+
+- [`Toolbar.Row`](/react-native/components/toolbar) `scroll`: the row's items scroll sideways across the screen's width, the first at the bar's gutter, 8pt apart. A row of filter chips under the segments, as Maps' under its search, with no width taken by the gutters.
+
+### Changed
+
+- [`Chip`](/react-native/components/chip) in a [`Toolbar.Row`](/react-native/components/toolbar) on iOS is 40pt tall, the row's height, as the segmented control there, so the controls of one bar stand as tall: a glass chip was 44 under a 40pt segmented control. Its box is the capsule, so the rows stand 10 apart as drawn; on a phone the target still reaches 44 past it. `size="sm"` keeps its 36, and Android keeps Material's 32dp chip.
+
+### Docs
+
+- [Toolbar](/react-native/components/toolbar): the Overview's `filters` adds a row of glass chips under the segments, and the rows' text says how chips stand in one.
+
 ## @plexui/react-native 0.53.2 (2026-12-01)
 
 ### Changed

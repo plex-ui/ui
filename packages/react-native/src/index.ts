@@ -40,6 +40,7 @@ export {
   type ToolbarGroupProps,
   type ToolbarPlacement,
   type ToolbarProps,
+  type ToolbarRowProps,
   type ToolbarTitleAlign,
   type ToolbarTitleProps,
   type ToolbarTitleStyle,
