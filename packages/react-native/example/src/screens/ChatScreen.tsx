@@ -13,7 +13,6 @@ import {
   messageReactionSummary,
   NavigationButton,
   NO_MESSAGE_REACTIONS,
-  POPULAR_REACTIONS,
   Text,
   Toolbar,
   toggleMessageReaction,
@@ -100,6 +99,9 @@ const GROUP_GIVEN: Record<string, MessageReactions> = {
 /** A picture of who reacted: the reader's in green. */
 const groupAvatar = (peer: string) => <Avatar name={peer} variant="gradient" color={peer === ME ? "success" : undefined} />
 
+/** The emoji the reader used lately, first in a reactions sheet: the ones used, not the bar's own. */
+const RECENT_REACTIONS = ["\u2764\uFE0F", "\u{1F602}", "\u{1F525}", "\u{1F44D}", "\u{1F973}"]
+
 /** Tapback's six, then More. */
 const REACTIONS = [
   ["\u2764\uFE0F", "Heart"],
@@ -178,9 +180,10 @@ export function ChatScreen() {
   const [mine, setMine] = useState<string | null>("\u{1F44D}")
   const [voiceDraft, setVoiceDraft] = useState("")
   const [voiced, setVoiced] = useState(0)
-  // The bar's chevron opens it into the emoji panel; a pick reacts and joins the recent ones, first in the panel
+  // The bar's plus brings up the emoji sheet, its first group the ones used lately (not the bar's): a pick reacts and
+  // joins them
   const [panelLast, setPanelLast] = useState("None")
-  const [panelRecents, setPanelRecents] = useState<string[]>(() => [...new Set([...REACTIONS.map(([emoji]) => emoji), ...POPULAR_REACTIONS])].slice(0, 48))
+  const [panelRecents, setPanelRecents] = useState<string[]>(RECENT_REACTIONS)
   // The group chat: each message's reactions, kept as the messenger keeps them (a pick joins the capsule of its emoji or
   // takes the reader's back; a second replaces the first); what the reader sends joins their last run
   const [groupReactions, setGroupReactions] = useState(GROUP_GIVEN)
@@ -190,7 +193,8 @@ export function ChatScreen() {
   const [groupSent, setGroupSent] = useState<string[]>([])
   const groupRun = ["Can't wait!", ...groupSent]
   const [groupLast, setGroupLast] = useState("None")
-  // A messenger's menu on a message of the group: its reactions bar (the reader's own in its circle, the chevron to
+  const [groupRecents, setGroupRecents] = useState<string[]>(RECENT_REACTIONS)
+  // A messenger's menu on a message of the group: its reactions bar (the reader's own in its circle, the plus to
   // every emoji) over it, and under it who reacted, then its items; Report on the others' messages only
   const groupBar = (mine: string | null, pick: (emoji: string) => void, id: string) => (
     <>
@@ -200,7 +204,15 @@ export function ChatScreen() {
         </ContextMenu.AccessoryItem>
       ))}
       <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" testID={`${id}-more`} />
-      <ContextMenu.AccessoryEmojiPanel emojis={EMOJIS} groups={EMOJI_GROUPS} recents={[...new Set([...GROUP_REACTIONS.map(([emoji]) => emoji), ...POPULAR_REACTIONS])].slice(0, 48)} onSelect={(emoji) => pick(emoji.symbol)} />
+      <ContextMenu.AccessoryEmojiPanel
+        emojis={EMOJIS}
+        groups={EMOJI_GROUPS}
+        recents={groupRecents}
+        onSelect={(emoji) => {
+          pick(emoji.symbol)
+          setGroupRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 32))
+        }}
+      />
     </>
   )
   const groupMenu = (message: string, own: boolean, photo: boolean) => {
@@ -542,7 +554,7 @@ export function ChatScreen() {
                   recents={panelRecents}
                   onSelect={(emoji) => {
                     setPanelLast(emoji.name)
-                    setPanelRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 48))
+                    setPanelRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 32))
                   }}
                   testID="chat-reactions-emoji"
                 />

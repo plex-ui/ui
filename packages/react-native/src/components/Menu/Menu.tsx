@@ -2408,20 +2408,35 @@ function AccessoryBar({
   )
 }
 
+const SHEET_STILL_MS = 100
+const always = () => true
+const endTouch = (event: { cancelable?: boolean; preventDefault?: () => void; nativeEvent?: { cancelable?: boolean } }) => {
+  if (event.cancelable !== false && event.nativeEvent?.cancelable !== false) event.preventDefault?.()
+}
+
 /**
  * The drag down from an accessory's sheet's top: the sheet follows the finger down; past a quarter of its height (or
  * on a fling) it closes the menu, else it goes back up. One responder for the sheet's life, told the latest state after
  * each render.
  */
 function sheetDragGesture(drag: Animated.Value) {
-  let state = { close: () => {}, height: 1 }
-  const back = () => Animated.timing(drag, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start()
+  let state = { close: () => {}, height: 1, reduced: false }
+  // When the finger last moved: one still for a tenth of a second lets go at no speed (Codex r1), as BottomSheet's
+  let movedAt = 0
+  const back = () => {
+    if (state.reduced) return drag.setValue(0)
+    Animated.timing(drag, { toValue: 0, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start()
+  }
   const responder = PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: (_, move) => Math.abs(move.dy) > 4,
-    onPanResponderMove: (_, move) => drag.setValue(Math.max(0, move.dy)),
+    onPanResponderMove: (_, move) => {
+      movedAt = Date.now()
+      drag.setValue(Math.max(0, move.dy))
+    },
     onPanResponderRelease: (_, move) => {
-      if (move.dy > state.height / 4 || move.vy > 0.5) state.close()
+      const vy = Date.now() - movedAt > SHEET_STILL_MS ? 0 : move.vy
+      if (move.dy > state.height / 4 || vy > 0.5) state.close()
       else back()
     },
     onPanResponderTerminate: back,
@@ -2478,7 +2493,7 @@ function AccessorySheet({
   }, [raised, reduced, android, lift])
   const [drag] = useState(() => new Animated.Value(0))
   const [gesture] = useState(() => sheetDragGesture(drag))
-  useEffect(() => gesture.update({ close, height: frame.height }))
+  useEffect(() => gesture.update({ close, height: frame.height, reduced }))
   const responder = gesture.responder
   // The sheet stands at `top` as tall as the screen under it, moved down to where it is: off the screen's foot while
   // it is shut, at its frame open, at `top` raised; and with the finger
@@ -2498,7 +2513,18 @@ function AccessorySheet({
   return (
     <>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0, 0, 0, ${look.dim})`, opacity: shown }]}>
-        <Pressable accessible={false} aria-hidden onPress={close} style={StyleSheet.absoluteFill} testID={testID ? `${testID}-sheet-dim` : undefined} />
+        {/* A plain touch target, as the overlay's scrim (Codex r1): on the web a Pressable takes the focus, Shift+Tab
+            from the field landing on it; a screen reader skips it */}
+        <View
+          importantForAccessibility="no"
+          aria-hidden
+          style={StyleSheet.absoluteFill}
+          onStartShouldSetResponder={always}
+          onResponderRelease={close}
+          // The browser's own mouse events and click after a tap land on what is under the menu once it closes
+          {...(Platform.OS === "web" ? { onTouchEnd: endTouch as never } : null)}
+          testID={testID ? `${testID}-sheet-dim` : undefined}
+        />
       </Animated.View>
       <Animated.View
         style={[styles.sheet, { top, height: room, borderTopLeftRadius: look.radius, borderTopRightRadius: look.radius, backgroundColor: background, transform: [{ translateY: moved }] }]}

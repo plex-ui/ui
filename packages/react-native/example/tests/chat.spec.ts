@@ -975,9 +975,12 @@ for (const [platform, look] of [
     const cells = page.getByTestId("chat-reactions-emoji-grid").getByRole("button")
     await expect(cells.first()).toHaveAttribute("aria-label", "Heavy black heart")
     if (look.columns) {
-      const grid = await cells.evaluateAll((elements) => elements.slice(0, 15).map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
-      expect(grid.filter((cell) => Math.abs(cell.y - grid[0].y) < 1)).toHaveLength(look.columns)
-      expect(grid[look.columns].y - grid[0].y).toBeCloseTo(look.row, 0)
+      // The recent ones are the ones used lately alone (five here), the first group's rows under them full
+      const grid = page.getByTestId("chat-reactions-emoji-grid")
+      await expect(grid.locator('[data-emoji^="0:"]')).toHaveCount(5)
+      await expect(grid.locator('[data-emoji^="1:"]')).toHaveCount(look.columns)
+      const rows = await Promise.all(["1:0", "2:0"].map(async (at) => (await grid.locator(`[data-emoji="${at}"]`).boundingBox())!.y))
+      expect(rows[1] - rows[0]).toBeCloseTo(look.row, 0)
     }
     // The bar of groups at the foot: the clock and the nine groups, the clock chosen in its circle
     const categories = page.getByTestId("chat-reactions-emoji-categories")
@@ -1041,13 +1044,13 @@ test("the sheet closes on a drag down its top past a quarter of it or a press on
   await page.waitForTimeout(700)
   const box = (await panel.boundingBox())!
   const grabber = await boxOf(page, "chat-reactions-reactions-sheet-grabber")
-  const drag = async (by: number) => {
+  const drag = async (by: number, fast = false) => {
     await page.mouse.move(grabber.x + grabber.width / 2, grabber.y + grabber.height / 2)
     await page.mouse.down()
-    // Slowly, no fling: a step every 50ms
+    // Slowly (a step every 50ms) or at once
     for (let step = 1; step <= 6; step++) {
       await page.mouse.move(grabber.x + grabber.width / 2, grabber.y + grabber.height / 2 + (by * step) / 6)
-      await page.waitForTimeout(50)
+      if (!fast) await page.waitForTimeout(50)
     }
     // Followed with the finger
     expect(Math.abs((await panel.boundingBox())!.y - box.y - by)).toBeLessThan(1)
@@ -1057,6 +1060,13 @@ test("the sheet closes on a drag down its top past a quarter of it or a press on
   await drag(40)
   await page.waitForTimeout(500)
   expect((await panel.boundingBox())!.y).toBeCloseTo(box.y, 0)
+  // A quick short drag held still before it lets go is no fling (Codex r1): it goes back too
+  await drag(60, true)
+  await page.waitForTimeout(500)
+  await expect(panel).toBeVisible()
+  expect((await panel.boundingBox())!.y).toBeCloseTo(box.y, 0)
+  // The dimming takes no focus (Codex r1): Shift+Tab from the field never lands on it
+  expect(await page.getByTestId("chat-reactions-reactions-sheet-dim").getAttribute("tabindex")).toBeNull()
   await drag(box.height / 4 + 20)
   await expect(panel).toHaveCount(0)
   await expect(page.getByRole("menu")).toHaveCount(0)

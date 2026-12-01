@@ -10,7 +10,6 @@ import {
   messageCanvasColor,
   messageReactionSummary,
   NO_MESSAGE_REACTIONS,
-  POPULAR_REACTIONS,
   Text,
   toggleMessageReaction,
   useTheme,
@@ -226,9 +225,8 @@ export function GroupChat({
             <ContextMenu.AccessoryEmojiPanel
               emojis={EMOJIS}
               groups={EMOJI_GROUPS}
-              // The bar's reactions first, where they stood in the bar, then those used lately and the popular ones: six
-              // rows of eight with no heading, as the messenger's
-              recents={[...new Set([...GROUP_REACTIONS.map(([emoji]) => emoji), ...used, ...POPULAR_REACTIONS])].slice(0, 48)}
+              // First the ones used lately, not the bar's own
+              recents={used}
               onSelect={(emoji: Emoji) => {
                 pick(id, emoji.symbol);
                 setUsed((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 30));
