@@ -13,9 +13,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 - [`Message.System`](/react-native/components/message) `photo`: the group's new photo under its line, as the messenger's open-source code sets it (owner: "examples of these tags' variants are needed"): 212 square with corners of 15.5 in a frame 2 out of it, with corners of 16, in an incoming bubble's color with a stroke of 0.5 in a blue gray at 50% by day; the frame 8 under the line's words and the next line 3.83 under it. On Android it stands 8dp under the line with corners of 16. `MESSAGE_SERVICE_PHOTO` holds the measures.
 
+### Fixed
+
+- [`Composer`](/react-native/components/message#composer) `disabled` dimmed the whole composer to half, its glass circles, its field and the canvas under them too, so the transcript showed through it and over a photo it all but went (owner: "the bottom bar is broken, it has almost gone"). It now stops its parts and dims only their words and icons, as a disabled control's content: iOS's tertiary label, Material's on-surface at 38% (the microphone circle Material's disabled one); the glass, the field and the canvas stay.
+
 ### Docs
 
-- [Message](/react-native/components/message): Dates and service lines, an example of each way the messenger draws them: a past year's date with its year, a group name in quotes, the group's new photo, two and three names in a line, lines that wrap into joined capsules, a run of lines, a pinned message and a message after a line.
+- [Message](/react-native/components/message): Dates and service lines, an example of each way the messenger draws them: a past year's date with its year, a group name in quotes, the group's new photo, two and three names in a line, lines that wrap into joined capsules, a run of lines, a pinned message and a message after a line; the conversation's bar over them and its composer under them, as in the Overview (owner: "bars are missing at the top and the bottom").
 
 ## @plexui/react-native 0.42.0 (2026-12-01)
 

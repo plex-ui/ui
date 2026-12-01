@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
-import { Avatar, Message, Text, ToolbarInsetProvider, messageCanvasColor, useTheme } from '@plexui/react-native';
+import { Avatar, Composer, Message, Text, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
+import { Clip } from '@plexui/react-native/icons';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
+import { ChatBar } from './chatBar';
 import {
   DIRECTIONS,
   GROUPS,
@@ -94,39 +96,72 @@ const GROUP_PHOTO = { uri: '/demo/lake.jpg' };
 /**
  * The days and the service lines a group's history is made of, each way the messenger draws them: a past year's date,
  * a line with a quoted name, the group's new photo under its line, two names in one line, lines that wrap into two
- * capsules, a run of lines 2.67 apart, a later day, and a message after a line.
+ * capsules, a run of lines 2.67 apart, a later day, and a message after a line; the conversation's bar over them and
+ * its composer under them, as in the Overview's chat.
  */
 export const ServiceLines = docsDemo(function ServiceLines() {
-  const canvas = messageCanvasColor(useTheme());
-  const name = (who: string) => <Text weight="semibold">{who}</Text>;
   return (
     <RNScreen screen fixed minHeight={720}>
-      <View style={{ flex: 1, backgroundColor: canvas }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: 56, paddingBottom: 24 }}>
-          <Message.Time day="April 8, 2024" />
-          <Message.System>{name('Anna')} created the group “Lake Weekend”</Message.System>
-          <Message.System>{name('Marco')} joined the group via invite link</Message.System>
-          <Message.System
-            photo={<Image source={GROUP_PHOTO} resizeMode="cover" alt="Group photo" style={{ width: '100%', height: '100%' }} />}
-          >
-            {name('Anna')} changed the group photo
-          </Message.System>
-          <Message.System>
-            {name('Anna')} invited {name('Nora Lindqvist')}
-          </Message.System>
-          <Message.System>{name('Deleted Account')} joined the group via invite link from {name('Marco')}</Message.System>
-          <Message.System>{name('Anna')} changed the group name to “Lake Saturday, every week until September”</Message.System>
-          <Message.Time day="March 13, 2025" />
-          <Message.System>
-            {name('Anna')} invited {name('Leo Martin')} and {name('Mia Chen')}
-          </Message.System>
-          <Message.Time day="Today" />
-          <Message.System>{name('Marco')} pinned “Leaving at 8 from the station”</Message.System>
-          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20">
-            Two seats left in the car
-          </Message>
-        </ScrollView>
-      </View>
+      <ToolbarInsetProvider>
+        <GroupHistory />
+      </ToolbarInsetProvider>
     </RNScreen>
   );
 });
+
+/** The history's screen, inside the preview's theme: its canvas, bar and composer the platform's and the scheme's. */
+function GroupHistory() {
+  const canvas = messageCanvasColor(useTheme());
+  const bar = useToolbarInset();
+  const [text, setText] = useState('');
+  const [sent, setSent] = useState<string[]>([]);
+  const name = (who: string) => <Text weight="semibold">{who}</Text>;
+  return (
+    <View style={{ flex: 1, backgroundColor: canvas }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
+        <Message.Time day="April 8, 2024" />
+        <Message.System>{name('Anna')} created the group “Lake Weekend”</Message.System>
+        <Message.System>{name('Marco')} joined the group via invite link</Message.System>
+        <Message.System
+          photo={<Image source={GROUP_PHOTO} resizeMode="cover" alt="Group photo" style={{ width: '100%', height: '100%' }} />}
+        >
+          {name('Anna')} changed the group photo
+        </Message.System>
+        <Message.System>
+          {name('Anna')} invited {name('Nora Lindqvist')}
+        </Message.System>
+        <Message.System>{name('Deleted Account')} joined the group via invite link from {name('Marco')}</Message.System>
+        <Message.System>{name('Anna')} changed the group name to “Lake Saturday, every week until September”</Message.System>
+        <Message.Time day="March 13, 2025" />
+        <Message.System>
+          {name('Anna')} invited {name('Leo Martin')} and {name('Mia Chen')}
+        </Message.System>
+        <Message.Time day="Today" />
+        <Message.System>{name('Marco')} pinned “Leaving at 8 from the station”</Message.System>
+        <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20">
+          Two seats left in the car
+        </Message>
+        {sent.map((words, index) => (
+          <Message key={index} direction="outgoing" group={sent.length === 1 ? 'single' : index === 0 ? 'first' : index === sent.length - 1 ? 'last' : 'middle'} time="09:41" receipt="sent">
+            {words}
+          </Message>
+        ))}
+      </ScrollView>
+      <ChatBar name="Lake Saturday" status="12 members" canvasColor={canvas} />
+      <Composer
+        floating
+        canvasColor={canvas}
+        value={text}
+        onChangeText={setText}
+        onSend={() => {
+          const words = text.trim();
+          if (words) setSent((was) => [...was, words]);
+          setText('');
+        }}
+        addIcon={<Clip />}
+        onAdd={() => undefined}
+        onVoice={() => undefined}
+      />
+    </View>
+  );
+}

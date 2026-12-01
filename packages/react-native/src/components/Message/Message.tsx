@@ -1397,7 +1397,7 @@ const styles = StyleSheet.create({
     borderRadius: MESSAGE_SERVICE_PHOTO.frameRadius,
     padding: MESSAGE_SERVICE_PHOTO.frame,
   },
-  servicePhotoStroke: { ...StyleSheet.absoluteFillObject, borderRadius: MESSAGE_SERVICE_PHOTO.frameRadius, borderWidth: MESSAGE_SERVICE_PHOTO.stroke },
+  servicePhotoStroke: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: MESSAGE_SERVICE_PHOTO.frameRadius, borderWidth: MESSAGE_SERVICE_PHOTO.stroke },
   servicePhoto: { width: MESSAGE_SERVICE_PHOTO.size, height: MESSAGE_SERVICE_PHOTO.size, maxWidth: "100%", borderRadius: MESSAGE_SERVICE_PHOTO.radius, overflow: "hidden" },
   servicePhotoAndroid: { marginTop: MESSAGE_SERVICE_PHOTO.androidGap, borderRadius: MESSAGE_SERVICE_PHOTO.androidRadius },
   timeEnd: { marginStart: "auto", alignSelf: "flex-end" },

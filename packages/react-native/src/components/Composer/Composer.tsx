@@ -252,9 +252,12 @@ function ComposerRoot({
     if (tag !== "TEXTAREA" && tag !== "INPUT") event.preventDefault()
   }
   const textStyle = { fontSize: m.fontSize, lineHeight: m.lineHeight, ...theme.font("regular") }
-  const textColorValue = android ? theme.material.onSurface : theme.colors.text
-  const placeholderColor = android ? theme.material.onSurfaceVariant : theme.color("--composer-placeholder-color", withAlpha(theme.colors.text, 0.4))
-  const iconColor = android ? theme.material.onSurfaceVariant : theme.colors.text
+  // Disabled, its glass and its field stay as they are and only what is in them dims, as a disabled control's content
+  // does: iOS's tertiary label (the kit's disabled button label), Material's on-surface at 38%
+  const dimmed = disabledInk(theme)
+  const textColorValue = disabled ? dimmed : android ? theme.material.onSurface : theme.colors.text
+  const placeholderColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.color("--composer-placeholder-color", withAlpha(theme.colors.text, 0.4))
+  const iconColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.colors.text
 
   const addButton = (() => {
     if (!onAdd && addMenu == null) return null
@@ -373,10 +376,14 @@ function ComposerRoot({
       accessibilityLabel={voiceLabel}
       onPress={onVoice}
       disabled={disabled}
-      style={[styles.androidSend, { width: m.height, height: m.height, borderRadius: m.height / 2, backgroundColor: theme.material.primaryContainer }]}
+      style={[
+        styles.androidSend,
+        // Disabled, Material's disabled filled button: the container the on-surface color at 12%, the icon at 38%
+        { width: m.height, height: m.height, borderRadius: m.height / 2, backgroundColor: disabled ? withAlpha(theme.material.onSurface, 0.12) : theme.material.primaryContainer },
+      ]}
       testID={testID ? `${testID}-voice` : undefined}
     >
-      <Mic size={icon} color={theme.material.onPrimaryContainer} />
+      <Mic size={icon} color={disabled ? dimmed : theme.material.onPrimaryContainer} />
     </Pressable>
   ) : (
     <ComposerButton bar={barItem} uniform variant="ghost" accessibilityLabel={voiceLabel} onPress={onVoice} disabled={disabled} style={styles.end} testID={testID ? `${testID}-voice` : undefined}>
@@ -462,7 +469,7 @@ function ComposerRoot({
           {accessory}
         </View>
       ) : null}
-      <View pointerEvents="box-none" style={[styles.row, { gap: m.gap }, disabled ? styles.disabled : null]}>
+      <View pointerEvents="box-none" style={[styles.row, { gap: m.gap }]}>
         {android ? null : addButton}
         {field}
         {android ? sendButton : voiceButton}
@@ -514,12 +521,12 @@ export type ComposerAdornmentProps = {
  */
 function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDisabled, testID }: ComposerAdornmentProps) {
   const theme = useTheme()
-  // A disabled composer stops the controls in its field too (it dims them itself)
+  // A disabled composer stops the controls in its field too, their icons dimmed as its own
   const composer = useContext(ComposerContext)
   const disabled = ownDisabled || composer.disabled
   const android = theme.isAndroid
   const size = iconSize(theme)
-  const color = android ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
+  const color = disabled ? disabledInk(theme) : android ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
   return (
     <Pressable
       accessibilityRole="button"
@@ -527,7 +534,7 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
       onPress={onPress}
       disabled={disabled}
       hitSlop={android ? undefined : 4}
-      style={[styles.adornmentButton, android ? { width: 48, height: 56 } : { width: ADORNMENT_IOS.width, height: 40 }, ownDisabled ? styles.dim : null]}
+      style={[styles.adornmentButton, android ? { width: 48, height: 56 } : { width: ADORNMENT_IOS.width, height: 40 }]}
       testID={testID}
     >
       <IconSlot size={size} color={color}>
@@ -537,6 +544,14 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
   )
 }
 ComposerAdornment.displayName = "Composer.Adornment"
+
+/**
+ * What a disabled composer draws its words and icons in: iOS's tertiary label, the kit's disabled button label
+ * (`--button-mobile-disabled-color`), and Material's on-surface at 38%.
+ */
+function disabledInk(theme: Theme): string {
+  return theme.isAndroid ? withAlpha(theme.material.onSurface, 0.38) : theme.color("--button-mobile-disabled-color", theme.colors.labelTertiary)
+}
 
 /** An icon element at a size and color, unless it sets its own. */
 function IconSlot({ size, color, children }: { size: number; color: string; children: ReactNode }) {
@@ -562,6 +577,5 @@ const styles = StyleSheet.create({
   // A button stands on the row's foot and the field's, as the field grows (a Button stands at its top by default)
   end: { alignSelf: "flex-end" },
   androidSend: { alignItems: "center", justifyContent: "center" },
-  dim: { opacity: 0.38 },
   adornmentButton: { alignItems: "center", justifyContent: "center" },
 })

@@ -2284,6 +2284,28 @@ test(`a button among a Text's words keeps its own label: its color and size, no 
   expect(label[0]).not.toBe(around[0])
 })
 
+for (const platform of ["ios", "android"] as const) {
+  test(`a disabled composer dims only its words and icons, its glass and field whole (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const composer = page.getByTestId("probe-composer-disabled")
+    await composer.scrollIntoViewIfNeeded()
+    const look = await composer.evaluate((root) => {
+      // Nothing between the composer and its buttons or field is drawn see-through
+      const faded = [...root.querySelectorAll("*")].filter((node) => Number(getComputedStyle(node).opacity) < 1 && !node.closest('[aria-hidden="true"]'))
+      const input = root.querySelector("textarea") as HTMLTextAreaElement
+      const alpha = (color: string) => Number(color.match(/rgba?\(([^)]+)\)/)![1].split(",")[3] ?? 1)
+      return { faded: faded.length, readOnly: input.readOnly, ink: alpha(getComputedStyle(input).color) }
+    })
+    expect(look.faded).toBe(0)
+    expect(look.readOnly).toBe(true)
+    // The words in iOS's tertiary label, Material's on-surface at 38%
+    expect(look.ink).toBeLessThan(0.45)
+    await expect(page.getByTestId("probe-composer-disabled-add")).toBeDisabled()
+    await expect(page.getByTestId("probe-composer-disabled-voice")).toBeDisabled()
+    await expect(page.getByTestId("probe-composer-disabled-like")).toBeDisabled()
+  })
+}
+
 for (const scheme of ["light", "dark"] as const) {
   test(`a service line's photo stands as the messenger's: 212 in a frame 2 out, 8 under the words, the next line 3.83 under it (ios ${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "ios", scheme, screen: "probes" })

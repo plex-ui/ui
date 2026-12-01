@@ -744,6 +744,18 @@ export function ProbesScreen() {
       </Text>
       {/* A service line with a blank line in it: two capsules apart, the shape no taller than its box */}
       <Message.System testID="probe-service-blank">{"Anna pinned a message\n\nLeo joined the group"}</Message.System>
+      {/* A disabled composer: its glass and field as they are, only their words and icons dimmed */}
+      <Composer
+        disabled
+        value=""
+        onChangeText={() => undefined}
+        onSend={() => undefined}
+        addIcon={<Clip />}
+        onAdd={() => undefined}
+        onVoice={() => undefined}
+        endAdornment={<Composer.Adornment icon={<Heart />} accessibilityLabel="Like" onPress={() => undefined} testID="probe-composer-disabled-like" />}
+        testID="probe-composer-disabled"
+      />
       {/* The group's new photo under its line, then a line after it, as they stand in a conversation */}
       <View>
         <Message.System testID="probe-service-photo" photo={<Image source={lake} resizeMode="cover" style={{ width: "100%", height: "100%" }} accessibilityIgnoresInvertColors />}>
