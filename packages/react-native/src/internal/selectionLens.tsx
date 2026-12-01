@@ -179,6 +179,8 @@ export function useSelectionLens<B extends LensBox>({
   const [engaged, setEngaged] = useState(false)
   // Whether the lens's glass is in, from its fading in till it has faded out: a backdrop's filter costs while it stands
   const [glassy, setGlassy] = useState(false)
+  // The segment last pressed, whose size the lens takes while it is held
+  const [pressed, setPressed] = useState<string | null>(null)
   const [settled, setSettled] = useState(0)
   const shown = useRef(false)
   const aim = useRef<number | null>(null)
@@ -276,6 +278,7 @@ export function useSelectionLens<B extends LensBox>({
     }
     const held: Hold = { value, anchor: middleOf(box), half: (box.right - box.left) / 2, x: pageX, y: pageY, rtl, dragging: false, lastX: pageX, lastTime: timestamp || Date.now(), speed: 0 }
     hold.current = held
+    setPressed(value)
     setEngaged(true)
     // Its glass is drawn for the lifted size, so it comes in once the lens is up and still held
     spring(lift, 1, look.lift).start(({ finished }) => {
@@ -328,8 +331,10 @@ export function useSelectionLens<B extends LensBox>({
     if (released && all.length && Math.abs(event.nativeEvent.pageY - held.y) <= LENS.near) {
       const middle = middleAt(held, event.nativeEvent.pageX)
       const open = all.filter((box) => !box.disabled)
-      // The segment the lens's middle stands on (segments may differ in width), else the one whose middle is nearest
-      const target = open.find((box) => middle >= box.left && middle <= box.right) ?? open.sort((a, b) => Math.abs(middleOf(a) - middle) - Math.abs(middleOf(b) - middle))[0]
+      // The segment the lens's middle stands on (segments may differ in width; where two overlap, the one whose middle
+      // is nearer), else the one whose middle is nearest
+      const under = open.filter((box) => middle >= box.left && middle <= box.right)
+      const target = (under.length ? under : open).sort((a, b) => Math.abs(middleOf(a) - middle) - Math.abs(middleOf(b) - middle))[0]
       if (target) latest.current.release(target)
     }
     dropped.current = true
@@ -376,7 +381,7 @@ export function useSelectionLens<B extends LensBox>({
     onResponderRelease: (event: GestureResponderEvent) => drop(event, true),
     onResponderTerminate: (event: GestureResponderEvent) => drop(event, false),
   }
-  return { place, lift, clear, glassy, strips, engaged, pressIn, pressOut, dragged, responder }
+  return { place, lift, clear, glassy, strips, engaged, held: pressed, pressIn, pressOut, dragged, responder }
 }
 
 /** A control's selection lens (useSelectionLens). */

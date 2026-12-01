@@ -393,9 +393,9 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   // UISegmentedControl keeps its type at a large text size; a label here grows until it fills its segment
   const maxScale = look.height / look.lineHeight
   const { back: _back, rest: lensRest, scale: _scale, ...lensPlace } = lens.place
-  // A segment's label: its symbol or its words, and its count
-  const labelOf = (option: SegmentedControlOptionProps) => {
-    const isSelected = option.value === value
+  // A segment's label: its symbol or its words, and its count; `asSelected`, as the selected segment draws it
+  const labelOf = (option: SegmentedControlOptionProps, asSelected = false) => {
+    const isSelected = asSelected || option.value === value
     const off = disabled || !!option.disabled
     const color = off ? theme.color("--alpha-20") : theme.colors.text
     return (
@@ -419,8 +419,31 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
       </>
     )
   }
+  // Equal segments take the widest label as the selected segment draws it (its weight is heavier), each measured
+  // apart from the segments it sizes: one measured in its segment would shrink with it once cut, as iOS measures a cut
+  // label by what it shows
+  const sizer =
+    equal && !block ? (
+      <View pointerEvents="none" {...COPY} style={styles.sizer}>
+        <View style={styles.sizerRow}>
+          {options.map((option) => (
+            <View
+              key={option.value}
+              onLayout={(event: LayoutChangeEvent) => {
+                const w = Math.ceil(event.nativeEvent.layout.width)
+                setLabels((prev) => (prev[option.value] === w ? prev : { ...prev, [option.value]: w }))
+              }}
+              style={styles.label}
+            >
+              {labelOf(option, true)}
+            </View>
+          ))}
+        </View>
+      </View>
+    ) : null
   const content = (
     <>
+      {sizer}
       {selected && Platform.OS === "web" ? (
         // The web slides the thumb in CSS, off the JavaScript thread
         <CssSlide
@@ -472,10 +495,6 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
             ]}
           >
             <View
-              onLayout={(event: LayoutChangeEvent) => {
-                const w = Math.ceil(event.nativeEvent.layout.width)
-                setLabels((prev) => (prev[option.value] === w ? prev : { ...prev, [option.value]: w }))
-              }}
               // A phone's lens draws the labels again while it is up, inside it and round it
               style={[styles.label, held === option.value ? styles.heldLabel : null, lensed && masking ? styles.hidden : null]}
             >
@@ -497,8 +516,9 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
         </View>
       ))
     : null
-  // The web's lens bends what is under its rim where the browser takes an SVG filter as a backdrop's (Chromium)
-  const lensBox = boxes?.[index] ?? boxes?.[0]
+  // The web's lens bends what is under its rim where the browser takes an SVG filter as a backdrop's (Chromium), sized
+  // as the lens is: the held segment's, the segments maybe of their own widths
+  const lensBox = boxes?.find((box) => box.value === lens.held) ?? boxes?.[index] ?? boxes?.[0]
   const lensGlass =
     Platform.OS === "web" && lensBox && refractsBackdrop() && theme.token(REFRACTION_TOKEN) !== "none"
       ? refractionFilter(lensBox.right - lensBox.left + SEGMENT_LENS.growX, lensBox.height + SEGMENT_LENS.growY, (lensBox.height + SEGMENT_LENS.growY) / 2, {
@@ -943,6 +963,9 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   copy: { position: "absolute", top: 0 },
   copyRow: { position: "absolute", top: 0, bottom: 0, start: 0, end: 0 },
+  // The labels measured out of sight, with room for any of them
+  sizer: { position: "absolute", top: 0, start: 0, width: 0, height: 0, overflow: "hidden", opacity: 0 },
+  sizerRow: { position: "absolute", top: 0, start: 0, width: 10000, flexDirection: "row", alignItems: "flex-start" },
   option: { alignItems: "center", justifyContent: "center", minWidth: 0 },
   label: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   androidRow: { flexDirection: "row", alignItems: "center", padding: 4 },
