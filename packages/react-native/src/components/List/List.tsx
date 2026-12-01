@@ -815,6 +815,16 @@ export type ListItemProps = {
   defaultChecked?: boolean
   onCheckedChange?: (checked: boolean) => void
   /**
+   * Makes the row one of a list to pick several from, as a list in edit mode: on iOS the selection circle (the 22
+   * Checkbox) leads the row at its inset and the row's content moves 40.67 in after it, as iOS 27.2's List in edit mode
+   * moves its text (from 36 to 76.67 off the screen's edge), so a 40 picture stands 18.67 after the circle; on Android
+   * the Checkbox stands at the row's end (leading a row with no `leading`), as before. The whole row toggles it (an
+   * `onPress` of the row gives way to it), and the circle is the row's one element for a screen reader: a checkbox
+   * named by the label, checked while the row is selected. `checked` with `onCheckedChange` holds the state in the
+   * app, `defaultChecked` lets the row hold its own.
+   */
+  selection?: { checked?: boolean; defaultChecked?: boolean; onCheckedChange?: (checked: boolean) => void }
+  /**
    * A menu the row opens: a `Menu.Content` with its items. The row is the menu's one button (a press anywhere opens
    * it), and its end draws More as a mark, not a second button: iOS's ellipsis, Android's vertical dots, in a
    * secondary ghost IconButton's box and color. The menu stands at the More as at a trigger: on iOS at its trailing
@@ -872,11 +882,12 @@ export function ListItem({
   checked: checkedProp,
   defaultChecked,
   onCheckedChange,
+  selection,
   disclosure,
   menu,
   menuOpen,
   onMenuOpenChange,
-  onPress,
+  onPress: onPressProp,
   onLongPress,
   longPressLabel,
   disabled = false,
@@ -886,6 +897,12 @@ export function ListItem({
   testID,
 }: ListItemProps) {
   const theme = useTheme()
+  // A row to pick several from: its Checkbox is the row's control, at its start on iOS and at its end on Android, and
+  // the row's press is the toggle
+  const selectionBox =
+    selection == null ? null : <Checkbox checked={selection.checked} defaultChecked={selection.defaultChecked} onCheckedChange={selection.onCheckedChange} />
+  const leadSelection = selectionBox != null && !theme.isAndroid
+  const onPress = selectionBox != null ? undefined : onPressProp
   const { last, top, bottom } = useContext(PlaceContext)
   // The row of a ListDisclosure opens and closes its group, and says so to a screen reader as its state
   const disclosureRow = useContext(DisclosureRowContext)
@@ -902,7 +919,7 @@ export function ListItem({
   }
   // A menu of options is a picker, marked as a Select at the row's end; a menu of actions draws More
   const more = menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} />
-  const trailingOwn = trailingProp ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />)
+  const trailingOwn = (selectionBox != null && theme.isAndroid ? selectionBox : trailingProp) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />)
   const trailing =
     menu != null ? (
       <Menu open={menuShown} onOpenChange={showMenu}>
@@ -925,7 +942,7 @@ export function ListItem({
   // row holds the state of a control that would hold its own, so the row's press and the control's change the same
   // state; an option's state is its group's
   const radios = useContext(RadioContext)
-  const atEnd = !switchRow && !onPress ? rowControl(trailing, radios != null) : null
+  const atEnd = !switchRow && !onPress ? rowControl(leadSelection ? selectionBox : trailing, radios != null) : null
   // An option may lead the row instead, its mark first
   const atStart =
     !switchRow && !onPress && !atEnd && radios != null && isValidElement(leading) && leading.type === RadioGroup.Item
@@ -994,7 +1011,7 @@ export function ListItem({
     // The row's switch is drawn only: the row is the control
     const track = <SwitchTrack checked={checked} disabled={disabled} pressed={pressed} />
     const end = !switchRow ? (
-      atStart ? trailing : checkLeads ? null : (control?.node ?? trailing)
+      atStart || leadSelection ? trailing : checkLeads ? null : (control?.node ?? trailing)
     ) : trailing != null ? (
       <View style={[styles.pair, { gap: theme.isAndroid ? 16 : theme.length("--field-row-disclosure-gap", 8) }]}>
         {trailing}
@@ -1007,12 +1024,14 @@ export function ListItem({
     // Android's expanding item ends in expand_more, a half turn open
     const androidEnd = disclosureRow != null && theme.isAndroid ? <ExpandMark turn={disclosureRow.turn} disabled={disabled} /> : end
     const startColor = atStart || checkLeads ? undefined : leadingColor
+    // iOS's selection circle, before the row's own picture
+    const mark = leadSelection && control ? <RowStartContext.Provider value>{control.node}</RowStartContext.Provider> : undefined
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
           <AndroidContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} trailing={androidEnd} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} trailing={end} edgeControl={found != null || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} trailing={end} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -1424,7 +1443,7 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
   return ref
 }
 
-function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
   const chevron = drillIn || turn != null
   const inset = theme.length("--list-row-inset", 20)
   const tile = theme.length("--field-row-icon-size", 28)
@@ -1482,8 +1501,17 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
     const end = widths.value + (trailing != null ? disclosureGap + widths.trailing : 0) + (chevron ? disclosureGap + 10 : 0)
     return end <= room * 0.6 + 0.5 && widths.label + gap + end <= room + 0.5
   }, handValue != null)
+  // The selection circle at the row's inset, its 44 target reaching past it, the content 40.67 in from the inset
+  const circle = theme.length("--checkbox-indicator-size", 22)
+  const circleReach = (theme.length("--checkbox-target-size", 44) - circle) / 2
+  const selectionShift = theme.length("--list-row-selection-shift", 40.67)
   return (
     <>
+      {mark != null ? (
+        <View style={{ marginStart: -circleReach, marginEnd: selectionShift - circle - circleReach }}>
+          {mark}
+        </View>
+      ) : null}
       {leading != null ? (
         <View
           style={[

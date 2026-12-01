@@ -98,6 +98,25 @@ const [done, setDone] = useState([true, true, false])
   ))}
 </List>`
 
+export const selectionCode = `import { Avatar, List, ListItem } from "@plexui/react-native"
+
+const [picked, setPicked] = useState(["Mia Chen"])
+
+<List header="Add people" footer={\`\${picked.length} picked\`}>
+  {people.map((name) => (
+    <ListItem
+      key={name}
+      label={name}
+      leading={<Avatar name={name} variant="gradient" size={40} />}
+      leadingSize={40}
+      selection={{
+        checked: picked.includes(name),
+        onCheckedChange: (next) => setPicked((old) => (next ? [...old, name] : old.filter((item) => item !== name))),
+      }}
+    />
+  ))}
+</List>`
+
 export const disclosureCode = `import { List, ListDisclosure, ListItem } from "@plexui/react-native"
 
 const [chevron, setChevron] = useState<"disclosure" | "accordion">("disclosure")
@@ -140,6 +159,12 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
 
 <ComponentPreview details={<><code>ListDisclosure</code> is a row that opens more rows of its section under it: SwiftUI&apos;s DisclosureGroup in a list on iOS, Material 3&apos;s expanding list item on Android. It takes a ListItem&apos;s <code>label</code>, <code>description</code>, <code>leading</code> and <code>value</code>, and its rows as children; <code>expanded</code> and <code>onExpandedChange</code> hold it, or <code>defaultExpanded</code> lets it hold its own. On iOS its chevron is the drill-in&apos;s glyph and size in the label&apos;s color, as iOS 27.2 draws it, on the same vertical as the drill-ins&apos; chevrons, and turns a quarter down when open, then ending where a switch ends; <code>chevron="accordion"</code> points it down in the drill-in&apos;s gray instead and turns it a half turn up; its rows stand 20pt further in, their hairlines with them. On Android it ends in expand_more, which turns a half turn, and its rows stay in line. The rows fade in where they stand while the rows under it move down (iOS 27.2 measured: a spring of ω 20, the fade ω 22, the chevron on SwiftUI&apos;s 0.5s spring; Android Compose&apos;s expandVertically and fadeIn), at once with reduced motion. A screen reader reads the row as a button and its state as expanded or collapsed (<code>aria-expanded</code> on the web).</>} code={disclosureCode} previewMinHeight={168}>
   <RNExample demo="list/DisclosureRows" />
+</ComponentPreview>
+
+### Pick several
+
+<ComponentPreview details={<><code>selection</code> makes a row one of a list to pick several from, as a list in edit mode. On iOS the selection circle, the 22pt Checkbox, leads the row at its inset and the row&apos;s content moves 40.67pt in after it, as iOS 27.2&apos;s List in edit mode moves its text (from 36 to 76.67pt off the screen&apos;s edge): a 40pt picture stands 18.67pt after the circle, the hairline starting at the text with it. On Android Material&apos;s checkbox stands at the row&apos;s end, leading a row that has no <code>leading</code>, as before. A press anywhere on the row picks it or lets it go (an <code>onPress</code> of the row gives way to it), and the circle is the row&apos;s one element for a screen reader: a checkbox named by the label, checked while the row is picked. <code>checked</code> with <code>onCheckedChange</code> keeps the state in the app; <code>defaultChecked</code> lets the row keep its own.</>} code={selectionCode} previewMinHeight={240}>
+  <RNExample demo="list/PickSeveral" />
 </ComponentPreview>
 
 ## Platforms
@@ -216,6 +241,7 @@ Returns `{ rowInset, radius }`: where a row's text starts and the section's corn
   { prop: "valueColor", type: '"secondary" | "accent"', default: '"secondary" on iOS, "accent" on Android', description: "The color of the value at the end, and of a Select's value in the row: the secondary gray or the accent" },
   { prop: "valuePlacement", type: '"end" | "below" | "auto"', default: '"end"', description: "Where the value stands: at the end, below the label, or below only when the label and the value do not fit beside each other on one line; below the label it is in the secondary gray (13sp on Android)" },
   { prop: "selected", type: "boolean", description: "A choice row's check at the end: iOS's 20pt checkmark in the accent, Android's 24dp in the primary; false keeps its room empty, so the labels stay put. Read as selected. Leave it out for a row that is no choice" },
+  { prop: "selection", type: "{ checked?: boolean; defaultChecked?: boolean; onCheckedChange?: (checked: boolean) => void }", description: "A row of a list to pick several from: on iOS the selection circle leads the row and its content moves 40.67 in after it, as a list in edit mode; on Android the checkbox stands at the end. The whole row toggles it, and the circle is the row's one element for a screen reader, a checkbox named by the label" },
   { prop: "trailing", type: "ReactNode", description: "A control at the end: a Switch, a Badge, an Input (on iOS a field fills the room after the label). A Switch or a Checkbox toggles on a press anywhere on a row without onPress" },
   { prop: "error", type: "ReactNode", description: "An error under the row in the danger color: on iOS a line of its own with an exclamation mark, on Android under the label; announced when it appears" },
   { prop: "menu", type: "ReactElement", description: "A Menu.Content the row opens: the row is the menu's one button, and its end draws More (iOS's ellipsis, Android's vertical dots) as a mark, not a second button; the menu stands at it, on iOS at its trailing edge, on Android under the row at its end. A trailing takes the More's place. A menu of options (items with checked) is a picker, as a Select at the row's end: iOS draws the menu picker's chevrons after the row's value, Android the value alone in the accent" },

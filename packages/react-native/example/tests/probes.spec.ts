@@ -2158,6 +2158,42 @@ test(`a sheet's search stands at its foot as iOS 27.2's searchable sheet, and ov
   await expect(page.getByTestId("sheet-search-end")).toHaveCount(0)
 })
 
+/**
+ * How many layers of iOS 27.2's soft bottom edge stand under a sheet's search bar: its blurs, each let go by a mask (the
+ * field's own glass blurs too, unmasked)
+ */
+const softEdgeLayers = (page: Page) =>
+  page.getByTestId("sheet-search-bar").evaluate(
+    (bar) =>
+      Array.from(bar.querySelectorAll("div")).filter((element) => {
+        const style = getComputedStyle(element)
+        const mask = style.maskImage || style.getPropertyValue("-webkit-mask-image")
+        return /blur\(/.test(style.backdropFilter) && mask !== "" && mask !== "none"
+      }).length,
+  )
+
+test(`a sheet's search shows the soft edge only while rows run on under it (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  // As tall as its content, its rows ending 7 over the field: no edge over the last row
+  await page.getByTestId("sheet-search-short-open").click()
+  const field = await settledBox(page, "sheet-search-field")
+  expect(field.top - (await box(page, "sheet-search-row-Budapest")).bottom).toBeCloseTo(7, 0)
+  expect(await softEdgeLayers(page)).toBe(0)
+  // A long list runs on under the field: the edge, until it is scrolled to its end, 7 over the field (a fresh page: a
+  // gallery opened again by its hash alone keeps the sheet)
+  await page.goto("about:blank")
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("sheet-search-open").click()
+  await settledBox(page, "sheet-search-field")
+  await expect.poll(() => softEdgeLayers(page)).toBeGreaterThan(0)
+  await page.getByTestId("sheet-search-row-Zurich").evaluate((row) => {
+    let node: HTMLElement | null = row
+    while (node && !(node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== "visible")) node = node.parentElement
+    if (node) node.scrollTop = node.scrollHeight
+  })
+  await expect.poll(() => softEdgeLayers(page)).toBe(0)
+})
+
 test(`a content-height sheet keeps its fullest height while its search leaves fewer rows (ios)`, async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("sheet-search-short-open").click()

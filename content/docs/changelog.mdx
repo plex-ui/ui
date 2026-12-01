@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.48.0 (2026-12-01)
+
+### Added
+
+- [`ListItem`](/react-native/components/list) `selection={{ checked, onCheckedChange }}`: a row of a list to pick several from, as a list in edit mode. On iOS the selection circle (the 22pt [Checkbox](/react-native/components/checkbox)) leads the row at its inset and the row's content moves 40.67pt in after it, as iOS 27.2's List in edit mode moves its text, so a 40pt picture stands 18.67pt after the circle; on Android Material's checkbox stands at the row's end. The whole row toggles it, and the circle is the row's one element for a screen reader, a checkbox named by the label.
+
+### Fixed
+
+- [`BottomSheet.Toolbar`](/react-native/components/bottom-sheet) on iOS shows its soft edge only while rows run on under the search, as iOS 27.2's searchable sheet: in a sheet whose rows end over the field (as tall as its content, or scrolled to its end) the last row stands whole instead of fading under the edge.
+
+### Docs
+
+- [List](/react-native/components/list): Pick several, a list of people with the selection circles; `selection` in the API. [Bottom Sheet](/react-native/components/bottom-sheet): when the search's soft edge shows.
+
+### Example
+
+- The Lists screen's Add people, rows with a 40 picture to pick from, tested for the circle's and the picture's places, the checkbox's name and state, and the row's press on both platforms; a probe of the sheet's search with and without rows under its field.
+
 ## @plexui/react-native 0.47.1 (2026-12-01)
 
 ### Fixed
