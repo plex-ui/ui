@@ -14,7 +14,7 @@ const tails = (page: Page, id: string) => page.getByTestId(`${id}-bubble`).locat
 
 test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the last, 2 within a run and 6.67 between", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
-  // One line is 33 tall (the first baseline 21.33 under the top, the foot 11.67 under it); radius 16, 8 between the
+  // One line is 33 tall (the first baseline 21.67 under the top, the foot 11.33 under it); radius 16, 8 between the
   // bubbles of a run on the sender's side
   const respect = await box(page, "chat-out-2")
   expect(respect.height).toBeCloseTo(33, 1)
@@ -40,18 +40,22 @@ test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the las
   expect(viewport - (out1.x + out1.width)).toBeCloseTo(10, 1)
   expect(in1.x).toBeCloseTo(10, 1)
   expect(out1.width).toBeLessThanOrEqual(viewport - 51 + 0.5)
-  // The text 10 in at the sides, its first baseline 21.33 under the top
+  // The text 10 in at the sides, its first baseline 21.67 under the top, where the browser draws it
   const text = await bubble(page, "chat-out-1").evaluate((element) => {
     const words = Array.from(element.querySelectorAll("div")).find((one) => one.firstChild?.nodeType === 3 && /Is the lake/.test(one.textContent ?? ""))!
     const range = document.createRange()
     range.selectNodeContents(words.firstChild!)
-    // The first line's box
+    // The first line's box, and its baseline: an empty inline block's foot stands on it
     const rect = range.getClientRects()[0]!
-    const size = parseFloat(getComputedStyle(words).fontSize)
-    return { x: rect.x, baseline: rect.y + (rect.height - size * 1.211) / 2 + size * 0.969, size, line: getComputedStyle(words).lineHeight }
+    const probe = document.createElement("span")
+    probe.style.cssText = "display:inline-block;width:0;height:0"
+    words.insertBefore(probe, words.firstChild)
+    const baseline = probe.getBoundingClientRect().bottom
+    probe.remove()
+    return { x: rect.x, baseline, size: parseFloat(getComputedStyle(words).fontSize), line: getComputedStyle(words).lineHeight }
   })
   expect(text.x - out1.x).toBeCloseTo(10, 1)
-  expect(text.baseline - out1.y).toBeCloseTo(64 / 3, 0)
+  expect(text.baseline - out1.y).toBeCloseTo(65 / 3, 1)
   expect(text.size).toBe(17)
   expect(parseFloat(text.line)).toBeCloseTo(68 / 3, 1)
   // Others' white (a grouped list's cell on the conversation's gray canvas), the accent and its white words
@@ -703,12 +707,13 @@ for (const platform of ["ios", "android"] as const) {
     // The capsules 9.67 under the last baseline (3 under the text's frame)
     const baseline = await bubble(page, "chat-reacted-in").evaluate((element) => {
       const words = Array.from(element.querySelectorAll("div")).find((one) => one.firstChild?.nodeType === 3 && one.textContent === "Hello")!
-      const range = document.createRange()
-      range.selectNodeContents(words.firstChild!)
-      const rect = range.getBoundingClientRect()
-      const size = parseFloat(getComputedStyle(words).fontSize)
-      const roboto = /roboto/i.test(getComputedStyle(words).fontFamily)
-      return rect.y + (rect.height - size * (roboto ? 1.172 : 1.211)) / 2 + size * (roboto ? 0.928 : 0.969)
+      // Where the browser draws the baseline: an empty inline block's foot stands on it
+      const probe = document.createElement("span")
+      probe.style.cssText = "display:inline-block;width:0;height:0"
+      words.appendChild(probe)
+      const baseline = probe.getBoundingClientRect().bottom
+      probe.remove()
+      return baseline
     })
     expect(heart.chip.y - baseline).toBeCloseTo(29 / 3, 0)
     // The messenger's day theme: the reader's own filled with the accent, its ink knocked out to the bubble's color;
@@ -760,27 +765,27 @@ const timeIn = (page: Page, message: string, time: string) =>
       }
       const drawn = texts.find((one) => one.text === time && one.color !== "rgba(0, 0, 0, 0)")!
       // The room's copy, its isolate's marks aside
-      const room = texts.find((one) => one.text.replace(/[\u2066-\u2069\u2007]/g, "").endsWith(time) && one.text !== time)
+      const room = texts.find((one) => one.text.replace(/[\u2066-\u2069\u2007\u00a0\u202f]/g, "").endsWith(time) && one.text !== time)
       const words = texts.find((one) => one !== drawn && one !== room && one.text.trim().length > 0 && !/^\d\d:\d\d$/.test(one.text))
-      // A baseline: the text's box top, its half leading and the face's ascent (Inter's and Roboto's 0.97 and 0.93)
-      const baseline = (element: Element, rect: DOMRect) => {
-        const style = getComputedStyle(element)
-        const size = parseFloat(style.fontSize)
-        const ascent = /roboto/i.test(style.fontFamily) ? 0.928 : 0.969
-        const descent = /roboto/i.test(style.fontFamily) ? 0.244 : 0.242
-        const content = size * (ascent + descent)
-        return rect.y + (rect.height - content) / 2 + size * ascent
+      // A text's last baseline, where the browser draws it: an empty inline block's foot stands on it
+      const baseline = (element: Element) => {
+        const probe = document.createElement("span")
+        probe.style.cssText = "display:inline-block;width:0;height:0"
+        element.appendChild(probe)
+        const at = probe.getBoundingClientRect().bottom
+        probe.remove()
+        return at
       }
       const pill = drawn.element.parentElement!
       return {
         bubble: box(bubble.getBoundingClientRect()),
         time: box(drawn.rect),
-        timeBaseline: baseline(drawn.element, drawn.element.getBoundingClientRect()),
+        timeBaseline: baseline(drawn.element),
         timeSize: getComputedStyle(drawn.element).fontSize,
         timeColor: drawn.color,
         timeHidden: drawn.hidden,
         room: room ? { color: room.color, hidden: room.hidden, x: room.rect.x, width: room.rect.width } : null,
-        words: words ? { baseline: baseline(words.element, words.element.getBoundingClientRect()), lineBottom: words.element.getBoundingClientRect().bottom } : null,
+        words: words ? { baseline: baseline(words.element), lineBottom: words.element.getBoundingClientRect().bottom } : null,
         pill: { box: box(pill.getBoundingClientRect()), fill: getComputedStyle(pill).backgroundColor, radius: getComputedStyle(pill).borderTopLeftRadius },
       }
     },
@@ -1105,7 +1110,7 @@ test("the keyboard opens the reactions sheet: Enter on the plus, the field takes
   await expect(page.getByRole("group", { name: "Emoji" })).toHaveCount(0)
 })
 
-/** A text's baseline from its box: its half leading and the face's ascent (Inter's 0.969 of 1.211, Roboto's 0.928 of 1.172). */
+/** A text's first baseline, where the browser draws it: an empty inline block's foot stands on it. */
 const textBaseline = (page: Page, message: string, text: RegExp) =>
   page
     .getByTestId(message)
@@ -1113,13 +1118,13 @@ const textBaseline = (page: Page, message: string, text: RegExp) =>
     .first()
     .evaluate((element) => {
       const style = getComputedStyle(element)
-      const size = parseFloat(style.fontSize)
-      const roboto = /roboto/i.test(style.fontFamily)
-      const [ascent, descent] = roboto ? [0.928, 0.244] : [0.969, 0.242]
-      // The first line's: its height the text's line height
       const rect = element.getBoundingClientRect()
-      const line = parseFloat(style.lineHeight)
-      return { x: rect.x, y: rect.y, baseline: rect.y + (line - size * (ascent + descent)) / 2 + size * ascent, color: style.color, size }
+      const probe = document.createElement("span")
+      probe.style.cssText = "display:inline-block;width:0;height:0"
+      element.insertBefore(probe, element.firstChild)
+      const baseline = probe.getBoundingClientRect().bottom
+      probe.remove()
+      return { x: rect.x, y: rect.y, baseline, color: style.color, size: parseFloat(style.fontSize) }
     })
 
 /** The checks after a message's time: each one's box, and the drawn time's end. */
@@ -1144,14 +1149,14 @@ test("iOS group chat: the name in the bubble in its color, the picture by the la
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   await page.getByTestId("group").scrollIntoViewIfNeeded()
   const group = (await page.getByTestId("group").boundingBox())!
-  // The name inside the first of a run: semibold 14, its baseline 18.67 under the bubble's top, the words' first
-  // 40.33; 10 in, as the words; in the color its avatar's gradient has for that name (Anna orange, Marco red, Nora
+  // The name inside the first of a run: semibold 14, its baseline 19 under the bubble's top, the words' first
+  // 40.67; 10 in, as the words; in the color its avatar's gradient has for that name (Anna orange, Marco red, Nora
   // violet)
   const anna = await box(page, "group-anna-1")
   const name = await textBaseline(page, "group-anna-1", /^Anna$/)
   const words = await textBaseline(page, "group-anna-1", /Who's up/)
-  expect(name.baseline - anna.y).toBeCloseTo(56 / 3, 1)
-  expect(words.baseline - anna.y).toBeCloseTo(121 / 3, 1)
+  expect(name.baseline - anna.y).toBeCloseTo(19, 1)
+  expect(words.baseline - anna.y).toBeCloseTo(122 / 3, 1)
   expect([name.x - anna.x, words.x - anna.x, name.size]).toEqual([10, 10, 14])
   expect(name.color).toBe("rgb(214, 119, 34)")
   expect((await textBaseline(page, "group-marco", /^Marco$/)).color).toBe("rgb(204, 80, 73)")

@@ -18,6 +18,7 @@ import {
 } from "react-native"
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
+import { baselineIn, baselineShift } from "../../internal/baseline"
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
 import { NO_HOLD } from "../../internal/noSelect"
@@ -68,7 +69,7 @@ export type MessageProps = {
   retryLabel?: string
   /**
    * The sender's name, on the first of a run in a group chat: on iOS inside the bubble over its words, as the messenger
-   * sets it (semibold 14 in the sender's color, its baseline 18.67 under the bubble's top, the words' first 40.33; in an
+   * sets it (semibold 14 in the sender's color, its baseline 19 under the bubble's top, the words' first 40.67; in an
    * outgoing bubble its ink, as the messenger's accent text there, though it names no one on the reader's own); over
    * the bubble on Android (Google Messages) and over a photo.
    */
@@ -162,16 +163,13 @@ type Metrics = {
   authorGap: number
 }
 
-/** How far a line's baseline stands under its top: half its leading and the face's ascent (its box 1.21 of the size). */
-const baselineIn = (lineHeight: number, size: number) => (lineHeight - size * 1.21) / 2 + size * 0.968
-
 /**
  * On iOS a messenger's bubble, as its open-source iOS code lays it out and its conversations show at 430pt @3x: radius
  * 16, 8 between the bubbles of a run on the sender's side, circular corners; the body 10 from the screen's edge on the
  * sender's side (its 3 and the tail's column of 6, the drawn bubble 1 inside its frame) and at least 41 from the other
  * (the screen less 36, the edges and the column); text 17 on lines of 22.67, 10 in at the sides, its first baseline
- * 21.33 under the top and the foot 11.67 under the last (6.33 and 5.67 around the text's frame), so one line is 33
- * tall; 2 between the bubbles of a run, 6.67 between runs (2.33 a side and the drawn bubble's 1). Google Messages
+ * 21.67 under the top and the foot 11.33 under the last, so one line is 33 tall (in a browser as on a phone, each
+ * placing the line by its own rounding); 2 between the bubbles of a run, 6.67 between runs (2.33 a side and the drawn bubble's 1). Google Messages
  * (Material 3) on Android: radius 20 and 4 between the bubbles of a run on the sender's side, 16/24 text 16 and 8 in,
  * 2 between bubbles of a run, 16 between runs, 8 from the sides, at most 82% of the row.
  */
@@ -183,11 +181,11 @@ function metrics(theme: Theme): Metrics {
   const padY = theme.length("--message-padding-block", 8)
   const gutter = theme.length("--message-gutter", ios ? 10 : 8)
   const padX = theme.length("--message-padding-inline", ios ? 10 : 16)
-  // The messenger's name in a group's bubble: semibold 14 (its 17pt text's 14/17), on a line of 17, its baseline 18.67
-  // under the bubble's top, the words' first baseline 40.33 (measured at 3x)
+  // The messenger's name in a group's bubble: semibold 14 (its 17pt text's 14/17), on a line of 17, its baseline 19
+  // under the bubble's top, the words' first baseline 40.67 (measured at 3x)
   const authorSize = theme.length("--message-author-font-size", 14)
   const authorLineHeight = theme.length("--message-author-line-height", 17)
-  const authorBaseline = theme.length("--message-author-baseline", 56 / 3)
+  const authorBaseline = theme.length("--message-author-baseline", 19)
   return {
     gutter,
     far: ios ? theme.length("--message-gutter-far", 41) : gutter,
@@ -199,8 +197,8 @@ function metrics(theme: Theme): Metrics {
     joinRadius: theme.length("--message-join-radius", ios ? 8 : 4),
     padX,
     // iOS places the text by its baselines, the messenger's, whatever the face's own line
-    padTop: ios ? theme.length("--message-first-baseline", 64 / 3) - baseline : padY,
-    padBottom: ios ? theme.length("--message-last-baseline-foot", 35 / 3) - (lineHeight - baseline) : padY,
+    padTop: ios ? theme.length("--message-first-baseline", 65 / 3) - baseline : padY,
+    padBottom: ios ? theme.length("--message-last-baseline-foot", 34 / 3) - (lineHeight - baseline) : padY,
     fontSize,
     lineHeight,
     gap: theme.length("--message-gap", 2),
@@ -218,7 +216,7 @@ function metrics(theme: Theme): Metrics {
     authorLineHeight,
     // The name's line set by its baseline, the words' first by theirs: the name's box from its top, the words' after it
     authorTop: authorBaseline - baselineIn(authorLineHeight, authorSize),
-    authorGap: theme.length("--message-author-text-baseline", 121 / 3) - authorBaseline - (authorLineHeight - baselineIn(authorLineHeight, authorSize)) - baseline,
+    authorGap: theme.length("--message-author-text-baseline", 122 / 3) - authorBaseline - (authorLineHeight - baselineIn(authorLineHeight, authorSize)) - baseline,
   }
 }
 
@@ -477,14 +475,15 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
     </Svg>
   ) : null
   // The time's room at the end of the last line: an unseen copy in the time's size, its spaces kept together, after a
-  // space it may wrap at, so it goes onto a line of its own where the last one has no room. A screen reader reads it
-  // with the words. On the web its line is the time's own, so the small copy does not make the last line taller. It is
-  // a run of its own (a first-strong isolate), so it stays at the paragraph's end after words of the other direction
-  // ("Hello שלום" in a left-to-right layout), where the time is drawn, rather than joining their run
+  // space it may wrap at, so it goes onto a line of its own where the last one has no room; on iOS a space and a narrow
+  // one between the words and the time (4.64 in Inter at 11), as the messenger keeps, two spaces on Android. A screen
+  // reader reads it with the words. On the web its line is the time's own, so the small copy does not make the last
+  // line taller. It is a run of its own (a first-strong isolate), so it stays at the paragraph's end after words of the
+  // other direction ("Hello שלום" in a left-to-right layout), where the time is drawn, rather than joining their run
   const room =
     timeAt === "line" && timeWords != null ? (
       <RNText style={{ fontSize: MESSAGE_TIME.size, letterSpacing: theme.tracking(MESSAGE_TIME.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: MESSAGE_TIME.lineHeight } : null) }}>
-        {` \u2068 ${timeWords.replace(/ /g, " ")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
+        {` \u2068${theme.isAndroid ? "\u00a0" : "\u202f"}${timeWords.replace(/ /g, "\u00a0")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
       </RNText>
     ) : null
   // The name over the words, as the messenger sets it: one line in its color, the words' first baseline under it
@@ -563,7 +562,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         >
           {reacted}
           {/* At the end of the row, its foot near the capsules' (on a row of its own where the last one has no room) */}
-          {timeAt === "row" ? timeBlock(timeInk, checksInk, named, [styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom }]) : null}
+          {timeAt === "row" ? timeBlock(timeInk, checksInk, named, [styles.timeEnd, { marginEnd: REACTED.out, marginBottom: MESSAGE_TIME.rowBottom + baselineShift(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) }]) : null}
         </View>
       </ReactionToneContext.Provider>
     )
@@ -1150,8 +1149,8 @@ export const MESSAGE_RECEIPT = { width: 11, height: 9, room: 13, sent: 1, read: 
 const CHECK_FULL =
   "M0,4 L2.95157047,6.95157047 C2.97734507,6.97734507 3.01913396,6.97734507 3.04490857,6.95157047 C3.04548448,6.95099456 3.04604969,6.95040803 3.04660389,6.9498112 L9.5,0"
 const CHECK_PARTIAL = "M0.5,7 L7,0"
-/** The checks' room in the last line's unseen copy: two figure spaces of the time's size, a digit's width each. */
-const RECEIPT_ROOM = "\u2007\u2007"
+/** The checks' room in the last line's unseen copy: a figure space and two no-break ones, 13.13 in Inter at 11. */
+const RECEIPT_ROOM = "\u2007\u00a0\u00a0"
 const RECEIPT_WORDS: Record<MessageReceipt, string> = { sending: "Sending", sent: "Sent", read: "Read" }
 
 /**

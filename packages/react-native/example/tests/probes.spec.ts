@@ -2375,7 +2375,15 @@ test(`a message sending shows the messenger's clock after its time, its hands tu
       const face = element.querySelector("svg")!
       const [hour, minute] = [...face.parentElement!.children].slice(1) as HTMLElement[]
       const time = element.previousElementSibling as HTMLElement
+      // The time's baseline, where the browser draws it: an empty inline block's foot stands on it
+      const words = Array.from(time.querySelectorAll("*")).find((one) => Array.from(one.childNodes).some((node) => node.nodeType === 3)) ?? time
+      const probe = document.createElement("span")
+      probe.style.cssText = "display:inline-block;width:0;height:0"
+      words.appendChild(probe)
+      const baseline = probe.getBoundingClientRect().bottom
+      probe.remove()
       return {
+        baseline,
         face: face.getBoundingClientRect().toJSON() as DOMRect,
         receipt: element.getBoundingClientRect().toJSON() as DOMRect,
         time: time.getBoundingClientRect().toJSON() as DOMRect,
@@ -2388,7 +2396,7 @@ test(`a message sending shows the messenger's clock after its time, its hands tu
   expect([first.face.width, first.face.height]).toEqual([11, 11])
   expect(first.radius).toBe(5)
   expect(first.face.left - first.time.right).toBeCloseTo(3, 0)
-  expect(first.face.top - first.receipt.top).toBeCloseTo((13 - 11 * 1.21) / 2 + 11 * 0.968 - 8.47 - 1, 1)
+  expect(first.face.top - (first.baseline - 8.47 - 1)).toBeCloseTo(0, 1)
   // The minute hand turns once a second
   await page.waitForTimeout(300)
   const later = await look()
