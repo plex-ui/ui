@@ -920,6 +920,9 @@ describe("Menu behaviour parity", () => {
         fireEvent.pointerUp(item("Edit"), { pointerType: "touch", pointerId: 2 })
         fireEvent.click(item("Edit"), { detail: 1 })
       })
+      // The enter goes active a frame later: both frameworks reach it before the snapshot, still coming in (on a busy
+      // CI runner Vue was a frame behind React, 0.60.2's release)
+      await settle(50)
       snap()
       await settle(400)
       await interact(() => {
