@@ -1328,9 +1328,10 @@ function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): Vi
 
 /**
  * iOS's press on a row: the row lights at once under a finger and, when it lifts, the light fades out over 0.3s, as
- * UIKit deselects a cell (the system gray 4 of `--field-row-press-background`); at once with reduced motion.
+ * UIKit deselects a cell (the system gray 4 of `--field-row-press-background`, or a list's own `color`); at once with
+ * reduced motion.
  */
-function RowHighlight({ on, last }: { on: boolean; last: boolean }) {
+export function RowHighlight({ on, last, color }: { on: boolean; last: boolean; color?: string }) {
   const theme = useTheme()
   const opacity = useRef(new Animated.Value(0)).current
   useEffect(() => {
@@ -1349,7 +1350,7 @@ function RowHighlight({ on, last }: { on: boolean; last: boolean }) {
       pointerEvents="none"
       style={[
         StyleSheet.absoluteFill,
-        { opacity, backgroundColor: theme.color("--field-row-press-background"), borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
+        { opacity, backgroundColor: color ?? theme.color("--field-row-press-background"), borderBottomLeftRadius: radius, borderBottomRightRadius: radius },
       ]}
     />
   )

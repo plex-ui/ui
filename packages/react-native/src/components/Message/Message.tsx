@@ -1175,7 +1175,7 @@ function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: st
       pointerEvents="none"
       style={styles.receipt}
     >
-      {receipt === "sending" ? <Clock color={color} /> : check(CHECK_FULL, r.sent)}
+      {receipt === "sending" ? <MessageClock color={color} /> : check(CHECK_FULL, r.sent)}
       {receipt === "read" ? check(CHECK_PARTIAL, r.read) : null}
     </View>
   )
@@ -1184,7 +1184,8 @@ function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: st
 /** A box the browser can turn on its own (an element's `animate`, the Web Animations API). */
 type Turnable = { animate?: (keyframes: object[], options: object) => { cancel: () => void } }
 
-function Clock({ color }: { color: string }) {
+/** The clock, also drawn by a conversation's row while its last message sends (`style` places it there). */
+export function MessageClock({ color, style }: { color: string; style?: StyleProp<ViewStyle> }) {
   const still = useTheme().reducedMotion
   const c = MESSAGE_CLOCK
   const [hour] = useState(() => new Animated.Value(0))
@@ -1222,7 +1223,7 @@ function Clock({ color }: { color: string }) {
     </Animated.View>
   )
   return (
-    <View style={[styles.check, { start: c.start, width: c.size, height: c.size, marginTop: -c.rise }]}>
+    <View style={[styles.check, { start: c.start, width: c.size, height: c.size, marginTop: -c.rise }, style]}>
       <Svg width={c.size} height={c.size} style={box}>
         <Circle cx={half} cy={half} r={half - c.stroke / 2} stroke={color} strokeWidth={c.stroke} fill="none" />
       </Svg>

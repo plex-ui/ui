@@ -4,6 +4,7 @@ import { ButtonsScreen } from "./ButtonsScreen"
 import { ChatScreen } from "./ChatScreen"
 import { ClearScreen } from "./ClearScreen"
 import { ContentScreen } from "./ContentScreen"
+import { ConversationsScreen } from "./ConversationsScreen"
 import { ControlsScreen } from "./ControlsScreen"
 import { FieldsScreen } from "./FieldsScreen"
 import { FieldsMoreScreen } from "./FieldsMoreScreen"
@@ -46,6 +47,7 @@ export const screens: Screen[] = [
   { id: "progress", title: "Progress", stage: 4, Component: ProgressScreen },
   { id: "messages", title: "Messages", stage: 4, Component: MessagesScreen },
   { id: "chat", title: "Chat", stage: 4, Component: ChatScreen },
+  { id: "conversations", title: "Conversations", stage: 4, Component: ConversationsScreen },
   { id: "probes", title: "Probes", stage: 4, Component: ProbesScreen },
   { id: "motion", title: "Motion", stage: 4, Component: MotionScreen },
   { id: "clear", title: "Clear glass", stage: 4, Component: ClearScreen },

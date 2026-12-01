@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.47.0 (2026-12-01)
+
+### Added
+
+- [`ConversationList`](/react-native/components/conversation-list) and `ConversationList.Item`: a messenger's conversations, a row each with its picture, name, last message, time, unread count and state. On iOS a row is drawn as a messenger's open-source chat list draws it at the default text size: 76 tall with two lines of the message always kept, so every row is as tall; the picture 60 16 in and 8 down; the name 16 semibold and the time 14 on baselines 23.33 and 23; the message 15 on baselines 41 and 60, a group's author on a line of its own over one line of it; the counter 20 tall from 39 down, gray when muted; the pin in its place while nothing is unread, a pinned row on a light gray; the checks, the clock and the failed mark before the time; a hairline from the words' start, across under the last pinned row and the last. On Android it is Material 3's two-line list item as Google Messages sets its conversations: 72 tall, a 40 picture, an unread conversation in bold, Material's large badge, no hairlines. A row is one button for a screen reader, and a [`ContextMenu.Trigger`](/react-native/components/context-menu) around it opens the conversation's menu on a touch and hold.
+- [`AvatarStrip`](/react-native/components/conversation-list#avatar-strip): a row of people over a list, as a messenger's stories. On iOS the items are 60 wide and 14 apart and spread over the width while they fit; the picture 52 in a ring on a radius of 30.66, 2.33 in the accent while unseen and 1.33 in the separator's color once seen; the name 11 under it, at half its color once seen, and a second line such as "2d left". The first item may be a tile with a symbol and a counter, or the reader's own picture with a "+". On Android Material's sizes: a 56 picture in a ring of 2, items 64 wide and 8 apart.
+- `formatConversationCount` shortens a count as the messenger does (1.2K, 12K, 1M); `CONVERSATION_LIST` and `AVATAR_STRIP` hold the measures; the colors and sizes are tokens of their own (`--conversation-*`, `--avatar-strip-*`).
+
+### Docs
+
+- [Conversation List](/react-native/components/conversation-list): a chats screen with the bar's filled compose button, the strip and a row of every kind, the first row taking every setting; the strip alone with its first item, a second line and its spreading; the Platforms table and the API.
+
+### Example
+
+- A Conversations screen, tested for the rows' measures on both platforms, the counters, the checks, a long title giving way to the time, the rows' names and menus, and the strip's measures and rings.
+
 ## @plexui/react-native 0.46.0 (2026-12-01)
 
 ### Added
