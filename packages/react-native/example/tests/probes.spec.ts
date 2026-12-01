@@ -2811,32 +2811,103 @@ test("a mouse drags a pager's pages: they follow it, rest on the nearest or the 
   const scrolled = () =>
     pager.evaluate((root) => (Array.from(root.querySelectorAll<HTMLElement>("*")).find((node) => /auto|scroll/.test(getComputedStyle(node).overflowX)) ?? root).scrollLeft)
   const x = frame.left + frame.width / 2
-  const y = frame.top + frame.height / 2
-  // Held at 30% of a page, let go: back to the first
-  await page.mouse.move(x, y)
+  // The page's ground, over its button
+  const y = frame.top + 8
+  // A slider on the page drags its own value, not the pages
+  const slider = await box(page, "pager-drag-slider")
+  await page.mouse.move(slider.left + slider.width / 2, slider.top + slider.height / 2)
   await page.mouse.down()
-  await page.mouse.move(x - frame.width * 0.3, y, { steps: 8 })
+  await page.mouse.move(slider.left + slider.width / 2 - 80, slider.top + slider.height / 2, { steps: 8 })
+  await page.mouse.up()
+  expect(await scrolled()).toBe(0)
+  await expect(state).not.toHaveText(/level 50$/)
+  await expect(state).toHaveText(/^Page 0, pressed 0,/)
+  // Held at 30% of a page, let go: back to the first (the drag starts on the page's button, which it does not press)
+  const button = await box(page, "pager-drag-One")
+  await page.mouse.move(button.left + button.width / 2, button.top + button.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(button.left + button.width / 2 - frame.width * 0.3, button.top + button.height / 2, { steps: 8 })
   expect(await scrolled()).toBeCloseTo(frame.width * 0.3, -1)
   await page.waitForTimeout(200)
   await page.mouse.up()
   await expect.poll(scrolled).toBeCloseTo(0, 0)
-  await expect(state).toHaveText("Page 0, pressed 0")
+  await expect(state).toHaveText(/^Page 0, pressed 0,/)
   // Held past half a page: the next
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x - frame.width * 0.6, y, { steps: 8 })
   await page.waitForTimeout(200)
   await page.mouse.up()
-  await expect(state).toHaveText("Page 1, pressed 0")
+  await expect(state).toHaveText(/^Page 1, pressed 0,/)
   await expect.poll(scrolled).toBeCloseTo(frame.width, 0)
   // A short flick: the next again
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x - frame.width * 0.15, y, { steps: 3 })
   await page.mouse.up()
-  await expect(state).toHaveText("Page 2, pressed 0")
+  await expect(state).toHaveText(/^Page 2, pressed 0,/)
   // A click with no drag presses
   await page.getByTestId("pager-drag-Three").click()
-  await expect(state).toHaveText("Page 2, pressed 1")
+  await expect(state).toHaveText(/^Page 2, pressed 1,/)
+})
+
+/**
+ * ElasticScrollView in a browser: UIScrollView's mouse drag, glide and rubber band, its pressure kept from the page, and
+ * no press after a drag.
+ */
+test("an elastic scroll: a mouse drags it, a throw glides on, its ends stretch and spring back, a drag presses nothing", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("elastic-row")
+  await row.scrollIntoViewIfNeeded()
+  const state = page.getByTestId("elastic-row-state")
+  expect(await row.evaluate((node) => getComputedStyle(node).overscrollBehaviorX)).toBe("contain")
+  const frame = await box(page, "elastic-row")
+  const scrolled = () => row.evaluate((node) => node.scrollLeft)
+  const stretch = () => row.evaluate((node) => new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e)
+  const setScroll = (to: "start" | "end") => row.evaluate((node, end) => (node.scrollLeft = end ? node.scrollWidth : 0), to === "end")
+  const x = frame.left + frame.width / 2
+  const y = frame.top + frame.height / 2
+  // The content follows the mouse; held before the release, it stays
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 100, y, { steps: 8 })
+  expect(await scrolled()).toBeGreaterThan(80)
+  await page.waitForTimeout(200)
+  const held = await scrolled()
+  await page.mouse.up()
+  await page.waitForTimeout(200)
+  expect(await scrolled()).toBeCloseTo(held, 0)
+  await expect(state).toHaveText("Pressed 0")
+  // Thrown, it glides on after the release, slowing
+  await setScroll("start")
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 120, y, { steps: 3 })
+  await page.mouse.up()
+  const released = await scrolled()
+  await page.waitForTimeout(400)
+  expect(await scrolled()).toBeGreaterThan(released + 30)
+  await page.waitForTimeout(1500)
+  await expect(state).toHaveText("Pressed 0")
+  // Pulled past the start it stretches less than the pull, and springs back in about half a second
+  await setScroll("start")
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 150, y, { steps: 10 })
+  const pulled = await stretch()
+  expect(pulled).toBeGreaterThan(20)
+  expect(pulled).toBeLessThan(140)
+  await page.mouse.up()
+  await expect.poll(stretch, { timeout: 2500 }).toBeCloseTo(0, 0)
+  // A trackpad pressing on the end stretches it, and it comes back once the trackpad goes quiet
+  await setScroll("end")
+  await page.mouse.move(x, y)
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(40, 0)
+  expect(await stretch()).toBeLessThan(-5)
+  await expect.poll(stretch, { timeout: 2500 }).toBeCloseTo(0, 0)
+  // A click with no drag presses
+  await setScroll("start")
+  await page.getByTestId("elastic-row-0").click()
+  await expect(state).toHaveText("Pressed 1")
 })
 

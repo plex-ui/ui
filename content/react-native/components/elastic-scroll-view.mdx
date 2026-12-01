@@ -1,0 +1,45 @@
+---
+title: Elastic Scroll View
+description: A ScrollView that moves in a browser as iOS's does, dragged by the mouse, gliding after a throw, its ends stretching.
+metaDescription: A React Native ScrollView for react-native-web that moves as UIScrollView does in a browser, a mouse drag, a glide that slows at UIScrollView's deceleration rate, a rubber band at the ends that springs back, and no click after a drag.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+<UsageBlock>{`import { ElasticScrollView } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A browser scrolls a page&apos;s own scrolls its way: a mouse does not drag them, a throw does not glide, and their ends do not stretch (Chrome stretches no scroll inside a page). <code>ElasticScrollView</code> moves as UIScrollView does, as a phone&apos;s screen is tried on a computer. A mouse drags the content and, let go, it glides on, slowing at UIScrollView&apos;s normal deceleration rate (0.998 of its speed a millisecond). Past an end the content stretches on a rubber band, (1 − 1 / (x × 0.55 / d + 1)) × d of a pull x across a view d long, and comes back on a spring with no overshoot in about half a second: when a drag pulls it there, when a glide runs into the end, and when a trackpad or a wheel presses on it.</p>
+  <p>The click a drag ends with presses nothing, so a chip let go after a drag is not chosen. Pressure at an end stays with the scroll (<code>overscroll-behavior: contain</code>): the page does not scroll on and the browser does not go back. A touch scrolls it as the browser does.</p>
+  <p>The kit&apos;s own scrolls move so already: a <a href="/react-native/components/toolbar">Toolbar.Row</a> with <code>scroll</code> and an <code>AvatarStrip</code>. On a phone it is React Native&apos;s ScrollView, which moves so itself. It takes every ScrollView prop and its ref.</p>
+</>} code={`import { Chip, ElasticScrollView } from "@plexui/react-native"
+
+<ElasticScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+  {filters.map((name) => (
+    <Chip key={name} selected={chosen.includes(name)} onPress={() => toggle(name)}>
+      {name}
+    </Chip>
+  ))}
+</ElasticScrollView>`} previewMinHeight={200}>
+  <RNExample demo="elastic-scroll-view/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 26 | Android |
+| --- | --- | --- |
+| Native component | Scroll view (UIScrollView) | Scroll view |
+| Look | On a phone the platform&apos;s own scroll; in a browser UIScrollView&apos;s drag, glide and rubber band | On a phone the platform&apos;s own scroll; in a browser the same drag, glide and rubber band |
+
+## API
+
+<PropsTable data={[
+  { prop: "horizontal", type: "boolean", default: "false", description: "Scrolls across; the drag, the glide and the rubber band run along it" },
+  { prop: "scrollEnabled", type: "boolean", default: "true", description: "Off, the scroll does not move, by the mouse either" },
+  { prop: "ref", type: "Ref<ScrollView>", description: "The ScrollView's ref" },
+  { prop: "...ScrollViewProps", type: "ScrollViewProps", description: "Every prop of React Native's ScrollView" },
+]} />

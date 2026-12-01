@@ -16,6 +16,7 @@ import {
 } from "../../internal/BarBackdrop"
 import { physicalPadding, useRTL } from "../../internal/direction"
 import { StillCopyContext } from "../../internal/stillCopy"
+import { useElasticScroll } from "../../internal/elasticScroll"
 import { sameLook } from "../../internal/sameLook"
 import { Glass, useAndroidClear } from "../../internal/Glass"
 import { Pressable } from "../../internal/Pressable"
@@ -502,8 +503,12 @@ function RowScroll({ edge, children }: { edge?: { left: number; right: number };
   const swapped = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const left = (swapped ? edge?.right : edge?.left) ?? 0
   const right = (swapped ? edge?.left : edge?.right) ?? 0
+  // In a browser the row moves as UIScrollView does: a mouse drags it, it glides, its ends stretch
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
+  useElasticScroll(scroller, { horizontal: true })
   return (
     <ScrollView
+      ref={scroller}
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"

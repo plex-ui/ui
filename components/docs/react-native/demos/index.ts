@@ -20,6 +20,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'date-picker': () => import('./DatePickerDemos'),
   'scroll-edge': () => import('./ScrollEdgeDemos'),
   'section-heading': () => import('./SectionHeadingDemos'),
+  'elastic-scroll-view': () => import('./ElasticScrollViewDemos'),
   'system-keyboard': () => import('./SystemKeyboardDemos'),
   menu: () => import('./MenuDemos'),
   message: () => import('./MessageDemos'),

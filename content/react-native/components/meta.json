@@ -17,6 +17,7 @@
     "conversation-list",
     "date-picker",
     "dialog",
+    "elastic-scroll-view",
     "emoji-keyboard",
     "emoji-picker",
     "empty-message",

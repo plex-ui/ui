@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useId, useState, type ComponentType, type ReactElement, type ReactNode } from "react"
+import { cloneElement, isValidElement, useId, useRef, useState, type ComponentRef, type ComponentType, type ReactElement, type ReactNode } from "react"
 import { Platform, ScrollView, StyleSheet, View, type GestureResponderEvent, type ViewStyle as RNViewStyle, type ImageSourcePropType, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg"
 import Plus from "../../icons/plex/Plus"
@@ -13,6 +13,7 @@ import { Avatar } from "../Avatar/Avatar"
 import { Badge } from "../Badge/Badge"
 import type { IconProps } from "../Icon/createIcon"
 import { Text } from "../Text/Text"
+import { useElasticScroll } from "../../internal/elasticScroll"
 
 /**
  * The measures of the strip at its default size, as a photo app draws the stories over its feed on a phone (measured
@@ -141,6 +142,9 @@ export function AvatarStrip({ items, size = "lg", align = "start", canvasColor, 
   const g = stripGeometry(theme, size)
   const { m, labelTop, item: itemWidth } = g
   const [width, setWidth] = useState(0)
+  // In a browser the strip moves as UIScrollView does: a mouse drags it, it glides, its ends stretch
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
+  useElasticScroll(scroller, { horizontal: true })
   const second = items.some((item) => item.sublabel != null && item.sublabel !== "")
   // The item as tall as the name's line under the ring at least (a larger text size grows it)
   const itemHeight = Math.ceil(labelTop + m.label.lineHeight) + (second ? m.sublabel.lineHeight : 0)
@@ -154,6 +158,7 @@ export function AvatarStrip({ items, size = "lg", align = "start", canvasColor, 
   const startInset = single ? Math.floor((width - itemWidth) / 2) : spread ? Math.floor((width - (items.length * itemWidth + (items.length - 1) * gap)) / 2) : side
   return (
     <ScrollView
+      ref={scroller}
       horizontal
       showsHorizontalScrollIndicator={false}
       testID={testID}

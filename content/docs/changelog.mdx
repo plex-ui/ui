@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.63.0 (2026-12-01)
+
+### Added
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view): a ScrollView that moves in a browser as UIScrollView does. A mouse drags the content and, let go, it glides on, slowing at UIScrollView's normal deceleration rate (0.998 of its speed a millisecond); past an end it stretches on a rubber band, (1 − 1 / (x × 0.55 / d + 1)) × d of a pull x across a view d long, and comes back on a spring with no overshoot in about half a second, when a drag pulls it there, a glide runs into the end, or a trackpad or a wheel presses on it. The click a drag ends with presses nothing, and pressure at an end stays with the scroll (`overscroll-behavior: contain`: no page scroll, no browser back). On a phone it is React Native's ScrollView.
+- A [`Toolbar`](/react-native/components/toolbar) row with `scroll` and an [`AvatarStrip`](/react-native/components/conversation-list) move so in a browser too.
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager) in a browser: a mouse drag on a control that drags itself (a [`Slider`](/react-native/components/slider), a field's text, anything with `role="slider"` or `data-own-drag`) is the control's, not the pages', and a scroll inside a page that can move takes the drag first; a drag cut off by a new layout or `scrollEnabled` turned off lets go of the pages, which snap and settle again (Codex on 0.61.0).
+
 ## @plexui/react-native 0.62.0 (2026-12-01)
 
 ### Added
