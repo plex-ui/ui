@@ -2728,5 +2728,10 @@ for (const platform of ["ios", "android"] as const) {
     }
     await opens.click()
     await expect(page.getByTestId("heading-state")).toHaveText("Opened 1")
+    // Its target reaches 8 over and under the words' line, to 44, in a browser too
+    await page.mouse.click(heading.left + 40, heading.top - 6)
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 2")
+    await page.mouse.click(heading.left + 40, heading.bottom + 6)
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
   })
 }

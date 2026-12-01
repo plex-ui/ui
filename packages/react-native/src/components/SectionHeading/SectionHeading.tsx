@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode } from "react"
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import ArrowRightLg from "../../icons/plex/ArrowRightLg"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { mirrored, useRTL } from "../../internal/direction"
@@ -27,6 +27,9 @@ export type SectionHeadingProps = {
   testID?: string
   style?: StyleProp<ViewStyle>
 }
+
+/** How far the target reaches over and under the words' 28 line, to 44. */
+const REACH = 8
 
 /** A token of the platform: Android's carries `-android`. */
 const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-android` : name)
@@ -94,10 +97,16 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
           accessibilityLabel={accessibilityLabel}
           onPress={onPress}
           // The words' line is 28: the target reaches 8 over and under it, to 44
-          hitSlop={{ top: 8, bottom: 8 }}
+          hitSlop={{ top: REACH, bottom: REACH }}
           style={styles.grow}
         >
-          {({ pressed }) => row(pressed)}
+          {({ pressed }) => (
+            <>
+              {/* A browser takes no hitSlop: the touch area is a clear layer reaching as far over and under the row */}
+              {Platform.OS === "web" ? <View aria-hidden pointerEvents="auto" style={styles.reach} /> : null}
+              {row(pressed)}
+            </>
+          )}
         </Pressable>
       ) : (
         <View style={styles.grow}>{row(false)}</View>
@@ -115,4 +124,5 @@ const styles = StyleSheet.create({
   chevron: { marginStart: 4 },
   trailing: { flexShrink: 0 },
   pressed: { opacity: 0.5 },
+  reach: { position: "absolute", left: 0, right: 0, top: -REACH, bottom: -REACH },
 })
