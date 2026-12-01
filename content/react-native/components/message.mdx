@@ -243,6 +243,9 @@ const name = (who) => <Text weight="semibold">{who}</Text>
   <Message.System>{name("Anna")} changed the group name to “Lake Saturday, every week until September”</Message.System>
   <Message.Time day="March 13, 2025" />
   <Message.System>{name("Anna")} invited {name("Leo Martin")} and {name("Mia Chen")}</Message.System>
+  <Message author="Mia Chen" avatar={<Avatar name="Mia Chen" variant="gradient" />} time="18:04">Thanks! Count me in for the first Saturday</Message>
+  {/* Where the unread messages start: a band edge to edge, the day's pill under it */}
+  <Message.Unread />
   <Message.Time day="Today" />
   <Message.System>{name("Marco")} pinned “Leaving at 8 from the station”</Message.System>
   <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20">Two seats left in the car</Message>
@@ -296,11 +299,12 @@ const name = (who) => <Text weight="semibold">{who}</Text>
   <RNExample demo="message/Overview" />
 </ComponentPreview>
 
-### Dates and service lines
+### Dates, service lines and unread messages
 
 <ComponentPreview details={<>
   <p>The days and the service lines a group&apos;s history is made of, each way the messenger draws them. <code>Message.Time</code> takes the day as the app words it: Today, a weekday, a date, and a past year&apos;s date with its year, as the messenger writes them. <code>Message.System</code> takes the line, a name in it a <code>Text</code> with <code>weight=&quot;semibold&quot;</code>, as many as the line has: who did it and to whom (Anna invited Nora Lindqvist, Leo Martin and Mia Chen), a name the group took in quotes in the line&apos;s own weight. A line too long for its room wraps, a capsule for each line, as the group name and the invite link do here; lines one after another stand 2.67 apart, a line 6.67 under its day. The conversation&apos;s bar and its composer stand over and under them, as in the Overview&apos;s chat; a message sent comes after the last line.</p>
   <p><code>photo</code> stands under a line, the group&apos;s new photo, as the messenger&apos;s open-source code sets it: 212 square with corners of 15.5, in a frame 2 out of it with corners of 16, in an incoming bubble&apos;s color (white by day) with a stroke of 0.5 in a blue gray at 50% by day; the frame 8 under the line&apos;s words and the next line 3.83 under the frame. The photo is the app&apos;s content, filling the square: an Image of width and height <code>&quot;100%&quot;</code> with <code>resizeMode=&quot;cover&quot;</code>. On Android it stands 8 under the line with corners of 16, with no frame. <code>MESSAGE_SERVICE_PHOTO</code> holds the measures.</p>
+  <p><code>Message.Unread</code> marks where the unread messages start, as the messenger does: a band across the whole conversation, edge to edge, &quot;Unread Messages&quot; in its middle, over the first message not yet read and over the day&apos;s pill where the day changes. On iOS it is 25 tall with 13 regular words, 6 under what stands over it (9.33 under a bubble) and 5 over what follows (11 over the day&apos;s pill), white by day under the pills&apos; gray words and 27,27,27 at night under white ones. On Android it is the messenger&apos;s compact strip, 27 tall with 14 medium words in the surface container high. Its words are the app&apos;s: <code>children</code> takes &quot;3 unread messages&quot; or a translation. <code>MESSAGE_UNREAD</code> holds the measures.</p>
 </>} code={serviceLinesCode} previewMinHeight={720}>
   <RNExample demo="message/ServiceLines" />
 </ComponentPreview>
@@ -318,6 +322,7 @@ const name = (who) => <Text weight="semibold">{who}</Text>
 | `avatar` | 34 at 7 by the last of a run, the bubbles at 48 | 42 at 6, the bubbles 48 further in |
 | `receipt` | The messenger&apos;s checks after the time, in the bubble&apos;s ink | The same checks in the time&apos;s ink |
 | `Message.Time`, `Message.System` | The messenger&apos;s date and service pills | Google Messages&apos;s centered lines |
+| `Message.Unread` | The messenger&apos;s unread band: 25 tall edge to edge, 13 regular, white by day | The messenger&apos;s compact strip: 27 tall, 14 medium, the surface container high |
 | `Composer` | None: a messenger&apos;s composer, Messages&apos;s send in the field. A glass &quot;+&quot; circle of 40 and a glass field of 40, 6 apart, 26 from the sides (8 over the keyboard), the send a 40×34 accent capsule inside the field once there is text, the transcript fading into the canvas behind it; the buttons are the kit&apos;s Button as a bar&apos;s items | None: the Google Messages composer. A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
 | `Composer` `onVoice` | A glass microphone circle of 40 after the field while it is empty; with text it goes and the field reaches the end, the send in it | The end circle with a microphone in the primary container, send once there is text |
 
@@ -413,6 +418,14 @@ A message&apos;s reactions as the messenger keeps them (its open-source code&apo
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 
+### Message.Unread
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", default: '"Unread Messages"', description: "The band's words: \"3 unread messages\" or a translation" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the band" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
 ### Composer
 
 <PropsTable data={[
@@ -452,4 +465,4 @@ A message&apos;s reactions as the messenger keeps them (its open-source code&apo
 
 ### Tokens
 
-`--message-gutter` (the sender's side), `--message-radius`, `--message-join-radius`, `--message-padding-inline`, `--message-font-size`, `--message-line-height`, `--message-gap`, `--message-group-gap`, on iOS `--message-gutter-far` (the other side), `--message-first-baseline`, `--message-last-baseline-foot` and `--message-min-width` (32, the messenger's least bubble), `--message-media-inset` (1, a photo's rim), the name's `--message-author-font-size`, `--message-author-line-height`, `--message-author-baseline` and `--message-author-text-baseline` and its colors `--message-author-red`, `--message-author-orange`, `--message-author-violet`, `--message-author-green`, `--message-author-cyan`, `--message-author-blue` and `--message-author-pink`, the pills' `--message-pill-background`, `--message-pill-color`, `--message-service-background` and `--message-service-line-height`, the picture's `--message-avatar-size`, `--message-avatar-edge` and `--message-avatar-inset` (both platforms), on Android `--message-max-width` (a percent of the row) and `--message-padding-block`, `--message-outgoing-background`, `--message-outgoing-color`, `--message-incoming-background` and `--message-incoming-color` set the bubble on both platforms; each defaults to the platform's measure.
+`--message-gutter` (the sender's side), `--message-radius`, `--message-join-radius`, `--message-padding-inline`, `--message-font-size`, `--message-line-height`, `--message-gap`, `--message-group-gap`, on iOS `--message-gutter-far` (the other side), `--message-first-baseline`, `--message-last-baseline-foot` and `--message-min-width` (32, the messenger's least bubble), `--message-media-inset` (1, a photo's rim), the name's `--message-author-font-size`, `--message-author-line-height`, `--message-author-baseline` and `--message-author-text-baseline` and its colors `--message-author-red`, `--message-author-orange`, `--message-author-violet`, `--message-author-green`, `--message-author-cyan`, `--message-author-blue` and `--message-author-pink`, the pills' `--message-pill-background`, `--message-pill-color`, `--message-service-background` and `--message-service-line-height`, the unread band's `--message-unread-background` and `--message-unread-color`, the picture's `--message-avatar-size`, `--message-avatar-edge` and `--message-avatar-inset` (both platforms), on Android `--message-max-width` (a percent of the row) and `--message-padding-block`, `--message-outgoing-background`, `--message-outgoing-color`, `--message-incoming-background` and `--message-incoming-color` set the bubble on both platforms; each defaults to the platform's measure.

@@ -153,6 +153,7 @@ export {
   MESSAGE_RECEIPT,
   MESSAGE_SERVICE_PHOTO,
   MESSAGE_TIME,
+  MESSAGE_UNREAD,
   messageCanvasColor,
   messageColors,
   type MessageDirection,
@@ -162,6 +163,7 @@ export {
   type MessageReactionProps,
   type MessageSystemProps,
   type MessageTimeProps,
+  type MessageUnreadProps,
   type MessageReactionsProps,
 } from "./components/Message/Message"
 export {

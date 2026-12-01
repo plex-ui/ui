@@ -1211,6 +1211,52 @@ test("Android group chat: the name over the bubble, the picture 42 at 6, the che
   expect(out.stroke).toBe(time.color)
 })
 
+test("the unread band: edge to edge, 25 tall 9.33 under a bubble on iOS, white under gray words; Android's strip of 27", async ({ page }) => {
+  const band = async () => {
+    await page.getByTestId("group-unread").scrollIntoViewIfNeeded()
+    const group = (await page.getByTestId("group").boundingBox())!
+    const box = (await page.getByTestId("group-unread").boundingBox())!
+    const over = (await page.getByTestId("group-out-2").boundingBox())!
+    const under = (await page.getByTestId("group-marco").boundingBox())!
+    const look = await page.getByTestId("group-unread").evaluate((element) => {
+      const words = element.firstElementChild as HTMLElement
+      const a = element.getBoundingClientRect()
+      const b = words.getBoundingClientRect()
+      return {
+        fill: getComputedStyle(element).backgroundColor,
+        ink: getComputedStyle(words).color,
+        size: getComputedStyle(words).fontSize,
+        text: words.textContent,
+        middle: Math.round((b.x + b.width / 2 - (a.x + a.width / 2)) * 100) / 100,
+        level: Math.round((b.y + b.height / 2 - (a.y + a.height / 2)) * 100) / 100,
+      }
+    })
+    return { group, box, above: box.y - (over.y + over.height), below: under.y - (box.y + box.height), ...look }
+  }
+  // iOS by day: the messenger's band, white edge to edge, "Unread Messages" 13 regular in the pills' gray in its middle,
+  // 6 under the row over it (9.33 from the bubble's foot) and 5 over the next (8.33 from its bubble)
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const day = await band()
+  expect([day.box.x, day.box.width]).toEqual([day.group.x, day.group.width])
+  expect(day.box.height).toBeCloseTo(25, 1)
+  expect(day.above).toBeCloseTo(28 / 3, 1)
+  expect(day.below).toBeCloseTo(25 / 3, 1)
+  expect([day.fill, day.ink, day.size, day.text, day.middle, day.level]).toEqual(["rgb(255, 255, 255)", "rgb(141, 142, 147)", "13px", "Unread Messages", 0, 0])
+  // At night: 27,27,27 under white words
+  await openGallery(page, { platform: "ios", scheme: "dark", screen: "chat" })
+  const night = await band()
+  expect([night.fill, night.ink]).toEqual(["rgb(27, 27, 27)", "rgb(255, 255, 255)"])
+  // Android: the messenger's compact strip, 27 tall 7 under the row over it, 14 medium in the variant ink on the
+  // surface container high, edge to edge
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  const strip = await band()
+  expect([strip.box.x, strip.box.width]).toEqual([strip.group.x, strip.group.width])
+  expect(strip.box.height).toBeCloseTo(27, 1)
+  expect(strip.size).toBe("14px")
+  expect(strip.fill).not.toBe("rgba(0, 0, 0, 0)")
+  expect([strip.middle, strip.level]).toEqual([0, 0])
+})
+
 /** A message of the group opened by a right-click on its bubble (an outgoing one stands at the row's end). */
 async function openGroupMenu(page: Page, id: string) {
   const row = page.getByTestId(id)

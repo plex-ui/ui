@@ -309,6 +309,7 @@ export function ChatScreen() {
           <Message direction="outgoing" group="last" time="09:14" receipt="read" {...groupHold("group-out-2", true)}>
             I can bring the boat
           </Message>
+          <Message.Unread testID="group-unread" />
           <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20" {...groupHold("group-marco")}>
             I'll drive. Leaving at 8 from the station, two seats left
           </Message>

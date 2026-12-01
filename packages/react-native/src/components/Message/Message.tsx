@@ -969,6 +969,43 @@ function MessageSystem({ children, photo, style, testID }: MessageSystemProps) {
 }
 MessageSystem.displayName = "Message.System"
 
+export type MessageUnreadProps = {
+  /** The words in the band. @default "Unread Messages" */
+  children?: ReactNode
+  style?: StyleProp<ViewStyle>
+  testID?: string
+}
+
+/**
+ * Where the unread messages start, as the messenger marks them: a band across the whole conversation, edge to edge,
+ * its words in the middle. On iOS 25 tall with 13 regular words, white by day under the pills' gray words (141,142,147)
+ * and 27,27,27 at night under white ones; on Android the messenger's compact strip, 27 tall with 14 medium words, the
+ * surface container high under the variant ink. It stands over the first message not yet read, a day's pill under it
+ * where the day changes. --message-unread-background, --message-unread-color.
+ */
+function MessageUnread({ children = "Unread Messages", style, testID }: MessageUnreadProps) {
+  const theme = useTheme()
+  const android = theme.isAndroid
+  const m = android ? MESSAGE_UNREAD.android : MESSAGE_UNREAD.ios
+  const dark = theme.scheme === "dark"
+  const background = theme.color("--message-unread-background", android ? theme.material.surfaceContainerHigh : dark ? "rgb(27, 27, 27)" : "#ffffff")
+  const color = theme.color("--message-unread-color", android ? theme.material.onSurfaceVariant : dark ? "#ffffff" : "rgb(141, 142, 147)")
+  return (
+    <View
+      testID={testID}
+      accessibilityRole="header"
+      style={[styles.unread, { minHeight: m.height, marginTop: m.top, marginBottom: m.bottom, paddingHorizontal: m.inset, backgroundColor: background }, style]}
+    >
+      <TextColorProvider value={color}>
+        <Text weight={android ? "medium" : "regular"} numberOfLines={1} align="center" style={{ fontSize: m.size, lineHeight: m.height, color }}>
+          {children}
+        </Text>
+      </TextColorProvider>
+    </View>
+  )
+}
+MessageUnread.displayName = "Message.Unread"
+
 /**
  * iOS's service line: one line a capsule 22 tall, its words 7 in; several lines each a capsule of its own, as the
  * messenger draws them (SERVICE_SHAPE), from the lines' widths as they are laid out (`onTextLayout`; on the web their
@@ -1220,6 +1257,17 @@ function authorInk(theme: Theme, author: ReactNode, color?: AvatarColor): string
 }
 
 /**
+ * The unread messages' band, as the messenger's open-source code lays it out. iOS: 25 tall, 6 under what stands over it
+ * (9.33 under a bubble, which keeps 3.33 under itself) and 5 over what follows (11 over a day's pill), 13 regular, the
+ * words 16 from the sides at least. Android: the messenger's compact strip, 27 tall 7 down in a row of 40, 14 medium,
+ * the words 32 from the sides.
+ */
+export const MESSAGE_UNREAD = {
+  ios: { height: 25, top: 6, bottom: 5, size: 13, inset: 16 },
+  android: { height: 27, top: 7, bottom: 6, size: 14, inset: 32 },
+} as const
+
+/**
  * The messenger's pills between messages: the date 22 tall and round, 13 medium 6 in, in a row of 34 (6 over and
  * under it, 9.33 from a bubble with the bubble's 3.33); a service line 13 regular 7 in, a line 22 tall and the next
  * 15.67 under it, 0.67 under what stands over it and 2 over what follows (2.67 between two, 6.67 under a date, 5.33
@@ -1429,7 +1477,7 @@ function defaultReactionAvatar(peer: string): ReactNode {
   return <Avatar name={peer} variant="gradient" />
 }
 
-export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Reaction: MessageReaction, Reactions: MessageReactionsList })
+export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Unread: MessageUnread, Reaction: MessageReaction, Reactions: MessageReactionsList })
 
 const styles = StyleSheet.create({
   row: { alignSelf: "stretch" },
@@ -1474,4 +1522,5 @@ const styles = StyleSheet.create({
   statusMark: { marginEnd: 4 },
   center: { alignSelf: "stretch", alignItems: "center" },
   centerAndroid: { marginTop: 8, marginBottom: 8, paddingHorizontal: 16 },
+  unread: { alignSelf: "stretch", justifyContent: "center" },
 })

@@ -114,8 +114,9 @@ const GROUP_PHOTO = { uri: '/demo/lake.jpg' };
 /**
  * The days and the service lines a group's history is made of, each way the messenger draws them: a past year's date,
  * a line with a quoted name, the group's new photo under its line, two names in one line, lines that wrap into two
- * capsules, a run of lines 2.67 apart, a later day, and a message after a line; the conversation's bar over them and
- * its composer under them, as in the Overview's chat.
+ * capsules, a run of lines 2.67 apart, a later day, a message, the band where the unread messages start with today's
+ * date under it, and a message after a line; the conversation's bar over them and its composer under them, as in the
+ * Overview's chat.
  */
 export const ServiceLines = docsDemo(function ServiceLines() {
   return (
@@ -165,6 +166,10 @@ function GroupHistory() {
         <Message.System>
           {name('Anna')} invited {name('Leo Martin')} and {name('Mia Chen')}
         </Message.System>
+        <Message author="Mia Chen" avatar={<Avatar name="Mia Chen" variant="gradient" />} time="18:04">
+          Thanks! Count me in for the first Saturday
+        </Message>
+        <Message.Unread />
         <Message.Time day="Today" />
         <Message.System>{name('Marco')} pinned “Leaving at 8 from the station”</Message.System>
         <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20">
