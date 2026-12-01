@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
-import { DateTime, Settings } from 'luxon';
+import { DateTime } from 'luxon';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ButtonLinkDemo, ButtonOverviewDemo } from '../../components/docs/ButtonDemos';
 import { DateInputOverviewDemo } from '../../components/docs/DateInputDemos';
@@ -119,7 +119,7 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 200, 40));
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('min-width') && 1024 >= Number(/min-width: (\d+)px/.exec(query)?.[1]), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => true, onchange: null }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.documentElement.style.removeProperty('--breakpoint-md'); Settings.now = () => Date.now(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); document.documentElement.style.removeProperty('--breakpoint-md'); });
 
 describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) => {
   test('button: loading blocks the button without visual disablement; disabled remains independent', async () => {
@@ -248,7 +248,7 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
 
   test('date picker: one Overview carries every setting, each offered where it acts (owner 11.11)', async () => {
     // Today is the 15th of November 2026, so 30 days back is the 16th of October
-    Settings.now = () => new Date(2026, 10, 15, 12).valueOf();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 15, 12) });
     const view = render(framework === 'React' ? <DatePickerOverviewDemo /> : <VueDatePickerDemo {...datePicker} />);
     await interact(() => {});
     const page = within(view.container);
@@ -357,7 +357,7 @@ describe.each(['React', 'Vue'])('%s state-only demo consolidation', (framework) 
 
   test('date range picker: one Overview carries limits, shortcuts, maxRangeDays and the month stepper (row 33)', async () => {
     // Today is the 15th of November 2026
-    Settings.now = () => new Date(2026, 10, 15, 12).valueOf();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 15, 12) });
     const show = viewport();
     const view = render(framework === 'React' ? <DateRangePickerOverviewDemo /> : <VueDateRangePickerDemo {...dateRangePicker} />);
     await interact(() => {});
