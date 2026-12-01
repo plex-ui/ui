@@ -209,6 +209,7 @@ Full doc: [`.memory/domains/full-sync.md`](.memory/domains/full-sync.md).
 ## Every change (add OR modify)
 
 1. `content/docs/changelog.mdx` — entry under `## Unreleased → ### Added` (or `### Changed` / `### Fixed`)
+   - Every component a bullet names links to its page: a React Native release's to `/react-native/components/<slug>`, any other's to `/components/<slug>` (a bullet about Vue alone to `/vue/components/<slug>`), as `[Dialog](/components/dialog)` or ``[`Message.Reaction`](/react-native/components/message)``. Write the entry, then run `npm run changelog:links` (adds the missing links, first mention per bullet) and `npm run lint:changelog` (fails while one is missing). The GitHub Release turns them into plexui.com links.
 2. `packages/ui/package.json` — bump `version` (minor for new component / feature, patch for fix)
 
 ## New component (in addition to the above)

@@ -36,6 +36,8 @@
     "lint": "eslint",
     "test:parity": "vitest run",
     "lint:docs-code": "node scripts/check-doc-code-duplicates.mjs",
+    "lint:changelog": "node scripts/link-changelog.mjs --check",
+    "changelog:links": "node scripts/link-changelog.mjs",
     "publish:styles": "npm run build:styles && npm publish --access public --workspace=packages/styles",
     "publish:ui": "npm run build:styles && npm run build:ui && node scripts/check-styles-published.mjs && node scripts/check-published-types.mjs ui && npm publish --access public --workspace=packages/ui",
     "publish:vue": "npm run build:styles && npm run build:vue && node scripts/check-styles-published.mjs vue && node scripts/check-published-types.mjs vue && npm publish --access public --workspace=packages/vue",
