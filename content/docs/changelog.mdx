@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.64.0 (2026-12-02)
+
+### Added
+
+- [`SegmentedControl`](/react-native/components/segmented-control) on iOS: the small control (`sm` and smaller, plain or glass) lifts its selection into a clear lens under a finger, as iOS 27.2's segmented Picker (measured on the simulator): a press lifts the thumb at once into a lens 27pt wider and 17 taller, the capsule keeping its size; a drag carries the lens across the segments, flattening it a little at speed, and letting go selects the segment under it; a tap slides the thumb as before. Through the lens the labels keep their size and its 10pt rim squeezes what lies at its edge, nothing outside it moving: on a phone with the optional `@react-native-masked-view/masked-view`, and in a Chromium browser, where the rim bends what is under it. Safari and Firefox keep it clear; with Reduce Motion it does not lift.
+
+### Changed
+
+- [`TabBar`](/react-native/components/tab-bar): its lens is drawn by the same internal code as the segmented control's, with no change to how it looks or moves; a drag let go where two tabs' pills overlap selects the one whose middle is nearer.
+
+### Fixed
+
+- [`SegmentedControl`](/react-native/components/segmented-control) on iOS: equal segments are as wide as the widest label at the selected weight, so a phone no longer cuts a long label once it is selected ("Mo…") and narrows the capsule; the small and the flat controls grow by the bolder label's few points.
+
 ## @plexui/react-native 0.63.2 (2026-12-02)
 
 ### Fixed
