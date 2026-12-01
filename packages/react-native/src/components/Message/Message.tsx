@@ -17,7 +17,7 @@ import { Pressable } from "../../internal/Pressable"
 import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
+import { Avatar, avatarColorIndex, AvatarLettersShiftContext, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 
@@ -127,6 +127,7 @@ type Metrics = {
   statusTop: number
   statusInset: number
   tail: boolean
+  mediaRim: number
   avatarSize: number
   avatarEdge: number
   avatarInset: number
@@ -182,6 +183,9 @@ function metrics(theme: Theme): Metrics {
     statusTop: ios ? 6 : 4,
     statusInset: ios ? padX : 16,
     tail: ios,
+    // A photo in the bubble stands 1 in from its edge, its corners 1 less, the bubble's fill a rim round it (the
+    // messenger's media 2 inside the bubble's frame, which is drawn 1 inside); Google Messages' photo is the bubble
+    mediaRim: ios ? theme.length("--message-media-inset", 1) : 0,
     avatarSize: theme.length("--message-avatar-size", ios ? 34 : 42),
     avatarEdge: theme.length("--message-avatar-edge", ios ? 7 : 6),
     avatarInset: theme.length("--message-avatar-inset", ios ? 38 : 48),
@@ -230,6 +234,11 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
  * and a dip in the foot where it leaves the corner.
  */
 const TAIL = { width: 16.5, top: 17, tip: 4.75 } as const
+/**
+ * The tail's box, whole points in from the body's side and out from it: on the web a drawing's box is set on whole
+ * pixels, so a box at 16.5 in stood half a point off the body's side and the tail stepped out of it.
+ */
+const TAIL_BOX = { inside: Math.ceil(TAIL.width), outside: Math.ceil(TAIL.tip) } as const
 const TAIL_RIGHT = "M -16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 0 4.75 0 L 4.5 0 Q -9 0 -9 -8.5 V -8 H -16.5 Z"
 const TAIL_LEFT = "M 16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 1 -4.75 0 L -4.5 0 Q 9 0 9 -8.5 V -8 H 16.5 Z"
 
@@ -238,6 +247,25 @@ const TAIL_LEFT = "M 16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 1 -4.75 0 L -4.5 0 Q 9 
  * so content with any is set in a text, inline text and all.
  */
 const hasWords = (content: ReactNode) => flattenChildren(content).some((part) => typeof part === "string" || typeof part === "number")
+
+/** The letters of the right-to-left scripts (Hebrew, Arabic and their kin) and of the left-to-right ones. */
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/
+const LTR_LETTER = /[A-Za-z\u00C0-\u024F\u0370-\u052F\u0531-\u0587\u0900-\u1FFF\u3040-\u9FFF\uAC00-\uD7AF]/
+
+/**
+ * Whether words run right to left, as a phone and a browser set a paragraph: by its first strong letter (the words'
+ * own, whatever the layout's direction); undefined when no letter decides it.
+ */
+function wordsRunRightToLeft(content: ReactNode): boolean | undefined {
+  for (const part of flattenChildren(content)) {
+    if (typeof part !== "string" && typeof part !== "number") continue
+    for (const char of String(part)) {
+      if (RTL_LETTER.test(char)) return true
+      if (LTR_LETTER.test(char)) return false
+    }
+  }
+  return undefined
+}
 
 type BubbleProps = {
   direction: MessageDirection
@@ -271,6 +299,15 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   const corners: ViewStyle = outgoing
     ? { borderTopEndRadius: corner(joinTop), borderBottomEndRadius: corner(joinBottom), borderTopStartRadius: m.radius, borderBottomStartRadius: m.radius }
     : { borderTopStartRadius: corner(joinTop), borderBottomStartRadius: corner(joinBottom), borderTopEndRadius: m.radius, borderBottomEndRadius: m.radius }
+  // A photo inside the bubble's rim: its corners the bubble's less the rim, so they stay concentric
+  const rim = media ? m.mediaRim : 0
+  const mediaFrame: ViewStyle | null = rim > 0 ? { padding: rim, backgroundColor: colors.background } : null
+  const clip = (inner: ReactNode) =>
+    rim > 0 ? (
+      <View style={[styles.media, Object.fromEntries(Object.entries(corners).map(([key, value]) => [key, Math.max(0, (value as number) - rim)]))]}>{inner}</View>
+    ) : (
+      inner
+    )
   // Words, with any inline text among them (`Hello {name ?? null}`, a bold word), are set in the bubble's text, as a
   // phone draws no words outside a text; content of its own (a photo) stands as it is. A Text inside takes the
   // bubble's color unless it sets its own
@@ -321,10 +358,10 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   const tailShape = tail ? (
     <Svg
       pointerEvents="none"
-      width={TAIL.width + TAIL.tip}
+      width={TAIL_BOX.inside + TAIL_BOX.outside}
       height={TAIL.top}
-      viewBox={`${left ? -TAIL.tip : -TAIL.width} ${-TAIL.top} ${TAIL.width + TAIL.tip} ${TAIL.top}`}
-      style={[styles.tail, outgoing ? { end: -TAIL.tip } : { start: -TAIL.tip }]}
+      viewBox={`${left ? -TAIL_BOX.outside : -TAIL_BOX.inside} ${-TAIL.top} ${TAIL_BOX.inside + TAIL_BOX.outside} ${TAIL.top}`}
+      style={[styles.tail, outgoing ? { end: -TAIL_BOX.outside } : { start: -TAIL_BOX.outside }]}
     >
       <Path d={left ? TAIL_LEFT : TAIL_RIGHT} fill={colors.background} />
     </Svg>
@@ -368,19 +405,25 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
     </TextColorProvider>
   )
   // The time drawn over the bubble's foot at its end, on the room the last line keeps for it
+  // The room is kept at the words' own end: Hebrew words in a left-to-right layout end at the left of their last line,
+  // so the time stands at the start there
+  const wordsEndAtStart = timeAt === "line" && (wordsRunRightToLeft(children) ?? rtl) !== rtl
   const lineTime =
-    timeAt === "line" ? timeBlock(timeInk, checksInk, true, [styles.timeOver, { bottom: timeBottom(m), end: m.padX }]) : null
+    timeAt === "line"
+      ? timeBlock(timeInk, checksInk, true, [styles.timeOver, { bottom: timeBottom(m) }, wordsEndAtStart ? { start: m.padX } : { end: m.padX }])
+      : null
   // Over a photo, white in a dark capsule at its corner
   const photoTime =
     timeAt === "photo"
-      ? timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset, end: MESSAGE_TIME.pill.inset }])
+      ? timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset + rim, end: MESSAGE_TIME.pill.inset + rim }])
       : null
   if (hasReacted) {
     // The reactions in the bubble are buttons of their own: the content is the bubble's element for presses and screen
     // readers (its menu, its name), the capsules stand beside it, not inside it, where VoiceOver would read them as one.
     // The content keeps the bubble's padding over and at its sides; the capsules stand 9.67 under the last baseline (3
     // under the text's frame), 1 out from the text and 5.67 over the bubble's foot. Under a photo they stand outside
-    // the bubble, 6 under it at the sender's side, in the incoming bubble's colors
+    // the bubble, 6 under it at the sender's side, on the page: on iOS in the pills' colors, as the messenger's
+    // reactions with no bubble take its date pill's fill; on Android in the incoming bubble's
     const padX = media ? 0 : m.padX
     const lineFoot = m.lineHeight - baselineIn(m.lineHeight, m.fontSize)
     const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
@@ -395,7 +438,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         </View>
       )
     const row = (
-      <ReactionToneContext.Provider value={reactionTone(theme, media ? "incoming" : direction)}>
+      <ReactionToneContext.Provider value={{ ...reactionTone(theme, media ? (theme.isAndroid ? "incoming" : "page") : direction), rtl }}>
         <View
           accessibilityRole="list"
           style={[
@@ -415,10 +458,10 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
       <View testID={testID} style={styles.bubbleBox}>
         <View
           ref={ref}
-          style={[styles.bubble, corners, media ? [styles.media, outgoing ? styles.mediaEnd : null] : { backgroundColor: colors.background, minWidth: m.minWidth }, style]}
+          style={[styles.bubble, corners, media ? [styles.media, mediaFrame, outgoing ? styles.mediaEnd : null] : { backgroundColor: colors.background, minWidth: m.minWidth }, style]}
         >
           {tailShape}
-          {element}
+          {media ? clip(element) : element}
           {media ? null : row}
           {photoTime}
         </View>
@@ -432,12 +475,12 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
       style={[
         styles.bubble,
         corners,
-        media ? styles.media : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
+        media ? [styles.media, mediaFrame] : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
         style,
       ]}
     >
       {tailShape}
-      {content}
+      {media ? clip(content) : content}
       {lineTime}
       {photoTime}
     </View>
@@ -746,10 +789,11 @@ MessageSystem.displayName = "Message.System"
  * A reaction's capsule in a bubble, as the messenger's open-source iOS code lays it out (and its conversations show
  * at 430pt @3x): 30 tall, the emoji 20 at 11 in; the pictures of who gave it 24 each, 4 after it, every 14 (overlapping
  * by 10), the one before over the next, which is cut 1.5 around it so the capsule shows between them, their initials
- * at half the circle; the capsule 42 wide and 28 for the first picture, 12 for each next and 2 less for one alone
- * (68, 82, 94: 9 from the end, 7 with three); a count instead, 11 medium in the ink, 5 after the emoji and 9 from the
- * end (8 after its last digit counted at its widest, rounded up). The capsules stand 1 out from the bubble's text,
- * 10 under its last line's baseline and 5.67 over the bubble's foot, 6 apart both ways.
+ * at half the circle, a cut one's moved 4.25 into the part that shows; the capsule 42 wide and 28 for the first
+ * picture, 12 for each next and 2 less for one alone (68, 82, 94: 9 from the end, 7 with three); a count instead, 11
+ * medium in the ink, 5 after the emoji and 9 from the end (8 after its last digit counted at its widest, rounded up).
+ * The capsules stand 1 out from the bubble's text, 10 under its last line's baseline and 5.67 over the bubble's foot,
+ * 6 apart both ways.
  */
 export const MESSAGE_REACTION = { height: 30, start: 11, emoji: 20, gap: 4, avatar: 24, overlap: 10, cut: 1.5, avatarEnd: 9, countGap: 5, count: 11, countEnd: 9 } as const
 const REACTED = { baseline: 29 / 3, out: 1, bottom: 17 / 3, gap: 6, under: 6 }
@@ -864,13 +908,20 @@ const UNSEEN = {
  * Its colors from the bubble's, as the messenger's day theme gives them: in a bubble of the accent (iOS's outgoing)
  * the capsule is the bubble's ink, white, and white at 10% for others' reactions; elsewhere the accent, and the accent
  * at 10% (Android: the primary). The reader's capsule knocks its count out to the bubble's color. Each tint is
- * flattened over the bubble's color, so the cut between two pictures shows the capsule, not what is under it.
+ * flattened over the bubble's color, so the cut between two pictures shows the capsule, not what is under it. On the
+ * page, under a photo (iOS), the messenger fills others' reactions as its date pill and the reader's as in an incoming
+ * bubble, the count knocked out to the page: here the pill's fill and words (--message-pill-background and -color).
  */
-type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string }
+type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string; rtl?: boolean }
 const ReactionToneContext = createContext<ReactionTone | null>(null)
-function reactionTone(theme: Theme, direction: MessageDirection): ReactionTone {
-  const colors = messageColors(theme, direction)
+function reactionTone(theme: Theme, direction: MessageDirection | "page"): ReactionTone {
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
+  if (direction === "page") {
+    const page = theme.colors.background
+    const pill = pillColors(theme, false)
+    return { mine: accent, mineInk: page, other: tint(pill.background, page, 1), otherInk: pill.color }
+  }
+  const colors = messageColors(theme, direction)
   if (!theme.isAndroid && direction === "outgoing") {
     return { mine: colors.color, mineInk: colors.background, other: tint(colors.color, colors.background, 0.1), otherInk: colors.color }
   }
@@ -955,7 +1006,11 @@ function MessageReaction({ emoji, avatars, count, selected = false, onPress, acc
                 },
               ]}
             >
-              {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar }) : picture}
+              {/* A cut picture's letters stand in the part that shows, as the messenger's do (measured at 3x: 4.0 to 4.33
+                  across, half of the overlap less the cut) */}
+              <AvatarLettersShiftContext.Provider value={index > 0 ? ((r.overlap - r.cut) / 2) * (tone.rtl ? -1 : 1) : 0}>
+                {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar }) : picture}
+              </AvatarLettersShiftContext.Provider>
             </View>
           ))}
         </View>

@@ -48,3 +48,7 @@ export const LinearGradient = shape('linearGradient');
 export const Stop = shape('stop');
 // A clip: the rim inside an inline tip's outline
 export const ClipPath = shape('clipPath');
+// Text: an avatar's letters. Its face goes in a style, so a face given as a CSS variable (the docs' `var(--font-sans)`)
+// resolves, as a presentation attribute would not
+export const Text = ({ fontFamily, fontWeight, fontSize, style, ...props }) => createElement('text', { ...props, style: { fontFamily, fontWeight, fontSize, ...style } });
+Text.displayName = 'text';

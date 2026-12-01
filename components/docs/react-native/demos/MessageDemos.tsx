@@ -24,8 +24,8 @@ const REACTIONS = [
 type MessageDirection = (typeof DIRECTIONS)[number];
 type MessageGroup = (typeof GROUPS)[number];
 
-/** A lake's photo (4:3), as wide as the messenger shows one: 300, the most its code gives a photo. */
-const LAKE = { uri: 'https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=900&q=70' };
+/** A real lake's photo (4:3, 900 by 675), as wide as the messenger shows one: 300, the most its code gives. */
+const LAKE = { uri: '/demo/lake.jpg' };
 function Photo() {
   return <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />;
 }

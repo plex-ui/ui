@@ -1,11 +1,10 @@
-import { Children, isValidElement, useId, useState, type ComponentType, type ReactNode } from "react"
-import { Animated, Easing, Platform, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
+import { Children, createContext, isValidElement, useContext, useId, useState, type ComponentType, type ReactNode } from "react"
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
-import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg"
+import Svg, { Circle, Defs, LinearGradient, Stop, Text as SvgText } from "react-native-svg"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import type { IconProps } from "../Icon/createIcon"
-import { Text } from "../Text/Text"
 
 export type AvatarColor = "primary" | "secondary" | "success" | "info" | "discovery" | "danger"
 
@@ -157,23 +156,17 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   const gradientId = `avatar${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const scale = label ? [0.45, 0.45, 0.37, 0.3][Math.min(3, label.length)] : 0.5
   const fontSize = size * (label ? theme.length(`--avatar-overflow-font-size-scaling-${["one", "one", "two", "three"][Math.min(3, label.length)]}`, scale) : theme.length("--avatar-font-size-scaling", 0.5))
-  // The circle keeps its size: its letters scale with the text size up to 130%, which it still holds
-  const placeholder = label ? (
-    <Text weight="semibold" maxFontSizeMultiplier={1.3} color={colors.text} style={{ fontSize, lineHeight: fontSize * 1.2 }}>
-      +{label}
-    </Text>
-  ) : Icon ? (
-    // The web's icon is 0.7 of the circle (`.AvatarIcon`, 1em of a 0.7 font size)
-    <Icon size={size * 0.7} color={colors.text} />
-  ) : gradient ? (
-    <Text weight="semibold" maxFontSizeMultiplier={1.3} color={colors.text} style={{ fontSize, lineHeight: fontSize * 1.2 }}>
-      {twoInitials(name ?? "")}
-    </Text>
-  ) : (
-    <Text weight="semibold" maxFontSizeMultiplier={1.3} color={colors.text} style={{ fontSize, lineHeight: fontSize * 1.2 }}>
-      {initialOf(name ?? "")}
-    </Text>
-  )
+  // The circle keeps its size: its letters scale with the text size up to 130%, which it still holds; two gradient
+  // initials are a picture, as the messenger draws them, and keep their size so the widest pair still fits
+  const { fontScale } = useWindowDimensions()
+  const letters = label ? `+${label}` : Icon ? null : gradient ? twoInitials(name ?? "") : initialOf(name ?? "")
+  const placeholder =
+    letters != null ? (
+      <Letters text={letters} size={size} fontSize={fontSize * (gradient ? 1 : Math.min(fontScale, 1.3))} color={colors.text} />
+    ) : Icon ? (
+      // The web's icon is 0.7 of the circle (`.AvatarIcon`, 1em of a 0.7 font size)
+      <Icon size={size * 0.7} color={colors.text} />
+    ) : null
   const showImage = source != null && !failed
   const body = (
     <>
@@ -189,7 +182,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
         </Svg>
       ) : null}
       {/* Over the gradient: on the web an absolutely placed fill paints above an unplaced symbol, so it gets a View */}
-      {fill ? <View pointerEvents="none">{placeholder}</View> : placeholder}
+      {fill && letters == null ? <View pointerEvents="none">{placeholder}</View> : placeholder}
       {showImage ? (
         <View style={[StyleSheet.absoluteFill, { borderRadius: size / 2, overflow: "hidden" }]}>
           {/* A picture of its own for each address, so a new one fades in afresh */}
@@ -220,6 +213,33 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
     <View accessible={!!(accessibilityLabel ?? name)} accessibilityRole="image" accessibilityLabel={accessibilityLabel ?? name} testID={testID} style={box}>
       {body}
     </View>
+  )
+}
+
+/** Inter's capitals in ems, its cap height (1490 of 2048): the kit's face on every platform. */
+const INTER_CAP_HEIGHT = 0.7275
+
+/**
+ * How far the letters move across the circle, in points (to the right; a negative value to the left): an avatar a
+ * neighbor overlaps sets its letters in the part that shows, as the messenger's reactions do. Not part of the API.
+ */
+export const AvatarLettersShiftContext = createContext(0)
+
+/**
+ * The letters, drawn rather than laid out as a line of text: a line's box snaps to the pixel grid by where it stands
+ * (on the web up to a point off), so the same letters stood a point high in one circle and low in the next. The
+ * messenger centers the glyphs' own bounds in the circle; here the capitals' middle stands on the circle's center (the
+ * baseline half a cap height under it) and the advance's middle on its middle, wherever the avatar is.
+ */
+function Letters({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
+  const theme = useTheme()
+  const shift = useContext(AvatarLettersShiftContext)
+  return (
+    <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <SvgText x={size / 2 + shift} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...theme.font("semibold")}>
+        {text}
+      </SvgText>
+    </Svg>
   )
 }
 

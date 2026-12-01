@@ -22,6 +22,7 @@ import { useRef, useState, type ComponentRef, type ReactElement } from "react"
 import { Image, StyleSheet, TextInput, View } from "react-native"
 import { Section } from "../demo"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
+import lake from "../../assets/lake.jpg"
 
 /** Tapback's six, then More. */
 const REACTIONS = [
@@ -529,8 +530,8 @@ export function ChatScreen() {
   )
 }
 
-/** A lake's photo, a real one (Unsplash), as a conversation would carry it. */
-const LAKE = { uri: "https://images.unsplash.com/photo-1439066615861-d1af74d74000?w=900&q=70" }
+/** A lake's photo, a real one (Unsplash, 900 by 675), bundled so the chat draws it with no network. */
+const LAKE = lake
 
 const styles = StyleSheet.create({
   // The section's 16 aside: a conversation runs the screen's width, its messages keep their own insets
