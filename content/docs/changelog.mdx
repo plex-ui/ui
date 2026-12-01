@@ -9,13 +9,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ## @plexui/react-native 0.52.1 (2026-12-01)
 
+### Added
+
+- **[Empty Message](/react-native/components/empty-message) `actionPosition`: `"bottom"` sets the actions at the message's foot, the large capsule across the screen, as the iOS 27 kit's Empty States** (owner, on the Overview: "this must be a Primary button", with the kit's Empty States, then "the button's position must be a setting: a tab bar can stand under it, and then the button goes under the description"). The kit's Empty States, and SwiftUI's prominent button under a ContentUnavailableView on iOS 27.2 (measured on the simulator at 3x on a 402pt phone), set the Primary action at the screen's foot: a 50pt capsule 36 in from the screen's sides, on the safe area, the symbol, the title and the description centered in the space over it. On iOS, in a message of the default size that fills its space (`static` or `absolute`), each [Button](/react-native/components/button) of `EmptyMessage.ActionRow` then spans the foot, at `xl` unless it sets a size; the foot stands on the bottom safe area, 24 over the edge with none. `"inline"`, the default, keeps the actions under the description, for a screen with a tab bar. Android keeps its empty view's button under the text.
+
 ### Changed
 
-- **[Empty Message](/react-native/components/empty-message) on iOS: a filled first action stands at the message's foot, the large capsule across the screen** (owner, on the Overview: "this must be a Primary button", with the iOS 27 kit's Empty States). The kit's Empty States, and SwiftUI's prominent button under a ContentUnavailableView on iOS 27.2 (measured on the simulator at 3x on a 402pt phone), set the Primary action at the screen's foot: a 50pt capsule 36 in from the screen's sides, on the safe area, the symbol, the title and the description centered in the space over it. A message of the default size that fills its space (`static` or `absolute`) and leads its `EmptyMessage.ActionRow` with a [Button](/react-native/components/button) that is not ghost now does so: each action of the row spans the foot, at `xl` unless it sets a size; the foot stands on the bottom safe area, 24 over the edge with none. A message that hugs its content (`none`), a compact one and Android are unchanged; a ghost first action stays ContentUnavailableView's plain action.
+- [Empty Message](/react-native/components/empty-message) on iOS: under the description, a capsule [Button](/react-native/components/button) (not ghost) that sets no size is ContentUnavailableView's prominent button, the 28pt capsule with a 15pt label (`sm`; it was `md`, 34), its top 28 under the description.
 
 ### Docs
 
-- [Empty Message](/react-native/components/empty-message): the Overview's action is a Primary [Button](/react-native/components/button) ("New project"), at the foot of the screen on iOS; "Browse templates" a ghost Button under it.
+- [Empty Message](/react-native/components/empty-message): the Overview's action is a Primary [Button](/react-native/components/button) ("New project"), "Browse templates" a ghost Button under it, and its `actionPosition` setting opens at `"bottom"`.
 
 ## @plexui/react-native 0.52.0 (2026-12-01)
 

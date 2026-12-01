@@ -22,12 +22,20 @@ export type EmptyMessageProps = {
   size?: "sm" | "md"
   /** @default "center" */
   align?: "center" | "start"
+  /**
+   * Where `ActionRow` stands. `inline`: under the description, as ContentUnavailableView sets its actions (a screen
+   * with a tab bar). `bottom` (iOS, a message of the default size that fills its space): at the message's foot, as the
+   * iOS kit's Empty States set their Primary button: each action the large 50pt capsule across the screen, 36 in from
+   * its sides, on the bottom safe area, the rest centered in the space over it. Android keeps its empty view's button
+   * under the text. @default "inline"
+   */
+  actionPosition?: "inline" | "bottom"
   testID?: string
   style?: StyleProp<ViewStyle>
 }
 
-/** `foot`: the actions stand at the message's foot, as the iOS kit's Empty States set their Primary button. */
-type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start"; foot?: boolean }
+/** `foot`: the actions stand at the message's foot (`actionPosition="bottom"`), `inline` the message's side inset. */
+type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start"; foot: boolean; inline: number }
 const EmptyContext = createContext<Context | null>(null)
 
 function useEmpty(part: string) {
@@ -44,45 +52,36 @@ const toneColor = (theme: Theme, tone: Tone) =>
  * `.Description`, `.ActionRow`). iOS: the phone layer's (`--empty-message-*`: a 48 symbol 19 over the title, the
  * title 20/25 bold, the description 17/25 in the secondary label, actions 28 under it, 32 in from the sides), as
  * SwiftUI's ContentUnavailableView, whose actions are plain buttons in the tint (a ghost Button, its words where a
- * capsule's top would stand); `size="sm"` the web's compact message). A message that fills its space (`static` or
- * `absolute`) and leads its actions with a filled Button sets them at its foot, as the iOS kit's Empty States (and
- * SwiftUI's prominent button under a ContentUnavailableView, iOS 27.2) do: the large 50pt capsule across the screen,
- * 36 in from its sides, on the safe area, the rest centered in the space over it. Android: an empty view (46 in from the
+ * capsule's top would stand); `size="sm"` the web's compact message). `actionPosition="bottom"` sets the actions at
+ * the foot, as the iOS kit's Empty States (and SwiftUI's prominent button under a ContentUnavailableView, iOS 27.2)
+ * do. Android: an empty view (46 in from the
  * sides, the picture 12 over a Medium 20 title, the description 14 gray 8 under it, and a button 16 under that across
  * the column, 28 more in: 74 from the edges, the big 48dp pill).
  */
-function EmptyMessageRoot({ children, fill = "static", size = "md", align = "center", testID, style }: EmptyMessageProps) {
+function EmptyMessageRoot({ children, fill = "static", size = "md", align = "center", actionPosition = "inline", testID, style }: EmptyMessageProps) {
   const theme = useTheme()
   // Read from the context, so a message with no SafeAreaProvider over it still draws (with no inset)
   const insets = useContext(SafeAreaInsetsContext)
-  const parts = Children.toArray(children)
-  const footRow = !theme.isAndroid && size === "md" && fill !== "none" ? parts.find(leadsWithFilledButton) : undefined
+  const foot = actionPosition === "bottom" && !theme.isAndroid && size === "md" && fill !== "none"
   const inline = size === "sm" ? 0 : theme.isAndroid ? 46 : theme.length("--empty-message-padding-inline", 32)
-  const alignItems = align === "center" ? "center" : "flex-start"
   return (
-    <EmptyContext.Provider value={{ theme, size, align }}>
+    <EmptyContext.Provider value={{ theme, size, align, foot, inline }}>
       <View
         testID={testID}
         style={[
           styles.root,
           // The compact message keeps no side inset, as the web's; Android's empty view stands 46 in from the sides
-          { paddingHorizontal: inline, alignItems: footRow ? "stretch" : alignItems },
+          { paddingHorizontal: inline, alignItems: align === "center" ? "center" : "flex-start" },
           fill === "absolute" ? [StyleSheet.absoluteFill, styles.center] : fill === "static" ? styles.static : null,
           // The foot's button stands on the safe area, as SwiftUI's
-          footRow ? { paddingBottom: Math.max(ROOT_PADDING, insets?.bottom ?? 0) } : null,
+          foot ? { paddingBottom: Math.max(ROOT_PADDING, insets?.bottom ?? 0) } : null,
           style,
         ]}
       >
-        {footRow ? (
-          <>
-            <View style={[styles.body, { alignItems }]}>{parts.filter((part) => part !== footRow)}</View>
-            <EmptyContext.Provider value={{ theme, size, align, foot: true }}>
-              <View style={{ marginHorizontal: Math.max(0, FOOT_INSET - inline) }}>{footRow}</View>
-            </EmptyContext.Provider>
-          </>
-        ) : (
-          children
-        )}
+        {/* With the actions at the foot, this space and the one ActionRow leaves over itself share the room, so the
+            rest centers over the actions. A slot of its own, so the parts stay mounted as the position changes */}
+        {foot ? <View style={styles.grow} /> : null}
+        {children}
       </View>
     </EmptyContext.Provider>
   )
@@ -175,17 +174,22 @@ function EmptyMessageDescription({ children }: { children: ReactNode }) {
 EmptyMessageDescription.displayName = "EmptyMessage.Description"
 
 function EmptyMessageActionRow({ children }: { children: ReactNode }) {
-  const { theme, size, align, foot = false } = useEmpty("EmptyMessage.ActionRow")
+  const { theme, size, align, foot, inline } = useEmpty("EmptyMessage.ActionRow")
   // A compact message's actions stand spacing(3) under it and spacing(2) apart
   const compact = size === "sm"
   // Android's empty view: its button spans the column, 28 in from the text's sides (74 from the screen's), the big
   // 48dp pill. At an iOS message's foot each spans it too, the large 50pt capsule. A Button that sets no width or
   // size of its own takes them
   const wide = (theme.isAndroid && !compact) || foot
-  const action = (child: ReactNode) =>
-    wide && isValidElement<ButtonProps>(child) && child.type === Button
-      ? cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
-      : child
+  // iOS, under the description: ContentUnavailableView's prominent button is a 28pt capsule with a 15pt label
+  // (iOS 27.2 on the simulator), the small one. A capsule Button that sets no size of its own takes it
+  const capsule = !theme.isAndroid && !compact && !foot
+  const action = (child: ReactNode) => {
+    if (!isValidElement<ButtonProps>(child) || child.type !== Button) return child
+    if (wide) return cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
+    if (capsule && child.props.variant !== "ghost" && child.props.size == null) return cloneElement(child, { size: "sm" })
+    return child
+  }
   // iOS: ContentUnavailableView's actions are plain buttons (iOS 27.2 on the simulator): the words of the first 28
   // under the description, where a capsule's top stands, and the words of the next 32.67 under the words before.
   // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it. A ghost Button
@@ -207,19 +211,23 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
     return plain && before ? PLAIN_ACTION_PITCH - before.line - before.inset - plain.inset : gap
   }
   return (
-    <View style={[styles.actions, align === "center" || wide ? styles.centerRow : null]}>
-      {/* Each action keeps its own width (a Button hugs its label) and stands centered or at the start; on Android
-          each spans the column */}
-      {/* Each wrapper takes its action's key, so an action that comes or goes leaves the others mounted */}
-      {shown.map((child, index) => (
-        <View
-          key={isValidElement(child) && child.key != null ? child.key : index}
-          style={[wide ? [styles.wideAction, foot ? styles.footAction : null] : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}
-        >
-          {action(child)}
-        </View>
-      ))}
-    </View>
+    <>
+      {/* At the foot: the room over the actions, shared with the message's own over its parts */}
+      {foot ? <View style={styles.grow} /> : null}
+      <View style={[styles.actions, align === "center" || wide ? styles.centerRow : null, foot ? { marginHorizontal: Math.max(0, FOOT_INSET - inline) } : null]}>
+        {/* Each action keeps its own width (a Button hugs its label) and stands centered or at the start; on Android
+            and at the foot each spans the row */}
+        {/* Each wrapper takes its action's key, so an action that comes or goes leaves the others mounted */}
+        {shown.map((child, index) => (
+          <View
+            key={isValidElement(child) && child.key != null ? child.key : index}
+            style={[wide ? [styles.wideAction, foot ? styles.footAction : null] : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}
+          >
+            {action(child)}
+          </View>
+        ))}
+      </View>
+    </>
   )
 }
 EmptyMessageActionRow.displayName = "EmptyMessage.ActionRow"
@@ -239,12 +247,6 @@ const FOOT_INSET = 36
 
 const ROOT_PADDING = 24
 
-/** An ActionRow whose first action is a filled Button: an iOS message that fills its space sets it at its foot. */
-function leadsWithFilledButton(part: ReactNode) {
-  if (!isValidElement<{ children?: ReactNode }>(part) || part.type !== EmptyMessageActionRow) return false
-  const first = Children.toArray(part.props.children).find((child) => child != null)
-  return isValidElement<ButtonProps>(first) && first.type === Button && (first.props.variant ?? "solid") !== "ghost"
-}
 
 /** The name of the pattern on the phone platforms; the same component as `EmptyMessage`. */
 export const EmptyState = EmptyMessage
@@ -255,8 +257,8 @@ const styles = StyleSheet.create({
   static: { alignSelf: "stretch", flexGrow: 1, justifyContent: "center" },
   badge: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   center: { justifyContent: "center" },
-  // Over a foot's actions: the rest grows into the space and centers in it
-  body: { flexGrow: 1, justifyContent: "center" },
+  // Over a foot's actions and over the parts: the room shared between them
+  grow: { flexGrow: 1 },
   actions: { flexDirection: "column", alignItems: "center" },
   centerRow: { alignSelf: "stretch" },
   wideAction: { alignSelf: "stretch", marginHorizontal: 28 },

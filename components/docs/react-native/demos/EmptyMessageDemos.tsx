@@ -12,6 +12,7 @@ const ALIGN_OPTIONS = ['center', 'start'] as const;
 const COLOR_OPTIONS = ['secondary', 'danger', 'warning'] as const;
 // The React page also offers a text link; React Native has no TextLink (see the page's details)
 const ACTION_OPTIONS = ['one', 'two', 'none'] as const;
+const POSITION_OPTIONS = ['inline', 'bottom'] as const;
 
 /**
  * One message with every setting, as the React page's Overview: `fill`, `size` and `align` place it, and each part
@@ -33,6 +34,8 @@ export const Overview = docsDemo(function Overview() {
   const [titleColor, setTitleColor] = useState<(typeof COLOR_OPTIONS)[number]>('secondary');
   const [description, setDescription] = useState(true);
   const [actions, setActions] = useState<(typeof ACTION_OPTIONS)[number]>('one');
+  // The iOS kit's Empty States set the Primary button at the foot; under the description it suits a screen with a tab bar
+  const [actionPosition, setActionPosition] = useState<(typeof POSITION_OPTIONS)[number]>('bottom');
   const shownDescription = !title || description;
   const sizedIcon = size === 'md';
   return (
@@ -48,6 +51,10 @@ export const Overview = docsDemo(function Overview() {
         {title && <Segments name="titleColor" options={COLOR_OPTIONS} value={titleColor} onChange={setTitleColor} />}
         {title && <DemoControlBoolean name="description" value={description} onChange={setDescription} />}
         <Segments name="actions" options={ACTION_OPTIONS} value={actions} onChange={setActions} />
+        {/* iOS: a message of the default size that fills its space */}
+        {!android && actions !== 'none' && size === 'md' && fill !== 'none' && (
+          <Segments name="actionPosition" options={POSITION_OPTIONS} value={actionPosition} onChange={setActionPosition} />
+        )}
       </div>
       {/* Taller than the message, so a static or absolute message has room to center in and `none` shows it hugging */}
       <RNScreen screen minHeight={460}>
@@ -59,7 +66,7 @@ export const Overview = docsDemo(function Overview() {
         ) : null}
         {/* The space under the bar: a static or absolute message fills it and centers there */}
         <View style={{ flex: 1 }}>
-          <EmptyMessage fill={fill} size={size} align={align}>
+          <EmptyMessage fill={fill} size={size} align={align} actionPosition={actionPosition}>
             {icon && (
               // A compact message gives its icon the compact tile: its own size defaults to the message's
               <EmptyMessage.Icon color={iconColor} size={sizedIcon ? iconSize : undefined}>
@@ -70,8 +77,8 @@ export const Overview = docsDemo(function Overview() {
             {shownDescription && <EmptyMessage.Description>Create your first project to get started.</EmptyMessage.Description>}
             {actions !== 'none' && (
               <EmptyMessage.ActionRow>
-                {/* The main action is a Primary button of the default size, with no symbol; on Android, which sets
-                    no size, a full message's button is the 48dp pill across the column */}
+                {/* The main action is a Primary button with no symbol: at the foot the large capsule across the
+                    screen; on Android a full message's is the 48dp pill across the column */}
                 <Button color="primary">New project</Button>
                 {actions === 'two' && (
                   <Button color="primary" variant="ghost">
