@@ -30,6 +30,7 @@ import {
   ConfettiParty,
   Copy,
   DotsVertical,
+  DotsHorizontal,
   Download,
   ExclamationMarkCircle,
   Flag,
@@ -46,6 +47,7 @@ import {
   Reply,
   SimpleSmile,
   User,
+  Video,
 } from "@plexui/react-native/icons"
 import { useRef, useState, type ComponentRef, type ReactElement } from "react"
 import { Image, StyleSheet, TextInput, View } from "react-native"
@@ -171,6 +173,7 @@ export function ChatScreen() {
   const canvas = messageCanvasColor(theme)
   const [typing, setTyping] = useState(false)
   const [details, setDetails] = useState(0)
+  const [more, setMore] = useState(0)
   // The reader's own reaction in the bubble, Sam's heart beside it; a press on the reader's takes it back
   const [mine, setMine] = useState<string | null>("\u{1F44D}")
   const [voiceDraft, setVoiceDraft] = useState("")
@@ -354,7 +357,7 @@ export function ChatScreen() {
           />
         </View>
       </Section>
-      <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}`}>
+      <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}. More opened: ${more}`}>
         <View style={styles.bleed}>
           <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="chat-bar">
             <Toolbar.Leading>
@@ -387,6 +390,47 @@ export function ChatScreen() {
               >
                 Lake trip
               </Toolbar.Title>
+            </Toolbar>
+          </View>
+        )}
+        {/* A bar from the start: the picture and the name after Back, More (or a group) keeping its room at the end (iOS) */}
+        {android ? null : (
+          <View style={styles.bleed}>
+            <Toolbar safeArea={false} testID="chat-bar-start">
+              <Toolbar.Leading>
+                <NavigationButton action="back" testID="chat-bar-start-back" />
+              </Toolbar.Leading>
+              <Toolbar.Title
+                avatar={<Avatar name="Lake trip" variant="gradient" />}
+                avatarPlacement="start"
+                subtitle="3 members"
+                typing={typing ? "Sam" : undefined}
+                onPress={() => setDetails((count) => count + 1)}
+              >
+                Lake trip
+              </Toolbar.Title>
+              <Toolbar.Trailing>
+                <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" onPress={() => setMore((count) => count + 1)} testID="chat-bar-start-more" />
+              </Toolbar.Trailing>
+            </Toolbar>
+          </View>
+        )}
+        {android ? null : (
+          <View style={styles.bleed}>
+            <Toolbar safeArea={false} testID="chat-bar-start-group">
+              <Toolbar.Leading>
+                <NavigationButton action="back" />
+              </Toolbar.Leading>
+              <Toolbar.Title avatar={<Avatar name="Saturday ride" variant="gradient" />} avatarPlacement="start" onPress={() => setDetails((count) => count + 1)}>
+                Saturday ride to the lake, everyone
+              </Toolbar.Title>
+              <Toolbar.Trailing>
+                <Toolbar.Group aria-label="Conversation actions">
+                  <IconButton icon={<Video />} accessibilityLabel="Video call" />
+                  <IconButton icon={<Phone />} accessibilityLabel="Call" />
+                  <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" onPress={() => setMore((count) => count + 1)} />
+                </Toolbar.Group>
+              </Toolbar.Trailing>
             </Toolbar>
           </View>
         )}

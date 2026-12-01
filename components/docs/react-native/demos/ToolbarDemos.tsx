@@ -744,7 +744,7 @@ export const Conversation = docsDemo(function Conversation() {
   );
 });
 
-const AVATAR_PLACEMENTS = ['top', 'end'] as const;
+const AVATAR_PLACEMENTS = ['top', 'start', 'end'] as const;
 
 function ConversationScreen({ placement }: { placement: (typeof AVATAR_PLACEMENTS)[number] }) {
   const bar = useToolbarInset();

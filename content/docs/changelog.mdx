@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.46.0 (2026-12-01)
+
+### Added
+
+- [`Toolbar.Title`](/react-native/components/toolbar) `avatarPlacement="start"`: a conversation's bar on iOS with the picture and the name from the start, so the trailing items keep their room (More alone, or video, call and More in a glass group). Measured on a messenger's conversation on iOS 26 at 430pt @3x: no glass of its own, the picture 40 8.67 after Back's circle and centered on its row, the name 8.67 after the picture in 17 semibold over its `subtitle` in 13 regular in the secondary label, their baselines 14 apart and the pair centered on the picture; the name alone stands in the row's middle and is cut short with an ellipsis before the trailing items. The picture and the name are one press (`onPress`) that dims them, apart from the trailing buttons' own. `typing` takes the status's place as with `"end"`, the dots from the name's start; `subtitle` and `accessibilityLabel` work as before. Android is unchanged. A floating bar of this kind stands over the messenger's edge, as `"end"` does.
+
+### Docs
+
+- [Toolbar](/react-native/components/toolbar): Conversation's `avatarPlacement` setting takes `start`, with video, call and More at the bar's end; the Platforms table and the API.
+
+### Example
+
+- The chat screen's bars from the start (More, and a long name cut before a group), tested for the measures, the presses and typing; the example app lists `libphonenumber-js`, which [PhoneInput](/react-native/components/phone-input) imports, so a clean install bundles again.
+
 ## @plexui/react-native 0.45.0 (2026-12-01)
 
 ### Added
