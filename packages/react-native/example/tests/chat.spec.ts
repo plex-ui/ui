@@ -184,6 +184,19 @@ test("a touch and hold lifts the bubble for its menu", async ({ page }) => {
   await expect(page.getByText("Last: Reply")).toBeVisible()
 })
 
+test("a bubble lifted for its menu stays where it was, its tail nearer the screen's side than 16", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bubble = page.getByTestId("chat-menu-bubble").first()
+  const before = (await bubble.boundingBox())!
+  const width = page.viewportSize()!.width
+  // The bubble's frame (its tail with it) stands nearer a side than 16
+  expect(Math.min(before.x, width - before.x - before.width)).toBeLessThan(16)
+  await bubble.click({ button: "right" })
+  const { lifted } = await reactionsLayout(page)
+  expect(lifted.x).toBeCloseTo(before.x, 0)
+  expect(lifted.width).toBeCloseTo(before.width, 0)
+})
+
 /** The lifted bubble (the copy over the dimming), the reactions bar and its items, the menu: their boxes. */
 async function reactionsLayout(page: Page) {
   const bar = page.getByRole("toolbar", { name: "Reactions" })

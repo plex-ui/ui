@@ -13,7 +13,7 @@ import { RNExample } from "@/components/docs/react-native/RNExample"
 ### Overview
 
 <ComponentPreview details={<>
-  <p>A page of sections, as Music's Listen Now or the App Store's Today, names each one with a heading over its content. On iOS the title is Title 2 bold (22/28), 12 over the section's content and 32 under the section before it; the first heading of a page takes <code>first</code> and no room over it. On Android it is Material's Title Large (22/28).</p>
+  <p>A page of sections, as Music's Listen Now or the App Store's Today, names each one with a heading over its content. On iOS the title is Title 2 bold (22/28), 12 over the section's content and 32 under the section before it; the first heading of a page takes <code>first</code> and no room over it. On Android it is Material's Title Large (22/28). Content that keeps room inside its own frame, such as a List row's 8 over its picture or a strip's room over its circles, says so with <code>contentInsets</code>, and the 32 and the 12 run to what it shows.</p>
   <p>With <code>onPress</code> the heading opens the whole collection: it is a button named by its title (or <code>accessibilityLabel</code>), with a chevron right after the words in the secondary label on iOS and an arrow at its end on Android, both turned over in a right-to-left layout; its target reaches 8 over and under the 28 line. Without it the heading is announced as a header. <code>trailing</code> puts something at its end, such as a See All button.</p>
   <p>A brand sets the face with <code>--section-heading-font-family</code> (its display face), the size with <code>--section-heading-font-size</code> and <code>--section-heading-line-height</code>, and the room with <code>--section-heading-space-before</code> (32) and <code>--section-heading-space-after</code> (12); on Android the size and the room take <code>-android</code> after their names.</p>
 </>} code={`import { SectionHeading } from "@plexui/react-native"
@@ -40,6 +40,7 @@ import { RNExample } from "@/components/docs/react-native/RNExample"
   { prop: "chevron", type: "boolean", default: "true with onPress", description: "Shows the chevron (the arrow on Android)" },
   { prop: "trailing", type: "ReactNode", description: "Something at the heading's end, such as a See All button" },
   { prop: "first", type: "boolean", default: "false", description: "The heading starts the page: no room over it" },
+  { prop: "contentInsets", type: "{ before?: number; after?: number }", default: "{ before: 0, after: 0 }", description: "The room the content around the heading keeps inside its own frame, taken off the heading's space so the 32 over it and the 12 under it run to what shows: before, the room under the last of the section above (a List row's 8 under its picture); after, the room over what the content under it shows (a strip's over its circles)" },
   { prop: "accessibilityLabel", type: "string", description: "The button's name for screen readers; the title by default" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the heading" },

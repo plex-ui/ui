@@ -2725,6 +2725,11 @@ for (const platform of ["ios", "android"] as const) {
     expect(plainContent.top - plain.bottom).toBeCloseTo(12, 1)
     expect(heading.top - plainContent.bottom).toBeCloseTo(32, 1)
     expect(content.top - heading.bottom).toBeCloseTo(12, 1)
+    // Content that keeps room inside its frame says so: the 32 and the 12 run to what it shows
+    const inset = await box(page, "heading-inset")
+    const insetContent = await box(page, "heading-inset-content")
+    expect(inset.top - content.bottom).toBeCloseTo(32 - 8, 1)
+    expect(insetContent.top - inset.bottom).toBeCloseTo(12 - 9, 1)
     const type = await page.getByTestId("heading-opens").evaluate((root) => {
       const words = Array.from(root.querySelectorAll("*")).find((node) => node.textContent === "Top picks for you" && !node.children.length)!
       const style = getComputedStyle(words)
@@ -2757,3 +2762,81 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
   })
 }
+
+/**
+ * ListItem `action`: a row that opens a person and a Follow of its own at its end are two elements, the row's not
+ * around the action's. A press on the row opens it, one on the action follows only; Tab reaches the row, then the action.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a row's own action at its end is an element and a press of its own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const row = page.getByTestId("row-action")
+    await row.scrollIntoViewIfNeeded()
+    const named = page.getByRole("button", { name: "Anna Petrova" })
+    const follow = page.getByRole("button", { name: "Follow" })
+    await expect(named).toHaveCount(1)
+    await expect(follow).toHaveCount(1)
+    // No button around a button
+    expect(await follow.evaluate((element) => element.parentElement?.closest('[role="button"], button') == null)).toBe(true)
+    expect(await named.evaluate((element) => element.querySelector('[role="button"], button') == null)).toBe(true)
+    // The row's words are read once, by its element: the description is its hint
+    await expect(named).toHaveAccessibleDescription("Designer")
+    expect(await row.evaluate((root) => Array.from(root.querySelectorAll('[aria-hidden="true"]')).some((node) => node.textContent === "Anna PetrovaDesigner"))).toBe(true)
+    const state = page.getByTestId("row-action-state")
+    const frame = await box(page, "row-action")
+    await page.mouse.click(frame.left + 60, frame.top + frame.height / 2)
+    await expect(state).toHaveText("Opened 1, followed 0")
+    await follow.click()
+    await expect(state).toHaveText("Opened 1, followed 1")
+    await named.focus()
+    await page.keyboard.press("Enter")
+    await expect(state).toHaveText("Opened 2, followed 1")
+    await page.keyboard.press("Tab")
+    await expect(follow).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(state).toHaveText("Opened 2, followed 2")
+  })
+}
+
+/**
+ * Pager on the web: a mouse dragged across the pages turns them as a finger does. The pages follow it; let go, they
+ * rest on the nearest page, or on the next one past a flick; the click the drag ends with presses nothing.
+ */
+test("a mouse drags a pager's pages: they follow it, rest on the nearest or the next past a flick, and the drag presses nothing", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  const scrolled = () =>
+    pager.evaluate((root) => (Array.from(root.querySelectorAll<HTMLElement>("*")).find((node) => /auto|scroll/.test(getComputedStyle(node).overflowX)) ?? root).scrollLeft)
+  const x = frame.left + frame.width / 2
+  const y = frame.top + frame.height / 2
+  // Held at 30% of a page, let go: back to the first
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - frame.width * 0.3, y, { steps: 8 })
+  expect(await scrolled()).toBeCloseTo(frame.width * 0.3, -1)
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect.poll(scrolled).toBeCloseTo(0, 0)
+  await expect(state).toHaveText("Page 0, pressed 0")
+  // Held past half a page: the next
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - frame.width * 0.6, y, { steps: 8 })
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect(state).toHaveText("Page 1, pressed 0")
+  await expect.poll(scrolled).toBeCloseTo(frame.width, 0)
+  // A short flick: the next again
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - frame.width * 0.15, y, { steps: 3 })
+  await page.mouse.up()
+  await expect(state).toHaveText("Page 2, pressed 0")
+  // A click with no drag presses
+  await page.getByTestId("pager-drag-Three").click()
+  await expect(state).toHaveText("Page 2, pressed 1")
+})
+

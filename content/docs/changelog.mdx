@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.61.0 (2026-12-01)
+
+### Added
+
+- [`ListItem`](/react-native/components/list) `action`: a button of the row's own at its end, beside the row's press, as the App Store sets Get at the end of an app's row. A press on the row runs `onPress`, a press on the action only its own; a screen reader reaches the two as separate elements (the row first, named by its label and value with its description as the hint, then the action), and on the web neither button is inside the other, Tab stopping on the row, then on the action.
+- [`SectionHeading`](/react-native/components/section-heading) `contentInsets`: content that keeps room inside its own frame (a List row's 8 over its picture, a strip's over its circles) says so, and the heading's 32 and 12 run to what it shows.
+- [`Pager`](/react-native/components/pager): in a browser a mouse drags the pages as a finger does, as a phone's screen is tried on a computer. They follow it; let go, they rest on the nearest page, or on the next one past a quick flick, and the click the drag ends with presses nothing under it, so a card on the page does not open.
+
+### Fixed
+
+- [`ContextMenu`](/react-native/components/context-menu) and [`Message`](/react-native/components/message): a lifted element on the screen and no wider than the screen less 16 a side stays where it was, as Messages keeps a bubble whose tail reaches nearer the side than 16 (an incoming bubble moved 6 in, an outgoing one 6 back). One partly off the screen moves in to 16, and a wider one is scaled down to fit, as before.
+
 ## 0.62.26 (2026-12-01)
 
 `@plexui/ui` 0.62.26.

@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type Te
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -440,6 +440,8 @@ export function ProbesScreen() {
       <CardTitleProbe />
       <SkeletonStillProbe />
       <SectionHeadingProbe />
+      <ListActionProbe />
+      <PagerDragProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
         <Toolbar.Title>Orders</Toolbar.Title>
@@ -1350,7 +1352,56 @@ function SectionHeadingProbe() {
         Top picks for you
       </SectionHeading>
       <View testID="heading-opens-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      {/* Content that keeps 8 under its last picture before the heading and 9 over its circles after it */}
+      <SectionHeading contentInsets={{ before: 8, after: 9 }} testID="heading-inset">
+        People
+      </SectionHeading>
+      <View testID="heading-inset-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
       <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
+    </View>
+  )
+}
+
+/** A person's row that opens the person, and a Follow of its own at its end. */
+function ListActionProbe() {
+  const [opened, setOpened] = useState(0)
+  const [followed, setFollowed] = useState(0)
+  return (
+    <View>
+      <List>
+        <ListItem
+          label="Anna Petrova"
+          description="Designer"
+          onPress={() => setOpened((count) => count + 1)}
+          action={
+            <Button size="sm" pill color="secondary" variant="soft" onPress={() => setFollowed((count) => count + 1)} testID="row-action-follow">
+              Follow
+            </Button>
+          }
+          testID="row-action"
+        />
+      </List>
+      <Text variant="footnote" color="secondary" testID="row-action-state">{`Opened ${opened}, followed ${followed}`}</Text>
+    </View>
+  )
+}
+
+/** Three pages a mouse drags across; each page's button counts its presses. */
+function PagerDragProbe() {
+  const [page, setPage] = useState(0)
+  const [pressed, setPressed] = useState(0)
+  return (
+    <View>
+      <Pager page={page} onPageChange={setPage} testID="pager-drag" style={{ height: 120 }}>
+        {["One", "Two", "Three"].map((name) => (
+          <View key={name} style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
+            <Button onPress={() => setPressed((count) => count + 1)} testID={`pager-drag-${name}`}>
+              {`Page ${name}`}
+            </Button>
+          </View>
+        ))}
+      </Pager>
+      <Text variant="footnote" color="secondary" testID="pager-drag-state">{`Page ${page}, pressed ${pressed}`}</Text>
     </View>
   )
 }

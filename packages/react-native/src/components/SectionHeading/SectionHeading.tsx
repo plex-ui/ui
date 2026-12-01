@@ -22,6 +22,13 @@ export type SectionHeadingProps = {
   trailing?: ReactNode
   /** The heading starts the page: no room over it. @default false */
   first?: boolean
+  /**
+   * The room the content around the heading keeps inside its own frame, taken off the heading's space so that the 32
+   * over it and the 12 under it run to what shows: `before`, the room under the last of the section above (a List
+   * row's 8 under its picture); `after`, the room over what the content under it shows (a strip's over its circles).
+   * @default { before: 0, after: 0 }
+   */
+  contentInsets?: { before?: number; after?: number }
   /** The button's name for screen readers; the title by default. */
   accessibilityLabel?: string
   testID?: string
@@ -38,10 +45,10 @@ const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-androi
  * The heading of a page's section, as iOS 26's Music and App Store set one over a row of cards: the title in Title 2
  * bold (22/28; Material's Title Large on Android), in the brand's display face where it sets `--section-heading-font-family`,
  * 32 under the section before it and 12 over its content (`--section-heading-space-before`, `--section-heading-space-after`,
- * and `-android` on Android). With `onPress` it opens the whole collection, a chevron after the title (an arrow at the
+ * and `-android` on Android), to what the content shows when it says the room it keeps inside its frame (`contentInsets`). With `onPress` it opens the whole collection, a chevron after the title (an arrow at the
  * end on Android). Announced as a header, or as a button when it opens something.
  */
-export function SectionHeading({ children, onPress, chevron = onPress != null, trailing, first = false, accessibilityLabel, testID, style }: SectionHeadingProps) {
+export function SectionHeading({ children, onPress, chevron = onPress != null, trailing, first = false, contentInsets, accessibilityLabel, testID, style }: SectionHeadingProps) {
   const theme = useTheme()
   const android = theme.isAndroid
   // The chevron and the arrow point the way the heading reads
@@ -50,9 +57,10 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
   const lineHeight = theme.length(token(theme, "--section-heading-line-height"), 28)
   const family = theme.token("--section-heading-font-family")
   const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: android ? ("400" as const) : ("700" as const) } : null
+  // The space runs to what the content shows: the room it keeps inside its frame is taken off
   const space = {
-    marginTop: first ? 0 : theme.length(token(theme, "--section-heading-space-before"), 32),
-    marginBottom: theme.length(token(theme, "--section-heading-space-after"), 12),
+    marginTop: first ? 0 : Math.max(0, theme.length(token(theme, "--section-heading-space-before"), 32) - (contentInsets?.before ?? 0)),
+    marginBottom: Math.max(0, theme.length(token(theme, "--section-heading-space-after"), 12) - (contentInsets?.after ?? 0)),
   }
   const title = (
     <Text
