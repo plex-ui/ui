@@ -74,6 +74,9 @@ const ACCESSORY_PANEL_MOTION = {
 }
 type AccessoryPanelLook = (typeof ACCESSORY_PANEL)["ios"] | (typeof ACCESSORY_PANEL)["android"]
 
+/** How long a keyboard takes to come or go (iOS's 250ms, Android's a little longer), the trigger measured again after. */
+const KEYBOARD_SETTLE = 320
+
 /** The panel an accessory bar opened into: its size and the menu's close. A panel's content draws only inside it. */
 export const AccessoryPanelContext = createContext<{ width: number; height: number; close: () => void } | null>(null)
 /** The bar's More opens its panel through this, where the accessory has one. */
@@ -90,7 +93,8 @@ type PanelFrame = { x: number; y: number; width: number; height: number; radius:
 /**
  * The panel's frame: by the third of the screen the element is in, as the bar (at its left edge, its right edge or its
  * middle, `margin` from the screen's sides); its top `above` over the bar's (iOS), else its foot on the bar's, moved
- * down as far as the top edge asks and up from the bottom edge; no taller than the room between them.
+ * down as far as the top edge asks and up from the bottom edge, leaving `below` under it for the element that goes down
+ * with its foot; no taller than the room between them.
  */
 function accessoryPanelFrame({
   element,
@@ -99,6 +103,7 @@ function accessoryPanelFrame({
   margin,
   topEdge,
   bottomEdge,
+  below = 0,
   look,
 }: {
   element: { x: number; width: number }
@@ -108,6 +113,8 @@ function accessoryPanelFrame({
   margin: number
   topEdge: number
   bottomEdge: number
+  /** The room under the panel's foot the element takes (the bar's gap and the element), kept inside the bottom edge. */
+  below?: number
   look: AccessoryPanelLook
 }): PanelFrame {
   const width = Math.min(screen.width - margin * 2, Math.max(bar.width, look.minWidth))
@@ -122,8 +129,8 @@ function accessoryPanelFrame({
           ? element.x + element.width - width
           : centre - width / 2
   const x = Math.max(margin, Math.min(start, screen.width - margin - width))
-  const height = Math.max(bar.height, Math.min(look.height, screen.height - topEdge - bottomEdge))
-  const y = Math.min(Math.max(topEdge, look.above != null ? bar.top - look.above : bar.top + bar.height - height), screen.height - bottomEdge - height)
+  const height = Math.max(bar.height, Math.min(look.height, screen.height - topEdge - bottomEdge - below))
+  const y = Math.max(topEdge, Math.min(Math.max(topEdge, look.above != null ? bar.top - look.above : bar.top + bar.height - height), screen.height - bottomEdge - below - height))
   return { x, y, width, height, radius: look.radius }
 }
 
@@ -290,6 +297,20 @@ function MenuRoot({ children, open: openProp, onOpenChange }: MenuProps) {
   const open = openProp ?? own
   // A menu opened from outside (the controlled `open`) is placed at its trigger too
   const { anchor, row, place, setTrigger, setRowFrame } = useMenuAnchor(open)
+  // A keyboard coming or going under an open menu moves what opened it (a chat composer's add rides the keyboard): the
+  // menu follows its trigger, measured again as the keyboard moves and once it has settled, never left where it was
+  const keyboardHeight = useKeyboardHeight(open)
+  const drawnKeyboard = useKeyboardInset()
+  const keyboardTop = Platform.OS === "web" ? drawnKeyboard : keyboardHeight
+  const placedOver = useRef(keyboardTop)
+  useEffect(() => {
+    if (placedOver.current === keyboardTop) return
+    placedOver.current = keyboardTop
+    if (!open) return
+    place()
+    const settled = setTimeout(() => place(), KEYBOARD_SETTLE)
+    return () => clearTimeout(settled)
+  }, [keyboardTop, open, place])
   const [header, setHeader] = useState(false)
   const [bottomBar, setBottomBar] = useState(false)
   const [covered, setCovered] = useState(false)
@@ -752,7 +773,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // The panel the bar opens into, once the bar is placed
   const barPanel =
     accessory && size != null && barSize != null
-      ? accessoryPanelFrame({ element: seen, bar: { width: barWidth, top: barTop, height: barHeight, x: tailed ? barLeft : undefined }, screen: window, margin: fit, topEdge, bottomEdge, look: ACCESSORY_PANEL.ios })
+      ? accessoryPanelFrame({ element: seen, bar: { width: barWidth, top: barTop, height: barHeight, x: tailed ? barLeft : undefined }, screen: window, margin: fit, topEdge, bottomEdge, below: barOff + seen.height, look: ACCESSORY_PANEL.ios })
       : null
   // As the bar opens into its panel the element goes down with the panel's foot, as the messenger's message does under
   // its reactions panel: from the bar's foot to the panel's

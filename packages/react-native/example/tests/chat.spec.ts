@@ -1194,6 +1194,26 @@ test("iOS group chat: a photo's menu saves it where words' speaks them; with rea
   await expect(page.getByText(/Menu: Save Photo$/)).toBeVisible()
 })
 
+/**
+ * A photo too tall for the panel and itself in a short window: the panel keeps it inside the screen, standing higher
+ * and shorter, rather than send the photo past the screen's foot as it goes down under the panel.
+ */
+test("iOS group chat: a tall photo's panel leaves it its room in a short window", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 600 })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await openGroupMenu(page, "group-nora-photo")
+  await page.getByTestId("group-nora-photo-bar-more").click()
+  const panel = page.getByRole("group", { name: "Emoji" })
+  await expect(panel).toBeVisible()
+  await page.waitForTimeout(700)
+  const box = (await panel.boundingBox())!
+  const photo = (await page.getByTestId("group-nora-photo-bubble").last().locator(":scope > div").first().boundingBox())!
+  expect(box.height).toBeLessThan(300)
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(photo.y).toBeGreaterThanOrEqual(box.y + box.height)
+  expect(photo.y + photo.height).toBeLessThanOrEqual(600)
+})
+
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, isMobile: true })
 

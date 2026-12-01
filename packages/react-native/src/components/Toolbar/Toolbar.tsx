@@ -533,10 +533,13 @@ function BarTitle({
   start,
   plain = false,
   afterLeading = false,
+  room,
 }: {
   title: ToolbarTitleProps
   large: boolean
   start: boolean
+  /** The width the bar's middle can take, once laid out: its row less its padding and its sides' items. */
+  room?: number
   /** In an opaque Android bar. */
   plain?: boolean
   /** Leading items stand before it. */
@@ -545,7 +548,7 @@ function BarTitle({
   const theme = useTheme()
   const subtitle = title.subtitle != null && title.subtitle !== false
   const android = theme.isAndroid
-  if (title.avatar != null && !large) return <ConversationTitle title={title} plain={plain} afterLeading={afterLeading} />
+  if (title.avatar != null && !large) return <ConversationTitle title={title} plain={plain} afterLeading={afterLeading} room={room} />
   // Android's title: Medium 17, centered in the 46dp row of its circles, a subtitle 14 in the gray of secondary text
   // under it (a glass bar). Set from the start, it stands 76dp in after a back button and 24dp with none:
   // 18 past the bar's gutter and the gap after the back button. In an opaque bar Medium 18 over the subtitle in the
@@ -618,7 +621,7 @@ function avatarAt(avatar: ReactNode, size: number) {
 }
 
 /** A conversation's title: the picture over the name's glass capsule on iOS, beside the name on Android. */
-function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitleProps; plain: boolean; afterLeading: boolean }) {
+function ConversationTitle({ title, plain, afterLeading, room }: { title: ToolbarTitleProps; plain: boolean; afterLeading: boolean; room?: number }) {
   const theme = useTheme()
   const name = textOf(title.children)
   const subtitle = title.subtitle != null && title.subtitle !== false
@@ -645,7 +648,7 @@ function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitle
   }
   if (title.avatarPlacement === "end") {
     // The name over its status in a glass capsule; the picture is the bar's last item (EndAvatar)
-    return <EndTitle title={title} role={role} />
+    return <EndTitle title={title} role={role} room={room} />
   }
   const m = TOOLBAR_CONVERSATION.ios
   // The chevron's glyph is 7 of 21 wide and 12.25 tall, 7.875 in from its box's start and 6.125 from its end
@@ -666,7 +669,7 @@ function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitle
 }
 
 /** A conversation's name over its status, or who is typing, in a glass capsule (`avatarPlacement="end"`, iOS). */
-function EndTitle({ title, role }: { title: ToolbarTitleProps; role: object }) {
+function EndTitle({ title, role, room }: { title: ToolbarTitleProps; role: object; room?: number }) {
   const theme = useTheme()
   const e = TOOLBAR_CONVERSATION.iosEnd
   const press = title.onPress
@@ -690,7 +693,7 @@ function EndTitle({ title, role }: { title: ToolbarTitleProps; role: object }) {
   ) : null
   return (
     <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
-      <Glass radius={e.capsule / 2} interactive={!!press} style={{ height: e.capsule, minWidth: Math.max(0, Math.min(e.minText + e.inset * 2, width - e.sides * 2)) }}>
+      <Glass radius={e.capsule / 2} interactive={!!press} style={{ height: e.capsule, minWidth: Math.max(0, Math.min(e.minText + e.inset * 2, room ?? width - e.sides * 2)) }}>
         <View style={[styles.conversationLines, { paddingHorizontal: e.inset }]}>
           <Text numberOfLines={1} weight="semibold" align="center" style={{ fontSize: 17, lineHeight: subtitle ? 20 : 22 }}>
             {title.children}
@@ -707,26 +710,30 @@ function EndTitle({ title, role }: { title: ToolbarTitleProps; role: object }) {
  * above as it shows, in 0.2s.
  */
 function SwapLine({ id, still, children }: { id: string; still: boolean; children: ReactNode }) {
+  // The line shown (its id and its last content, which goes as the next comes) and each change's run of the swap
   const [shown, setShown] = useState({ id, children })
   const [leaving, setLeaving] = useState<ReactNode>(null)
+  const [swaps, setSwaps] = useState(0)
   const [progress] = useState(() => new Animated.Value(1))
-  useEffect(() => {
-    if (id === shown.id) {
-      if (children !== shown.children) setShown({ id, children })
-      return
-    }
+  if (id !== shown.id) {
     setLeaving(still ? null : shown.children)
     setShown({ id, children })
-    if (still) return
+    if (!still) setSwaps((count) => count + 1)
+  } else if (children !== shown.children) setShown({ id, children })
+  // Before the frame is drawn, so the coming line never shows at once
+  useLayoutEffect(() => {
+    if (swaps === 0) return
     progress.setValue(0)
-    Animated.timing(progress, { toValue: 1, duration: 200, easing: curves.easeInOut, useNativeDriver: Platform.OS !== "web" }).start(({ finished }) => {
+    const swap = Animated.timing(progress, { toValue: 1, duration: 200, easing: curves.easeInOut, useNativeDriver: Platform.OS !== "web" })
+    swap.start(({ finished }) => {
       if (finished) setLeaving(null)
     })
-  }, [id, children, shown, still, progress])
+    return () => swap.stop()
+  }, [swaps, progress])
   return (
     <View style={styles.swap}>
       <Animated.View style={{ opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }] }}>
-        {id === shown.id ? children : shown.children}
+        {children}
       </Animated.View>
       {leaving != null ? (
         <Animated.View
@@ -935,7 +942,8 @@ function ToolbarRoot({
   // from 8 above the tab bar's line: the screen's color fading in over 60dp in
   // four even steps (0, 0x60, 0xB0, 0xE8 of 285) and staying at 0xE8/285 (81%) down to the edge
   // A conversation's bar on iOS (its picture at the end), floating, draws the messenger's edge over the transcript
-  const conversationEdge = top && !android && floating && title?.props.avatar != null && title.props.avatarPlacement === "end"
+  // unless a background is set
+  const conversationEdge = background == null && top && !android && floating && title?.props.avatar != null && title.props.avatarPlacement === "end"
   const backdrop = conversationEdge ? (
     <SoftTopFade fill={withAlpha(canvas, CONVERSATION_EDGE.alpha)} below={CONVERSATION_EDGE.below} tail={CONVERSATION_EDGE.tail} stops={CONVERSATION_EDGE.stops} />
   ) : plain ? (
@@ -985,6 +993,19 @@ function ToolbarRoot({
   // it or touch it, as iOS does. A side with nothing beside it (no middle, the other side empty) keeps no gap: a bar
   // of one side's items is as wide as they are, so a tip set at the bar points at their middle
   const [sideWidths, setSideWidths] = useState({ leading: 0, trailing: 0 })
+  // The room the middle can take: the bar's row less its padding and its sides' items with their gaps (a side's
+  // least width), the most a conversation's capsule may ask for its least width
+  const titleRoom =
+    frame && sideStyle
+      ? Math.max(
+          0,
+          frame.width -
+            gutter * 2 -
+            (safeArea ? insets.left + insets.right : 0) -
+            (sideWidths.leading ? sideWidths.leading + slotGap(theme, bar) : 0) -
+            (sideWidths.trailing ? sideWidths.trailing + slotGap(theme, bar) : 0),
+        )
+      : undefined
   const sideMin = (width: number, other: number) =>
     sideStyle ? { minWidth: width ? width + (middleKey !== "none" || other > 0 ? slotGap(theme, bar) : 0) : 0 } : null
   const measured = (key: keyof typeof sideWidths, element?: ReactElement) =>
@@ -1027,7 +1048,7 @@ function ToolbarRoot({
     android ? { opacity: search ? open : shut, transform: menu ? shift(search ? -1 : 0, search ? 0 : 1) : [] } : null
   const track = (key: string) => (android ? swap.measure(key) : undefined)
   const titleBox = (alignStart: boolean, hold: boolean) => {
-    const drawn = <Held hold={hold}>{title && !hold ? <BarTitle title={title.props} large={false} start={start} plain={plain} afterLeading={!!leading} /> : null}</Held>
+    const drawn = <Held hold={hold}>{title && !hold ? <BarTitle title={title.props} large={false} start={start} plain={plain} afterLeading={!!leading} room={titleRoom} /> : null}</Held>
     // The large title's inline turn, unread until it shows
     if (collapsing) {
       return (

@@ -249,3 +249,31 @@ test("iOS: over the drawn keyboard a press keeps the keys up, the menu opens ove
   for (let index = start + 2; index < reached; index++) expect(frames[index] - frames[index - 2]).toBeGreaterThan(0.1)
   expect(await root.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("26px")
 })
+
+/**
+ * The keys going while the add's menu is open over them (the screen's focus gone elsewhere): the composer goes down
+ * with them and the menu with its button, its foot on the button's again, never left over the keys' place.
+ */
+test("iOS: the add's menu follows its button down as the drawn keys go", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("composer-keys-open").click()
+  const input = page.getByTestId("composer-keys-input")
+  await input.click()
+  await expect(page.getByTestId("keyboard")).toBeVisible()
+  await page.waitForTimeout(600)
+  const add = page.getByTestId("composer-keys-add")
+  const at = (await add.boundingBox())!
+  await add.click()
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await page.waitForTimeout(500)
+  // The focus leaves the menu for no field: the keys go
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await expect(page.getByTestId("keyboard")).toBeHidden()
+  await page.waitForTimeout(800)
+  const down = (await add.boundingBox())!
+  expect(down.y - at.y).toBeGreaterThan(150)
+  await expect(menu).toBeVisible()
+  const panel = (await menu.boundingBox())!
+  expect(panel.y + panel.height).toBeCloseTo(down.y + down.height, 0)
+})

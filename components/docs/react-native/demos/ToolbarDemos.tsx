@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Composer, IconButton, Input, List, ListItem, Message, NavigationButton, SegmentedControl, Toolbar, ToolbarInsetProvider, useTheme, useToolbarInset } from '@plexui/react-native';
+import { Button, Composer, IconButton, Input, List, ListItem, Message, NavigationButton, SegmentedControl, Toolbar, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
 import { ChevronLeftLg, ChevronRightLg, Clip, DotsHorizontal, DotsVertical, Filter, PlusLg, SearchLg, SearchSm, Share, ShareAndroid, Tag } from '@plexui/react-native/icons';
 import { Animated, Easing, I18nManager, ScrollView, StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -750,16 +750,18 @@ function ConversationScreen({ placement }: { placement: (typeof AVATAR_PLACEMENT
   const bar = useToolbarInset();
   const [text, setText] = useState('');
   const [details, setDetails] = useState(0);
+  // The conversation's gray canvas, under the white incoming bubbles and the bars' edges
+  const canvas = messageCanvasColor(useTheme());
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: canvas }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
         <Message.Time day="Today" time="09:41" />
         <Message group="first">Are you free on Saturday?</Message>
         <Message group="last">The lake, if the weather holds</Message>
         {details > 0 ? <Message.System>{`Opened the details ${details === 1 ? 'once' : `${details} times`}`}</Message.System> : null}
       </ScrollView>
-      <ChatBar placement={placement} onDetails={() => setDetails((count) => count + 1)} />
-      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} addIcon={<Clip />} onAdd={() => undefined} onVoice={() => undefined} />
+      <ChatBar placement={placement} canvasColor={canvas} onDetails={() => setDetails((count) => count + 1)} />
+      <Composer floating canvasColor={canvas} value={text} onChangeText={setText} onSend={() => setText('')} addIcon={<Clip />} onAdd={() => undefined} onVoice={() => undefined} />
     </View>
   );
 }

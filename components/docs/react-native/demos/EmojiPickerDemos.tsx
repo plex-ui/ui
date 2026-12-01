@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Avatar, Composer, ContextMenu, EmojiPicker, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
+import { Avatar, Composer, ContextMenu, EmojiPicker, Message, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
 import { Clip, Copy, Reply } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
 import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
@@ -36,6 +36,8 @@ type Settings = { recents: boolean; closes: boolean; open: boolean; onOpenChange
  */
 function Chat({ recents, closes, open, onOpenChange }: Settings) {
   const bar = useToolbarInset();
+  // The conversation's gray canvas, under the white incoming bubbles, the bar's edge and the composer's
+  const canvas = messageCanvasColor(useTheme());
   const [text, setText] = useState('');
   const [used, setUsed] = useState(['❤️', '👍', '😂', '🔥', '🙏']);
   // The bubble the picker reacts to, and the reactions so far
@@ -48,7 +50,7 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
       return [...was.filter((one) => !(one.mine && one.id === id)), ...(same ? [] : [{ id, symbol, mine: true }])];
     });
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: canvas }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
         <Message.Time day="Today" time="09:41" />
         {MESSAGES.map((message) => (
@@ -95,8 +97,8 @@ function Chat({ recents, closes, open, onOpenChange }: Settings) {
           </Message>
         ))}
       </ScrollView>
-      <ChatBar />
-      <Composer floating value={text} onChangeText={setText} onSend={() => setText('')} addIcon={<Clip />} onAdd={() => undefined} onVoice={() => undefined} />
+      <ChatBar canvasColor={canvas} />
+      <Composer floating canvasColor={canvas} value={text} onChangeText={setText} onSend={() => setText('')} addIcon={<Clip />} onAdd={() => undefined} onVoice={() => undefined} />
       <EmojiPicker
         open={open}
         onOpenChange={onOpenChange}

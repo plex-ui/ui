@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Composer, EmojiKeyboard, Message, ToolbarInsetProvider, useToolbarInset } from '@plexui/react-native';
+import { Composer, EmojiKeyboard, Message, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
 import { Clip, Keyboard, SimpleSmile } from '@plexui/react-native/icons';
 import { ScrollView, View } from 'react-native';
 import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
@@ -13,17 +13,19 @@ type Settings = { recents: boolean; clears: boolean; keyboard: boolean; backspac
 /** A chat: its bar, the conversation, its composer and the emoji panel in the keyboard's place. */
 function Chat({ recents, clears, keyboard, backspace }: Settings) {
   const bar = useToolbarInset();
+  // The conversation's gray canvas, under the white incoming bubbles and the bar's edge
+  const canvas = messageCanvasColor(useTheme());
   const [text, setText] = useState('');
   const [panel, setPanel] = useState(true);
   const [used, setUsed] = useState(['😂', '❤️', '👍', '🔥', '🥳', '😅']);
   // The docs build types the package as an untyped module: the field's ref by what the demo calls on it
   const field = useRef<{ focus: () => void; blur: () => void } | null>(null);
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: canvas }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: 8 }}>
         <Message group="single">Send me something nice</Message>
       </ScrollView>
-      <ChatBar />
+      <ChatBar canvasColor={canvas} />
       <Composer
         value={text}
         onChangeText={setText}
