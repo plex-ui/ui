@@ -213,9 +213,10 @@ function metrics(theme: Theme): Metrics {
 
 /**
  * The bubble's colors: outgoing in the accent with its on color on iOS (a brand sets `--message-outgoing-background`
- * and `--message-outgoing-color`), Material's primary container under the body text on Android; incoming the
- * Messages gray (233,233,235 / 38,38,41 measured) on iOS, the surface container on Android (Google Messages:
- * 241,240,247 / 47,48,54).
+ * and `--message-outgoing-color`), Material's primary container under the body text on Android; incoming on iOS a
+ * grouped list's cell, white on the gray of `messageCanvasColor` in the light theme (as the messenger's default theme
+ * and WhatsApp keep others' bubbles white over a tinted wallpaper), 38,38,41 in the dark (Messages, measured); the
+ * surface container on Android (Google Messages: 241,240,247 / 47,48,54).
  */
 export function messageColors(theme: Theme, direction: MessageDirection): { background: string; color: string } {
   const dark = theme.scheme === "dark"
@@ -234,10 +235,18 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
           : theme.material.surfaceContainer
         : dark
           ? "rgb(38, 38, 41)"
-          : "rgb(233, 233, 235)",
+          : theme.colors.groupedSurface,
     ),
     color: theme.color("--message-incoming-color", theme.isAndroid ? theme.material.onSurface : theme.colors.text),
   }
+}
+
+/**
+ * The conversation's canvas, under its bubbles: on iOS a grouped list's gray (black at night), so others' white
+ * bubbles stand on it as its cells do; on Android the screen's surface, as Google Messages'. --message-canvas.
+ */
+export function messageCanvasColor(theme: Theme): string {
+  return theme.color("--message-canvas", theme.isAndroid ? theme.colors.background : theme.colors.groupedBackground)
 }
 
 /**
@@ -1086,7 +1095,9 @@ const ReactionToneContext = createContext<ReactionTone | null>(null)
 function reactionTone(theme: Theme, direction: MessageDirection | "page"): ReactionTone {
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
   if (direction === "page") {
-    const page = theme.colors.background
+    // On the light gray canvas a row on the page stands on an incoming bubble's white, as the messenger's plate on a
+    // wallpaper; at night on the black page
+    const page = !theme.isAndroid && theme.scheme !== "dark" ? messageColors(theme, "incoming").background : theme.colors.background
     return { mine: accent, mineInk: page, other: tint(accent, page, 0.1), otherInk: accent }
   }
   const colors = messageColors(theme, direction)

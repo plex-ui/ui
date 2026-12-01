@@ -1,6 +1,7 @@
 import {
   Avatar,
   AvatarGroup,
+  Button,
   Composer,
   ContextMenu,
   EmojiKeyboard,
@@ -8,6 +9,7 @@ import {
   IconButton,
   Menu,
   Message,
+  messageCanvasColor,
   messageReactionSummary,
   NavigationButton,
   NO_MESSAGE_REACTIONS,
@@ -160,7 +162,12 @@ export function ChatScreen() {
   const [note, setNote] = useState("")
   const [noteRecents, setNoteRecents] = useState<string[]>(["😂", "❤️", "👍", "🔥", "🥳", "😅"])
   const noteField = useRef<ComponentRef<typeof TextInput>>(null)
-  const android = useTheme().isAndroid
+  const theme = useTheme()
+  const android = theme.isAndroid
+  // The conversation's canvas: others' white bubbles stand on its gray on iOS, the bar's and the composer's edge fade
+  // into it
+  const canvas = messageCanvasColor(theme)
+  const [typing, setTyping] = useState(false)
   const [details, setDetails] = useState(0)
   // The reader's own reaction in the bubble, Sam's heart beside it; a press on the reader's takes it back
   const [mine, setMine] = useState<string | null>("\u{1F44D}")
@@ -266,8 +273,8 @@ export function ChatScreen() {
         title="Group chat"
         note={`A messenger's group: the day, a service line, names in the bubbles in their colors, the pictures by the last of a run, times and checks, a photo; reactions as the messenger keeps them, one capsule per emoji, pictures while three at most, else counts; a touch and hold on any message: the bar with its tail, who reacted, the items. Sent: ${groupSent.length}. Menu: ${groupLast}`}
       >
-        <View style={styles.bleed} testID="group">
-          <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="group-bar">
+        <View style={[styles.bleed, { backgroundColor: canvas }]} testID="group">
+          <Toolbar safeArea={false} background={android ? "hard" : undefined} canvasColor={canvas} testID="group-bar">
             <Toolbar.Leading>
               <NavigationButton action="back" />
             </Toolbar.Leading>
@@ -331,6 +338,7 @@ export function ChatScreen() {
               if (text) setGroupSent((was) => [...was, text])
               setGroupDraft("")
             }}
+            canvasColor={canvas}
             addIcon={<Clip />}
             addLabel="Attach"
             onAdd={() => undefined}
@@ -366,6 +374,7 @@ export function ChatScreen() {
                 avatar={<Avatar name="Lake trip" variant="gradient" />}
                 avatarPlacement="end"
                 subtitle="3 members"
+                typing={typing ? "Sam" : undefined}
                 onPress={() => setDetails((count) => count + 1)}
               >
                 Lake trip
@@ -373,9 +382,14 @@ export function ChatScreen() {
             </Toolbar>
           </View>
         )}
+        {android ? null : (
+          <Button variant="soft" size="sm" onPress={() => setTyping((was) => !was)} testID="chat-bar-typing">
+            {typing ? "Stop typing" : "Sam types"}
+          </Button>
+        )}
       </Section>
       <Section title="Conversation" note="Runs from one sender, the time between them, a status under the last outgoing">
-        <View style={styles.bleed} testID="chat">
+        <View style={[styles.bleed, { backgroundColor: canvas }]} testID="chat">
           <Message.System>You're connected</Message.System>
           <Message.Time day="Today" time="09:41" />
           <Message direction="outgoing" testID="chat-out-1">
@@ -397,7 +411,7 @@ export function ChatScreen() {
         </View>
       </Section>
       <Section title="Failed, author, photo" note="A send that failed retries; a group chat names the sender; a photo fills its bubble">
-        <View style={styles.bleed}>
+        <View style={[styles.bleed, { backgroundColor: canvas }]}>
           <Message
             direction="outgoing"
             failed={!sent}
@@ -416,7 +430,7 @@ export function ChatScreen() {
         </View>
       </Section>
       <Section title="Menu" note={`A touch and hold lifts the bubble with its tail, reactions over it. Last: ${last}`}>
-        <View style={styles.bleed}>
+        <View style={[styles.bleed, { backgroundColor: canvas }]}>
           <Message
             direction="outgoing"
             testID="chat-menu"
@@ -458,7 +472,7 @@ export function ChatScreen() {
         />
       </Section>
       <Section title="Reactions panel" note={`The bar's chevron opens it into every emoji, the menu going. Last: ${panelLast}`}>
-        <View style={styles.bleed}>
+        <View style={[styles.bleed, { backgroundColor: canvas }]}>
           <Message
             direction="outgoing"
             testID="chat-reactions"
@@ -498,7 +512,7 @@ export function ChatScreen() {
         </View>
       </Section>
       <Section title="Reacted" note={`Reactions in the bubble, with who gave them or a count, the time at the row's end; under a photo outside it. Mine: ${mine ?? "None"}`}>
-        <View style={styles.bleed}>
+        <View style={[styles.bleed, { backgroundColor: canvas }]}>
           <Message time="09:40" testID="chat-time-line">
             See you at the lake
           </Message>

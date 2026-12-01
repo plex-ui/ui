@@ -6,9 +6,45 @@ metaDescription: "A React Native context menu: a touch and hold opens a glass me
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
-export const overviewCode = `import { ContextMenu, List, ListItem } from "@plexui/react-native"
-import { Copy, RemoveTrash, Share } from "@plexui/react-native/icons"
+export const overviewCode = `import { ContextMenu, List, ListItem, Message } from "@plexui/react-native"
+import { Copy, EditPencil, RemoveTrash, Reply, Share } from "@plexui/react-native/icons"
 
+const reactions = [["👍", "Thumbs Up"], ["😁", "Grinning"], ["🔥", "Fire"], ["❤️‍🔥", "Heart on Fire"], ["🤯", "Exploding Head"], ["😢", "Crying"], ["😍", "Heart Eyes"]]
+
+// A message: its menu is the Message's own, a ContextMenu with the bubble as its trigger (shape="element") and the
+// bar of reactions over it, the tail on iOS
+<Message
+  direction="outgoing"
+  reacted={given.results.length > 0 ? <Message.Reactions reactions={given} avatar={avatarOf} onPress={react} /> : undefined}
+  reactions={
+    <>
+      {reactions.map(([emoji, name]) => (
+        <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={mine === emoji} onPress={() => react(emoji)}>
+          {emoji}
+        </ContextMenu.AccessoryItem>
+      ))}
+      <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" />
+      <ContextMenu.AccessoryEmojiPanel
+        emojis={emojis}
+        groups={groups}
+        recents={[...reactions.map(([emoji]) => emoji), ...recents]}
+        onSelect={(emoji) => react(emoji.symbol)}
+      />
+    </>
+  }
+  menu={
+    <>
+      <ContextMenu.Item icon={<Reply />} onSelect={reply}>Reply</ContextMenu.Item>
+      <ContextMenu.Item icon={<Copy />} onSelect={copy}>Copy</ContextMenu.Item>
+      <ContextMenu.Item icon={<EditPencil />} onSelect={edit}>Edit</ContextMenu.Item>
+      <ContextMenu.Item icon={<RemoveTrash />} danger onSelect={remove}>Delete</ContextMenu.Item>
+    </>
+  }
+>
+  Yes, 7 at the usual place
+</Message>
+
+// A list's row: lifted on the preview's card
 <List>
   {notes.map((note) => (
     <ContextMenu key={note.id}>
@@ -23,45 +59,18 @@ import { Copy, RemoveTrash, Share } from "@plexui/react-native/icons"
       </ContextMenu.Content>
     </ContextMenu>
   ))}
-</List>`
+</List>
 
-export const ownShapeCode = `import { ContextMenu, Text } from "@plexui/react-native"
-import { Pressable } from "react-native"
-
+// An element of your own that draws its own shape, with a bar of its own
 <ContextMenu>
-  <ContextMenu.Trigger radius={18} shape="element">
-    <Pressable onLongPress={() => {}} style={{ borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: bubble }}>
-      <Text>Yes, 7 at the usual place</Text>
-    </Pressable>
+  <ContextMenu.Trigger shape="element" radius={18}>
+    <Bubble onLongPress={() => {}}>Yes, 7 at the usual place</Bubble>
   </ContextMenu.Trigger>
-  <ContextMenu.Content aria-label="Message">
-    <ContextMenu.Item icon={<Reply />} onSelect={reply}>Reply</ContextMenu.Item>
-    <ContextMenu.Item icon={<Copy />} onSelect={copy}>Copy</ContextMenu.Item>
-    <ContextMenu.Separator />
-    <ContextMenu.Item icon={<RemoveTrash />} danger onSelect={remove}>Delete</ContextMenu.Item>
-  </ContextMenu.Content>
-</ContextMenu>`
-
-export const accessoryCode = `import { ContextMenu } from "@plexui/react-native"
-
-const reactions = [["❤️", "Heart"], ["👍", "Thumbs Up"], ["👎", "Thumbs Down"], ["😂", "Ha Ha"], ["‼️", "Exclamation Marks"], ["❓", "Question Mark"]]
-
-<ContextMenu>
-  <ContextMenu.Trigger radius={18} shape="element">
-    <Bubble>Yes, 7 at the usual place</Bubble>
-  </ContextMenu.Trigger>
-  <ContextMenu.Accessory accessibilityLabel="Reactions">
-    {reactions.map(([emoji, name]) => (
-      <ContextMenu.AccessoryItem key={name} accessibilityLabel={name} selected={reaction === emoji} onPress={() => react(emoji)}>
-        {emoji}
-      </ContextMenu.AccessoryItem>
-    ))}
-    <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" />
-    <ContextMenu.AccessoryEmojiPanel emojis={emojis} groups={groups} recents={recents} onSelect={(emoji) => react(emoji.symbol)} />
+  <ContextMenu.Accessory accessibilityLabel="Reactions" tail>
+    {/* ContextMenu.AccessoryItem…, More, ContextMenu.AccessoryEmojiPanel */}
   </ContextMenu.Accessory>
   <ContextMenu.Content aria-label="Message">
     <ContextMenu.Item icon={<Reply />} onSelect={reply}>Reply</ContextMenu.Item>
-    <ContextMenu.Item icon={<Copy />} onSelect={copy}>Copy</ContextMenu.Item>
   </ContextMenu.Content>
 </ContextMenu>`
 
@@ -71,30 +80,20 @@ A menu from a button is a [Menu](/react-native/components/menu).
 
 ## Examples
 
+<span id="own-shape" />
+<span id="accessory" />
+
 ### Overview
 
 <ComponentPreview details={<>
-  <p>A touch and hold on the element opens its menu after half a second; a tap still runs the element's own press, here opening the note. On the web a right click opens it too. On iOS 27 the screen dims (black at 20%, 50% at night, over a 30px blur on the web) and the element stays clear over it, lifted, its corners rounded to half its height up to 30 and a soft shadow around it, as iOS lifts a context menu's preview; the glass menu of <a href="/react-native/components/menu">Menu</a> stands 16 under it, or over it when the element is in the lower half of the screen, and keeps to where the element stands: its left edge in the left third of the screen, its right edge in the right third, its centre otherwise (a full-width row, as here). A tap on the dimming closes it. On Android it is Material's popup under the element at its end, the screen dimmed around the element.</p>
-  <p>The items are Menu's: <code>ContextMenu.Item</code> with an <code>icon</code>, <code>danger</code> for a destructive one, <code>ContextMenu.Separator</code> and <code>ContextMenu.Label</code>; items that say <code>checked</code> make a set of options with a checkmark, as in Menu. With <code>open</code> the menu measures the element as it opens; a turn of the screen closes it. Delete takes the note off the list. VoiceOver and TalkBack reach the menu through the element's long-press action.</p>
-</>} code={overviewCode} previewMinHeight={168}>
+  <p>The conversation pages&apos; one chat, a group&apos;s (the <a href="/react-native/components/message">Message</a> and <a href="/react-native/components/composer">Composer</a> pages show the same), the menu opened from any of its messages, or with <code>element</code> a list&apos;s notes; <code>reactions</code> sets the bar of reactions over the message and <code>emojiPanel</code> its More opening into every emoji. A message&apos;s menu is the <a href="/react-native/components/message">Message</a>&apos;s own: <code>menu</code> and <code>reactions</code> make a ContextMenu with the bubble as its trigger, so the message, its bar and its reactions under it (<code>Message.Reactions</code>) are one component.</p>
+  <p>A touch and hold on the element opens its menu after half a second; a tap still runs the element&apos;s own press, here opening the note. On the web a right click opens it too. On iOS 27 the screen dims (black at 20%, 50% at night, over a 30px blur on the web) and the element stays clear over it, lifted; the glass menu of <a href="/react-native/components/menu">Menu</a> stands 16 under it, or over it when the element is in the lower half of the screen, and keeps to where the element stands: its left edge in the left third of the screen, its right edge in the right third, its centre otherwise (a full-width row). A tap on the dimming closes it. On Android it is Material&apos;s popup under the element at its end, the screen dimmed around the element. The items are Menu&apos;s: <code>ContextMenu.Item</code> with an <code>icon</code>, <code>danger</code> for a destructive one, <code>ContextMenu.Separator</code> and <code>ContextMenu.Label</code>; items that say <code>checked</code> make a set of options with a checkmark, as in Menu. With <code>open</code> the menu measures the element as it opens; a turn of the screen closes it. VoiceOver and TalkBack reach the menu through the element&apos;s long-press action.</p>
+  <p>A row lifts on the preview&apos;s card: its corners rounded to half its height up to 30 and a soft shadow around it, as iOS lifts a context menu&apos;s preview. An element that draws its own shape, such as a chat bubble, is the trigger with <code>shape=&quot;element&quot;</code> and its <code>radius</code>: on iOS it lifts as it is, with no card behind it, no clip and no shadow, as the messenger lifts a message; on Android the dimming is cut around it at its corners. A <code>radius</code> alone keeps the card at those corners.</p>
+  <p><code>ContextMenu.Accessory</code>, a part beside the trigger and the content, sets a bar of items over the lifted element, coming and going with the menu: a row of reactions with More at its end, as Tapback in Messages and a messenger&apos;s reactions. On iOS it is a glass capsule 46 tall, its items 36 across at 8 apart and 6 from its ends, More 30 in the middle of the last item&apos;s room (seven reactions and More make it 356, as the messenger&apos;s), its foot 7 over the element; the menu stands under the element, and an element too near the top of the screen comes down to leave the bar its room. On Android it is a popup card 48dp tall 8dp over the element, its items 40dp and More 32dp. Each item is a <code>ContextMenu.AccessoryItem</code>: an emoji, drawn at 28, or an element of your own, named by its <code>accessibilityLabel</code>; <code>selected</code> marks the one already chosen with a gray circle; <code>more</code> is the bar&apos;s More. A press runs <code>onPress</code> and closes the menu (<code>closes=&#123;false&#125;</code> keeps it open). The bar is a toolbar to VoiceOver and TalkBack; on the web Tab reaches it after the menu&apos;s items and the arrows move round it.</p>
+  <p><code>tail</code> gives the bar a messenger&apos;s tail on iOS: two drops of the bar&apos;s glass, 16 and 8, from the bar&apos;s foot down to the element&apos;s corner, the foot 8 over the element, the bar by the element&apos;s side with more room, 28 past its far edge and at least 18 from the screen&apos;s edge (<code>ACCESSORY_TAIL</code>). A Message with <code>reactions</code> sets it. The menu&apos;s first item can say who reacted, their pictures at its end (<code>ContextMenu.Item</code>&apos;s <code>trailing</code>).</p>
+  <p>A <code>ContextMenu.AccessoryEmojiPanel</code> among the bar&apos;s parts makes its More a chevron that opens the bar into a panel of every emoji, as the messenger&apos;s reactions in its open-source code: the bar&apos;s glass grows into a panel the bar&apos;s width (at least 300) and 300 tall, its corners 23, its top 96 over the bar&apos;s so its first row stands where the bar&apos;s reactions did, growing down as the element goes down with its foot, the tail staying between them, and the menu going. Inside, a strip of the groups over a hairline 42 down (its items 28 round, 8 down, every 36 from 11 in; the kit&apos;s icon for each of Unicode&apos;s groups unless a group brings its own, a clock for the first), the search field 9 under it, 12 from the sides and 36 tall, then the grid: items 36 every 44 from 6 in and every 45 down, the emoji 30, each group 18 under the one before with its heading (13 medium, uppercase). The first group has no heading: give it the bar&apos;s reactions and then the recent ones (<code>recents</code>), as the messenger does, and they stand where the bar&apos;s did. On Android the emoji keyboard&apos;s strip and the sheet&apos;s square columns, the card&apos;s foot on the bar&apos;s. The emoji come from your app (<code>emojis</code>, <code>groups</code>), as the <a href="/react-native/components/emoji-picker">Emoji Picker</a>&apos;s; a pick calls <code>onSelect</code> and closes the menu.</p>
+</>} code={overviewCode} previewMinHeight={720}>
   <RNExample demo="context-menu/Overview" />
-</ComponentPreview>
-
-### Own shape
-
-<ComponentPreview details={<>An element that draws its own shape, such as a chat bubble, is the trigger alone, with <code>shape="element"</code> and its <code>radius</code>. On iOS it lifts as it is, with no card behind it, no clip and no shadow, as the messenger lifts a message (a photo's reactions under it leave room at their side, which a shadow of the element's box drew as a plate); on Android the dimming is cut around it at its corners. A <code>radius</code> alone keeps the card at those corners.</>} code={ownShapeCode} previewMinHeight={168}>
-  <RNExample demo="context-menu/OwnShape" />
-</ComponentPreview>
-
-### Accessory
-
-<ComponentPreview details={<>
-  <p><code>ContextMenu.Accessory</code>, a part beside the trigger and the content, sets a bar of items over the lifted element, coming and going with the menu: a row of reactions with More at its end, as Tapback over a message in Messages. On iOS it is a glass capsule 46 tall, its items 36 across at 8 apart and More 30, its foot 7 over the element, set by the third of the screen the element is in as the menu; the menu stands under the element wherever it is, and an element too near the top of the screen comes down to leave the bar its room. On Android it is a popup card 48dp tall 8dp over the element, its items 40dp and More 32dp, the menu under the element and the screen dimmed around both.</p>
-  <p>Each item is a <code>ContextMenu.AccessoryItem</code>: an emoji, drawn at 28, or an element of your own, named by its <code>accessibilityLabel</code>. <code>selected</code> marks the one already chosen with a gray circle (the secondary container on Android); <code>more</code> is the bar&apos;s More, a smaller gray circle with a face and a plus (its <code>icon</code> to change it). A press runs <code>onPress</code> and closes the menu (<code>closes=&#123;false&#125;</code> keeps it open). The bar is a toolbar to VoiceOver and TalkBack, named by the Accessory&apos;s <code>accessibilityLabel</code>; on the web Tab reaches it after the menu&apos;s items and the arrows move round it.</p>
-  <p><code>tail</code> gives the bar a messenger&apos;s tail on iOS, as its reactions over a message: two drops of the bar&apos;s glass, 16 and 8, from the bar&apos;s foot down to the element&apos;s corner (the large one on the foot, the small one 2 under it and leaning out by 9), the foot 8 over the element. The bar then stands by the element&apos;s side with more room on the screen: 28 past its far edge, at least 18 from the screen&apos;s edge, the drop 2 out from the element&apos;s corner and 23 in from the bar&apos;s end at the least. <code>ACCESSORY_TAIL</code> holds the measures; Android keeps its card with no tail. A <a href="/react-native/components/message">Message</a> with <code>reactions</code> sets it on iOS. The menu&apos;s first item can then say who reacted, their pictures at its end (<code>ContextMenu.Item</code>&apos;s <code>trailing</code>).</p>
-  <p>A <code>ContextMenu.AccessoryEmojiPanel</code> among the bar&apos;s parts makes its More a chevron that opens the bar into a panel of every emoji, as a messenger&apos;s reactions: the bar&apos;s glass (the card on Android) grows into the panel, the bar&apos;s width (at least 300) and 300 tall, its foot on the bar&apos;s, as the menu goes. On iOS a strip of the groups 44 tall over a hairline, its items 28 round, a search field 7 under it and 12 from the sides, and the grid in columns of at least 42 and rows of 44, the emoji 30, the recent ones first with no heading over them; on Android the emoji keyboard&apos;s strip and the sheet&apos;s square columns. The emoji come from your app (<code>emojis</code>, <code>groups</code>, <code>recents</code>), as the <a href="/react-native/components/emoji-picker">Emoji Picker</a>&apos;s; a pick calls <code>onSelect</code> and closes the menu.</p>
-</>} code={accessoryCode} previewMinHeight={168}>
-  <RNExample demo="context-menu/Accessory" />
 </ComponentPreview>
 
 ## Platforms
@@ -105,7 +104,7 @@ A menu from a button is a [Menu](/react-native/components/menu).
 | Look | The element lifted over a dimmed, blurred screen, the glass menu 16 from it by the third of the screen it is in | Material's popup under the element at its end, the screen dimmed around it |
 | Accessory | A glass capsule 7 over the element (Tapback's reactions), the menu under the element | A popup card 8dp over the element, the menu under it |
 | `tail` | Two drops from the bar to the element's corner, the bar 8 over it by the side with more room (a messenger's reactions) | No tail: the card 8dp over the element |
-| Emoji panel | The bar's glass grows into a panel of emoji (a messenger's reactions), the menu going | The bar's card grows into the panel |
+| Emoji panel | The bar's glass grows down into a panel of emoji from 96 over it (a messenger's reactions), the element going down under it, the menu going | The bar's card grows up into the panel |
 
 ## API
 
@@ -162,11 +161,11 @@ A menu from a button is a [Menu](/react-native/components/menu).
 
 <PropsTable data={[
   { prop: "emojis", type: "EmojiPickerEmoji[]", description: "Every emoji the panel offers, in order: symbol, name, group and keywords (required)" },
-  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and strip icons. Unset, in the order their first emoji comes" },
-  { prop: "recents", type: "string[]", description: "The symbols of emoji used lately, first in the grid with no heading, a clock in the strip" },
+  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and strip icons (a group with no icon: the kit's for Unicode's groups, else its first emoji). Unset, in the order their first emoji comes" },
+  { prop: "recents", type: "string[]", description: "The symbols first in the grid, with no heading and a clock in the strip: the bar's reactions, then those used lately, as the messenger's" },
   { prop: "recentsLabel", type: "string", default: '"Frequently Used"', description: "The recent ones' name in the strip" },
   { prop: "onSelect", type: "(emoji: EmojiPickerEmoji) => void", description: "An emoji picked; the menu closes (required)" },
-  { prop: "searchPlaceholder", type: "string", default: '"Search Emoji"', description: "The search field's hint and name" },
+  { prop: "searchPlaceholder", type: "string", default: '"Search"', description: "The search field's hint and name" },
   { prop: "emptyLabel", type: "string", default: '"No Emoji Found"', description: "Shown when a search finds nothing" },
   { prop: "accessibilityLabel", type: "string", default: '"Emoji"', description: "The panel's name for assistive technologies" },
   { prop: "testID", type: "string", description: "Test id: its strip, field, scroll and grid take it with -strip, -field, -scroll and -grid" },

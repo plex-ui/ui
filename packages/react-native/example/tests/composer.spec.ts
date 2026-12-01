@@ -17,11 +17,11 @@ const type = (page: Page, text: string) => page.getByTestId("chat-composer-input
 
 /**
  * A messenger's composer measured at 3x: a glass circle of 40 and a glass field of 40, 6 apart, 26 from the screen's
- * sides without the keyboard, the text 12 in; Messages' send button in the field, a 38×28 capsule 6 in from its end,
- * there once there is text. Google Messages: a field of 56 with the add inside it and the text at 49.5, the send
+ * sides without the keyboard, the text 12 in; the messenger's send button in the field, a 40×34 capsule 3 in from its
+ * end and its foot, there once there is text. Google Messages: a field of 56 with the add inside it and the text at 49.5, the send
  * button a circle of 56 8 after it, 8 from the sides.
  */
-test("iOS: a glass plus and field of 40, 6 apart and 26 in, the text 12 in; send 38×28 once there is text", async ({ page }) => {
+test("iOS: a glass plus and field of 40, 6 apart and 26 in, the text 12 in; send 40×34 once there is text", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const root = await rect(page, "chat-composer")
   const add = await rect(page, "chat-composer-add")
@@ -39,10 +39,10 @@ test("iOS: a glass plus and field of 40, 6 apart and 26 in, the text 12 in; send
   // The page scrolls to the focused field, so the field is measured again with the send button
   const send = await rect(page, "chat-composer-send")
   const typed = await fieldBox(page)
-  expect([Math.round(send.width), Math.round(send.height)]).toEqual([38, 28])
-  expect(Math.abs(typed.x + typed.width - (send.x + send.width) - 6)).toBeLessThan(0.6)
-  // 6 under it: the send button stays on the field's last line as the text runs on
-  expect(Math.abs(typed.y + typed.height - (send.y + send.height) - 6)).toBeLessThan(0.6)
+  expect([Math.round(send.width), Math.round(send.height)]).toEqual([40, 34])
+  expect(Math.abs(typed.x + typed.width - (send.x + send.width) - 3)).toBeLessThan(0.6)
+  // 3 under it: the send button stays on the field's last line as the text runs on
+  expect(Math.abs(typed.y + typed.height - (send.y + send.height) - 3)).toBeLessThan(0.6)
   await page.getByTestId("chat-composer-send").click()
   await expect(page.getByText("Sent: Sounds good, see you there")).toBeVisible()
   await expect(page.getByTestId("chat-composer-input")).toHaveValue("")
@@ -52,10 +52,10 @@ test("iOS: a glass plus and field of 40, 6 apart and 26 in, the text 12 in; send
 test("the field grows with its text, up to six lines, then scrolls", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   await type(page, "one\ntwo")
-  // Two lines of 22 and 9 over and under
-  await expect.poll(async () => Math.round((await fieldBox(page)).height)).toBe(62)
+  // Two lines of 21 and 9.5 over and under, as the messenger's
+  await expect.poll(async () => Math.round((await fieldBox(page)).height)).toBe(61)
   await type(page, Array.from({ length: 10 }, (_, index) => `line ${index + 1}`).join("\n"))
-  await expect.poll(async () => Math.round((await fieldBox(page)).height)).toBe(6 * 22 + 18)
+  await expect.poll(async () => Math.round((await fieldBox(page)).height)).toBe(6 * 21 + 19)
 })
 
 test("a tap on the field reaches it: the copy that measures its lines lets touches through", async ({ page }) => {
@@ -115,9 +115,10 @@ const voiceField = async (page: Page) => {
 
 /**
  * A messenger's composer on iOS: a paperclip in the glass circle of the "+", a glass microphone circle of 40 after the
- * field while it is empty, turning into a send circle of 40 in the accent with text, the field keeping its width.
+ * field while it is empty; with text the microphone goes and the field reaches the end, the send button in it, as the
+ * messenger's.
  */
-test("iOS: a paperclip and a microphone circle of 40 after the field, send in its place with text", async ({ page }) => {
+test("iOS: a paperclip and a microphone circle of 40 after the field; with text the field reaches the end, send in it", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
   const root = await rect(page, "chat-voice")
@@ -137,14 +138,14 @@ test("iOS: a paperclip and a microphone circle of 40 after the field, send in it
   await expect(page.getByTestId("chat-voice-send")).toHaveCount(0)
   await page.getByTestId("chat-voice-voice").click()
   await expect(page.getByText(/Voice: 1$/)).toBeVisible()
-  // With text the circle sends: the accent, an arrow, the field as wide as before
+  // With text the microphone goes, the field reaches the end and the send stands in it: the accent, an arrow
   await page.getByTestId("chat-voice-input").fill("On my way")
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
+  await expect.poll(async () => Math.round(root.x + root.width - ((await voiceField(page)).x + (await voiceField(page)).width))).toBe(26)
   const send = await rect(page, "chat-voice-send")
   const typed = await voiceField(page)
-  expect([Math.round(send.width), Math.round(send.height)]).toEqual([40, 40])
-  expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
-  expect(Math.abs(typed.width - box.width)).toBeLessThan(0.6)
+  expect([Math.round(send.width), Math.round(send.height)]).toEqual([40, 34])
+  expect(Math.abs(typed.x + typed.width - (send.x + send.width) - 3)).toBeLessThan(0.6)
   expect(await page.getByTestId("chat-voice-send").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(2, 133, 255)")
   expect(await page.getByTestId("chat-voice-send").locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(20)
   await page.getByTestId("chat-voice-send").click()

@@ -105,6 +105,12 @@ export function useSpringColor(color: string, stiffness: number, instant: boolea
   return value
 }
 
+/**
+ * A field's height set by the part it stands in, over its size's (iOS): a context menu's emoji panel draws its search
+ * field 36 tall, as the messenger's. Internal.
+ */
+export const FieldHeightContext = createContext<number | null>(null)
+
 /** The look of a field on this platform: its box, text and colors. Shared by Input, TextField and Select. */
 export function fieldLook(
   theme: Theme,
@@ -117,6 +123,7 @@ export function fieldLook(
     label = false,
     search = false,
     inSheet = false,
+    fixedHeight = null,
   }: {
     variant: InputVariant
     size: ControlSize
@@ -129,6 +136,8 @@ export function fieldLook(
     search?: boolean
     /** iOS: a bar's field inside a BottomSheet (its magnifier and hint in one gray) */
     inSheet?: boolean
+    /** iOS: a height set by the part the field stands in (FieldHeightContext). */
+    fixedHeight?: number | null
   },
   state: FrameState,
 ) {
@@ -267,7 +276,7 @@ export function fieldLook(
     }
   }
   const row = IOS_FIELD[size] ?? IOS_FIELD.md
-  const height = theme.length(`--control-size-${row.height}`, 44)
+  const height = fixedHeight ?? theme.length(`--control-size-${row.height}`, 44)
   const radius = pill ? height / 2 : theme.length(`--control-radius-${row.radius}`, IOS_RADIUS[row.radius])
   // A tall capsule (50 and up) sets its text 20 in, as iOS 26's own (Mail's Add Account, Apple Account's Add Email
   // Address); a smaller field keeps 14
@@ -591,6 +600,7 @@ export function InputField({
   const locked = disabled || readOnly
   const barField = useContext(BarFieldContext)
   const inSheet = useContext(InSheetContext)
+  const fixedHeight = useContext(FieldHeightContext)
   // At an iOS row's end the field is the row's value, as the web's field in a `[data-row]`: it fills the room after the
   // label, with no frame (the row's error marks it invalid), its text at the end and the placeholder in the tertiary label
   // (on Android it fills the room too, keeping its own field look)
@@ -628,7 +638,7 @@ export function InputField({
   const androidGlass = useAndroidGlass("bar", barField?.canvas)
   const fieldLookOf = fieldLook(
     theme,
-    { variant, size, pill, startAdornment: !!startAdornment, bar: barField, label: label != null, search, inSheet },
+    { variant, size, pill, startAdornment: !!startAdornment, bar: barField, label: label != null, search, inSheet, fixedHeight },
     { focused, filled, disabled, invalid },
   )
   const look = barSearch
@@ -692,14 +702,17 @@ export function InputField({
     : null
   const textStart = theme.isAndroid ? (startAdornment ? 48 : edge) : 0
   // Above and below the text: a label floated inside a filled field (8 to 24) sets the text under it; Android centres
-  // a line in the field's height; iOS keeps 10 in its border (11 from the edge); a bare value none
+  // a line in the field's height; iOS keeps 10 in its border (11 from the edge), and centres it in a height its part
+  // sets (in its border of 1); a bare value none
   const padding = bare
     ? { top: 0, bottom: 0 }
     : floating && !outlined
       ? { top: 26, bottom: 10 }
       : theme.isAndroid
         ? { top: (look.height - look.text.lineHeight) / 2, bottom: (look.height - look.text.lineHeight) / 2 }
-        : { top: 10, bottom: 10 }
+        : fixedHeight != null
+          ? { top: (fixedHeight - 2 - look.text.lineHeight) / 2, bottom: (fixedHeight - 2 - look.text.lineHeight) / 2 }
+          : { top: 10, bottom: 10 }
   // A Textarea's lines: `rows` at least; with `autoResize` as many as its text takes (a hidden copy of the text, as
   // wide as the field's, measures them), up to `maxRows` (the larger of `rows` and 10, as the web's)
   const minLines = Math.max(1, Math.round(rows ?? 1))

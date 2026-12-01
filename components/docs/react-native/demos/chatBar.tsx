@@ -11,19 +11,25 @@ import { DotsVertical, Phone } from '@plexui/react-native/icons';
 export function ChatBar({
   name = 'Lake trip',
   status = '3 members',
+  typing,
   placement = 'end',
+  canvasColor,
   onDetails,
 }: {
   name?: string;
   status?: string;
+  /** Who is typing, in the status's place on iOS (Toolbar.Title `typing`). */
+  typing?: string;
   placement?: 'top' | 'end';
+  /** The screen's color under the bar, for its edge. */
+  canvasColor?: string;
   onDetails?: () => void;
 }) {
   const theme = useTheme();
   const android = theme.isAndroid;
   const end = !android && placement === 'end';
   return (
-    <Toolbar floating background={android ? 'hard' : undefined}>
+    <Toolbar floating background={android ? 'hard' : undefined} canvasColor={canvasColor}>
       <Toolbar.Leading>
         <NavigationButton action="back" />
       </Toolbar.Leading>
@@ -31,6 +37,7 @@ export function ChatBar({
         avatar={<Avatar name={name} variant="gradient" />}
         avatarPlacement={placement}
         subtitle={end ? status : undefined}
+        typing={end ? typing : undefined}
         onPress={onDetails ?? (() => undefined)}
       >
         {name}

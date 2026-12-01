@@ -6,49 +6,69 @@ metaDescription: A chat's message composer as iOS 27's Messages and Google Messa
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
-export const overviewCode = `import { Composer, Menu, ToolbarInsetProvider, useToolbarInset } from "@plexui/react-native"
-import { CameraPhoto, Clip, ImageSquare, MapPin } from "@plexui/react-native/icons"
+export const overviewCode = `import { Composer, EmojiKeyboard, Menu, messageCanvasColor, ToolbarInsetProvider, useTheme, useToolbarInset } from "@plexui/react-native"
+import { CameraPhoto, Clip, ImageSquare, Keyboard, MapPin, SimpleSmile } from "@plexui/react-native/icons"
 
 const [add, setAdd] = useState("menu") // or "press", "none"
 const [addIcon, setAddIcon] = useState("paperclip") // or "plus"
 const [voice, setVoice] = useState(true)
-const [endAdornment, setEndAdornment] = useState(false)
+const [endAdornment, setEndAdornment] = useState(true)
 const [disabled, setDisabled] = useState(false)
 const [text, setText] = useState("")
+// The emoji keyboard in the keyboard's place, from the field's emoji button
+const [panel, setPanel] = useState(false)
+const field = useRef(null)
+const canvas = messageCanvasColor(useTheme())
 // Inside a ToolbarInsetProvider: the room the floating composer takes at the screen's end
 const bar = useToolbarInset()
 
-<View style={{ flex: 1 }}>
-  <ScrollView contentContainerStyle={{ paddingBottom: bar.bottom + 8 }}>
-    {messages}
-  </ScrollView>
-  <Composer
-    floating
-    value={text}
-    onChangeText={setText}
-    onSend={() => {
-      send(text.trim())
-      setText("")
-    }}
-    disabled={disabled}
-    onAdd={add === "press" ? openPicker : undefined}
-    addIcon={addIcon === "paperclip" ? <Clip /> : undefined}
-    onVoice={voice ? recordVoice : undefined}
-    addMenu={
-      add === "menu" ? (
-        <>
-          <Menu.Item icon={<CameraPhoto />}>Camera</Menu.Item>
-          <Menu.Item icon={<ImageSquare />}>Photos</Menu.Item>
-          <Menu.Item icon={<MapPin />}>Location</Menu.Item>
-        </>
-      ) : undefined
-    }
-    endAdornment={
-      endAdornment ? (
-        <Composer.Adornment icon={<ImageSquare />} accessibilityLabel="Photos" onPress={openPhotos} />
-      ) : undefined
-    }
-  />
+<View style={{ flex: 1, backgroundColor: canvas }}>
+  <View style={{ flex: 1 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: bar.bottom + 8 }}>
+      {messages}
+    </ScrollView>
+    <Composer
+      floating
+      canvasColor={canvas}
+      value={text}
+      onChangeText={setText}
+      onSend={() => {
+        send(text.trim())
+        setText("")
+      }}
+      disabled={disabled}
+      onAdd={add === "press" ? openPicker : undefined}
+      addIcon={addIcon === "paperclip" ? <Clip /> : undefined}
+      onVoice={voice ? recordVoice : undefined}
+      addMenu={
+        add === "menu" ? (
+          <>
+            <Menu.Item icon={<CameraPhoto />}>Camera</Menu.Item>
+            <Menu.Item icon={<ImageSquare />}>Photos</Menu.Item>
+            <Menu.Item icon={<MapPin />}>Location</Menu.Item>
+          </>
+        ) : undefined
+      }
+      onFocus={() => setPanel(false)}
+      inputRef={field}
+      endAdornment={
+        endAdornment ? (
+          <Composer.Adornment
+            icon={panel ? <Keyboard /> : <SimpleSmile />}
+            accessibilityLabel={panel ? "Keyboard" : "Emoji"}
+            onPress={() => {
+              if (panel) field.current?.focus()
+              else {
+                field.current?.blur()
+                setPanel(true)
+              }
+            }}
+          />
+        ) : undefined
+      }
+    />
+  </View>
+  {panel ? <EmojiKeyboard emojis={emojis} groups={groups} onSelect={(emoji) => setText(text + emoji.symbol)} onKeyboard={() => field.current?.focus()} /> : null}
 </View>`
 
 <UsageBlock>{`import { Composer } from "@plexui/react-native"`}</UsageBlock>
@@ -62,11 +82,12 @@ const bar = useToolbarInset()
 ### Overview
 
 <ComponentPreview details={<>
-  <p>The composer stands at the end of a chat screen: a &quot;+&quot;, a field for the message and a send button. On iOS it is a messenger&apos;s composer, measured at 3x: a glass circle of 40 with its plus, then a glass field capsule of 40, 6 apart, 26 from the screen&apos;s sides and 28 from its bottom edge. The text is 17pt on 22, 12 in. Once there is text, Messages&apos;s send button appears 6 in from the field&apos;s end, a 38×28 capsule in the accent with an arrow up. Its buttons are the kit&apos;s <a href="/react-native/components/button">Button</a>, as a bar&apos;s items: the plus and the microphone the glass circles of a <a href="/react-native/components/toolbar">Toolbar</a>, the send its prominent button in the accent (<code>--toolbar-prominent-background</code>), at the field&apos;s height. With the keyboard up, the composer moves in to 8 from the sides and stands 8 over the keyboard, moving with it as it rises and goes. A press on its buttons leaves the field its focus, so the keyboard stays up, as a phone&apos;s buttons leave it; a menu from the &quot;+&quot; opens over the keyboard. On Android it is Google Messages&apos;s, measured on the emulator: a field capsule of 56 in the surface container, the add inside its start and the text 16sp on 24. A send circle of 56 in the primary color stands 8 after the field, 8 from the screen&apos;s sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material&apos;s disabled button. Over an <a href="/react-native/components/emoji-keyboard">Emoji Keyboard</a> in the keyboard&apos;s place it stands as over the keyboard; <code>onFocus</code> tells the app the field has the focus, for the keys to come back in the panel&apos;s place.</p>
+  <p>The conversation pages&apos; one chat: the <a href="/react-native/components/message">Message</a> page&apos;s group chat, its bar over it and the composer under it on the screen&apos;s edges, the composer taking every setting below. What is sent comes in as an outgoing message; the emoji button in the field puts an <a href="/react-native/components/emoji-keyboard">Emoji Keyboard</a> in the keyboard&apos;s place.</p>
+  <p>The composer stands at the end of a chat screen: a &quot;+&quot;, a field for the message and a send button. On iOS it is a messenger&apos;s composer, from its code: a glass circle of 40 with its plus, then a glass field capsule of 40, 6 apart, 26 from the screen&apos;s sides and 28 from its bottom edge (18 in and 8 over a home indicator of 20). The text is 17pt on lines of 21 (20 and 1 between them), 12 in; the hint is the text color at 40%. Once there is text, the send button stands in the field, a 40×34 capsule in the accent 3 in from the field&apos;s end and foot, with an arrow up. Its buttons are the kit&apos;s <a href="/react-native/components/button">Button</a>, as a bar&apos;s items: the plus and the microphone the glass circles of a <a href="/react-native/components/toolbar">Toolbar</a>, the send its prominent button in the accent (<code>--toolbar-prominent-background</code>). With the keyboard up, the composer moves in to 8 from the sides and stands 8 over the keyboard, moving with it as it rises and goes. A press on its buttons leaves the field its focus, so the keyboard stays up, as a phone&apos;s buttons leave it; a menu from the &quot;+&quot; opens over the keyboard. On Android it is Google Messages&apos;s, measured on the emulator: a field capsule of 56 in the surface container, the add inside its start and the text 16sp on 24. A send circle of 56 in the primary color stands 8 after the field, 8 from the screen&apos;s sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material&apos;s disabled button. Over an Emoji Keyboard in the keyboard&apos;s place it stands as over the keyboard; <code>onFocus</code> tells the app the field has the focus, for the keys to come back in the panel&apos;s place.</p>
   <p>The field grows with its text, a line at a time, up to <code>maxLines</code> (six), then its text scrolls; the send button stays on its last line. <code>onSend</code> is called by the send button, and in a browser by the return key (shift and return start a new line). On a phone, return always starts a new line.</p>
-  <p><code>onAdd</code> is called by a press on the &quot;+&quot;. <code>addMenu</code> takes Menu items instead: the &quot;+&quot; opens them, as Messages&apos;s does. With neither, there is no &quot;+&quot;. <code>addIcon</code> puts another icon in its place: a paperclip, as a messenger attaches. <code>onVoice</code> records a voice message: while the field is empty a microphone stands at the end, on iOS a glass circle of 40 after the field, as a messenger&apos;s, on Android the end circle in the primary container as Google Messages&apos;s; text turns it into send, on iOS a circle of 40 in the accent in its place so the field keeps its width. <code>voiceLabel</code> names it (Record Audio). <code>endAdornment</code> puts controls inside the field&apos;s end, before the send button: <code>Composer.Adornment</code> is one, Google Messages&apos;s emoji or gallery button, its icon in a 48dp target on Android and in the secondary gray on iOS. Every icon of the composer, the plus or the paperclip, the microphone, the send arrow and the adornments, is one size, <code>--composer-icon-size</code>: the kit&apos;s 20 on iOS (<code>--control-icon-size-lg</code>, the iOS buttons&apos; icon size) and 24 on Android (<code>--control-icon-size-2xl</code>). The kit&apos;s icons are drawn with a stroke of 2 on a grid of 24, so one size is one stroke across the composer: 1.67 on iOS, measured on a 3x shot for the plus, the paperclip and the microphone alike. <code>accessory</code> stands over the field, within the composer: a reply or an edit the message belongs to. <code>disabled</code> dims the composer and stops its parts.</p>
-  <p><code>floating</code> stands the composer over the end of the screen. The transcript runs on under it, as under a floating bar. On iOS the window does not resize for the keyboard, so the composer rises over it; on Android the window ends over the keyboard. Inside a <code>ToolbarInsetProvider</code>, its room is the bottom of <code>useToolbarInset</code>: its height, and the keyboard under it once it rises, so a list can end clear of it. Without <code>floating</code>, it takes its own room at the end of the screen. Between its parts, touches reach what is under it.</p>
-</>} code={overviewCode} previewMinHeight={560}>
+  <p><code>onAdd</code> is called by a press on the &quot;+&quot;. <code>addMenu</code> takes Menu items instead: the &quot;+&quot; opens them, as Messages&apos;s does. With neither, there is no &quot;+&quot;. <code>addIcon</code> puts another icon in its place: a paperclip, as a messenger attaches. <code>onVoice</code> records a voice message: while the field is empty a microphone stands at the end, on iOS a glass circle of 40 after the field, as a messenger&apos;s, on Android the end circle in the primary container as Google Messages&apos;s; with text the microphone goes on iOS and the field reaches the end, the send button in it, as the messenger&apos;s; on Android the circle turns into send. <code>voiceLabel</code> names it (Record Audio). <code>endAdornment</code> puts controls inside the field&apos;s end, before the send button: <code>Composer.Adornment</code> is one, the messenger&apos;s emoji button (32 wide, the last 4 from the field&apos;s end, in the secondary gray on iOS) or Google Messages&apos;s gallery button in a 48dp target on Android. Every icon of the composer, the plus or the paperclip, the microphone, the send arrow and the adornments, is one size, <code>--composer-icon-size</code>: the kit&apos;s 20 on iOS (<code>--control-icon-size-lg</code>, the iOS buttons&apos; icon size) and 24 on Android (<code>--control-icon-size-2xl</code>). <code>accessory</code> stands over the field, within the composer: a reply or an edit the message belongs to. <code>disabled</code> dims the composer and stops its parts.</p>
+  <p><code>floating</code> stands the composer over the end of the screen. The transcript runs on under it, as under a floating bar; on iOS it fades into the screen&apos;s color behind the composer, as the messenger&apos;s edge: the color at 85% from 20 over the composer to the screen&apos;s end, coming in over its first 60 on the messenger&apos;s curve, so nothing of the transcript shows through the field&apos;s glass. <code>canvasColor</code> is that color, the conversation&apos;s canvas (<code>messageCanvasColor</code>), the screen&apos;s background unset. On iOS the window does not resize for the keyboard, so the composer rises over it; on Android the window ends over the keyboard. Inside a <code>ToolbarInsetProvider</code>, its room is the bottom of <code>useToolbarInset</code>: its height, and the keyboard under it once it rises, so a list can end clear of it. Without <code>floating</code>, it takes its own room at the end of the screen. Between its parts, touches reach what is under it.</p>
+</>} code={overviewCode} previewMinHeight={720}>
   <RNExample demo="composer/Overview" />
 </ComponentPreview>
 
@@ -75,8 +96,8 @@ const bar = useToolbarInset()
 | | iOS 27 | Android |
 | --- | --- | --- |
 | Native component | None: a messenger&apos;s composer, Messages&apos;s send in the field | None: the Google Messages composer |
-| Look | A glass &quot;+&quot; circle of 40 and a glass field of 40, 6 apart, 26 from the sides (8 over the keyboard), the send a 38×28 accent capsule inside the field once there is text; the buttons are the kit&apos;s Button as a bar&apos;s items | A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
-| `onVoice` | A glass microphone circle of 40 after the field, an accent send circle once there is text | The end circle with a microphone in the primary container, send once there is text |
+| Look | A glass &quot;+&quot; circle of 40 and a glass field of 40, 6 apart, 26 from the sides (8 over the keyboard), the send a 40×34 accent capsule inside the field once there is text, the transcript fading into the canvas behind it; the buttons are the kit&apos;s Button as a bar&apos;s items | A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
+| `onVoice` | A glass microphone circle of 40 after the field while it is empty; with text it goes and the field reaches the end, the send in it | The end circle with a microphone in the primary container, send once there is text |
 
 ## API
 
@@ -91,13 +112,14 @@ const bar = useToolbarInset()
   { prop: "addMenu", type: "ReactNode", description: "Menu items the \"+\" opens instead of calling onAdd" },
   { prop: "addLabel", type: "string", default: '"Add"', description: "The \"+\"'s name for assistive technologies" },
   { prop: "addIcon", type: "ReactNode", description: "The add button's icon in place of the plus: a paperclip, as a messenger attaches; at the composer's icon size" },
-  { prop: "onVoice", type: "() => void", description: "Records a voice message: a microphone at the end while the field is empty (a glass circle after the field on iOS, the end circle in the primary container on Android), send once there is text" },
+  { prop: "onVoice", type: "() => void", description: "Records a voice message: a microphone at the end while the field is empty (a glass circle after the field on iOS, gone with text, the send in the field; the end circle in the primary container on Android, send once there is text)" },
   { prop: "voiceLabel", type: "string", default: '"Record Audio"', description: "The microphone's name for assistive technologies" },
   { prop: "sendLabel", type: "string", default: '"Send"', description: "The send button's name for assistive technologies" },
   { prop: "endAdornment", type: "ReactNode", description: "Controls inside the field's end, before the send button: Composer.Adornment" },
   { prop: "accessory", type: "ReactNode", description: "Content over the field, within the composer: a reply or an edit the message belongs to" },
   { prop: "maxLines", type: "number", default: "6", description: "The lines the field grows to before its text scrolls" },
-  { prop: "floating", type: "boolean", default: "false", description: "Over the end of the screen, the transcript running on under it, rising over the keyboard on iOS; its room is the bottom of useToolbarInset inside a ToolbarInsetProvider" },
+  { prop: "floating", type: "boolean", default: "false", description: "Over the end of the screen, the transcript running on under it and fading into canvasColor behind it on iOS, rising over the keyboard on iOS; its room is the bottom of useToolbarInset inside a ToolbarInsetProvider" },
+  { prop: "canvasColor", type: "string", default: "the screen's background", description: "The screen's color under a floating composer on iOS, the transcript fading into it behind the composer as the messenger's edge does: the conversation's canvas (messageCanvasColor)" },
   { prop: "disabled", type: "boolean", default: "false", description: "Dims the composer and stops its parts, the controls inside its field too" },
   { prop: "autoFocus", type: "boolean", description: "Focuses the field when it mounts" },
   { prop: "onFocus", type: "() => void", description: "Called as the field takes the focus: an Emoji Keyboard in the keyboard's place gives way to the keys" },

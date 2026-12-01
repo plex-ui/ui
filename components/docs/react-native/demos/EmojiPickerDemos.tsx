@@ -6,18 +6,7 @@ import { DemoControlBoolean, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { ChatBar } from './chatBar';
-import data from './emoji-groups.json';
-
-type Emoji = { symbol: string; name: string; group: string };
-
-/**
- * Sample data: Unicode's emoji (no skin tones) in Unicode's groups, each with its Unicode name in sentence case. An
- * app brings its own, with keywords and the names its users search by.
- */
-const GROUPS = (data as { group: string }[]).map(({ group }) => ({ id: group, label: group }));
-const EMOJIS: Emoji[] = (data as { group: string; emojis: [string, string][] }[]).flatMap(({ group, emojis }) =>
-  emojis.map(([symbol, name]) => ({ symbol, name, group })),
-);
+import { EMOJIS, EMOJI_GROUPS as GROUPS, type Emoji } from './emojiData';
 
 /** Tapback's six, as Messages sets them over a held bubble. */
 const REACTIONS = [

@@ -1,5 +1,14 @@
-import { memo, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { memo, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode } from "react"
 import { Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native"
+import Apple from "../../icons/plex/Apple"
+import ConfettiParty from "../../icons/plex/ConfettiParty"
+import Flag from "../../icons/plex/Flag"
+import Heart from "../../icons/plex/Heart"
+import Lightbulb from "../../icons/plex/Lightbulb"
+import Paw from "../../icons/plex/Paw"
+import Plane from "../../icons/plex/Plane"
+import SimpleSmile from "../../icons/plex/SimpleSmile"
+import User from "../../icons/plex/User"
 import X from "../../icons/plex/X"
 import { isRTL, previousKey } from "../../internal/direction"
 import { FocusRing, useFocusRing } from "../../internal/focusRing"
@@ -23,8 +32,30 @@ export type EmojiPickerEmoji = {
 export type EmojiPickerGroup = {
   id: string
   label: string
-  /** The group's icon in an EmojiKeyboard's strip; unset, its first emoji. */
+  /**
+   * The group's icon in a strip (EmojiKeyboard, ContextMenu.AccessoryEmojiPanel). Unset, the kit's icon for each of
+   * Unicode's groups (by its id or its label: Smileys & Emotion, People & Body…), another group's first emoji.
+   */
   icon?: ReactNode
+}
+
+/** The kit's icon for each of Unicode's emoji groups, by its name in lower case with "and" for "&". */
+const UNICODE_GROUP_ICONS: Record<string, () => ReactElement> = {
+  "smileys and emotion": () => <SimpleSmile />,
+  "people and body": () => <User />,
+  "animals and nature": () => <Paw />,
+  "food and drink": () => <Apple />,
+  "travel and places": () => <Plane />,
+  activities: () => <ConfettiParty />,
+  objects: () => <Lightbulb />,
+  symbols: () => <Heart />,
+  flags: () => <Flag />,
+}
+
+/** The kit's icon for a group of Unicode's, by the group's id or its heading; none for another group. */
+export function unicodeGroupIcon(section: { id: string; label: string }): ReactElement | undefined {
+  const key = (name: string) => name.replace(/^group:/, "").replace(/&/g, "and").replace(/\s+/g, " ").trim().toLowerCase()
+  return (UNICODE_GROUP_ICONS[key(section.id)] ?? UNICODE_GROUP_ICONS[key(section.label)])?.()
 }
 
 /**
@@ -49,12 +80,14 @@ export const EMOJI_KEYBOARD_GRID = {
 } as const
 
 /**
- * A context menu's emoji panel (ContextMenu.AccessoryEmojiPanel) on iOS, as a messenger's reactions panel measures on a
- * 430pt phone (@3x): columns of at least 42 across the panel less 3 a side (8 in its 356, never under 6), rows 44 apart
- * (44.5 there), the emoji 30, each group under the keyboard panel's heading. Android keeps the sheet's grid.
+ * A context menu's emoji panel (ContextMenu.AccessoryEmojiPanel) on iOS, as a messenger's reactions panel lays it out
+ * in its open-source code: items 36 square, 8 apart across and 9 down, 6 in from the panel's sides (8 in its 356, the
+ * bar's own slots, so its reactions stand where the bar's did; never under 6), the emoji 30 in each, a pressed one on
+ * a square of radius 8; each group 18 under the one before, its heading in 24 from 1 down (13 medium, uppercase,
+ * centered, secondary). Android keeps the sheet's grid.
  */
 export const EMOJI_ACCESSORY_GRID = {
-  ios: { column: 42, minColumns: 6, inset: 3, cellHeight: 44, rowHeight: 44, emoji: 30, heading: { height: 26, top: 7 } },
+  ios: { item: 36, across: 8, down: 9, inset: 6, minColumns: 6, emoji: 30, radius: 8, heading: { height: 33, top: 17.5 } },
 } as const
 
 export type GridVariant = "sheet" | "panel" | "accessory"
@@ -82,6 +115,12 @@ export type GridMetrics = {
   centered: boolean
   /** A heading's inset from the grid's sides (room for its X in the panel). */
   headingInset: number
+  /** A cell's own width in its column, where it is narrower (the context menu's panel: items with room between). */
+  item?: number
+  /** A pressed cell's corners on iOS. */
+  radius?: number
+  /** The headings' weight on iOS. */
+  headingWeight?: "medium" | "semibold"
 }
 
 /** Rows a block holds: the grid mounts and drops whole blocks as it scrolls. */
@@ -102,11 +141,13 @@ export function gridMetrics(width: number, android: boolean, fontScale: number, 
     return { columns: EMOJI_PICKER.android.columns, cell, cellHeight: cell, rowHeight: cell, emoji: Math.min(EMOJI_PICKER.android.emoji, Math.floor(cell * 0.7)), inset: 0, heading: grow(HEADING_LINE.android, EMOJI_PICKER.android.heading), centered: false, headingInset: variant === "sheet" ? 0 : 16 }
   }
   if (variant === "accessory") {
-    const { column, minColumns, inset, cellHeight, rowHeight, emoji, heading } = EMOJI_ACCESSORY_GRID.ios
-    const room = Math.max(0, width - inset * 2)
-    const columns = Math.max(minColumns, Math.floor(room / column))
+    // Each column an item and the room after it, the last one's room standing past the inset
+    const { item, across, down, inset, minColumns, emoji, radius, heading } = EMOJI_ACCESSORY_GRID.ios
+    const room = Math.max(0, width - inset * 2 + across)
+    const columns = Math.max(minColumns, Math.floor(room / (item + across)))
     const cell = room / columns
-    return { columns, cell, cellHeight, rowHeight, emoji: Math.min(emoji, Math.floor(cell * 0.8)), inset, heading: grow(HEADING_LINE.ios, heading), centered: true, headingInset: 40 }
+    const drawn = Math.min(item, cell)
+    return { columns, cell, cellHeight: drawn, rowHeight: item + down, emoji: Math.min(emoji, Math.floor(drawn * 0.85)), inset: inset - across / 2, heading: grow(HEADING_LINE.ios, heading), centered: true, headingInset: 40, item: drawn, radius, headingWeight: "medium" }
   }
   if (variant === "panel") {
     const { column, minColumns, inset, cellHeight, rowHeight, emoji, heading } = EMOJI_KEYBOARD_GRID.ios
@@ -346,7 +387,7 @@ export function EmojiHeading({
   testID,
 }: {
   label: string
-  metrics: Pick<GridMetrics, "heading" | "centered" | "headingInset">
+  metrics: Pick<GridMetrics, "heading" | "centered" | "headingInset" | "headingWeight">
   onClear?: () => void
   clearLabel?: string
   testID?: string
@@ -359,7 +400,7 @@ export function EmojiHeading({
       <Text
         accessibilityRole="header"
         numberOfLines={1}
-        weight={android ? "medium" : "semibold"}
+        weight={android ? "medium" : (metrics.headingWeight ?? "semibold")}
         color={android ? theme.material.onSurfaceVariant : "secondary"}
         align={metrics.centered ? "center" : undefined}
         style={[android ? styles.androidHeading : styles.iosHeading, metrics.centered ? styles.upper : null]}
@@ -467,7 +508,8 @@ const EmojiCell = memo(function EmojiCell({
   const focus = useFocusRing()
   const gray = android ? withAlpha(theme.material.onSurface, 0.1) : theme.color("--color-background-secondary-soft-alpha")
   // iOS highlights a rounded square, Android a circle
-  const radius = android ? Math.min(metrics.cell, metrics.cellHeight) / 2 : 10
+  const radius = android ? Math.min(metrics.cell, metrics.cellHeight) / 2 : (metrics.radius ?? 10)
+  const width = metrics.item ?? metrics.cell
   return (
     <Pressable
       accessibilityRole="button"
@@ -482,7 +524,7 @@ const EmojiCell = memo(function EmojiCell({
       onPressIn={focus.pressIn}
       onPress={() => onPick(emoji)}
       testID={testID}
-      style={({ pressed }: { pressed: boolean }) => [styles.cell, { width: metrics.cell, height: metrics.cellHeight, borderRadius: radius, backgroundColor: pressed ? gray : "transparent" }]}
+      style={({ pressed }: { pressed: boolean }) => [styles.cell, { width, marginHorizontal: (metrics.cell - width) / 2, height: metrics.cellHeight, borderRadius: radius, backgroundColor: pressed ? gray : "transparent" }]}
     >
       <Text accessible={false} allowFontScaling={false} style={{ fontSize: metrics.emoji, lineHeight: Math.round(metrics.emoji * 1.2), textAlign: "center" }}>
         {emoji.symbol}

@@ -149,6 +149,7 @@ export {
   MESSAGE_REACTION,
   MESSAGE_RECEIPT,
   MESSAGE_TIME,
+  messageCanvasColor,
   messageColors,
   type MessageDirection,
   type MessageGroup,

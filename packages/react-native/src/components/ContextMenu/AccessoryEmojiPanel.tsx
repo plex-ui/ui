@@ -6,22 +6,22 @@ import { lastInputKeyboard } from "../../internal/a11y"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import { SheetViewportContext, createSheetViewport } from "../BottomSheet/context"
-import { EmojiGrid, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
+import { EmojiGrid, unicodeGroupIcon, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
 import type { IconProps } from "../Icon/createIcon"
-import { Input } from "../Input/Input"
+import { FieldHeightContext, Input } from "../Input/Input"
 import { AccessoryPanelContext } from "../Menu/Menu"
 import { Text, textColor } from "../Text/Text"
 
 /**
- * The panel's measures. iOS, as a messenger's reactions panel measures on a 430pt phone (@3x): a strip of the groups
- * 44 tall over a hairline, its items 28 round every 35 from 11 in, a symbol of 20 in each; the search field 7 under the
- * strip and 12 from the sides, 36 tall; the grid's first row 11 under the field (EMOJI_ACCESSORY_GRID: columns of at
- * least 42 across the panel less 3 a side, rows of 44, the emoji 30, the first group with no heading over it). Android
- * keeps the emoji keyboard's strip and Material's sizes.
+ * The panel's measures. iOS, as a messenger's reactions panel lays it out in its open-source code: a strip of the
+ * groups over a hairline 42 down, its items 28 round 8 down, every 36 from 11 in, an icon of 22 in each; the search
+ * field 9 under the hairline and 12 from the sides, 36 tall and round; the grid's first items 14 under the field
+ * (EMOJI_ACCESSORY_GRID: items 36 every 44 from 6 in, every 45 down, the first group with no heading over it), 9 under
+ * the last. Android keeps the emoji keyboard's strip and Material's sizes.
  */
 export const ACCESSORY_EMOJI_PANEL = {
-  ios: { strip: { height: 44, item: 28, inset: 11, gap: 7, icon: 20, emoji: 22 }, field: { top: 7, inset: 12 }, gridTop: 11, bottom: 8 },
-  android: { strip: { height: 48, item: 36, inset: 12, gap: 4, icon: 24, emoji: 22 }, field: { top: 8, inset: 12 }, gridTop: 8, bottom: 8 },
+  ios: { strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22 }, field: { top: 9, inset: 12, height: 36 }, gridTop: 14 - 4.5, bottom: 9 },
+  android: { strip: { height: 48, top: 6, item: 36, inset: 12, gap: 4, icon: 24, emoji: 22 }, field: { top: 8, inset: 12, height: null }, gridTop: 8, bottom: 8 },
 } as const
 
 export type ContextMenuAccessoryEmojiPanelProps = {
@@ -29,13 +29,16 @@ export type ContextMenuAccessoryEmojiPanelProps = {
   emojis: readonly EmojiPickerEmoji[]
   /** The groups' order, headings and strip icons. Unset, the groups stand in the order their first emoji comes. */
   groups?: readonly EmojiPickerGroup[]
-  /** The symbols of emoji used lately, first in the grid with no heading over them, a clock in the strip. */
+  /**
+   * The symbols first in the grid, with no heading over them and a clock in the strip: as the messenger's, the bar's own
+   * reactions and then those used lately, so the bar's stand in the first row where they stood in the bar.
+   */
   recents?: readonly string[]
   /** The recent ones' name in the strip. @default "Frequently Used" */
   recentsLabel?: string
   /** An emoji picked: the app reacts with it. The menu closes. */
   onSelect: (emoji: EmojiPickerEmoji) => void
-  /** The search field's hint and name. @default "Search Emoji" */
+  /** The search field's hint and name. @default "Search" */
   searchPlaceholder?: string
   /** Shown when a search finds nothing. @default "No Emoji Found" */
   emptyLabel?: string
@@ -64,7 +67,7 @@ function PanelBody({
   recents,
   recentsLabel = "Frequently Used",
   onSelect,
-  searchPlaceholder = "Search Emoji",
+  searchPlaceholder = "Search",
   emptyLabel = "No Emoji Found",
   accessibilityLabel = "Emoji",
   testID,
@@ -147,7 +150,7 @@ function PanelBody({
         showsHorizontalScrollIndicator={false}
         accessibilityRole="tablist"
         style={[styles.strip, { height: m.strip.height }]}
-        contentContainerStyle={{ paddingHorizontal: m.strip.inset, gap: m.strip.gap, alignItems: "center" }}
+        contentContainerStyle={{ paddingHorizontal: m.strip.inset, paddingTop: m.strip.top, gap: m.strip.gap, alignItems: "flex-start" }}
         testID={testID ? `${testID}-strip` : undefined}
       >
         {places.sections.map((section, index) => {
@@ -163,7 +166,7 @@ function PanelBody({
               testID={testID ? `${testID}-strip-${section.id}` : undefined}
               style={[styles.stripItem, { width: m.strip.item, height: m.strip.item, borderRadius: m.strip.item / 2, backgroundColor: chosen ? chosenFill : "transparent" }]}
             >
-              {stripIcon(section.id === "recents" ? <Clock /> : groupFor(section)?.icon, firstOf(section), chosen)}
+              {stripIcon(section.id === "recents" ? <Clock /> : (groupFor(section)?.icon ?? unicodeGroupIcon(section)), firstOf(section), chosen)}
             </Pressable>
           )
         })}
@@ -180,6 +183,7 @@ function PanelBody({
           testID={testID ? `${testID}-scroll` : undefined}
         >
           <View style={{ paddingTop: m.field.top, paddingHorizontal: m.field.inset, paddingBottom: m.gridTop }}>
+            <FieldHeightContext.Provider value={android ? null : m.field.height}>
             <Input
               ref={field}
               size="sm"
@@ -195,6 +199,7 @@ function PanelBody({
               autoCorrect={false}
               testID={testID ? `${testID}-field` : undefined}
             />
+            </FieldHeightContext.Provider>
           </View>
           <EmojiGrid
             variant="accessory"

@@ -54,8 +54,9 @@ test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the las
   expect(text.baseline - out1.y).toBeCloseTo(64 / 3, 0)
   expect(text.size).toBe(17)
   expect(parseFloat(text.line)).toBeCloseTo(68 / 3, 1)
-  // The light gray, the accent and its white words
-  expect(await fill(page, "chat-in-1")).toBe("rgb(233, 233, 235)")
+  // Others' white (a grouped list's cell on the conversation's gray canvas), the accent and its white words
+  expect(await fill(page, "chat-in-1")).toBe("rgb(255, 255, 255)")
+  expect(await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(243, 243, 243)")
   expect(await fill(page, "chat-out-1")).toBe("rgb(2, 133, 255)")
   const words = await page.getByTestId("chat-out-1-bubble").getByText(/Is the lake/).evaluate((element) => getComputedStyle(element).color)
   expect(words).toBe("rgb(255, 255, 255)")
@@ -169,7 +170,7 @@ test("a group chat names the sender in the bubble on iOS; a photo fills its bubb
   expect(parts.picture).toEqual([-3.75, 1, 304.75, 225])
   expect(parts.fit).toBe("xMidYMid slice")
   expect(parts.clipped).toMatch(/^url\(#photo/)
-  expect(parts.rim).toEqual(["2", "rgb(233, 233, 235)", "rgb(233, 233, 235)"])
+  expect(parts.rim).toEqual(["2", "#ffffff", "#ffffff"])
   expect(parts.unseen).toBe("0")
   // Named by the app, the photo is one image to a screen reader
   await expect(page.getByRole("img", { name: "Photo", exact: true })).toBeVisible()
@@ -194,7 +195,8 @@ async function reactionsLayout(page: Page) {
   const items = await bar.getByRole("button").evaluateAll((elements) =>
     elements.map((element) => {
       const r = element.getBoundingClientRect()
-      return { name: element.getAttribute("aria-label"), x: r.x, y: r.y, width: r.width, height: r.height }
+      const inner = element.firstElementChild?.getBoundingClientRect()
+      return { name: element.getAttribute("aria-label"), x: r.x, y: r.y, width: r.width, height: r.height, inner: inner ? inner.width : 0 }
     }),
   )
   return { bar: (await bar.boundingBox())!, lifted: (await page.getByTestId("chat-menu-bubble").last().boundingBox())!, menu: (await page.getByRole("menu").boundingBox())!, items }
@@ -221,7 +223,14 @@ for (const [platform, look] of [
     expect(items.map((item) => item.name)).toEqual(["Heart", "Thumbs Up", "Thumbs Down", "Ha Ha", "Exclamation Marks", "Question Mark", "More Reactions"])
     expect(items[0].width).toBeCloseTo(look.item, 0)
     expect(items[1].x - (items[0].x + items[0].width)).toBeCloseTo(look.gap, 0)
-    expect(items[6].width).toBeCloseTo(look.more, 0)
+    // More: on iOS a circle of 30 in the middle of an item's room, as the messenger's; on Android an item of its own
+    if (platform === "ios") {
+      expect(items[6].width).toBeCloseTo(look.item, 0)
+      expect(items[6].inner).toBeCloseTo(look.more, 0)
+      // 6 from the bar's ends: seven reactions and More make 356
+      expect(items[0].x - bar.x).toBeCloseTo(6, 0)
+      expect(bar.x + bar.width - (items[6].x + items[6].width)).toBeCloseTo(6, 0)
+    } else expect(items[6].width).toBeCloseTo(look.more, 0)
     // Each item stands on the capsule's middle
     for (const item of items) expect(item.y + item.height / 2).toBeCloseTo(bar.y + bar.height / 2, 0)
     // The menu under the bubble, though it stands in the screen's lower half
@@ -453,11 +462,11 @@ test("iOS: a messenger's bar, the name over its status in a capsule of 44, the p
   expect(bar.capsule!.height).toBeCloseTo(44, 1)
   expect(bar.capsule!.x + bar.capsule!.width / 2).toBeCloseTo(bar.width / 2, 0)
   expect(bar.capsule!.y + 22).toBeCloseTo(bar.back!.y + bar.back!.height / 2, 0)
-  // The name 17 semibold over the status 12, centered, the longer 15.33 in
+  // The name 17 semibold over the status 12, centered in a capsule at least 150 wide for its text, 14 in (178)
   expect(bar.fonts[0]).toBe("17px")
   expect(Number(bar.fonts[1]) >= 590 || /600|semi/i.test(bar.fonts[2])).toBe(true)
   expect(bar.fonts[3]).toBe("12px")
-  expect(bar.name!.x - bar.capsule!.x).toBeCloseTo(15.33, 0)
+  expect(bar.capsule!.width).toBeCloseTo(178, 0)
   expect(bar.name!.x + bar.name!.width / 2).toBeCloseTo(bar.capsule!.x + bar.capsule!.width / 2, 0)
   expect(bar.status!.y).toBeGreaterThan(bar.name!.y + bar.name!.height - 1)
   // The picture 38 in a glass circle 44 at the end, as far from it as Back from the start
@@ -474,6 +483,37 @@ test("iOS: a messenger's bar, the name over its status in a capsule of 44, the p
   const circle = (await page.getByTestId("chat-bar-end").boundingBox())!
   await page.mouse.click(circle.x + bar.circle!.x + 22, circle.y + bar.circle!.y + 22)
   await expect(page.getByText(`Details opened: ${before + 2}`)).toBeVisible()
+})
+
+test("iOS: who is typing takes the status's place in the bar, the messenger's three dots in the accent before it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bar = page.getByTestId("chat-bar-end")
+  await expect(bar.getByText("3 members", { exact: true })).toBeVisible()
+  await page.getByTestId("chat-bar-typing").click()
+  const who = bar.getByText("Sam", { exact: true })
+  await expect(who).toBeVisible()
+  // The status goes as the name comes, in 0.2s
+  await expect(bar.getByText("3 members", { exact: true })).toHaveCount(0)
+  const look = await who.evaluate((element) => {
+    const line = element.getBoundingClientRect()
+    // The dots: three round boxes of 4.5 (drawn from 3 to 4.5) before the name, in the name's color
+    const dots = Array.from(element.parentElement!.querySelectorAll("div"))
+      .filter((dot) => getComputedStyle(dot).width === "4.5px" && getComputedStyle(dot).height === "4.5px")
+      .map((dot) => ({ right: dot.getBoundingClientRect().right, color: getComputedStyle(dot).backgroundColor }))
+    return { left: line.left, color: getComputedStyle(element).color, size: getComputedStyle(element).fontSize, dots }
+  })
+  expect(look.size).toBe("12px")
+  // The accent's text color
+  expect(look.color).toBe("rgb(2, 106, 204)")
+  expect(look.dots).toHaveLength(3)
+  for (const dot of look.dots) {
+    expect(dot.color).toBe(look.color)
+    expect(dot.right).toBeLessThanOrEqual(look.left + 0.5)
+  }
+  // Unset, the status comes back
+  await page.getByTestId("chat-bar-typing").click()
+  await expect(bar.getByText("3 members", { exact: true })).toBeVisible()
+  await expect(bar.getByText("Sam", { exact: true })).toHaveCount(0)
 })
 
 /** A reaction's capsule in its bubble: the capsule, its pictures, its words and the bubble around it. */
@@ -776,12 +816,15 @@ async function openPanelBar(page: Page) {
 }
 
 for (const [platform, look] of [
-  ["ios", { strip: 44, tab: 28, tabInset: 11, tabPitch: 35, fieldTop: 7, fieldInset: 12, gridTop: 11, row: 44, inset: 3 }],
-  ["android", { strip: 48, tab: 36, tabInset: 12, tabPitch: 40, fieldTop: 8, fieldInset: 12, gridTop: 8, row: 0, inset: 0 }],
+  // iOS, from the messenger's code: the strip 42 with items of 28 at 8 from its top, 36 apart; the field 9 under it,
+  // 12 in and 36 tall; the grid's items 36, 44 apart, the first row 101 from the panel's top, 6 in
+  ["ios", { strip: 42, tab: 28, tabTop: 8, tabInset: 11, tabPitch: 36, fieldTop: 9, fieldInset: 12, field: 36, firstRow: 101, inset: 6, item: 36, pitch: 44 }],
+  ["android", { strip: 48, tab: 36, tabTop: 6, tabInset: 12, tabPitch: 40, fieldTop: 8, fieldInset: 12, field: 0, firstRow: 0, inset: 0, item: 0, pitch: 0 }],
 ] as const) {
   test(`the bar's chevron opens it into a panel of emoji, the menu going; a pick reacts and closes (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })
     const bar = await openPanelBar(page)
+    const lifted = (await page.getByTestId("chat-reactions-bubble").last().boundingBox())!
     const more = page.getByTestId("chat-reactions-more")
     await expect(more).toHaveAttribute("aria-expanded", "false")
     await more.click()
@@ -789,18 +832,34 @@ for (const [platform, look] of [
     await expect(panel).toBeVisible()
     await page.waitForTimeout(700)
     const box = (await panel.boundingBox())!
-    // The bar's width (at least 300) and 300 tall, its foot and its end on the bar's (the bubble is at the screen's end)
+    // The bar's width (at least 300) and 300 tall, its end on the bar's (the bubble is at the screen's end)
     expect(box.width).toBeCloseTo(Math.max(bar.width, 300), 0)
     expect(box.height).toBeCloseTo(300, 0)
-    expect(box.y + box.height).toBeCloseTo(bar.y + bar.height, 0)
     expect(box.x + box.width).toBeCloseTo(bar.x + bar.width, 0)
+    if (platform === "ios") {
+      // The messenger's: its top 96 over the bar's, so its first row stands where the bar's reactions stood; it grows
+      // down and the message goes down under it, as far as the panel reaches past the bar
+      expect(box.y).toBeCloseTo(bar.y - 96, 0)
+      expect(box.y + look.firstRow + look.item / 2).toBeCloseTo(bar.y + bar.height / 2, 0)
+      const dropped = (await page.getByTestId("chat-reactions-bubble").last().boundingBox())!
+      expect(dropped.y - lifted.y).toBeCloseTo(box.y + box.height - (bar.y + bar.height), 0)
+      // Its corners 23, the bar's
+      const radii = await panel.evaluate((element) => {
+        let part: Element | null = element
+        const seen: string[] = []
+        for (let depth = 0; part && depth < 4; depth++, part = part.parentElement) seen.push(getComputedStyle(part).borderTopLeftRadius)
+        for (const child of Array.from(element.querySelectorAll("div")).slice(0, 6)) seen.push(getComputedStyle(child).borderTopLeftRadius)
+        return seen
+      })
+      expect(radii).toContain("23px")
+    } else expect(box.y + box.height).toBeCloseTo(bar.y + bar.height, 0)
     // The menu went with the bar's row
     await expect(page.getByRole("menu")).toHaveCount(0)
     await expect(page.getByRole("toolbar", { name: "Reactions" })).toHaveCount(0)
     // The row of reactions faded where it stood and left: out of the Tab order
     await expect(page.getByRole("button", { name: "Heart", exact: true })).toHaveCount(0)
     await expect(page.getByTestId("chat-reactions-more")).toHaveCount(0)
-    // The strip: round items from the side, on its middle
+    // The strip: round items from the side, from its top
     const tabs = await page
       .getByTestId("chat-reactions-emoji-strip")
       .getByRole("tab")
@@ -808,20 +867,27 @@ for (const [platform, look] of [
     expect(tabs[0].width).toBeCloseTo(look.tab, 0)
     expect(tabs[0].x - box.x).toBeCloseTo(look.tabInset, 0)
     expect(tabs[1].x - tabs[0].x).toBeCloseTo(look.tabPitch, 0)
-    expect(tabs[0].y + tabs[0].height / 2 - box.y).toBeCloseTo(look.strip / 2, 0)
+    expect(tabs[0].y - box.y).toBeCloseTo(look.tabTop, 0)
     await expect(page.getByTestId("chat-reactions-emoji-strip").getByRole("tab").first()).toHaveAttribute("aria-selected", "true")
     // The field under the strip, the first row under the field: the recent ones, no heading over them
     const field = (await page.getByTestId("chat-reactions-emoji-field").boundingBox())!
     expect(field.y - (box.y + look.strip)).toBeCloseTo(look.fieldTop, 0)
     expect(field.x - box.x).toBeCloseTo(look.fieldInset, 0)
+    if (look.field) {
+      expect(field.height).toBeCloseTo(look.field, 0)
+      await expect(page.getByTestId("chat-reactions-emoji-field").locator("input")).toHaveAttribute("placeholder", "Search")
+    }
     const cells = page.getByTestId("chat-reactions-emoji-grid").getByRole("button")
     const first = (await cells.first().boundingBox())!
-    expect(first.y - (field.y + field.height)).toBeCloseTo(look.gridTop, 0)
-    expect(first.x - box.x).toBeCloseTo(look.inset, 0)
-    if (look.row) {
-      const columns = Math.max(6, Math.floor((box.width - look.inset * 2) / 42))
-      expect(first.width).toBeCloseTo((box.width - look.inset * 2) / columns, 0)
-      expect(first.height).toBeCloseTo(look.row, 0)
+    if (look.firstRow) {
+      const second = (await cells.nth(1).boundingBox())!
+      expect(first.y - box.y).toBeCloseTo(look.firstRow, 0)
+      expect(first.x - box.x).toBeCloseTo(look.inset, 0)
+      expect([first.width, first.height].map(Math.round)).toEqual([look.item, look.item])
+      expect(second.x - first.x).toBeCloseTo(look.pitch, 0)
+    } else {
+      expect(first.y - (field.y + field.height)).toBeCloseTo(8, 0)
+      expect(first.x - box.x).toBeCloseTo(look.inset, 0)
     }
     await expect(cells.first()).toHaveAttribute("aria-label", "Heavy black heart")
     // A search that finds nothing says so; one that finds, picks
@@ -851,7 +917,7 @@ test("the keyboard opens the reactions panel: Enter on the chevron, the field ta
   await page.keyboard.press("End")
   await expect.poll(focused).toBe("More Reactions")
   await page.keyboard.press("Enter")
-  await expect.poll(focused).toBe("Search Emoji")
+  await expect.poll(focused).toBe("Search")
   await page.keyboard.type("party popper")
   await expect(page.getByTestId("chat-reactions-emoji-grid").getByRole("button")).toHaveCount(1)
   await page.keyboard.press("Tab")

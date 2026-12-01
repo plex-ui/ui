@@ -236,6 +236,27 @@ export function SoftBottomEdge({
 }
 
 /**
+ * The messenger's edge under its conversation's bar: the canvas (`fill`, already at its alpha) from the screen's top to
+ * `below` under the bar, solid down to 80 above that end and fading out over those 80 on the curve of `stops` (the
+ * fill's alpha at even steps from the solid part down), over no blur.
+ */
+export function SoftTopFade({ fill, below, tail, stops }: { fill: string; below: number; tail: number; stops: readonly number[] }) {
+  const place: ViewStyle = { position: "absolute", top: 0, left: 0, right: 0, bottom: -below }
+  const at = (index: number) => Math.round(((tail * index) / (stops.length - 1)) * 100) / 100
+  if (Platform.OS === "web") {
+    const mask = `linear-gradient(to top, ${stops.map((alpha, index) => `${black(alpha)} ${at(index)}px`).join(", ")})`
+    return <View pointerEvents="none" style={[place, { backgroundColor: fill }, { maskImage: mask, WebkitMaskImage: mask } as ViewStyle]} />
+  }
+  const gradient = `linear-gradient(to top, ${stops.map((alpha, index) => `${withAlpha(fill, alpha)} ${at(index)}px`).join(", ")})`
+  return (
+    <View pointerEvents="none" style={place}>
+      <View style={{ flex: 1, backgroundColor: fill }} />
+      <View style={{ height: tail, backgroundImage: gradient } as ViewStyle} />
+    </View>
+  )
+}
+
+/**
  * The soft edge under Android's top bar: the content blurred under the whole bar, its blur eased out over the last
  * 32dp, under the screen's color at 160/255 eased out over the last 56dp. Where there is no blur (native, or `blur`
  * 0), the color alone at 210/255, eased out over the last 48dp, as Android's fallback. Each fade eases with

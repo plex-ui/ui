@@ -36,12 +36,13 @@ export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; 
 
 /**
  * A context menu's accessory bar, a capsule of items over the lifted element (a reactions row, as Messages' Tapback
- * and a messenger's reactions): on iOS a glass capsule 46 tall, its items 36 across at 8 apart and concentric with
- * its ends (5 in), More 30, its foot 7 over the element; on Android a card capsule 48dp, items 40 at 4 apart, More 32,
- * 8 over the element.
+ * and a messenger's reactions): on iOS a glass capsule 46 tall, its items 36 across at 8 apart and 6 from its ends
+ * (5 from its top and foot), More 30 in the middle of the last item's room (the messenger's bar: 7 reactions and More
+ * make it 356), its foot 7 over the element; on Android a card capsule 48dp, items 40 at 4 apart, More 32, 8 over the
+ * element.
  */
 export const ACCESSORY = {
-  ios: { height: 46, item: 36, more: 30, gap: 8, pad: 5, off: 7, emoji: 28 },
+  ios: { height: 46, item: 36, more: 30, gap: 8, pad: 6, off: 7, emoji: 28 },
   android: { height: 48, item: 40, more: 32, gap: 4, pad: 4, off: 8, emoji: 28 },
 } as const
 type AccessoryLook = (typeof ACCESSORY)["ios"] | (typeof ACCESSORY)["android"]
@@ -56,15 +57,16 @@ type AccessoryLook = (typeof ACCESSORY)["ios"] | (typeof ACCESSORY)["android"]
 export const ACCESSORY_TAIL = { large: 16, small: 8, gap: 2, inset: 3, off: 8, past: 28, before: 27, edge: 18, end: 23, outside: 2, inside: 1.5 } as const
 /**
  * The panel an accessory bar opens into (an accessory with a panel, as ContextMenu.AccessoryEmojiPanel, opened by its
- * More), as a messenger's reactions panel measures on a 430pt phone (@3x): the bar's width (at least 300, no wider
- * than the screen less the bar's margins), 300 tall, its foot on the bar's (lower where the top of the screen leaves it
- * no room over the bar), corners of 26 on iOS's glass and 28 on Android's card. The menu fades out as it opens. iOS's
- * glass grows on a spring with no bounce to speak of (ζ 0.86 at ω 20 rad/s, 420ms); Android's card on Material's
- * emphasized decelerate curve over 400ms.
+ * More), as a messenger's reactions panel in its open-source code: the bar's width (at least 300, no wider than the
+ * screen less the bar's margins), 300 tall. On iOS its top 96 over the bar's, so the panel's first items stand where
+ * the bar's did, and it grows down, the element going down with its foot (the tail between them, 8 over the element);
+ * on Android its foot on the bar's. Both stay inside the screen's edges. Corners of 23 on iOS's glass and 28 on
+ * Android's card. The menu fades out as it opens. iOS's glass grows on a spring with no bounce to speak of (ζ 0.86 at
+ * ω 20 rad/s, 420ms); Android's card on Material's emphasized decelerate curve over 400ms.
  */
 export const ACCESSORY_PANEL = {
-  ios: { height: 300, minWidth: 300, radius: 26 },
-  android: { height: 300, minWidth: 300, radius: 28 },
+  ios: { height: 300, minWidth: 300, radius: 23, above: 96 },
+  android: { height: 300, minWidth: 300, radius: 28, above: null },
 } as const
 const ACCESSORY_PANEL_MOTION = {
   ios: { duration: 420, easing: springEasing({ zeta: 0.86, omega: 20 }, 420) },
@@ -87,8 +89,8 @@ type PanelFrame = { x: number; y: number; width: number; height: number; radius:
 
 /**
  * The panel's frame: by the third of the screen the element is in, as the bar (at its left edge, its right edge or its
- * middle, `margin` from the screen's sides); its foot on the bar's, moved down as far as the top edge asks and up from
- * the bottom edge; no taller than the room between them.
+ * middle, `margin` from the screen's sides); its top `above` over the bar's (iOS), else its foot on the bar's, moved
+ * down as far as the top edge asks and up from the bottom edge; no taller than the room between them.
  */
 function accessoryPanelFrame({
   element,
@@ -121,7 +123,7 @@ function accessoryPanelFrame({
           : centre - width / 2
   const x = Math.max(margin, Math.min(start, screen.width - margin - width))
   const height = Math.max(bar.height, Math.min(look.height, screen.height - topEdge - bottomEdge))
-  const y = Math.min(Math.max(topEdge, bar.top + bar.height - height), screen.height - bottomEdge - height)
+  const y = Math.min(Math.max(topEdge, look.above != null ? bar.top - look.above : bar.top + bar.height - height), screen.height - bottomEdge - height)
   return { x, y, width, height, radius: look.radius }
 }
 
@@ -752,6 +754,9 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     accessory && size != null && barSize != null
       ? accessoryPanelFrame({ element: seen, bar: { width: barWidth, top: barTop, height: barHeight, x: tailed ? barLeft : undefined }, screen: window, margin: fit, topEdge, bottomEdge, look: ACCESSORY_PANEL.ios })
       : null
+  // As the bar opens into its panel the element goes down with the panel's foot, as the messenger's message does under
+  // its reactions panel: from the bar's foot to the panel's
+  const elementDrop = barPanel != null ? Math.max(0, barPanel.y + barPanel.height - (barTop + barHeight)) : 0
   // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
   const swap = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const horizontal = swap ? { right: left } : { left }
@@ -1003,14 +1008,17 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                   web ? ({ backdropFilter: "blur(30px)", WebkitBackdropFilter: "blur(30px)" } as ViewStyle) : null,
                 ]}
               />
-              <View
+              <Animated.View
                 pointerEvents="none"
                 style={[
                   styles.preview,
                   // Drawn at its own size and scaled about its middle onto where it is seen
                   swap ? { right: seen.x + (seen.width - box.width) / 2 } : { left: seen.x + (seen.width - box.width) / 2 },
                   {
-                    top: previewTop + (seen.height - box.height) / 2,
+                    top:
+                      expanded && elementDrop > 0
+                        ? grow.interpolate({ inputRange: [0, 1], outputRange: [previewTop + (seen.height - box.height) / 2, previewTop + (seen.height - box.height) / 2 + elementDrop] })
+                        : previewTop + (seen.height - box.height) / 2,
                     width: box.width,
                     height: box.height,
                     transform: fitScale < 1 ? [{ scale: fitScale }] : undefined,
@@ -1028,7 +1036,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                 ]}
               >
                 {context.preview}
-              </View>
+              </Animated.View>
               {accessory ? (
                 <AccessoryBar
                   // Opened again while it still leaves, the bar measures anew, as the panel does
@@ -2277,7 +2285,8 @@ export const Menu = Object.assign(MenuRoot, {
 /**
  * The messenger's tail under a reactions bar (ACCESSORY_TAIL): two drops of the bar's glass. The large one shows only
  * under the bar's foot, its upper half standing inside the bar (two glasses over each other would tint and blur twice
- * there), so it reads as part of the bar; the small one stands apart.
+ * there), so it reads as part of the bar; the small one stands apart. They stay as the bar opens into its panel, under
+ * the panel's foot, as the messenger's do.
  */
 function AccessoryTail({ tail, glass, side, top, fade, testID }: { tail: { x: number; out: 1 | -1 }; glass: { radius: number; elevation: "raised"; fillToken: string }; side: "left" | "right"; top: number; fade: Animated.Value | Animated.AnimatedInterpolation<number> | number; testID?: string }) {
   const { large, small, gap, inset } = ACCESSORY_TAIL
@@ -2286,8 +2295,8 @@ function AccessoryTail({ tail, glass, side, top, fade, testID }: { tail: { x: nu
   const shade = 16
   const seam = 1.5
   const smallMiddle = tail.x + tail.out * (large / 2 - inset + small / 2)
-  // On the web the glass fades by itself (an opacity over it leaves its blur nothing to blur); a native glass of a
-  // fixed radius is no animated view, so there a layer over the drops fades them
+  // On the web the glass fades by itself (an opacity over it leaves its blur nothing to blur), with the bar; on a phone
+  // the bar's own opacity takes them with it
   const web = Platform.OS === "web"
   const own = web ? fade : 1
   return (
@@ -2367,8 +2376,11 @@ function AccessoryBar({
   // The row's items leave once it has faded (0.3 of the way), out of the Tab order; with reduced motion at once. The bar
   // is drawn anew for each opening, so this starts over with it
   const isOpened = opened != null
-  // The tail goes as the bar opens into its panel, with its row
-  const dropsFade = content != null ? grow.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: "clamp" }) : 1
+  // The tail stays where it stood as the bar opens into its panel, under the panel's foot (the shape's), as the
+  // messenger keeps it under its reactions panel: its place in the growing shape moves against the shape's own
+  const tailPlace = opened
+    ? { [side]: span(0, at.x - opened.panel.x), top: span(0, opened.panel.height - look.height) }
+    : { [side]: 0, top: 0 }
   const [rowGone, setRowGone] = useState(false)
   useEffect(() => {
     if (!isOpened) return
@@ -2413,7 +2425,11 @@ function AccessoryBar({
           style={[StyleSheet.absoluteFill, { borderRadius: corner, opacity: web ? progress : 1 } as unknown as ViewStyle]}
         />
       ) : null}
-      {glass != null && tail != null ? <AccessoryTail tail={tail} glass={glass} side={side} top={look.height} testID={accessory.testID} fade={web ? (content != null ? Animated.multiply(progress, dropsFade) : progress) : dropsFade} /> : null}
+      {glass != null && tail != null ? (
+        <Animated.View pointerEvents="none" style={[styles.accessoryLayer, styles.tailPlace, tailPlace]}>
+          <AccessoryTail tail={tail} glass={glass} side={side} top={look.height} testID={accessory.testID} fade={web ? progress : 1} />
+        </Animated.View>
+      ) : null}
       {glass != null ? null : (
         <Animated.View
           pointerEvents="none"
@@ -2518,6 +2534,8 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
   // More in an accessory with a panel opens the bar into it
   const opens = more && expand != null
   const across = more ? look.more : look.item
+  // iOS's More stands in the middle of an item's room, as the messenger's in its bar's last slot
+  const slot = more && !theme.isAndroid ? look.item : across
   const gray = theme.isAndroid ? withAlpha(theme.material.onSurface, 0.08) : theme.color("--color-background-secondary-soft-alpha")
   const chosen = theme.isAndroid ? theme.material.secondaryContainer : gray
   const glyph = theme.isAndroid ? theme.material.onSurfaceVariant : theme.colors.textSecondary
@@ -2537,13 +2555,15 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
       }}
       style={({ pressed }: { pressed: boolean }) => [
         styles.accessoryItem,
-        { width: across, height: across, borderRadius: across / 2, backgroundColor: selected ? chosen : more || pressed ? gray : "transparent", opacity: disabled ? 0.4 : 1 },
+        { width: slot, height: slot, borderRadius: slot / 2, backgroundColor: slot !== across ? "transparent" : selected ? chosen : more || pressed ? gray : "transparent", opacity: disabled ? 0.4 : 1 },
       ]}
     >
       {more ? (
-        (icon ??
-        // The messenger's chevron: 13 across and 7 down in its 30 circle (ChevronDownMd at 22)
-        (opens ? <ChevronDownMd size={theme.isAndroid ? 24 : 22} color={glyph} /> : <EmojiAdd size={theme.isAndroid ? 20 : 18} color={glyph} />))
+        <View style={[styles.accessoryItem, slot !== across ? { width: across, height: across, borderRadius: across / 2, backgroundColor: gray } : null]}>
+          {icon ??
+            // The messenger's chevron: 13 across and 7 down in its 30 circle (ChevronDownMd at 22)
+            (opens ? <ChevronDownMd size={theme.isAndroid ? 24 : 22} color={glyph} /> : <EmojiAdd size={theme.isAndroid ? 20 : 18} color={glyph} />)}
+        </View>
       ) : typeof children === "string" ? (
         <Text style={{ fontSize: look.emoji, lineHeight: look.emoji * 1.2, textAlign: "center" }} accessible={false}>
           {children}
@@ -2559,6 +2579,8 @@ const styles = StyleSheet.create({
   accessory: { position: "absolute", flexDirection: "row", alignItems: "center" },
   accessoryRow: { flexDirection: "row", alignItems: "center" },
   accessoryLayer: { position: "absolute" },
+  // The tail's place in the bar's shape: a point its drops stand from, on the shape's foot
+  tailPlace: { width: 0, height: 0 },
   // After the label 12 at the least on Android, where the popup fits its widest row and so widens for the pictures,
   // and 4 on iOS, whose menu is 250 wide: a label of 98 still stands on one line beside three pictures
   trailing: { flexShrink: 0, alignItems: "center", justifyContent: "center" },

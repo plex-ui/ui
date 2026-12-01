@@ -96,7 +96,7 @@ const field = useRef(null)
 
 <PropsTable data={[
   { prop: "emojis", type: "EmojiPickerEmoji[]", description: "Every emoji the panel offers, in order: { symbol, name, group, keywords? }. The name is the emoji's name for a screen reader and what a search finds, with the keywords" },
-  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and strip icons, { id, label, icon? }; a group with no icon shows its first emoji in the strip. Unset, the groups stand in the order their first emoji comes, headed by their ids" },
+  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and strip icons, { id, label, icon? }; a group with no icon shows the kit's icon for its Unicode group (Smileys & Emotion, People & Body, Animals & Nature, Food & Drink, Travel & Places, Activities, Objects, Symbols, Flags), else its first emoji, in the strip. Unset, the groups stand in the order their first emoji comes, headed by their ids" },
   { prop: "recents", type: "string[]", description: "The symbols of the emoji used lately, shown first under recentsLabel, with a clock in the strip; none, no such group" },
   { prop: "recentsLabel", type: "string", default: '"Frequently Used"', description: "The heading of the recent ones" },
   { prop: "onSelect", type: "(emoji: EmojiPickerEmoji) => void", description: "Called with the emoji picked: the app puts it in its field" },

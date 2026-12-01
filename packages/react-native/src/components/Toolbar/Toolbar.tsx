@@ -1,5 +1,5 @@
 import { cloneElement, createContext, createElement, isValidElement, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type LayoutRectangle, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { Animated, I18nManager, Platform, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type LayoutRectangle, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import {
   BarBackdrop,
@@ -8,6 +8,7 @@ import {
   SoftBarBottomEdge,
   SoftBottomEdge,
   SoftTopEdge,
+  SoftTopFade,
   ANDROID_FADE_ALPHA,
   ANDROID_FADE_STOPS,
   glassBarBlur,
@@ -18,6 +19,7 @@ import { StillCopyContext } from "../../internal/stillCopy"
 import { sameLook } from "../../internal/sameLook"
 import { Glass, useAndroidClear } from "../../internal/Glass"
 import { Pressable } from "../../internal/Pressable"
+import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { curves } from "../../internal/motion"
@@ -403,6 +405,14 @@ export type ToolbarTitleProps = {
    * the subtitle under it. @default "top"
    */
   avatarPlacement?: "top" | "end"
+  /**
+   * Someone in the conversation is typing, on iOS with `avatarPlacement="end"`: the subtitle's place shows the
+   * messenger's three dots before who types, in the accent. `true` writes "typing" (a conversation of two); in a group
+   * the name, as the messenger writes it: "Sam", "Sam and Mia", "Sam and 2 others". The status comes back when it is
+   * unset; each slides in 4 from above as the other slides 4 down, in 0.2s. Android keeps its subtitle: Google Messages
+   * shows typing in the transcript.
+   */
+  typing?: ReactNode
   /** A press on a conversation's title: the person's details. On iOS a chevron follows the name (`top`). */
   onPress?: () => void
 }
@@ -416,12 +426,20 @@ export type ToolbarTitleProps = {
  */
 export const TOOLBAR_CONVERSATION = {
   ios: { avatar: 60, capsule: 33, overlap: 5.33, inset: 14, chevronGap: 6.67, endInset: 11.67, chevron: 12.25 },
-  // `avatarPlacement="end"`, a messenger's conversation on iOS (430pt @3x): a glass capsule 44 tall, its text 15.33 in,
-  // the name 17 semibold over a 12pt status (baselines 20.67 and 36 from its top); the picture 38 in a glass circle 44
-  // at the bar's end
-  iosEnd: { capsule: 44, inset: 15.33, avatar: 38, circle: 44 },
+  // `avatarPlacement="end"`, a messenger's conversation on iOS, from its code: a glass capsule 44 tall, its text 14 in,
+  // at least 150 wide (178 the capsule, less where the bar has no room: its sides keep 16, a circle of 44 and 10 each),
+  // the name 17 semibold over a 12pt status (baselines 20.67 and 36 from its top, measured); the picture 38 in a glass
+  // circle 44 at the bar's end
+  iosEnd: { capsule: 44, inset: 14, minText: 150, sides: 70, avatar: 38, circle: 44 },
   android: { avatar: 36, start: 8, gap: 12 },
 } as const
+
+/**
+ * The messenger's edge under its conversation's bar, from its code: the canvas at 85% (a wallpaper of one color) from
+ * the screen's top to 34 under the bar, solid to 46 over the bar's foot and fading out over the 80 after it, on the
+ * curve of its bottom edge (EDGE_IOS in Composer) turned over.
+ */
+const CONVERSATION_EDGE = { alpha: 0.85, below: 34, tail: 80, stops: [0, 0.072, 0.144, 0.215, 0.287, 0.482, 0.684, 0.838, 0.92, 0.96, 1] }
 
 /** The title of the bar, and an optional subtitle under it. Announced as a header. */
 function ToolbarTitle(_: ToolbarTitleProps): ReactElement | null {
@@ -627,23 +645,7 @@ function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitle
   }
   if (title.avatarPlacement === "end") {
     // The name over its status in a glass capsule; the picture is the bar's last item (EndAvatar)
-    const e = TOOLBAR_CONVERSATION.iosEnd
-    return (
-      <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
-        <Glass radius={e.capsule / 2} interactive={!!press} style={{ height: e.capsule }}>
-          <View style={[styles.conversationLines, { paddingHorizontal: e.inset }]}>
-            <Text numberOfLines={1} weight="semibold" align="center" style={{ fontSize: 17, lineHeight: subtitle ? 20 : 22 }}>
-              {title.children}
-            </Text>
-            {subtitle ? (
-              <Text numberOfLines={1} align="center" color={theme.colors.labelSecondary} style={{ fontSize: 12, lineHeight: 16 }}>
-                {title.subtitle}
-              </Text>
-            ) : null}
-          </View>
-        </Glass>
-      </Pressable>
-    )
+    return <EndTitle title={title} role={role} />
   }
   const m = TOOLBAR_CONVERSATION.ios
   // The chevron's glyph is 7 of 21 wide and 12.25 tall, 7.875 in from its box's start and 6.125 from its end
@@ -662,6 +664,89 @@ function ConversationTitle({ title, plain, afterLeading }: { title: ToolbarTitle
     </Pressable>
   )
 }
+
+/** A conversation's name over its status, or who is typing, in a glass capsule (`avatarPlacement="end"`, iOS). */
+function EndTitle({ title, role }: { title: ToolbarTitleProps; role: object }) {
+  const theme = useTheme()
+  const e = TOOLBAR_CONVERSATION.iosEnd
+  const press = title.onPress
+  const typing = title.typing != null && title.typing !== false
+  const subtitle = typing || (title.subtitle != null && title.subtitle !== false)
+  const { width } = useWindowDimensions()
+  const line = { fontSize: 12, lineHeight: 16 }
+  const status = typing ? (
+    <View style={styles.typing}>
+      <View style={[styles.typingDots, { top: (line.lineHeight - TYPING_DOTS.height) / 2 }]}>
+        <TypingDots color={textColor(theme, "accent")} still={theme.reducedMotion} />
+      </View>
+      <Text numberOfLines={1} align="center" color="accent" style={line}>
+        {title.typing === true ? "typing" : title.typing}
+      </Text>
+    </View>
+  ) : subtitle ? (
+    <Text numberOfLines={1} align="center" color={theme.colors.labelSecondary} style={line}>
+      {title.subtitle}
+    </Text>
+  ) : null
+  return (
+    <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
+      <Glass radius={e.capsule / 2} interactive={!!press} style={{ height: e.capsule, minWidth: Math.max(0, Math.min(e.minText + e.inset * 2, width - e.sides * 2)) }}>
+        <View style={[styles.conversationLines, { paddingHorizontal: e.inset }]}>
+          <Text numberOfLines={1} weight="semibold" align="center" style={{ fontSize: 17, lineHeight: subtitle ? 20 : 22 }}>
+            {title.children}
+          </Text>
+          {subtitle ? <SwapLine id={typing ? "typing" : "status"} still={theme.reducedMotion}>{status}</SwapLine> : null}
+        </View>
+      </Glass>
+    </Pressable>
+  )
+}
+
+/**
+ * A status line that changes as the messenger's does: the one going slides 4 down as it fades, the one coming 4 from
+ * above as it shows, in 0.2s.
+ */
+function SwapLine({ id, still, children }: { id: string; still: boolean; children: ReactNode }) {
+  const [shown, setShown] = useState({ id, children })
+  const [leaving, setLeaving] = useState<ReactNode>(null)
+  const [progress] = useState(() => new Animated.Value(1))
+  useEffect(() => {
+    if (id === shown.id) {
+      if (children !== shown.children) setShown({ id, children })
+      return
+    }
+    setLeaving(still ? null : shown.children)
+    setShown({ id, children })
+    if (still) return
+    progress.setValue(0)
+    Animated.timing(progress, { toValue: 1, duration: 200, easing: curves.easeInOut, useNativeDriver: Platform.OS !== "web" }).start(({ finished }) => {
+      if (finished) setLeaving(null)
+    })
+  }, [id, children, shown, still, progress])
+  return (
+    <View style={styles.swap}>
+      <Animated.View style={{ opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }] }}>
+        {id === shown.id ? children : shown.children}
+      </Animated.View>
+      {leaving != null ? (
+        <Animated.View
+          pointerEvents="none"
+          {...UNSEEN_COPY}
+          style={[styles.swapLeaving, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 4] }) }] }]}
+        >
+          {leaving}
+        </Animated.View>
+      ) : null}
+    </View>
+  )
+}
+
+/** A copy on its way out, which a screen reader does not read again. */
+const UNSEEN_COPY = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+  ...(Platform.OS === "web" ? { "aria-hidden": true } : null),
+} as object
 
 /**
  * A conversation's picture at the bar's end (`avatarPlacement="end"`, iOS): 38 in a glass circle 44, a press the same
@@ -849,7 +934,11 @@ function ToolbarRoot({
   // the blurred content, eased out toward the bar's bottom (SoftTopEdge); under the bottom bar its fade of the tabs,
   // from 8 above the tab bar's line: the screen's color fading in over 60dp in
   // four even steps (0, 0x60, 0xB0, 0xE8 of 285) and staying at 0xE8/285 (81%) down to the edge
-  const backdrop = plain ? (
+  // A conversation's bar on iOS (its picture at the end), floating, draws the messenger's edge over the transcript
+  const conversationEdge = top && !android && floating && title?.props.avatar != null && title.props.avatarPlacement === "end"
+  const backdrop = conversationEdge ? (
+    <SoftTopFade fill={withAlpha(canvas, CONVERSATION_EDGE.alpha)} below={CONVERSATION_EDGE.below} tail={CONVERSATION_EDGE.tail} stops={CONVERSATION_EDGE.stops} />
+  ) : plain ? (
     // The classic bar stands in the cards' color whether or not content is under it, its shadow over the content
     <>
       <BarBackdrop fill={theme.colors.groupedSurface} edge={edge} />
@@ -1634,6 +1723,11 @@ const styles = StyleSheet.create({
   conversationAvatar: { zIndex: 1 },
   conversationCapsule: { flexDirection: "row", alignItems: "center", height: "100%" },
   conversationLines: { height: "100%", justifyContent: "center", alignItems: "center" },
+  // Who types stays in the middle, the dots before it
+  typing: { alignSelf: "center", maxWidth: "100%" },
+  typingDots: { position: "absolute", end: "100%" },
+  swap: { alignSelf: "stretch", alignItems: "center" },
+  swapLeaving: { position: "absolute", top: 0, start: 0, end: 0, alignItems: "center" },
   endAvatar: { alignItems: "center", justifyContent: "center" },
   conversationRow: { flexDirection: "row", alignItems: "center", minWidth: 0 },
   conversationName: { flexShrink: 1 },

@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.41.0 (2026-12-01)
+
+### Added
+
+- [`Toolbar.Title`](/react-native/components/toolbar) `typing`: who is typing, in a conversation's bar on iOS (`avatarPlacement="end"`): the messenger's three dots in the accent before "typing" (`true`, a conversation of two) or the names as it writes them ("Sam", "Sam and Mia", "Sam and 2 others"), in the status's place; the line going slides 4 down as it fades and the one coming 4 from above, in 0.2s. Android keeps its subtitle, as Google Messages shows typing in the transcript.
+- `messageCanvasColor` (`--message-canvas`): a conversation's canvas, a grouped list's gray on iOS (black at night) and the screen's surface on Android. [`Composer`](/react-native/components/composer)'s new `canvasColor` and a floating conversation bar's `canvasColor` fade the transcript into it as the messenger's edges do: under the composer the canvas at 85% from 20 over it to the screen's end, coming in over 60; under the bar from the screen's top to 34 under it, fading out over the 80 after it.
+- `unicodeGroupIcon`: the strips of [Emoji Keyboard](/react-native/components/emoji-keyboard) and of the context menu's emoji panel show the kit's icon for each of Unicode's groups (a smile, a person, a paw, an apple, a plane, confetti, a light bulb, a heart, a flag) where a group sets none.
+
+### Changed
+
+- [Message](/react-native/components/message): on iOS an incoming bubble is a grouped list's cell, white on the canvas's gray (38, 38, 41 at night), as the messenger's default theme and WhatsApp keep others' bubbles white over a tinted page; reactions under a photo take the incoming bubble's colors over the page.
+- [Composer](/react-native/components/composer) on iOS, from the messenger's code: the send button a 40×34 capsule in the accent 3 in from the field's end and foot; with `onVoice` the microphone goes once there is text and the field reaches the end, the send in it; lines of 21; the hint the text color at 40%; `Composer.Adornment` 32 wide, the last 4 from the field's end.
+- [Toolbar](/react-native/components/toolbar): a conversation's capsule on iOS (`avatarPlacement="end"`) keeps its text 14 in and is at least 150 wide for it (178 the capsule, less where the bar has no room).
+- [ContextMenu.Accessory](/react-native/components/context-menu) on iOS: the bar's items 6 from its ends, More a circle of 30 in the middle of the last item's room (356 wide for seven reactions and More), as the messenger's.
+- [ContextMenu.AccessoryEmojiPanel](/react-native/components/context-menu) on iOS, from the messenger's code (owner: "every size of the emoji choice is broken"): 356 by 300 with corners of 23, its top 96 over the bar's, so its first row stands where the bar's reactions stood, growing down; the message goes down under it and the bar's tail stays; a strip 42 tall, its items 28 at 8 from its top, 36 apart; a search field 36 tall and 12 in, "Search"; a grid of 36 items, 44 across and 45 down, eight a row on a phone; headings 13 medium. `recents`: the bar's reactions first, then those used lately.
+- Docs: the [Message](/react-native/components/message), [Composer](/react-native/components/composer) and [Context Menu](/react-native/components/context-menu) pages show one chat (owner: "it should be one component", "combine it with the messages, into one big chat?"): a group's conversation with its bar and its composer, each page's settings under it: the [Message](/react-native/components/message) page its last message's and who is typing, the [Composer](/react-native/components/composer) page its composer's (the add, the paperclip, the microphone, the emoji keyboard, disabled), the [Context Menu](/react-native/components/context-menu) page its menu's (the bar of reactions, the emoji panel) or a list's rows. A reaction picked from the menu is the message's own `Message.Reactions`.
+
 ## @plexui/react-native 0.40.0 (2026-12-01)
 
 ### Added

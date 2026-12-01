@@ -15,6 +15,7 @@ import ArrowUpLg from "../../icons/plex/ArrowUpLg"
 import Mic from "../../icons/plex/Mic"
 import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
+import { SoftBottomEdge } from "../../internal/BarBackdrop"
 import { Glass } from "../../internal/Glass"
 import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardRise } from "../../internal/keyboard"
 import { Pressable } from "../../internal/Pressable"
@@ -73,6 +74,11 @@ export type ComposerProps = {
    * @default false
    */
   floating?: boolean
+  /**
+   * The screen's color under a floating composer on iOS: the transcript fades into it behind the composer, as the
+   * messenger's edge does (its conversation's canvas: `messageCanvasColor`). @default the screen's background
+   */
+  canvasColor?: string
   disabled?: boolean
   autoFocus?: boolean
   /** The field takes the focus: an EmojiKeyboard in the keyboard's place gives way to the keyboard. */
@@ -96,12 +102,12 @@ type Metrics = {
 }
 
 /**
- * On iOS a messenger's composer measured at 3x: a glass circle of 40 before the field (and one after it, `onVoice`), the
- * kit's Buttons as a bar's items at the field's height, and
- * a glass field capsule of 40, 6 apart; 26 from the screen's sides and 28 from its bottom edge without the keyboard (a
- * bottom bar's place), 8 from the sides and over the keyboard with it; 17pt text 12 in. The send button in the field is
- * Messages' (iOS 27.2), a 38×28 accent capsule 6 in from the field's end (the bar's prominent Button at 28, its icon
- * 9 from its ends), there once there is text. Google Messages on
+ * On iOS the messenger's composer, from its code: a glass circle of 40 before the field (and one after it, `onVoice`),
+ * the kit's Buttons as a bar's items at the field's height, and a glass field capsule of 40, 6 apart; 26 from the
+ * screen's sides and 28 from its bottom edge without the keyboard (its rest over a home indicator of 20: 18 in and 8
+ * over it), 8 from the sides and over the keyboard with it; 17pt text 12 in, on lines of 20 with 1 between them (21),
+ * 9.5 from the field's top and foot; its hint black at 40%. The send button in the field, there once there is text, a
+ * 40×34 accent capsule 3 in from the field's end and foot (the bar's prominent Button at 34). Google Messages on
  * Android: a field capsule of 56 in the surface container, its add 24 from its start and the text at 49.5, 16sp on
  * 24; the send button a 56dp circle in the primary 8 from it; 8 from the screen's sides and over the keyboard or the
  * navigation bar.
@@ -117,13 +123,21 @@ function metrics(theme: Theme, keyboard: boolean): Metrics {
     height: 40,
     radius: 20,
     fontSize: 17,
-    lineHeight: 22,
+    lineHeight: 21,
     textStart: 12,
     textEnd: 8,
   }
 }
 
-const SEND_IOS = { width: 38, height: 28, inset: 6 }
+const SEND_IOS = { width: 40, height: 34, inset: 3 }
+/**
+ * The messenger's edge under its composer: the canvas at 85% (a wallpaper of one color) from 20 over the composer
+ * down to the screen's end, fading in over its first 60 on its own curve (its alpha 0.287 at 24, 0.458 at 29.3, 0.745 at
+ * 37.8, 0.898 at 44.7: here every 6), so nothing of the transcript shows through the field's glass.
+ */
+const EDGE_IOS = { over: 20, tail: 60, alpha: 0.85, stops: [0, 0.072, 0.144, 0.215, 0.287, 0.482, 0.684, 0.838, 0.92, 0.96, 1] }
+/** The messenger's controls in the field's end: 32 wide, the last 4 from its end. */
+const ADORNMENT_IOS = { width: 32, end: 4 }
 /** The composer's disabled state, for the controls inside its field. */
 const ComposerContext = createContext({ disabled: false })
 /** Google Messages' text after its add: 49.5 from the field's start, the add's slot 48. */
@@ -151,6 +165,7 @@ function ComposerRoot({
   accessory,
   maxLines = 6,
   floating = false,
+  canvasColor,
   disabled = false,
   autoFocus,
   onFocus,
@@ -176,7 +191,7 @@ function ComposerRoot({
     () => ({ height: m.height, fontSize: m.fontSize, lineHeight: m.lineHeight, weight: "regular", prominentWeight: "semibold", iconSize: icon, gutter: (m.height - icon) / 2 }),
     [m.height, m.fontSize, m.lineHeight, icon],
   )
-  // Messages' send in the field: the prominent Button at 28, its icon 9 from its ends (38 wide)
+  // The messenger's send in the field: the prominent Button at 34, its icon in the middle of its 40
   const fieldSend = useMemo<BarItemStyle>(() => ({ ...barItem, height: SEND_IOS.height, gutter: (SEND_IOS.width - icon) / 2 }), [barItem, icon])
   // The keyboard drawn on the web (iOS): the composer moves with it, as a phone animates it with its keyboard, its sides
   // from their place at rest to their place over the keys as the keys rise (at once, it jumped at the first and the last
@@ -238,7 +253,7 @@ function ComposerRoot({
   }
   const textStyle = { fontSize: m.fontSize, lineHeight: m.lineHeight, ...theme.font("regular") }
   const textColorValue = android ? theme.material.onSurface : theme.colors.text
-  const placeholderColor = android ? theme.material.onSurfaceVariant : textColor(theme, "tertiary")
+  const placeholderColor = android ? theme.material.onSurfaceVariant : theme.color("--composer-placeholder-color", withAlpha(theme.colors.text, 0.4))
   const iconColor = android ? theme.material.onSurfaceVariant : theme.colors.text
 
   const addButton = (() => {
@@ -349,11 +364,10 @@ function ComposerRoot({
     </View>
   )
 
-  // A voice message while the field is empty: the end button on Android, a glass circle after the field on iOS that
-  // turns into send with text, as a messenger's, so the field keeps its width as one types
+  // A voice message while the field is empty: the end button on Android, a glass circle after the field on iOS; with
+  // text it goes, as the messenger's slides off the screen, and the field runs on to the composer's end, the send in it
   const voice = onVoice != null && !hasText
-  const endCircle = onVoice != null && !android
-  const voiceButton = !endCircle && !voice ? null : android ? (
+  const voiceButton = !voice ? null : android ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={voiceLabel}
@@ -364,10 +378,6 @@ function ComposerRoot({
     >
       <Mic size={icon} color={theme.material.onPrimaryContainer} />
     </Pressable>
-  ) : hasText ? (
-    <ComposerButton bar={barItem} uniform variant="solid" accessibilityLabel={sendLabel} onPress={send} disabled={!canSend} style={styles.end} testID={testID ? `${testID}-send` : undefined}>
-      <ArrowUpLg />
-    </ComposerButton>
   ) : (
     <ComposerButton bar={barItem} uniform variant="ghost" accessibilityLabel={voiceLabel} onPress={onVoice} disabled={disabled} style={styles.end} testID={testID ? `${testID}-voice` : undefined}>
       <Mic />
@@ -390,7 +400,7 @@ function ComposerRoot({
     >
       <MaterialSend size={icon} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
     </Pressable>
-  ) : hasText && !endCircle ? (
+  ) : hasText ? (
     <ComposerButton
       bar={fieldSend}
       variant="solid"
@@ -407,11 +417,11 @@ function ComposerRoot({
   const fieldContent = (
     <>
       {android ? addButton : null}
-      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && hasText && !endCircle) ? 0 : m.textEnd }]}>
+      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && hasText) ? 0 : m.textEnd }]}>
         <View style={{ paddingVertical: (m.height - m.lineHeight) / 2 }}>{input}</View>
       </View>
       {endAdornment != null ? (
-        <View style={[styles.adornment, { height: m.height }]}>
+        <View style={[styles.adornment, { height: m.height, marginEnd: android ? 0 : ADORNMENT_IOS.end }]}>
           <ComposerContext.Provider value={{ disabled }}>{endAdornment}</ComposerContext.Provider>
         </View>
       ) : null}
@@ -440,16 +450,19 @@ function ComposerRoot({
         styles.root,
         { paddingHorizontal: side, paddingBottom: bottom, paddingTop: android ? 8 : 0 },
         floating ? [styles.floating, { bottom: lift }] : null,
-        disabled ? styles.disabled : null,
         style,
       ]}
     >
+      {floating && !android ? (
+        // The canvas over the transcript behind the composer, fading in from 20 over it (a dimmed composer keeps it)
+        <SoftBottomEdge fill={withAlpha(canvasColor ?? theme.colors.background, EDGE_IOS.alpha)} top={EDGE_IOS.tail - EDGE_IOS.over} tail={EDGE_IOS.tail} blur={0} stops={EDGE_IOS.stops} />
+      ) : null}
       {accessory != null ? (
-        <View pointerEvents="box-none" style={styles.accessory}>
+        <View pointerEvents="box-none" style={[styles.accessory, disabled ? styles.disabled : null]}>
           {accessory}
         </View>
       ) : null}
-      <View pointerEvents="box-none" style={[styles.row, { gap: m.gap }]}>
+      <View pointerEvents="box-none" style={[styles.row, { gap: m.gap }, disabled ? styles.disabled : null]}>
         {android ? null : addButton}
         {field}
         {android ? sendButton : voiceButton}
@@ -495,7 +508,8 @@ export type ComposerAdornmentProps = {
 
 /**
  * A control inside the field's end (`endAdornment`): Google Messages' emoji and gallery, a 24dp icon in the variant
- * gray in a 48dp target; on iOS an icon in the secondary gray, its target the field's height; at the composer's one icon
+ * gray in a 48dp target; on iOS the messenger's emoji button, an icon in the secondary gray (black at 50%) 32 wide and
+ * the field's height, the last 4 from the field's end (before the send once there is text); at the composer's one icon
  * size (20 on iOS, 24 on Android).
  */
 function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDisabled, testID }: ComposerAdornmentProps) {
@@ -513,7 +527,7 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
       onPress={onPress}
       disabled={disabled}
       hitSlop={android ? undefined : 4}
-      style={[styles.adornmentButton, android ? { width: 48, height: 56 } : { width: 36, height: 40 }, ownDisabled ? styles.dim : null]}
+      style={[styles.adornmentButton, android ? { width: 48, height: 56 } : { width: ADORNMENT_IOS.width, height: 40 }, ownDisabled ? styles.dim : null]}
       testID={testID}
     >
       <IconSlot size={size} color={color}>

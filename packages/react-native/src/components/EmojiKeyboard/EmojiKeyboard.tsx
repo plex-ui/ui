@@ -11,7 +11,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import { SheetViewportContext, createSheetViewport, type SheetViewport } from "../BottomSheet/context"
 import { Button } from "../Button/Button"
-import { EmojiGrid, EmojiHeading, gridMetrics, sectionAt, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
+import { EmojiGrid, EmojiHeading, gridMetrics, sectionAt, unicodeGroupIcon, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
 import type { IconProps } from "../Icon/createIcon"
 import { IconButton } from "../IconButton/IconButton"
 import { Input } from "../Input/Input"
@@ -261,7 +261,7 @@ export function EmojiKeyboard({
                   testID={testID ? `${testID}-strip-${section.id}` : undefined}
                   style={[styles.stripItem, { width: m.strip.item, height: m.strip.item, borderRadius: m.strip.radius, backgroundColor: chosen ? chosenFill : "transparent" }]}
                 >
-                  {stripIcon(recentsItem ? <Clock /> : groupFor(section)?.icon, firstOf(section), chosen)}
+                  {stripIcon(recentsItem ? <Clock /> : (groupFor(section)?.icon ?? unicodeGroupIcon(section)), firstOf(section), chosen)}
                 </Pressable>
               )
             })}
