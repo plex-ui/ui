@@ -142,6 +142,12 @@ const config = {
         destination: '/docs/concepts#phone-layout',
         permanent: true,
       },
+      // The Composer stands under the Message page's chat (owner 01.12: one page for the two)
+      {
+        source: '/react-native/components/composer',
+        destination: '/react-native/components/message#composer',
+        permanent: true,
+      },
       // Copy Tooltip is an example of the Tooltip page (owner 16.11); the Vue Tooltip registry item exports it.
       {
         source: '/components/copy-tooltip',

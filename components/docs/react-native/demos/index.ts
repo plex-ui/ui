@@ -14,7 +14,6 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'intro-header': () => import('./IntroHeaderDemos'),
   'phone-input': () => import('./PhoneInputDemos'),
   'context-menu': () => import('./ContextMenuDemos'),
-  composer: () => import('./ComposerDemos'),
   'emoji-keyboard': () => import('./EmojiKeyboardDemos'),
   'emoji-picker': () => import('./EmojiPickerDemos'),
   'date-picker': () => import('./DatePickerDemos'),

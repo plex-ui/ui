@@ -86,7 +86,6 @@ export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> 
   'bottom-actions': 'actions',
   'bottom-sheet': 'overlays',
   chip: 'selection',
-  composer: 'text-input',
   'emoji-keyboard': 'selection',
   'emoji-picker': 'selection',
   'intro-header': 'content',

@@ -1,13 +1,13 @@
 ---
 title: Message
-description: A chat message in its bubble, with its run, its status, a failed send, the sender's name and picture, the time and checks, a photo and a menu.
-metaDescription: A chat message in its bubble as a messenger draws it on iOS and Google Messages on Android, with runs from one sender, a status, a failed send that retries, the sender's name and picture in a group, the time and read checks, a photo, a touch-and-hold menu, and the date and service pills between messages.
+description: A chat message in its bubble, with its run, its status, a failed send, the sender's name and picture, the time and checks, a photo and a menu, and the chat's composer.
+metaDescription: A chat message in its bubble as a messenger draws it on iOS and Google Messages on Android, with runs from one sender, a status, a failed send that retries, the sender's name and picture in a group, the time and read checks, a photo, a touch-and-hold menu, the date and service pills between messages, and the composer at the chat's end with a "+" that adds or opens a menu, a field that grows to six lines and a send button.
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
-export const overviewCode = `import { Avatar, AvatarGroup, Composer, ContextMenu, EmojiKeyboard, Message, NO_MESSAGE_REACTIONS, NavigationButton, POPULAR_REACTIONS, Text, Toolbar, messageCanvasColor, messageReactionSummary, toggleMessageReaction, useTheme } from "@plexui/react-native"
-import { Chat, CheckCircle, Clip, Copy, Download, Heart, Keyboard, Reply, SimpleSmile } from "@plexui/react-native/icons"
+export const overviewCode = `import { Avatar, AvatarGroup, Composer, ContextMenu, EmojiKeyboard, Menu, Message, NO_MESSAGE_REACTIONS, NavigationButton, POPULAR_REACTIONS, Text, Toolbar, messageCanvasColor, messageReactionSummary, toggleMessageReaction, useTheme } from "@plexui/react-native"
+import { CameraPhoto, Chat, CheckCircle, Clip, Copy, Download, Heart, ImageSquare, Keyboard, MapPin, Reply, SimpleSmile } from "@plexui/react-native/icons"
 
 // The last message's settings
 const [direction, setDirection] = useState("outgoing") // or "incoming"
@@ -24,6 +24,16 @@ const [reacted, setReacted] = useState(true)
 const [time, setTime] = useState(true)
 // Who is typing, in the bar: "Sam", "Sam and Mia", "Sam and 2 others"
 const [typing, setTyping] = useState()
+// The composer's settings
+const [add, setAdd] = useState("menu") // or "press", "none"
+const [addIcon, setAddIcon] = useState("paperclip") // or "plus"
+const [voice, setVoice] = useState(true)
+const [endAdornment, setEndAdornment] = useState(true)
+const [disabled, setDisabled] = useState(false)
+const [text, setText] = useState("")
+// The emoji keyboard in the keyboard's place, from the field's emoji button
+const [panel, setPanel] = useState(false)
+const field = useRef(null)
 
 // Others' white bubbles stand on the conversation's gray canvas on iOS, as a grouped list's cells
 const canvas = messageCanvasColor(useTheme())
@@ -164,24 +174,51 @@ const last = hold("last", { photo: media, shown: reacted })
     Lake Saturday
   </Toolbar.Title>
 </Toolbar>
-{/* The composer as on its page: the field's emoji button puts the emoji keyboard in the keyboard's place */}
+{/* The composer: what is sent comes in as an outgoing message; the field's emoji button puts the emoji keyboard in the keyboard's place */}
 <Composer
   floating
   canvasColor={canvas}
   value={text}
   onChangeText={setText}
-  onSend={send}
-  addIcon={<Clip />}
-  addMenu={attachments}
-  onVoice={record}
-  inputRef={field}
+  onSend={() => {
+    send(text.trim())
+    setText("")
+  }}
+  disabled={disabled}
+  onAdd={add === "press" ? openPicker : undefined}
+  addIcon={addIcon === "paperclip" ? <Clip /> : undefined}
+  onVoice={voice ? recordVoice : undefined}
+  addMenu={
+    add === "menu" ? (
+      <>
+        <Menu.Item icon={<CameraPhoto />}>Camera</Menu.Item>
+        <Menu.Item icon={<ImageSquare />}>Photos</Menu.Item>
+        <Menu.Item icon={<MapPin />}>Location</Menu.Item>
+      </>
+    ) : undefined
+  }
   onFocus={() => setPanel(false)}
-  endAdornment={<Composer.Adornment icon={panel ? <Keyboard /> : <SimpleSmile />} accessibilityLabel={panel ? "Keyboard" : "Emoji"} onPress={toggleEmoji} />}
+  inputRef={field}
+  endAdornment={
+    endAdornment ? (
+      <Composer.Adornment
+        icon={panel ? <Keyboard /> : <SimpleSmile />}
+        accessibilityLabel={panel ? "Keyboard" : "Emoji"}
+        onPress={() => {
+          if (panel) field.current?.focus()
+          else {
+            field.current?.blur()
+            setPanel(true)
+          }
+        }}
+      />
+    ) : undefined
+  }
 />
 </View>
 {panel && <EmojiKeyboard emojis={emojis} groups={groups} onSelect={(emoji) => setText(text + emoji.symbol)} onKeyboard={() => field.current?.focus()} />}`
 
-<UsageBlock>{`import { Message } from "@plexui/react-native"`}</UsageBlock>
+<UsageBlock>{`import { Composer, Message } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
 
@@ -195,11 +232,15 @@ const last = hold("last", { photo: media, shown: reacted })
 <span id="menu" />
 <span id="reactions" />
 <span id="conversation" />
+<span id="composer" />
+<span id="add" />
+<span id="floating" />
+<span id="adornment" />
 
 ### Overview
 
 <ComponentPreview details={<>
-  <p>A messenger&apos;s group chat, the conversation&apos;s bar over it and the composer under it on the screen&apos;s edges, the messages scrolling between them: the day and a service line, runs from five people with their names in the bubbles and their pictures by the last of each run, the reader&apos;s runs with the time and the checks, a photo with reactions under it. Its last message takes every setting below, with the run <code>group</code> puts it in drawn around it; a message sent comes after it, with one check. It is the conversation pages&apos; one chat: the <a href="/react-native/components/composer">Composer</a> page sets its composer and the <a href="/react-native/components/context-menu">Context Menu</a> page its menu. <code>typing</code> shows who is typing in the bar (<a href="/react-native/components/toolbar">Toolbar</a>&apos;s <code>Toolbar.Title</code> <code>typing</code>): the messenger&apos;s three dots in the accent before one name, two, or the first and how many more, in the members&apos; place. The composer&apos;s emoji button puts an <a href="/react-native/components/emoji-keyboard">Emoji Keyboard</a> in the keyboard&apos;s place.</p>
+  <p>A messenger&apos;s group chat, the conversation&apos;s bar over it and the composer under it on the screen&apos;s edges, the messages scrolling between them: the day and a service line, runs from five people with their names in the bubbles and their pictures by the last of each run, the reader&apos;s runs with the time and the checks, a photo with reactions under it. Its last message takes the message settings below, with the run <code>group</code> puts it in drawn around it, and the composer the composer&apos;s (<code>add</code> to <code>disabled</code>); a message sent comes after it, with one check. It is the conversation pages&apos; one chat: the <a href="/react-native/components/context-menu">Context Menu</a> page sets its menu. <code>typing</code> shows who is typing in the bar (<a href="/react-native/components/toolbar">Toolbar</a>&apos;s <code>Toolbar.Title</code> <code>typing</code>): the messenger&apos;s three dots in the accent before one name, two, or the first and how many more, in the members&apos; place. The composer&apos;s emoji button puts an <a href="/react-native/components/emoji-keyboard">Emoji Keyboard</a> in the keyboard&apos;s place.</p>
   <p>A message stands at the trailing side in the sender&apos;s color when <code>direction</code> is <code>outgoing</code>, and at the leading side in a grouped list&apos;s cell color when it is <code>incoming</code> (white on the canvas&apos;s gray on iOS), its row running the screen&apos;s width. On iOS the bubble is a messenger&apos;s, as its open-source iOS code lays it out and its conversations show at 430pt @3x: radius 16 with circular corners around 17pt words on lines of 22.67, the first baseline 21.33 under the top and the foot 11.67 under the last baseline (so one line is 33 tall), 10 at the sides; the bubble 10 from the screen&apos;s edge on the sender&apos;s side, where the tail&apos;s column is, and at least 41 from the other; in the accent with white words (outgoing) or white (incoming; 38, 38, 41 at night) on the conversation&apos;s canvas, a grouped list&apos;s gray, as the messenger&apos;s default theme and WhatsApp keep others&apos; bubbles white over a tinted page: <code>messageCanvasColor</code> gives the canvas (<code>--message-canvas</code>), for the screen under the transcript and the bars&apos; and the composer&apos;s <code>canvasColor</code>, so the transcript fades into it under them. On Android Google Messages&apos;s, measured on the emulator: radius 20 around 16sp words on 24, 8 over and under and 16 at the sides, 8 from the screen&apos;s sides and at most 82% of the row, the incoming bubble in the surface container and the outgoing one in the accent&apos;s soft container.</p>
   <p><code>group</code> places the message in a run from one sender: <code>first</code>, <code>middle</code>, <code>last</code>, or <code>single</code> when it stands alone. On iOS the corners between the bubbles of a run are 8 on the sender&apos;s side, and the last of a run and a single message have the messenger&apos;s tail: the corner squared and a hook out of it whose foot is the bubble&apos;s, 4.75 out, cut by an ellipse, with a dip in the foot where it leaves the corner; 2pt between the bubbles of a run and 6.67 after it. On Android no message has a tail: the corners between the bubbles of a run are 4dp on the sender&apos;s side, 2dp between them and 16 after the run.</p>
   <p><code>status</code> stands under the message, at its side: iOS&apos;s 11pt semibold gray, 6pt under the bubble and in line with its words, and Android&apos;s 12sp. A message that <code>failed</code> to send shows Not Delivered in red; on iOS a red exclamation mark beside the bubble retries (<code>onRetry</code>, named by <code>retryLabel</code>), on Android a press on the bubble does, as Google Messages&apos;s Tap to try again.</p>
@@ -209,6 +250,10 @@ const last = hold("last", { photo: media, shown: reacted })
   <p><code>time</code> sets the time inside the bubble at its end, as the messenger draws it: 11 regular, the secondary gray in the incoming bubble and the bubble&apos;s ink at 65% in iOS&apos;s outgoing one (Android&apos;s variant ink). It shares the last line where there is room for it, its baseline 4 under the line&apos;s, and takes a line of its own where there is none (the last line keeps room for an unseen copy, which a screen reader reads with the words); words that run the other way from the layout (Hebrew in a left-to-right app, by their first letter, as a phone sets them) end at the start of their last line, and the time stands there; with reactions it stands at the end of their last row, 6 after the last capsule, its baseline 3 over their foot, and the bubble widens for it; over a photo it is white in a capsule of black at 30%, 18 tall, 6 from the photo&apos;s corner. A bubble with an <code>accessibilityLabel</code> reads the time after it. Words share the last line; other content (a Text with read marks) stands under the bubble&apos;s. <code>MESSAGE_TIME</code> holds the measures.</p>
   <p>Every message holds for the messenger&apos;s menu: its bar of reactions with the tail, how many reacted with who reacted last, its items (Report on the others&apos; only, Save Photo on a photo where words have Speak). Their reactions, kept as the messenger keeps them, show each way it draws them: one person&apos;s with their picture; two on one emoji with the reader&apos;s, the reader&apos;s picture first and the capsule filled; three people on two emoji; under the photo, in their capsule on the page; and counts where more reacted than a message keeps by name (7, 3 and 1 on the boat; 12, 4, 2 and 1 on Mia&apos;s). A pick from the bar or a press on a capsule joins that emoji&apos;s capsule or takes the reader&apos;s back, and a second pick replaces the first, one each; a reaction that makes four in all turns the pictures into counts.</p>
   <p><code>Message.Time</code> gives the day a run starts, centered: on iOS the messenger&apos;s date pill, 22 tall and round with its words 13 medium 6 in, in a row of 34; on Android 12sp with the day in medium. <code>Message.System</code> is a line of the app&apos;s own: a person added, a message pinned; on iOS the messenger&apos;s service pill, 13 regular 7 in, 22 tall a line, its words at most the screen less 83 (34.5 from each side). A name in it is a <code>Text</code> with <code>weight=&quot;semibold&quot;</code>, which takes the line&apos;s size and color. A line that wraps is drawn as the messenger&apos;s open-source code draws it: a capsule 22 tall for each line, the lines 15.67 apart, lines less than 40 apart in width made one, and where a narrower line meets a wider one its corners hollowed into it with a radius of 11. The spacing is the messenger&apos;s as its conversations show at 3x: 6.67 under the day, 2.67 between two service lines, 4 over one after a bubble and 5.33 under it before the next. Without a wallpaper the messenger&apos;s pills are white at 80% under its gray words (141, 142, 147) by day, and black at 20% (the date) or 31, 31, 31 (a service line) under white ones at night; <code>MESSAGE_PILL</code> holds the measures. A run&apos;s spacing comes with each message&apos;s <code>group</code>.</p>
+  <p><code>Composer</code> stands at the end of a chat screen: a &quot;+&quot;, a field for the message and a send button. On iOS it is a messenger&apos;s composer, from its code: a glass circle of 40 with its plus, then a glass field capsule of 40, 6 apart, 26 from the screen&apos;s sides and 28 from its bottom edge (18 in and 8 over a home indicator of 20). The text is 17pt on lines of 21 (20 and 1 between them), 12 in; the hint is the text color at 40%. Once there is text, the send button stands in the field, a 40×34 capsule in the accent 3 in from the field&apos;s end and foot, with an arrow up. Its buttons are the kit&apos;s <a href="/react-native/components/button">Button</a>, as a bar&apos;s items: the plus and the microphone the glass circles of a <a href="/react-native/components/toolbar">Toolbar</a>, the send its prominent button in the accent (<code>--toolbar-prominent-background</code>). With the keyboard up, the composer moves in to 8 from the sides and stands 8 over the keyboard, moving with it as it rises and goes. A press on its buttons leaves the field its focus, so the keyboard stays up, as a phone&apos;s buttons leave it; a menu from the &quot;+&quot; opens over the keyboard. On Android it is Google Messages&apos;s, measured on the emulator: a field capsule of 56 in the surface container, the add inside its start and the text 16sp on 24. A send circle of 56 in the primary color stands 8 after the field, 8 from the screen&apos;s sides and over the navigation bar or the keyboard. While the field is empty, the circle is Material&apos;s disabled button. Over an Emoji Keyboard in the keyboard&apos;s place it stands as over the keyboard; <code>onFocus</code> tells the app the field has the focus, for the keys to come back in the panel&apos;s place.</p>
+  <p>The field grows with its text, a line at a time, up to <code>maxLines</code> (six), then its text scrolls; the send button stays on its last line. <code>onSend</code> is called by the send button, and in a browser by the return key (shift and return start a new line). On a phone, return always starts a new line.</p>
+  <p><code>onAdd</code> is called by a press on the &quot;+&quot;. <code>addMenu</code> takes Menu items instead: the &quot;+&quot; opens them, as Messages&apos;s does. With neither, there is no &quot;+&quot;. <code>addIcon</code> puts another icon in its place: a paperclip, as a messenger attaches. <code>onVoice</code> records a voice message: while the field is empty a microphone stands at the end, on iOS a glass circle of 40 after the field, as a messenger&apos;s, on Android the end circle in the primary container as Google Messages&apos;s; with text the microphone goes on iOS and the field reaches the end, the send button in it, as the messenger&apos;s; on Android the circle turns into send. <code>voiceLabel</code> names it (Record Audio). <code>endAdornment</code> puts controls inside the field&apos;s end, before the send button: <code>Composer.Adornment</code> is one, the messenger&apos;s emoji button (32 wide, the last 4 from the field&apos;s end, in the secondary gray on iOS) or Google Messages&apos;s gallery button in a 48dp target on Android. Every icon of the composer, the plus or the paperclip, the microphone, the send arrow and the adornments, is one size, <code>--composer-icon-size</code>: the kit&apos;s 20 on iOS (<code>--control-icon-size-lg</code>, the iOS buttons&apos; icon size) and 24 on Android (<code>--control-icon-size-2xl</code>). <code>accessory</code> stands over the field, within the composer: a reply or an edit the message belongs to. <code>disabled</code> dims the composer and stops its parts.</p>
+  <p><code>floating</code> stands the composer over the end of the screen. The transcript runs on under it, as under a floating bar; on iOS it fades into the screen&apos;s color behind the composer, as the messenger&apos;s edge: the color at 85% from 20 over the composer to the screen&apos;s end, coming in over its first 60 on the messenger&apos;s curve, so nothing of the transcript shows through the field&apos;s glass. <code>canvasColor</code> is that color, the conversation&apos;s canvas (<code>messageCanvasColor</code>), the screen&apos;s background unset. On iOS the window does not resize for the keyboard, so the composer rises over it; on Android the window ends over the keyboard. Inside a <code>ToolbarInsetProvider</code>, its room is the bottom of <code>useToolbarInset</code>: its height, and the keyboard under it once it rises, so a list can end clear of it. Without <code>floating</code>, it takes its own room at the end of the screen. Between its parts, touches reach what is under it.</p>
 </>} code={overviewCode} previewMinHeight={720}>
   <RNExample demo="message/Overview" />
 </ComponentPreview>
@@ -226,6 +271,8 @@ const last = hold("last", { photo: media, shown: reacted })
 | `avatar` | 34 at 7 by the last of a run, the bubbles at 48 | 42 at 6, the bubbles 48 further in |
 | `receipt` | The messenger&apos;s checks after the time, in the bubble&apos;s ink | The same checks in the time&apos;s ink |
 | `Message.Time`, `Message.System` | The messenger&apos;s date and service pills | Google Messages&apos;s centered lines |
+| `Composer` | None: a messenger&apos;s composer, Messages&apos;s send in the field. A glass &quot;+&quot; circle of 40 and a glass field of 40, 6 apart, 26 from the sides (8 over the keyboard), the send a 40×34 accent capsule inside the field once there is text, the transcript fading into the canvas behind it; the buttons are the kit&apos;s Button as a bar&apos;s items | None: the Google Messages composer. A field of 56 in the surface container with the add inside it, the send a circle of 56 in the primary color after it |
+| `Composer` `onVoice` | A glass microphone circle of 40 after the field while it is empty; with text it goes and the field reaches the end, the send in it | The end circle with a microphone in the primary container, send once there is text |
 
 ## API
 
@@ -315,6 +362,43 @@ A message&apos;s reactions as the messenger keeps them (its open-source code&apo
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The line: a person added, a message pinned; in the service pill on iOS, a name in it a Text with weight=\"semibold\". Wrapped, a capsule for each line joined by hollowed corners" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### Composer
+
+<PropsTable data={[
+  { prop: "value", type: "string", description: "The text being written" },
+  { prop: "onChangeText", type: "(text: string) => void", description: "Called as the text changes" },
+  { prop: "onSend", type: "() => void", description: "Sends the text: the send button, and the return key in a browser" },
+  { prop: "placeholder", type: "string", default: '"Message"', description: "The field's placeholder and its name for assistive technologies" },
+  { prop: "onAdd", type: "() => void", description: "A press on the \"+\": iOS's glass circle before the field, Android's add inside the field's start" },
+  { prop: "addMenu", type: "ReactNode", description: "Menu items the \"+\" opens instead of calling onAdd. Opened over the keyboard, the menu stays at the \"+\" as the keyboard goes and the composer comes down" },
+  { prop: "addLabel", type: "string", default: '"Add"', description: "The \"+\"'s name for assistive technologies" },
+  { prop: "addIcon", type: "ReactNode", description: "The add button's icon in place of the plus: a paperclip, as a messenger attaches; at the composer's icon size" },
+  { prop: "onVoice", type: "() => void", description: "Records a voice message: a microphone at the end while the field is empty (a glass circle after the field on iOS, gone with text, the send in the field; the end circle in the primary container on Android, send once there is text)" },
+  { prop: "voiceLabel", type: "string", default: '"Record Audio"', description: "The microphone's name for assistive technologies" },
+  { prop: "sendLabel", type: "string", default: '"Send"', description: "The send button's name for assistive technologies" },
+  { prop: "endAdornment", type: "ReactNode", description: "Controls inside the field's end, before the send button: Composer.Adornment" },
+  { prop: "accessory", type: "ReactNode", description: "Content over the field, within the composer: a reply or an edit the message belongs to" },
+  { prop: "maxLines", type: "number", default: "6", description: "The lines the field grows to before its text scrolls" },
+  { prop: "floating", type: "boolean", default: "false", description: "Over the end of the screen, the transcript running on under it and fading into canvasColor behind it on iOS, rising over the keyboard on iOS; its room is the bottom of useToolbarInset inside a ToolbarInsetProvider" },
+  { prop: "canvasColor", type: "string", default: "the screen's background", description: "The screen's color under a floating composer on iOS, the transcript fading into it behind the composer as the messenger's edge does: the conversation's canvas (messageCanvasColor)" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Dims the composer and stops its parts, the controls inside its field too" },
+  { prop: "autoFocus", type: "boolean", description: "Focuses the field when it mounts" },
+  { prop: "onFocus", type: "() => void", description: "Called as the field takes the focus: an Emoji Keyboard in the keyboard's place gives way to the keys" },
+  { prop: "inputRef", type: "Ref<TextInput>", description: "Ref to the field's TextInput" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the composer" },
+  { prop: "testID", type: "string", description: "Test id of the composer; its parts are testID-add, testID-input, testID-send and testID-voice" },
+]} />
+
+### Composer.Adornment
+
+<PropsTable data={[
+  { prop: "icon", type: "ReactNode", description: "The icon, at the field's icon size and color unless it sets its own" },
+  { prop: "accessibilityLabel", type: "string", description: "Its name for assistive technologies" },
+  { prop: "onPress", type: "() => void", description: "A press on it" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Dims it and stops its press" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 
