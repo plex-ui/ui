@@ -2283,3 +2283,23 @@ test(`a button among a Text's words keeps its own label: its color and size, no 
   expect(label[0]).toBe("rgb(255, 255, 255)")
   expect(label[0]).not.toBe(around[0])
 })
+
+test(`a service line with a blank line keeps its capsules apart, its shape within its box (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("probe-service-blank")
+  await row.scrollIntoViewIfNeeded()
+  await expect(row.locator("path")).toHaveCount(1)
+  const look = await row.evaluate((element) => {
+    const pill = element.firstElementChild as HTMLElement
+    return { pill: pill.getBoundingClientRect().height, shape: pill.querySelector("svg")!.getBoundingClientRect().height, d: pill.querySelector("path")!.getAttribute("d")! }
+  })
+  // Three lines of 15.67, the middle blank: the box 22 + 2 × 15.67 and the shape as tall; a capsule for each line with
+  // words, the second two lines under the first, none hollowed into the other
+  expect(look.pill).toBeCloseTo(22 + 94 / 3, 0)
+  expect(look.shape).toBeCloseTo(look.pill, 0)
+  const tops = [...look.d.matchAll(/M[\d.-]+ ([\d.-]+)/g)].map((match) => Number(match[1]))
+  expect(tops).toHaveLength(2)
+  expect(tops[0]).toBe(0)
+  expect(tops[1]).toBeCloseTo(94 / 3, 1)
+})
+

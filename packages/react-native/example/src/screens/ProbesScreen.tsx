@@ -742,6 +742,8 @@ export function ProbesScreen() {
       <Text variant="footnote" color="secondary" testID="probe-words">
         <Text weight="semibold">Anna</Text> asks <Button size="sm" onPress={() => undefined} testID="probe-words-button">Join</Button>
       </Text>
+      {/* A service line with a blank line in it: two capsules apart, the shape no taller than its box */}
+      <Message.System testID="probe-service-blank">{"Anna pinned a message\n\nLeo joined the group"}</Message.System>
     </View>
   )
 }

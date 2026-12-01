@@ -193,7 +193,8 @@ function matches(emoji: EmojiPickerEmoji, words: string[], raw: string) {
 
 /**
  * The groups, each under its heading, the recent ones first, each once (unknown symbols stand as themselves); a
- * search's finds in one group with no heading, as are the emoji of a feeling chosen (`only`) while nothing is typed.
+ * search's finds in one group with no heading, as are the emoji of a feeling chosen (`only`) while nothing is typed,
+ * those of them `emojis` holds (a feeling offers no emoji the app left out, as its search finds none).
  */
 export function emojiSections(
   emojis: readonly EmojiPickerEmoji[],
@@ -210,7 +211,7 @@ export function emojiSections(
   }
   const bySymbol = new Map(emojis.map((emoji) => [emoji.symbol, emoji]))
   const known = (list: readonly string[], group: string) => [...new Set(list)].map((symbol) => bySymbol.get(symbol) ?? { symbol, name: symbol, group })
-  if (only) return [{ id: "results", label: null as string | null, emojis: known(only, "results") }]
+  if (only) return [{ id: "results", label: null as string | null, emojis: [...new Set(only)].flatMap((symbol) => bySymbol.get(symbol) ?? []) }]
   const out: { id: string; label: string | null; emojis: EmojiPickerEmoji[] }[] = []
   const recent = known(recents ?? [], "recents")
   if (recent.length) out.push({ id: "recents", label: recentsLabel, emojis: recent })

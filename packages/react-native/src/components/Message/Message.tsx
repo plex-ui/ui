@@ -27,7 +27,7 @@ import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type Avatar
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
-import { SERVICE_SHAPE, serviceShapePath, webLineWidths } from "./serviceShape"
+import { SERVICE_SHAPE, serviceShapePath, webLineWidths, type ServiceShapeLine } from "./serviceShape"
 
 export type MessageDirection = "incoming" | "outgoing"
 
@@ -959,12 +959,15 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
   const line = theme.length("--message-service-line-height", MESSAGE_PILL.serviceLine)
   const box = useRef<ComponentRef<typeof View>>(null)
   const [width, setWidth] = useState(0)
-  // The lines' widths and their distance as laid out: larger text makes the lines taller and farther apart, and the
-  // capsules grow with them
-  const [laid, setLaid] = useState<{ lines: number[]; step: number }>({ lines: [], step: line })
-  const keepLines = useCallback((lines: number[], step: number) => {
+  // Its lines with words as laid out (their widths and tops) and the words' line height: larger text makes the lines
+  // taller and farther apart, and the capsules grow with them; a blank line leaves a gap
+  const [laid, setLaid] = useState<{ lines: ServiceShapeLine[]; pitch: number }>({ lines: [], pitch: line })
+  const keepLines = useCallback((lines: ServiceShapeLine[], pitch: number) => {
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.5
     setLaid((was) =>
-      was.lines.length === lines.length && Math.abs(was.step - step) < 0.5 && was.lines.every((value, index) => Math.abs(value - lines[index]) < 0.5) ? was : { lines, step },
+      was.lines.length === lines.length && near(was.pitch, pitch) && was.lines.every((each, index) => near(each.width, lines[index].width) && near(each.top, lines[index].top))
+        ? was
+        : { lines, pitch },
     )
   }, [])
   // The web lays the words out without telling their lines: the box and its lines are read from the page after each
@@ -974,7 +977,7 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
     const read = webLineWidths(box.current)
     if (!read) return
     setWidth(read.width)
-    keepLines(read.lines, read.step ?? line)
+    keepLines(read.lines, read.pitch ?? line)
   }, [keepLines, line])
   useLayoutEffect(() => {
     if (web && words) readPage()
@@ -986,14 +989,16 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
   }
   const onTextLayout = (event: TextLayoutEvent) => {
     const shown = event.nativeEvent.lines
+    const origin = shown[0]?.y ?? 0
     keepLines(
-      shown.map((each) => each.width),
-      shown.length > 1 ? shown[1].y - shown[0].y : (shown[0]?.height ?? line),
+      shown.filter((each) => each.width > 0).map((each) => ({ width: each.width, top: each.y - origin })),
+      shown[0]?.height ?? line,
     )
   }
-  const { lines, step } = laid
+  const { lines, pitch } = laid
   const shaped = words && lines.length > 1 && width > 0
-  const capsule = MESSAGE_PILL.height + Math.max(0, step - line)
+  // The page rounds a line height it reports (15.6667): a capsule grows only with a line grown
+  const capsule = MESSAGE_PILL.height + (pitch - line > 0.5 ? pitch - line : 0)
   return (
     <View testID={testID} style={[styles.pillRow, styles.serviceRow, style]}>
       <View
@@ -1006,8 +1011,8 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
         ]}
       >
         {shaped ? (
-          <Svg pointerEvents="none" width={width} height={capsule + (lines.length - 1) * step} style={styles.serviceShape}>
-            <Path d={serviceShapePath(lines, width, step, capsule)} fill={pill.background} />
+          <Svg pointerEvents="none" width={width} height={capsule + (lines[lines.length - 1]?.top ?? 0)} style={styles.serviceShape}>
+            <Path d={serviceShapePath(lines, width, capsule)} fill={pill.background} />
           </Svg>
         ) : null}
         <TextColorProvider value={pill.color}>
