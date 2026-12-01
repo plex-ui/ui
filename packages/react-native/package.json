@@ -88,6 +88,7 @@
     "libphonenumber-js": "^1.13.17"
   },
   "peerDependencies": {
+    "@react-native-masked-view/masked-view": ">=0.3",
     "expo-blur": ">=15",
     "expo-glass-effect": ">=0.1",
     "react": ">=19",
@@ -96,6 +97,9 @@
     "react-native-svg": ">=15"
   },
   "peerDependenciesMeta": {
+    "@react-native-masked-view/masked-view": {
+      "optional": true
+    },
     "expo-blur": {
       "optional": true
     },

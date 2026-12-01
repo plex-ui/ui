@@ -340,6 +340,16 @@ export function useTheme(): Theme {
 }
 
 /**
+ * The theme around with its lengths `zoom` times as large, for a copy of a part drawn larger at its own size (a lens's):
+ * iOS shows a view scaled up by a transform from a coarser raster than its own (internal).
+ */
+export function ZoomedTheme({ zoom, children }: { zoom: number; children: ReactNode }) {
+  const theme = useTheme()
+  const zoomed = useMemo<Theme>(() => (zoom === 1 ? theme : { ...theme, length: (name, fallback) => theme.length(name, fallback) * zoom }), [theme, zoom])
+  return <ThemeContext.Provider value={zoomed}>{children}</ThemeContext.Provider>
+}
+
+/**
  * A part of the screen on a surface of its own, whose grouped cards take `groupedSurface` (a grouped sheet: iOS's
  * elevated grouped background under its cards, as a sheet presents a grouped List). Internal.
  */

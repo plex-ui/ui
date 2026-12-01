@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { Animated, Easing, I18nManager, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import SearchLg from "../../icons/plex/SearchLg"
@@ -7,11 +7,12 @@ import { BarBackdrop, SoftBottomEdge, TabBarFade, ANDROID_FADE_ALPHA, ANDROID_FA
 import { childrenOfType, textOf } from "../../internal/children"
 import { isRTL, physicalPadding } from "../../internal/direction"
 import { Glass } from "../../internal/Glass"
+import { maskedViewModule } from "../../internal/optional"
 import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../internal/refraction"
 import { curves } from "../../internal/motion"
 import { useTabKeys } from "../../internal/tabKeys"
 import { barSurface, mix, stateLayer, withAlpha } from "../../theme/material"
-import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
+import { useTheme, useThemeOverrides, ZoomedTheme } from "../../theme/ThemeProvider"
 import type { SelectionColor, Theme } from "../../theme/types"
 import { IconDefaultsProvider, type IconComponent } from "../Icon/createIcon"
 import { Text, textStyle } from "../Text/Text"
@@ -145,7 +146,9 @@ type TabBarContextValue = {
   engaged: boolean
   /** iOS: a finger came down on a tab of the capsule, or left it. */
   pressIn?: (value: string, event: GestureResponderEvent) => void
-  pressOut?: () => void
+  pressOut?: (value: string) => void
+  /** iOS: a drag of the lens has just let go, so the click a browser sends after it is no tap. */
+  dragged?: () => boolean
 }
 
 /** A tab's size and its top in the capsule (its place along the row comes from the tabs' order and widths). */
@@ -262,8 +265,8 @@ function useIconInkEnd(icon: ReactNode, iconSize: number, wanted: boolean) {
   return [known ?? read ?? iconSize / 2, onLayout, box] as const
 }
 
-/** A tab's box: a minimized tab's face, a symbol over its label, or a symbol alone. */
-function tabSize(theme: Theme, { circle, collapsed, showLabel }: { circle: boolean; collapsed: boolean; showLabel: boolean }): ViewStyle {
+/** A tab's box: a minimized tab's face, a symbol over its label, or a symbol alone (`zoom` times as large in a lens). */
+function tabSize(theme: Theme, { circle, collapsed, showLabel }: { circle: boolean; collapsed: boolean; showLabel: boolean }, zoom = 1): ViewStyle {
   const minimizedSize = theme.length("--tab-bar-minimized-size", 48)
   const capsulePadding = theme.length("--tab-bar-capsule-padding-block", 4)
   const tabWidth = theme.length("--tab-bar-item-width", 85)
@@ -273,7 +276,7 @@ function tabSize(theme: Theme, { circle, collapsed, showLabel }: { circle: boole
     : collapsed
       ? { width: minimizedSize - 2 * capsulePadding, height: minimizedSize - 2 * capsulePadding, justifyContent: "center", paddingVertical: 0 }
       : showLabel
-        ? { width: tabWidth, height: tabHeight, paddingTop: 6, paddingBottom: 7 }
+        ? { width: tabWidth, height: tabHeight, paddingTop: 6 * zoom, paddingBottom: 7 * zoom }
         : // A symbol alone stands in the middle of its tab (UITabBar with no titles); the badge stays where it was
           { width: tabWidth, height: tabHeight, justifyContent: "center", paddingVertical: 0 }
 }
@@ -307,9 +310,12 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
       accessibilityState={{ selected, disabled }}
       aria-selected={selected}
       disabled={disabled}
-      onPress={() => press(context, { value, label, icon, disabled, onPress }, collapsed)}
+      onPress={() => {
+        // A browser clicks where a drag of the lens began, after the drag has chosen its tab
+        if (!context.dragged?.()) press(context, { value, label, icon, disabled, onPress }, collapsed)
+      }}
       onPressIn={lifts ? (event) => context.pressIn?.(value, event) : undefined}
-      onPressOut={lifts ? () => context.pressOut?.() : undefined}
+      onPressOut={lifts ? () => context.pressOut?.(value) : undefined}
       testID={testID}
       // A minimized tab takes the touches of its whole 48pt circle, not only its 40pt face
       hitSlop={collapsed ? capsulePadding : undefined}
@@ -830,12 +836,13 @@ const springOf = (response: number, damping: number) => ({ stiffness: ((2 * Math
  * both damping 0.9; 0.33s for its middle, as a tap's slide measures), so it stretches on its way. A drag past 6pt
  * carries it with the finger from the pressed tab's middle, as far as the finger goes and 6 past the last tabs'
  * middles (0.15s, damping 0.85), flattening it by up to 6pt at speed (4.6 at 166pt/s), which it gives back with a
- * swell as it stops. What lies under the lens takes the selected color, and shows about 15% larger through its glass
- * (the tab's heart 70pt across at rest, 83 lifted: 5% the capsule's growth, the rest the lens), its rim, about 8pt,
- * bending what is under it and splitting its colors into a thin rainbow. Let go within 55pt of where it came down, the tab under the lens is selected, and the lens settles on
- * it.
+ * swell as it stops. What lies under the lens takes the selected color, and shows 13% larger through its glass (the
+ * tab's heart 70pt across at rest, 83 lifted: 5% the capsule's growth, 13% the lens), its rim, about 10pt, drawing in
+ * what lies just past it, squeezed, and splitting its colors into a thin rainbow (a browser's SVG filter: `bezel`,
+ * `thickness`, `dispersion`; a phone's strips: LENS_RIM). Let go within 55pt of where it came down, the tab under the
+ * lens is selected, and the lens settles on it.
  */
-const LENS = { growX: 19, growY: 18, scale: 0.05, magnify: 1.15, bezel: 8, thickness: 12, dispersion: 0.12, slop: 6, past: 6, squashPerSpeed: 0.028, squashMax: 6, near: 55, still: 60 }
+const LENS = { growX: 19, growY: 18, scale: 0.05, magnify: 1.13, bezel: 8, thickness: 12, dispersion: 0.12, slop: 6, past: 6, squashPerSpeed: 0.028, squashMax: 6, near: 55, still: 60 }
 /** The lifted lens's glass comes in once it is up, and goes as it lets go (ms). */
 const LENS_GLASS_IN = 100
 const LENS_GLASS_OUT = 80
@@ -849,13 +856,34 @@ const FOLLOW_SPRING = springOf(0.15, 0.85)
 const SQUASH_SPRING = springOf(0.25, 0.35)
 type LensSpring = ReturnType<typeof springOf>
 
+/**
+ * A phone's lens, which reads nothing under it: the tabs it covers drawn again inside it, cut to its shape, while the
+ * tabs themselves are hidden and drawn again round it, cut away there (masks: @react-native-masked-view/masked-view).
+ * It draws them in upright strips, each its own stretch of them: its middle 13% larger about its middle, and toward
+ * each end, over its 10pt rim (iOS 27.2's bezel), ever narrower, down to a third at the edge, so the rim draws in what
+ * lies past it, squeezed (4pt of it), and meets the bar round it (a curve through the strips' edges, with no step from
+ * one to the next). All draw the tabs at the middle's size, as iOS shows a view scaled up by a transform from a
+ * coarser raster.
+ */
+const LENS_RIM = 10
+/** How much of what lies past its edge a lifted lens's rim draws in (pt). */
+const LENS_RIM_REACH = 4
+/** The strips of each end of a phone's lens. */
+const LENS_RIM_STRIPS = 4
+/** Each strip reaches this far under the next (pt), past its own stretch, so no hairline of what is under shows between them. */
+const LENS_STRIP_OVERLAP = 0.5
+/** Past the lens, the mask that cuts it out of the tabs reaches this far (more than any capsule is wide). */
+const LENS_HOLE_REACH = 600
+
 /** A tab of the capsule laid out: its place from the capsule's start, and its pill's edges (6 past it). */
 type TabBox = { value: string; disabled: boolean; x: number; y: number; width: number; height: number; left: number; right: number }
 
-function placeTabs(tabs: TabBarItemProps[], frames: Record<string, TabFrame>, inline: number, outset: number): TabBox[] {
+function placeTabs(tabs: TabBarItemProps[], frames: Record<string, TabFrame>, inline: number, outset: number, block = 0): TabBox[] {
   let x = inline
   return tabs.map((tab) => {
-    const { y, width, height } = frames[tab.value]
+    const { y: top, width, height } = frames[tab.value]
+    // A tab in the lens's mask reports its top from the mask, inside the capsule's padding
+    const y = top + block
     const box = { value: tab.value, disabled: !!tab.disabled, x, y, width, height, left: x - outset, right: x + width + outset }
     x += width
     return box
@@ -864,8 +892,29 @@ function placeTabs(tabs: TabBarItemProps[], frames: Record<string, TabFrame>, in
 
 const middleOf = (box: { left: number; right: number }) => (box.left + box.right) / 2
 
+type LensPlace = Omit<ReturnType<typeof useSelectionLens>["place"], "back" | "rest" | "scale">
+
+/** The mask of the tabs round a lifted lens: all of the capsule but where the lens stands. */
+function LensHole({ place }: { place: LensPlace }) {
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View
+        style={[
+          styles.hole,
+          {
+            start: Animated.add(place.start, -LENS_HOLE_REACH),
+            top: Animated.add(place.top, -LENS_HOLE_REACH),
+            width: Animated.add(place.width, 2 * LENS_HOLE_REACH),
+            height: Animated.add(place.height, 2 * LENS_HOLE_REACH),
+          },
+        ]}
+      />
+    </View>
+  )
+}
+
 /** A finger on the capsule: where it came down, the pressed tab's middle and half its pill, how fast it moves. */
-type Hold = { anchor: number; half: number; x: number; y: number; rtl: boolean; dragging: boolean; lastX: number; lastTime: number; speed: number; still?: ReturnType<typeof setTimeout> }
+type Hold = { value: string; anchor: number; half: number; x: number; y: number; rtl: boolean; dragging: boolean; lastX: number; lastTime: number; speed: number; still?: ReturnType<typeof setTimeout> }
 
 /**
  * The selection of an iOS capsule (LENS): its pill's edges, which slide it between the tabs and stretch it on its way,
@@ -899,6 +948,42 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
       scale: grow.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + LENS.scale] }),
     }
   })
+  // A phone's lens in strips (LENS_RIM): where each starts in the lens and the stretch of the capsule it shows, from the
+  // lens's start (σ, a curve: the middle's magnification, m, at the rim's inner edge, bending to `reach` past the edge),
+  // how much it narrows what it shows, and how much taller it draws it about the lens's middle
+  const [strips] = useState(() => {
+    const zoom = LENS.magnify
+    const m = lift.interpolate({ inputRange: [0, 1], outputRange: [1, zoom] })
+    const shrink = Animated.divide(1, m)
+    const half = Animated.multiply(place.width, 0.5)
+    // How far out the middle pushes what is at the rim's inner edge: the rim takes it back, and `reach` with it
+    const pushed = Animated.multiply(half, Animated.subtract(1, shrink))
+    const inner = Animated.add(pushed, Animated.multiply(shrink, LENS_RIM))
+    const bend = Animated.multiply(Animated.add(Animated.multiply(lift, LENS_RIM_REACH), pushed), -1 / (LENS_RIM * LENS_RIM))
+    const at = (x: number) => Animated.add(Animated.add(inner, Animated.multiply(shrink, x - LENS_RIM)), Animated.multiply(bend, (x - LENS_RIM) ** 2))
+    const width = LENS_RIM / LENS_RIM_STRIPS
+    const rim = Array.from({ length: LENS_RIM_STRIPS }, (_, index) => {
+      const from = at(index * width)
+      const to = at((index + 1) * width)
+      return { inset: index * width, width, from, to, scaleX: Animated.divide(width / zoom, Animated.subtract(to, from)) }
+    })
+    // Each strip shows the tabs from the capsule's start, its own stretch of them at its start edge
+    const faces = (node: Animated.AnimatedNode) => Animated.multiply(Animated.add(place.start, node), -zoom)
+    return {
+      // Each reaches past its far edge, under the next, its start edge where its stretch begins
+      strips: [
+        ...rim.map((strip) => ({ place: { start: strip.inset, width: strip.width + LENS_STRIP_OVERLAP }, start: faces(strip.from), scaleX: strip.scaleX })),
+        { place: { start: LENS_RIM, end: LENS_RIM - LENS_STRIP_OVERLAP }, start: faces(inner), scaleX: Animated.divide(m, zoom) },
+        // The far end mirrors the near one about the lens's middle
+        ...rim
+          .map((strip) => ({ place: { end: strip.inset - LENS_STRIP_OVERLAP, width: strip.width + LENS_STRIP_OVERLAP }, start: faces(Animated.subtract(place.width, strip.to)), scaleX: strip.scaleX }))
+          .reverse(),
+      ],
+      top: Animated.multiply(Animated.subtract(1, m), Animated.multiply(place.height, 0.5)),
+      facesTop: Animated.multiply(place.top, -zoom),
+      scaleY: Animated.divide(m, zoom),
+    }
+  })
   const [engaged, setEngaged] = useState(false)
   // Whether the lens's glass is in, from its fading in till it has faded out: a backdrop's filter costs while it stands
   const [glassy, setGlassy] = useState(false)
@@ -906,6 +991,8 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
   const shown = useRef(false)
   const aim = useRef<number | null>(null)
   const hold = useRef<Hold | null>(null)
+  // A drag let go: the click a browser sends after it (on the tab where it began) is no tap
+  const dropped = useRef(false)
   const latest = useRef({ boxes, release, reducedMotion })
   latest.current = { boxes, release, reducedMotion }
   const spring = (value: Animated.Value, toValue: number, config: LensSpring) => Animated.spring(value, { toValue, ...config, useNativeDriver: false })
@@ -935,8 +1022,10 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
   }
   const pillLeft = pill?.left
   const pillRight = pill?.right
-  const pillTop = pill?.y
-  const pillHeight = pill?.height
+  // The lens's height and top are the tabs' (the circle's selection leaves the capsule no pill, and a press lifts one)
+  const row = pill ?? boxes?.[0]
+  const pillTop = row?.y
+  const pillHeight = row?.height
   useLayoutEffect(() => {
     if (pillTop != null) top.setValue(pillTop)
     if (pillHeight != null) height.setValue(pillHeight)
@@ -979,7 +1068,14 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
     if (!box || latest.current.reducedMotion) return
     const { pageX, pageY, timestamp } = event.nativeEvent
     const rtl = isRTL(event.currentTarget)
-    const held: Hold = { anchor: middleOf(box), half: (box.right - box.left) / 2, x: pageX, y: pageY, rtl, dragging: false, lastX: pageX, lastTime: timestamp || Date.now(), speed: 0 }
+    dropped.current = false
+    // With no pill in the capsule (the circle's tab is selected), the lens lifts from the pressed tab
+    if (!shown.current) {
+      left.setValue(box.left)
+      right.setValue(box.right)
+      aim.current = middleOf(box)
+    }
+    const held: Hold = { value, anchor: middleOf(box), half: (box.right - box.left) / 2, x: pageX, y: pageY, rtl, dragging: false, lastX: pageX, lastTime: timestamp || Date.now(), speed: 0 }
     hold.current = held
     setEngaged(true)
     // Its glass is drawn for the lifted size, so it comes in once the lens is up and still held
@@ -991,9 +1087,10 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
     spring(grow, 1, PRESS_SPRING).start()
     go(box.left, box.right, false)
   }
-  const pressOut = () => {
+  const pressOut = (value: string) => {
     const held = hold.current
-    if (!held || held.dragging) return
+    // A short press's press out comes late (130ms), maybe after another tab's press: that hold is not its own
+    if (!held || held.value !== value || held.dragging) return
     // The tab's press comes after its press out (on the web, with the click after it): the tab is selected by then
     setTimeout(() => {
       if (hold.current === held) letGo()
@@ -1034,8 +1131,13 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
       const target = all.filter((box) => !box.disabled).sort((a, b) => Math.abs(middleOf(a) - middle) - Math.abs(middleOf(b) - middle))[0]
       if (target) latest.current.release(target)
     }
+    dropped.current = true
+    setTimeout(() => {
+      dropped.current = false
+    }, 0)
     letGo()
   }
+  const dragged = () => dropped.current
   // The capsule takes the touch from the tab once the finger has moved past the slop along it
   const responder = {
     onMoveShouldSetResponderCapture: (event: GestureResponderEvent) => {
@@ -1049,7 +1151,7 @@ function useSelectionLens({ boxes, pill, reducedMotion, release }: { boxes?: Tab
     onResponderRelease: (event: GestureResponderEvent) => drop(event, true),
     onResponderTerminate: (event: GestureResponderEvent) => drop(event, false),
   }
-  return { place, lift, clear, glassy, engaged, pressIn, pressOut, responder }
+  return { place, lift, clear, glassy, strips, engaged, pressIn, pressOut, dragged, responder }
 }
 
 /**
@@ -1118,10 +1220,14 @@ function TabBarRoot({
   // The tabs' places from the start of the capsule: its padding and the widths of the tabs before each, in their order
   // (a reorder moves them with no resize to report; the start edge, so a right-to-left bar mirrors them as its tabs)
   const capsuleInline = theme.length("--tab-bar-capsule-padding-inline", 10)
+  // A phone's lens hides the tabs while it is up and draws them again round it (a mask), so they stand in a row of
+  // their own inside the capsule's padding
+  const masking = theme.isIOS && !minimized ? maskedViewModule() : null
+  const maskTop = masking ? theme.length("--tab-bar-capsule-padding-block", 4) : 0
   const pillOutset = theme.length("--tab-bar-pill-outset", 6)
   const boxes =
     theme.isIOS && !minimized && visible.length && visible.every((tab) => frames[tab.value] != null)
-      ? placeTabs(visible, frames, capsuleInline, pillOutset)
+      ? placeTabs(visible, frames, capsuleInline, pillOutset, maskTop)
       : undefined
   const pillBox = value != null ? boxes?.find((box) => box.value === value) : undefined
   // The selected tab's color: the ink by default (a bar tinted `.primary`), or the accent
@@ -1155,6 +1261,7 @@ function TabBarRoot({
     engaged: lens.engaged,
     pressIn: boxes ? lens.pressIn : undefined,
     pressOut: boxes ? lens.pressOut : undefined,
+    dragged: boxes ? lens.dragged : undefined,
   }
   // The web's selected pill in the dark is a shade of the glass, deeper at its top and lifting toward its bottom, as
   // iOS 26 draws it; a brand that sets the pill's token keeps its color
@@ -1166,10 +1273,49 @@ function TabBarRoot({
   const { back: lensBack, rest: restOpacity, scale: capsuleScale, ...place } = lens.place
   // The web's lens bends and magnifies what is under it where the browser takes an SVG filter as a backdrop's (the
   // capsule's own refraction token turns it off)
+  const lensBox = pillBox ?? boxes?.[0]
   const lensGlass =
-    Platform.OS === "web" && pillBox && refractsBackdrop() && theme.token(REFRACTION_TOKEN) !== "none"
-      ? refractionFilter(pillBox.right - pillBox.left + LENS.growX, pillBox.height + LENS.growY, (pillBox.height + LENS.growY) / 2, { magnify: LENS.magnify, bezel: LENS.bezel, thickness: LENS.thickness, dispersion: LENS.dispersion })
+    Platform.OS === "web" && lensBox && refractsBackdrop() && theme.token(REFRACTION_TOKEN) !== "none"
+      ? refractionFilter(lensBox.right - lensBox.left + LENS.growX, lensBox.height + LENS.growY, (lensBox.height + LENS.growY) / 2, { magnify: LENS.magnify, bezel: LENS.bezel, thickness: LENS.thickness, dispersion: LENS.dispersion })
       : null
+  // A phone's lens shows the tabs it covers again, larger, cut to its shape, and cuts them away under it
+  const showLabels = labels !== "hidden"
+  // The tabs' faces again where they stand, for a lifted lens: in the selected color under it, or in their own round it,
+  // `zoom` times as large from the capsule's start
+  const tabFaces = (under: boolean, zoom = 1) =>
+    boxes && lens.engaged ? (
+      <ZoomedTheme zoom={zoom}>
+        {boxes.map((box) => {
+          const tab = visible.find((each) => each.value === box.value)
+          if (!tab || (box.disabled && !masking)) return null
+          const color = box.disabled ? theme.colors.textDisabled : under && tinted ? selectedColor : theme.color("--tab-bar-item-color")
+          return (
+            <View
+              key={box.value}
+              style={[
+                styles.iosItem,
+                tabSize(theme, { circle: false, collapsed: false, showLabel: showLabels }, zoom),
+                styles.tintTab,
+                { gap: zoom, start: box.x * zoom, top: box.y * zoom, width: box.width * zoom, height: box.height * zoom },
+              ]}
+            >
+              <IOSTabFace
+                icon={tab.icon}
+                label={tab.label}
+                badge={masking ? tab.badge : undefined}
+                badgeColor={tab.badgeColor ?? badgeColor}
+                color={color}
+                showLabel={showLabels}
+                collapsed={false}
+                circle={false}
+              />
+            </View>
+          )
+        })}
+      </ZoomedTheme>
+    ) : null
+  // A phone's lens draws the tabs at its middle's size; elsewhere a tinting lens draws them as they are
+  const lensFaces = masking ? tabFaces(true, LENS.magnify) : tinted ? tabFaces(true) : null
 
   if (theme.isAndroid) {
     return (
@@ -1200,6 +1346,7 @@ function TabBarRoot({
   const accessoryHeight = theme.length("--tab-bar-accessory-height", 48)
   const circleSize = minimized ? theme.length("--tab-bar-minimized-size", 48) : theme.length("--tab-bar-search-size", 62)
   const capsulePadding = theme.length("--tab-bar-capsule-padding-block", 4)
+  const capsulePad: ViewStyle = minimized ? { padding: capsulePadding } : { paddingVertical: capsulePadding, paddingHorizontal: capsuleInline }
   const accessoryGap = theme.length("--tab-bar-accessory-gap", 8)
   const minimizedGap = theme.length("--tab-bar-minimized-accessory-gap", 13.33)
   const canvas = canvasColor ?? theme.colors.background
@@ -1240,46 +1387,64 @@ function TabBarRoot({
         ) : null}
         <View style={[styles.iosRow, { gap: theme.length("--tab-bar-gap", 8), justifyContent: circle || minimized ? "space-between" : "center" }]}>
           {/* The capsule grows under a finger, its tabs with it; a drag along it carries the lens */}
-          <Animated.View {...(pillBox ? lens.responder : null)} style={[styles.capsuleBox, { transform: [{ scale: capsuleScale }] }]}>
+          <Animated.View {...(boxes ? lens.responder : null)} style={[styles.capsuleBox, { transform: [{ scale: capsuleScale }] }]}>
           <Glass
             radius={999}
             elevation="raised"
             refract
-            style={[styles.capsule, minimized ? { padding: capsulePadding } : { paddingVertical: capsulePadding, paddingHorizontal: theme.length("--tab-bar-capsule-padding-inline", 10) }]}
+            style={[styles.capsule, capsulePad]}
           >
             {pillBox ? (
               // The pill at rest; lifted, it gives way to the lens
               <Animated.View pointerEvents="none" style={[styles.pill, place, webPill, { opacity: restOpacity }]} />
             ) : null}
-            {visible.map((tab) => (
-              <Tab key={tab.value} {...tab} context={context} />
-            ))}
+            {masking ? (
+              // The tabs, hidden while a lens is up (they still take the touches), which draws them again: a mask over the
+              // tabs at rest would cost each frame the screen moves
+              <View style={[styles.capsuleRow, boxes && lens.engaged ? styles.hidden : null]}>
+                {visible.map((tab) => (
+                  <Tab key={tab.value} {...tab} context={context} />
+                ))}
+              </View>
+            ) : (
+              visible.map((tab) => <Tab key={tab.value} {...tab} context={context} />)
+            )}
           </Glass>
-          {boxes && pillBox && tinted && lens.engaged ? (
-            // What the lens covers, in the selected color: the tabs' faces again, seen through it
+          {masking && boxes && lens.engaged ? (
+            // The tabs round a lifted lens, cut away where it stands
+            <masking.MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={<LensHole place={place} />}>
+              <View style={styles.tintRow}>{tabFaces(false)}</View>
+            </masking.MaskedView>
+          ) : null}
+          {masking && lensFaces ? (
+            // A phone's lens: its strips, each its own stretch of the tabs, larger in the middle and squeezed toward the ends
             <Animated.View pointerEvents="none" style={[styles.pill, styles.tint, place]}>
-              <Animated.View style={[styles.tintRow, lensBack]}>
-                {boxes.map((box) => {
-                  const tab = visible.find((each) => each.value === box.value)
-                  if (!tab || box.disabled) return null
-                  const showLabel = labels !== "hidden"
-                  return (
-                    <View
-                      key={box.value}
-                      style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: false, showLabel }), styles.tintTab, { start: box.x, top: box.y, width: box.width, height: box.height }]}
-                    >
-                      <IOSTabFace icon={tab.icon} label={tab.label} color={selectedColor} showLabel={showLabel} collapsed={false} circle={false} />
-                    </View>
-                  )
-                })}
-              </Animated.View>
+              {lens.strips.strips.map((strip, index) => (
+                <View key={index} style={[styles.lensStrip, strip.place]}>
+                  <Animated.View
+                    style={[
+                      styles.lensFrame,
+                      // Scaled from its start edge, which the strip's stretch of the tabs begins at
+                      { top: lens.strips.top, transformOrigin: I18nManager.isRTL ? "right top" : "left top", transform: [{ scaleX: strip.scaleX }, { scaleY: lens.strips.scaleY }] },
+                    ]}
+                  >
+                    <Animated.View style={[styles.tintRow, { start: strip.start, top: lens.strips.facesTop }]}>{lensFaces}</Animated.View>
+                  </Animated.View>
+                </View>
+              ))}
+            </Animated.View>
+          ) : lensFaces ? (
+            // What the lens covers, in the selected color: the tabs' faces again, seen through it (a browser's lens bends
+            // and magnifies them with what is under them)
+            <Animated.View pointerEvents="none" style={[styles.pill, styles.tint, place]}>
+              <Animated.View style={[styles.tintRow, lensBack]}>{lensFaces}</Animated.View>
             </Animated.View>
           ) : null}
-          {pillBox && lensGlass && lens.glassy ? (
+          {lensGlass && lens.glassy ? (
             // The lens's glass on the web (Chromium): its rim bends what is under it and its middle shows it larger
             <Animated.View pointerEvents="none" style={[styles.pill, place, { opacity: lens.clear }, { backdropFilter: lensGlass, WebkitBackdropFilter: lensGlass } as ViewStyle]} />
           ) : null}
-          {pillBox ? (
+          {boxes ? (
             // The lens: a hairline rim, a faint fill, light at its edges and a shadow under it, as the slider's. On a
             // phone it stays drawn: iOS 26's clear glass over the capsule's (expo-glass-effect) frosts what is under it
             // and mirrors it at its edges, where the tab bar's own lens shows it sharp (simulator, iOS 27.2, 01.12)
@@ -1361,6 +1526,13 @@ const styles = StyleSheet.create({
   capsule: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
   capsuleBox: { flexShrink: 1, minWidth: 0 },
   tint: { overflow: "hidden" },
+  capsuleRow: { flexDirection: "row", flexShrink: 1, minWidth: 0 },
+  lensStrip: { position: "absolute", top: 0, bottom: 0, overflow: "hidden" },
+  lensFrame: { position: "absolute", start: 0 },
+  // The mask's hole clips to its bounds: an opaque border iOS then draws as the layer's own (on the GPU), where one
+  // standing past its bounds is painted into an image, the hole's some 1300pt across, each frame the lens moves
+  hole: { position: "absolute", borderRadius: 999, borderColor: "#000000", borderWidth: LENS_HOLE_REACH, overflow: "hidden" },
+  hidden: { opacity: 0 },
   tintRow: { position: "absolute" },
   tintTab: { position: "absolute" },
   lens: { borderWidth: 0.5 },

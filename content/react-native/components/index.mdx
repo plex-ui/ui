@@ -10,7 +10,9 @@ Every example on these pages is live, drawn by react-native-web. The switch abov
 
 <UsageBlock>{`npm install @plexui/react-native react-native-svg react-native-safe-area-context
 # optional: native glass on iOS 26, a blur elsewhere
-npx expo install expo-glass-effect expo-blur`}</UsageBlock>
+npx expo install expo-glass-effect expo-blur
+# optional: the tab bar's lifted lens magnifies the tabs under it on a phone
+npx expo install @react-native-masked-view/masked-view`}</UsageBlock>
 
 Wrap the app in `ThemeProvider` inside `SafeAreaProvider`, and put one `Toaster` in it for `toast()`:
 

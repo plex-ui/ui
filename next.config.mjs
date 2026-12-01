@@ -71,6 +71,7 @@ const config = {
       'react-native-safe-area-context': './components/docs/react-native/shims/safe-area.js',
       'expo-blur': './components/docs/react-native/missing-module.ts',
       'expo-glass-effect': './components/docs/react-native/missing-module.ts',
+      '@react-native-masked-view/masked-view': './components/docs/react-native/missing-module.ts',
     },
   },
   async redirects() {
