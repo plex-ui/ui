@@ -789,6 +789,82 @@ test("a bar's search swaps at once over a move, keeping no old title (android)",
 })
 
 /**
+ * `titleShown`: the bar's inline title waits unseen and unread in its place (a section's heading still on the screen)
+ * and comes in over the large title's 300ms once told, the "+" staying where it stands; with reduced motion at once.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a bar's inline title comes and goes by titleShown, nothing in the bar moving (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const bar = page.getByTestId("title-shown-bar")
+    await bar.scrollIntoViewIfNeeded()
+    // How much of the title shows (its opacity and its ancestors' within the bar) and whether a reader skips it
+    const title = () =>
+      bar.evaluate((element) => {
+        const node = Array.from(element.querySelectorAll("*")).find((each) => each.textContent === "Recent" && !each.children.length)!
+        let shown = 1
+        let hidden = false
+        let inert = false
+        for (let up: Element | null = node; up && up !== element; up = up.parentElement) {
+          shown *= Number(getComputedStyle(up).opacity)
+          if (up.getAttribute("aria-hidden") === "true") hidden = true
+          if ((up as HTMLElement).inert) inert = true
+        }
+        // Hidden, it takes no pointer and no keyboard either
+        return { shown, hidden, untouched: inert && getComputedStyle(node).pointerEvents === "none" }
+      })
+    expect(await title()).toEqual({ shown: 0, hidden: true, untouched: true })
+    const add = await box(page, "title-shown-add")
+    // Its opacity frame by frame from the press: under way at a third of the time, there by 300ms
+    const timeline = await bar.evaluate(
+      (element) =>
+        new Promise<[number, number][]>((done) => {
+          const node = Array.from(element.querySelectorAll("*")).find((each) => each.textContent === "Recent" && !each.children.length)!
+          const read = () => {
+            let value = 1
+            for (let up: Element | null = node; up && up !== element; up = up.parentElement) value *= Number(getComputedStyle(up).opacity)
+            return value
+          }
+          const out: [number, number][] = []
+          const start = performance.now()
+          document.querySelector<HTMLElement>('[data-testid="title-shown-toggle"]')!.click()
+          const tick = () => {
+            out.push([performance.now() - start, read()])
+            if (performance.now() - start < 420) requestAnimationFrame(tick)
+            else done(out)
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
+    const at = (time: number) => timeline.find(([when]) => when >= time)![1]
+    expect(at(100)).toBeGreaterThan(0.1)
+    expect(at(100)).toBeLessThan(0.9)
+    expect(at(340)).toBeGreaterThan(0.99)
+    expect(await title()).toEqual({ shown: 1, hidden: false, untouched: false })
+    expect(await box(page, "title-shown-add")).toEqual(add)
+    // And back
+    await page.getByTestId("title-shown-toggle").click()
+    await page.waitForTimeout(500)
+    expect(await title()).toEqual({ shown: 0, hidden: true, untouched: true })
+  })
+}
+
+test("a bar's inline title comes at once by titleShown with reduced motion (ios)", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const bar = page.getByTestId("title-shown-bar")
+  await bar.scrollIntoViewIfNeeded()
+  await page.getByTestId("title-shown-toggle").click()
+  await page.waitForTimeout(60)
+  const shown = await bar.evaluate((element) => {
+    const node = Array.from(element.querySelectorAll("*")).find((each) => each.textContent === "Recent" && !each.children.length)!
+    let value = 1
+    for (let up: Element | null = node; up && up !== element; up = up.parentElement) value *= Number(getComputedStyle(up).opacity)
+    return value
+  })
+  expect(shown).toBe(1)
+})
+
+/**
  * The controls of one bar stand as tall and read alike: a Toolbar.Row's segmented control is a glass chip's 44 (Maps'
  * filters under its search field, measured on an iPhone), a chip in a row takes its 15pt Medium labels (Calendar's
  * segments), and a row with `scroll` runs

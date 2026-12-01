@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.57.1 (2026-12-01)
+
+### Fixed
+
+- [`Toolbar`](/react-native/components/toolbar) `titleShown={false}`: the hidden title takes no tap and, in a browser, no keyboard focus either (a conversation title with `onPress` stayed live under its zero opacity); a move back into such a bar keeps its title hidden in the copy the move draws; on Android a title a search's turn holds keeps its words through the 150ms fade (Codex on 0.57.0).
+
+## @plexui/react-native 0.57.0 (2026-12-01)
+
+### Added
+
+- [`Toolbar`](/react-native/components/toolbar) `titleShown`: the bar's inline title shown or not by a prop. `false` keeps it unseen and unread in its place, so the bar's buttons stay where they stand; `true` brings it in over the large title's 300ms turn (at once with reduced motion), and it goes the same way. For a heading that stands on the screen (a section's under the large title) and that the bar takes up once the scroll has carried it under the bar. On iOS and on Android's small top bar alike; unset, the title shows as always.
 ## @plexui/react-native 0.56.1 (2026-12-01)
 
 ### Changed

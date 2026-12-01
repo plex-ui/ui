@@ -72,6 +72,14 @@ export type ToolbarProps = ViewProps & {
    */
   scrollY?: number | Animated.Value
   /**
+   * Whether the bar shows its inline title. `false` keeps it unseen and unread, its room kept so nothing in the bar
+   * moves; `true` brings it in as a large title's turn does, over 300ms (at once with reduced motion), and it goes the
+   * same way. For a title that stands on the screen itself (a section's heading under the large title) and that the
+   * bar takes up once the scroll has carried it under the bar. Unset, the title shows as always; a large title riding
+   * the scroll (`scrollY`) keeps its own turn.
+   */
+  titleShown?: boolean
+  /**
    * The color of the screen under the bar, which its scroll edge takes (a grouped screen's canvas, a sheet's panel).
    * @default the theme's background
    */
@@ -908,6 +916,7 @@ function ToolbarRoot({
   background,
   scrolled: scrolledProp = false,
   scrollY,
+  titleShown,
   canvasColor,
   safeArea = true,
   floating = false,
@@ -1032,6 +1041,22 @@ function ToolbarRoot({
     return () => animation.stop()
   }, [collapsing, swapReady, phase.collapsed, titleSwap, swapDuration])
   const titleLeave = useMemo(() => titleSwap.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), [titleSwap])
+  // An inline title shown and hidden by `titleShown`: the large title's turn, its first state drawn as it is
+  const titleShow = useRef(new Animated.Value(titleShown === false ? 0 : 1)).current
+  const showSeen = useRef(false)
+  useEffect(() => {
+    if (titleShown == null) return
+    const to = titleShown ? 1 : 0
+    if (!showSeen.current || theme.reducedMotion) {
+      showSeen.current = true
+      titleShow.stopAnimation()
+      titleShow.setValue(to)
+      return
+    }
+    const animation = Animated.timing(titleShow, { toValue: to, duration: swapDuration, easing: curves.ease, useNativeDriver: false })
+    animation.start()
+    return () => animation.stop()
+  }, [titleShown, titleShow, swapDuration, theme.reducedMotion])
   // The large title rides the content; the rows ride it as far as where they stop
   const titleRide = useMemo(() => (collapsing && scrollY != null ? rideScroll(scrollY) : undefined), [collapsing, scrollY])
   const rowsRide = useMemo(() => (collapsing && scrollY != null ? rideScroll(scrollY, pinAt ?? 0) : undefined), [collapsing, scrollY, pinAt])
@@ -1162,12 +1187,20 @@ function ToolbarRoot({
       )
     }
     // Android scales the title about its own middle, so it hugs its text
-    return android ? (
+    const placed = android ? (
       <Animated.View style={[{ alignSelf: alignStart ? "flex-start" : "center", maxWidth: "100%" }, { transform: [{ scale: open.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] }) }] }]}>
         {drawn}
       </Animated.View>
     ) : (
       drawn
+    )
+    if (titleShown == null) return placed
+    // Shown by `titleShown`: in its place all along and, while it is hidden, unread, untouched and out of the keyboard's
+    // way; one wrapper whether the title is held or not, so a title a search's turn holds keeps its words
+    return (
+      <Animated.View {...unread(!titleShown)} pointerEvents={titleShown ? "auto" : "none"} ref={inertIf(!titleShown)} style={[styles.swapTitle, { opacity: titleShow }]}>
+        {placed}
+      </Animated.View>
     )
   }
   const middle =
@@ -1209,7 +1242,7 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   // The bar's own props, for the layers of a move to draw its screen under a leaving card
-  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, canvasColor, safeArea, style, children }
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, style, children }
   const layers = (which: "under" | "over") =>
     plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
   // With the title riding the scroll the background ends under the controls, under the rows once they stop there
