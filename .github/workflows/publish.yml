@@ -104,20 +104,29 @@ jobs:
         if: steps.check.outputs.styles == 'publish'
         working-directory: packages/styles
         run: |
-          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run
-          else npm publish --access public --provenance; fi
+          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run; exit $?; fi
+          # npm stages a new version for minutes before it serves it, so a rerun can find this version staged already
+          status=0
+          npm publish --access public --provenance > "$RUNNER_TEMP/publish.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/publish.log"
+          if [ "$status" -ne 0 ] && grep -q "previously staged version" "$RUNNER_TEMP/publish.log"; then
+            echo "This version is staged on npm already."
+            exit 0
+          fi
+          exit "$status"
 
       - name: Wait for @plexui/styles to reach the registry
         if: steps.check.outputs.styles == 'publish' && env.DRY_RUN != 'true' && (steps.check.outputs.ui == 'publish' || steps.check.outputs.vue == 'publish' || steps.check.outputs.react_native == 'publish')
         run: |
           version=$(node -p "require('./packages/styles/package.json').version")
-          for attempt in $(seq 1 30); do
+          # npm stages a new version before it serves it: ten minutes and more at times
+          for attempt in $(seq 1 120); do
             if [ "$(npm view "@plexui/styles@$version" version 2>/dev/null)" = "$version" ]; then
               exit 0
             fi
-            sleep 10
+            sleep 15
           done
-          echo "@plexui/styles@$version is still not visible on npm after 5 minutes."
+          echo "@plexui/styles@$version is still not visible on npm after 30 minutes."
           exit 1
 
       - name: Build and check @plexui/ui
@@ -138,8 +147,16 @@ jobs:
         if: steps.check.outputs.ui == 'publish'
         working-directory: packages/ui
         run: |
-          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run
-          else npm publish --access public --provenance; fi
+          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run; exit $?; fi
+          # npm stages a new version for minutes before it serves it, so a rerun can find this version staged already
+          status=0
+          npm publish --access public --provenance > "$RUNNER_TEMP/publish.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/publish.log"
+          if [ "$status" -ne 0 ] && grep -q "previously staged version" "$RUNNER_TEMP/publish.log"; then
+            echo "This version is staged on npm already."
+            exit 0
+          fi
+          exit "$status"
 
       - name: Build and check @plexui/vue
         if: steps.check.outputs.vue == 'publish'
@@ -159,8 +176,16 @@ jobs:
         if: steps.check.outputs.vue == 'publish'
         working-directory: packages/vue
         run: |
-          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run
-          else npm publish --access public --provenance; fi
+          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run; exit $?; fi
+          # npm stages a new version for minutes before it serves it, so a rerun can find this version staged already
+          status=0
+          npm publish --access public --provenance > "$RUNNER_TEMP/publish.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/publish.log"
+          if [ "$status" -ne 0 ] && grep -q "previously staged version" "$RUNNER_TEMP/publish.log"; then
+            echo "This version is staged on npm already."
+            exit 0
+          fi
+          exit "$status"
 
       # prebuild regenerates the component manifests from the docs content
       - name: Build @plexui/mcp
@@ -172,8 +197,16 @@ jobs:
         if: steps.check.outputs.mcp == 'publish'
         working-directory: packages/mcp
         run: |
-          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run
-          else npm publish --access public --provenance; fi
+          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run; exit $?; fi
+          # npm stages a new version for minutes before it serves it, so a rerun can find this version staged already
+          status=0
+          npm publish --access public --provenance > "$RUNNER_TEMP/publish.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/publish.log"
+          if [ "$status" -ne 0 ] && grep -q "previously staged version" "$RUNNER_TEMP/publish.log"; then
+            echo "This version is staged on npm already."
+            exit 0
+          fi
+          exit "$status"
 
       # The package resolves its peers (React Native, react-native-svg…) from the
       # example app, which pins one Expo SDK; its icon modules are generated
@@ -197,8 +230,16 @@ jobs:
         if: steps.check.outputs.react_native == 'publish'
         working-directory: packages/react-native
         run: |
-          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run
-          else npm publish --access public --provenance; fi
+          if [ "$DRY_RUN" = "true" ]; then npm publish --access public --dry-run; exit $?; fi
+          # npm stages a new version for minutes before it serves it, so a rerun can find this version staged already
+          status=0
+          npm publish --access public --provenance > "$RUNNER_TEMP/publish.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/publish.log"
+          if [ "$status" -ne 0 ] && grep -q "previously staged version" "$RUNNER_TEMP/publish.log"; then
+            echo "This version is staged on npm already."
+            exit 0
+          fi
+          exit "$status"
 
       # Also after a failed step, and on a manual run with nothing to publish:
       # every version this run published or npm already has gets its tag and
