@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.50.1 (2026-12-01)
+
+### Changed
+
+- **[Tip](/react-native/components/tip) on iOS: the symbol is as small as Apple's own tips draw it** (owner: "in their native tips Apple makes the icon much smaller, fix ours"). Mail's tip, measured at 3x on a 430pt phone, has a glyph of 19pt, 24 in from the card's side, its text 55 in. The symbol was a 36pt tile, a glyph of about 28. It is now 24 (a glyph of about 19) in a frame as tall as the title's line, so it stands on the title's middle, and the text starts 12 after it (56 in at 430pt). Rows of actions start with the text. Android keeps Material's 24dp symbol.
+
+### Docs
+
+- The symbol in [Tip](/react-native/components/tip). Example: the Messages screen's iOS baselines.
+
+## 0.62.22 (2026-12-01)
+
+`@plexui/ui` 0.62.22, `@plexui/vue` 0.42.21 and `@plexui/styles` 0.17.20 (the symbol is in styles 0.17.20, for ui and vue).
+
+### Changed
+
+- **A phone tip's symbol is as small as Apple's own tips draw it** ([Tip](/components/tip), React, Vue). Mail's tip has a glyph of 19pt beside a 17pt title. At 767px and below `--tip-icon-size` and `--tip-icon-frame-width` are 24px (they were a 36px tile) and `--tip-icon-frame-height` is the title's line, so the symbol stands on the title's middle and the text starts 12 after it. Larger screens keep the kit's 40px symbol.
+
 ## @plexui/react-native 0.50.0 (2026-12-01)
 
 ### Changed

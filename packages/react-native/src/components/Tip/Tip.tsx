@@ -68,14 +68,15 @@ const CARET_PATH = "M0 0L8 8L16 0Z"
 
 /**
  * The numbers of each platform. iOS: Tip.module.css at 767px and below (TipKit: 26 corners, 14 top and the layout
- * margin across, a 36 symbol 12 from the text, 17/22 semibold over 15/20 secondary, a bare 22 Close in the tertiary
+ * margin across, a 24 symbol (a glyph of about 19, as Apple's own tips draw it) centered on the title's line, 12 from
+ * the text, 17/22 semibold over 15/20 secondary, a bare 22 Close in the tertiary
  * label in a 44 target 1 from the top and 6 from the end, rows of 17 regular 46 tall under a separator, capsules of
  * 48 10 apart). Android: a card of the Plex Android look with Material 3's rich tooltip inside (16dp corners, 16dp
  * padding, a 24dp symbol, Title M over Body M, Close 24dp in a 48dp target, text buttons, 40dp capsules).
  */
 function metricsOf(theme: Theme) {
   if (theme.isAndroid) {
-    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame: 24, icon: 24, iconGap: 16, closeTarget: 48, closeIcon: 24, closeTop: 4, closeEnd: 4, messageEnd: 28, arrow: { width: 16, height: 8, path: CARET_PATH } }
+    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame: 24, iconHeight: 24, icon: 24, iconGap: 16, closeTarget: 48, closeIcon: 24, closeTop: 4, closeEnd: 4, messageEnd: 28, arrow: { width: 16, height: 8, path: CARET_PATH } }
   }
   const inline = theme.length("--mobile-layout-margin", 16)
   const closeSize = 22
@@ -89,8 +90,11 @@ function metricsOf(theme: Theme) {
     bottomButtons: 16,
     gap: 11,
     gapButtons: 16,
-    iconFrame: 36,
-    icon: 36,
+    // The symbol as small as in Apple's own tips (owner 01.12: Mail's tip, a glyph of 19 at 24 from the card's side,
+    // its text 55 in): 24 across, as tall as the title's line, so it stands on the title's middle
+    iconFrame: 24,
+    iconHeight: 22,
+    icon: 24,
     iconGap: 12,
     closeTarget: 44,
     closeIcon: 22,
@@ -512,7 +516,7 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
     >
       {children}
       {hasIcon ? (
-        <View style={[styles.icon, { width: m.iconFrame, height: m.iconFrame }]}>
+        <View style={[styles.icon, { width: m.iconFrame, height: m.iconHeight }]}>
           <IconDefaultsProvider size={m.icon} color={descriptionColor}>
             {icon}
           </IconDefaultsProvider>

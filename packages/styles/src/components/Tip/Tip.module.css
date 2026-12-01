@@ -220,7 +220,8 @@
 /* iPhone (plan 171, owner 08.11, comments 46 to 50). Apple's cards differ from app to app (IMG_5723, 5725,
    5726, 5728, 5729, 5730); a tip takes the shape TipKit's own tip and most of them share. It is the card of a
    grouped list in shape, 26 corners, no shadow, its content at the iOS
-   layout margin (20 at 430pt). The symbol is a 36 tile at the margin and the text starts 12 after it (IMG_5726);
+   layout margin (20 at 430pt). The symbol is as small as in Apple's own tips (owner 01.12, Mail's tip: a glyph of 19
+   24 in, the text 55 in): 24 at the margin, on the title's line, and the text starts 12 after it;
    the title line starts 14 down, the 15/20 description right under it in the secondary label, and the whole
    message stops short of Close. Close is a bare 12pt glyph in the tertiary label (197,197,199), its center 28
    from the trailing edge and 23 from the top, in a 44 target (IMG_5726, 5730). Actions are rows under a
@@ -234,9 +235,9 @@
     --tip-padding-bottom: 0px;
     --tip-gap: 11px;
     --tip-description-gap: 0px;
-    --tip-icon-size: 36px;
-    --tip-icon-frame-width: 36px;
-    --tip-icon-frame-height: 36px;
+    --tip-icon-size: 24px;
+    --tip-icon-frame-width: 24px;
+    --tip-icon-frame-height: var(--tip-title-line-height);
     --tip-close-size: 22px;
     --tip-close-offset: 17px;
     --tip-close-icon-size: 22px;
