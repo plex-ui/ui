@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import { Animated, I18nManager, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from "react-native"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { Animated, I18nManager, Platform, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from "react-native"
 import { isRTL } from "./direction"
+import { takesMouseDrag, type WebPointer, type WebTarget } from "./mouseDrag"
 import type { Theme } from "../theme/types"
 
 /** A spring by its response (seconds) and damping ratio, as SwiftUI and UIKit give theirs. */
@@ -86,8 +87,11 @@ export function LensHole({ place }: { place: LensPlace }) {
   )
 }
 
-/** A finger on the control: where it came down, the pressed segment's middle and half its thumb, how fast it moves. */
-type Hold = { value: string; anchor: number; half: number; x: number; y: number; rtl: boolean; dragging: boolean; lastX: number; lastTime: number; speed: number; still?: ReturnType<typeof setTimeout> }
+/**
+ * A finger on the control: where it came down, the pressed segment's middle and half its thumb, how fast it moves;
+ * `across` once it went across the control first (a scroll's, which the lens leaves).
+ */
+type Hold = { value: string; anchor: number; half: number; x: number; y: number; rtl: boolean; dragging: boolean; across?: boolean; lastX: number; lastTime: number; speed: number; still?: ReturnType<typeof setTimeout> }
 
 /**
  * The selection of an iOS control (LENS, `look`): its thumb's edges, which slide it between the segments and stretch it on
@@ -323,7 +327,9 @@ export function useSelectionLens<B extends LensBox>({
     const all = latest.current.boxes ?? []
     if (released && all.length && Math.abs(event.nativeEvent.pageY - held.y) <= LENS.near) {
       const middle = middleAt(held, event.nativeEvent.pageX)
-      const target = all.filter((box) => !box.disabled).sort((a, b) => Math.abs(middleOf(a) - middle) - Math.abs(middleOf(b) - middle))[0]
+      const open = all.filter((box) => !box.disabled)
+      // The segment the lens's middle stands on (segments may differ in width), else the one whose middle is nearest
+      const target = open.find((box) => middle >= box.left && middle <= box.right) ?? open.sort((a, b) => Math.abs(middleOf(a) - middle) - Math.abs(middleOf(b) - middle))[0]
       if (target) latest.current.release(target)
     }
     dropped.current = true
@@ -333,11 +339,35 @@ export function useSelectionLens<B extends LensBox>({
     letGo()
   }
   const dragged = () => dropped.current
-  // The control takes the touch from the segment once the finger has moved past the slop along it
+  // In a browser a mouse drag along the control is the lens's: a scroll round it along the same axis leaves it, one
+  // across it still takes it
+  const listening = useRef<{ node: WebTarget; claim: (event: WebPointer) => void } | null>(null)
+  const ref = useCallback((node: unknown) => {
+    if (Platform.OS !== "web") return
+    if (listening.current) listening.current.node.removeEventListener("pointerdown", listening.current.claim)
+    listening.current = null
+    const target = node as WebTarget | null
+    if (!target?.addEventListener) return
+    const claim = (event: WebPointer) => {
+      takesMouseDrag(event, "x")
+    }
+    target.addEventListener("pointerdown", claim)
+    listening.current = { node: target, claim }
+  }, [])
+  // The control takes the touch from the segment once the finger has moved past the slop along it, more along it than
+  // across; a finger that goes across it first is a scroll's, and the lens leaves it
   const responder = {
+    ref,
     onMoveShouldSetResponderCapture: (event: GestureResponderEvent) => {
       const held = hold.current
-      if (!held || held.dragging || Math.abs(event.nativeEvent.pageX - held.x) <= LENS.slop) return false
+      if (!held || held.dragging || held.across) return false
+      const along = Math.abs(event.nativeEvent.pageX - held.x)
+      const across = Math.abs(event.nativeEvent.pageY - held.y)
+      if (across > LENS.slop && across >= along) {
+        held.across = true
+        return false
+      }
+      if (along <= LENS.slop || along < across) return false
       held.dragging = true
       return true
     },
