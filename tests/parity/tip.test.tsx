@@ -270,6 +270,10 @@ describe("Tip styles", () => {
       "--tip-description-line-height: 20px",
       "--tip-description-gap: 4px",
       "--tip-action-gap: 12px",
+      // The symbol as small as Apple's own tips draw it (owner 01.12), on the title's line, on a phone too
+      "--tip-icon-size: 24px",
+      "--tip-icon-frame-width: 24px",
+      "--tip-icon-frame-height: var(--tip-title-line-height)",
       "--tip-close-size: 30px",
       "--tip-close-offset: 19px",
       "--tip-arrow-width: 47px",
@@ -286,10 +290,6 @@ describe("Tip styles", () => {
       "--tip-padding-inline: var(--mobile-layout-margin, 16px)",
       "--tip-gap: 11px",
       "--tip-description-gap: 0px",
-      // The symbol as small as Apple's own tips draw it (owner 01.12), on the title's line
-      "--tip-icon-size: 24px",
-      "--tip-icon-frame-width: 24px",
-      "--tip-icon-frame-height: var(--tip-title-line-height)",
       "--tip-close-size: 22px",
       "--tip-close-offset: 17px",
       "--mobile-surface-grouped-secondary",

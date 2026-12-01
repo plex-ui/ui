@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import { Button, EmptyMessage, Toolbar } from '@plexui/react-native';
-import { AllProductsExplore, PlusLg } from '@plexui/react-native/icons';
+import { Folder } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -35,8 +35,9 @@ export const Overview = docsDemo(function Overview() {
   const [actions, setActions] = useState<(typeof ACTION_OPTIONS)[number]>('one');
   const shownDescription = !title || description;
   const sizedIcon = size === 'md';
-  // iOS: the action of a full message is a small capsule, as ContentUnavailableView's, a compact one a medium button;
-  // Android sets none, so a full message's button is the Android 48dp pill across the column
+  // iOS: a full message's actions are ContentUnavailableView's plain buttons, words in the tint (iOS 27.2), a compact
+  // one's a medium capsule; Android sets no size, so a full message's button is the Android 48dp pill across the column
+  const plain = !android && size === 'md';
   const buttonSize = android ? undefined : size === 'sm' ? 'md' : 'sm';
   return (
     <>
@@ -66,19 +67,18 @@ export const Overview = docsDemo(function Overview() {
             {icon && (
               // A compact message gives its icon the compact tile: its own size defaults to the message's
               <EmptyMessage.Icon color={iconColor} size={sizedIcon ? iconSize : undefined}>
-                <AllProductsExplore />
+                <Folder />
               </EmptyMessage.Icon>
             )}
             {title && <EmptyMessage.Title color={titleColor}>No projects yet</EmptyMessage.Title>}
             {shownDescription && <EmptyMessage.Description>Create your first project to get started.</EmptyMessage.Description>}
             {actions !== 'none' && (
               <EmptyMessage.ActionRow>
-                <Button color="primary" size={buttonSize}>
-                  <PlusLg />
+                <Button color={plain ? 'accent' : 'primary'} variant={plain ? 'ghost' : 'solid'} size={buttonSize}>
                   New project
                 </Button>
                 {actions === 'two' && (
-                  <Button color="primary" variant="ghost" size={buttonSize}>
+                  <Button color={plain ? 'accent' : 'primary'} variant="ghost" size={buttonSize}>
                     Browse templates
                   </Button>
                 )}

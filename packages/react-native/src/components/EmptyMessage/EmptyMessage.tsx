@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from
 import { space } from "../../internal/spacing"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { Button, type ButtonProps } from "../Button/Button"
+import { Button, buttonMetrics, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text } from "../Text/Text"
 
@@ -41,7 +41,8 @@ const toneColor = (theme: Theme, tone: Tone) =>
  * What a screen shows when it has nothing to show, as @plexui/ui's EmptyMessage with its parts (`.Icon`, `.Title`,
  * `.Description`, `.ActionRow`). iOS: the phone layer's (`--empty-message-*`: a 48 symbol 19 over the title, the
  * title 20/25 bold, the description 17/25 in the secondary label, actions 28 under it, 32 in from the sides), as
- * SwiftUI's ContentUnavailableView; `size="sm"` the web's compact message). Android: an empty view (46 in from the
+ * SwiftUI's ContentUnavailableView, whose actions are plain buttons in the tint (a ghost Button, its words where a
+ * capsule's top would stand); `size="sm"` the web's compact message). Android: an empty view (46 in from the
  * sides, the picture 12 over a Medium 20 title, the description 14 gray 8 under it, and a button 16 under that across
  * the column, 28 more in: 74 from the edges, the big 48dp pill).
  */
@@ -162,23 +163,33 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
     wide && isValidElement<ButtonProps>(child) && child.type === Button
       ? cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
       : child
+  // iOS: ContentUnavailableView's actions are plain buttons (iOS 27.2 on the simulator): the words of the first 28
+  // under the description, where a capsule's top stands, and the words of the next 32.67 under the words before.
+  // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it
+  const plainInset = (child: ReactNode) => {
+    if (theme.isAndroid || compact || !isValidElement<ButtonProps>(child) || child.type !== Button || child.props.variant !== "ghost") return null
+    const metrics = buttonMetrics(theme, child.props.size ?? "md")
+    return { inset: (metrics.height - metrics.lineHeight) / 2, line: metrics.lineHeight }
+  }
+  const spacing = compact ? space(theme, 3) : theme.isAndroid ? 16 : theme.length("--empty-message-action-spacing", 28)
+  const gap = compact ? space(theme, 2) : theme.length("--empty-message-action-gap", 14)
+  const shown = Children.toArray(children).filter((child) => child != null)
+  const insets = shown.map(plainInset)
+  const marginOf = (index: number) => {
+    const plain = insets[index]
+    if (index === 0) return plain ? spacing - plain.inset : spacing
+    const before = insets[index - 1]
+    return plain && before ? PLAIN_ACTION_PITCH - before.line - before.inset - plain.inset : gap
+  }
   return (
-    <View
-      style={[
-        styles.actions,
-        {
-          // Android's empty view sets its button 16 under the description
-          marginTop: compact ? space(theme, 3) : theme.isAndroid ? 16 : theme.length("--empty-message-action-spacing", 28),
-          gap: compact ? space(theme, 2) : theme.length("--empty-message-action-gap", 14),
-        },
-        align === "center" || wide ? styles.centerRow : null,
-      ]}
-    >
+    <View style={[styles.actions, align === "center" || wide ? styles.centerRow : null]}>
       {/* Each action keeps its own width (a Button hugs its label) and stands centered or at the start; on Android
           each spans the column */}
-      {Children.map(children, (child) =>
-        child == null ? null : <View style={wide ? styles.wideAction : { alignSelf: align === "center" ? "center" : "flex-start" }}>{action(child)}</View>,
-      )}
+      {shown.map((child, index) => (
+        <View key={index} style={[wide ? styles.wideAction : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}>
+          {action(child)}
+        </View>
+      ))}
     </View>
   )
 }
@@ -190,6 +201,9 @@ export const EmptyMessage = Object.assign(EmptyMessageRoot, {
   Description: EmptyMessageDescription,
   ActionRow: EmptyMessageActionRow,
 })
+
+/** ContentUnavailableView's plain actions (iOS 27.2): the words of one 32.67 under the words of the one before. */
+const PLAIN_ACTION_PITCH = 32.67
 
 /** The name of the pattern on the phone platforms; the same component as `EmptyMessage`. */
 export const EmptyState = EmptyMessage

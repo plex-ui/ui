@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.51.1 (2026-12-01)
+
+### Changed
+
+- **[Empty Message](/react-native/components/empty-message) on iOS: a ghost [Button](/react-native/components/button) in `EmptyMessage.ActionRow` stands as ContentUnavailableView's plain action** (owner, on the Overview: "take another icon, fix the icon's size, the button is the wrong size and better without an icon"). ContentUnavailableView on iOS 27.2, measured on the simulator at 3x on a 402pt phone, draws its actions as plain buttons: words in the tint at 15pt, no capsule and no symbol, the first one's words 28 under the description and the next one's 32.67 under them. A ghost Button's frame keeps its words (height - line) / 2 in, so the action row takes that inset off around it and its words land there. Other actions keep the row's 28 and 14.
+
+### Docs
+
+- [Empty Message](/react-native/components/empty-message): the Overview's symbol is a folder, as ContentUnavailableView's "folder" (36pt tall drawn at 48, as the native one), in place of the four circles; its action is a plain "New project" in the tint, with no symbol (Android keeps its 48dp pill, no symbol either).
+
+## 0.62.23 (2026-12-01)
+
+`@plexui/ui` 0.62.23, `@plexui/vue` 0.42.22 and `@plexui/styles` 0.17.21 (the symbol is in styles 0.17.21, for ui and vue).
+
+### Changed
+
+- **A tip's symbol is as small on a wide screen as on a phone** ([Tip](/components/tip), React, Vue; owner, on the desktop page: "did you fix the size?"). The kit drew a 34pt symbol in a 44 by 54 frame (`--tip-icon-size` 40px). Apple's own tips draw a glyph of about 19 beside the 17 title, so `--tip-icon-size` and `--tip-icon-frame-width` are now 24px everywhere and `--tip-icon-frame-height` is the title's line: the symbol stands on the title's middle, 6 in from the padding and 12 from the text.
+
 ## @plexui/react-native 0.51.0 (2026-12-01)
 
 ### Changed

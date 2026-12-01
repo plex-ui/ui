@@ -730,8 +730,10 @@
        same layout on both): 300 wide as a popover, 22 above, 16 at the sides and below (22 below when no action
        shows), the title 17/22 semibold over the description 15/20 4 below it, 22 to the actions, the actions
        side by side 12 apart. Close is a 30 circle 19 from the top and the trailing edge, its glyph about 11pt
-       drawn (a 20px X draws 11). A symbol is 34pt in a 44 by 54 frame 6 in from the padding and 12 from the
-       text, in the description's color (a 40px icon draws about 34). The arrow of a popover and an annotation is the kit's 47 by 13 curve.
+       drawn (a 20px X draws 11). A symbol is as small as Apple's own tips draw it (owner 01.12: Mail's tip, a glyph of
+       19 beside the 17 title, where the kit drew 34): a 24px icon (it draws about 19) in a frame 24 across and as tall
+       as the title's line, so it stands on the title's middle, 6 in from the padding and 12 from the text, in the
+       description's color. The arrow of a popover and an annotation is the kit's 47 by 13 curve.
        macOS rounds the tip 20 (iOS: 26, see the phone rules in Tip.module.css). An inline tip on macOS is
        black at 5% (alpha-05); a popover tip takes the PlexUI popover surface, and the kit's iOS popover shadow
        (0 10 30, black at 20%) drawn around the arrow too. */
@@ -748,9 +750,9 @@
     --tip-description-gap: 4px;
     --tip-description-color: var(--color-text-secondary);
     --tip-action-gap: 12px;
-    --tip-icon-size: 40px;
-    --tip-icon-frame-width: 44px;
-    --tip-icon-frame-height: 54px;
+    --tip-icon-size: 24px;
+    --tip-icon-frame-width: 24px;
+    --tip-icon-frame-height: var(--tip-title-line-height);
     --tip-close-size: 30px;
     --tip-close-offset: 19px;
     --tip-close-icon-size: 20px;
