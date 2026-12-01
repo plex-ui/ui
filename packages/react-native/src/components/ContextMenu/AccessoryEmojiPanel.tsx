@@ -1,25 +1,13 @@
-import { cloneElement, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, Easing, Platform, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
-import Clock from "../../icons/plex/Clock"
-import ConfettiParty from "../../icons/plex/ConfettiParty"
-import HandWaving from "../../icons/plex/HandWaving"
-import Heart from "../../icons/plex/Heart"
-import SearchSm from "../../icons/plex/SearchSm"
-import SimpleSad from "../../icons/plex/SimpleSad"
-import SimpleSmile from "../../icons/plex/SimpleSmile"
-import ThumbDown from "../../icons/plex/ThumbDown"
-import ThumbUp from "../../icons/plex/ThumbUp"
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentRef } from "react"
+import { Platform, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
 import { lastInputKeyboard } from "../../internal/a11y"
-import { isRTL } from "../../internal/direction"
-import { Pressable } from "../../internal/Pressable"
-import { useTransitionValue } from "../../internal/transition"
 import { useTheme } from "../../theme/ThemeProvider"
 import { SheetViewportContext, createSheetViewport } from "../BottomSheet/context"
-import { EmojiGrid, unicodeGroupIcon, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
-import type { IconProps } from "../Icon/createIcon"
-import { FieldHeightContext, Input } from "../Input/Input"
+import { EmojiGrid, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
+import { EMOJI_FEELINGS, EMOJI_SEARCH_CATEGORIES, EMOJI_STRIP_SET, EmojiStrip, FeelingsField, useStripJumps, type EmojiSearchCategory } from "../EmojiPicker/strip"
 import { AccessoryPanelContext } from "../Menu/Menu"
-import { Text, textColor } from "../Text/Text"
+
+export { EMOJI_SEARCH_CATEGORIES, type EmojiSearchCategory } from "../EmojiPicker/strip"
 
 /**
  * The panel's measures. iOS, as a messenger's reactions panel lays it out in its open-source code: a strip of the
@@ -36,31 +24,14 @@ import { Text, textColor } from "../Text/Text"
  */
 export const ACCESSORY_EMOJI_PANEL = {
   ios: {
-    strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22, set: { width: 134, cell: 26, gap: 4, inset: 2, icon: 19, duration: 400 } },
+    strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22, set: EMOJI_STRIP_SET },
     field: { top: 9, inset: 12, height: 36 },
-    feelings: { item: 24, gap: 11, after: 11, end: 8, chosen: 28 },
+    feelings: EMOJI_FEELINGS,
     gridTop: 14 - 4.5,
     bottom: 9,
   },
   android: { strip: { height: 48, top: 6, item: 36, inset: 12, gap: 4, icon: 24, emoji: 22 }, field: { top: 8, inset: 12, height: null }, gridTop: 8, bottom: 8 },
 } as const
-
-/** A feeling in the panel's search field: its name, its icon and the emoji it shows. */
-export type EmojiSearchCategory = { id: string; label: string; icon: ReactElement; emojis: readonly string[] }
-
-/**
- * The feelings a messenger's emoji search offers after its hint, as its open-source iOS code shows the server's groups
- * (love, approval, disapproval, cheers, laughter, sadness, greeting), each with the kit's icon and the emoji it finds.
- */
-export const EMOJI_SEARCH_CATEGORIES: readonly EmojiSearchCategory[] = [
-  { id: "love", label: "Love", icon: <Heart />, emojis: ["\u2764\uFE0F", "\u{1F60D}", "\u{1F970}", "\u{1F618}", "\u{1F495}", "\u{1F496}", "\u{1F498}", "\u{1F49D}", "\u{1F497}", "\u{1F493}", "\u{1F49E}", "\u{1F63B}", "\u{1F48B}", "\u{1F61A}", "\u{1F619}", "\u2764\uFE0F\u200D\u{1F525}", "\u{1F48C}", "\u{1F339}", "\u{1F491}", "\u{1F48F}"] },
-  { id: "approval", label: "Approval", icon: <ThumbUp />, emojis: ["\u{1F44D}", "\u{1F44C}", "\u{1F44F}", "\u{1F64C}", "\u{1F4AF}", "\u2705", "\u{1F91D}", "\u{1F60E}", "\u{1F197}", "\u2714\uFE0F", "\u{1F4AA}", "\u{1F525}", "\u2B50", "\u{1F3C6}", "\u{1F947}", "\u{1F919}"] },
-  { id: "disapproval", label: "Disapproval", icon: <ThumbDown />, emojis: ["\u{1F44E}", "\u{1F645}", "\u274C", "\u{1F6AB}", "\u{1F612}", "\u{1F644}", "\u{1F624}", "\u{1F926}", "\u{1F928}", "\u{1F611}", "\u26D4", "\u{1F595}"] },
-  { id: "cheers", label: "Cheers", icon: <ConfettiParty />, emojis: ["\u{1F389}", "\u{1F973}", "\u{1F37E}", "\u{1F942}", "\u{1F38A}", "\u{1F37B}", "\u{1F388}", "\u{1F386}", "\u{1F387}", "\u2728", "\u{1F381}", "\u{1F370}", "\u{1F382}"] },
-  { id: "laughter", label: "Laughter", icon: <SimpleSmile />, emojis: ["\u{1F602}", "\u{1F923}", "\u{1F606}", "\u{1F601}", "\u{1F604}", "\u{1F603}", "\u{1F600}", "\u{1F605}", "\u{1F639}", "\u{1F638}", "\u{1F643}", "\u{1F61C}", "\u{1F61D}", "\u{1F92A}"] },
-  { id: "sadness", label: "Sadness", icon: <SimpleSad />, emojis: ["\u{1F622}", "\u{1F62D}", "\u{1F61E}", "\u{1F614}", "\u{1F61F}", "\u{1F97A}", "\u{1F63F}", "\u{1F494}", "\u{1F979}", "\u{1F625}", "\u{1F613}", "\u{1F629}", "\u{1F62B}", "\u2639\uFE0F", "\u{1F641}"] },
-  { id: "greeting", label: "Greeting", icon: <HandWaving />, emojis: ["\u{1F44B}", "\u{1F917}", "\u{1F64B}", "\u{1F590}\uFE0F", "\u270B", "\u{1F919}", "\u{1F60A}", "\u{1F642}"] },
-]
 
 export type ContextMenuAccessoryEmojiPanelProps = {
   /** Every emoji the panel offers, in order: the app's data, each with its symbol, name and group. */
@@ -128,18 +99,10 @@ function PanelBody({
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const root = useRef<ComponentRef<typeof View>>(null)
 
-  // The search's feelings after the field's hint, which they draw themselves (its place read from the field's text),
-  // so the hint goes with them as they scroll; the chosen one's emoji fill the grid while nothing is typed
+  // The search's feelings after the field's hint; the chosen one's emoji fill the grid while nothing is typed
   const feelings = android ? [] : searchCategories
   const [feeling, setFeeling] = useState<string | null>(null)
   const chosenFeeling = query ? null : (feelings.find((item) => item.id === feeling) ?? null)
-  const fieldBox = useRef<ComponentRef<typeof View>>(null)
-  const [textStart, setTextStart] = useState<number | null>(null)
-  const placeHint = useCallback(() => {
-    const input = field.current as unknown as { measureLayout?: (to: unknown, done: (x: number) => void, fail: () => void) => void } | null
-    if (fieldBox.current && input?.measureLayout) input.measureLayout(fieldBox.current, (x) => setTextStart(x), () => undefined)
-  }, [])
-  const hinting = feelings.length > 0 && query === ""
 
   // The grid's own scroll, which it reads to draw only the rows near the screen
   const [viewport] = useState(createSheetViewport)
@@ -152,14 +115,14 @@ function PanelBody({
   )
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => viewport.set({ offset: event.nativeEvent.contentOffset.y }), [viewport])
 
-  // The groups' places in the grid, for the strip's jumps and its current item
+  // The groups' places in the grid, for the strip's jumps and its current item; the strip keeps its groups while the
+  // field finds, none of them current, and a press on one lets the search go and jumps to it
   const [places, setPlaces] = useState<{ sections: GridSection[]; top: number }>({ sections: [], top: 0 })
   const onSections = useCallback((sections: GridSection[], top: number) => setPlaces({ sections, top }), [])
-  const current = useCurrentSection(viewport, places)
-  const jump = (index: number) => {
-    const section = places.sections[index]
-    if (section) viewport.scrollTo(index === 0 ? 0 : places.top + section.top)
-  }
+  const strip = useStripJumps(viewport, places, query.trim() !== "" || chosenFeeling != null, () => {
+    setQuery("")
+    setFeeling(null)
+  })
 
   // The app's latest handler and the menu's close, for a pick that stays the same, so the drawn cells need not draw again
   const latest = useRef({ onSelect, close: panel.close })
@@ -179,47 +142,6 @@ function PanelBody({
     else (root.current as unknown as { focus?: (options?: { preventScroll?: boolean }) => void } | null)?.focus?.({ preventScroll: true })
   }, [web])
 
-  const ink = textColor(theme, "secondary")
-  const chosenFill = android ? theme.material.secondaryContainer : theme.color("--color-background-secondary-soft-alpha")
-  const drawIcon = (icon: ReactNode, fallback: string | undefined, size: number, color: string) => {
-    if (isValidElement(icon)) return cloneElement(icon as ReactElement<IconProps>, { size, color })
-    if (icon != null) return icon
-    return (
-      <Text accessible={false} allowFontScaling={false} style={{ fontSize: size * (m.strip.emoji / m.strip.icon), lineHeight: m.strip.item }}>
-        {fallback}
-      </Text>
-    )
-  }
-  const stripIcon = (icon: ReactNode, fallback: string | undefined, chosen: boolean) =>
-    drawIcon(icon, fallback, m.strip.icon, android && chosen ? theme.material.onSecondaryContainer : ink)
-  const f = ACCESSORY_EMOJI_PANEL.ios.feelings
-  const feelingInk = theme.color("--mobile-label-secondary")
-  const focusField = () => field.current?.focus()
-  const groupFor = (section: GridSection) => groups?.find((group) => `group:${group.id}` === section.id)
-  const firstOf = (section: GridSection) => emojis.find((emoji) => `group:${emoji.group}` === section.id)?.symbol
-  const iconOf = (section: GridSection) => (section.id === "recents" ? <Clock /> : (groupFor(section)?.icon ?? unicodeGroupIcon(section)))
-
-  // iOS folds Unicode's groups into one item after the recent ones' clock, as the messenger's strip
-  const sections = places.sections
-  const groupsFrom = !android && sections[0]?.id === "recents" ? 1 : 0
-  const tab = (section: GridSection, index: number) => {
-    const chosen = index === current
-    return (
-      <Pressable
-        key={section.id}
-        accessibilityRole="tab"
-        accessibilityLabel={section.label}
-        accessibilityState={{ selected: chosen }}
-        aria-selected={chosen}
-        onPress={() => jump(index)}
-        testID={testID ? `${testID}-strip-${section.id}` : undefined}
-        style={[styles.stripItem, { width: m.strip.item, height: m.strip.item, borderRadius: m.strip.item / 2, backgroundColor: chosen ? chosenFill : "transparent" }]}
-      >
-        {stripIcon(iconOf(section), firstOf(section), chosen)}
-      </Pressable>
-    )
-  }
-
   return (
     <View
       ref={root}
@@ -231,33 +153,7 @@ function PanelBody({
     >
       {/* The hairline under the strip stands in its foot, the items on the strip's whole height */}
       <View pointerEvents="none" style={[styles.hairline, { top: m.strip.height - StyleSheet.hairlineWidth, backgroundColor: android ? theme.material.outlineVariant : theme.colors.separator }]} />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityRole="tablist"
-        style={[styles.strip, { height: m.strip.height }]}
-        contentContainerStyle={{ paddingHorizontal: m.strip.inset, paddingTop: m.strip.top, gap: m.strip.gap, alignItems: "flex-start" }}
-        testID={testID ? `${testID}-strip` : undefined}
-      >
-        {android ? (
-          sections.map(tab)
-        ) : (
-          <>
-            {sections.slice(0, groupsFrom).map(tab)}
-            {sections.length > groupsFrom ? (
-              <GroupSet
-                sections={sections.slice(groupsFrom)}
-                current={current >= groupsFrom ? current - groupsFrom : null}
-                fill={chosenFill}
-                draw={(section, size, on) => drawIcon(iconOf(section), firstOf(section), size, on ? textColor(theme, "primary") : ink)}
-                onJump={(index) => jump(index + groupsFrom)}
-                reducedMotion={theme.reducedMotion}
-                testID={testID}
-              />
-            ) : null}
-          </>
-        )}
-      </ScrollView>
+      <EmojiStrip sections={strip.sections} current={strip.current} onJump={strip.jump} emojis={emojis} groups={groups} layout={m.strip} testID={testID} />
       <SheetViewportContext.Provider value={viewport}>
         <ScrollView
           ref={scrollRef}
@@ -269,61 +165,19 @@ function PanelBody({
           contentContainerStyle={{ paddingBottom: m.bottom }}
           testID={testID ? `${testID}-scroll` : undefined}
         >
-          <View ref={fieldBox} onLayout={placeHint} style={{ marginTop: m.field.top, marginHorizontal: m.field.inset, marginBottom: m.gridTop }}>
-            <FieldHeightContext.Provider value={android ? null : m.field.height}>
-            <Input
-              ref={field}
-              size="sm"
-              variant="soft"
-              pill
-              value={query}
-              onChangeText={setQuery}
-              onSubmitEditing={() => field.current?.blur()}
-              placeholder={hinting && textStart != null ? undefined : searchPlaceholder}
-              accessibilityLabel={searchPlaceholder}
-              startAdornment={<SearchSm />}
-              returnKeyType="search"
-              autoCorrect={false}
-              testID={testID ? `${testID}-field` : undefined}
-            />
-            </FieldHeightContext.Provider>
-            {hinting ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                style={[styles.feelings, { left: textStart ?? 0, opacity: textStart == null ? 0 : 1 }]}
-                contentContainerStyle={[styles.feelingsRow, { paddingEnd: f.end }]}
-                testID={testID ? `${testID}-feelings` : undefined}
-              >
-                {/* The hint, a press on it or after it into the field, as the field's own would take it */}
-                <Pressable accessible={false} aria-hidden onPress={focusField} style={styles.feelingsHint}>
-                  <Text variant="body" numberOfLines={1} style={{ color: theme.colors.labelTertiary }}>
-                    {searchPlaceholder}
-                  </Text>
-                </Pressable>
-                <Pressable accessible={false} aria-hidden onPress={focusField} style={[styles.feelingsHint, { flexGrow: 1, minWidth: f.after }]} />
-                {feelings.map((item, index) => {
-                  const on = item.id === chosenFeeling?.id
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      accessibilityLabel={item.label}
-                      accessibilityState={{ selected: on }}
-                      aria-pressed={on}
-                      onPress={() => setFeeling(on ? null : item.id)}
-                      style={[styles.feeling, { width: f.item, height: f.item, marginStart: index > 0 ? f.gap : 0 }]}
-                      testID={testID ? `${testID}-feeling-${item.id}` : undefined}
-                    >
-                      {on ? <View style={[styles.feelingChosen, { width: f.chosen, height: f.chosen, borderRadius: f.chosen / 2, backgroundColor: chosenFill }]} /> : null}
-                      {isValidElement(item.icon) ? cloneElement(item.icon as ReactElement<IconProps>, { size: f.item, color: feelingInk }) : item.icon}
-                    </Pressable>
-                  )
-                })}
-              </ScrollView>
-            ) : null}
-          </View>
+          <FeelingsField
+            inputRef={field}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={searchPlaceholder}
+            feelings={feelings}
+            feeling={feeling}
+            onFeeling={setFeeling}
+            size="sm"
+            height={android ? null : m.field.height}
+            style={{ marginTop: m.field.top, marginHorizontal: m.field.inset, marginBottom: m.gridTop }}
+            testID={testID}
+          />
           <EmojiGrid
             variant="accessory"
             emojis={emojis}
@@ -343,111 +197,8 @@ function PanelBody({
   )
 }
 
-/**
- * iOS: Unicode's groups as one item of the strip, as the messenger's reactions panel folds its emoji. While the
- * recent ones are in view, the first group's icon alone; while the grid is in the groups, a capsule on the chosen
- * item's fill with every group's icon, the current one darker, its row scrolling to keep it two items from the ends.
- */
-function GroupSet({
-  sections,
-  current,
-  fill,
-  draw,
-  onJump,
-  reducedMotion,
-  testID,
-}: {
-  sections: readonly GridSection[]
-  current: number | null
-  fill: string
-  draw: (section: GridSection, size: number, current: boolean) => ReactNode
-  onJump: (index: number) => void
-  reducedMotion: boolean
-  testID?: string
-}) {
-  const strip = ACCESSORY_EMOJI_PANEL.ios.strip
-  const set = strip.set
-  const open = current != null
-  const width = useTransitionValue(open ? set.width : strip.item, { duration: set.duration, easing: Easing.out(Easing.cubic), reducedMotion })
-  const row = useRef<ComponentRef<typeof ScrollView>>(null)
-  const scrolled = useRef(0)
-  // A browser's row right to left scrolls to negative offsets: the row's offsets are read and set from its start
-  const sign = useRef(1)
-  const count = sections.length
-  // The current group kept in view two items from the row's ends (the messenger's scrollRectToVisible); closed, the
-  // row back at its start
-  useEffect(() => {
-    if (Platform.OS === "web") sign.current = isRTL((row.current as { getScrollableNode?: () => unknown } | null)?.getScrollableNode?.()) ? -1 : 1
-    const pitch = set.cell + set.gap
-    const end = Math.max(0, set.inset * 2 + count * set.cell + (count - 1) * set.gap - set.width)
-    let next = 0
-    if (current != null) {
-      const from = set.inset + current * pitch - set.inset - pitch * 2
-      const to = set.inset + current * pitch + set.cell + set.inset + pitch * 2
-      next = scrolled.current
-      if (from < next) next = from
-      else if (to > next + set.width) next = to - set.width
-      next = Math.min(end, Math.max(0, next))
-    }
-    if (next !== scrolled.current) {
-      scrolled.current = next
-      row.current?.scrollTo({ x: sign.current * next, animated: !reducedMotion })
-    }
-  }, [current, count, reducedMotion, set])
-  return (
-    <Animated.View style={[styles.set, { width, height: strip.item, borderRadius: strip.item / 2, backgroundColor: open ? fill : "transparent" }]}>
-      <ScrollView
-        ref={row}
-        horizontal
-        scrollEnabled={open}
-        showsHorizontalScrollIndicator={false}
-        onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-          scrolled.current = sign.current * event.nativeEvent.contentOffset.x
-        }}
-        scrollEventThrottle={16}
-        contentContainerStyle={{ paddingHorizontal: set.inset, gap: set.gap, height: strip.item, alignItems: "center" }}
-        testID={testID ? `${testID}-strip-set` : undefined}
-      >
-        {sections.map((section, index) => {
-          // Closed, only the first group's icon shows: the others are out of reach
-          const hidden = !open && index > 0
-          const on = index === current
-          return (
-            <Pressable
-              key={section.id}
-              accessibilityRole="tab"
-              accessibilityLabel={section.label}
-              accessibilityState={{ selected: on }}
-              aria-selected={on}
-              aria-hidden={hidden || undefined}
-              accessibilityElementsHidden={hidden}
-              importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
-              focusable={!hidden}
-              // React Native Web's Pressable sets a tab stop of its own over `focusable`
-              {...(hidden ? ({ tabIndex: -1 } as object) : null)}
-              onPress={() => onJump(index)}
-              testID={testID ? `${testID}-strip-${section.id}` : undefined}
-              style={[styles.stripItem, { width: set.cell, height: set.cell }]}
-            >
-              {draw(section, open ? set.icon : strip.icon, on)}
-            </Pressable>
-          )
-        })}
-      </ScrollView>
-    </Animated.View>
-  )
-}
-
 const styles = StyleSheet.create({
-  set: { overflow: "hidden" },
   panel: { outlineWidth: 0, outlineStyle: "none" as "solid" },
-  strip: { flexGrow: 0, flexShrink: 0 },
   hairline: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth, zIndex: 1 },
-  stripItem: { alignItems: "center", justifyContent: "center" },
-  feelings: { position: "absolute", top: 0, bottom: 0, right: 0 },
-  feelingsRow: { flexGrow: 1, alignItems: "center" },
-  feelingsHint: { alignSelf: "stretch", justifyContent: "center" },
-  feeling: { alignItems: "center", justifyContent: "center" },
-  feelingChosen: { position: "absolute" },
   scroll: { flex: 1 },
 })

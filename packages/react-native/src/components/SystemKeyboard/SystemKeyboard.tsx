@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native"
 import { type IconComponent } from "../Icon/createIcon"
 import { useTheme } from "../../theme/ThemeProvider"
-import { clearDrawnKeyboard, setDrawnKeyboard } from "../../internal/keyboard"
+import { clearDrawnKeyboard, keyboardPanelState, setDrawnKeyboard, useKeyboardPanelInPlace } from "../../internal/keyboard"
 import { criticalSpringEasing } from "../../internal/motion"
 import ChevronDownMd from "../../icons/plex/ChevronDownMd"
 import Gif from "../../icons/tabler/Gif"
@@ -489,17 +489,32 @@ function reducedMotion() {
 }
 
 /** The keyboard's way up (1) and down (0), from under the screen's bottom edge; `onGone` once it is down */
-function useKeyboardMotion(up: boolean, android: boolean, onGone: () => void) {
+/**
+ * The keys' rise, 0 to 1. `placed`: a panel stood in the keyboard's place as they were drawn (EmojiKeyboard), null for
+ * keys that take no part in it. With a panel in their place, or one that has just given it back, the keys come and go
+ * at once, as iOS swaps a field's input view in place: sliding, they would stand over the panel or leave a gap under it,
+ * and what stands over them would jump. Keys coming under a panel that stays over them (its own search field's) slide.
+ */
+function useKeyboardMotion(up: boolean, android: boolean, onGone: () => void, placed: boolean | null = null) {
   const [progress] = useState(() => new Animated.Value(up ? 1 : 0))
   useEffect(() => {
-    const { duration, easing } = MOTION[android ? "android" : "ios"]
-    const animation = Animated.timing(progress, { toValue: up ? 1 : 0, duration: reducedMotion() ? 0 : duration, easing, useNativeDriver: false })
+    // The panel's state now: set before this runs, by the panel that came, went or began to search in the same change
+    const state = placed == null ? "none" : keyboardPanelState()
+    const swap = state === "in place" || (placed === true && state === "none")
+    const { duration, easing } = keyboardTiming(android)
+    const animation = Animated.timing(progress, { toValue: up ? 1 : 0, duration: swap ? 0 : duration, easing, useNativeDriver: false })
     animation.start(({ finished }) => {
       if (finished && !up) onGone()
     })
     return () => animation.stop()
-  }, [progress, up, android, onGone])
+  }, [progress, up, android, onGone, placed])
   return progress
+}
+
+/** The system keyboard's motion as it comes and goes, for a panel in its place to move as it does; none with reduced motion. */
+export function keyboardTiming(android: boolean) {
+  const { duration, easing } = MOTION[android ? "android" : "ios"]
+  return { duration: reducedMotion() ? 0 : duration, easing }
 }
 
 function sameField(a: KeyboardField, b: KeyboardField | null) {
@@ -540,7 +555,8 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own }: S
   const forget = useCallback(() => setKept(null), [])
   // It slides up from under the screen's edge as the field takes focus and back as it loses it; from one field to the
   // next it stays, and only its keys change
-  const progress = useKeyboardMotion(target != null, theme.isAndroid, forget)
+  const placed = useKeyboardPanelInPlace()
+  const progress = useKeyboardMotion(target != null, theme.isAndroid, forget, local ? null : placed)
   const window = useWindowDimensions().width
   const [boxWidth, setBoxWidth] = useState(0)
   const width = local ? boxWidth : window

@@ -104,19 +104,29 @@ export const lastKeyboardHeight = () => lastKeyboard
 
 // A panel in the keyboard's place (EmojiKeyboard): a composer over it keeps its sides and gap over a keyboard
 let panel = 0
+let panelShown = 0
+let panelInPlace = false
 let panelBy: symbol | null = null
 const panelListeners = new Set<() => void>()
-export function setKeyboardPanel(by: symbol, height: number) {
+/**
+ * `height`: the panel's; `shown`: how much of it has risen over the screen's edge; `inPlace`: it stands in the keys'
+ * place (not over them, as one searching with its own field), so the keys swap with it at once.
+ */
+export function setKeyboardPanel(by: symbol, height: number, { shown = height, inPlace = true }: { shown?: number; inPlace?: boolean } = {}) {
   panelBy = by
-  if (height === panel) return
+  if (height === panel && shown === panelShown && inPlace === panelInPlace) return
   panel = height
+  panelShown = shown
+  panelInPlace = inPlace
   panelListeners.forEach((listener) => listener())
 }
 export function clearKeyboardPanel(by: symbol) {
   if (panelBy !== by) return
-  setKeyboardPanel(by, 0)
+  setKeyboardPanel(by, 0, { inPlace: false })
   panelBy = null
 }
+/** None, one in the keys' place, or one over them; now, as an effect reads it after the panel has set it. */
+export const keyboardPanelState = (): "none" | "in place" | "over" => (panel === 0 ? "none" : panelInPlace ? "in place" : "over")
 function subscribePanel(listener: () => void) {
   panelListeners.add(listener)
   return () => {
@@ -126,4 +136,12 @@ function subscribePanel(listener: () => void) {
 /** The height of a panel standing in the keyboard's place, 0 with none. */
 export function useKeyboardPanel() {
   return useSyncExternalStore(subscribePanel, () => panel, () => 0)
+}
+/** How much of that panel has risen over the screen's edge, as it comes up (its height once up). */
+export function useKeyboardPanelShown() {
+  return useSyncExternalStore(subscribePanel, () => panelShown, () => 0)
+}
+/** Whether a panel stands in the keys' place, for them to swap with it at once. */
+export function useKeyboardPanelInPlace() {
+  return useSyncExternalStore(subscribePanel, () => panel > 0 && panelInPlace, () => false)
 }

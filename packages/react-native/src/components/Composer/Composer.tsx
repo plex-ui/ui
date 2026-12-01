@@ -17,7 +17,7 @@ import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
 import { SoftBottomEdge } from "../../internal/BarBackdrop"
 import { Glass } from "../../internal/Glass"
-import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardRise } from "../../internal/keyboard"
+import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardPanelShown, useKeyboardRise } from "../../internal/keyboard"
 import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -198,8 +198,11 @@ function ComposerRoot({
   // of the keyboard's frames)
   const rise = useKeyboardRise()
   const riding = web && !android && panel === 0 && drawnKeyboard > 0
+  // A panel in the keyboard's place rises as the keys would: the composer rides it as it rides them
+  const panelShown = useKeyboardPanelShown()
+  const panelRising = panel > 0 && panelShown < panel
   const rest = metrics(theme, false)
-  const side = riding ? rest.side + (m.side - rest.side) * rise : m.side
+  const side = riding ? rest.side + (m.side - rest.side) * rise : panelRising ? rest.side + (m.side - rest.side) * (panelShown / panel) : m.side
   const hasText = value.trim().length > 0
   const canSend = hasText && !disabled && onSend != null
 
@@ -224,7 +227,9 @@ function ComposerRoot({
     : riding
       ? // Over the drawn keyboard: it stays at its place at rest until the keys pass it, then rides its gap over them
         Math.max(restBottom, drawnKeyboard + m.bottom) - Math.max(0, drawnKeyboard - insets.bottom)
-      : m.bottom + (web && drawnKeyboard > 0 ? insets.bottom : 0)
+      : panelRising
+        ? Math.max(restBottom, panelShown + m.bottom) - panelShown
+        : m.bottom + (web && drawnKeyboard > 0 ? insets.bottom : 0)
   // Floating on iOS, it stands over the keyboard: the window does not resize for it (an Android window does, and a
   // docs stage ends its screen over the drawn one)
   const lift = floating && Platform.OS === "ios" ? keyboardHeight : 0

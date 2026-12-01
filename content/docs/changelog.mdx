@@ -7,6 +7,25 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.46.0 (2026-12-01)
+
+### Added
+
+- [Emoji Keyboard](/react-native/components/emoji-keyboard): the messenger's feelings in the search field after its hint, as the reactions panel has them (`searchCategories`, `EMOJI_SEARCH_CATEGORIES` by default, `backLabel`). A press shows that feeling's emoji alone and rounds it, and the magnifier becomes a back arrow that lets it go.
+
+### Changed
+
+- [Emoji Keyboard](/react-native/components/emoji-keyboard) on iOS: the strip is the reactions panel's, as the messenger's (owner: "not fixed? the fill's shape and how it works? it should not vanish on a press", "maybe it can be done simpler?"). It stays at the top, the chosen item's fill is round, and Unicode's groups fold into one item that opens into a capsule while the grid is in them. A press jumps to the group with its heading right under the strip, and the foot stays. The field scrolls away under the strip. `EMOJI_KEYBOARD`'s strip has `top` in place of `radius`.
+- [Context Menu](/react-native/components/context-menu): the reactions panel's strip keeps its items while a feeling or a search filters the grid, none of them chosen. A press on one lets the filter go and jumps to its group, and the magnifier is a back arrow while a feeling is chosen, as the messenger's.
+
+### Fixed
+
+- [Emoji Keyboard](/react-native/components/emoji-keyboard) and [System Keyboard](/react-native/components/system-keyboard): the composer's emoji button no longer scrolls and rebuilds the screen (owner: "a press scrolls everything and rebuilds everything"). The panel takes the drawn keys' place in one frame and gives it back the same way, so the composer and the conversation stay still. With no keys up it rises as they would, the composer riding it. In a search the keys rise under the panel as it gives up their height, and go back the same way on Cancel.
+
+### Docs
+
+- [Emoji Keyboard](/react-native/components/emoji-keyboard): the strip, the feelings and the swap with the keys. [Context Menu](/react-native/components/context-menu): the back arrow and the kept strip.
+
 ## @plexui/react-native 0.45.0 (2026-12-01)
 
 ### Added

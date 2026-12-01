@@ -1,8 +1,8 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
-import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
+import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type TextInput } from "react-native"
 import Svg, { Circle } from "react-native-svg"
 import { ActionSheet, Avatar, AvatarGroup, Badge, BottomSheet, Button, Chip, Composer, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
-import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
+import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
 
@@ -1069,13 +1069,16 @@ function EmojiPanelProbe() {
 
 /**
  * A chat's composer over the phone's keyboard, drawn in the browser: a press on its buttons leaves the field its focus
- * and the keys up, its menu opens over the keys, and it goes down with the keys as they go.
+ * and the keys up, its menu opens over the keys, and it goes down with the keys as they go. Its emoji button swaps the
+ * keys for the emoji panel and back.
  */
 function ComposerKeysProbe() {
   const theme = useTheme()
   const [shown, setShown] = useState(false)
   const [draft, setDraft] = useState("")
   const [said, setSaid] = useState("None")
+  const [panel, setPanel] = useState(false)
+  const field = useRef<ComponentRef<typeof TextInput>>(null)
   const inset = useKeyboardInset()
   return (
     <>
@@ -1099,8 +1102,25 @@ function ComposerKeysProbe() {
               </>
             }
             onVoice={() => setSaid("Voice")}
+            onFocus={() => setPanel(false)}
+            inputRef={field}
+            endAdornment={
+              <Composer.Adornment
+                icon={panel ? <Keyboard /> : <SimpleSmile />}
+                accessibilityLabel={panel ? "Keyboard" : "Emoji"}
+                onPress={() => {
+                  if (panel) field.current?.focus()
+                  else {
+                    field.current?.blur()
+                    setPanel(true)
+                  }
+                }}
+                testID="composer-keys-toggle"
+              />
+            }
             testID="composer-keys"
           />
+          {panel ? <EmojiKeyboard emojis={EMOJIS} groups={EMOJI_GROUPS} onSelect={() => undefined} onKeyboard={() => field.current?.focus()} testID="composer-keys-panel" /> : null}
           <SystemKeyboard />
         </View>
       </Modal>

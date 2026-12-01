@@ -33,6 +33,8 @@ async function scrollTo(page: Page, offset: number) {
 const draft = (page: Page) => page.getByTestId("chat-panel-composer-input")
 const field = (page: Page, id = "chat-panel-emoji") => page.getByTestId(`${id}-field`).locator("input")
 const chosen = (page: Page) => page.locator('[data-testid^="chat-panel-emoji-strip-"][aria-selected="true"]').getAttribute("aria-label")
+/** A press on the field's hint, which the feelings after it draw: it takes the field's focus, as a hand's would. */
+const pressField = (page: Page, id = "chat-panel-emoji") => page.getByTestId(`${id}-feelings`).getByText("Search Emoji").click()
 
 test("iOS: the panel takes the keyboard's place under the composer, the strip, the field and the grid as the messenger's", async ({ page }) => {
   await openPanel(page, "ios")
@@ -47,13 +49,21 @@ test("iOS: the panel takes the keyboard's place under the composer, the strip, t
   const box = (await composer.boundingBox())!
   expect(box.y + box.height).toBeCloseTo(outer.y, 0)
   expect(await composer.evaluate((element) => [getComputedStyle(element).paddingLeft, getComputedStyle(element).paddingRight, getComputedStyle(element).paddingBottom])).toEqual(["8px", "8px", "8px"])
-  // The strip: items 28 square every 36.5 from 12 in, their middles 25 under the top; the recent ones' clock first
+  // The strip: items 28 every 36.5 from 12 in, their middles 25 under the top, a chosen one's fill round; the recent
+  // ones' clock first, then Unicode's groups folded into one item, its cells of 26 2 in, as the messenger's
   const recents = await at(page, "chat-panel-emoji-strip-recents")
+  const set = await at(page, "chat-panel-emoji-strip-set")
   const smileys = await at(page, "chat-panel-emoji-strip-group:Smileys & Emotion")
   expect(recents).toEqual({ x: 12, y: 11, width: 28, height: 28 })
-  expect(smileys.x - recents.x).toBeCloseTo(36.5, 1)
+  expect(set.x - recents.x).toBeCloseTo(36.5, 1)
+  expect(set.width).toBeCloseTo(28, 0)
+  expect(smileys.x - set.x).toBeCloseTo(2, 1)
+  expect(smileys.width).toBeCloseTo(26, 1)
   expect(await chosen(page)).toBe("Frequently Used")
-  expect(await page.locator('[data-testid^="chat-panel-emoji-strip-"]').count()).toBe(10)
+  expect(await page.getByTestId("chat-panel-emoji-strip-recents").evaluate((element) => getComputedStyle(element).borderTopLeftRadius)).toBe("14px")
+  expect(await page.locator('[data-testid^="chat-panel-emoji-strip-"]').count()).toBe(11)
+  // The messenger's feelings after the field's hint
+  expect(await page.locator('[data-testid^="chat-panel-emoji-feeling-"]').count()).toBe(7)
   // The field 7 under the strip, 12 from the sides
   const field = await at(page, "chat-panel-emoji-field")
   expect(field.y).toBeCloseTo(57, 0)
@@ -85,17 +95,19 @@ test("iOS: the panel takes the keyboard's place under the composer, the strip, t
   expect(backspace).toEqual({ x: 430 - 34 - 40, y: 335 - 8 - 40, width: 40, height: 40 })
 })
 
-test("iOS: the strip and the field scroll away, the group's heading stays at the top, a strip item jumps to its group", async ({ page }) => {
+test("iOS: the strip stays, the field scrolls away under it, the group's heading stays under it, a strip item jumps to its group", async ({ page }) => {
   await openPanel(page, "ios")
   const sticky = page.getByTestId("chat-panel-emoji-sticky")
   await expect(sticky).toHaveCount(0)
-  // Half the strip gone: the field moves with the grid
+  // The field moves with the grid, under the strip, which stays
   await scrollTo(page, 40)
   expect((await at(page, "chat-panel-emoji-field")).y).toBeCloseTo(57 - 40, 0)
-  // Past the first heading: it stays at the top, in the panel's color, hidden from a screen reader (the grid's says it)
-  await scrollTo(page, 130)
+  expect((await at(page, "chat-panel-emoji-strip-recents")).y).toBe(11)
+  // Past the first heading: it stays under the strip, in the panel's color, hidden from a screen reader (the grid's
+  // says it)
+  await scrollTo(page, 70)
   await expect(sticky).toHaveText("Frequently Used")
-  expect((await at(page, "chat-panel-emoji-sticky")).y).toBe(0)
+  expect((await at(page, "chat-panel-emoji-sticky")).y).toBe(50)
   expect(await sticky.getAttribute("aria-hidden")).toBe("true")
   // The next heading pushes it up as it reaches it
   const grid = page.getByTestId("chat-panel-emoji-grid")
@@ -107,27 +119,54 @@ test("iOS: the strip and the field scroll away, the group's heading stays at the
   // The next heading's 26 (its text 7 in) 10 under the top: the sticky one 16 over it
   await scrollTo(page, gridTop + nextTop - 7 - 10)
   await expect(sticky).toHaveText("Frequently Used")
-  expect((await at(page, "chat-panel-emoji-sticky")).y).toBeCloseTo(-16, 0)
+  expect((await at(page, "chat-panel-emoji-sticky")).y).toBeCloseTo(50 - 16, 0)
   await scrollTo(page, gridTop + nextTop + 1)
   await expect(sticky).toHaveText("Smileys & Emotion")
-  // A strip item jumps to its group: its heading at the top, the item chosen
+  // A strip item jumps to its group: its heading under the strip, the item chosen, the strip and the foot staying
   await scrollTo(page, 0)
   await page.getByTestId("chat-panel-emoji-strip-group:Animals & Nature").click()
-  await page.waitForTimeout(350)
+  await page.waitForTimeout(500)
   await expect(sticky).toHaveText("Animals & Nature")
   const animals = page.getByTestId("chat-panel-emoji-grid").getByRole("heading", { name: "Animals & Nature" })
-  expect((await animals.boundingBox())!.y).toBeCloseTo((await panel(page).boundingBox())!.y + 7, 0)
+  expect((await animals.boundingBox())!.y).toBeCloseTo((await panel(page).boundingBox())!.y + 50 + 7, 0)
+  expect(await chosen(page)).toBe("Animals & Nature")
+  expect((await at(page, "chat-panel-emoji-strip-recents")).y).toBe(11)
+  expect((await at(page, "chat-panel-emoji-keyboard")).y).toBe(335 - 8 - 40)
   // Back to the top: the strip shows the recent ones chosen
   await scrollTo(page, 0)
   expect(await chosen(page)).toBe("Frequently Used")
   await page.getByTestId("chat-panel-emoji-strip-group:Flags").click()
   await page.waitForTimeout(350)
   await expect(sticky).toHaveText("Flags")
-  // A little down, the strip still in reach: the clock goes back to the top
+  // The clock goes back to the top
   await scrollTo(page, 10)
   await page.getByTestId("chat-panel-emoji-strip-recents").click()
   await page.waitForTimeout(350)
   expect(await scroll(page).evaluate((element) => element.scrollTop)).toBe(0)
+})
+
+test("iOS: a feeling in the field shows its emoji alone, the strip keeping its items with none chosen; the back arrow or an item lets it go", async ({ page }) => {
+  await openPanel(page, "ios")
+  const love = page.getByTestId("chat-panel-emoji-feeling-love")
+  await love.click()
+  await expect(love).toHaveAttribute("aria-pressed", "true")
+  // Its emoji alone, under no heading; the strip's items stay, none of them chosen
+  await expect(page.getByTestId("chat-panel-emoji-grid").getByRole("heading")).toHaveCount(0)
+  expect(await page.locator("[data-emoji]").count()).toBeLessThan(30)
+  await expect(page.getByTestId("chat-panel-emoji-strip-recents")).toBeVisible()
+  expect(await page.locator('[data-testid^="chat-panel-emoji-strip-"][aria-selected="true"]').count()).toBe(0)
+  // The magnifier a back arrow, which lets the feeling go
+  const back = page.getByTestId("chat-panel-emoji-back")
+  await back.click()
+  await expect(back).toHaveCount(0)
+  await expect(love).toHaveAttribute("aria-pressed", "false")
+  expect(await chosen(page)).toBe("Frequently Used")
+  // A strip item lets it go too and jumps to its group
+  await love.click()
+  await page.getByTestId("chat-panel-emoji-strip-group:Smileys & Emotion").click()
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId("chat-panel-emoji-sticky")).toHaveText("Smileys & Emotion")
+  expect(await chosen(page)).toBe("Smileys & Emotion")
 })
 
 test("iOS: the foot goes on a scroll down and comes back on a scroll up", async ({ page }) => {
@@ -180,17 +219,69 @@ test("iOS: the keyboard's button and the field bring the keys back, the field's 
   await page.getByTestId("chat-panel-toggle").click()
   await expect(panel(page)).toBeVisible()
   await expect(draft(page)).not.toBeFocused()
-  expect(await composer.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px")
+  // It rises as the keys would, the composer's sides with it
+  await expect.poll(() => composer.evaluate((element) => getComputedStyle(element).paddingLeft)).toBe("8px")
   // The field's own focus brings the keys back too
   await draft(page).click()
   await expect(panel(page)).toHaveCount(0)
 })
 
+/** The y of a part's top in each frame for a while from now, as an action runs. */
+async function framesOf(page: Page, testId: string, act: () => Promise<void>) {
+  await page.evaluate((id) => {
+    const node = document.querySelector(`[data-testid="${id}"]`)!
+    const out: number[] = []
+    ;(window as unknown as { frames_: number[] }).frames_ = out
+    const start = performance.now()
+    const step = () => {
+      out.push(node.getBoundingClientRect().y)
+      if (performance.now() - start < 900) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }, testId)
+  await act()
+  await page.waitForTimeout(1000)
+  return page.evaluate(() => (window as unknown as { frames_: number[] }).frames_)
+}
+
+test("iOS: the panel takes the drawn keys' place in one frame and gives it back so, nothing over them moving; from rest it rises as they do", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("composer-keys-open").click()
+  const input = page.getByTestId("composer-keys-input")
+  await input.click()
+  await expect(page.getByTestId("keyboard")).toBeVisible()
+  await page.waitForTimeout(600)
+  const toggle = page.getByTestId("composer-keys-toggle")
+  const keysAt = (await page.getByTestId("keyboard").boundingBox())!
+  // The keys for the panel: the composer stays in every frame, the keys gone at once, the panel in their place
+  const swap = await framesOf(page, "composer-keys-add", () => toggle.click())
+  expect(swap.length).toBeGreaterThan(20)
+  for (const y of swap) expect(y).toBeCloseTo(swap[0], 0)
+  await expect(page.getByTestId("keyboard")).toBeHidden()
+  const panelAt = (await page.getByTestId("composer-keys-panel").boundingBox())!
+  expect(panelAt.y).toBeCloseTo(keysAt.y, 0)
+  // And back: the keys in the panel's place, the composer still
+  const back = await framesOf(page, "composer-keys-add", () => toggle.click())
+  for (const y of back) expect(y).toBeCloseTo(swap[0], 0)
+  await expect(page.getByTestId("composer-keys-panel")).toHaveCount(0)
+  await expect(input).toBeFocused()
+  // From rest the panel rises as the keys would: the composer goes up with it, never down, from its place at rest
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await expect(page.getByTestId("keyboard")).toBeHidden()
+  await page.waitForTimeout(800)
+  const rise = await framesOf(page, "composer-keys-add", () => toggle.click())
+  expect(rise[0] - rise[rise.length - 1]).toBeGreaterThan(150)
+  expect(rise[rise.length - 1]).toBeCloseTo(swap[0], 0)
+  for (let index = 1; index < rise.length; index++) expect(rise[index]).toBeLessThanOrEqual(rise[index - 1] + 0.5)
+  // Moving: more than three frames between its place at rest and its place over the panel
+  expect(rise.filter((y) => y < rise[0] - 1 && y > rise[rise.length - 1] + 1).length).toBeGreaterThan(3)
+})
+
 test("iOS: a search: the strip goes, the field at the top with Cancel, the finds in one grid, Cancel and Escape end it", async ({ page }) => {
   await openPanel(page, "ios")
-  // The field half scrolled away: a press brings the grid back to the top
-  await scrollTo(page, 40)
-  await page.getByTestId("chat-panel-emoji-field").click()
+  // The field partly under the strip: a press brings the grid back to the top
+  await scrollTo(page, 20)
+  await pressField(page)
   await expect(page.getByTestId("chat-panel-emoji-strip")).toHaveCount(0)
   await expect(page.getByTestId("chat-panel-emoji-sticky")).toHaveCount(0)
   const place = await at(page, "chat-panel-emoji-field")
@@ -217,7 +308,7 @@ test("iOS: a search: the strip goes, the field at the top with Cancel, the finds
   await expect(field(page)).toHaveValue("")
   expect((await at(page, "chat-panel-emoji-field")).y).toBeCloseTo(57, 0)
   // Escape ends it too
-  await page.getByTestId("chat-panel-emoji-field").click()
+  await pressField(page)
   await page.keyboard.type("dog")
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("chat-panel-emoji-cancel")).toHaveCount(0)
@@ -230,7 +321,7 @@ test("iOS: over the keyboard a search keeps one row of finds, 9 under the field 
   const probe = page.getByTestId("probe-panel")
   await expect(probe).toBeVisible()
   expect((await probe.boundingBox())!.height).toBeCloseTo(335, 0)
-  await page.getByTestId("probe-panel-field").click()
+  await pressField(page, "probe-panel")
   await page.keyboard.type("heart")
   await page.waitForTimeout(700)
   // The window ends over the drawn keys: the panel the field, a row and 16
