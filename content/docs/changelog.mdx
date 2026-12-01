@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.56.0 (2026-12-01)
+
+### Changed
+
+- [`SegmentedControl`](/react-native/components/segmented-control) in a [`Toolbar.Row`](/react-native/components/toolbar) on iOS keeps the large control's 15pt Medium labels (Calendar's segments) at the row's 44pt, in place of 0.55.0's 17pt Regular (owner: one type for the segments and the filters, 15 by default).
+- [`Chip`](/react-native/components/chip) in a [`Toolbar.Row`](/react-native/components/toolbar) on iOS writes as the segmented control there, 15pt Medium, the regular chip at its 44pt and the small one at its 36, so a bar's rows of segments and of filters read alike. Out of a row a chip keeps its 17pt Regular (15 at `sm`), as Maps' filters.
+
+## 0.62.24 (2026-12-01)
+
+`@plexui/ui` 0.62.24, `@plexui/vue` 0.42.23 and `@plexui/styles` 0.17.22 (the change is in styles 0.17.22, for ui and vue).
+
+### Changed
+
+- **A segmented control in a bar's row is as tall as the search field and the glass filters: 44px** ([Toolbar](/components/toolbar), React, Vue; owner, after react-native 0.55.0). On a phone a `Toolbar.Row`'s control at its default size was the 40px glass of a chat list's folders; it is now a 44px capsule, the selection 36px and 4px inside it, as Maps' search field and the filters under it stand on an iPhone, so the rows of a bar (a search field is 44px too) stand as tall. Its labels stay the large control's 15px Medium (Calendar's segments).
+
 ## @plexui/react-native 0.55.1 (2026-12-01)
 
 ### Fixed

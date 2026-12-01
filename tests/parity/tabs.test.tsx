@@ -1587,7 +1587,7 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
     const block = touch.match(/html \[data-toolbar\] :is\(\[data-variant="segmented"\], \[data-variant="underline"\]\)\[data-orientation="horizontal"\]:not\(\[data-toolbar-row\] \*\),\s*html \[data-toolbar-row\] [^{]*\{([^}]*)\}/)?.[1] ?? ""
     // One block for the default large control (md and larger, unless flat; in a row of a bar lg and larger), for
     // every control in a bar but its rows and for a row's own glass one (owner 13.11 «Да, стекло»), which a later
-    // rule sizes 40
+    // rule sizes as a glass filter: 44px, its labels the large control's 15px Medium (owner 01.12)
     expect(touch).toContain('html :is([data-variant="segmented"], [data-variant="underline"])[data-orientation="horizontal"]:where(:not([data-mobile-material="flat"], [data-mobile-size="small"], [data-size="3xs"], [data-size="2xs"], [data-size="xs"], [data-size="sm"], [data-toolbar-row] [data-size="md"])),\n    html [data-toolbar] :is(')
     for (const declaration of [
       "--segmented-control-size: 48px;",
@@ -1611,6 +1611,18 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
     }
     expect(block).not.toContain("mobile-label-secondary")
     expect(block).not.toMatch(/:\s*light-dark\(/)
+    // A bar's row: as tall as the glass filters and the search field (44), the selection 36 and 4 inside it, its
+    // labels the large control's (no type of its own)
+    // The row's own rule: its selector alone after a comment (the large control's lists it among others)
+    const row = touch.match(/\*\/\s*html \[data-toolbar-row\] :is\(\[data-variant="segmented"\], \[data-variant="underline"\]\)[^{]*\{([^}]*)\}/)?.[1] ?? ""
+    for (const declaration of [
+      "--segmented-control-size: 44px;",
+      "--segmented-control-gutter: 4px;",
+      "--segmented-control-option-gutter: 12px;",
+    ]) {
+      expect(row).toContain(declaration)
+    }
+    expect(row).not.toContain("font")
     const tokens = read("styles/variables-components.css")
     // Darker than the track on every ground in dark, as iOS 27.2's (ref-app seg-ground): black at 50%, not a gray of its own
     expect(tokens).toContain("--segmented-control-mobile-thumb-background: light-dark(var(--alpha-08), rgb(0 0 0 / 50%));")

@@ -1,5 +1,5 @@
 import { holdProps } from "../../internal/row"
-import { useEffect, useState, type ReactNode } from "react"
+import { useContext, useEffect, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import ChevronDownMd from "../../icons/plex/ChevronDownMd"
@@ -12,6 +12,7 @@ import { elevationShadow, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialArrowDropDown } from "../Icon/material"
+import { SegmentedControlRowContext } from "../SegmentedControl/SegmentedControl"
 import { Text, textStyle } from "../Text/Text"
 
 export type ChipProps = {
@@ -38,7 +39,8 @@ export type ChipProps = {
   accessibilityLabel?: string
   /**
    * iOS: `tag`, a capsule of the gray fill 40pt tall (a tag cloud in a sheet, as Maps' Filters), or `glass`, a glass
-   * capsule 44pt tall (a filter in a row over content, as Maps' filters under its search). Android draws Material's
+   * capsule 44pt tall (a filter in a row over content, as Maps' filters under its search); in a `Toolbar.Row` its label
+   * is the segmented control's there, 15 Medium, so the rows of one bar read alike. Android draws Material's
    * chip with either; with `glass` it is Material 3's elevated chip (`surfaceContainerLow` with a level 1 shadow),
    * which stands apart from what is under it.
    * @default "tag"
@@ -201,7 +203,12 @@ export function Chip({
   const labelPaint = blends ? blend.interpolate({ inputRange: [0, 1], outputRange: [androidColor.off, androidColor.on] }) : color
   const small = !android && size === "sm"
   const height = android ? 32 : small ? 36 : glass ? 44 : 40
-  const label = android ? { fontSize: 14, lineHeight: 18 } : small ? { fontSize: 15, lineHeight: 20 } : { fontSize: 17, lineHeight: 22 }
+  // iOS: in a Toolbar.Row a chip writes as the segmented control there, 15 Medium (Calendar's segments), so a bar's
+  // rows of segments and of filters read alike (owner 01.12); the regular one keeps the row's 44, the small its 36
+  const { inRow } = useContext(SegmentedControlRowContext)
+  const rowed = !android && inRow
+  const label = android ? { fontSize: 14, lineHeight: 18 } : small || rowed ? { fontSize: 15, lineHeight: 20 } : { fontSize: 17, lineHeight: 22 }
+  const weight = rowed ? "medium" : "regular"
   const leading = icon
   // iOS: a 17pt symbol draws about 20 (the label's size), a 15pt one about 17
   const iconSize = android ? 18 : small ? 17 : 20
@@ -278,12 +285,12 @@ export function Chip({
         <Animated.Text
           numberOfLines={1}
           selectable={false}
-          style={[textStyle(theme, { weight: "regular" }), { fontSize: label.fontSize, lineHeight: label.lineHeight, letterSpacing: theme.tracking(label.fontSize), color: labelPaint }]}
+          style={[textStyle(theme, { weight }), { fontSize: label.fontSize, lineHeight: label.lineHeight, letterSpacing: theme.tracking(label.fontSize), color: labelPaint }]}
         >
           {children}
         </Animated.Text>
       ) : (
-        <Text color={color} weight="regular" numberOfLines={1} selectable={false} style={{ fontSize: label.fontSize, lineHeight: label.lineHeight }}>
+        <Text color={color} weight={weight} numberOfLines={1} selectable={false} style={{ fontSize: label.fontSize, lineHeight: label.lineHeight }}>
           {children}
         </Text>
       )}
