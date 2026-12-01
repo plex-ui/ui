@@ -126,5 +126,5 @@ for (const note of notes) console.warn(`Note: ${note}`)
 console.log(
   dryRun
     ? "Dry run: nothing was written."
-    : "Commit these files and merge into master: the release workflow publishes the versions these files now hold. A version whose run fails is not published by a later run once the next bump lands: run the workflow again (gh workflow run publish.yml) before the next bump.",
+    : "Commit these files and merge into master: the release workflow publishes the versions these files now hold. A version whose run fails is not published by a later run once the next bump lands: an admin can run it again (Actions, Release packages, Run workflow) before the next bump, or the next version carries its changes.",
 )

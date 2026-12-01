@@ -1733,8 +1733,10 @@ for (const platform of ["ios", "android"] as const) {
       expect(frame.below).toBeCloseTo(frame.place, 0)
     }
     const both = swap.filter((frame) => frame.tips.welcome != null && frame.tips.welcome.seen > 0.05 && frame.tips.welcome.seen < 0.95)
-    // (Android's old content is out in 90ms, a few frames)
-    expect(both.length).toBeGreaterThan(platform === "ios" ? 10 : 1)
+    // iOS's crossover lasts as the spring does, 0.05 to 0.95 of the way in about 350ms; Android's old content is out in
+    // 90ms, a few frames. In time, not in frames: a busy machine draws fewer of them
+    expect(both.length).toBeGreaterThan(1)
+    if (platform === "ios") expect(both[both.length - 1].t - both[0].t).toBeGreaterThan(200)
     if (platform === "ios") {
       // One spring for it all: the words cross over as the height goes, both tips where they stood
       for (const frame of both) {
@@ -1810,8 +1812,22 @@ test("a tip closed from the keyboard hands the focus to the next, and a tip goin
   await page.waitForTimeout(800)
   const sampling = sampleTipGroup(page, 1100)
   await page.getByTestId("tip-group-next").click()
-  await page.waitForTimeout(150)
-  await page.getByTestId("tip-group-reset").click()
+  // Part way out (on the frame it is under 70% seen, as the page sees it, not after a wait a busy machine stretches)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const tick = () => {
+          const explore = document.querySelector('[data-testid="tip-group-explore"]')
+          let seen = 1
+          for (let node: Element | null = explore; node && node !== document.body; node = node.parentElement) seen *= Number(getComputedStyle(node).opacity)
+          if (explore && seen < 0.7) {
+            ;(document.querySelector('[data-testid="tip-group-reset"]') as HTMLElement).click()
+            resolve()
+          } else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
   const frames = (await sampling).filter((frame) => frame.tips.explore != null)
   const seen = frames.map((frame) => frame.tips.explore!.seen)
   // It was on its way out when the welcome came, and fades on, frame after frame, to nothing

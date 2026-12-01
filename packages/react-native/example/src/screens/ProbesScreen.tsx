@@ -56,7 +56,6 @@ export function ProbesScreen() {
   const [sync, setSync] = useState(false)
   const [tip, setTip] = useState<"send" | "rate" | "ask" | "solid" | null>(null)
   // Inline tips one after another in one place, as a tour: the welcome, the next, then none
-  const [tourStep, setTourStep] = useState(0)
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
   const [theme, setTheme] = useState("Light")
@@ -337,34 +336,7 @@ export function ProbesScreen() {
         </Menu>
       </View>
       {/* A tour's inline tips in one place: each takes the one before's place, the last goes, the block under them moves */}
-      <View style={{ paddingHorizontal: 16, paddingVertical: 24 }} testID="tip-group-stage">
-        <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-          <Button size="sm" testID="tip-group-next" onPress={() => setTourStep((step) => step + 1)}>
-            Next tip
-          </Button>
-          <Button size="sm" variant="outline" testID="tip-group-reset" onPress={() => setTourStep(0)}>
-            Start again
-          </Button>
-        </View>
-        <Tip.Group testID="tip-group" spacing={12}>
-          {/* In a fragment and keyed with a slash, as an app's tour may write them */}
-          {tourStep === 0 ? (
-            <>
-              <Tip
-                key="tour/welcome"
-                testID="tip-group-welcome"
-                icon={<Heart />}
-                title="Welcome"
-                description="Swipe through the cards to see what is new. Tap one to learn more about it."
-                onClose={() => setTourStep((step) => step + 1)}
-              />
-            </>
-          ) : tourStep === 1 ? (
-            <Tip key="tour/explore" testID="tip-group-explore" icon={<Search />} title="Explore the cards" onClose={() => setTourStep((step) => step + 1)} />
-          ) : null}
-        </Tip.Group>
-        <View testID="tip-group-below" style={{ height: 120, borderRadius: 12, backgroundColor: "#ff3b30" }} />
-      </View>
+      <TipGroupProbe />
       {/* A menu round the bar, its trigger in the bar: the bar's copies leave the trigger it measures alone */}
       <View style={{ height: 80, overflow: "hidden" }} testID="move-stage">
         <Menu>
@@ -1379,6 +1351,44 @@ function SectionHeadingProbe() {
       </SectionHeading>
       <View testID="heading-opens-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
       <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
+    </View>
+  )
+}
+
+/**
+ * A tour's inline tips in one place: each takes the one before's place, the last goes, the block under them moves. Its
+ * step is its own, so a step renders the tour and not the whole probes screen (whose frames the motion tests sample).
+ */
+function TipGroupProbe() {
+  const [tourStep, setTourStep] = useState(0)
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 24 }} testID="tip-group-stage">
+      <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+        <Button size="sm" testID="tip-group-next" onPress={() => setTourStep((step) => step + 1)}>
+          Next tip
+        </Button>
+        <Button size="sm" variant="outline" testID="tip-group-reset" onPress={() => setTourStep(0)}>
+          Start again
+        </Button>
+      </View>
+      <Tip.Group testID="tip-group" spacing={12}>
+        {/* In a fragment and keyed with a slash, as an app's tour may write them */}
+        {tourStep === 0 ? (
+          <>
+            <Tip
+              key="tour/welcome"
+              testID="tip-group-welcome"
+              icon={<Heart />}
+              title="Welcome"
+              description="Swipe through the cards to see what is new. Tap one to learn more about it."
+              onClose={() => setTourStep((step) => step + 1)}
+            />
+          </>
+        ) : tourStep === 1 ? (
+          <Tip key="tour/explore" testID="tip-group-explore" icon={<Search />} title="Explore the cards" onClose={() => setTourStep((step) => step + 1)} />
+        ) : null}
+      </Tip.Group>
+      <View testID="tip-group-below" style={{ height: 120, borderRadius: 12, backgroundColor: "#ff3b30" }} />
     </View>
   )
 }
