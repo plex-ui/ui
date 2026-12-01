@@ -77,11 +77,12 @@ export const Overview = docsDemo(function Overview() {
             {shownDescription && <EmptyMessage.Description>Create your first project to get started.</EmptyMessage.Description>}
             {actions !== 'none' && (
               <EmptyMessage.ActionRow>
-                {/* The main action is a Primary button with no symbol: at the foot the large capsule across the
-                    screen; on Android a full message's is the 48dp pill across the column */}
+                {/* The main action is a Primary button with no symbol, the large capsule: under the description it
+                    hugs its label, at the foot it spans the screen; on Android a full message's is the 48dp pill
+                    across the column */}
                 <Button color="primary">New project</Button>
                 {actions === 'two' && (
-                  <Button color="primary" variant="ghost">
+                  <Button color="accent" variant="ghost">
                     Browse templates
                   </Button>
                 )}

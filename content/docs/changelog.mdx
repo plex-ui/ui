@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.55.2 (2026-12-01)
+
+### Changed
+
+- [`EmptyMessage`](/react-native/components/empty-message) on iOS: under the description a filled first [Button](/react-native/components/button) that sets no size of its own is the large 50pt capsule with a 17pt label (`xl`, as `.controlSize(.large)` and the iOS kit's Primary), hugging its label, where it was the regular 34pt one; the Buttons after it take the same size. A row that starts with a ghost Button keeps ContentUnavailableView's 15pt plain actions.
+
+### Docs
+
+- [Empty Message](/react-native/components/empty-message): the inline action the large capsule; the second action a ghost [Button](/react-native/components/button) in the accent, the tint of an iOS plain button, where it took the primary text color.
+
 ## @plexui/react-native 0.55.1 (2026-12-01)
 
 ### Fixed

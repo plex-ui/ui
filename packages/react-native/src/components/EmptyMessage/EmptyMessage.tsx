@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from "react"
+import { Children, cloneElement, createContext, isValidElement, useCallback, useContext, useLayoutEffect, useState, type ReactElement, type ReactNode } from "react"
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import { space } from "../../internal/spacing"
@@ -24,7 +24,8 @@ export type EmptyMessageProps = {
   align?: "center" | "start"
   /**
    * Where `ActionRow` stands. `inline`: under the description, as ContentUnavailableView sets its actions (a screen
-   * with a tab bar). `bottom` (iOS, a message of the default size that fills its space): at the message's foot, as the
+   * with a tab bar); on iOS a filled first Button with no size of its own the large 50pt capsule hugging its label,
+   * the Buttons after it as large. `bottom` (iOS, a message of the default size that fills its space): at the message's foot, as the
    * iOS kit's Empty States set their Primary button: each action the large 50pt capsule across the screen, 36 in from
    * its sides, on the bottom safe area, the rest centered in the space over it. Android keeps its empty view's button
    * under the text. @default "inline"
@@ -192,12 +193,20 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
   // 48dp pill. At an iOS message's foot each spans it too, the large 50pt capsule. A Button that sets no width or
   // size of its own takes them
   const wide = (theme.isAndroid && !compact) || foot
-  // Under the description a Button keeps its own size: the default md is a prominent button's regular 34pt capsule
-  // (owner 01.12: ContentUnavailableView's own 28pt one is too small)
-  const action = (child: ReactNode) =>
-    wide && isValidElement<ButtonProps>(child) && child.type === Button
-      ? cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
-      : child
+  const shown = Children.toArray(children).filter((child) => child != null)
+  // Under the description (iOS, the default size) a prominent first action makes the row large: a Button that sets
+  // no size of its own takes the 50pt capsule, its label Body 17, as .controlSize(.large) and the iOS kit's Primary
+  // (owner 01.12: ContentUnavailableView's own 28pt one and then the regular 34pt one too small). A plain row (a
+  // ghost first) keeps ContentUnavailableView's 15pt words
+  const first = shown[0]
+  const prominent =
+    !theme.isAndroid && !compact && !foot && isValidElement<ButtonProps>(first) && first.type === Button && first.props.variant !== "ghost"
+  const sizeOf = (child: ReactElement<ButtonProps>) => child.props.size ?? (prominent ? "xl" : "md")
+  const action = (child: ReactNode) => {
+    if (!isValidElement<ButtonProps>(child) || child.type !== Button) return child
+    if (wide) return cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
+    return prominent && child.props.size == null ? cloneElement(child, { size: "xl" }) : child
+  }
   // iOS: ContentUnavailableView's actions are plain buttons (iOS 27.2 on the simulator): the words of the first 28
   // under the description, where a capsule's top stands, and the words of the next 32.67 under the words before.
   // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it. A ghost Button
@@ -205,12 +214,11 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
   const plainInset = (child: ReactNode) => {
     if (theme.isAndroid || compact || foot || !isValidElement<ButtonProps>(child) || child.type !== Button || child.props.variant !== "ghost") return null
     if (child.props.mobileMaterial != null && child.props.mobileMaterial !== "flat") return null
-    const metrics = buttonMetrics(theme, child.props.size ?? "md")
+    const metrics = buttonMetrics(theme, sizeOf(child))
     return { inset: (metrics.height - metrics.lineHeight) / 2, line: metrics.lineHeight }
   }
   const spacing = compact ? space(theme, 3) : theme.isAndroid ? 16 : theme.length("--empty-message-action-spacing", 28)
   const gap = compact ? space(theme, 2) : theme.length("--empty-message-action-gap", 14)
-  const shown = Children.toArray(children).filter((child) => child != null)
   const insets = shown.map(plainInset)
   const marginOf = (index: number) => {
     const plain = insets[index]
