@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs"
 import postcss from "postcss"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { defineComponent, h, reactive, ref } from "vue"
 import { Dialog as ReactDialog, type DialogContentProps as ReactContentProps } from "../../packages/ui/src/components/Dialog"
@@ -288,16 +288,17 @@ describe("Dialog asks the owner before it closes", () => {
     }
     const react = await run((props) => {
       let set: (open: boolean) => void = () => {}
-      const Example = () => {
+      // The host hands its setter out once mounted (a test's probe, kept out of its render)
+      const Example = ({ expose }: { expose: (setOpen: (open: boolean) => void) => void }) => {
         const [open, setOpen] = useState(true)
-        set = setOpen
+        useEffect(() => expose(setOpen), [expose])
         return (
           <ReactDialog open={open} onOpenChange={setOpen}>
             <ReactDialog.Content {...(props as ReactContentProps)}><ReactDialog.Title>Form</ReactDialog.Title></ReactDialog.Content>
           </ReactDialog>
         )
       }
-      render(<Example />)
+      render(<Example expose={(setOpen) => (set = setOpen)} />)
       return { close: () => set(false), reopen: () => set(true) }
     })
     cleanup()
@@ -526,13 +527,13 @@ describe("Dialog steps", () => {
       }))
 
     let setReactStep: (step: string) => void = () => {}
-    const ReactFlow = () => {
+    const ReactFlow = ({ expose }: { expose: (set: (step: string) => void) => void }) => {
       const [step, setStep] = useState("email")
-      setReactStep = setStep
+      useEffect(() => expose(setStep), [expose])
       return reactDialog({}, <ReactDialog.Steps step={step}><p>{step === "email" ? "Email" : "Code"}</p></ReactDialog.Steps>)
     }
     await act(async () => {
-      render(<ReactFlow />)
+      render(<ReactFlow expose={(set) => (setReactStep = set)} />)
     })
     await act(async () => setReactStep("code"))
     const react = snapshot()

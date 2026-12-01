@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.26 (2026-12-01)
+
+`@plexui/ui` 0.62.26.
+
+### Fixed
+
+- **The package follows React's rules, as its lint checks them (React Compiler's)** (React; the repository's lint now ends with no errors). No ref is read or written while a component renders and no state is set at once inside an effect: [Dialog](/components/dialog) keeps a sheet pulled down (its quicker exit) and a standing question to close in state, so a new opening slides on the sheet's spring again; [Select](/components/select)'s custom `trigger` gets one `onToggle` for the select's life; [Swipe Actions](/components/swipe-actions) keeps the open row out of render and times a flick in its handlers; [Menu](/components/menu), [Context Menu](/components/context-menu), [Index Bar](/components/index-bar), [Slider](/components/slider) and [Toolbar](/components/toolbar)'s search adjust as they render or measure in layout effects. Nothing changes on screen.
+
 ## @plexui/react-native 0.60.5 (2026-12-01)
 
 ### Fixed

@@ -81,7 +81,7 @@ describe("Sheet and menu presentation (lib/presentMotion)", () => {
     for (const file of ["packages/ui/src/components/Dialog/Dialog.tsx", "packages/vue/src/components/Dialog/Dialog.ts"]) {
       const source = read(file)
       expect(source).toContain('setAttribute("data-sheet-motion", "")')
-      expect(source).toMatch(/enterDuration: SHEET_SPRING_MS,\s+exitDuration: draggedClose\.(current|value) \? SHEET_EXIT_MS : SHEET_SPRING_MS,/)
+      expect(source).toMatch(/enterDuration: SHEET_SPRING_MS,\s+exitDuration: draggedClose(\.value)? \? SHEET_EXIT_MS : SHEET_SPRING_MS,/)
     }
   })
 

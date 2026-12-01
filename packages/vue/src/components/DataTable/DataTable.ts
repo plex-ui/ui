@@ -17,6 +17,7 @@ import { Checkbox, type CheckedState } from "../Checkbox/index.js"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../Table/index.js"
 import { DataTablePagination } from "./DataTablePagination.js"
 import s from "@plexui/styles/components/DataTable/DataTable.module.css"
+import type { AnyRow } from "./rows"
 
 // Augments table-core, which @tanstack/vue-table re-exports: @plexui/ui
 // augments the same module, so both declarations merge when a project
@@ -52,7 +53,7 @@ declare module "@tanstack/table-core" {
 // Id of the checkbox column `enableRowSelection` puts before the columns
 const SELECT_COLUMN_ID = "select"
 
-const selectColumn: ColumnDef<any, unknown> = {
+const selectColumn: ColumnDef<AnyRow, unknown> = {
   id: SELECT_COLUMN_ID,
   header: ({ table }) =>
     h(Checkbox, {
@@ -116,9 +117,9 @@ const DataTableComponent = defineComponent({
   inheritAttrs: false,
   props: {
     /** Column definitions following TanStack Table v8 ColumnDef API */
-    columns: { type: Array as PropType<ColumnDef<any, unknown>[]>, required: true },
+    columns: { type: Array as PropType<ColumnDef<AnyRow, unknown>[]>, required: true },
     /** Data array to display */
-    data: { type: Array as PropType<any[]>, required: true },
+    data: { type: Array as PropType<AnyRow[]>, required: true },
     /**
      * Visual variant
      * - `"default"`: borderless table with transparent header
@@ -129,7 +130,7 @@ const DataTableComponent = defineComponent({
     /** External search/filter string (controlled, `v-model:global-filter`) */
     globalFilter: { type: String, default: undefined },
     /** Click handler for rows; makes rows interactive (`@row-click`) */
-    onRowClick: Function as PropType<(row: any) => void>,
+    onRowClick: Function as PropType<(row: AnyRow) => void>,
     /** Number of rows per page. Set to 0 or Infinity to disable pagination. @default 10 */
     pageSize: { type: Number, default: 10 },
     /** Initial sorting state */
@@ -144,7 +145,7 @@ const DataTableComponent = defineComponent({
     /** Controlled row selection state (`v-model:row-selection`) */
     rowSelection: Object as PropType<RowSelectionState>,
     /** Custom row ID accessor */
-    getRowId: Function as PropType<(row: any) => string>,
+    getRowId: Function as PropType<(row: AnyRow) => string>,
     /** Message shown when there are no rows (or the `emptyMessage` slot). @default "No results." */
     emptyMessage: {
       type: [String, Number, Object] as PropType<string | number | VNode | null>,
@@ -162,7 +163,7 @@ const DataTableComponent = defineComponent({
     const sorting = ref<SortingState>(props.initialSorting ?? [])
 
     const shouldPaginate = () => Number.isFinite(props.pageSize) && props.pageSize > 0
-    const paginationRowModel = getPaginationRowModel<any>()
+    const paginationRowModel = getPaginationRowModel<AnyRow>()
 
     const [globalFilter, handleGlobalFilterChange] = useTableState<string>(
       () => props.globalFilter,
@@ -183,7 +184,7 @@ const DataTableComponent = defineComponent({
     const columns = computed(() => (props.enableRowSelection ? [selectColumn, ...props.columns] : props.columns))
     const isSelectColumn = (id: string) => props.enableRowSelection && id === SELECT_COLUMN_ID
 
-    const table = useVueTable<any>({
+    const table = useVueTable<AnyRow>({
       get data() {
         return props.data
       },
@@ -218,7 +219,7 @@ const DataTableComponent = defineComponent({
       onRowSelectionChange: handleRowSelectionChange,
       get getRowId() {
         const { getRowId } = props
-        return getRowId ? (originalRow: any) => getRowId(originalRow) : undefined
+        return getRowId ? (originalRow: AnyRow) => getRowId(originalRow) : undefined
       },
       get enableRowSelection() {
         return props.enableRowSelection

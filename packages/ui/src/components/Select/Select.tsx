@@ -17,6 +17,7 @@ import React, {
 import { useFloatingBoundary } from "../../hooks/useFloatingBoundary"
 import { useEscCloseStack } from "../../hooks/useEscCloseStack"
 import { useLatestValue } from "../../hooks/useLatestValue"
+import { useStableCallback } from "../../hooks/useStableCallback"
 import { useFieldColumns, useFieldRow, useFieldRowPill } from "../../lib/fieldRow"
 import { keepMovedFocus, preventDefaultHandler, toCssVariables, waitForAnimationFrame } from "../../lib/helpers"
 import { Button } from "../Button"
@@ -1004,6 +1005,13 @@ const CustomSelect = () => {
     }
   }, [disabled, loading, open, present])
 
+  // A custom trigger's press: opens or closes the menu, as a press on the default trigger does
+  const toggleFromTrigger = useStableCallback(() => {
+    if (disabled || loading) return
+    if (!open) present()
+    setOpenState((current) => !current)
+  })
+
   // Forget the open request when availability changes, so re-enabling does not
   // reopen an old menu. Radix's exit autofocus below handles this close.
   if (open && (disabled || loading)) setOpenState(false)
@@ -1028,11 +1036,7 @@ const CustomSelect = () => {
       modal={false}
     >
       <Popover.Trigger asChild ref={setTrigger}>
-        {trigger ? trigger({ open, onToggle: () => {
-          if (disabled || loading) return
-          if (!open) present()
-          setOpenState((current) => !current)
-        } }) : <SelectTrigger onOpenChange={handleOpenChange} />}
+        {trigger ? trigger({ open, onToggle: toggleFromTrigger }) : <SelectTrigger onOpenChange={handleOpenChange} />}
       </Popover.Trigger>
       <Popover.Portal forceMount>
         <TransitionGroup className={s.Menu} {...overlayTiming} overlay>

@@ -4,7 +4,7 @@
 // a visible close face with a 24+ target, and presses that pass the body's pointer-events: none.
 import { readFileSync } from "node:fs"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { describe, expect, test, vi } from "vitest"
 import { h, ref } from "vue"
 import { Dialog as ReactDialog } from "../../packages/ui/src/components/Dialog"
@@ -31,11 +31,11 @@ type Mount = () => { open: () => void; toaster: () => void }
 const reactMount = (late = false): Mount => () => {
   let show = () => {}
   let mountToaster = () => {}
-  const Example = () => {
+  // The host hands its setters out once mounted (a test's probe, kept out of its render)
+  const Example = ({ expose }: { expose: (setOpen: (open: boolean) => void, setToaster: (on: boolean) => void) => void }) => {
     const [open, setOpen] = useState(false)
     const [toaster, setToaster] = useState(!late)
-    show = () => setOpen(true)
-    mountToaster = () => setToaster(true)
+    useEffect(() => expose(setOpen, setToaster), [expose])
     return (
       <>
         <main data-page="">Page</main>
@@ -46,7 +46,14 @@ const reactMount = (late = false): Mount => () => {
       </>
     )
   }
-  render(<Example />)
+  render(
+    <Example
+      expose={(setOpen, setToaster) => {
+        show = () => setOpen(true)
+        mountToaster = () => setToaster(true)
+      }}
+    />,
+  )
   return { open: () => show(), toaster: () => mountToaster() }
 }
 
@@ -200,14 +207,14 @@ describe("Toast region: Escape, a late Toaster, no modal", () => {
   test("a custom toast that changes its own words is read again, the same in React and Vue", async () => {
     const read = () => [...document.querySelectorAll('[data-toast-announcer="polite"] > div')].map((line) => line.textContent)
     let setReact = (_: string) => {}
-    const Live = () => {
+    const Live = ({ expose }: { expose: (set: (words: string) => void) => void }) => {
       const [words, setWords] = useState("Uploading 1 file")
-      setReact = setWords
+      useEffect(() => expose(setWords), [expose])
       return <span>{words}</span>
     }
     render(<RToast.Toaster />)
     await settle()
-    await act(async () => { RToast.toast.custom(() => <Live />, { duration: Infinity }) })
+    await act(async () => { RToast.toast.custom(() => <Live expose={(set) => (setReact = set)} />, { duration: Infinity }) })
     await settle()
     await act(async () => setReact("Uploaded 1 file"))
     await settle()
@@ -259,6 +266,8 @@ describe("Escape stack and the toast region", () => {
     })
     cleanup()
     const vue = await run((name, calls) => {
+      // A Vue composable in setup(), not a React hook
+      // eslint-disable-next-line react-hooks/rules-of-hooks
       mountVue(() => h({ setup: () => { useVueEscCloseStack(true, () => calls.push(name)); return () => null } }))
     })
     expect(vue).toEqual(react)

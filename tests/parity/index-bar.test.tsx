@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { h, ref } from "vue"
 import { IndexBar as RIndexBar, indexBarSlots as rSlots, type IndexBarProps as RIndexBarProps } from "../../packages/ui/src/components/IndexBar"
@@ -122,12 +122,13 @@ type Mounted = { rail: () => HTMLElement; picks: Array<[string, number]>; setIte
 const mountReact = async (items: string[]): Promise<Mounted> => {
   const picks: Array<[string, number]> = []
   let setItems: (items: string[]) => void = () => {}
-  function Host() {
+  // The host hands its setter out once mounted (a test's probe, kept out of its render)
+  function Host({ expose }: { expose: (set: (items: string[]) => void) => void }) {
     const [current, set] = useState(items)
-    setItems = set
+    useEffect(() => expose(set), [expose])
     return <RIndexBar items={current} onSelect={(item, index) => picks.push([item, index])} />
   }
-  await act(async () => { render(<Host />) })
+  await act(async () => { render(<Host expose={(set) => (setItems = set)} />) })
   return query(picks, (next) => interact(() => setItems(next)))
 }
 

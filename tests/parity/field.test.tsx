@@ -53,6 +53,8 @@ type Child =
 
 const toVueProps = ({ className, ...props }: Props = {}) => ({ ...props, ...(className ? { class: className } : {}) })
 
+// Render props handed to Field (functions of its props), not components: they need no display name
+/* eslint-disable react/display-name */
 const reactChild = (child: Child): ReactNode | ((fieldProps: Props) => ReactNode) => {
   const p = "props" in child ? (child.props ?? {}) : {}
   switch (child.kind) {
@@ -116,6 +118,7 @@ const reactChild = (child: Child): ReactNode | ((fieldProps: Props) => ReactNode
       return createElement(RInput as R, { placeholder: "Shown" })
   }
 }
+/* eslint-enable react/display-name */
 
 const vueChild = (child: Child): (() => VNodeChild) | ((fieldProps: FieldChildProps) => VNodeChild) => {
   const p = toVueProps("props" in child ? (child.props ?? {}) : {})
@@ -186,7 +189,7 @@ const reactField = (props: Props, child: Child) => {
     fieldProps[key] = isRich(value) ? createElement("strong", { className: "rich" }, value.rich) : value
   }
   const children = reactChild(child)
-  return createElement(RField as R, { ...fieldProps, children })
+  return createElement(RField as R, fieldProps, children)
 }
 
 const vueField = (props: Props, child: Child) => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react';
 import { PageControl, Text, cardColors, textColor, useTheme } from '@plexui/react-native';
 import { Folders, Heart, Images, LockKeyHole, MapPin, Pencil, RemoveTrash, Search, ShieldCheck, Sparkles, Users, VerifiedFilled, Video } from '@plexui/react-native/icons';
 import { Animated, ScrollView, View } from 'react-native';
@@ -212,7 +212,9 @@ const CARD_COLORS: Array<'accent' | 'discovery' | 'success' | 'warning' | 'info'
  */
 function useMouseSwipe(scroller: { current: Scroller | null }, width: number, vertical: boolean, onPage: (index: number) => void) {
   const pageChange = useRef(onPage);
-  pageChange.current = onPage;
+  useLayoutEffect(() => {
+    pageChange.current = onPage;
+  });
   useEffect(() => {
     const node = scroller.current?.getScrollableNode?.();
     if (!node || width <= 0) return;

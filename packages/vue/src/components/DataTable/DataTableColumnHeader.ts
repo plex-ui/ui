@@ -2,6 +2,7 @@ import { defineComponent, h, type PropType } from "vue"
 import type { Column } from "@tanstack/vue-table"
 import { ArrowDownSm, ArrowUpSm, Sort } from "../Icon/index.js"
 import s from "@plexui/styles/components/DataTable/DataTable.module.css"
+import type { AnyRow } from "./rows"
 
 // Vue port of packages/ui/src/components/DataTable/DataTableColumnHeader.tsx.
 // React reads `column`, `title` and `className` only, so the root takes the
@@ -12,7 +13,7 @@ const DataTableColumnHeaderComponent = defineComponent({
   inheritAttrs: false,
   props: {
     /** TanStack Table column object (from the header context) */
-    column: { type: Object as PropType<Column<any, any>>, required: true },
+    column: { type: Object as PropType<Column<AnyRow, unknown>>, required: true },
     /** Display text for the header */
     title: { type: String, required: true },
   },

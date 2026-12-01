@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { type SVGProps, useState } from "react"
+import { type SVGProps, useEffect, useState } from "react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { type FunctionalComponent, h, ref } from "vue"
 import {
@@ -225,9 +225,10 @@ const mountReact = async ({ fullSwipe }: MountOptions = {}): Promise<Mounted> =>
   const selected: string[] = []
   const clicks: number[] = []
   let setTrailing: (actions: ActionSpec[]) => void = () => {}
-  function Host() {
+  // The host hands its setter out once mounted (a test's probe, kept out of its render)
+  function Host({ expose }: { expose: (set: (actions: ActionSpec[]) => void) => void }) {
     const [trailing, set] = useState<ActionSpec[]>([DELETE, ARCHIVE])
-    setTrailing = set
+    useEffect(() => expose(set), [expose])
     return (
       <div>
         {["A", "B"].map((name, index) => (
@@ -244,7 +245,7 @@ const mountReact = async ({ fullSwipe }: MountOptions = {}): Promise<Mounted> =>
       </div>
     )
   }
-  await act(async () => { render(<Host />) })
+  await act(async () => { render(<Host expose={(set) => (setTrailing = set)} />) })
   return query(selected, clicks, (actions) => interact(() => setTrailing(actions)))
 }
 

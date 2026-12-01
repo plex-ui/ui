@@ -25,6 +25,7 @@ import { Menu, useMenuContext, useMenuPhoneLayout, type MenuContentProps } from 
 import { PhoneLayoutContext } from "../PhoneLayout/PhoneLayout"
 import { TransitionGroup } from "../Transition"
 import { overlayTiming } from "../Transition/shared"
+import { useLatestValue } from "../../hooks/useLatestValue"
 import {
   CONTEXT_MENU_LONG_PRESS,
   CONTEXT_MENU_LONG_PRESS_SLOP,
@@ -310,8 +311,7 @@ function ContextMenuContent({ "aria-label": ariaLabel, ...props }: ContextMenuCo
   const maxHeight = props.maxHeight
 
   // The preview moves up so that the menu stands whole below it, measured as the menu first lays out, before it shows
-  const latest = useRef({ preview, boundary, maxHeight, frame })
-  latest.current = { preview, boundary, maxHeight, frame }
+  const latest = useLatestValue({ preview, boundary, maxHeight, frame })
   useLayoutEffect(() => {
     if (!pending) return
     let frame = 0
@@ -337,7 +337,7 @@ function ContextMenuContent({ "aria-label": ariaLabel, ...props }: ContextMenuCo
     }
     measure()
     return () => cancelAnimationFrame(frame)
-  }, [pending, lift, regionRef])
+  }, [pending, lift, regionRef, latest])
   useLayoutEffect(() => {
     if (!open) drop(true)
   }, [open, drop])
