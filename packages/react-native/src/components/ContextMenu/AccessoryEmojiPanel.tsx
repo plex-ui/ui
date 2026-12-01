@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Platform, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
+import { Animated, Easing, Platform, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
 import Clock from "../../icons/plex/Clock"
 import ConfettiParty from "../../icons/plex/ConfettiParty"
 import HandWaving from "../../icons/plex/HandWaving"
@@ -11,6 +11,7 @@ import ThumbDown from "../../icons/plex/ThumbDown"
 import ThumbUp from "../../icons/plex/ThumbUp"
 import { lastInputKeyboard } from "../../internal/a11y"
 import { Pressable } from "../../internal/Pressable"
+import { useTransitionValue } from "../../internal/transition"
 import { useTheme } from "../../theme/ThemeProvider"
 import { SheetViewportContext, createSheetViewport } from "../BottomSheet/context"
 import { EmojiGrid, unicodeGroupIcon, useCurrentSection, type EmojiPickerEmoji, type EmojiPickerGroup, type GridSection } from "../EmojiPicker/grid"
@@ -25,12 +26,16 @@ import { Text, textColor } from "../Text/Text"
  * field 9 under the hairline and 12 from the sides, 36 tall and round; the grid's first items 14 under the field
  * (EMOJI_ACCESSORY_GRID: items 36 every 44 from 6 in, every 45 down, the first group with no heading over it), 9 under
  * the last. In the field, after its hint, the search's feelings: 24 each, 11 apart and 11 after the hint, 8 from the
- * field's end while they fit (else they scroll with the hint), the chosen one in a circle of 28. Android keeps the
- * emoji keyboard's strip and Material's sizes.
+ * field's end while they fit (else they scroll with the hint), the chosen one in a circle of 28. Unicode's groups are
+ * one item of the strip (`set`), as the messenger folds its emoji: the first group's icon while the recent ones are
+ * in view; while the grid is in the groups, a capsule of 134 on the chosen item's fill, the groups' icons in it every
+ * 30 from 2 in (items of 26, the icons at 22/26 of the strip's), the current one darker, the row scrolling to keep it
+ * two items from the ends; the capsule opens and closes over 0.4s. Android keeps the emoji keyboard's strip and
+ * Material's sizes.
  */
 export const ACCESSORY_EMOJI_PANEL = {
   ios: {
-    strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22 },
+    strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22, set: { width: 134, cell: 26, gap: 4, inset: 2, icon: 19, duration: 400 } },
     field: { top: 9, inset: 12, height: 36 },
     feelings: { item: 24, gap: 11, after: 11, end: 8, chosen: 28 },
     gridTop: 14 - 4.5,
@@ -88,8 +93,10 @@ export type ContextMenuAccessoryEmojiPanelProps = {
 /**
  * A context menu's accessory bar opened into a panel of emoji, as a messenger's reactions: placed in a
  * `ContextMenu.Accessory` beside its items, it makes the bar's More a chevron that opens the bar into the panel (the
- * menu goes as it opens). A strip of the groups over a hairline, a search field and the grid, the recent ones first
- * with no heading over them; a pick calls `onSelect` and closes the menu. It draws nothing until the bar opens.
+ * menu goes as it opens). A strip of the groups over a hairline (on iOS the recent ones' clock, then Unicode's groups
+ * folded into one item that opens while the grid is in them, as the messenger's), a search field and the grid, the
+ * recent ones first with no heading over them; a pick calls `onSelect` and closes the menu. It draws nothing until
+ * the bar opens.
  */
 export function ContextMenuAccessoryEmojiPanel(props: ContextMenuAccessoryEmojiPanelProps) {
   const panel = useContext(AccessoryPanelContext)
@@ -173,21 +180,44 @@ function PanelBody({
 
   const ink = textColor(theme, "secondary")
   const chosenFill = android ? theme.material.secondaryContainer : theme.color("--color-background-secondary-soft-alpha")
-  const stripIcon = (icon: ReactNode, fallback: string | undefined, chosen: boolean) => {
-    const color = android && chosen ? theme.material.onSecondaryContainer : ink
-    if (isValidElement(icon)) return cloneElement(icon as ReactElement<IconProps>, { size: m.strip.icon, color })
+  const drawIcon = (icon: ReactNode, fallback: string | undefined, size: number, color: string) => {
+    if (isValidElement(icon)) return cloneElement(icon as ReactElement<IconProps>, { size, color })
     if (icon != null) return icon
     return (
-      <Text accessible={false} allowFontScaling={false} style={{ fontSize: m.strip.emoji, lineHeight: m.strip.item }}>
+      <Text accessible={false} allowFontScaling={false} style={{ fontSize: size * (m.strip.emoji / m.strip.icon), lineHeight: m.strip.item }}>
         {fallback}
       </Text>
     )
   }
+  const stripIcon = (icon: ReactNode, fallback: string | undefined, chosen: boolean) =>
+    drawIcon(icon, fallback, m.strip.icon, android && chosen ? theme.material.onSecondaryContainer : ink)
   const f = ACCESSORY_EMOJI_PANEL.ios.feelings
   const feelingInk = theme.color("--mobile-label-secondary")
   const focusField = () => field.current?.focus()
   const groupFor = (section: GridSection) => groups?.find((group) => `group:${group.id}` === section.id)
   const firstOf = (section: GridSection) => emojis.find((emoji) => `group:${emoji.group}` === section.id)?.symbol
+  const iconOf = (section: GridSection) => (section.id === "recents" ? <Clock /> : (groupFor(section)?.icon ?? unicodeGroupIcon(section)))
+
+  // iOS folds Unicode's groups into one item after the recent ones' clock, as the messenger's strip
+  const sections = places.sections
+  const groupsFrom = !android && sections[0]?.id === "recents" ? 1 : 0
+  const tab = (section: GridSection, index: number) => {
+    const chosen = index === current
+    return (
+      <Pressable
+        key={section.id}
+        accessibilityRole="tab"
+        accessibilityLabel={section.label}
+        accessibilityState={{ selected: chosen }}
+        aria-selected={chosen}
+        onPress={() => jump(index)}
+        testID={testID ? `${testID}-strip-${section.id}` : undefined}
+        style={[styles.stripItem, { width: m.strip.item, height: m.strip.item, borderRadius: m.strip.item / 2, backgroundColor: chosen ? chosenFill : "transparent" }]}
+      >
+        {stripIcon(iconOf(section), firstOf(section), chosen)}
+      </Pressable>
+    )
+  }
 
   return (
     <View
@@ -208,23 +238,24 @@ function PanelBody({
         contentContainerStyle={{ paddingHorizontal: m.strip.inset, paddingTop: m.strip.top, gap: m.strip.gap, alignItems: "flex-start" }}
         testID={testID ? `${testID}-strip` : undefined}
       >
-        {places.sections.map((section, index) => {
-          const chosen = index === current
-          return (
-            <Pressable
-              key={section.id}
-              accessibilityRole="tab"
-              accessibilityLabel={section.label}
-              accessibilityState={{ selected: chosen }}
-              aria-selected={chosen}
-              onPress={() => jump(index)}
-              testID={testID ? `${testID}-strip-${section.id}` : undefined}
-              style={[styles.stripItem, { width: m.strip.item, height: m.strip.item, borderRadius: m.strip.item / 2, backgroundColor: chosen ? chosenFill : "transparent" }]}
-            >
-              {stripIcon(section.id === "recents" ? <Clock /> : (groupFor(section)?.icon ?? unicodeGroupIcon(section)), firstOf(section), chosen)}
-            </Pressable>
-          )
-        })}
+        {android ? (
+          sections.map(tab)
+        ) : (
+          <>
+            {sections.slice(0, groupsFrom).map(tab)}
+            {sections.length > groupsFrom ? (
+              <GroupSet
+                sections={sections.slice(groupsFrom)}
+                current={current >= groupsFrom ? current - groupsFrom : null}
+                fill={chosenFill}
+                draw={(section, size, on) => drawIcon(iconOf(section), firstOf(section), size, on ? textColor(theme, "primary") : ink)}
+                onJump={(index) => jump(index + groupsFrom)}
+                reducedMotion={theme.reducedMotion}
+                testID={testID}
+              />
+            ) : null}
+          </>
+        )}
       </ScrollView>
       <SheetViewportContext.Provider value={viewport}>
         <ScrollView
@@ -311,7 +342,98 @@ function PanelBody({
   )
 }
 
+/**
+ * iOS: Unicode's groups as one item of the strip, as the messenger's reactions panel folds its emoji. While the
+ * recent ones are in view, the first group's icon alone; while the grid is in the groups, a capsule on the chosen
+ * item's fill with every group's icon, the current one darker, its row scrolling to keep it two items from the ends.
+ */
+function GroupSet({
+  sections,
+  current,
+  fill,
+  draw,
+  onJump,
+  reducedMotion,
+  testID,
+}: {
+  sections: readonly GridSection[]
+  current: number | null
+  fill: string
+  draw: (section: GridSection, size: number, current: boolean) => ReactNode
+  onJump: (index: number) => void
+  reducedMotion: boolean
+  testID?: string
+}) {
+  const strip = ACCESSORY_EMOJI_PANEL.ios.strip
+  const set = strip.set
+  const open = current != null
+  const width = useTransitionValue(open ? set.width : strip.item, { duration: set.duration, easing: Easing.out(Easing.cubic), reducedMotion })
+  const row = useRef<ComponentRef<typeof ScrollView>>(null)
+  const scrolled = useRef(0)
+  const count = sections.length
+  // The current group kept in view two items from the row's ends (the messenger's scrollRectToVisible); closed, the
+  // row back at its start
+  useEffect(() => {
+    const pitch = set.cell + set.gap
+    const end = Math.max(0, set.inset * 2 + count * set.cell + (count - 1) * set.gap - set.width)
+    let next = 0
+    if (current != null) {
+      const from = set.inset + current * pitch - set.inset - pitch * 2
+      const to = set.inset + current * pitch + set.cell + set.inset + pitch * 2
+      next = scrolled.current
+      if (from < next) next = from
+      else if (to > next + set.width) next = to - set.width
+      next = Math.min(end, Math.max(0, next))
+    }
+    if (next !== scrolled.current) {
+      scrolled.current = next
+      row.current?.scrollTo({ x: next, animated: !reducedMotion })
+    }
+  }, [current, count, reducedMotion, set])
+  return (
+    <Animated.View style={[styles.set, { width, height: strip.item, borderRadius: strip.item / 2, backgroundColor: open ? fill : "transparent" }]}>
+      <ScrollView
+        ref={row}
+        horizontal
+        scrollEnabled={open}
+        showsHorizontalScrollIndicator={false}
+        onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
+          scrolled.current = event.nativeEvent.contentOffset.x
+        }}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingHorizontal: set.inset, gap: set.gap, height: strip.item, alignItems: "center" }}
+        testID={testID ? `${testID}-strip-set` : undefined}
+      >
+        {sections.map((section, index) => {
+          // Closed, only the first group's icon shows: the others are out of reach
+          const hidden = !open && index > 0
+          const on = index === current
+          return (
+            <Pressable
+              key={section.id}
+              accessibilityRole="tab"
+              accessibilityLabel={section.label}
+              accessibilityState={{ selected: on }}
+              aria-selected={on}
+              aria-hidden={hidden || undefined}
+              accessibilityElementsHidden={hidden}
+              importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
+              focusable={!hidden}
+              onPress={() => onJump(index)}
+              testID={testID ? `${testID}-strip-${section.id}` : undefined}
+              style={[styles.stripItem, { width: set.cell, height: set.cell }]}
+            >
+              {draw(section, open ? set.icon : strip.icon, on)}
+            </Pressable>
+          )
+        })}
+      </ScrollView>
+    </Animated.View>
+  )
+}
+
 const styles = StyleSheet.create({
+  set: { overflow: "hidden" },
   panel: { outlineWidth: 0, outlineStyle: "none" as "solid" },
   strip: { flexGrow: 0, flexShrink: 0 },
   hairline: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth, zIndex: 1 },

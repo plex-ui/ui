@@ -864,7 +864,9 @@ for (const [platform, look] of [
       .evaluateAll((elements) => elements.slice(0, 2).map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
     expect(tabs[0].width).toBeCloseTo(look.tab, 0)
     expect(tabs[0].x - box.x).toBeCloseTo(look.tabInset, 0)
-    expect(tabs[1].x - tabs[0].x).toBeCloseTo(look.tabPitch, 0)
+    // iOS: the second item is Unicode's groups folded into one
+    const second = platform === "ios" ? (await page.getByTestId("chat-reactions-emoji-strip-set").boundingBox())! : tabs[1]
+    expect(second.x - tabs[0].x).toBeCloseTo(look.tabPitch, 0)
     expect(tabs[0].y - box.y).toBeCloseTo(look.tabTop, 0)
     await expect(page.getByTestId("chat-reactions-emoji-strip").getByRole("tab").first()).toHaveAttribute("aria-selected", "true")
     // The field under the strip, the first row under the field: the recent ones, no heading over them
@@ -912,6 +914,60 @@ for (const [platform, look] of [
     await expect(page.getByTestId("chat-reactions-emoji-grid").getByRole("button").first()).toHaveAttribute("aria-label", "Party popper")
   })
 }
+
+test("iOS: the reactions panel's strip folds Unicode's groups into one item, opened into a capsule while the grid is in them", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await openPanelBar(page)
+  await page.getByTestId("chat-reactions-more").click()
+  await page.waitForTimeout(700)
+  const strip = page.getByTestId("chat-reactions-emoji-strip")
+  const set = page.getByTestId("chat-reactions-emoji-strip-set")
+  const tab = (id: string) => page.getByTestId(`chat-reactions-emoji-strip-group:${id}`)
+  const iconOf = (id: string) =>
+    tab(id).evaluate((element) => {
+      const svg = element.querySelector("svg")!
+      const path = svg.querySelector("path")!
+      return { width: svg.getBoundingClientRect().width, ink: getComputedStyle(path).fill === "none" ? getComputedStyle(path).stroke : getComputedStyle(path).fill }
+    })
+  const fillOf = () => set.evaluate((element) => getComputedStyle(element.parentElement!).backgroundColor)
+  // The recent ones in view: the clock, then the first group's icon alone in an item of 28 with no fill
+  await expect(strip.getByRole("tab")).toHaveCount(2)
+  expect((await set.boundingBox())!.width).toBeCloseTo(28, 0)
+  expect(await fillOf()).toBe("rgba(0, 0, 0, 0)")
+  await expect(tab("Smileys & Emotion")).toHaveAttribute("aria-selected", "false")
+  expect((await iconOf("Smileys & Emotion")).width).toBeCloseTo(22, 0)
+  // Its press goes to the first group: the item opens into a capsule of 134 on the chosen fill, every group's icon in
+  // it at 19, the current one darker
+  await tab("Smileys & Emotion").click()
+  await page.waitForTimeout(700)
+  expect((await set.boundingBox())!.width).toBeCloseTo(134, 0)
+  expect(await fillOf()).not.toBe("rgba(0, 0, 0, 0)")
+  await expect(strip.getByRole("tab")).toHaveCount(10)
+  await expect(tab("Smileys & Emotion")).toHaveAttribute("aria-selected", "true")
+  await expect(page.getByTestId("chat-reactions-emoji-strip-recents")).toHaveAttribute("aria-selected", "false")
+  const smileys = await iconOf("Smileys & Emotion")
+  const people = await iconOf("People & Body")
+  expect(smileys.width).toBeCloseTo(19, 0)
+  expect(smileys.ink).not.toBe(people.ink)
+  const smileysBox = (await tab("Smileys & Emotion").boundingBox())!
+  const peopleBox = (await tab("People & Body").boundingBox())!
+  expect(smileysBox.x - (await set.boundingBox())!.x).toBeCloseTo(2, 0)
+  expect(peopleBox.x - smileysBox.x).toBeCloseTo(30, 0)
+  // The last group: its icon scrolled into the capsule
+  await tab("Flags").click()
+  await page.waitForTimeout(900)
+  await expect(tab("Flags")).toHaveAttribute("aria-selected", "true")
+  const capsule = (await set.boundingBox())!
+  const flags = (await tab("Flags").boundingBox())!
+  expect(flags.x).toBeGreaterThanOrEqual(capsule.x - 1)
+  expect(flags.x + flags.width).toBeLessThanOrEqual(capsule.x + capsule.width + 1)
+  // Back to the recent ones: the capsule closes on the first group's icon
+  await page.getByTestId("chat-reactions-emoji-strip-recents").click()
+  await page.waitForTimeout(900)
+  expect((await set.boundingBox())!.width).toBeCloseTo(28, 0)
+  await expect(strip.getByRole("tab")).toHaveCount(2)
+  expect((await tab("Smileys & Emotion").boundingBox())!.x - (await set.boundingBox())!.x).toBeCloseTo(2, 0)
+})
 
 test("the keyboard opens the reactions panel: Enter on the chevron, the field takes the focus, Tab to the grid, Enter picks", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
