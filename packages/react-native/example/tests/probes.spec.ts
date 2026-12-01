@@ -803,13 +803,16 @@ for (const platform of ["ios", "android"] as const) {
         const node = Array.from(element.querySelectorAll("*")).find((each) => each.textContent === "Recent" && !each.children.length)!
         let shown = 1
         let hidden = false
+        let inert = false
         for (let up: Element | null = node; up && up !== element; up = up.parentElement) {
           shown *= Number(getComputedStyle(up).opacity)
           if (up.getAttribute("aria-hidden") === "true") hidden = true
+          if ((up as HTMLElement).inert) inert = true
         }
-        return { shown, hidden }
+        // Hidden, it takes no pointer and no keyboard either
+        return { shown, hidden, untouched: inert && getComputedStyle(node).pointerEvents === "none" }
       })
-    expect(await title()).toEqual({ shown: 0, hidden: true })
+    expect(await title()).toEqual({ shown: 0, hidden: true, untouched: true })
     const add = await box(page, "title-shown-add")
     // Its opacity frame by frame from the press: under way at a third of the time, there by 300ms
     const timeline = await bar.evaluate(
@@ -836,12 +839,12 @@ for (const platform of ["ios", "android"] as const) {
     expect(at(100)).toBeGreaterThan(0.1)
     expect(at(100)).toBeLessThan(0.9)
     expect(at(340)).toBeGreaterThan(0.99)
-    expect(await title()).toEqual({ shown: 1, hidden: false })
+    expect(await title()).toEqual({ shown: 1, hidden: false, untouched: false })
     expect(await box(page, "title-shown-add")).toEqual(add)
     // And back
     await page.getByTestId("title-shown-toggle").click()
     await page.waitForTimeout(500)
-    expect(await title()).toEqual({ shown: 0, hidden: true })
+    expect(await title()).toEqual({ shown: 0, hidden: true, untouched: true })
   })
 }
 

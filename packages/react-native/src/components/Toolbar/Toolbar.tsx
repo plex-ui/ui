@@ -1194,11 +1194,11 @@ function ToolbarRoot({
     ) : (
       drawn
     )
-    // Shown by `titleShown`: in its place all along, unread while it is hidden
-    return titleShown == null || hold ? (
-      placed
-    ) : (
-      <Animated.View {...unread(!titleShown)} style={[styles.swapTitle, { opacity: titleShow }]}>
+    if (titleShown == null) return placed
+    // Shown by `titleShown`: in its place all along and, while it is hidden, unread, untouched and out of the keyboard's
+    // way; one wrapper whether the title is held or not, so a title a search's turn holds keeps its words
+    return (
+      <Animated.View {...unread(!titleShown)} pointerEvents={titleShown ? "auto" : "none"} ref={inertIf(!titleShown)} style={[styles.swapTitle, { opacity: titleShow }]}>
         {placed}
       </Animated.View>
     )
@@ -1242,7 +1242,7 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   // The bar's own props, for the layers of a move to draw its screen under a leaving card
-  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, canvasColor, safeArea, style, children }
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, style, children }
   const layers = (which: "under" | "over") =>
     plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
   // With the title riding the scroll the background ends under the controls, under the rows once they stop there
