@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type Te
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -56,7 +56,6 @@ export function ProbesScreen() {
   const [sync, setSync] = useState(false)
   const [tip, setTip] = useState<"send" | "rate" | "ask" | "solid" | null>(null)
   // Inline tips one after another in one place, as a tour: the welcome, the next, then none
-  const [tourStep, setTourStep] = useState(0)
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
   const [theme, setTheme] = useState("Light")
@@ -337,34 +336,7 @@ export function ProbesScreen() {
         </Menu>
       </View>
       {/* A tour's inline tips in one place: each takes the one before's place, the last goes, the block under them moves */}
-      <View style={{ paddingHorizontal: 16, paddingVertical: 24 }} testID="tip-group-stage">
-        <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-          <Button size="sm" testID="tip-group-next" onPress={() => setTourStep((step) => step + 1)}>
-            Next tip
-          </Button>
-          <Button size="sm" variant="outline" testID="tip-group-reset" onPress={() => setTourStep(0)}>
-            Start again
-          </Button>
-        </View>
-        <Tip.Group testID="tip-group" spacing={12}>
-          {/* In a fragment and keyed with a slash, as an app's tour may write them */}
-          {tourStep === 0 ? (
-            <>
-              <Tip
-                key="tour/welcome"
-                testID="tip-group-welcome"
-                icon={<Heart />}
-                title="Welcome"
-                description="Swipe through the cards to see what is new. Tap one to learn more about it."
-                onClose={() => setTourStep((step) => step + 1)}
-              />
-            </>
-          ) : tourStep === 1 ? (
-            <Tip key="tour/explore" testID="tip-group-explore" icon={<Search />} title="Explore the cards" onClose={() => setTourStep((step) => step + 1)} />
-          ) : null}
-        </Tip.Group>
-        <View testID="tip-group-below" style={{ height: 120, borderRadius: 12, backgroundColor: "#ff3b30" }} />
-      </View>
+      <TipGroupProbe />
       {/* A menu round the bar, its trigger in the bar: the bar's copies leave the trigger it measures alone */}
       <View style={{ height: 80, overflow: "hidden" }} testID="move-stage">
         <Menu>
@@ -465,6 +437,11 @@ export function ProbesScreen() {
         </Toolbar>
       </View>
       <TitleShownProbe />
+      <CardTitleProbe />
+      <SkeletonStillProbe />
+      <SectionHeadingProbe />
+      <ListActionProbe />
+      <PagerDragProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
         <Toolbar.Title>Orders</Toolbar.Title>
@@ -1315,6 +1292,154 @@ function TitleShownProbe() {
           <IconButton icon={<Share />} accessibilityLabel="Add" testID="title-shown-add" />
         </Toolbar.Trailing>
       </Toolbar>
+    </View>
+  )
+}
+
+/**
+ * A card that opens on a tap and keeps its own controls (`pressTarget="title"`): its title the button, two round
+ * buttons at its end on the middle of its words, a Save button of its own.
+ */
+function CardTitleProbe() {
+  const [opened, setOpened] = useState(0)
+  const [saved, setSaved] = useState(0)
+  return (
+    <View>
+      <Card onPress={() => setOpened((count) => count + 1)} pressTarget="title" accessibilityLabel="Open the Lisbon guide" testID="card-opens">
+        <Card.Header align="center" testID="card-opens-header">
+          <Card.Title>Lisbon guide</Card.Title>
+          <Card.Description>12 places to see</Card.Description>
+          <Card.Description>Updated today</Card.Description>
+          <Card.Action testID="card-opens-actions">
+            <IconButton icon={<Heart />} accessibilityLabel="Like" testID="card-opens-like" />
+            <IconButton icon={<Share />} accessibilityLabel="Share" testID="card-opens-share" />
+          </Card.Action>
+        </Card.Header>
+        <Card.Content>
+          <Button size="sm" onPress={() => setSaved((count) => count + 1)} testID="card-opens-save">
+            Save
+          </Button>
+          <PageControl count={3} testID="card-opens-pages" />
+        </Card.Content>
+      </Card>
+      <Text variant="footnote" color="secondary" testID="card-opens-state">{`Opened ${opened}, saved ${saved}`}</Text>
+    </View>
+  )
+}
+
+/** A still skeleton (kept back, not loading) and a redacted run of words in a line. */
+function SkeletonStillProbe() {
+  return (
+    <View style={{ gap: 8 }}>
+      <Skeleton animated={false} width={120} testID="skeleton-still" />
+      <Text testID="skeleton-line" accessibilityLabel="Total hidden a month">
+        Total <Skeleton.Text testID="skeleton-words">$0,000.00</Skeleton.Text> a month
+      </Text>
+    </View>
+  )
+}
+
+/** A page's section headings over their content: one that only names its section, one that opens the collection. */
+function SectionHeadingProbe() {
+  const [opened, setOpened] = useState(0)
+  return (
+    <View testID="headings">
+      <SectionHeading first testID="heading-plain">
+        Recently played
+      </SectionHeading>
+      <View testID="heading-plain-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      <SectionHeading onPress={() => setOpened((count) => count + 1)} testID="heading-opens">
+        Top picks for you
+      </SectionHeading>
+      <View testID="heading-opens-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      {/* Content that keeps 8 under its last picture before the heading and 9 over its circles after it */}
+      <SectionHeading contentInsets={{ before: 8, after: 9 }} testID="heading-inset">
+        People
+      </SectionHeading>
+      <View testID="heading-inset-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
+    </View>
+  )
+}
+
+/** A person's row that opens the person, and a Follow of its own at its end. */
+function ListActionProbe() {
+  const [opened, setOpened] = useState(0)
+  const [followed, setFollowed] = useState(0)
+  return (
+    <View>
+      <List>
+        <ListItem
+          label="Anna Petrova"
+          description="Designer"
+          onPress={() => setOpened((count) => count + 1)}
+          action={
+            <Button size="sm" pill color="secondary" variant="soft" onPress={() => setFollowed((count) => count + 1)} testID="row-action-follow">
+              Follow
+            </Button>
+          }
+          testID="row-action"
+        />
+      </List>
+      <Text variant="footnote" color="secondary" testID="row-action-state">{`Opened ${opened}, followed ${followed}`}</Text>
+    </View>
+  )
+}
+
+/** Three pages a mouse drags across; each page's button counts its presses. */
+function PagerDragProbe() {
+  const [page, setPage] = useState(0)
+  const [pressed, setPressed] = useState(0)
+  return (
+    <View>
+      <Pager page={page} onPageChange={setPage} testID="pager-drag" style={{ height: 120 }}>
+        {["One", "Two", "Three"].map((name) => (
+          <View key={name} style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
+            <Button onPress={() => setPressed((count) => count + 1)} testID={`pager-drag-${name}`}>
+              {`Page ${name}`}
+            </Button>
+          </View>
+        ))}
+      </Pager>
+      <Text variant="footnote" color="secondary" testID="pager-drag-state">{`Page ${page}, pressed ${pressed}`}</Text>
+    </View>
+  )
+}
+
+/**
+ * A tour's inline tips in one place: each takes the one before's place, the last goes, the block under them moves. Its
+ * step is its own, so a step renders the tour and not the whole probes screen (whose frames the motion tests sample).
+ */
+function TipGroupProbe() {
+  const [tourStep, setTourStep] = useState(0)
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 24 }} testID="tip-group-stage">
+      <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+        <Button size="sm" testID="tip-group-next" onPress={() => setTourStep((step) => step + 1)}>
+          Next tip
+        </Button>
+        <Button size="sm" variant="outline" testID="tip-group-reset" onPress={() => setTourStep(0)}>
+          Start again
+        </Button>
+      </View>
+      <Tip.Group testID="tip-group" spacing={12}>
+        {/* In a fragment and keyed with a slash, as an app's tour may write them */}
+        {tourStep === 0 ? (
+          <>
+            <Tip
+              key="tour/welcome"
+              testID="tip-group-welcome"
+              icon={<Heart />}
+              title="Welcome"
+              description="Swipe through the cards to see what is new. Tap one to learn more about it."
+              onClose={() => setTourStep((step) => step + 1)}
+            />
+          </>
+        ) : tourStep === 1 ? (
+          <Tip key="tour/explore" testID="tip-group-explore" icon={<Search />} title="Explore the cards" onClose={() => setTourStep((step) => step + 1)} />
+        ) : null}
+      </Tip.Group>
+      <View testID="tip-group-below" style={{ height: 120, borderRadius: 12, backgroundColor: "#ff3b30" }} />
     </View>
   )
 }

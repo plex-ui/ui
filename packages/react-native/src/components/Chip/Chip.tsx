@@ -78,6 +78,19 @@ export type ChipProps = {
   style?: StyleProp<ViewStyle>
 }
 
+/** The chosen token's way to let go, so that choosing another lets it go */
+let disarmToken: (() => void) | null = null
+
+/** Chooses a token (letting the one chosen before go) or lets it go: `disarm` is the token's own way to let go. */
+function armToken(disarm: () => void, on: boolean) {
+  if (on) {
+    if (disarmToken !== disarm) disarmToken?.()
+    disarmToken = disarm
+  } else if (disarmToken === disarm) {
+    disarmToken = null
+  }
+}
+
 /**
  * A compact choice or action. Android: a chip (a 32dp capsule filled with the text color at 5%, or Material's elevated
  * chip with `glass`, Regular 14; a selected one in the Plex primary). iOS has no chip control: the filter capsules of iOS 26 apps (Maps), measured on
@@ -85,9 +98,6 @@ export type ChipProps = {
  * one in the app's accent (its tint) with a white label. The web has
  * no Chip; the props follow Toggle-like controls (`selected`, `onSelectedChange`) and Badge's `onRemove`.
  */
-/** The chosen token's way to let go, so that choosing another lets it go */
-let disarmToken: (() => void) | null = null
-
 export function Chip({
   children,
   selected: selectedProp,
@@ -122,20 +132,10 @@ export function Chip({
   // never moves focus, so a blur alone cannot)
   const [disarm] = useState(() => () => setArmedState(false))
   const setArmed = (on: boolean) => {
-    if (on) {
-      if (disarmToken !== disarm) disarmToken?.()
-      disarmToken = disarm
-    } else if (disarmToken === disarm) {
-      disarmToken = null
-    }
+    armToken(disarm, on)
     setArmedState(on)
   }
-  useEffect(
-    () => () => {
-      if (disarmToken === disarm) disarmToken = null
-    },
-    [disarm],
-  )
+  useEffect(() => () => armToken(disarm, false), [disarm])
   const selected = filter ? (selectedProp ?? own) : token && armed
   const press = () => {
     if (disabled) return

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react"
-import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native"
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react"
+import { Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View, type DimensionValue, type StyleProp, type ViewStyle } from "react-native"
 import { barSurface, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 
@@ -8,6 +8,11 @@ export type SkeletonProps = {
   height?: DimensionValue
   /** A circle (an avatar's place). */
   circle?: boolean
+  /**
+   * `false` stands still: a redacted placeholder, as iOS draws hidden text (`.redacted(reason: .placeholder)`), for
+   * content that is kept back rather than loading, which a pulse or a shimmer would read as. @default true
+   */
+  animated?: boolean
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -19,16 +24,43 @@ export type SkeletonProps = {
  * moves down the screen across every block at once. Hidden from screen readers; say what loads on the container
  * (`accessibilityState={{ busy: true }}`).
  */
-export function Skeleton(props: SkeletonProps) {
+function SkeletonRoot(props: SkeletonProps) {
   const theme = useTheme()
   return theme.isAndroid ? <AndroidSkeleton {...props} /> : <IOSSkeleton {...props} />
 }
 
-function IOSSkeleton({ width = "100%", height = 16, circle = false, testID, style }: SkeletonProps) {
+export type SkeletonTextProps = {
+  /** The words it stands for: they set its width, line by line, and are not shown. */
+  children: ReactNode
+  testID?: string
+}
+
+/**
+ * A redacted run of words in a line of text, as iOS draws hidden text: inside a Text, a still band of the skeleton's
+ * color behind each line the words take, as wide as they are, the words themselves unseen. It does not pulse: a run of
+ * hidden words is kept back, not loading. Give it stand-in words of the length (`$0,000.00`), never the hidden ones: a
+ * phone reads a paragraph as one string, nested runs and all, so the paragraph takes an `accessibilityLabel` that says
+ * what is hidden; a browser leaves the run unread.
+ */
+function SkeletonText({ children, testID }: SkeletonTextProps) {
+  const theme = useTheme()
+  const fill = theme.isAndroid ? withAlpha(theme.material.onSurface, theme.scheme === "dark" ? 0.05 : 0.06) : theme.color("--skeleton-background")
+  // A nested Text paints its background behind each line its words take; the words, clear, are not seen
+  return (
+    <Text testID={testID} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.words, { backgroundColor: fill, color: "transparent" }]}>
+      {children}
+    </Text>
+  )
+}
+
+/** The place of content still loading, or kept back (`animated={false}`); `Skeleton.Text` takes the width of words in a line. */
+export const Skeleton = Object.assign(SkeletonRoot, { Text: SkeletonText })
+
+function IOSSkeleton({ width = "100%", height = 16, circle = false, animated = true, testID, style }: SkeletonProps) {
   const theme = useTheme()
   const [pulse] = useState(() => new Animated.Value(1))
   useEffect(() => {
-    if (theme.reducedMotion) {
+    if (theme.reducedMotion || !animated) {
       pulse.setValue(1)
       return
     }
@@ -36,7 +68,7 @@ function IOSSkeleton({ width = "100%", height = 16, circle = false, testID, styl
     const loop = Animated.loop(Animated.sequence([half(0.5), half(1)]))
     loop.start()
     return () => loop.stop()
-  }, [pulse, theme.reducedMotion])
+  }, [pulse, theme.reducedMotion, animated])
   const size = typeof height === "number" ? height : 16
   return (
     <Animated.View
@@ -93,14 +125,14 @@ function useShimmer(active: boolean, duration: number): Animated.Value {
   return sweep
 }
 
-function AndroidSkeleton({ width = "100%", height = 16, circle = false, testID, style }: SkeletonProps) {
+function AndroidSkeleton({ width = "100%", height = 16, circle = false, animated = true, testID, style }: SkeletonProps) {
   const theme = useTheme()
   const m = theme.material
   const screen = useWindowDimensions().height
   const ref = useRef<ComponentRef<typeof View>>(null)
   // The block's top in the window, where the shared band is placed from
   const [top, setTop] = useState<number | null>(null)
-  const moving = !theme.reducedMotion && top != null && screen > 0
+  const moving = animated && !theme.reducedMotion && top != null && screen > 0
   const sweep = useShimmer(moving, Math.round((400 * (2 * screen + 2 * BAND)) / Math.max(1, screen)))
   const size = typeof height === "number" ? height : 16
   // The block is the list selector (6% ink, 5% white at night); the band's middle the popup's color (white, a lighter
@@ -141,4 +173,6 @@ function AndroidSkeleton({ width = "100%", height = 16, circle = false, testID, 
 
 const styles = StyleSheet.create({
   band: { position: "absolute", top: 0, start: 0, end: 0, height: BAND },
+  // Rounded where the platform rounds a run of text (the web), each line's band its own
+  words: Platform.select({ web: { borderRadius: 4, boxDecorationBreak: "clone", WebkitBoxDecorationBreak: "clone" } as object, default: {} }),
 })

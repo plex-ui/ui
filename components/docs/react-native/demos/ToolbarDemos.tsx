@@ -536,7 +536,9 @@ export const Disabled = docsDemo(function Disabled() {
 export const Label = docsDemo(function Label() {
   const [step, setStep] = useState(3);
   // Previous points to the start: right in a right-to-left layout
-  const [back, forward] = I18nManager.isRTL ? [<ChevronRightLg />, <ChevronLeftLg />] : [<ChevronLeftLg />, <ChevronRightLg />];
+  const [back, forward] = I18nManager.isRTL
+    ? [<ChevronRightLg key="back" />, <ChevronLeftLg key="forward" />]
+    : [<ChevronLeftLg key="back" />, <ChevronRightLg key="forward" />];
   return (
     <RNScreen screen grouped minHeight={640}>
       <PhonePage

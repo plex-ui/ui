@@ -545,9 +545,10 @@ const Content = ({
   // A menu that covers its button grows out of it and shrinks back into it, as an iOS 27.2 menu does, on SwiftUI's
   // spring(duration: 0.21, bounce: 0.2), --spring-menu. Its timers wait for the spring.
   // Decided while it is open: a closing menu covers nothing, yet goes back into its button
-  const growsRef = useRef(false)
-  if (open) growsRef.current = cover !== null && growsFromButton(triggerElement)
-  const grows = growsRef.current
+  const growsNow = open && cover !== null && growsFromButton(triggerElement)
+  const [grewOpen, setGrewOpen] = useState(false)
+  if (open && growsNow !== grewOpen) setGrewOpen(growsNow)
+  const grows = open ? growsNow : grewOpen
   useLayoutEffect(() => {
     if (!open || !contentElement) return
     const scale = grows ? sourceScale(contentElement, triggerElement) : null

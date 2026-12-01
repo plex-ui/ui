@@ -10,6 +10,7 @@ import { Glass } from "../../internal/Glass"
 import { glassOpacity } from "../../internal/Overlay"
 import { textOf } from "../../internal/children"
 import { curves, stiffSpring } from "../../internal/motion"
+import { titleDescriptionGap } from "../../internal/titleGap"
 import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -181,6 +182,10 @@ function AndroidToaster({ all, theme, bottom, testID }: { all: ToastT[]; theme: 
 }
 
 /** The web Toaster's symbols, in the outline colors of their types (Toast.module.css `--toast-icon-color`). */
+/** An iOS toast's title over a description (Semibold 15 on a 17 line) and the description (15 on an 18 line). */
+const IOS_TITLE = { fontSize: 15, lineHeight: 17 }
+const IOS_DESCRIPTION = { fontSize: 15, lineHeight: 18 }
+
 const ICONS = {
   success: { Icon: CheckCircle, color: "--color-text-success-outline" },
   error: { Icon: XCircle, color: "--color-text-danger-outline" },
@@ -415,7 +420,7 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
             {item.title}
           </Text>
           {described ? (
-            <Text color="#FFFFFF" style={{ fontSize: 13, lineHeight: 16 }}>
+            <Text color="#FFFFFF" style={{ fontSize: 13, lineHeight: 16, marginTop: titleDescriptionGap(theme, { fontSize: 14, lineHeight: 18 }, { fontSize: 13, lineHeight: 16 }, 0) }}>
               {item.description}
             </Text>
           ) : null}
@@ -472,12 +477,14 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
           {icon != null && icon !== false ? <View style={styles.iosIcon}>{icon}</View> : null}
           {/* Beside a button the message keeps 8em, and a button that would leave it less wraps under it */}
           <View style={[styles.iosText, item.action ? { minWidth: 8 * 15 } : null]}>
-          <Text weight={described ? "semibold" : "medium"} style={{ fontSize: 15, lineHeight: 17, fontWeight: titleWeight }}>
+          <Text weight={described ? "semibold" : "medium"} style={{ fontSize: IOS_TITLE.fontSize, lineHeight: IOS_TITLE.lineHeight, fontWeight: titleWeight }}>
             {item.title}
           </Text>
           {described ? (
             // The web toast's description is the opaque secondary gray, not the phone's 50% label
-            <Text color={theme.colors.textSecondary} style={{ fontSize: 15, lineHeight: 18 }}>
+            // As far under the title's words as under its own first line's at least: the title's 17 line leaves less
+            // room under its words than the description's 18
+            <Text color={theme.colors.textSecondary} style={{ ...IOS_DESCRIPTION, marginTop: titleDescriptionGap(theme, IOS_TITLE, IOS_DESCRIPTION, 0) }}>
               {item.description}
             </Text>
           ) : null}

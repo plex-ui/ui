@@ -334,7 +334,13 @@ const Content = ({
     confirmingRef.current = next
     setConfirmingState(next)
   }, [])
-  useEffect(() => { if (!open || !confirmClose) setConfirming(false) }, [open, confirmClose, setConfirming])
+  // Closed, or with nothing to confirm, no question stands
+  if ((!open || !confirmClose) && confirming) setConfirmingState(false)
+  useEffect(() => {
+    if (open && confirmClose) return
+    if (confirmingRef.current) confirmClosedAt.current = performance.now()
+    confirmingRef.current = false
+  }, [open, confirmClose])
   const [closeButton, setCloseButton] = useState<HTMLElement | null>(null)
   // Where focus returns when the question is dismissed: the field or button that asked to close
   const returnFocus = useRef<HTMLElement | null>(null)
@@ -390,17 +396,22 @@ const Content = ({
 
   // A phone sheet slides up from the bottom and back down on iOS's spring, the scrim with it, both ways on one timer;
   // one pulled down leaves at the finger's speed (lib/presentMotion)
-  const draggedClose = useRef(false)
+  const [draggedClose, setDraggedClose] = useState(false)
+  // Each opening starts on the spring again
+  const [openSeen, setOpenSeen] = useState(open)
+  if (open !== openSeen) {
+    setOpenSeen(open)
+    if (open) setDraggedClose(false)
+  }
   const openRef = useRef(open)
   useLayoutEffect(() => {
     openRef.current = open
-    if (open) draggedClose.current = false
   }, [open])
   const sheetMotion = phone && mobilePlacement === "bottom" && growsFromButton(undefined)
   const timing = crossesScreen ? overlayTimingLarge : overlayTiming
   const transitionTiming = sheetMotion ? {
     enterDuration: SHEET_SPRING_MS,
-    exitDuration: draggedClose.current ? SHEET_EXIT_MS : SHEET_SPRING_MS,
+    exitDuration: draggedClose ? SHEET_EXIT_MS : SHEET_SPRING_MS,
   } : timing
 
   // The content of a closing dialog is frozen for its exit, so this reads the owner's latest
@@ -431,13 +442,13 @@ const Content = ({
       onInteractOutside(request)
       if (request.defaultPrevented) return false
     }
-    draggedClose.current = true
+    setDraggedClose(true)
     // An owner that keeps it open without saying so (a controlled `open` it does not change): its next close slides
     // down on the sheet's spring again
-    setTimeout(() => { if (openRef.current) draggedClose.current = false }, SHEET_EXIT_MS)
+    setTimeout(() => { if (openRef.current) setDraggedClose(false) }, SHEET_EXIT_MS)
     if (confirmClose) {
       const closed = requestClose()
-      if (!closed) draggedClose.current = false
+      if (!closed) setDraggedClose(false)
       return closed
     }
     setOpen(false)
@@ -656,6 +667,7 @@ const Header = ({ children, className, background = "glass" }: DialogHeaderProps
   const phone = usePhoneLayout()
   const scrolled = useContext(DialogScrollContext)?.edges.scrolled
   if (sheet && phone) {
+    const { showClose, asksToClose, setCloseButton, requestClose, descriptionSlot } = sheet
     const parts = headerParts(children)
     const descriptions = parts.filter(isDescription)
     // The description reads as the first text of the content, at the top of Dialog.Body when there is one
@@ -668,10 +680,10 @@ const Header = ({ children, className, background = "glass" }: DialogHeaderProps
         <Toolbar background={background} className={className} data-dialog-bar="">
           <DialogBarContext.Provider value={true}>
             {/* A step's Back takes the leading place, as the back button of a screen pushed inside an iOS sheet */}
-            {sheet.showClose && !parts.some(isLeadingAction) && (
+            {showClose && !parts.some(isLeadingAction) && (
               <Toolbar.Leading className={s.BarClose}>
-                {sheet.asksToClose ? (
-                  <NavigationButton ref={sheet.setCloseButton} action="close" variant="ghost" aria-label="Close dialog" onClick={sheet.requestClose} />
+                {asksToClose ? (
+                  <NavigationButton ref={setCloseButton} action="close" variant="ghost" aria-label="Close dialog" onClick={requestClose} />
                 ) : (
                   <RadixDialog.Close asChild>
                     <NavigationButton action="close" variant="ghost" aria-label="Close dialog" />
@@ -686,7 +698,7 @@ const Header = ({ children, className, background = "glass" }: DialogHeaderProps
             <Fragment key="toolbar-rows">{parts.filter(isToolbarRow)}</Fragment>
           </DialogBarContext.Provider>
         </Toolbar>
-        {description && (sheet.descriptionSlot ? createPortal(description, sheet.descriptionSlot) : description)}
+        {description && (descriptionSlot ? createPortal(description, descriptionSlot) : description)}
       </>
     )
   }
@@ -730,6 +742,8 @@ const Body = ({ children, className }: DialogSlotProps) => {
   const [rowSlot, setRowSlot] = useState<HTMLDivElement | null>(null)
   const setTitleRows = scroll?.setTitleRows
   const setLargeTitleRowSlot = scroll?.setLargeTitleRowSlot
+  const largeTitle = scroll?.largeTitle
+  const setLargeTitleSlot = scroll?.setLargeTitleSlot
   const setRows = useCallback((node: HTMLDivElement | null) => { setRowSlot(node); setLargeTitleRowSlot?.(node) }, [setLargeTitleRowSlot])
   useLayoutEffect(() => {
     const body = element.current
@@ -739,8 +753,8 @@ const Body = ({ children, className }: DialogSlotProps) => {
   return (
     <div ref={element} className={clsx(s.Body, className)} onScroll={notifyScroll ? (event) => notifyScroll(event.currentTarget.scrollTop) : undefined}>
       {/* A large Toolbar title starts the body and scrolls with it; the description comes under it */}
-      {scroll?.largeTitle && <div ref={scroll.setLargeTitleSlot} className={s.LargeTitle} />}
-      {scroll?.largeTitle && <div ref={setRows} className={s.LargeTitleRows} />}
+      {largeTitle && <div ref={setLargeTitleSlot} className={s.LargeTitle} />}
+      {largeTitle && <div ref={setRows} className={s.LargeTitleRows} />}
       {setDescriptionSlot && <div ref={setDescriptionSlot} className={s.SheetDescriptionSlot} />}
       {children}
     </div>

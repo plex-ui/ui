@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { defineComponent, h, reactive, ref, type VNode } from "vue"
 import { Calendar as RCalendar, Home as RHome, Images as RImages, SettingsCog as RSettingsCog } from "../../packages/ui/src/components/Icon"
@@ -132,12 +132,13 @@ const ACCESSORY_BAR: Case = { tabs: TABS.slice(0, 2), search: { value: "search" 
 describe.each([
   ["React", async (): Promise<SetMinimized> => {
     let setMinimized: (next: boolean) => void = () => {}
-    function Host() {
+    // The host hands its setter out once mounted (a test's probe, kept out of its render)
+    function Host({ expose }: { expose: (set: (next: boolean) => void) => void }) {
       const [minimized, set] = useState(false)
-      setMinimized = set
+      useEffect(() => expose(set), [expose])
       return reactBar({ ...ACCESSORY_BAR, minimized })
     }
-    await act(async () => { render(<Host />) })
+    await act(async () => { render(<Host expose={(set) => (setMinimized = set)} />) })
     return async (next) => { await act(async () => { setMinimized(next) }) }
   }],
   ["Vue", async (): Promise<SetMinimized> => {
@@ -165,16 +166,17 @@ describe.each([
 describe.each([
   ["React", async (): Promise<SetMinimized> => {
     let setMinimized: (next: boolean) => void = () => {}
-    function Host() {
+    // The host hands its setter out once mounted (a test's probe, kept out of its render)
+    function Host({ expose }: { expose: (set: (next: boolean) => void) => void }) {
       const [minimized, set] = useState(false)
-      setMinimized = set
+      useEffect(() => expose(set), [expose])
       return (
         <RTabBar defaultValue="home" search={{ value: "search" }} accessory={<button type="button">Play</button>} minimized={minimized}>
           {TABS.slice(0, 2).map(({ icon, ...tab }) => <RTabBar.Item key={tab.value} {...tab} icon={reactIcons[icon]} />)}
         </RTabBar>
       )
     }
-    await act(async () => { render(<Host />) })
+    await act(async () => { render(<Host expose={(set) => (setMinimized = set)} />) })
     return async (next) => { await act(async () => { setMinimized(next) }) }
   }],
   ["Vue", async (): Promise<SetMinimized> => {

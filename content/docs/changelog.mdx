@@ -7,6 +7,92 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.61.0 (2026-12-01)
+
+### Added
+
+- [`ListItem`](/react-native/components/list) `action`: a button of the row's own at its end, beside the row's press, as the App Store sets Get at the end of an app's row. A press on the row runs `onPress`, a press on the action only its own; a screen reader reaches the two as separate elements (the row first, named by its label and value with its description as the hint, then the action), and on the web neither button is inside the other, Tab stopping on the row, then on the action.
+- [`SectionHeading`](/react-native/components/section-heading) `contentInsets`: content that keeps room inside its own frame (a List row's 8 over its picture, a strip's over its circles) says so, and the heading's 32 and 12 run to what it shows.
+- [`Pager`](/react-native/components/pager): in a browser a mouse drags the pages as a finger does, as a phone's screen is tried on a computer. They follow it; let go, they rest on the nearest page, or on the next one past a quick flick, and the click the drag ends with presses nothing under it, so a card on the page does not open.
+
+### Fixed
+
+- [`ContextMenu`](/react-native/components/context-menu) and [`Message`](/react-native/components/message): a lifted element on the screen and no wider than the screen less 16 a side stays where it was, as Messages keeps a bubble whose tail reaches nearer the side than 16 (an incoming bubble moved 6 in, an outgoing one 6 back). One partly off the screen moves in to 16, and a wider one is scaled down to fit, as before.
+
+## 0.62.26 (2026-12-01)
+
+`@plexui/ui` 0.62.26.
+
+### Fixed
+
+- **The package follows React's rules, as its lint checks them (React Compiler's)** (React; the repository's lint now ends with no errors). No ref is read or written while a component renders and no state is set at once inside an effect: [Dialog](/components/dialog) keeps a sheet pulled down (its quicker exit) and a standing question to close in state, so a new opening slides on the sheet's spring again; [Select](/components/select)'s custom `trigger` gets one `onToggle` for the select's life; [Swipe Actions](/components/swipe-actions) keeps the open row out of render and times a flick in its handlers; [Menu](/components/menu), [Context Menu](/components/context-menu), [Index Bar](/components/index-bar), [Slider](/components/slider) and [Toolbar](/components/toolbar)'s search adjust as they render or measure in layout effects. Nothing changes on screen.
+
+## @plexui/react-native 0.60.5 (2026-12-01)
+
+### Fixed
+
+- In a browser, glass a scroller cuts off takes a new corner radius at once again: 0.60.4 left its blur's cutout at the old radius until the next scroll (Codex on 0.60.4).
+
+## @plexui/react-native 0.60.4 (2026-12-01)
+
+### Fixed
+
+- The package follows React's rules again, as its lint checks them (React Compiler's): no ref is read or written while a component renders, no state is set at once inside an effect, and no component is made during render. [`ActionSheet`](/react-native/components/action-sheet) and [`ContextMenu`](/react-native/components/context-menu) reset their measure as they render, [`Chip`](/react-native/components/chip)'s one chosen token is kept outside its render, [`DatePicker`](/react-native/components/date-picker) keeps its open picker's guard apart from its values, [`Slider`](/react-native/components/slider) keeps its thumbs' motion in state, a [`List`](/react-native/components/list) row's press keeps its fade in state, and iOS 26's glass makes its moving-corner view once per module. Nothing looks or behaves otherwise.
+
+## @plexui/react-native 0.60.3 (2026-12-01)
+
+### Fixed
+
+- 0.60.2 did not reach npm (a [Menu](/react-native/components/menu) parity test that failed only on the CI runner, a frame behind, now settled first); 0.60.3 carries it: the web touch layers of [`SectionHeading`](/react-native/components/section-heading) and [`Badge`](/react-native/components/badge) take the pointer as their control does.
+
+## @plexui/react-native 0.60.2 (2026-12-01)
+
+### Fixed
+
+- [`SectionHeading`](/react-native/components/section-heading) and [`Badge`](/react-native/components/badge): in a browser the clear layer that takes their touches 44 tall takes the pointer as the control does, so inside a view that turns the pointer off (`pointerEvents="none"`) a tap no longer presses them (Codex on 0.60.1).
+
+## @plexui/react-native 0.60.1 (2026-12-01)
+
+### Fixed
+
+- [`SectionHeading`](/react-native/components/section-heading): in a browser, where a `Pressable` takes no `hitSlop`, a heading that opens its collection reaches 8 over and under its 28 line as it does on a phone, so a tap just over or under the words opens it (Codex on 0.60.0).
+
+## @plexui/react-native 0.60.0 (2026-12-01)
+
+### Added
+
+- [`SectionHeading`](/react-native/components/section-heading): the heading of a page's section, as iOS 26's Music and App Store set one over a row of cards. Title 2 bold (22/28) on iOS, Material's Title Large on Android, 12 over the section's content and 32 under the section before it (`first` drops the room over the page's first). With `onPress` it opens the whole collection: a button named by its title, with a chevron right after the words on iOS and an arrow at its end on Android, both turned over in a right-to-left layout. `trailing` sets something at its end. A brand sets the face with `--section-heading-font-family` (its display face), the size with `--section-heading-font-size` and `--section-heading-line-height`, and the room with `--section-heading-space-before` and `--section-heading-space-after`; on Android the size and the room take `-android` after their names.
+
+### Fixed
+
+- [`Skeleton.Text`](/react-native/components/skeleton): the words clear over the band, not drawn again in its color over it, where a translucent fill let them show (Codex on 0.59.0); its docs ask for stand-in words of the length and an `accessibilityLabel` on the paragraph, which a phone reads as one string.
+- [`Card`](/react-native/components/card) `pressTarget="title"`: in a browser a tap on a control of the card's own that takes the gesture (a page control) no longer opens the card too; on Android the title's press shows on the card, where the card's ripple did not see it (Codex on 0.59.0).
+
+## @plexui/react-native 0.59.0 (2026-12-01)
+
+### Added
+
+- [`Card`](/react-native/components/card) `pressTarget="title"`: a card that opens on a tap anywhere and keeps its own controls. Its `Card.Title` is the button a screen reader and the keyboard reach it by (named by `accessibilityLabel`), the card's surface a tap area of no role, out of the tab order, pressed with the title; its buttons, links and page control stay controls of their own (on the web no button in a button). With the default `card` the whole card is one button, as before.
+- [`Card.Header`](/react-native/components/card) `align="center"`: the actions at its end on the middle of the title and description, in place of the title's line.
+- [`Card.Action`](/react-native/components/card) sets its buttons in a row, `--card-action-gap` apart on iOS (12) and `--card-action-gap-android` on Android (8).
+- [`Skeleton`](/react-native/components/skeleton) `animated={false}`: a still block, as iOS redacts content kept back rather than loading, with no pulse on iOS and no shimmer on Android; `Skeleton.Text`, a still band behind a run of words inside a [`Text`](/react-native/components/text), as wide as the words, which are unseen and unread.
+
+### Fixed
+
+- A card that only shows the press of its own parts (`interactive`) is out of the tab order in a browser too (react-native-web keys it to `tabIndex`).
+- [`TabBar`](/react-native/components/tab-bar) on Android: the accessory's capsule is as high as its token (56) whatever it holds, as iOS's is, so the bar stands where `useTabBarMetrics` tells (Codex on 0.58.0).
+
+## @plexui/react-native 0.58.0 (2026-12-01)
+
+### Added
+
+- `--title-description-gap` (iOS) and `--title-description-gap-android` (Android), 2 on each: the gap between a title's line box and its description's, which a brand sets in its tokens, and `titleDescriptionGap(theme, title, description)`, the gap for a pair an app sets from [`Text`](/react-native/components/text) (the token, or no less than the two lines' sizes need).
+- [`TabBar`](/react-native/components/tab-bar) `useTabBarMetrics({ accessory })`: the accessory's capsule and its gap over the tabs (`accessoryHeight`, `accessoryGap`) and `top`, from the screen's bottom to the highest capsule's top, so a screen knows how much higher a bar with an accessory stands; on Android the accessory's 56dp and its 8 over the tabs are tokens, `--tab-bar-accessory-height-android` and `--tab-bar-accessory-gap-android`.
+
+### Fixed
+
+- A title over a description: the description's first line stands at least as far under the title's words as its own lines stand apart, measured face to face (owner: a larger title over a smaller description read as one block where their line boxes touched). On iOS [`Card`](/react-native/components/card)'s header, [`Tip`](/react-native/components/tip) and [`Alert`](/react-native/components/alert) keep the token's 2 between them (a card's header had 0, a tip 0; an alert, a card's caption and every Android pair kept their own); a pair the platform measured goes no closer than the rule: a [`ListItem`](/react-native/components/list)'s and a list header's description and a control's ([`Checkbox`](/react-native/components/checkbox), [`Switch`](/react-native/components/switch)) a third of a point under the label, an iPhone's pixel, the room taken from the row's padding so a two-line row stays 62; [`EmptyMessage`](/react-native/components/empty-message)'s description 2 under the title (was 1); a [`toast`](/react-native/components/toast)'s two thirds; a [`ConversationList`](/react-native/components/conversation-list) row's message a third of a point under the messenger's baselines (42.64 and 61.64), its row 76 still. Any size a brand gives either line is held to it the same way.
+- [`Card.Header`](/react-native/components/card): a second `Card.Description` stands under the first as the next line of its words; each took back the spacing under the title, so two in a row lay over each other on iOS.
 ## @plexui/react-native 0.57.2 (2026-12-01)
 
 ### Changed

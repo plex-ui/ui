@@ -130,8 +130,9 @@ export function IndexBar({
   }
 
   // A gesture ends with its rail: the letters can go away under the finger.
+  if (count < 1 && pressed) setPressed(false)
   useEffect(() => {
-    if (count < 1 && press.current) end()
+    if (count < 1) press.current = null
   }, [count])
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {

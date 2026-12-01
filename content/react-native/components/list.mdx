@@ -117,6 +117,25 @@ const [picked, setPicked] = useState(["Mia Chen"])
   ))}
 </List>`
 
+export const actionCode = `import { Avatar, Button, List, ListItem } from "@plexui/react-native"
+
+<List header="People you may know">
+  {people.map((person) => (
+    <ListItem
+      key={person.id}
+      label={person.name}
+      leading={<Avatar name={person.name} variant="gradient" size={40} />}
+      leadingSize={40}
+      onPress={() => openPerson(person)}
+      action={
+        <Button size="sm" pill color="secondary" variant="soft" accessibilityLabel={\`Follow \${person.name}\`} onPress={() => follow(person)}>
+          Follow
+        </Button>
+      }
+    />
+  ))}
+</List>`
+
 export const disclosureCode = `import { List, ListDisclosure, ListItem } from "@plexui/react-native"
 
 const [chevron, setChevron] = useState<"disclosure" | "accordion">("disclosure")
@@ -165,6 +184,12 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
 
 <ComponentPreview details={<><code>selection</code> makes a row one of a list to pick several from, as a list in edit mode. On iOS the selection circle, the 22pt Checkbox, leads the row at its inset and the row&apos;s content moves 40.67pt in after it, as iOS 27.2&apos;s List in edit mode moves its text (from 36 to 76.67pt off the screen&apos;s edge): a 40pt picture stands 18.67pt after the circle, the hairline starting at the text with it. On Android Material&apos;s checkbox stands at the row&apos;s end, leading a row that has no <code>leading</code>, as before. A press anywhere on the row picks it or lets it go (an <code>onPress</code> or a <code>menu</code> of the row gives way to it, and a <code>disabled</code> row takes no press, its circle disabled too), and the circle is the row&apos;s one element for a screen reader: a checkbox named by the label, checked while the row is picked. <code>checked</code> with <code>onCheckedChange</code> keeps the state in the app; <code>defaultChecked</code> lets the row keep its own.</>} code={selectionCode} previewMinHeight={240}>
   <RNExample demo="list/PickSeveral" />
+</ComponentPreview>
+
+### A button of its own
+
+<ComponentPreview details={<><code>action</code> sets a button of the row&apos;s own at its end, beside the row&apos;s press, as the App Store sets Get at the end of an app&apos;s row: a press on the row runs <code>onPress</code>, a press on the action runs only its own. A screen reader reaches them as two elements, the row first, named by its label and value with its description as the hint, then the action. On the web neither button is inside the other, and Tab stops on the row, then on the action. Give it a Button or an IconButton; a row with an action draws no chevron.</>} code={actionCode} previewMinHeight={240}>
+  <RNExample demo="list/RowAction" />
 </ComponentPreview>
 
 ## Platforms
@@ -243,11 +268,12 @@ Returns `{ rowInset, radius }`: where a row's text starts and the section's corn
   { prop: "selected", type: "boolean", description: "A choice row's check at the end: iOS's 20pt checkmark in the accent, Android's 24dp in the primary; false keeps its room empty, so the labels stay put. Read as selected. Leave it out for a row that is no choice" },
   { prop: "selection", type: "{ checked?: boolean; defaultChecked?: boolean; onCheckedChange?: (checked: boolean) => void }", description: "A row of a list to pick several from: on iOS the selection circle leads the row and its content moves 40.67 in after it, as a list in edit mode; on Android the checkbox stands at the end. The whole row toggles it, and the circle is the row's one element for a screen reader, a checkbox named by the label" },
   { prop: "trailing", type: "ReactNode", description: "A control at the end: a Switch, a Badge, an Input (on iOS a field fills the room after the label). A Switch or a Checkbox toggles on a press anywhere on a row without onPress" },
+  { prop: "action", type: "ReactNode", description: "A button of the row's own at its end, after trailing, beside the row's press (the App Store's Get): it keeps its own press, and a screen reader reaches it as an element of its own after the row's. Give it a Button or an IconButton" },
   { prop: "error", type: "ReactNode", description: "An error under the row in the danger color: on iOS a line of its own with an exclamation mark, on Android under the label; announced when it appears" },
   { prop: "menu", type: "ReactElement", description: "A Menu.Content the row opens: the row is the menu's one button, and its end draws More (iOS's ellipsis, Android's vertical dots) as a mark, not a second button; the menu stands at it, on iOS at its trailing edge, on Android under the row at its end. A trailing takes the More's place. A menu of options (items with checked) is a picker, as a Select at the row's end: iOS draws the menu picker's chevrons after the row's value, Android the value alone in the accent" },
   { prop: "menuOpen", type: "boolean", description: "Whether the row's menu shows, when the app holds it; else the row holds its own" },
   { prop: "onMenuOpenChange", type: "(open: boolean) => void", description: "Called when the row's menu opens or closes" },
-  { prop: "disclosure", type: "boolean", default: "onPress && !trailing && !destructive", description: "The chevron of a row that opens a page, on iOS. Android draws none" },
+  { prop: "disclosure", type: "boolean", default: "onPress && !trailing && !action && !destructive", description: "The chevron of a row that opens a page, on iOS. Android draws none" },
   { prop: "onPress", type: "() => void", description: "Makes the row a button" },
   { prop: "onLongPress", type: "() => void", description: "A touch and hold on the row (half a second), also a named action for screen readers. A control at the row's end that takes the row's focus (a Checkbox, a Switch, a RadioGroup choice) carries it too" },
   { prop: "longPressLabel", type: "string", description: "The name of the touch and hold for screen readers" },

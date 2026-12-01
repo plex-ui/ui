@@ -670,11 +670,10 @@ const SliderTicks = memo(({ shares }: { shares: number[] }) => {
   const [shown, setShown] = useState(false)
   // The knob widens at the phone breakpoint (14 to 38), also where the track's width stays
   const tabletAndUp = useBreakpoint("md")
+  // Measured as it lays out: the knob's width is the stylesheet's (--slider-thumb-width)
   useLayoutEffect(() => {
     if (!ref.current || !width) return
-    const thumb = parseFloat(getComputedStyle(ref.current).getPropertyValue("--slider-thumb-width")) || 14
-    const closest = shares.reduce((least, share, i) => (i === 0 ? least : Math.min(least, share - shares[i - 1])), 1)
-    setShown((width - thumb) * closest >= MINIMUM_TICK_SPACING_PX)
+    setShown(ticksFit(ref.current, width, shares))
   }, [width, shares, tabletAndUp])
   return (
     <span ref={ref} className={s.Ticks} aria-hidden="true" data-shown={shown ? "" : undefined}>
@@ -820,4 +819,11 @@ SliderMarks.displayName = "SliderMarks"
 const getValueWidth = (text: string): string => {
   const digits = text.replace(/[^0-9]/g, "").length
   return `calc(${Math.max(digits + (text.length - digits) / 2, 1)}ch + 1px)`
+}
+
+/** Whether a track this wide leaves its closest ticks far enough apart to show, its knob's width taken off. */
+function ticksFit(track: HTMLElement, width: number, shares: readonly number[]) {
+  const thumb = parseFloat(getComputedStyle(track).getPropertyValue("--slider-thumb-width")) || 14
+  const closest = shares.reduce((least, share, i) => (i === 0 ? least : Math.min(least, share - shares[i - 1])), 1)
+  return (width - thumb) * closest >= MINIMUM_TICK_SPACING_PX
 }

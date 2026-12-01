@@ -34,6 +34,12 @@ export type PagerProps = {
 /** How long the web waits after its last scroll event before it takes the swipe as at rest. */
 const WEB_REST = 120
 
+/** How far a mouse moves across before it drags the pages, as a finger's slop. */
+const DRAG_SLOP = 6
+
+/** A mouse let go faster than this (points a millisecond, its last tenth of a second) turns to the next page. */
+const FLICK = 0.3
+
 type Scroller = ComponentRef<typeof ScrollView>
 
 /**
@@ -129,6 +135,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       scroller.current?.scrollTo({ x: at * width, y: 0, animated: !theme.reducedMotion })
       return
     }
+    // A mouse drag's pages snap again once on a page
+    if (Platform.OS === "web") scrollNode(scroller.current)?.style.removeProperty("scroll-snap-type")
     const index = rtl ? count - 1 - at : at
     setShown(index)
     latest.current.onPageScroll?.(index)
@@ -194,6 +202,93 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     },
     [],
   )
+
+  // The web: a mouse dragged across the pages turns them as a finger does (a browser scrolls them by touch, a wheel and
+  // a trackpad only). The pages follow the pointer; let go, they come to rest on the nearest page, or on the next one
+  // past a flick, and the click the drag ends with presses nothing under it
+  const restRef = useRef(restLater)
+  useEffect(() => {
+    restRef.current = restLater
+  })
+  useEffect(() => {
+    if (Platform.OS !== "web" || !scrollEnabled || count < 2 || !width) return
+    const node = scrollNode(scroller.current)
+    const view = webWindow()
+    if (!node || !view) return
+    let drag: { id: number; x: number; y: number; from: number; moved: boolean; trail: { x: number; t: number }[] } | null = null
+    const stop = () => {
+      view.removeEventListener("pointermove", move, true)
+      view.removeEventListener("pointerup", up, true)
+      view.removeEventListener("pointercancel", up, true)
+    }
+    const down = (event: WebPointer) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: node.scrollLeft, moved: false, trail: [{ x: event.clientX, t: event.timeStamp }] }
+      view.addEventListener("pointermove", move, true)
+      view.addEventListener("pointerup", up, true)
+      view.addEventListener("pointercancel", up, true)
+    }
+    const move = (event: WebPointer) => {
+      if (!drag || event.pointerId !== drag.id) return
+      const across = event.clientX - drag.x
+      if (!drag.moved) {
+        const down = Math.abs(event.clientY - drag.y)
+        // Up or down first, the drag is not the pager's
+        if (down >= DRAG_SLOP && down > Math.abs(across)) {
+          drag = null
+          stop()
+          return
+        }
+        if (Math.abs(across) < DRAG_SLOP) return
+        drag.moved = true
+        heading.current = null
+        touching.current = true
+        if (rest.current) clearTimeout(rest.current)
+        // Followed point by point: the browser's snapping waits until the pages are let go
+        node.style.setProperty("scroll-snap-type", "none")
+      }
+      view.getSelection?.()?.removeAllRanges()
+      node.scrollLeft = drag.from - across
+      drag.trail.push({ x: event.clientX, t: event.timeStamp })
+      while (drag.trail.length > 2 && event.timeStamp - drag.trail[0].t > 100) drag.trail.shift()
+    }
+    const up = (event: WebPointer) => {
+      if (!drag || event.pointerId !== drag.id) return
+      const was = drag
+      drag = null
+      stop()
+      if (!was.moved) return
+      // The click that ends the drag presses nothing (a card, a row)
+      const swallow = (click: WebEvent) => {
+        click.stopPropagation()
+        click.preventDefault()
+      }
+      view.addEventListener("click", swallow, { capture: true, once: true })
+      setTimeout(() => view.removeEventListener("click", swallow, true), 0)
+      const first = was.trail[0]
+      const held = event.timeStamp - was.trail[was.trail.length - 1].t > 100
+      const speed = held || event.timeStamp <= first.t ? 0 : (event.clientX - first.x) / (event.timeStamp - first.t)
+      const start = Math.round(was.from / width)
+      const at = node.scrollLeft / width
+      // A flick left brings the page after (further right in the scroll), one right the page before
+      const aimed = Math.abs(speed) > FLICK ? (speed < 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1) : Math.round(at)
+      // One page a drag, at most, as a finger's swipe
+      const place = Math.max(0, Math.min(count - 1, start + 1, Math.max(start - 1, aimed)))
+      touching.current = false
+      heading.current = place
+      scroller.current?.scrollTo({ x: place * width, y: 0, animated: !theme.reducedMotion })
+      restRef.current()
+    }
+    // A picture or a link dragged by the mouse turns the pages; the browser does not take it away
+    const keep = (event: WebEvent) => event.preventDefault()
+    node.addEventListener("pointerdown", down)
+    node.addEventListener("dragstart", keep)
+    return () => {
+      node.removeEventListener("pointerdown", down)
+      node.removeEventListener("dragstart", keep)
+      stop()
+    }
+  }, [scrollEnabled, count, width, theme.reducedMotion])
 
   const ordered = rtl ? [...pages].reverse() : pages
   return (
@@ -261,3 +356,18 @@ const styles = StyleSheet.create({
   // The web takes dir="ltr" (react-native-web has no direction style, and checks every style it is given here)
   ltr: Platform.OS === "web" ? {} : { direction: "ltr" },
 })
+
+/** What the mouse drag reads of a browser (the package builds without the DOM's types). */
+type WebPointer = { pointerType: string; button: number; pointerId: number; clientX: number; clientY: number; timeStamp: number }
+type WebEvent = { stopPropagation: () => void; preventDefault: () => void }
+type Listen = (type: string, listener: (event: never) => void, options?: boolean | { capture?: boolean; once?: boolean }) => void
+type WebTarget = { addEventListener: Listen; removeEventListener: Listen }
+type ScrollElement = WebTarget & { scrollLeft: number; style: { setProperty: (name: string, value: string) => void; removeProperty: (name: string) => void } }
+type WebWindow = WebTarget & { getSelection?: () => { removeAllRanges: () => void } | null }
+
+const webWindow = () => (globalThis as unknown as { window?: WebWindow }).window
+
+/** The element a web ScrollView scrolls (react-native-web hands its methods on the node). */
+function scrollNode(scroller: Scroller | null) {
+  return (scroller as unknown as { getScrollableNode?: () => ScrollElement | null } | null)?.getScrollableNode?.() ?? null
+}

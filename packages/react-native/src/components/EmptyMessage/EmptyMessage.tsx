@@ -2,6 +2,7 @@ import { Children, cloneElement, createContext, isValidElement, useCallback, use
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import { space } from "../../internal/spacing"
+import { titleDescriptionGap } from "../../internal/titleGap"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Button, buttonMetrics, type ButtonProps } from "../Button/Button"
@@ -139,14 +140,7 @@ function EmptyMessageTitle({
 }) {
   const { theme, size, align } = useEmpty("EmptyMessage.Title")
   const compact = size === "sm"
-  // Android's empty view: the title Medium 20 (16 in the compact message)
-  const type = theme.isAndroid
-    ? compact
-      ? { fontSize: 16, lineHeight: 20 }
-      : { fontSize: 20, lineHeight: 24 }
-    : compact
-      ? { fontSize: theme.length("--font-text-sm-size", 14), lineHeight: theme.length("--font-text-sm-line-height", 20) }
-      : { fontSize: theme.length("--empty-message-title-size", 20), lineHeight: theme.length("--empty-message-title-leading", 25) }
+  const type = titleType(theme, compact)
   return (
     <Text
       accessibilityRole="header"
@@ -162,6 +156,14 @@ function EmptyMessageTitle({
 }
 EmptyMessageTitle.displayName = "EmptyMessage.Title"
 
+/** The title's size and line. Android's empty view: Medium 20 (16 in the compact message). */
+function titleType(theme: Theme, compact: boolean) {
+  if (theme.isAndroid) return compact ? { fontSize: 16, lineHeight: 20 } : { fontSize: 20, lineHeight: 24 }
+  return compact
+    ? { fontSize: theme.length("--font-text-sm-size", 14), lineHeight: theme.length("--font-text-sm-line-height", 20) }
+    : { fontSize: theme.length("--empty-message-title-size", 20), lineHeight: theme.length("--empty-message-title-leading", 25) }
+}
+
 function EmptyMessageDescription({ children }: { children: ReactNode }) {
   const { theme, size, align } = useEmpty("EmptyMessage.Description")
   // Android's empty view: the description 14 in the gray text, 8 under the title
@@ -171,11 +173,14 @@ function EmptyMessageDescription({ children }: { children: ReactNode }) {
       ? { fontSize: theme.length("--empty-message-compact-description-size", 15), lineHeight: theme.length("--empty-message-compact-description-leading", 20) }
       : { fontSize: theme.length("--empty-message-description-size", 17), lineHeight: theme.length("--empty-message-description-leading", 25) }
   const compact = size === "sm"
+  // Under the title as the platform sets it (Android 8, iOS 1; a compact title keeps 4 under it, the web's, so a title
+  // alone keeps it too), and as far under the title's words as under its own first line's at least (titleDescriptionGap)
+  const own = compact ? space(theme, 1) : theme.isAndroid ? 8 : 1
+  const gap = titleDescriptionGap(theme, titleType(theme, compact), type, own) - (compact ? space(theme, 1) : 0)
   return (
     <Text
       color={theme.isAndroid ? "secondary" : compact ? theme.colors.textTertiary : theme.color("--empty-message-description-color", theme.colors.labelSecondary)}
-      // A compact title keeps the space under it (the web's), so a title alone keeps it too
-      style={{ marginTop: compact ? 0 : theme.isAndroid ? 8 : 1, fontSize: type.fontSize, lineHeight: type.lineHeight, textAlign: align === "center" ? "center" : "left" }}
+      style={{ marginTop: gap, fontSize: type.fontSize, lineHeight: type.lineHeight, textAlign: align === "center" ? "center" : "left" }}
     >
       {children}
     </Text>

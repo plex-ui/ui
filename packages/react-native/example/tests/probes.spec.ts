@@ -1733,8 +1733,10 @@ for (const platform of ["ios", "android"] as const) {
       expect(frame.below).toBeCloseTo(frame.place, 0)
     }
     const both = swap.filter((frame) => frame.tips.welcome != null && frame.tips.welcome.seen > 0.05 && frame.tips.welcome.seen < 0.95)
-    // (Android's old content is out in 90ms, a few frames)
-    expect(both.length).toBeGreaterThan(platform === "ios" ? 10 : 1)
+    // iOS's crossover lasts as the spring does, 0.05 to 0.95 of the way in about 350ms; Android's old content is out in
+    // 90ms, a few frames. In time, not in frames: a busy machine draws fewer of them
+    expect(both.length).toBeGreaterThan(0)
+    if (platform === "ios") expect(both[both.length - 1].t - both[0].t).toBeGreaterThan(200)
     if (platform === "ios") {
       // One spring for it all: the words cross over as the height goes, both tips where they stood
       for (const frame of both) {
@@ -1810,8 +1812,22 @@ test("a tip closed from the keyboard hands the focus to the next, and a tip goin
   await page.waitForTimeout(800)
   const sampling = sampleTipGroup(page, 1100)
   await page.getByTestId("tip-group-next").click()
-  await page.waitForTimeout(150)
-  await page.getByTestId("tip-group-reset").click()
+  // Part way out (on the frame it is under 70% seen, as the page sees it, not after a wait a busy machine stretches)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const tick = () => {
+          const explore = document.querySelector('[data-testid="tip-group-explore"]')
+          let seen = 1
+          for (let node: Element | null = explore; node && node !== document.body; node = node.parentElement) seen *= Number(getComputedStyle(node).opacity)
+          if (explore && seen < 0.7) {
+            ;(document.querySelector('[data-testid="tip-group-reset"]') as HTMLElement).click()
+            resolve()
+          } else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
   const frames = (await sampling).filter((frame) => frame.tips.explore != null)
   const seen = frames.map((frame) => frame.tips.explore!.seen)
   // It was on its way out when the welcome came, and fades on, frame after frame, to nothing
@@ -2597,5 +2613,230 @@ test(`a service line with a blank line keeps its capsules apart, its shape withi
   expect(tops).toHaveLength(2)
   expect(tops[0]).toBe(0)
   expect(tops[1]).toBeCloseTo(94 / 3, 1)
+})
+
+
+/**
+ * `pressTarget="title"`: the card opens on a tap anywhere on it, its title is the button a screen reader and the
+ * keyboard reach it by, and its own buttons stay buttons of their own (no button in a button); Card.Header `align`
+ * stands the actions on the middle of the words, Card.Action keeps its buttons the token's gap apart (12 on iOS, 8 on
+ * Android), and two descriptions stand line under line.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a card its title opens keeps its own controls, its actions centered and spaced by the token (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const card = page.getByTestId("card-opens")
+    await card.scrollIntoViewIfNeeded()
+    const state = page.getByTestId("card-opens-state")
+    const roles = await card.evaluate((root) => {
+      const title = Array.from(root.querySelectorAll('[role="button"]')).find((element) => element.textContent === "Lisbon guide")
+      return {
+        root: root.getAttribute("role"),
+        // Out of the keyboard's order: no tab stop of its own
+        focusable: (root.getAttribute("tabindex") ?? "-1") !== "-1",
+        title: title ? { label: title.getAttribute("aria-label"), focusable: title.getAttribute("tabindex") === "0" } : null,
+        nested: root.querySelectorAll('[role="button"] [role="button"], [role="button"] button, button button').length,
+        buttons: Array.from(root.querySelectorAll('[role="button"], button')).map((element) => element.getAttribute("aria-label") ?? element.textContent),
+      }
+    })
+    expect(roles).toMatchObject({ root: null, focusable: false, title: { label: "Open the Lisbon guide", focusable: true }, nested: 0 })
+    expect(roles.buttons.slice(0, 4)).toEqual(["Open the Lisbon guide", "Like", "Share", "Save"])
+    // A tap on the card's surface, on its title and on its own button
+    const box = (await card.boundingBox())!
+    await page.mouse.click(box.x + box.width - 24, box.y + box.height - 12)
+    await expect(state).toHaveText("Opened 1, saved 0")
+    await page.getByRole("button", { name: "Open the Lisbon guide" }).click()
+    await expect(state).toHaveText("Opened 2, saved 0")
+    await page.getByTestId("card-opens-save").click()
+    await expect(state).toHaveText("Opened 2, saved 1")
+    await page.getByTestId("card-opens-like").click()
+    await expect(state).toHaveText("Opened 2, saved 1")
+    // A page control of its own pages without opening the card
+    const pages = (await page.getByTestId("card-opens-pages").boundingBox())!
+    await page.mouse.click(pages.x + pages.width - 6, pages.y + pages.height / 2)
+    await page.waitForTimeout(150)
+    await expect(state).toHaveText("Opened 2, saved 1")
+    // The keyboard reaches the title and opens the card with it
+    await page.getByRole("button", { name: "Open the Lisbon guide" }).focus()
+    await page.keyboard.press("Enter")
+    await expect(state).toHaveText("Opened 3, saved 1")
+    // The actions on the words' middle, the token apart
+    const header = (await page.getByTestId("card-opens-header").boundingBox())!
+    const actions = (await page.getByTestId("card-opens-actions").boundingBox())!
+    expect(actions.y + actions.height / 2).toBeCloseTo(header.y + header.height / 2, 0)
+    const like = (await page.getByTestId("card-opens-like").boundingBox())!
+    const share = (await page.getByTestId("card-opens-share").boundingBox())!
+    expect(share.x - (like.x + like.width)).toBeCloseTo(platform === "ios" ? 12 : 8, 0)
+    // Two descriptions, line under line
+    const lines = await card.evaluate((root) =>
+      ["12 places to see", "Updated today"].map((words) => {
+        const element = Array.from(root.querySelectorAll("*")).find((node) => node.textContent === words && !node.children.length)!
+        const rect = element.getBoundingClientRect()
+        return { top: rect.top, bottom: rect.bottom }
+      }),
+    )
+    expect(lines[1].top).toBeCloseTo(lines[0].bottom, 1)
+  })
+
+  test(`a still skeleton does not pulse, and a redacted run of words is as wide as the words, unseen and unread (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const still = page.getByTestId("skeleton-still")
+    await still.scrollIntoViewIfNeeded()
+    const opacities: string[] = []
+    for (let step = 0; step < 4; step += 1) {
+      opacities.push(await still.evaluate((element) => getComputedStyle(element).opacity))
+      await page.waitForTimeout(250)
+    }
+    expect(new Set(opacities)).toEqual(new Set(["1"]))
+    const words = await page.getByTestId("skeleton-words").evaluate((element) => {
+      const style = getComputedStyle(element)
+      const probe = document.createElement("span")
+      probe.textContent = element.textContent
+      probe.style.font = style.font
+      element.parentElement!.appendChild(probe)
+      const width = probe.getBoundingClientRect().width
+      probe.remove()
+      return { width: element.getBoundingClientRect().width, words: width, fill: style.backgroundColor, ink: style.color, hidden: element.getAttribute("aria-hidden") }
+    })
+    expect(words.width).toBeCloseTo(words.words, 0)
+    expect(words.fill).not.toBe("rgba(0, 0, 0, 0)")
+    // The words clear over the band, not drawn again in its color over it
+    expect(words.ink).toBe("rgba(0, 0, 0, 0)")
+    expect(words.hidden).toBe("true")
+  })
+}
+
+/**
+ * SectionHeading: a page's section title in Title 2 bold (Material's Title Large on Android), 12 over its content and
+ * 32 under the section before it; one that opens its collection is a button with a chevron right after its words on
+ * iOS and an arrow at its end on Android.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a section heading names its section, 12 over its content and 32 under the one before, and opens its collection (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("headings").scrollIntoViewIfNeeded()
+    await expect(page.getByRole("heading", { name: "Recently played" })).toBeVisible()
+    const opens = page.getByRole("button", { name: "Top picks for you" })
+    await expect(opens).toBeVisible()
+    const plain = await box(page, "heading-plain")
+    const plainContent = await box(page, "heading-plain-content")
+    const heading = await box(page, "heading-opens")
+    const content = await box(page, "heading-opens-content")
+    expect(plainContent.top - plain.bottom).toBeCloseTo(12, 1)
+    expect(heading.top - plainContent.bottom).toBeCloseTo(32, 1)
+    expect(content.top - heading.bottom).toBeCloseTo(12, 1)
+    // Content that keeps room inside its frame says so: the 32 and the 12 run to what it shows
+    const inset = await box(page, "heading-inset")
+    const insetContent = await box(page, "heading-inset-content")
+    expect(inset.top - content.bottom).toBeCloseTo(32 - 8, 1)
+    expect(insetContent.top - inset.bottom).toBeCloseTo(12 - 9, 1)
+    const type = await page.getByTestId("heading-opens").evaluate((root) => {
+      const words = Array.from(root.querySelectorAll("*")).find((node) => node.textContent === "Top picks for you" && !node.children.length)!
+      const style = getComputedStyle(words)
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      const svg = root.querySelector("svg")!.getBoundingClientRect()
+      return { size: style.fontSize, line: style.lineHeight, weight: style.fontWeight, family: style.fontFamily, wordsEnd: range.getBoundingClientRect().right, mark: { left: svg.left, right: svg.right }, end: root.getBoundingClientRect().right }
+    })
+    expect(type).toMatchObject({ size: "22px", line: "28px" })
+    if (platform === "ios") {
+      expect(Number(type.weight) >= 700 || /bold/i.test(type.family)).toBe(true)
+      // The chevron right after the words, not at the row's end
+      expect(type.mark.left - type.wordsEnd).toBeGreaterThan(2)
+      expect(type.mark.left - type.wordsEnd).toBeLessThan(10)
+    } else {
+      expect(type.mark.right).toBeCloseTo(type.end, 0)
+    }
+    await opens.click()
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 1")
+    // Its target reaches 8 over and under the words' line, to 44, in a browser too
+    await page.mouse.click(heading.left + 40, heading.top - 6)
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 2")
+    await page.mouse.click(heading.left + 40, heading.bottom + 6)
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
+    // An ancestor that turns the pointer off turns the reach off too
+    await page.getByTestId("headings").evaluate((root) => ((root as HTMLElement).style.pointerEvents = "none"))
+    await page.mouse.click(heading.left + 40, heading.top - 6)
+    await page.mouse.click(heading.left + 40, heading.top + 14)
+    await page.waitForTimeout(150)
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
+  })
+}
+
+/**
+ * ListItem `action`: a row that opens a person and a Follow of its own at its end are two elements, the row's not
+ * around the action's. A press on the row opens it, one on the action follows only; Tab reaches the row, then the action.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a row's own action at its end is an element and a press of its own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const row = page.getByTestId("row-action")
+    await row.scrollIntoViewIfNeeded()
+    const named = page.getByRole("button", { name: "Anna Petrova" })
+    const follow = page.getByRole("button", { name: "Follow" })
+    await expect(named).toHaveCount(1)
+    await expect(follow).toHaveCount(1)
+    // No button around a button
+    expect(await follow.evaluate((element) => element.parentElement?.closest('[role="button"], button') == null)).toBe(true)
+    expect(await named.evaluate((element) => element.querySelector('[role="button"], button') == null)).toBe(true)
+    // The row's words are read once, by its element: the description is its hint
+    await expect(named).toHaveAccessibleDescription("Designer")
+    expect(await row.evaluate((root) => Array.from(root.querySelectorAll('[aria-hidden="true"]')).some((node) => node.textContent === "Anna PetrovaDesigner"))).toBe(true)
+    const state = page.getByTestId("row-action-state")
+    const frame = await box(page, "row-action")
+    await page.mouse.click(frame.left + 60, frame.top + frame.height / 2)
+    await expect(state).toHaveText("Opened 1, followed 0")
+    await follow.click()
+    await expect(state).toHaveText("Opened 1, followed 1")
+    await named.focus()
+    await page.keyboard.press("Enter")
+    await expect(state).toHaveText("Opened 2, followed 1")
+    await page.keyboard.press("Tab")
+    await expect(follow).toBeFocused()
+    await page.keyboard.press("Enter")
+    await expect(state).toHaveText("Opened 2, followed 2")
+  })
+}
+
+/**
+ * Pager on the web: a mouse dragged across the pages turns them as a finger does. The pages follow it; let go, they
+ * rest on the nearest page, or on the next one past a flick; the click the drag ends with presses nothing.
+ */
+test("a mouse drags a pager's pages: they follow it, rest on the nearest or the next past a flick, and the drag presses nothing", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  const scrolled = () =>
+    pager.evaluate((root) => (Array.from(root.querySelectorAll<HTMLElement>("*")).find((node) => /auto|scroll/.test(getComputedStyle(node).overflowX)) ?? root).scrollLeft)
+  const x = frame.left + frame.width / 2
+  const y = frame.top + frame.height / 2
+  // Held at 30% of a page, let go: back to the first
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - frame.width * 0.3, y, { steps: 8 })
+  expect(await scrolled()).toBeCloseTo(frame.width * 0.3, -1)
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect.poll(scrolled).toBeCloseTo(0, 0)
+  await expect(state).toHaveText("Page 0, pressed 0")
+  // Held past half a page: the next
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - frame.width * 0.6, y, { steps: 8 })
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect(state).toHaveText("Page 1, pressed 0")
+  await expect.poll(scrolled).toBeCloseTo(frame.width, 0)
+  // A short flick: the next again
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - frame.width * 0.15, y, { steps: 3 })
+  await page.mouse.up()
+  await expect(state).toHaveText("Page 2, pressed 0")
+  // A click with no drag presses
+  await page.getByTestId("pager-drag-Three").click()
+  await expect(state).toHaveText("Page 2, pressed 1")
 })
 

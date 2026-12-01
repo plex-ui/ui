@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Avatar, Checkbox, List, ListDisclosure, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
+import { Avatar, Button, Checkbox, List, ListDisclosure, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
 import { Calendar, Clock, Globe } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -248,3 +248,39 @@ export const PickSeveral = docsDemo(function PickSeveral() {
     </RNScreen>
   );
 });
+
+export const RowAction = docsDemo(function RowAction() {
+  const [following, setFollowing] = useState<string[]>(['Mia Chen']);
+  const [opened, setOpened] = useState<string | null>(null);
+  return (
+    <RNScreen grouped headerFirst minHeight={240}>
+      <List header="People you may know" footer={opened ? `Opened ${opened}` : 'A row opens the person'}>
+        {PEOPLE.map((name) => {
+          const follows = following.includes(name);
+          return (
+            <ListItem
+              key={name}
+              label={name}
+              leading={<Avatar name={name} variant="gradient" size={40} />}
+              leadingSize={40}
+              onPress={() => setOpened(name)}
+              action={
+                <Button
+                  size="sm"
+                  pill
+                  color="secondary"
+                  variant="soft"
+                  accessibilityLabel={`${follows ? 'Following' : 'Follow'} ${name}`}
+                  onPress={() => setFollowing((old) => (follows ? old.filter((item) => item !== name) : [...old, name]))}
+                >
+                  {follows ? 'Following' : 'Follow'}
+                </Button>
+              }
+            />
+          );
+        })}
+      </List>
+    </RNScreen>
+  );
+});
+

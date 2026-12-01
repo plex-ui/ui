@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import Reload from "../../icons/plex/Reload"
 import { textOf } from "../../internal/children"
@@ -250,13 +250,16 @@ export function Slider(props: SliderProps) {
   const spacing = steps > 0 ? travel / steps : 0
   const stepOf = (value: number) => Math.round((value - min) / step)
   const stepAt = (index: number) => center(min + index * step)
-  const glides = useRef<Animated.Value[]>([])
-  if (glides.current.length !== values.length) glides.current = values.map((value) => new Animated.Value(center(value)))
   const press = useRef<{ thumb: number; from: number; origin: number; at: number; caught: number } | null>(null)
   // iOS: each thumb's hold (GRIP), its stretch along a drag, and the thumb a finger holds on a plain track with where
   // on it the finger took it, and its last place and time, for its pace
-  const count = values.length
-  const grips = useMemo<Grip[]>(() => Array.from({ length: count }, () => ({ size: new Animated.Value(0), white: new Animated.Value(1), stretch: new Animated.Value(0) })), [count])
+  // (Both made again, the new thumbs where they stand, when the slider's count of thumbs changes)
+  const thumbsAt = () => ({
+    glides: values.map((value) => new Animated.Value(center(value))),
+    grips: values.map((): Grip => ({ size: new Animated.Value(0), white: new Animated.Value(1), stretch: new Animated.Value(0) })),
+  })
+  const [{ glides, grips }, setThumbs] = useState(thumbsAt)
+  if (glides.length !== values.length) setThumbs(thumbsAt())
   const holding = useRef<{ thumb: number; offset: number; at: number; time: number } | null>(null)
   const stillTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stretchTo = (index: number, to: number) => {
@@ -318,7 +321,7 @@ export function Slider(props: SliderProps) {
     if (stillTimer.current != null) clearTimeout(stillTimer.current)
   }, [])
   const glide = (index: number, to: number) => {
-    const place = glides.current[index]
+    const place = glides[index]
     if (place == null) return
     if (theme.reducedMotion) {
       place.stopAnimation()
@@ -376,14 +379,14 @@ export function Slider(props: SliderProps) {
       .map(Number)
       .forEach((to, index) => {
         if (press.current?.thumb === index) return
-        const place = glides.current[index]
+        const place = glides[index]
         if (place == null) return
         if (jump || theme.reducedMotion) {
           place.stopAnimation()
           place.setValue(to)
         } else Animated.spring(place, { toValue: to, ...TICK_SPRING, useNativeDriver: false }).start()
       })
-  }, [held, places, length, active, theme.reducedMotion])
+  }, [held, places, length, active, theme.reducedMotion, glides])
   const move = (event: GestureResponderEvent, index: number | null) => {
     // A slider disabled during a drag stops changing
     if (disabled) return values
@@ -534,7 +537,7 @@ export function Slider(props: SliderProps) {
         <IOSTrack
           theme={theme}
           grips={grips}
-          centers={held ? glides.current : values.map(center)}
+          centers={held ? glides : values.map(center)}
           edge={thumb / 2}
           ticks={dots}
           control={control}

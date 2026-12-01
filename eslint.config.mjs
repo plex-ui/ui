@@ -49,9 +49,16 @@ const eslintConfig = defineConfig([
     rules: Object.fromEntries(compilerRules.map((rule) => [rule, "warn"])),
   },
   // Vue composables run in setup(), not React's render/hook lifecycle.
-  // Keep TypeScript checks; React hook rules do not apply to the Vue package or the Vue docs demos.
+  // Keep TypeScript checks; React hook rules do not apply to the Vue package or the Vue docs demos,
+  // nor to the parity tests whose Vue probes call composables named use* in setup().
   {
-    files: ["packages/vue/**/*.ts", "components/docs/vue/**/*.ts"],
+    files: [
+      "packages/vue/**/*.ts",
+      "components/docs/vue/**/*.ts",
+      "tests/parity/composables.test.tsx",
+      "tests/parity/review-phase3.test.tsx",
+      "tests/parity/sidebar.test.tsx",
+    ],
     rules: {
       "react-hooks/rules-of-hooks": "off",
       "react-hooks/exhaustive-deps": "off",

@@ -92,9 +92,10 @@ type Shared = {
   cancelLabel: string
   okLabel: string
   testID?: string
-  /** One of the parts' pickers is open (or just closed): a press that reaches the row from inside it opens no other. */
-  busy: { current: boolean }
 }
+
+/** One of the parts' pickers is open (or just closed): a press that reaches the row from inside it opens no other. */
+type Busy = { current: boolean }
 
 /**
  * A date and time picker. On iOS UIDatePicker of iOS 27.2: `compact`, the date and the time in two capsules 8 apart
@@ -129,7 +130,6 @@ export function DatePicker({
   const theme = useTheme()
   const busy = useRef(false)
   const shared: Shared = {
-    busy,
     value,
     set: (next) => onChange(clampDate(next, min, max)),
     min,
@@ -155,13 +155,13 @@ export function DatePicker({
       </View>
     )
   }
-  if (display === "inline") return <InlinePicker shared={shared} mode={mode} timeLabel={timeLabel} style={style} />
-  return <Compact shared={shared} mode={mode} style={style} />
+  if (display === "inline") return <InlinePicker shared={shared} busyRef={busy} mode={mode} timeLabel={timeLabel} style={style} />
+  return <Compact shared={shared} busyRef={busy} mode={mode} style={style} />
 }
 DatePicker.displayName = "DatePicker"
 
 /** The compact parts, at a row's end: they take the room after the label (two capsules pass its 60%), set at its end. */
-function Compact({ shared, mode, style }: { shared: Shared; mode: DatePickerMode; style?: StyleProp<ViewStyle> }) {
+function Compact({ shared, busyRef, mode, style }: { shared: Shared; busyRef: Busy; mode: DatePickerMode; style?: StyleProp<ViewStyle> }) {
   const row = useContext(RowEndContext)
   const fill = row?.fill
   useEffect(() => {
@@ -171,8 +171,8 @@ function Compact({ shared, mode, style }: { shared: Shared; mode: DatePickerMode
   }, [fill])
   return (
     <View style={[styles.parts, row ? styles.atEnd : null, style]} testID={shared.testID}>
-      {mode !== "time" ? <Part shared={shared} kind="date" first /> : null}
-      {mode !== "date" ? <Part shared={shared} kind="time" first={mode === "time"} /> : null}
+      {mode !== "time" ? <Part shared={shared} busyRef={busyRef} kind="date" first /> : null}
+      {mode !== "date" ? <Part shared={shared} busyRef={busyRef} kind="time" first={mode === "time"} /> : null}
     </View>
   )
 }
@@ -421,7 +421,7 @@ function timeColumns(shared: Shared, base: Date, set: (next: Date) => void, andr
 }
 
 /** One part of a compact picker: the date or the time. */
-function Part({ shared, kind, first }: { shared: Shared; kind: "date" | "time"; first: boolean }) {
+function Part({ shared, busyRef, kind, first }: { shared: Shared; busyRef: Busy; kind: "date" | "time"; first: boolean }) {
   const theme = useTheme()
   const row = useContext(RowEndContext)
   const hold = useContext(RowHoldContext)
@@ -430,17 +430,18 @@ function Part({ shared, kind, first }: { shared: Shared; kind: "date" | "time"; 
   // that closes it, the row opens nothing
   const setOpen = (next: boolean) => {
     if (next) {
-      if (shared.busy.current) return
-      shared.busy.current = true
-    } else setTimeout(() => (shared.busy.current = false), 0)
+      if (busyRef.current) return
+      busyRef.current = true
+    } else setTimeout(() => (busyRef.current = false), 0)
     setOwnOpen(next)
   }
   const screen = useWindowDimensions().width
   const { value, disabled, locale, hour12, ariaLabel, testID } = shared
-  if (disabled && open) {
-    shared.busy.current = false
-    setOwnOpen(false)
-  }
+  // Disabled, an open picker closes, and the row takes presses again
+  if (disabled && open) setOwnOpen(false)
+  useEffect(() => {
+    if (disabled) busyRef.current = false
+  }, [disabled, busyRef])
   const text = value == null ? null : kind === "date" ? formatDate(value, locale) : formatTime(value, locale, hour12)
   const shown = text ?? shared.placeholder[kind]
   const partID = testID ? `${testID}-${kind}` : undefined
@@ -649,7 +650,7 @@ function AndroidTimeDialog({ shared, open, onClose, partID }: { shared: Shared; 
 }
 
 /** The calendar in place; with the time, a Time row under it whose value opens the time's picker. */
-function InlinePicker({ shared, mode, timeLabel, style }: { shared: Shared; mode: DatePickerMode; timeLabel: string; style?: StyleProp<ViewStyle> }) {
+function InlinePicker({ shared, busyRef, mode, timeLabel, style }: { shared: Shared; busyRef: Busy; mode: DatePickerMode; timeLabel: string; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme()
   const [width, setWidth] = useState(0)
   const { value, testID } = shared
@@ -663,7 +664,7 @@ function InlinePicker({ shared, mode, timeLabel, style }: { shared: Shared; mode
           {timeLabel}
         </Text>
         <RowEndContext.Provider value={{ fill: () => {} }}>
-          <Part shared={{ ...shared, ariaLabel: timeLabel }} kind="time" first={false} />
+          <Part shared={{ ...shared, ariaLabel: timeLabel }} busyRef={busyRef} kind="time" first={false} />
         </RowEndContext.Provider>
       </View>
     ) : null

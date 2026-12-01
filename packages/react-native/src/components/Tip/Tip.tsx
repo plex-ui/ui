@@ -14,6 +14,8 @@ import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type Bu
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { useMenuAnchor } from "../Menu/Menu"
 import { criticalSpringEasing } from "../../internal/motion"
+import { titleDescriptionGap } from "../../internal/titleGap"
+import { typeStyle } from "../../theme/typography"
 import { Text, TextColorProvider } from "../Text/Text"
 
 /** Material's text button sets its label 12dp in: the row moves out by as much, so the labels line up with the text. */
@@ -493,6 +495,8 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
   // iOS's tip with button actions is TipKit's mini tip (its kit's Hint View): 22 over the title, 4 between the title
   // and the message, 22 from the words to the action and 16 under it
   const miniTip = !android && hasActions && buttons
+  // The description under the title by the pair's gap (--title-description-gap), 4 in a mini tip
+  const descriptionGap = titleDescriptionGap(theme, typeStyle(theme.platform, "headline"), typeStyle(theme.platform, "subheadline"), miniTip ? 4 : undefined)
   const textStart = hasIcon ? m.iconFrame + m.iconGap : 0
   return (
     <View
@@ -526,7 +530,7 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
         <Text variant="headline">{title}</Text>
         {isRenderable(description) ? (
           <TextColorProvider value={descriptionColor}>
-            <Text variant="subheadline" color={descriptionColor} style={android ? styles.androidDescription : miniTip ? styles.miniDescription : null}>
+            <Text variant="subheadline" color={descriptionColor} style={{ marginTop: descriptionGap }}>
               {description}
             </Text>
           </TextColorProvider>
@@ -1188,10 +1192,8 @@ const styles = StyleSheet.create({
   tip: { position: "relative", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", alignSelf: "stretch", borderCurve: "continuous" },
   icon: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   message: { flex: 1, minWidth: 0 },
-  androidDescription: { marginTop: 2 },
   actions: { flexBasis: "100%", flexGrow: 1, flexDirection: "column" },
   buttons: { gap: 10 },
-  miniDescription: { marginTop: 4 },
   tipKitButtons: { flexDirection: "row", gap: 8 },
   tipKitAction: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 48 },
   androidActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

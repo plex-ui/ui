@@ -3,6 +3,7 @@ import type { Table } from "@tanstack/vue-table"
 import { Button } from "../Button/index.js"
 import { ChevronLeftMd, ChevronRightMd } from "../Icon/index.js"
 import s from "@plexui/styles/components/DataTable/DataTable.module.css"
+import type { AnyRow } from "./rows.js"
 
 // Vue port of packages/ui/src/components/DataTable/DataTablePagination.tsx.
 //
@@ -41,7 +42,7 @@ const DataTablePaginationComponent = defineComponent({
   name: "DataTablePagination",
   props: {
     /** The TanStack table instance */
-    table: { type: Object as PropType<Table<any>>, required: true },
+    table: { type: Object as PropType<Table<AnyRow>>, required: true },
   },
   setup(props) {
     const selectRef = ref<HTMLSelectElement>()

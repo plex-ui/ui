@@ -672,13 +672,15 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // It grows from the middle of the edge it is tied to: its top as it opens down, its bottom as it opens up
   let opensUp = size != null && !fitsBelow
   // A preview wider than the screen less 16 a side is scaled down about its middle to fit, as iOS 27.2 shrinks a
-  // lifted cell or card, and one that would cross the 16 is moved in: `seen` is where it shows
+  // lifted cell or card, and one partly off the screen is moved in to 16 from its side; one on the screen and no wider
+  // stays where it is, as Messages keeps a bubble whose tail reaches nearer the side than 16: `seen` is where it shows
   const fit = 16
   const fitScale = context && box.width > window.width - fit * 2 ? (window.width - fit * 2) / box.width : 1
   const seenWidth = box.width * fitScale
   const seenHeight = box.height * fitScale
+  const staysPut = fitScale === 1 && box.x >= 0 && box.x + box.width <= window.width
   const seen = {
-    x: context && box.width > 0 ? Math.max(fit, Math.min(box.x + (box.width - seenWidth) / 2, window.width - fit - seenWidth)) : box.x,
+    x: context && box.width > 0 && !staysPut ? Math.max(fit, Math.min(box.x + (box.width - seenWidth) / 2, window.width - fit - seenWidth)) : box.x,
     y: box.y + (box.height - seenHeight) / 2,
     width: seenWidth,
     height: seenHeight,

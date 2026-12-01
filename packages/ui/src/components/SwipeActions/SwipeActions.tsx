@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type SVGProps,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react"
@@ -106,6 +107,20 @@ type Gesture = {
 
 /** The open row: opening another one closes it, as a list keeps one row open. */
 let closeOpenRow: (() => void) | null = null
+
+/** The time of a finger's moves, for its speed (Vue's SwipeActions reads the same clock). Read in handlers only. */
+const gestureClock = () => performance.now()
+
+/** A row takes the open row's place: the one open before closes. */
+function claimOpenRow(closer: () => void) {
+  if (closeOpenRow && closeOpenRow !== closer) closeOpenRow()
+  closeOpenRow = closer
+}
+
+/** A row closes (or goes): it no longer stands open. */
+function releaseOpenRow(closer: () => void) {
+  if (closeOpenRow === closer) closeOpenRow = null
+}
 
 /** The row keeps the finger past its edges; a pointer that is no longer active (it lifted between events) cannot be held. */
 const capture = (element: Element, pointerId: number) => {
@@ -228,7 +243,7 @@ export function SwipeActions({
   })
 
   /** One function for the life of the row, so the list knows which row is open; another row that opens ends this one's gesture too. */
-  const closer = useRef(() => {
+  const [closer] = useState(() => () => {
     const state = latest.current.release()
     if (state) {
       setSwiping(false)
@@ -237,7 +252,7 @@ export function SwipeActions({
     }
     latest.current.lockWheel()
     latest.current.close()
-  }).current
+  })
 
   /** No action of the row keeps the focus. */
   const blurActions = () => {
@@ -251,15 +266,12 @@ export function SwipeActions({
     lockWheel()
     // A closed row hides its actions, so none keeps the focus (Enter would run a hidden action).
     blurActions()
-    if (closeOpenRow === closer) closeOpenRow = null
+    releaseOpenRow(closer)
     move(0)
   }
 
   /** This row takes the place of the open one. */
-  const claim = () => {
-    if (closeOpenRow && closeOpenRow !== closer) closeOpenRow()
-    closeOpenRow = closer
-  }
+  const claim = () => claimOpenRow(closer)
 
   /** Shows a side as wide as its actions (`width` when known), or closes the row when that side has none (any more). */
   const open = (side: SwipeActionsSide, width = widthOf(side)) => {
@@ -353,7 +365,7 @@ export function SwipeActions({
     if (state.swiping) {
       suppressClick.current = true
       setSwiping(false)
-      settle(state, performance.now() - state.time <= FLICK_WINDOW ? state.velocity : 0)
+      settle(state, gestureClock() - state.time <= FLICK_WINDOW ? state.velocity : 0)
     } else if (state.start !== 0) {
       if (state.swiping === undefined) suppressClick.current = true
       close()
@@ -436,7 +448,9 @@ export function SwipeActions({
     }, WHEEL_IDLE)
   }
 
-  latest.current = { close, release, finish, cancel, sync, fit, wheel: handleWheel, lockWheel }
+  useLayoutEffect(() => {
+    latest.current = { close, release, finish, cancel, sync, fit, wheel: handleWheel, lockWheel }
+  })
 
   // After each render, and whenever the actions change size, an open row takes their width and a symbol its shape.
   useEffect(() => {
@@ -464,7 +478,7 @@ export function SwipeActions({
       observer.current?.disconnect()
       observer.current = null
       latest.current.release()
-      if (closeOpenRow === closer) closeOpenRow = null
+      releaseOpenRow(closer)
     }
   }, [closer, latest, timers])
 
@@ -510,7 +524,7 @@ export function SwipeActions({
       widths: { leading: widthOf("leading"), trailing: widthOf("trailing") },
       rowWidth: root.current?.clientWidth ?? 0,
       across: 0,
-      time: performance.now(),
+      time: gestureClock(),
       velocity: 0,
       detach: () => {
         window.removeEventListener("pointerup", handleUp, true)
@@ -525,7 +539,7 @@ export function SwipeActions({
     const across = (event.clientX - state.x) * (state.rtl ? -1 : 1)
     const down = event.clientY - state.y
     // The speed is the finger's latest, from every move, the ones within the slop too.
-    const now = performance.now()
+    const now = gestureClock()
     if (now > state.time) state.velocity = (across - state.across) / (now - state.time)
     state.across = across
     state.time = now

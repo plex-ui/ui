@@ -7,7 +7,6 @@ import {
   isValidElement,
   useCallback,
   useContext,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -473,7 +472,7 @@ function ToolbarSearch({ placement, fill, className, children, ref, ...restProps
     if (typeof ref === "function") return ref(node)
     if (ref) ref.current = node
   }, [ref])
-  useEffect(() => { if (!places) setOpen(false) }, [places])
+  if (!places && open) setOpen(false)
   useLayoutEffect(() => {
     if (places) followSearchButton(places, field.current)
   }, [places])
@@ -487,9 +486,7 @@ function ToolbarSearch({ placement, fill, className, children, ref, ...restProps
   // The button takes the field's name: "Search materials"
   const [name, setName] = useState("Search")
   useLayoutEffect(() => {
-    const input = field.current?.querySelector("input")
-    const next = input?.getAttribute("aria-label") || input?.placeholder || "Search"
-    if (next !== name) setName(next)
+    setName(fieldName(field.current))
   })
   const openSearch = () => {
     if (places) followSearchButton(places, field.current)
@@ -700,3 +697,9 @@ Toolbar.Content = ToolbarContent
 Toolbar.Group = ToolbarGroup
 Toolbar.Trailing = ToolbarTrailing
 Toolbar.Row = ToolbarRow
+
+/** A search field's name, from its input: its label, else its placeholder, else "Search". */
+function fieldName(field: HTMLElement | null) {
+  const input = field?.querySelector("input")
+  return input?.getAttribute("aria-label") || input?.placeholder || "Search"
+}

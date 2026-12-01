@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useId, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Button } from '@plexui/ui/components/Button';
 import { Dialog } from '@plexui/ui/components/Dialog';
 import { Field } from '@plexui/ui/components/Field';
@@ -46,7 +46,12 @@ export function ProductVariants({ value, onChange, wide }: {
   const editId = (variant: string) => `variant-edit-${id}-${variant}`;
   const listId = `variant-list-${id}`;
   const [listOpen, setListOpen] = useState(false);
-  useEffect(() => { if (wide) setListOpen(false); }, [wide]);
+  // Wide, the list stands open on the page: its sheet closes
+  const [wasWide, setWasWide] = useState(wide);
+  if (wide !== wasWide) {
+    setWasWide(wide);
+    if (wide) setListOpen(false);
+  }
   const listHeading = useRef<HTMLDivElement>(null);
   const listTrigger = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);

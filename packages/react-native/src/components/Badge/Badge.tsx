@@ -405,7 +405,7 @@ function BadgeView({
         {({ pressed }) => (
           <>
             {/* A browser takes no hitSlop: the touch area is a clear layer reaching as far round the badge */}
-            {Platform.OS === "web" ? <View aria-hidden pointerEvents="auto" style={[styles.reach, { top: -reach, bottom: -reach }]} /> : null}
+            {Platform.OS === "web" ? <View aria-hidden style={[styles.reach, { top: -reach, bottom: -reach }]} /> : null}
             {layer}
             {theme.isAndroid && pressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: withAlpha(colors.text, 0.1) }]} /> : null}
             {content}

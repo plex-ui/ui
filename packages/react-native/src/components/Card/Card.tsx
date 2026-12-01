@@ -1,8 +1,9 @@
-import { cloneElement, createContext, isValidElement, useContext, type ReactElement, type ReactNode } from "react"
-import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
+import { cloneElement, createContext, isValidElement, useContext, useState, type ReactElement, type ReactNode } from "react"
+import { Image, Platform, StyleSheet, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { flattenChildren } from "../../internal/children"
 import { space } from "../../internal/spacing"
+import { titleDescriptionGap } from "../../internal/titleGap"
 import { barShadow, controlHighlight, elevationShadow, withAlpha } from "../../theme/material"
 import { ThemeProvider, useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -27,8 +28,15 @@ export type CardProps = {
    * the description that color at 80%. The press is a veil of that text color.
    */
   color?: CardColor
-  /** Makes the whole card a button. */
+  /** Makes the whole card a button, or with `pressTarget="title"` a card that opens on a tap and keeps its own controls. */
   onPress?: () => void
+  /**
+   * What a screen reader and the keyboard reach the card's `onPress` by. `card`: the whole card is one button, which
+   * then holds no controls of its own. `title`: a tap anywhere on the card still opens it, but its Card.Title is the
+   * button (named by `accessibilityLabel` when given), and the card's own buttons, links and page control stay
+   * controls of their own, apart from it (on the web no button in a button). @default "card"
+   */
+  pressTarget?: "card" | "title"
   /** Shows the press of a card whose own parts take it. */
   interactive?: boolean
   accessibilityLabel?: string
@@ -37,7 +45,15 @@ export type CardProps = {
 }
 
 /** `padding`: the card's own (0 on a ghost card); `inset`: its size's, which a picture's caption keeps. */
-type CardContext = { padding: number; inset: number; radius: number; theme: Theme; ink?: string }
+type CardContext = { padding: number; inset: number; radius: number; theme: Theme; ink?: string; opens?: TitleOpens }
+/** A node of a browser's page, as much of it as the card asks (the kit's types leave the DOM out). */
+type WebNode = { closest?: (selector: string) => WebNode | null; contains?: (node: WebNode) => boolean }
+
+/** What a card's own controls are in a browser: a tap inside one is the control's, not the card's. */
+const CONTROLS = 'button, a[href], input, select, textarea, [role="button"], [role="link"], [role="tab"], [role="slider"], [role="adjustable"], [role="switch"], [role="checkbox"], [role="radio"], [role="menuitem"]'
+
+/** A card whose title opens it (`pressTarget="title"`): its press, its name and the card's pressed look. */
+type TitleOpens = { onPress: () => void; label?: string; pressed: (pressed: boolean) => void }
 const Context = createContext<CardContext | null>(null)
 
 /** A card's place in a joined Card.Group: its corners are the group's at the ends and square between. */
@@ -66,6 +82,8 @@ function useCard(part: string) {
 }
 
 const PADDING: Record<CardSize, number> = { sm: 12, md: 16, lg: 20 }
+/** The gap Android's header keeps between its title and description (and any words after them). */
+const ANDROID_HEADER_GAP = 2
 /** The web card's gaps between its parts, in steps of `--spacing`: 12, 16 and 20. */
 const GAP_STEPS: Record<CardSize, number> = { sm: 3, md: 4, lg: 5 }
 
@@ -107,8 +125,24 @@ export function cardColors(theme: Theme, color: CardColor) {
   return { fill: theme.color(`--color-background-${color}-solid`), ink: theme.color(`--color-text-${color}-solid`, "#FFFFFF") }
 }
 
-function CardRoot({ children, variant = "outline", size = "md", color, onPress, interactive = false, accessibilityLabel, testID, style }: CardProps) {
+function CardRoot({ children, variant = "outline", size = "md", color, onPress, pressTarget = "card", interactive = false, accessibilityLabel, testID, style }: CardProps) {
   const theme = useTheme()
+  // A card its title opens: the title is the button, the card's surface a tap area of no role, pressed with the title
+  const byTitle = onPress != null && pressTarget === "title"
+  const [titlePressed, setTitlePressed] = useState(false)
+  const opens = byTitle ? { onPress, label: accessibilityLabel, pressed: setTitlePressed } : undefined
+  // A tap on the surface opens the card, one on a control of its own does not: in a browser a control that takes the
+  // gesture (a page control) still lets the click reach the card, so a click inside a control is left to it
+  const surfacePress =
+    byTitle && Platform.OS === "web"
+      ? (event: GestureResponderEvent) => {
+          const target = (event.nativeEvent as unknown as { target?: WebNode }).target
+          const root = event.currentTarget as unknown as WebNode
+          const control = target?.closest?.(CONTROLS)
+          if (control && control !== root && root.contains?.(control)) return
+          onPress?.()
+        }
+      : onPress
   const tint = color ? cardColors(theme, color) : null
   const inset = theme.isAndroid ? (size === "lg" ? 24 : size === "sm" ? 12 : 16) : theme.length(`--card-padding-${size}`, PADDING[size])
   // A ghost card has no padding, as the web's: its parts stand at its edges, unclipped (it has no fill to clip to)
@@ -141,13 +175,13 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
     style,
   ]
   const content = tint ? (
-    <Context.Provider value={{ padding, inset, radius, theme, ink: tint.ink }}>
+    <Context.Provider value={{ padding, inset, radius, theme, ink: tint.ink, opens }}>
       <TextColorProvider value={tint.ink}>
         <IconDefaultsProvider color={tint.ink}>{body}</IconDefaultsProvider>
       </TextColorProvider>
     </Context.Provider>
   ) : (
-    <Context.Provider value={{ padding, inset, radius, theme }}>{body}</Context.Provider>
+    <Context.Provider value={{ padding, inset, radius, theme, opens }}>{body}</Context.Provider>
   )
   if (onPress || interactive) {
     // Android: the press of a row in a section (the settings list selector), as a List row's
@@ -156,12 +190,15 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
     const nativeRipple = theme.isAndroid && Platform.OS === "android"
     return (
       <Pressable
-        // A card that only shows the press of its own parts is no element of its own for a screen reader
-        accessible={!!onPress}
-        focusable={!!onPress}
-        accessibilityRole={onPress ? "button" : undefined}
-        accessibilityLabel={accessibilityLabel}
-        onPress={onPress}
+        // A card that only shows the press of its own parts, or that its title opens, is no element of its own for a
+        // screen reader or the keyboard
+        accessible={!!onPress && !byTitle}
+        focusable={!!onPress && !byTitle}
+        // react-native-web keys the tab order to tabIndex, not focusable
+        tabIndex={onPress && !byTitle ? 0 : -1}
+        accessibilityRole={onPress && !byTitle ? "button" : undefined}
+        accessibilityLabel={byTitle ? undefined : accessibilityLabel}
+        onPress={surfacePress}
         android_ripple={nativeRipple ? { color: layer, foreground: true } : undefined}
         testID={testID}
         style={box}
@@ -169,7 +206,8 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
         {({ pressed }) => (
           <>
             {content}
-            {pressed && !nativeRipple ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: layer }]} /> : null}
+            {/* The title's press too, where the card's ripple does not see it */}
+            {(pressed && !nativeRipple) || titlePressed ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: layer }]} /> : null}
           </>
         )}
       </Pressable>
@@ -185,32 +223,63 @@ CardRoot.displayName = "Card"
 
 type SlotProps = { children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }
 
+/** Where a header's actions stand beside its words: on the first line (`start`) or on the words' middle (`center`). */
+const HeaderAlignContext = createContext<"start" | "center">("start")
+
+export type CardHeaderProps = SlotProps & {
+  /**
+   * Where the actions at the end stand: `start` on the title's line, reaching 4 over it as a 44 button's glyph sits on
+   * the line; `center` on the middle of the title and description together. @default "start"
+   */
+  align?: "start" | "center"
+}
+
 /** The title, the description and an action at its end. */
-function CardHeader({ children, style, testID }: SlotProps) {
+function CardHeader({ children, style, testID, align = "start" }: CardHeaderProps) {
   const { theme } = useCard("Card.Header")
   const parts = flattenChildren(children)
   const atEnd = (child: ReactNode) => isValidElement(child) && (child.type === CardAction || child.type === CardValue)
   const actions = parts.filter(atEnd)
-  const text = parts.filter((child) => !atEnd(child))
+  // A description stands under the title by the pair's gap, and under another description as the next line of its words
+  const text = parts
+    .filter((child) => !atEnd(child))
+    .map((child, index, all) => {
+      if (!isValidElement(child) || child.type !== CardDescription) return child
+      const before = all[index - 1]
+      return cloneElement(child as ReactElement<DescriptionProps>, { after: isValidElement(before) && before.type === CardTitle ? "title" : index > 0 ? "words" : "none" })
+    })
   return (
     // A value stands on the title's baseline, as a summary card's figure beside its name
-    <View testID={testID} style={[styles.header, parts.some((child) => isValidElement(child) && child.type === CardValue) ? styles.baseline : null, style]}>
+    <View
+      testID={testID}
+      style={[styles.header, parts.some((child) => isValidElement(child) && child.type === CardValue) ? styles.baseline : align === "center" ? styles.centered : null, style]}
+    >
       <View style={[styles.headerText, theme.isAndroid ? styles.androidHeaderText : null]}>{text}</View>
-      {actions}
+      <HeaderAlignContext.Provider value={align}>{actions}</HeaderAlignContext.Provider>
     </View>
   )
 }
 CardHeader.displayName = "Card.Header"
 
+/** A card title's size and line: the phone's tokens on iOS, Material's Title Medium on Android unless a brand sets its own. */
+function cardTitleType(theme: Theme, overrides: Record<string, unknown> | null | undefined) {
+  if (!theme.isAndroid) return { fontSize: theme.length("--card-title-font-size", 17), lineHeight: theme.length("--card-title-line-height", 22) }
+  const type = materialType.titleMedium
+  return {
+    fontSize: overrides?.["--card-title-font-size"] != null ? theme.length("--card-title-font-size", type.fontSize) : type.fontSize,
+    lineHeight: overrides?.["--card-title-line-height"] != null ? theme.length("--card-title-line-height", type.lineHeight) : type.lineHeight,
+  }
+}
+
 function CardTitle({ children }: { children: ReactNode }) {
-  const { theme, ink } = useCard("Card.Title")
+  const { theme, ink, opens } = useCard("Card.Title")
   // A brand's title (the shared tokens are the phone layer's own): its color on a card of its own fill, its size on Android
   const overrides = useThemeOverrides()
   const type = theme.isAndroid ? materialType.titleMedium : { fontSize: theme.length("--card-title-font-size", 17), lineHeight: theme.length("--card-title-line-height", 22) }
   // The web's title keeps spacing(1.5) under it, which a description takes back
-  return (
+  const text = (
     <Text
-      accessibilityRole="header"
+      accessibilityRole={opens ? undefined : "header"}
       weight={theme.isAndroid ? "medium" : "semibold"}
       color={!ink && overrides?.["--card-title-color"] != null ? theme.color("--card-title-color") : undefined}
       style={[
@@ -224,16 +293,40 @@ function CardTitle({ children }: { children: ReactNode }) {
       {children}
     </Text>
   )
+  if (!opens) return text
+  // A card its title opens (`pressTarget="title"`): the title is the card's button, pressing the card with it
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={opens.label}
+      onPress={opens.onPress}
+      onPressIn={() => opens.pressed(true)}
+      onPressOut={() => opens.pressed(false)}
+      style={styles.titleTarget}
+    >
+      {text}
+    </Pressable>
+  )
 }
 CardTitle.displayName = "Card.Title"
 
-function CardDescription({ children }: { children: ReactNode }) {
+type DescriptionProps = {
+  children: ReactNode
+  /** What the header set it under (Card.Header tells): a title, other words, or nothing. A description elsewhere is under a title. */
+  after?: "title" | "words" | "none"
+}
+
+function CardDescription({ children, after = "title" }: DescriptionProps) {
   const { theme, ink } = useCard("Card.Description")
+  const overrides = useThemeOverrides()
   const type = theme.isAndroid ? materialType.bodyMedium : { fontSize: theme.length("--card-description-font-size", 15), lineHeight: theme.length("--card-description-line-height", 20) }
+  // Under the title by the pair's gap (--title-description-gap): on iOS past the spacing the title keeps under it, on
+  // Android past the header's gap of 2
+  const gap = titleDescriptionGap(theme, cardTitleType(theme, overrides), type)
   return (
     <Text
       color={ink ? withAlpha(ink, 0.8) : theme.isAndroid ? "secondary" : theme.color("--card-description-color", theme.colors.textSecondary)}
-      style={[{ fontSize: type.fontSize, lineHeight: type.lineHeight }, theme.isIOS ? { marginTop: -space(theme, 1.5) } : null]}
+      style={[{ fontSize: type.fontSize, lineHeight: type.lineHeight, marginTop: after === "title" ? gap - (theme.isIOS ? space(theme, 1.5) : ANDROID_HEADER_GAP) : after === "words" && theme.isAndroid ? -ANDROID_HEADER_GAP : 0 }]}
     >
       {children}
     </Text>
@@ -264,8 +357,12 @@ CardFooter.displayName = "Card.Footer"
 
 /** An action at the end of the header (a menu or a close button). */
 function CardAction({ children, style, testID }: SlotProps) {
+  const { theme } = useCard("Card.Action")
+  const centered = useContext(HeaderAlignContext) === "center"
+  // Its buttons in a row, as far apart as the card's token sets (12 on iOS, 8 on Android)
+  const gap = theme.length(theme.isAndroid ? "--card-action-gap-android" : "--card-action-gap", theme.isAndroid ? 8 : 12)
   return (
-    <View testID={testID} style={[styles.action, style]}>
+    <View testID={testID} style={[styles.action, { gap }, centered ? styles.actionCentered : null, style]}>
       {children}
     </View>
   )
@@ -428,6 +525,10 @@ function CardMedia({
       : { fontSize: theme.length("--card-title-font-size", 17), lineHeight: theme.length("--card-title-line-height", 22) }
   const bodyType = theme.isAndroid ? materialType.bodyMedium : large ? { fontSize: 15, lineHeight: 20 } : { fontSize: theme.length("--card-description-font-size", 15), lineHeight: theme.length("--card-description-line-height", 20) }
   const titleSize = large ? { fontSize: theme.length("--media-card-title-font-size", titleType.fontSize), lineHeight: theme.length("--media-card-title-line-height", titleType.lineHeight) } : titleType
+  // The words' gap (4 in a large card and in Android's under the media, 2 in a small one), and the description under the
+  // title by the pair's: the token in a small card, at least the gap its words keep
+  const wordsGap = large ? 4 : 2
+  const pairGap = titleDescriptionGap(theme, titleSize, bodyType, large ? 4 : undefined)
   // The words over the media: white, or the brand's ink; under it (Android's large card) the card's own colors
   const ink = under ? (cardInk ?? theme.material.onSurface) : theme.color("--media-card-ink", "#ffffff")
   const soft = under ? (cardInk ? withAlpha(cardInk, 0.8) : theme.material.onSurfaceVariant) : withAlpha(ink, 0.8)
@@ -447,7 +548,7 @@ function CardMedia({
         </Text>
       ) : null}
       {description != null ? (
-        <Text color={soft} style={{ fontSize: bodyType.fontSize, lineHeight: bodyType.lineHeight }}>
+        <Text color={soft} style={{ fontSize: bodyType.fontSize, lineHeight: bodyType.lineHeight, marginTop: title != null ? pairGap - wordsGap : 0 }}>
           {description}
         </Text>
       ) : null}
@@ -490,7 +591,7 @@ function CardMedia({
         />
       ) : null}
       {caption && !under ? (
-        <View style={[styles.caption, { padding: large ? theme.length("--card-padding-lg", PADDING.lg) : inset, gap: large ? 4 : 2 }]}>
+        <View style={[styles.caption, { padding: large ? theme.length("--card-padding-lg", PADDING.lg) : inset, gap: wordsGap }]}>
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, large ? styles.scrimLarge : styles.scrim]} />
           {words}
         </View>
@@ -525,11 +626,14 @@ const styles = StyleSheet.create({
   ghost: { overflow: "visible" },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   headerText: { flex: 1, minWidth: 0 },
-  androidHeaderText: { gap: 2 },
+  androidHeaderText: { gap: ANDROID_HEADER_GAP },
   content: { gap: 8 },
   footer: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginTop: 4 },
   footerEnd: { justifyContent: "flex-end" },
-  action: { marginTop: -4, marginEnd: -4 },
+  action: { flexDirection: "row", alignItems: "center", marginTop: -4, marginEnd: -4 },
+  actionCentered: { marginTop: 0 },
+  centered: { alignItems: "center" },
+  titleTarget: { alignSelf: "stretch" },
   value: {},
   baseline: { alignItems: "baseline" },
   group: { alignSelf: "stretch" },

@@ -1,4 +1,4 @@
-import { TabBar, Text, useTheme, type TabBarBackground } from "@plexui/react-native"
+import { TabBar, Text, useTabBarMetrics, useTheme, type TabBarBackground } from "@plexui/react-native"
 import { Grid, Home, Music, PlayCircle, PlusLg, Pulse, Stack } from "@plexui/react-native/icons"
 import { useState, type ReactNode } from "react"
 import { StyleSheet, View } from "react-native"
@@ -87,6 +87,7 @@ export function TabBarScreen() {
             {Tabs({})}
           </TabBar>
         </Frame>
+        <AccessoryMetrics />
       </Section>
       <Section title="Minimized" note={theme.isAndroid ? "The Android tab bar does not minimize" : "The selected tab alone in a 48pt circle; a tap expands it"}>
         <Frame striped testID="tab-bar-minimized">
@@ -116,3 +117,13 @@ export function TabBarScreen() {
 const styles = StyleSheet.create({
   playing: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 },
 })
+
+/** What `useTabBarMetrics` tells a screen of a bar with an accessory: how high its highest capsule stands. */
+function AccessoryMetrics() {
+  const metrics = useTabBarMetrics({ safeArea: false, accessory: true })
+  return (
+    <Text variant="footnote" color="secondary" testID="tab-bar-accessory-metrics">
+      {`Capsule ${metrics.capsuleHeight} at ${metrics.bottom}, accessory ${metrics.accessoryHeight} ${metrics.accessoryGap} over it, top ${metrics.top}`}
+    </Text>
+  )
+}

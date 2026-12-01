@@ -84,22 +84,23 @@ test.describe("iOS", () => {
     expect(time.font!.size).toBe("14px")
     expect(time.baseline!).toBeCloseTo(23, 1)
     expect(time.box!.x + time.box!.width).toBeCloseTo(long.width - 16, 0)
-    // The message 15 in two lines on baselines 42.33 and 61.33: the room under the name is the room between its lines
+    // The message 15 in two lines on baselines 42.64 and 61.64: its words stand as far under the name's as under each
+    // other's (a third of a point under the messenger's 42.33, where the name's 16 left less room under its words)
     expect(message.font!.size).toBe("15px")
-    expect(message.baseline!).toBeCloseTo(42.33, 1)
+    expect(message.baseline!).toBeCloseTo(42.64, 1)
     expect(message.box!.height).toBeCloseTo(38, 1)
     // The hairline from the words' start to 16 before the end
     expect(long.line!.x).toBeCloseTo(86, 1)
     expect(long.line!.x + long.line!.width).toBeCloseTo(long.width - 16, 1)
   })
 
-  test("a group's author has a line of its own over one line of the message, on baselines 42.33 and 58.33", async ({ page }) => {
+  test("a group's author has a line of its own over one line of the message, on baselines 42.64 and 58.64", async ({ page }) => {
     const measured = await row(page, "row-pinned-group")
     const author = leaf(measured, "Anna")
     const message = leaf(measured, "The cabin is booked for Saturday, bring warm socks")
-    expect(author.baseline!).toBeCloseTo(42.33, 1)
+    expect(author.baseline!).toBeCloseTo(42.64, 1)
     expect(author.font!.size).toBe("15px")
-    expect(message.baseline!).toBeCloseTo(58.33, 1)
+    expect(message.baseline!).toBeCloseTo(58.64, 1)
     expect(message.box!.height).toBeCloseTo(19, 1)
   })
 
@@ -211,7 +212,7 @@ test.describe("iOS", () => {
     expect(typing.font!.size).toBe("15px")
     // The dots' box of 24 from 83, the words after it, 1 lower than the message's first line
     expect(typing.box!.x).toBeCloseTo(86 - 3 + 24, 1)
-    expect(typing.baseline!).toBeCloseTo(43.33, 1)
+    expect(typing.baseline!).toBeCloseTo(43.64, 1)
     expect(measured.leaves.some((item) => item.text === "Did you get the photos?")).toBe(false)
     const dots = await page.getByTestId("row-typing").evaluate((root) =>
       Array.from(root.querySelectorAll("div")).filter((element) => Math.abs(element.getBoundingClientRect().width - 24) < 0.1 && Math.abs(element.getBoundingClientRect().height - 16) < 0.1).length,
@@ -231,10 +232,10 @@ test.describe("iOS", () => {
       range.selectNodeContents(words)
       return { x: box.x - origin.x, y: box.y - origin.y, height: box.height, radius: getComputedStyle(thumb).borderTopLeftRadius, words: range.getBoundingClientRect().x - origin.x }
     })
-    // The message's first line from 27.39 (its baseline on 42.33): the thumbnail 1 down on it
+    // The message's first line from 27.69 (its baseline on 42.64): the thumbnail 1 down on it
     expect(photo).toMatchObject({ height: 18, radius: "2px" })
     expect(photo.x).toBeCloseTo(87, 1)
-    expect(Math.abs(photo.y - 28.39)).toBeLessThan(0.1)
+    expect(Math.abs(photo.y - 28.69)).toBeLessThan(0.1)
     expect(photo.words).toBeCloseTo(109, 0)
   })
 
