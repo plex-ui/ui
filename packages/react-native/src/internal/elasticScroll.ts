@@ -58,18 +58,19 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
   }
   const size = () => Math.max(1, horizontal ? node.clientWidth : node.clientHeight)
   // The stretch past an end, shown by moving the content: past the far end it moves on, past the near one back. The
-  // content's own transform (an inverted list's) stays under it, and is its alone again once the stretch is gone
+  // content's own transform (an inverted list's) stays under it, and is its alone again once the stretch is gone. Both are
+  // read as each stretch starts, so a transform the caller changed since is the one kept and given back
   let band = 0
-  const inline = content.style.getPropertyValue("transform")
-  let own: string | null = null
+  let held: { inline: string; own: string } | null = null
   const show = (next: number) => {
     band = Math.abs(next) < 0.1 ? 0 : next
     if (band === 0) {
-      if (own !== null) content.style.setProperty("transform", inline)
-      own = null
+      if (held) content.style.setProperty("transform", held.inline)
+      held = null
       return
     }
-    if (own === null) own = view.getComputedStyle?.(content).transform ?? "none"
+    if (!held) held = { inline: content.style.getPropertyValue("transform"), own: view.getComputedStyle?.(content).transform ?? "none" }
+    const { own } = held
     const shift = horizontal ? `translateX(${-band}px)` : `translateY(${-band}px)`
     content.style.setProperty("transform", own && own !== "none" ? `${shift} ${own}` : shift)
   }

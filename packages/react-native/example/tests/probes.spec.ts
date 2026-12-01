@@ -2953,5 +2953,17 @@ test("a paging elastic scroll follows the mouse and rests on a page, its own tra
   await page.mouse.up()
   await expect.poll(async () => (await matrix()).e, { timeout: 2500 }).toBeCloseTo(0, 0)
   expect((await matrix()).d).toBe(-1)
+  // The caller turns it back: the next stretch keeps it upright and gives back the upright content
+  await page.getByTestId("elastic-pages-turn").click()
+  await expect.poll(async () => (await matrix()).d).toBe(1)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 100, y, { steps: 8 })
+  expect((await matrix()).e).toBeGreaterThan(10)
+  expect((await matrix()).d).toBe(1)
+  await page.mouse.up()
+  await expect.poll(async () => (await matrix()).e, { timeout: 2500 }).toBeCloseTo(0, 0)
+  await page.waitForTimeout(300)
+  expect((await matrix()).d).toBe(1)
 })
 

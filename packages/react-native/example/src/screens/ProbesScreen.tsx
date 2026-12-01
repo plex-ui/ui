@@ -1390,6 +1390,7 @@ function ListActionProbe() {
 /** A row of buttons wider than the screen in an ElasticScrollView: a mouse drags it, it glides, its ends stretch. */
 function ElasticRowProbe() {
   const [pressed, setPressed] = useState(0)
+  const [turned, setTurned] = useState(true)
   return (
     <View>
       <ElasticScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} testID="elastic-row">
@@ -1400,13 +1401,17 @@ function ElasticRowProbe() {
         ))}
       </ElasticScrollView>
       <Text variant="footnote" color="secondary" testID="elastic-row-state">{`Pressed ${pressed}`}</Text>
-      {/* Pages 200 wide that snap, their content turned over (a transform of the caller's own, kept under a stretch) */}
+      {/* Pages 200 wide that snap, their content turned over (a transform of the caller's own, kept under a stretch) until
+          the switch turns it back */}
+      <Button onPress={() => setTurned((value) => !value)} testID="elastic-pages-turn">
+        {turned ? "Turned" : "Upright"}
+      </Button>
       <ElasticScrollView
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         style={{ width: 200, height: 48, marginTop: 8 }}
-        contentContainerStyle={{ transform: [{ scaleY: -1 }] }}
+        contentContainerStyle={turned ? { transform: [{ scaleY: -1 }] } : null}
         testID="elastic-pages"
       >
         {["A", "B", "C"].map((name) => (
