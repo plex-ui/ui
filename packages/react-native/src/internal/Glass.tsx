@@ -171,13 +171,16 @@ const WEB_GLASS: Record<
   string,
   { fill: string; light: string; dark: string; filter: string; filterLight: string; filterDark: string; tone?: string; toneLight?: string; toneDark?: string }
 > = {
+  // The blur 14: iOS 27.2's tab bar glass over red bars 9 wide (ref-app tabs-glass-chart, 01.12) leaves a haze where
+  // 8 left the bars' shapes, and over black, white, red and blue columns its edges spread over 20pt and more; 14
+  // comes nearest to both (mean error 6.8 and 11.7 over the bars in light and dark, 8 gave 8.0 and 13.6)
   "--mobile-glass-background": {
     fill: "--mobile-glass-web-background",
     light: "rgba(255, 255, 255, 0.465)",
     dark: "rgba(190, 190, 190, 0.09)",
     filter: "--mobile-glass-web-backdrop-filter",
-    filterLight: "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)",
-    filterDark: "blur(8px) contrast(0.75) brightness(0.84) saturate(230%)",
+    filterLight: "blur(14px) contrast(0.806) brightness(1.091) saturate(190%)",
+    filterDark: "blur(14px) contrast(0.75) brightness(0.84) saturate(230%)",
   },
   // Pressed, a step more opaque: grayer in light (black 158, white 243), lighter in dark (black 62)
   "--mobile-glass-background-active": {
@@ -185,8 +188,8 @@ const WEB_GLASS: Record<
     light: "rgba(238, 238, 242, 0.62)",
     dark: "rgba(190, 190, 190, 0.22)",
     filter: "--mobile-glass-web-backdrop-filter",
-    filterLight: "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)",
-    filterDark: "blur(8px) contrast(0.75) brightness(0.84) saturate(230%)",
+    filterLight: "blur(14px) contrast(0.806) brightness(1.091) saturate(190%)",
+    filterDark: "blur(14px) contrast(0.75) brightness(0.84) saturate(230%)",
   },
   // The large segmented control's track, iOS 27.2's in a bar over a ground (ref-app seg-ground, 30.11, @3x): in light
   // black reads 130 through it, 28 144, gray 192, white 249, pink 255 132 167; in dark black 31, 28 58, gray 132, white

@@ -112,6 +112,13 @@
     --mobile-list-inset: var(--list-row-inset);
     --page-gutter: var(--mobile-layout-margin);
     --toolbar-gutter: var(--mobile-layout-margin);
+    /* The tab bar's items as iOS 27.2 draws them (ref-app tabs-glass-*, 01.12): the selected tab and a minimized
+       bar's circle in the tint (0/130/248 over light glass, 6/151/255 over dark, the kit's accent #0285FF), the
+       others in the label color (15 in light, 255 in dark, where the kit's gray-750/850 left 40 and 220 and a
+       white icon over a light backdrop in dark glass all but vanished). Android keeps its own (TabBar.module.css) */
+    --tab-bar-item-color: var(--color-text);
+    --tab-bar-item-color-selected: var(--color-accent);
+    --tab-bar-item-color-minimized: var(--color-accent);
     --field-row-padding-inline: var(--list-row-inset);
     --control-size-sm: 44px;
     --control-size-md: 44px;

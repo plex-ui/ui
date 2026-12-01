@@ -1857,6 +1857,9 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--mobile-list-inset": "var(--list-row-inset)",
       "--page-gutter": "var(--mobile-layout-margin)",
       "--toolbar-gutter": "var(--mobile-layout-margin)",
+      "--tab-bar-item-color": "var(--color-text)",
+      "--tab-bar-item-color-selected": "var(--color-accent)",
+      "--tab-bar-item-color-minimized": "var(--color-accent)",
       "--field-row-padding-inline": "var(--list-row-inset)",
       "--control-size-sm": "44px",
       "--control-size-md": "44px",
@@ -2337,7 +2340,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2168,
+    "order": 2171,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2355,7 +2358,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2169,
+    "order": 2172,
     "when": {
       "maxWidth": 575
     },
@@ -4019,9 +4022,9 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--tab-bar-icon-box": 28,
     "--tab-bar-icon-size": 28,
     "--tab-bar-item-background-selected": "rgba(13, 13, 13, 0.08)",
-    "--tab-bar-item-color": "#282828",
-    "--tab-bar-item-color-minimized": "#0d0d0d",
-    "--tab-bar-item-color-selected": "#0d0d0d",
+    "--tab-bar-item-color": "#0d0d0d",
+    "--tab-bar-item-color-minimized": "#0285ff",
+    "--tab-bar-item-color-selected": "#0285ff",
     "--tab-bar-item-height": 54,
     "--tab-bar-item-width": 85,
     "--tab-bar-label-font-size": 10,
@@ -5825,9 +5828,9 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--tab-bar-icon-box": 28,
     "--tab-bar-icon-size": 28,
     "--tab-bar-item-background-selected": "rgba(255, 255, 255, 0.08)",
-    "--tab-bar-item-color": "#dcdcdc",
-    "--tab-bar-item-color-minimized": "#ffffff",
-    "--tab-bar-item-color-selected": "#ffffff",
+    "--tab-bar-item-color": "#ffffff",
+    "--tab-bar-item-color-minimized": "#0285ff",
+    "--tab-bar-item-color-selected": "#0285ff",
     "--tab-bar-item-height": 54,
     "--tab-bar-item-width": 85,
     "--tab-bar-label-font-size": 10,
