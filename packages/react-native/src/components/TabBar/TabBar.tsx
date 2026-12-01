@@ -957,6 +957,7 @@ function TabBarRoot({
           <Glass
             radius={999}
             elevation="raised"
+            refract
             style={[styles.capsule, minimized ? { padding: capsulePadding } : { paddingVertical: capsulePadding, paddingHorizontal: theme.length("--tab-bar-capsule-padding-inline", 10) }]}
           >
             {pillFrame && Platform.OS === "web" ? (

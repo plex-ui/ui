@@ -84,6 +84,8 @@ Put a section's actions in a [Toolbar](/react-native/components/toolbar).
 | Native component | Tab bar | A glass capsule of tabs, in place of Material's navigation bar |
 | Look | A glass capsule floating over the content, the selected tab on a pill that slides to a new tab in 300ms | A 56dp capsule of see-through glass (the card at 76%, a 0.4dp rim, a soft shadow) 12dp from the edges and 8dp above the gesture bar, at least 320dp of tabs: each a 24dp symbol over a 12sp label, the selected one in the accent on its own 9% pill; search or a prominent tab in a 56dp circle beside it (ours) |
 
+In a browser the iOS capsule is the kit's web glass. In Chromium (Chrome, Edge, Arc) its rim also bends what is under it, as iOS 26's Liquid Glass does: a lens of a convex bezel, after Glisse's, so the edge shows what lies just past it (a stripe over the capsule curves along its rim). It is drawn once the capsule's size holds still, and while the size changes the capsule keeps its frost alone. Safari and Firefox take no SVG filter in a backdrop and keep the frost. A theme turns the lens off with <code>--mobile-glass-web-refraction: none</code>.
+
 Android's Tabs are a different component (they switch views inside one screen): use [SegmentedControl](/react-native/components/segmented-control) for those.
 
 ## API

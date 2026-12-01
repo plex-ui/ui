@@ -16,6 +16,42 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
+test("iOS in Chromium: the tab bar's capsule bends what is under its rim, a lens of its own size after the blur", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "tab-bar" })
+  const bar = page.getByTestId("tab-bar-interactive")
+  await bar.scrollIntoViewIfNeeded()
+  const read = () =>
+    bar.evaluate((root) => {
+      const glass = [root, ...Array.from(root.querySelectorAll("*"))].find((element) => /blur\(/.test(getComputedStyle(element).backdropFilter))!
+      const filter = getComputedStyle(glass).backdropFilter
+      const id = /url\("?#([^")]+)"?\)/.exec(filter)?.[1]
+      const lens = id ? document.getElementById(id) : null
+      const box = glass.getBoundingClientRect()
+      return {
+        filter,
+        id,
+        size: [Math.round(box.width), Math.round(box.height)],
+        lens: lens ? { width: lens.getAttribute("width"), height: lens.getAttribute("height"), parts: Array.from(lens.children).map((part) => part.tagName) } : null,
+      }
+    })
+  await expect.poll(async () => (await read()).id ?? "", { timeout: 3000 }).toMatch(/^plex-glass-lens-/)
+  const glass = await read()
+  // After the blur and the tone, so what it brings in from past the edge is as soft as the rest
+  expect(glass.filter.indexOf("url(")).toBeGreaterThan(glass.filter.indexOf("blur("))
+  // Drawn for the capsule's own size: a map of its displacement read by feDisplacementMap
+  expect(glass.id).toBe(`plex-glass-lens-${glass.size[0]}x${glass.size[1]}r${glass.size[1] / 2}`)
+  expect(glass.lens).toEqual({ width: String(glass.size[0]), height: String(glass.size[1]), parts: ["feImage", "feDisplacementMap"] })
+})
+
+test("Android's tab bar and the iOS bars that hold no lens keep the frost alone", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "tab-bar" })
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => Array.from(document.querySelectorAll("*")).some((element) => getComputedStyle(element).backdropFilter.includes("url(")))).toBe(false)
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "bars" })
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => Array.from(document.querySelectorAll("*")).some((element) => getComputedStyle(element).backdropFilter.includes("url(")))).toBe(false)
+})
+
 test("a minimized tab bar shows the selected tab alone and expands on a tap", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "tab-bar" })
   const bar = page.getByTestId("tab-bar-minimized")

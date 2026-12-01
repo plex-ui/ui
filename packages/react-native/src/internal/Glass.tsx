@@ -1,8 +1,9 @@
-import { useState } from "react"
-import { Animated, I18nManager, Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { useEffect, useState } from "react"
+import { Animated, I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { useTheme, useThemeOverrides } from "../theme/ThemeProvider"
 import { blurModule, liquidGlassModule } from "./optional"
 import { useReduceTransparency } from "./reduceTransparency"
+import { REFRACTION_SETTLE, REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "./refraction"
 import { useVisibleBackdrop } from "./visibleBackdrop"
 
 export type GlassProps = ViewProps & {
@@ -36,6 +37,12 @@ export type GlassProps = ViewProps & {
   shadowToken?: string
   /** A blur radius in px in place of the filter token's, where the glass is drawn by a blur (the web, iOS before 26). */
   blur?: number
+  /**
+   * The web's Liquid Glass bends what is under its rim, as iOS 26's does (Chromium only, which takes an SVG filter in
+   * `backdrop-filter`; Safari and Firefox keep the frost): a lens of a convex bezel (GLASS_REFRACTION), on glass with
+   * one radius whose size holds still. `--mobile-glass-web-refraction: none` turns it off.
+   */
+  refract?: boolean
   style?: StyleProp<ViewStyle>
 }
 
@@ -514,6 +521,7 @@ export function Glass({
   filterToken,
   shadowToken,
   blur,
+  refract = false,
   style,
   children,
   ...rest
@@ -521,6 +529,14 @@ export function Glass({
   const theme = useTheme()
   // The web lens's mask follows the glass's shape, so it needs the glass's size
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
+  // The refracting lens is drawn for a size that has held still a moment (a growing glass would draw one each frame)
+  const lensReady = refract && Platform.OS === "web" && refractsBackdrop()
+  const [lensSize, setLensSize] = useState<{ width: number; height: number } | null>(null)
+  useEffect(() => {
+    if (!lensReady || size == null) return
+    const settle = setTimeout(() => setLensSize(size), REFRACTION_SETTLE)
+    return () => clearTimeout(settle)
+  }, [lensReady, size])
   const reduceTransparency = useReduceTransparency()
   const overrides = useThemeOverrides()
   const native = liquidGlassModule()
@@ -645,15 +661,29 @@ export function Glass({
     const contentStyle = clipsChildren ? { ...Object.fromEntries(Object.entries(flatStyle).filter(([key]) => CONTENT_KEYS.has(key) || RADIUS_KEYS.includes(key))), overflow } : null
     // The light follows the corners the glass shows, a caller's own as well
     const lightRadius = typeof flatStyle.borderRadius === "number" ? flatStyle.borderRadius : radius
+    // The lens bends the blurred backdrop at the rim (after the blur, so what it brings in from past the edge is as
+    // soft as the rest), once the glass's size has held still; while it changes, the frost alone
+    const bends = refract && liquid && blurred && corners == null && lensReady && theme.token(REFRACTION_TOKEN) !== "none"
+    const lens = bends && lensSize != null ? refractionFilter(lensSize.width, lensSize.height, lightRadius) : null
+    const glassFilter = lens != null && lensSize?.width === size?.width && lensSize?.height === size?.height ? `${filter} ${lens}` : filter
     // An Animated.View, so a panel can move its own glass (a transform above the blur would stop it)
     return (
       <Animated.View
         {...rest}
         ref={visible.node as never}
+        onLayout={
+          refract && lensReady
+            ? (event: LayoutChangeEvent) => {
+                rest.onLayout?.(event)
+                const { width, height } = event.nativeEvent.layout
+                if (size?.width !== width || size?.height !== height) setSize({ width, height })
+              }
+            : rest.onLayout
+        }
         style={[
           shape,
           { backgroundColor: blurred ? fill : "transparent", boxShadow: clear ? (sides ? "none" : clearShadow) : liquidShadow },
-          (blurred ? { backdropFilter: filter, WebkitBackdropFilter: filter, backgroundImage: sheen } : null) as unknown as ViewStyle,
+          (blurred ? { backdropFilter: glassFilter, WebkitBackdropFilter: glassFilter, backgroundImage: sheen } : null) as unknown as ViewStyle,
           clipsChildren ? (outerStyle as ViewStyle) : style,
           (layered ? { backgroundColor: "transparent", boxShadow: "none", backdropFilter: "none", WebkitBackdropFilter: "none" } : null) as unknown as ViewStyle,
         ]}
