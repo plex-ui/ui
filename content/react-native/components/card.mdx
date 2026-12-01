@@ -152,7 +152,8 @@ import { Clock } from "@plexui/react-native/icons"
   { prop: "variant", type: '"outline" | "solid" | "ghost" | "elevated"', default: '"outline"', description: "Fill style. `elevated` lifts the card off the page: on iOS the section's fill with a floating control's soft shadow, on Android Material's elevated card (the low container at level 1)" },
   { prop: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "The padding: 12, 16 or 20 on iOS; 12, 16 or 24 on Android" },
   { prop: "color", type: '"accent" | "primary" | "info" | "success" | "warning" | "caution" | "danger" | "discovery"', description: "Fills the card with a color of the palette in place of its variant's surface; the title, text and icons take the color made for it, the description that color at 80%" },
-  { prop: "onPress", type: "() => void", description: "Makes the whole card a button" },
+  { prop: "onPress", type: "() => void", description: "Makes the whole card a button, or with pressTarget title a card that opens on a tap and keeps its own controls" },
+  { prop: "pressTarget", type: '"card" | "title"', default: '"card"', description: "What a screen reader and the keyboard reach onPress by. card: the whole card is one button, holding no controls of its own. title: a tap anywhere still opens the card, but its Card.Title is the button (named by accessibilityLabel), and the card's own buttons, links and page control stay controls of their own (on the web no button in a button)" },
   { prop: "interactive", type: "boolean", default: "false", description: "Shows the press of a card whose own parts take it" },
   { prop: "accessibilityLabel", type: "string", description: "Name of the card for screen readers" },
   { prop: "testID", type: "string", description: "Test id" },
@@ -181,11 +182,11 @@ import { Clock } from "@plexui/react-native/icons"
 
 | Part | Props | Purpose |
 |------|-------|---------|
-| `Card.Header` | `children`, `style`, `testID` | The title and description, with a `Card.Action` at the end |
+| `Card.Header` | `children`, `align` (`start` or `center`, default `start`), `style`, `testID` | The title and description, with a `Card.Action` at the end: on the title's line, or with `center` on the middle of the words |
 | `Card.Title` | `children` | The card's heading, announced as a header |
-| `Card.Description` | `children` | Secondary text under the title |
+| `Card.Description` | `children` | Secondary text under the title by `--title-description-gap`; a second one stands under the first as its next line |
 | `Card.Content` | `children`, `style`, `testID` | The body of the card |
 | `Card.Footer` | `children`, `style`, `testID` | The buttons at the bottom, at the end on Android |
-| `Card.Action` | `children`, `style`, `testID` | An action at the end of the header, such as a menu or a close button |
+| `Card.Action` | `children`, `style`, `testID` | Actions at the end of the header, such as a menu or a close button, in a row `--card-action-gap` apart (12 on iOS, `--card-action-gap-android` 8 on Android) |
 | `Card.Value` | `children`, `style`, `testID` | A figure at the end of the header, in the accent |
 | `Card.Group` | `children`, `joined` (default `true`), `style`, `testID` | Cards joined in one inset grouped section with hairlines between them, or `--card-group-gap` apart |

@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type Te
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -465,6 +465,8 @@ export function ProbesScreen() {
         </Toolbar>
       </View>
       <TitleShownProbe />
+      <CardTitleProbe />
+      <SkeletonStillProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
         <Toolbar.Title>Orders</Toolbar.Title>
@@ -1315,6 +1317,48 @@ function TitleShownProbe() {
           <IconButton icon={<Share />} accessibilityLabel="Add" testID="title-shown-add" />
         </Toolbar.Trailing>
       </Toolbar>
+    </View>
+  )
+}
+
+/**
+ * A card that opens on a tap and keeps its own controls (`pressTarget="title"`): its title the button, two round
+ * buttons at its end on the middle of its words, a Save button of its own.
+ */
+function CardTitleProbe() {
+  const [opened, setOpened] = useState(0)
+  const [saved, setSaved] = useState(0)
+  return (
+    <View>
+      <Card onPress={() => setOpened((count) => count + 1)} pressTarget="title" accessibilityLabel="Open the Lisbon guide" testID="card-opens">
+        <Card.Header align="center" testID="card-opens-header">
+          <Card.Title>Lisbon guide</Card.Title>
+          <Card.Description>12 places to see</Card.Description>
+          <Card.Description>Updated today</Card.Description>
+          <Card.Action testID="card-opens-actions">
+            <IconButton icon={<Heart />} accessibilityLabel="Like" testID="card-opens-like" />
+            <IconButton icon={<Share />} accessibilityLabel="Share" testID="card-opens-share" />
+          </Card.Action>
+        </Card.Header>
+        <Card.Content>
+          <Button size="sm" onPress={() => setSaved((count) => count + 1)} testID="card-opens-save">
+            Save
+          </Button>
+        </Card.Content>
+      </Card>
+      <Text variant="footnote" color="secondary" testID="card-opens-state">{`Opened ${opened}, saved ${saved}`}</Text>
+    </View>
+  )
+}
+
+/** A still skeleton (kept back, not loading) and a redacted run of words in a line. */
+function SkeletonStillProbe() {
+  return (
+    <View style={{ gap: 8 }}>
+      <Skeleton animated={false} width={120} testID="skeleton-still" />
+      <Text testID="skeleton-line">
+        Total <Skeleton.Text testID="skeleton-words">$1,299.00</Skeleton.Text> a month
+      </Text>
     </View>
   )
 }

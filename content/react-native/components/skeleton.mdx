@@ -88,12 +88,15 @@ const roundedLg = { borderRadius: theme.length("--radius-lg") }
 | Native component | Redacted placeholder (.redacted) | None: Material 3's loading indicator is a different component |
 | Look | Gray blocks in the shape of the content, pulsing | Light gray blocks with 4dp corners and one shimmer down the screen across all of them |
 
+`Skeleton.Text` redacts a run of words inside a `Text`: a still band of the skeleton's color behind each line the words take, as wide as they are, the words unseen and unread (`<Text>Total <Skeleton.Text>$1,299.00</Skeleton.Text> a month</Text>`). It does not pulse: hidden words are kept back, not loading.
+
 ## API
 
 <PropsTable data={[
   { prop: "circle", type: "boolean", default: "false", description: "A circle as wide as it is tall, the place of an avatar" },
   { prop: "width", type: "DimensionValue", default: '"100%"', description: "Width in points or as a percentage; a circle without one is as wide as its height" },
   { prop: "height", type: "DimensionValue", default: "16", description: "Height in points or as a percentage" },
+  { prop: "animated", type: "boolean", default: "true", description: "false stands still: a redacted placeholder, as iOS draws hidden text, for content kept back rather than loading, which a pulse or a shimmer would read as" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the block, such as a larger radius" },
 ]} />

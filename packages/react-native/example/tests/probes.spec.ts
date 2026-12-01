@@ -2599,3 +2599,87 @@ test(`a service line with a blank line keeps its capsules apart, its shape withi
   expect(tops[1]).toBeCloseTo(94 / 3, 1)
 })
 
+
+/**
+ * `pressTarget="title"`: the card opens on a tap anywhere on it, its title is the button a screen reader and the
+ * keyboard reach it by, and its own buttons stay buttons of their own (no button in a button); Card.Header `align`
+ * stands the actions on the middle of the words, Card.Action keeps its buttons the token's gap apart (12 on iOS, 8 on
+ * Android), and two descriptions stand line under line.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`a card its title opens keeps its own controls, its actions centered and spaced by the token (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const card = page.getByTestId("card-opens")
+    await card.scrollIntoViewIfNeeded()
+    const state = page.getByTestId("card-opens-state")
+    const roles = await card.evaluate((root) => {
+      const title = Array.from(root.querySelectorAll('[role="button"]')).find((element) => element.textContent === "Lisbon guide")
+      return {
+        root: root.getAttribute("role"),
+        // Out of the keyboard's order: no tab stop of its own
+        focusable: (root.getAttribute("tabindex") ?? "-1") !== "-1",
+        title: title ? { label: title.getAttribute("aria-label"), focusable: title.getAttribute("tabindex") === "0" } : null,
+        nested: root.querySelectorAll('[role="button"] [role="button"], [role="button"] button, button button').length,
+        buttons: Array.from(root.querySelectorAll('[role="button"], button')).map((element) => element.getAttribute("aria-label") ?? element.textContent),
+      }
+    })
+    expect(roles).toMatchObject({ root: null, focusable: false, title: { label: "Open the Lisbon guide", focusable: true }, nested: 0 })
+    expect(roles.buttons).toEqual(["Open the Lisbon guide", "Like", "Share", "Save"])
+    // A tap on the card's surface, on its title and on its own button
+    const box = (await card.boundingBox())!
+    await page.mouse.click(box.x + box.width - 24, box.y + box.height - 12)
+    await expect(state).toHaveText("Opened 1, saved 0")
+    await page.getByRole("button", { name: "Open the Lisbon guide" }).click()
+    await expect(state).toHaveText("Opened 2, saved 0")
+    await page.getByTestId("card-opens-save").click()
+    await expect(state).toHaveText("Opened 2, saved 1")
+    await page.getByTestId("card-opens-like").click()
+    await expect(state).toHaveText("Opened 2, saved 1")
+    // The keyboard reaches the title and opens the card with it
+    await page.getByRole("button", { name: "Open the Lisbon guide" }).focus()
+    await page.keyboard.press("Enter")
+    await expect(state).toHaveText("Opened 3, saved 1")
+    // The actions on the words' middle, the token apart
+    const header = (await page.getByTestId("card-opens-header").boundingBox())!
+    const actions = (await page.getByTestId("card-opens-actions").boundingBox())!
+    expect(actions.y + actions.height / 2).toBeCloseTo(header.y + header.height / 2, 0)
+    const like = (await page.getByTestId("card-opens-like").boundingBox())!
+    const share = (await page.getByTestId("card-opens-share").boundingBox())!
+    expect(share.x - (like.x + like.width)).toBeCloseTo(platform === "ios" ? 12 : 8, 0)
+    // Two descriptions, line under line
+    const lines = await card.evaluate((root) =>
+      ["12 places to see", "Updated today"].map((words) => {
+        const element = Array.from(root.querySelectorAll("*")).find((node) => node.textContent === words && !node.children.length)!
+        const rect = element.getBoundingClientRect()
+        return { top: rect.top, bottom: rect.bottom }
+      }),
+    )
+    expect(lines[1].top).toBeCloseTo(lines[0].bottom, 1)
+  })
+
+  test(`a still skeleton does not pulse, and a redacted run of words is as wide as the words, unseen and unread (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const still = page.getByTestId("skeleton-still")
+    await still.scrollIntoViewIfNeeded()
+    const opacities: string[] = []
+    for (let step = 0; step < 4; step += 1) {
+      opacities.push(await still.evaluate((element) => getComputedStyle(element).opacity))
+      await page.waitForTimeout(250)
+    }
+    expect(new Set(opacities)).toEqual(new Set(["1"]))
+    const words = await page.getByTestId("skeleton-words").evaluate((element) => {
+      const style = getComputedStyle(element)
+      const probe = document.createElement("span")
+      probe.textContent = element.textContent
+      probe.style.font = style.font
+      element.parentElement!.appendChild(probe)
+      const width = probe.getBoundingClientRect().width
+      probe.remove()
+      return { width: element.getBoundingClientRect().width, words: width, fill: style.backgroundColor, ink: style.color, hidden: element.getAttribute("aria-hidden") }
+    })
+    expect(words.width).toBeCloseTo(words.words, 0)
+    expect(words.fill).not.toBe("rgba(0, 0, 0, 0)")
+    expect(words.ink).toBe(words.fill)
+    expect(words.hidden).toBe("true")
+  })
+}

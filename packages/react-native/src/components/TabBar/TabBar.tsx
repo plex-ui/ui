@@ -698,7 +698,8 @@ function AndroidBar({
   const insets = useSafeAreaInsets()
   const m = theme.material
   const [width, setWidth] = useState(0)
-  // The accessory's capsule (56) and its gap over the tabs (8), tokens a screen reads to know how much higher the bar stands
+  // The accessory's capsule (56) and its gap over the tabs (8), tokens a screen reads to know how much higher the bar
+  // stands: the capsule is that high whatever it holds, as iOS's is, so the bar stands where useTabBarMetrics tells
   const accessoryHeight = theme.length("--tab-bar-accessory-height-android", ANDROID_ACCESSORY.height)
   const accessoryGap = theme.length("--tab-bar-accessory-gap-android", ANDROID_ACCESSORY.gap)
   const [labels, setLabels] = useState<Record<string, number>>({})
@@ -752,7 +753,7 @@ function AndroidBar({
           </View>
         </View>
       )}
-      {accessory ? <View style={[styles.androidAccessory, { minHeight: accessoryHeight, borderRadius: accessoryHeight / 2 }, glass]}>{accessory}</View> : null}
+      {accessory ? <View style={[styles.androidAccessory, { height: accessoryHeight, borderRadius: accessoryHeight / 2 }, glass]}>{accessory}</View> : null}
       <View accessibilityRole="tablist" aria-label={ariaLabel} pointerEvents="box-none" style={styles.androidRow}>
         <View style={[styles.androidCapsule, glass]}>
           {tabs.map((tab, index) => (

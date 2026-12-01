@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.59.0 (2026-12-01)
+
+### Added
+
+- [`Card`](/react-native/components/card) `pressTarget="title"`: a card that opens on a tap anywhere and keeps its own controls. Its `Card.Title` is the button a screen reader and the keyboard reach it by (named by `accessibilityLabel`), the card's surface a tap area of no role, out of the tab order, pressed with the title; its buttons, links and page control stay controls of their own (on the web no button in a button). With the default `card` the whole card is one button, as before.
+- [`Card.Header`](/react-native/components/card) `align="center"`: the actions at its end on the middle of the title and description, in place of the title's line.
+- [`Card.Action`](/react-native/components/card) sets its buttons in a row, `--card-action-gap` apart on iOS (12) and `--card-action-gap-android` on Android (8).
+- [`Skeleton`](/react-native/components/skeleton) `animated={false}`: a still block, as iOS redacts content kept back rather than loading, with no pulse on iOS and no shimmer on Android; `Skeleton.Text`, a still band behind a run of words inside a [`Text`](/react-native/components/text), as wide as the words, which are unseen and unread.
+
+### Fixed
+
+- A card that only shows the press of its own parts (`interactive`) is out of the tab order in a browser too (react-native-web keys it to `tabIndex`).
+- [`TabBar`](/react-native/components/tab-bar) on Android: the accessory's capsule is as high as its token (56) whatever it holds, as iOS's is, so the bar stands where `useTabBarMetrics` tells (Codex on 0.58.0).
+
 ## @plexui/react-native 0.58.0 (2026-12-01)
 
 ### Added
