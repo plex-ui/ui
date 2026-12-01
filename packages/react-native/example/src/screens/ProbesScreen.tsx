@@ -464,6 +464,7 @@ export function ProbesScreen() {
           </Toolbar.Row>
         </Toolbar>
       </View>
+      <TitleShownProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
         <Toolbar.Title>Orders</Toolbar.Title>
@@ -1298,4 +1299,22 @@ function OwnDot() {
 /** A kit icon inside a component of the app's own: the bar sees the component, not the icon. */
 function WrappedChat() {
   return <Chat />
+}
+
+/** A bar whose inline title comes and goes by `titleShown` (a section's heading gone under the bar), its "+" in place. */
+function TitleShownProbe() {
+  const [shown, setShown] = useState(false)
+  return (
+    <View>
+      <Button size="sm" onPress={() => setShown((old) => !old)} testID="title-shown-toggle">
+        {shown ? "Shown" : "Hidden"}
+      </Button>
+      <Toolbar safeArea={false} titleShown={shown} testID="title-shown-bar">
+        <Toolbar.Title>Recent</Toolbar.Title>
+        <Toolbar.Trailing>
+          <IconButton icon={<Share />} accessibilityLabel="Add" testID="title-shown-add" />
+        </Toolbar.Trailing>
+      </Toolbar>
+    </View>
+  )
 }
