@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
 import { Avatar, Composer, Message, Text, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
 import { Clip } from '@plexui/react-native/icons';
@@ -18,6 +18,7 @@ import {
   type MessageGroup,
   type MessageReceipt,
   type MessageStatus,
+  type Scroller,
 } from './chatScreen';
 
 /** What the composer's "+" does: nothing, a press, or a menu of what to attach; its icon a plus or a paperclip. */
@@ -39,7 +40,8 @@ export const Overview = docsDemo(function Overview() {
   // The sender's name in the first bubble of an incoming run, and their picture by its last
   const [author, setAuthor] = useState(true);
   const [avatar, setAvatar] = useState(true);
-  // The checks after an outgoing message's time
+  // The checks after an outgoing message's time, the messenger's word on what became of it: Messages' words under
+  // the bubble (status) tell the same, so picking one puts the other away
   const [receipt, setReceipt] = useState<MessageReceipt>('read');
   const [media, setMedia] = useState(false);
   const [menu, setMenu] = useState(true);
@@ -69,11 +71,27 @@ export const Overview = docsDemo(function Overview() {
       <DemoControlsBottom style={controlsTableStyle}>
         <Segments name="direction" options={DIRECTIONS} value={direction} onChange={setDirection} />
         <Segments name="group" options={GROUPS} value={group} onChange={setGroup} />
-        <Segments name="status" options={STATUSES} value={status} onChange={setStatus} />
+        <Segments
+          name="status"
+          options={STATUSES}
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            if (next !== 'none') setReceipt('none');
+          }}
+        />
         <DemoControlBoolean name="failed" value={failed} onChange={setFailed} />
         <DemoControlBoolean name="author" value={author} onChange={setAuthor} />
         <DemoControlBoolean name="avatar" value={avatar} onChange={setAvatar} />
-        <Segments name="receipt" options={RECEIPTS} value={receipt} onChange={setReceipt} />
+        <Segments
+          name="receipt"
+          options={RECEIPTS}
+          value={receipt}
+          onChange={(next) => {
+            setReceipt(next);
+            if (next !== 'none') setStatus('none');
+          }}
+        />
         <DemoControlBoolean name="media" value={media} onChange={setMedia} />
         <DemoControlBoolean name="menu" value={menu} onChange={setMenu} />
         <DemoControlBoolean name="reactions" value={reactions} onChange={setReactions} />
@@ -115,10 +133,21 @@ function GroupHistory() {
   const bar = useToolbarInset();
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string[]>([]);
+  // A message sent is followed to the history's end, as the messenger's
+  const scroll = useRef<Scroller>(null);
+  const follow = useRef(false);
   const name = (who: string) => <Text weight="semibold">{who}</Text>;
   return (
     <View style={{ flex: 1, backgroundColor: canvas }}>
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}>
+      <ScrollView
+        ref={scroll as never}
+        onContentSizeChange={() => {
+          if (!follow.current) return;
+          follow.current = false;
+          scroll.current?.scrollToEnd({ animated: true });
+        }}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: bar.top + 8, paddingBottom: bar.bottom + 8 }}
+      >
         <Message.Time day="April 8, 2024" />
         <Message.System>{name('Anna')} created the group “Lake Weekend”</Message.System>
         <Message.System>{name('Marco')} joined the group via invite link</Message.System>
@@ -155,7 +184,10 @@ function GroupHistory() {
         onChangeText={setText}
         onSend={() => {
           const words = text.trim();
-          if (words) setSent((was) => [...was, words]);
+          if (words) {
+            follow.current = true;
+            setSent((was) => [...was, words]);
+          }
           setText('');
         }}
         addIcon={<Clip />}

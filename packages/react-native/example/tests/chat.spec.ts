@@ -760,19 +760,17 @@ for (const platform of ["ios", "android"] as const) {
     expect(photo.time.x - photo.pill.box.x).toBeCloseTo(7, 0)
     expect(photo.timeHidden).toBe(true)
     await expect(page.getByRole("img", { name: "Photo, 09:43" })).toBeVisible()
-    // Its reactions stand outside the photo, 6 under it at its start, on iOS in the incoming bubble's reaction colors
-    // over the page (the accent at 10% over the white page), as the messenger's on a plain page, never white on white;
-    // on Android an incoming bubble's; the
-    // pictures' initials Avatar's own (half the circle, semibold, as in every avatar), and the second cut 1.5 around
-    // the first, in the capsule's color
+    // Its reactions stand outside the photo, 6 under it at its start, on iOS as the messenger's under a bubble on a
+    // plain page: a plate of an incoming bubble's color (white on the gray canvas); on Android an incoming bubble's;
+    // the pictures' initials Avatar's own (half the circle, semibold, as in every avatar), and the second cut 1.5
+    // around the first, in the capsule's color
     const laugh = await reaction(page, "chat-reacted-photo-laugh", "chat-reacted-photo")
     expect(laugh.chip.y - (laugh.bubble.y + laugh.bubble.height)).toBeCloseTo(6, 1)
     expect(laugh.chip.x).toBeCloseTo(laugh.bubble.x, 1)
     expect(laugh.pictures).toHaveLength(2)
     expect(laugh.list).toBe("list")
     const heart = await reaction(page, "chat-reacted-heart", "chat-reacted-in")
-    const accent = (await reaction(page, "chat-reacted-mine", "chat-reacted-in")).fill
-    expect(laugh.fill).toBe(platform === "ios" ? over(accent, "rgb(255, 255, 255)", 0.1) : heart.fill)
+    expect(laugh.fill).toBe(platform === "ios" ? await fill(page, "chat-reacted-in") : heart.fill)
     const initial = laugh.words.find((word) => word.size === "12px")!
     expect(initial).toBeTruthy()
     expect(Number(initial.weight) === 600 || /600|semibold/i.test(initial.family)).toBe(true)
@@ -1252,13 +1250,11 @@ test("iOS group chat: reactions as the messenger keeps them, one capsule per emo
   await expect(page.getByTestId("group-mia-menu-reacted")).toContainText("19 Reactions")
   await page.getByTestId("group-mia-bar-Grinning").click()
   expect(await capsule(page, `group-mia-reacted-${GRIN}`)).toMatchObject({ count: "13", pressed: "true" })
-  // Under the photo, on the page: a capsule in the incoming bubble's reaction colors (the accent at 10% over the
-  // page), never white on white
-  const accent = (await capsule(page, `group-mia-reacted-${GRIN}`)).fill
+  // Under the photo, on the page: as the messenger's reactions under a bubble on a plain page, others' capsule a plate
+  // of an incoming bubble's color (white on the gray canvas), not a tint that fades into the page
   const photo = (await capsule(page, "group-nora-photo-reacted-❤️")).fill
-  const channels = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
-  const page10 = channels(accent).map((value) => 255 * 0.9 + value * 0.1)
-  channels(photo).forEach((value, index) => expect(Math.abs(value - page10[index]!)).toBeLessThanOrEqual(1))
+  expect(photo).toBe(await fill(page, "group-mia"))
+  expect(photo).not.toBe(await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor))
 })
 
 test("iOS group chat: a photo's menu saves it where words' speaks them; with reactions under it a photo has no tail", async ({ page }) => {

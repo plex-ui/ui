@@ -2304,7 +2304,60 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("probe-composer-disabled-voice")).toBeDisabled()
     await expect(page.getByTestId("probe-composer-disabled-like")).toBeDisabled()
   })
+
+  test(`a disabled field button with an icon of its own color dims it whole (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const button = page.getByTestId("probe-adornment-own")
+    await button.scrollIntoViewIfNeeded()
+    await expect(button).toBeDisabled()
+    // By the disabled ink's alpha: Material's 38%, iOS's tertiary label's 30%
+    const opacity = await button.evaluate((element) => Number(getComputedStyle(element.firstElementChild as HTMLElement).opacity))
+    expect(opacity).toBeCloseTo(platform === "android" ? 0.38 : 0.3, 2)
+  })
+
+  test(`a message not sent keeps no checks, its retry beside it (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const message = page.getByTestId("probe-failed-receipt")
+    await message.scrollIntoViewIfNeeded()
+    await expect(message.getByRole("img", { name: /^(Sending|Sent|Read)$/ })).toHaveCount(0)
+    if (platform === "ios") {
+      // The messenger's: the red mark alone, no words under it
+      await expect(page.getByTestId("probe-failed-receipt-retry")).toBeVisible()
+      await expect(message.getByText("Not Delivered")).toHaveCount(0)
+    } else await expect(message.getByText("Not Delivered")).toBeVisible()
+  })
 }
+
+test(`a message sending shows the messenger's clock after its time, its hands turning (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const message = page.getByTestId("probe-sending")
+  await message.scrollIntoViewIfNeeded()
+  const clock = message.getByRole("img", { name: "Sending" })
+  await expect(clock).toBeVisible()
+  const look = () =>
+    clock.evaluate((element) => {
+      const face = element.querySelector("svg")!
+      const [hour, minute] = [...face.parentElement!.children].slice(1) as HTMLElement[]
+      const time = element.previousElementSibling as HTMLElement
+      return {
+        face: face.getBoundingClientRect().toJSON() as DOMRect,
+        receipt: element.getBoundingClientRect().toJSON() as DOMRect,
+        time: time.getBoundingClientRect().toJSON() as DOMRect,
+        radius: Number(face.querySelector("circle")!.getAttribute("r")),
+        hands: [hour, minute].map((hand) => getComputedStyle(hand.firstElementChild as HTMLElement).transform),
+      }
+    })
+  const first = await look()
+  // The messenger's: a circle of 11 (radius 5 to the stroke's middle), 3 after the time, 1 over the checks' box
+  expect([first.face.width, first.face.height]).toEqual([11, 11])
+  expect(first.radius).toBe(5)
+  expect(first.face.left - first.time.right).toBeCloseTo(3, 0)
+  expect(first.face.top - first.receipt.top).toBeCloseTo((13 - 11 * 1.21) / 2 + 11 * 0.968 - 8.47 - 1, 1)
+  // The minute hand turns once a second
+  await page.waitForTimeout(300)
+  const later = await look()
+  expect(later.hands[1]).not.toBe(first.hands[1])
+})
 
 for (const scheme of ["light", "dark"] as const) {
   test(`a service line's photo stands as the messenger's: 212 in a frame 2 out, 8 under the words, the next line 3.83 under it (ios ${scheme})`, async ({ page }) => {

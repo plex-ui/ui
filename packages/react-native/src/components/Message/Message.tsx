@@ -1,5 +1,7 @@
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import {
+  Animated,
+  Easing,
   Image,
   Platform,
   Text as RNText,
@@ -14,12 +16,13 @@ import {
   type TextLayoutEvent,
   type ViewStyle,
 } from "react-native"
-import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
+import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
 import { NO_HOLD } from "../../internal/noSelect"
 import { Pressable } from "../../internal/Pressable"
+import { nativeDriver } from "../../internal/transition"
 import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -31,8 +34,8 @@ import { SERVICE_SHAPE, serviceShapePath, webLineWidths, type ServiceShapeLine }
 
 export type MessageDirection = "incoming" | "outgoing"
 
-/** What became of an outgoing message: sent (one check) or read (two). */
-export type MessageReceipt = "sent" | "read"
+/** What became of an outgoing message, as the messenger marks it: sending (a clock), sent (one check) or read (two). */
+export type MessageReceipt = "sending" | "sent" | "read"
 
 /** A message's place in a run of messages from one sender, close in time. */
 export type MessageGroup = "single" | "first" | "middle" | "last"
@@ -48,11 +51,16 @@ export type MessageProps = {
   group?: MessageGroup
   /** The text, or any content of the bubble (a `Text`, an `Image` with `media`). */
   children?: ReactNode
-  /** A line under the bubble: the app's words, such as "Delivered", "Seen" or "Read 09:41". */
+  /**
+   * A line under the bubble: the app's words, such as "Delivered", "Seen" or "Read 09:41", as Apple's Messages and
+   * Google Messages tell what became of a message. The messenger tells it with `receipt`'s checks alone: use one or
+   * the other, not both.
+   */
   status?: ReactNode
   /**
    * Not sent: iOS draws a red exclamation mark beside the bubble that calls `onRetry`; Android makes the bubble a
-   * press that calls it. The status line turns red (`status`, "Not Delivered" when unset).
+   * press that calls it. A failed message has no `receipt`; the status line turns red (`status`, "Not Delivered"
+   * when unset, except on iOS with a `receipt`, where the mark alone tells it, as the messenger's).
    */
   failed?: boolean
   onRetry?: () => void
@@ -78,11 +86,12 @@ export type MessageProps = {
    */
   avatar?: ReactNode
   /**
-   * The messenger's checks after the time in an outgoing bubble: one when sent, two when read (11 by 9 each, the second
-   * 6 after the first, their foot on the time's baseline). Drawn with `time`.
+   * The messenger's mark after the time in an outgoing bubble, its only word on what became of the message: a clock
+   * while sending (its hands turning), one check when sent, two when read (11 by 9 each, the second 6 after the first,
+   * their foot on the time's baseline). Drawn with `time`. With it, no `status`.
    */
   receipt?: MessageReceipt
-  /** The receipt's words for assistive technologies, read after the time. @default "Sent" or "Read" */
+  /** The receipt's words for assistive technologies, read after the time. @default "Sending", "Sent" or "Read" */
   receiptLabel?: string
   /**
    * A photo or a GIF: the content fills the bubble's shape, with no padding or fill. On iOS a photo given as React
@@ -421,7 +430,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   const timeAt = !timed ? null : media ? "photo" : hasReacted ? "row" : words && timeWords != null ? "line" : "below"
   // The checks after the time of an outgoing message, read after it
   const checks = timed && outgoing && receipt != null ? receipt : null
-  const checksWords = checks != null ? (receiptLabel ?? (checks === "read" ? "Read" : "Sent")) : null
+  const checksWords = checks != null ? (receiptLabel ?? RECEIPT_WORDS[checks]) : null
   const hasAuthor = author != null && author !== false
   const authorWords = hasAuthor && (typeof author === "string" || typeof author === "number") ? String(author) : null
   // A bubble with a name of its own reads the name inside it first, the time and the checks after it
@@ -740,7 +749,8 @@ function MessageRoot({
       // The reader's own bubble names in its ink (white in the accent), as the messenger's accent text in it: the
       // seven colors are the others' names, on the incoming gray
       authorColor={authorInside && !outgoing ? authorInk(theme, author, authorColor) : undefined}
-      receipt={receipt}
+      // A message not sent has no checks, as the messenger's: its mark beside the bubble tells it
+      receipt={failed ? undefined : receipt}
       receiptLabel={receiptLabel}
       onPress={press}
       onLongPress={onLongPress}
@@ -784,7 +794,8 @@ function MessageRoot({
         <ExclamationMarkCircleFilled size={MARK} color={danger} />
       </Pressable>
     ) : null
-  const statusContent = status ?? (failed ? "Not Delivered" : null)
+  // Messages' words under a failed message; the messenger's (iOS with a receipt) has its mark alone
+  const statusContent = status ?? (failed && (theme.isAndroid || receipt == null) ? "Not Delivered" : null)
   // The status and the author's name: words in the caption's text, a Text of the app's own in its color
   const caption = (content: ReactNode, color: string) => (
     <TextColorProvider value={color}>
@@ -1104,8 +1115,16 @@ const CHECK_FULL =
 const CHECK_PARTIAL = "M0.5,7 L7,0"
 /** The checks' room in the last line's unseen copy: two figure spaces of the time's size, a digit's width each. */
 const RECEIPT_ROOM = "\u2007\u2007"
+const RECEIPT_WORDS: Record<MessageReceipt, string> = { sending: "Sending", sent: "Sent", read: "Read" }
 
-/** The checks: one when sent, two when read. A name of its own for assistive technologies, or none. */
+/**
+ * The messenger's clock while a message is sending, as its code draws it in the checks' room: a circle of 11 (a stroke
+ * of 1), the hour hand 2.5 up from its middle, turning once in 6 s, the minute hand 4.5 across, once a second; 3 after
+ * the time and 1 over the checks' box. Still with reduced motion.
+ */
+export const MESSAGE_CLOCK = { size: 11, stroke: 1, start: 3, rise: 1, hourFrom: 3, hour: 6000, minute: 1000 } as const
+
+/** The checks: a clock while sending, one when sent, two when read. A name of its own for assistive technologies, or none. */
 function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: string; label?: string }) {
   const r = MESSAGE_RECEIPT
   const check = (path: string, start: number) => (
@@ -1119,8 +1138,59 @@ function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: st
       pointerEvents="none"
       style={styles.receipt}
     >
-      {check(CHECK_FULL, r.sent)}
+      {receipt === "sending" ? <Clock color={color} /> : check(CHECK_FULL, r.sent)}
       {receipt === "read" ? check(CHECK_PARTIAL, r.read) : null}
+    </View>
+  )
+}
+
+/** A box the browser can turn on its own (an element's `animate`, the Web Animations API). */
+type Turnable = { animate?: (keyframes: object[], options: object) => { cancel: () => void } }
+
+function Clock({ color }: { color: string }) {
+  const still = useTheme().reducedMotion
+  const c = MESSAGE_CLOCK
+  const [hour] = useState(() => new Animated.Value(0))
+  const [minute] = useState(() => new Animated.Value(0))
+  const hourBox = useRef<ComponentRef<typeof View>>(null)
+  const minuteBox = useRef<ComponentRef<typeof View>>(null)
+  useEffect(() => {
+    hour.setValue(0)
+    minute.setValue(0)
+    if (still) return
+    const turns: [Animated.Value, ComponentRef<typeof View> | null, number][] = [
+      [hour, hourBox.current, c.hour],
+      [minute, minuteBox.current, c.minute],
+    ]
+    if (Platform.OS === "web") {
+      // The browser turns them itself, off the page's thread, as the native driver does on a phone
+      const running = turns.map(([, box, duration]) =>
+        (box as unknown as Turnable | null)?.animate?.([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], { duration, iterations: Infinity, easing: "linear" }),
+      )
+      return () => running.forEach((turn) => turn?.cancel())
+    }
+    const loops = turns.map(([value, , duration]) =>
+      Animated.loop(Animated.timing(value, { toValue: 1, duration, easing: Easing.linear, useNativeDriver: nativeDriver, isInteraction: false })),
+    )
+    loops.forEach((loop) => loop.start())
+    return () => loops.forEach((loop) => loop.stop())
+  }, [hour, minute, still, c.hour, c.minute])
+  const half = c.size / 2
+  const box = { position: "absolute", top: 0, left: 0, width: c.size, height: c.size } as const
+  const hand = (value: Animated.Value, turned: typeof hourBox, shape: ViewStyle) => (
+    <Animated.View style={[box, Platform.OS === "web" ? null : { transform: [{ rotate: value.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}>
+      <View ref={turned} style={box}>
+        <View style={[{ position: "absolute", backgroundColor: color }, shape]} />
+      </View>
+    </Animated.View>
+  )
+  return (
+    <View style={[styles.check, { start: c.start, width: c.size, height: c.size, marginTop: -c.rise }]}>
+      <Svg width={c.size} height={c.size} style={box}>
+        <Circle cx={half} cy={half} r={half - c.stroke / 2} stroke={color} strokeWidth={c.stroke} fill="none" />
+      </Svg>
+      {hand(hour, hourBox, { left: half - c.stroke / 2, top: c.hourFrom, width: c.stroke, height: half - c.hourFrom })}
+      {hand(minute, minuteBox, { left: half - c.stroke / 2, top: half - c.stroke / 2, width: half - c.stroke, height: c.stroke })}
     </View>
   )
 }
@@ -1199,18 +1269,17 @@ const UNSEEN = {
  * the capsule is the bubble's ink, white, and white at 10% for others' reactions; elsewhere the accent, and the accent
  * at 10% (Android: the primary). The reader's capsule knocks its count out to the bubble's color. Each tint is
  * flattened over the bubble's color, so the cut between two pictures shows the capsule, not what is under it. On the
- * page, under a photo, an incoming bubble's over the page's color, as the messenger's code gives a row of reactions on
- * a plain page (its plate for a wallpaper, white, would not show there): the accent at 10%, the reader's the accent.
+ * page, under a photo, as the messenger's code draws reactions under a bubble on a plain page (its freeform colors):
+ * others' capsule a plate of an incoming bubble's color (its F1F0F5 on its white page, by its F1F1F4 bubbles; white on
+ * this gray canvas, by its white bubbles) with the count in the accent; the reader's the accent, its count cut out to
+ * the page.
  */
 type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string }
 const ReactionToneContext = createContext<ReactionTone | null>(null)
 function reactionTone(theme: Theme, direction: MessageDirection | "page"): ReactionTone {
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
   if (direction === "page") {
-    // On the light gray canvas a row on the page stands on an incoming bubble's white, as the messenger's plate on a
-    // wallpaper; at night on the black page
-    const page = !theme.isAndroid && theme.scheme !== "dark" ? messageColors(theme, "incoming").background : theme.colors.background
-    return { mine: accent, mineInk: page, other: tint(accent, page, 0.1), otherInk: accent }
+    return { mine: accent, mineInk: messageCanvasColor(theme), other: messageColors(theme, "incoming").background, otherInk: accent }
   }
   const colors = messageColors(theme, direction)
   if (!theme.isAndroid && direction === "outgoing") {

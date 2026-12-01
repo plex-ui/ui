@@ -527,6 +527,14 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
   const android = theme.isAndroid
   const size = iconSize(theme)
   const color = disabled ? disabledInk(theme) : android ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
+  const slot = (
+    <IconSlot size={size} color={color}>
+      {icon}
+    </IconSlot>
+  )
+  // An icon in a color of its own (or drawn by the app) is dimmed as a whole, by the disabled ink's alpha: Material's
+  // 38%, iOS's tertiary label's 30%
+  const ownInk = !isValidElement<{ color?: string }>(icon) || icon.props.color != null
   return (
     <Pressable
       accessibilityRole="button"
@@ -537,9 +545,7 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
       style={[styles.adornmentButton, android ? { width: 48, height: 56 } : { width: ADORNMENT_IOS.width, height: 40 }]}
       testID={testID}
     >
-      <IconSlot size={size} color={color}>
-        {icon}
-      </IconSlot>
+      {disabled && ownInk ? <View style={{ opacity: android ? 0.38 : 0.3 }}>{slot}</View> : slot}
     </Pressable>
   )
 }

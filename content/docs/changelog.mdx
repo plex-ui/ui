@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.43.1 (2026-12-01)
+
+### Added
+
+- [`Message`](/react-native/components/message) `receipt` `"sending"`: the messenger's clock after the time while a message is sending, as its open-source iOS code draws it: a circle of 11 with a stroke of 1, 3 after the time and 1 over the checks' box, its hour hand 2.5 long turning once in 6 seconds and its minute hand 4.5 long once a second (in a browser the Web Animations API turns them, as the native driver on a phone), still with reduced motion; read as Sending. `MESSAGE_CLOCK` holds the measures.
+
+### Fixed
+
+- [`Message`](/react-native/components/message) `status` and `receipt` told the same twice (owner: "this is already shown by checks, right? is it duplication?"): the messenger tells what became of a message with its marks after the time alone (a clock, one check, two), Apple's Messages and Google Messages with words under the bubble. The docs now say to use one or the other, and the Overview's two settings put each other away. A message that `failed` keeps no checks, as the messenger's, and on iOS with a `receipt` shows its red mark alone, without Not Delivered under it.
+- [`Message.Reactions`](/react-native/components/message) under a photo on iOS were the accent at 10% over white, all but lost on the gray canvas (owner: "is this the right background color? it can hardly be seen"). As the messenger's code draws reactions under a bubble on a plain page, the others' capsule is now a plate of an incoming bubble's color (its light gray on its white page; white on the kit's gray canvas, by its white bubbles) with the count in the accent, the reader's the accent with its count cut out to the page.
+- [`Composer.Adornment`](/react-native/components/message#composer) disabled with an icon of its own color kept the color whole; it is now dimmed by the disabled ink's alpha (iOS's tertiary label's 30%, Material's 38%).
+
+### Docs
+
+- [Message](/react-native/components/message): Dates and service lines follows a message sent to the history's end.
+
 ## @plexui/react-native 0.43.0 (2026-12-01)
 
 ### Added

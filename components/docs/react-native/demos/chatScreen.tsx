@@ -48,7 +48,7 @@ import { EMOJIS, EMOJI_GROUPS, dropLast, type Emoji } from './emojiData';
 export const DIRECTIONS = ['outgoing', 'incoming'] as const;
 export const GROUPS = ['single', 'first', 'middle', 'last'] as const;
 export const STATUSES = ['none', 'Delivered', 'Read'] as const;
-export const RECEIPTS = ['none', 'sent', 'read'] as const;
+export const RECEIPTS = ['none', 'sending', 'sent', 'read'] as const;
 /** Who is typing in the bar, as the messenger writes it in a group: one name, two, or the first and how many more. */
 export const TYPINGS = ['none', 'one', 'two', 'three'] as const;
 export const TYPING_TEXT = { none: undefined, one: 'Sam', two: 'Sam and Mia', three: 'Sam and 2 others' } as const;
@@ -60,7 +60,7 @@ export type MessageStatus = (typeof STATUSES)[number];
 export type MessageReceipt = (typeof RECEIPTS)[number];
 /** A message's reactions as the messenger keeps them (the package's MessageReactions). */
 /** The docs' react-native types give ScrollView no instance or event types, so the demo names what it uses. */
-type Scroller = { scrollToEnd: (options: { animated: boolean }) => void };
+export type Scroller = { scrollToEnd: (options: { animated: boolean }) => void };
 type ScrollEvent = { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } };
 type Reactions = { results: { emoji: string; count: number; chosenOrder?: number }[]; recent: { emoji: string; peer: string; mine?: boolean }[] };
 

@@ -756,6 +756,17 @@ export function ProbesScreen() {
         endAdornment={<Composer.Adornment icon={<Heart />} accessibilityLabel="Like" onPress={() => undefined} testID="probe-composer-disabled-like" />}
         testID="probe-composer-disabled"
       />
+      {/* A field's button disabled with an icon of its own color */}
+      <View style={{ flexDirection: "row" }}>
+        <Composer.Adornment disabled icon={<Heart color="#ff3b30" />} accessibilityLabel="Like" onPress={() => undefined} testID="probe-adornment-own" />
+      </View>
+      {/* The messenger's marks: a clock while sending; a message not sent keeps none, its mark beside it */}
+      <Message direction="outgoing" time="09:41" receipt="sending" testID="probe-sending">
+        On my way
+      </Message>
+      <Message direction="outgoing" time="09:41" receipt="read" failed onRetry={() => undefined} testID="probe-failed-receipt">
+        Did it go?
+      </Message>
       {/* The group's new photo under its line, then a line after it, as they stand in a conversation */}
       <View>
         <Message.System testID="probe-service-photo" photo={<Image source={lake} resizeMode="cover" style={{ width: "100%", height: "100%" }} accessibilityIgnoresInvertColors />}>
