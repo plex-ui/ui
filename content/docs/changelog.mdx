@@ -7,6 +7,34 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.62.0 (2026-12-01)
+
+### Added
+
+- [`TabBar`](/react-native/components/tab-bar) `selectionColor`: the color of the selected tab and of a minimized bar's circle on iOS, `"primary"` (the ink, the default, a bar tinted `.primary`) or `"accent"`.
+- [`TabBar`](/react-native/components/tab-bar) on iOS: the selection lifts into a clear lens under a finger, as iOS 27.2's tab bar (measured on the simulator): a press grows the pill 19 wider and 18 taller on a 0.21s spring and the capsule 5% larger; a drag carries the lens along the capsule, flattening it up to 6 at speed and swelling it back as it stops, and letting go selects the nearest tab within 55; a tap on another tab stretches the pill there, its leading edge on a 0.30s spring and its trailing one on a 0.36s one. With the accent, what the lens covers shows in it. With reduced motion nothing lifts. Through the lens the tabs under it show 13% larger (with the capsule's growth, 70 to 83 across, as iOS 27.2's) and its 10pt rim draws in and squeezes what lies just past its edge, while nothing outside it moves: on a phone with the new optional peer `@react-native-masked-view/masked-view` (without it the lens stays clear), and in a browser that takes an SVG filter as a backdrop's (Chromium), where its rim also bends what is under it and splits a thin rainbow. Safari and Firefox keep the lens clear.
+
+### Changed
+
+- [`TabBar`](/react-native/components/tab-bar) on iOS: the selected tab and a minimized circle are in the ink by default, as the others, where 0.57.2 had the accent (`selectionColor="accent"` keeps it). The colors come from @plexui/styles 0.17.24's phone tokens.
+
+### Fixed
+
+- The web glass's refraction (Chromium) eases in over the glass's outer 1.5 and reads what it bends only from within the glass, so its rim draws no stray dark specks.
+
+### Docs
+
+- [Tab Bar](/react-native/components/tab-bar): `selectionColor` and the lens, with a control for the color in the overview.
+- [React Native](/react-native/components) setup: `@react-native-masked-view/masked-view`, optional, for the tab bar's lens on a phone.
+
+## 0.62.27 (2026-12-01)
+
+`@plexui/ui` 0.62.27, `@plexui/vue` 0.42.25 and `@plexui/styles` 0.17.24 (the change is in styles 0.17.24, for ui and vue).
+
+### Changed
+
+- **On a phone the selected tab and a minimized circle are in the primary text, as the others** ([Tab Bar](/components/tab-bar), React, Vue). With `touch.css` `--tab-bar-item-color-selected` and `--tab-bar-item-color-minimized` are `var(--color-text)`; set them to `var(--color-accent)` for the accent.
+
 ## @plexui/react-native 0.61.0 (2026-12-01)
 
 ### Added
