@@ -25,8 +25,8 @@ export type AvatarProps = {
    */
   color?: AvatarColor
   /**
-   * The fill: `soft` or `solid` in the color, or `gradient`, a top-to-bottom gradient of one of seven colors with up to
-   * two white initials at the placeholder's own size (a count keeps the soft fill). @default "soft"
+   * The fill: `soft` or `solid` in the color, or `gradient`, a top-to-bottom gradient of one of seven colors under the
+   * same initial in white (a count keeps the soft fill). @default "soft"
    */
   variant?: AvatarVariant
   /** Width and height. @default 28 (`--avatar-size`) */
@@ -43,14 +43,6 @@ export type AvatarProps = {
 }
 
 const initialOf = (name: string) => (Array.from(name.trim())[0] ?? "").toUpperCase()
-
-/** Two letters: the first of the first word and the first of the last one, so "Anna Kim" is AK and "Maya" M. */
-function twoInitials(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  if (words.length === 0) return ""
-  const first = initialOf(words[0]!)
-  return words.length > 1 ? first + initialOf(words[words.length - 1]!) : first
-}
 
 /**
  * The seven gradients, the top and the bottom of each, as the messenger's open-source code draws its placeholders: on
@@ -135,7 +127,7 @@ export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" |
  * @plexui/ui's Avatar (`--avatar-*`: the initial at half the size, semibold; a picture with a hairline border of
  * `--avatar-image-border-color`). iOS and Android draw it alike: neither platform has an avatar of its own. With
  * `variant="gradient"` it is a gradient of one of seven colors from top to bottom, the messenger's on each platform,
- * with up to two white initials at the same share of the circle and weight as the other placeholders.
+ * under the same initial in white.
  */
 export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", size: sizeProp, Icon, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
   const theme = useTheme()
@@ -157,13 +149,13 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   const gradientId = `avatar${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const scale = label ? [0.45, 0.45, 0.37, 0.3][Math.min(3, label.length)] : 0.5
   const fontSize = size * (label ? theme.length(`--avatar-overflow-font-size-scaling-${["one", "one", "two", "three"][Math.min(3, label.length)]}`, scale) : theme.length("--avatar-font-size-scaling", 0.5))
-  // The circle keeps its size: its letters scale with the text size up to 130%, which it still holds; two gradient
-  // initials are a picture, as the messenger draws them, and keep their size so the widest pair still fits
+  // The circle keeps its size: its letter scales with the text size up to 130%, which it still holds
   const { fontScale } = useWindowDimensions()
-  const letters = label ? `+${label}` : Icon ? null : gradient ? twoInitials(name ?? "") : initialOf(name ?? "")
+  // One initial, as @plexui/ui's Avatar draws it, on every fill
+  const letters = label ? `+${label}` : Icon ? null : initialOf(name ?? "")
   const placeholder =
     letters != null ? (
-      <Letters text={letters} size={size} fontSize={fontSize * (gradient ? 1 : Math.min(fontScale, 1.3))} color={colors.text} />
+      <Letters text={letters} size={size} fontSize={fontSize * Math.min(fontScale, 1.3)} color={colors.text} />
     ) : Icon ? (
       // The web's icon is 0.7 of the circle (`.AvatarIcon`, 1em of a 0.7 font size)
       <Icon size={size * 0.7} color={colors.text} />
@@ -192,7 +184,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
         </Defs>
         <G mask={`url(#${maskId})`}>
           <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={fill ? `url(#${gradientId})` : colors.background} />
-          {letters != null ? <LettersText text={letters} size={size} fontSize={fontSize * (gradient ? 1 : Math.min(fontScale, 1.3))} color={colors.text} /> : null}
+          {letters != null ? <LettersText text={letters} size={size} fontSize={fontSize * Math.min(fontScale, 1.3)} color={colors.text} /> : null}
           {showImage ? (
             <>
               <SvgImage href={source} x={0} y={0} width={size} height={size} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${maskId}clip)`} />

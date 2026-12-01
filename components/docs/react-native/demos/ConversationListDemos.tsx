@@ -8,7 +8,7 @@ import { RNScreen, docsDemo } from '../RNScreen';
 
 const UNREAD = ['none', '3', '1280'] as const;
 const STATUSES = ['none', 'sending', 'sent', 'read', 'failed'] as const;
-const FIRSTS = ['tile', 'own', 'none'] as const;
+const FIRSTS = ['own', 'tile', 'none'] as const;
 const COUNTS = ['4', '9'] as const;
 
 /** An item of AvatarStrip (its type, AvatarStripItem, is untyped in the docs' bundle) */
@@ -53,14 +53,14 @@ export const Overview = docsDemo(function Overview() {
   );
 });
 
-/** The people over the list: a tile with a count, then rings unseen and seen. */
+/** The people over the list, as the messenger's stories: the reader's own picture with a "+", then rings unseen and seen. */
 const PEOPLE: StripItem[] = [
-  { key: 'moments', label: 'Moments', icon: CameraPhoto, count: 3 },
-  { key: 'anna', label: 'Anna', seen: false },
+  { key: 'me', label: 'My story', name: 'Alex Morgan', add: true },
+  { key: 'anna', label: 'Anna', name: 'Anna Berg', seen: false },
   { key: 'sam', label: 'Sam Rivera', seen: false },
-  { key: 'mia', label: 'Mia', seen: true },
+  { key: 'kai', label: 'Kai', seen: false },
+  { key: 'mia', label: 'Mia', name: 'Mia Chen', seen: true },
   { key: 'leo', label: 'Leo', seen: true },
-  { key: 'kai', label: 'Kai', seen: true },
 ];
 
 /** The chats' screen, inside the preview's theme: the bar floats over the list, whose edge shows once it scrolls under. */
@@ -158,13 +158,13 @@ function Chats({ first, strip }: { first: FirstRow; strip: boolean }) {
  * second line under the names; few items spread over the width on iOS, more scroll sideways.
  */
 export const Strip = docsDemo(function Strip() {
-  const [firstItem, setFirstItem] = useState<(typeof FIRSTS)[number]>('tile');
+  const [firstItem, setFirstItem] = useState<(typeof FIRSTS)[number]>('own');
   const [sublabel, setSublabel] = useState(false);
   const [count, setCount] = useState<(typeof COUNTS)[number]>('4');
   const [pressed, setPressed] = useState<string | null>(null);
   const names = ['Anna', 'Sam Rivera', 'Mia', 'Leo', 'Kai', 'Nora', 'Ola', 'Marco', 'Lena'].slice(0, Number(count) - (firstItem === 'none' ? 0 : 1));
   const lead: StripItem[] =
-    firstItem === 'tile' ? [{ key: 'moments', label: 'Moments', icon: CameraPhoto, count: 3 }] : firstItem === 'own' ? [{ key: 'me', label: 'My story', add: true }] : [];
+    firstItem === 'tile' ? [{ key: 'moments', label: 'Moments', icon: CameraPhoto, count: 3 }] : firstItem === 'own' ? [{ key: 'me', label: 'My story', name: 'Alex Morgan', add: true }] : [];
   const items: StripItem[] = [
     ...lead,
     ...names.map((name, index) => ({ key: name, label: name, sublabel: sublabel ? `${index + 1}d left` : undefined, seen: index >= 2 })),

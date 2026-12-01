@@ -25,7 +25,9 @@ export type ConversationStatus = "sending" | "sent" | "read" | "failed"
  * the time 14 on 23; the preview 15 on baselines 41 and 60 (an author's line on 41, one line of the preview on 57);
  * the counter 20 high from 39 down, 5 after the preview, its digits 12 semibold of one width, 5 in from its ends;
  * the pin 20 in the counter's place; the checks in a box of 24 before the time, 10 after the title; the hairline
- * under a row from 86 to 16 before the end, across the row under the last pinned row and the last. Android is
+ * under a row from 86 to 16 before the end, across the row under the last one; a pinned row on the list's own
+ * background (`--conversation-pinned-background` gives the pinned a ground of their own, and a hairline across the
+ * row under the last of them). Android is
  * Material 3's two-line list item (Compose's ListItem): 72 high, a 40 picture 16 in, the words 16 after it, 16 before
  * the end; the title Body Large 16/24, the preview Body Medium 14/20, the time Label Small 11/16, Material's large
  * badge (16 high, digits Label Small) for the count; no hairlines.
@@ -169,9 +171,9 @@ function rowColors(theme: Theme) {
     counterMuted: theme.color("--conversation-counter-muted-background", gray(250, 500)),
     mutedIcon: theme.color("--conversation-muted-icon-color", gray(300, 600)),
     pin: theme.color("--conversation-pin-color", gray(250, 550)),
-    pinnedBackground: theme.color("--conversation-pinned-background", gray(50, 150)),
+    pinnedBackground: theme.color("--conversation-pinned-background", "transparent"),
     press: theme.color("--conversation-press-background", gray(150, 50)),
-    pinnedPress: theme.color("--conversation-pinned-press-background", gray(150, 250)),
+    pinnedPress: theme.color("--conversation-pinned-press-background", theme.color("--conversation-press-background", gray(150, 50))),
     separator: theme.color("--conversation-separator-color", theme.colors.separator),
   }
 }
@@ -246,7 +248,7 @@ function ConversationListItem({
         pointerEvents="none"
         style={[
           styles.separator,
-          pinnedEnd || last
+          last || (pinnedEnd && colors.pinnedBackground !== "transparent")
             ? { start: 0, end: 0 }
             : { start: theme.length("--conversation-content-start", CONVERSATION_LIST.ios.content), end: CONVERSATION_LIST.ios.separatorEnd },
           { backgroundColor: colors.separator },

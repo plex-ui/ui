@@ -7,7 +7,7 @@ metaDescription: A messenger's chat list as iOS messengers draw it and as Materi
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { AvatarStrip, Button, ContextMenu, ConversationList, IconButton, Toolbar, useTheme } from "@plexui/react-native"
-import { CameraPhoto, ComposeEditSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
+import { ComposeEditSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
 
 // The first row's settings
 const [unreadCount, setUnreadCount] = useState(3)
@@ -29,9 +29,9 @@ const [pinned, setPinned] = useState(true)
 <AvatarStrip
   accessibilityLabel="Stories"
   items={[
-    { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
-    { key: "anna", label: "Anna", seen: false, onPress: () => openStory("anna") },
-    { key: "mia", label: "Mia", seen: true, onPress: () => openStory("mia") },
+    { key: "me", label: "My story", name: me.name, add: true, onPress: addStory },
+    { key: "anna", label: "Anna", name: "Anna Berg", seen: false, onPress: () => openStory("anna") },
+    { key: "mia", label: "Mia", name: "Mia Chen", seen: true, onPress: () => openStory("mia") },
   ]}
 />
 
@@ -69,10 +69,10 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 <AvatarStrip
   accessibilityLabel="Stories"
   items={[
-    // The first item: a tile with a symbol and a counter, or the reader's own picture with a "+"
-    { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
-    // { key: "me", label: "My story", add: true, onPress: addStory },
-    { key: "anna", label: "Anna", sublabel: "2d left", seen: false, onPress: () => openStory("anna") },
+    // The first item: the reader's own picture with a "+", or a tile with a symbol and a counter
+    { key: "me", label: "My story", name: me.name, add: true, onPress: addStory },
+    // { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
+    { key: "anna", label: "Anna", name: "Anna Berg", sublabel: "2d left", seen: false, onPress: () => openStory("anna") },
     { key: "sam", label: "Sam Rivera", seen: false, imageUrl: sam.photo, onPress: () => openStory("sam") },
     { key: "mia", label: "Mia", seen: true, onPress: () => openStory("mia") },
   ]}
@@ -98,7 +98,7 @@ import { CameraPhoto } from "@plexui/react-native/icons"
   <p><code>unreadCount</code> puts a counter at the row&apos;s end: on iOS 20 tall from 39 down with its digits 12 semibold, 5 in from its ends; on Android Material&apos;s large badge, 16 tall. It is the accent&apos;s, and gray when the conversation is <code>muted</code>. Counts from a thousand are shortened as the messenger shortens them: 1.2K, 12K, 1M (<code>formatConversationCount</code>).</p>
   <p><code>status</code> is the state of the last message when it is the reader&apos;s own, drawn before the time: a clock while it is <code>sending</code>, one check once <code>sent</code>, two once <code>read</code>, in the accent, and a red mark with &quot;!&quot; when it <code>failed</code>.</p>
   <p><code>author</code> names who wrote the last message in a group. On iOS it has a line of its own in the title&apos;s color over one line of the message (baselines 41 and 57); on Android it stands before the message, &quot;Leo: Who has the long rope?&quot;.</p>
-  <p><code>muted</code> puts a crossed speaker after the name and grays the counter. <code>pinned</code> keeps a pin at the row&apos;s end while nothing is unread; on iOS a pinned row stands on a light gray, as the messenger keeps its pinned conversations apart from the rest.</p>
+  <p><code>muted</code> puts a crossed speaker after the name and grays the counter. <code>pinned</code> keeps a pin at the row&apos;s end while nothing is unread; a pinned row stands on the list&apos;s own background, its hairline from the words like every row&apos;s. <code>--conversation-pinned-background</code> gives the pinned rows a ground of their own, with a hairline across the row under the last of them.</p>
   <p>A row is one button for a screen reader, named by what it shows: the name, the state, the author and the message, the time, how many are unread, muted and pinned. <code>onLongPress</code> is a touch and hold of half a second, and a <code>ContextMenu.Trigger</code> around the row sets it, so the row lifts on the menu&apos;s preview.</p>
 </>} code={overviewCode} previewMinHeight={720}>
   <RNExample demo="conversation-list/Overview" />
@@ -107,8 +107,8 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 ### Avatar strip
 
 <ComponentPreview details={<>
-  <p><code>AvatarStrip</code> is a row of people over a list, as a messenger&apos;s stories over its chats: round pictures with a name under each, scrolling sideways when they do not fit. On iOS the items are 60 wide and 14 apart, 12 from the sides; when they all fit they spread over the width and stand centered, as the messenger spreads a few, with gaps of 100 at most. The picture is 52 in a ring on a radius of 30.66: 2.33 wide in the accent while something is still to see (<code>seen</code> false), 1.33 in the separator&apos;s color once all is seen (<code>seen</code> true), and no ring when <code>seen</code> is unset. The name is 11 in one line under the ring, at half its color once seen.</p>
-  <p>The first item may be a tile: <code>icon</code> draws a symbol in a soft circle in place of a picture, and <code>count</code> a counter at its bottom end. The reader&apos;s own item takes <code>add</code>, a &quot;+&quot; in the accent at the picture&apos;s bottom end. Both stand in a rim of the screen&apos;s color, <code>canvasColor</code>. <code>sublabel</code> adds a second line under the name in the secondary color, as &quot;2d left&quot;.</p>
+  <p><code>AvatarStrip</code> is a row of people over a list, as a messenger&apos;s stories over its chats: round pictures with a name under each, scrolling sideways when they do not fit. On iOS it is drawn as the messenger&apos;s open-source code draws its stories: the strip 96 tall and 12 more before what follows, the items 60 wide and 14 apart, 16 from its top and 12 from the sides; when they all fit they spread over the width and stand centered, as the messenger spreads a few, with gaps of 100 at most. The picture is 52, the kit&apos;s Avatar with the initial of <code>name</code> or else of the label, in a ring reaching 30.66 from its center: 2.33 wide in a green to blue gradient while something is still to see (<code>seen</code> false), 1.33 in a light gray once all is seen (<code>seen</code> true), and no ring when <code>seen</code> is unset. The name is 11 in one line, 10 under the picture, at half its color once seen. A pressed item fades to 0.7.</p>
+  <p>The reader&apos;s own item comes first, as in the messenger: their own picture (<code>name</code> gives its initial) with <code>add</code>, a 16 &quot;+&quot;, the kit&apos;s Plus on the accent at the picture&apos;s bottom end, cut 18.67 across out of the picture. In its place the first item may be a tile: <code>icon</code> draws a symbol in a soft circle, and <code>count</code> a counter at its bottom end. Both marks stand in a rim of the screen&apos;s color, <code>canvasColor</code>. <code>sublabel</code> adds a second line under the name in the secondary color, as &quot;2d left&quot;.</p>
   <p>On Android the strip takes Material&apos;s sizes: a 56 picture in a ring of 2 (1 once seen), items 64 wide and 8 apart, 16 from the sides, the name Label Medium 12/16 and the second line Label Small. A press dims an item on iOS and spreads a ripple in its circle on Android.</p>
 </>} code={stripCode} previewMinHeight={280}>
   <RNExample demo="conversation-list/Strip" />
@@ -122,17 +122,17 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 | Row | 76 tall, a 60 picture 16 in, two lines of the message always kept, a hairline from the words&apos; start | 72 tall, a 40 picture 16 in, one line of the message, no hairlines |
 | `unreadCount` | A 20 counter from 39 down, the accent&apos;s, gray when muted | Material&apos;s large badge, 16 tall; the row&apos;s words in bold |
 | `author` | A line of its own over one line of the message | Before the message, on its line |
-| `pinned` | A gray row, the pin at the end while nothing is unread | The pin at the end while nothing is unread |
+| `pinned` | The pin at the end while nothing is unread | The pin at the end while nothing is unread |
 | `status` | A clock, one check, two checks in the accent, a red mark, before the time | The same, before the time |
 | Press | The row&apos;s gray highlight | A ripple |
-| `AvatarStrip` | A messenger&apos;s stories: 52 in a ring of 30.66, items 60 wide and 14 apart, spread over the width while they fit | Material&apos;s sizes: 56 in a ring of 2, items 64 wide and 8 apart |
+| `AvatarStrip` | A messenger&apos;s stories: 52 in a green to blue ring of 30.66, items 60 wide and 14 apart, spread over the width while they fit | Material&apos;s sizes: 56 in a ring of 2, items 64 wide and 8 apart |
 
 ## API
 
 ### ConversationList
 
 <PropsTable data={[
-  { prop: "children", type: "ReactNode", description: "The rows: ConversationList.Item, each alone or in an element that wraps it, such as a ContextMenu. The list knows the last row and the last pinned one for the hairlines under them" },
+  { prop: "children", type: "ReactNode", description: "The rows: ConversationList.Item, each alone or in an element that wraps it, such as a ContextMenu. The list knows the last row and the last pinned one for the hairlines under them (across the row under the last pinned one only when the pinned have a ground of their own)" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the list" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
@@ -175,10 +175,11 @@ import { CameraPhoto } from "@plexui/react-native/icons"
   { prop: "label", type: "string", description: "The name under the picture, in one line" },
   { prop: "sublabel", type: "string", description: "A second line under the name in the secondary color, as 2d left" },
   { prop: "avatar", type: "ReactNode", description: "The picture: an Avatar, drawn at the strip's size, or any element, cut round" },
+  { prop: "name", type: "string", default: "the label", description: "Whose picture it is: the initial and the gradient of the Avatar the strip draws itself, the reader's own name on their My story" },
   { prop: "imageUrl", type: "string", description: "A picture for the Avatar the strip draws itself" },
   { prop: "source", type: "ImageSourcePropType", description: "A picture as an Image source; it wins over imageUrl" },
   { prop: "icon", type: "ComponentType<IconProps>", description: "A symbol in a soft circle in place of a picture: the first tile of a strip" },
-  { prop: "seen", type: "boolean", description: "The ring: false while something is still to see (the accent), true once all is seen (the separator's color). Unset, no ring" },
+  { prop: "seen", type: "boolean", description: "The ring: false while something is still to see (on iOS a green to blue gradient, the accent on Android), true once all is seen (a light gray). Unset, no ring" },
   { prop: "count", type: "number", description: "A counter at the picture's bottom end" },
   { prop: "add", type: "boolean", default: "false", description: "A \"+\" at the picture's bottom end: the reader's own item, which adds to it" },
   { prop: "onPress", type: "() => void", description: "Called by a press on the item" },
@@ -191,4 +192,4 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 
 ### Tokens
 
-The row&apos;s colors: `--conversation-title-color`, `--conversation-message-color`, `--conversation-author-color`, `--conversation-time-color`, `--conversation-check-color`, `--conversation-clock-color`, `--conversation-failed-background`, `--conversation-counter-background`, `--conversation-counter-color`, `--conversation-counter-muted-background`, `--conversation-muted-icon-color`, `--conversation-pin-color`, `--conversation-pinned-background`, `--conversation-press-background`, `--conversation-pinned-press-background`, `--conversation-separator-color`. Its sizes: `--conversation-avatar-size` and `--conversation-row-height` (each with an `-android` twin), `--conversation-content-start`. The strip: `--avatar-strip-ring-unseen`, `--avatar-strip-ring-seen`, `--avatar-strip-avatar-size`, `--avatar-strip-spacing` and `--avatar-strip-inset` (each size with an `-android` twin).
+The row&apos;s colors: `--conversation-title-color`, `--conversation-message-color`, `--conversation-author-color`, `--conversation-time-color`, `--conversation-check-color`, `--conversation-clock-color`, `--conversation-failed-background`, `--conversation-counter-background`, `--conversation-counter-color`, `--conversation-counter-muted-background`, `--conversation-muted-icon-color`, `--conversation-pin-color`, `--conversation-pinned-background`, `--conversation-press-background`, `--conversation-pinned-press-background`, `--conversation-separator-color`. Its sizes: `--conversation-avatar-size` and `--conversation-row-height` (each with an `-android` twin), `--conversation-content-start`. The strip: `--avatar-strip-ring-unseen-top` and `--avatar-strip-ring-unseen-bottom` (the iOS gradient), `--avatar-strip-ring-unseen` (Android), `--avatar-strip-ring-seen`, `--avatar-strip-avatar-size`, `--avatar-strip-spacing` and `--avatar-strip-inset` (each size with an `-android` twin).

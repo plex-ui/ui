@@ -1,20 +1,18 @@
-import { Avatar, AvatarStrip, Button, ContextMenu, ConversationList, IconButton, Text, Toolbar, useTheme, type AvatarStripItem } from "@plexui/react-native"
-import { CameraPhoto, ComposeEditSquare, ImageSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
+import { AvatarStrip, Button, ContextMenu, ConversationList, IconButton, Text, Toolbar, useTheme, type AvatarStripItem } from "@plexui/react-native"
+import { ComposeEditSquare, ImageSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { Section } from "../demo"
-import lake from "../../assets/lake.jpg"
-import photo from "../../assets/photo.jpg"
 
-/** The people over the list: a tile with a count, the reader's own with a "+", then rings unseen and seen. */
+/** The people over the list, as the messenger's stories: the reader's own picture with a "+", then rings unseen and seen. */
 const STRIP: AvatarStripItem[] = [
-  { key: "camera", label: "Moments", icon: CameraPhoto, count: 3, testID: "strip-tile" },
-  { key: "me", label: "My story", add: true, testID: "strip-me" },
-  { key: "anna", label: "Anna", sublabel: "2d left", seen: false, testID: "strip-anna" },
-  { key: "sam", label: "Sam Rivera", seen: false, source: lake, testID: "strip-sam" },
-  { key: "mia", label: "Mia", seen: true, testID: "strip-mia" },
-  { key: "leo", label: "Leo", seen: true },
+  { key: "me", label: "My story", name: "Alex Morgan", add: true, testID: "strip-me" },
+  { key: "anna", label: "Anna", name: "Anna Berg", seen: false, testID: "strip-anna" },
+  { key: "sam", label: "Sam Rivera", seen: false, testID: "strip-sam" },
   { key: "kai", label: "Kai", seen: false },
+  { key: "mia", label: "Mia", name: "Mia Chen", seen: true, testID: "strip-mia" },
+  { key: "leo", label: "Leo", seen: true },
+  { key: "nora", label: "Nora", seen: true },
 ]
 
 /**
@@ -89,7 +87,6 @@ export function ConversationsScreen() {
           <ConversationList.Item
             title="Photo club"
             author="Nora"
-            avatar={<Avatar name="Photo club" source={photo} />}
             message={
               <View style={styles.media}>
                 <ImageSquare size={17} color={theme.colors.labelSecondary} />

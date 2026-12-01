@@ -122,11 +122,10 @@ test.describe("iOS", () => {
     const gray = await page.getByTestId("row-muted").getByText("1.2K", { exact: true }).evaluate((element) => getComputedStyle(element.parentElement!).backgroundColor)
     expect(gray).toBe("rgb(185, 185, 185)")
     expect(big).toBeTruthy()
-    // The pinned row with nothing unread: the pin, on a gray row; the last pinned row's hairline runs across
+    // The pinned row with nothing unread: the pin, on the list's own ground, its hairline from the words as every row's
     const pinned = await row(page, "row-pinned-read")
-    expect(pinned.background).toBe("rgb(249, 249, 249)")
-    expect(pinned.line!.x).toBe(0)
-    expect(pinned.line!.width).toBeCloseTo(pinned.width, 0)
+    expect(pinned.background).toBe("rgba(0, 0, 0, 0)")
+    expect(pinned.line!.x).toBeCloseTo(86, 1)
     const pin = await page.getByTestId("row-pinned-read").locator("svg").last().evaluate((svg) => {
       const box = svg.getBoundingClientRect()
       const top = svg.closest('[data-testid="row-pinned-read"]')!.getBoundingClientRect().top
@@ -183,43 +182,73 @@ test.describe("iOS", () => {
     await expect(page.getByRole("menuitem", { name: "Mute" })).toBeVisible()
   })
 
-  test("the strip: items 60 wide and 14 apart, the picture 52 in a ring of 30.66, 2.33 in the accent unseen, 1.33 seen", async ({ page }) => {
-    const items = await page.getByTestId("strip").evaluate((root) => {
+  test("the strip as the messenger's stories: items 60 wide and 14 apart 16 down, the picture 52 in a ring reaching 30.66", async ({ page }) => {
+    const strip = await page.getByTestId("strip").evaluate((root) => {
       const origin = root.getBoundingClientRect()
-      return Array.from(root.querySelectorAll('[role="button"]')).map((item) => {
+      const items = Array.from(root.querySelectorAll('[role="button"]')).map((item) => {
         const box = item.getBoundingClientRect()
         // The ring's circle, drawn straight in the item (a symbol's circles are deeper)
         const circle = item.querySelector(":scope > svg circle")
+        const stops = Array.from(item.querySelectorAll(":scope > svg stop")).map((stop) => stop.getAttribute("stop-color"))
         const label = Array.from(item.querySelectorAll("div")).find((element) => element.children.length === 0 && element.textContent && element.textContent.length > 1 && !/^\d+$/.test(element.textContent))
         return {
           name: item.getAttribute("aria-label"),
           x: +(box.x - origin.x).toFixed(2),
           y: +(box.y - origin.y).toFixed(2),
           width: box.width,
-          ring: circle ? { r: Number(circle.getAttribute("r")), width: Number(circle.getAttribute("stroke-width")), color: circle.getAttribute("stroke") } : null,
+          ring: circle ? { r: Number(circle.getAttribute("r")), width: Number(circle.getAttribute("stroke-width")), color: circle.getAttribute("stroke"), stops } : null,
           label: label ? { size: getComputedStyle(label).fontSize, color: getComputedStyle(label).color, top: label.getBoundingClientRect().top - box.top } : null,
         }
       })
+      return { height: origin.height, items }
     })
+    const { items } = strip
+    // The messenger's 96, and 11 more before what follows
+    expect(strip.height).toBe(107)
     expect(items.map((item) => item.width)).toEqual(items.map(() => 60))
     expect(items[0]!.x).toBeCloseTo(12, 1)
-    expect(items[0]!.y).toBeCloseTo(12, 1)
+    expect(items[0]!.y).toBeCloseTo(16, 1)
     expect(items[1]!.x - items[0]!.x).toBeCloseTo(74, 1)
     const anna = items.find((item) => item.name?.startsWith("Anna"))!
     const mia = items.find((item) => item.name?.startsWith("Mia"))!
-    expect(anna.name).toBe("Anna, 2d left, New")
-    expect(anna.ring).toEqual({ r: 30.66, width: 2.33, color: "#0285ff" })
-    expect(mia.ring!.width).toBe(1.33)
-    // The name 11, 2 under the ring's outer edge (30 + 30.66 + 1.165); seen, at half its color
+    expect(anna.name).toBe("Anna, New")
+    // Unseen: 2.33 in the messenger's green to blue; seen: 1.33 in its light gray; both lines on 30.66 less 1.165
+    expect(anna.ring).toMatchObject({ r: 29.495, width: 2.33, stops: ["#34C76F", "#3DA1FD"] })
+    expect(anna.ring!.color).toMatch(/^url\(#/)
+    expect(mia.ring).toMatchObject({ r: 29.495, width: 1.33, color: "#D8D8E1" })
+    // The name 11, 10 under the picture (66 down the item); seen, at half its color
     expect(anna.label!.size).toBe("11px")
-    expect(anna.label!.top).toBeCloseTo(63.83, 1)
+    expect(anna.label!.top).toBeCloseTo(66, 1)
     expect(mia.label!.color).toMatch(/, 0\.5\)$/)
-    // The tile has no ring, its count at the circle's corner; the reader's own a "+"
-    expect(items[0]!.name).toBe("Moments, 3 new")
+    // The reader's own first: no ring, their initial (not the label's) and a 16 "+" 1 in and 2 up from the corner
+    expect(items[0]!.name).toBe("My story")
     expect(items[0]!.ring).toBeNull()
+    const own = await page.getByTestId("strip-me").evaluate((item) => {
+      const [picture, , plus] = Array.from(item.querySelectorAll("svg")).map((svg) => svg.getBoundingClientRect())
+      return { letters: item.querySelector("svg text")!.textContent, plus: { x: plus!.x - picture!.x, y: plus!.y - picture!.y, size: plus!.width } }
+    })
+    expect(own.letters).toBe("A")
+    expect(own.plus.size).toBe(16)
+    expect(own.plus.x).toBeCloseTo(35, 0)
+    expect(own.plus.y).toBeCloseTo(34, 0)
     await page.getByTestId("strip-anna").click()
     await expect(page.getByText(/Strip: Anna/)).toBeVisible()
   })
+
+  test("the pictures are the kit's Avatar: one initial, half the circle, semibold in the brand's face", async ({ page }) => {
+    const letters = (testID: string) =>
+      page.getByTestId(testID).evaluate((item) => {
+        const text = item.querySelector("svg text")!
+        const style = getComputedStyle(text)
+        return { text: text.textContent, size: style.fontSize, weight: style.fontWeight, family: style.fontFamily }
+      })
+    const row = await letters("row-unread")
+    expect(row).toMatchObject({ text: "S", size: "30px" })
+    expect(Number(row.weight) === 600 || /600|semibold/i.test(row.family)).toBe(true)
+    expect(row.family).toMatch(/Inter/)
+    expect(await letters("strip-anna")).toMatchObject({ text: "A", size: "26px", family: row.family })
+  })
+
 })
 
 test.describe("Android", () => {
@@ -262,13 +291,16 @@ test.describe("Android", () => {
     expect(items[0]!.x).toBeCloseTo(16, 1)
     expect(items[1]!.x - items[0]!.x).toBeCloseTo(72, 1)
     expect(items.find((item) => item.ring != null)!.ring).toBe(2)
+    // Android keeps the Avatar's own initials, half the picture in semibold
+    const letters = await page.getByTestId("row-unread").evaluate((item) => getComputedStyle(item.querySelector("svg text")!).fontSize)
+    expect(letters).toBe("20px")
   })
 })
 
-test("dark: the pinned row's gray and the muted counter take the kit's dark grays", async ({ page }) => {
+test("dark: the muted counter takes the kit's dark gray, a pinned row the list's own ground", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "dark", screen: "conversations" })
   const pinned = await row(page, "row-pinned-group")
-  expect(pinned.background).toBe("rgb(28, 28, 28)")
+  expect(pinned.background).toBe("rgba(0, 0, 0, 0)")
   const gray = await page.getByTestId("row-muted").getByText("1.2K", { exact: true }).evaluate((element) => getComputedStyle(element.parentElement!).backgroundColor)
   expect(gray).toBe("rgb(93, 93, 93)")
 })

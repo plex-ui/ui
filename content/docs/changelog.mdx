@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.51.0 (2026-12-01)
+
+### Changed
+
+- [`Avatar`](/react-native/components/avatar) `variant="gradient"` draws the kit's own letter, as `@plexui/ui`'s Avatar does: one initial (it drew two), half the circle, semibold in the brand's face, scaling with the text size like every avatar's.
+- [`AvatarStrip`](/react-native/components/conversation-list) on iOS, checked against the messenger's open-source stories: the ring reaches 30.66 from the picture's center with its line inside that reach (it stood 1.17 further out), in the messenger's green to blue gradient while unseen (`--avatar-strip-ring-unseen-top`, `-bottom`) and its light gray once seen; the name 10 under the picture (it stood 2 higher); the strip 96 tall and 12 more before what follows (the names touched the list); a pressed item at 0.7. The "+" is the kit's Plus on the accent in a cut 18.67 across, no longer a drawn cross.
+- [`ConversationList`](/react-native/components/conversation-list) `pinned` keeps the pin and no longer grays the row; `--conversation-pinned-background` brings a ground back, with the hairline across the row under the last pinned one.
+
+### Added
+
+- [`AvatarStripItem`](/react-native/components/conversation-list) `name`: whose picture it is, for the initial and the gradient (the label by default), so "My story" shows the reader's own initial.
+
+### Example
+
+- Conversations: the strip starts with the reader's own picture and "+", the tile and the pictures that read as empty colored circles are gone, the rows' pictures are initials.
 ## @plexui/react-native 0.50.1 (2026-12-01)
 
 ### Changed
