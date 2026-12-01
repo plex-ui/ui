@@ -17,7 +17,7 @@ import { Checkbox, type CheckedState } from "../Checkbox/index.js"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../Table/index.js"
 import { DataTablePagination } from "./DataTablePagination.js"
 import s from "@plexui/styles/components/DataTable/DataTable.module.css"
-import type { AnyRow } from "./rows"
+import type { AnyRow } from "./rows.js"
 
 // Augments table-core, which @tanstack/vue-table re-exports: @plexui/ui
 // augments the same module, so both declarations merge when a project

@@ -2,7 +2,7 @@ import { defineComponent, h, onMounted, ref, type PropType, type VNode } from "v
 import type { CellContext, HeaderContext } from "@tanstack/vue-table"
 import { Badge, type BadgeColor } from "../Badge/index.js"
 import { CopyTooltip, Tooltip } from "../Tooltip/index.js"
-import type { AnyRow } from "./rows"
+import type { AnyRow } from "./rows.js"
 
 // Vue port of packages/ui/src/components/DataTable/columnHelpers.tsx. Each
 // helper returns a functional component for a column's `cell` or `header`;

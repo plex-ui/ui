@@ -2,7 +2,7 @@ import { defineComponent, h, type PropType } from "vue"
 import type { Column } from "@tanstack/vue-table"
 import { ArrowDownSm, ArrowUpSm, Sort } from "../Icon/index.js"
 import s from "@plexui/styles/components/DataTable/DataTable.module.css"
-import type { AnyRow } from "./rows"
+import type { AnyRow } from "./rows.js"
 
 // Vue port of packages/ui/src/components/DataTable/DataTableColumnHeader.tsx.
 // React reads `column`, `title` and `className` only, so the root takes the
