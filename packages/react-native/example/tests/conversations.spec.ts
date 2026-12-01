@@ -175,14 +175,70 @@ test.describe("iOS", () => {
     const unread = page.getByTestId("row-unread")
     await expect(unread).toHaveAttribute("aria-label", "Sam Rivera, Did you see the photos from the lake? The water was so still in the morning that the hills stood twice, 8:57, 12 unread")
     await expect(page.getByTestId("row-muted")).toHaveAttribute("aria-label", "Climbing club, Leo: Who has the long rope?, 8:30, 1280 unread, Muted")
-    await expect(page.getByTestId("row-pinned-read")).toHaveAttribute("aria-label", "Mia Chen, Read, See you at the station 🚉, 9:12, Pinned")
+    await expect(page.getByTestId("row-pinned-read")).toHaveAttribute("aria-label", "Mia Chen, Online, Read, See you at the station 🚉, 9:12, Pinned")
+    await expect(page.getByTestId("row-typing")).toHaveAttribute("aria-label", "Anna Berg, Online, typing, 9:05, 1 unread")
     await page.getByTestId("row-muted").click()
     await expect(page.getByText(/Opened: Climbing club/)).toBeVisible()
+    await expect(page.getByTestId("row-unread-count")).toHaveText("12")
     await unread.click({ button: "right" })
+    await expect(page.getByRole("menuitem", { name: "Mute" })).toBeVisible()
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("menuitem", { name: "Mute" })).toBeHidden()
+    // The keyboard's Shift+F10 on the focused row opens it as a right click does
+    await unread.focus()
+    await page.keyboard.press("Shift+F10")
     await expect(page.getByRole("menuitem", { name: "Mute" })).toBeVisible()
   })
 
-  test("the strip as the messenger's stories: items 60 wide and 14 apart 16 down, the picture 52 in a ring reaching 30.66", async ({ page }) => {
+  test("online: the messenger's 14 dot 2 in from the picture's corner, a ring of 2 in the row's ground round its 10 green", async ({ page }) => {
+    const dot = await page.getByTestId("row-pinned-read").evaluate((root) => {
+      const origin = root.getBoundingClientRect()
+      const ring = Array.from(root.querySelectorAll("div")).find((element) => {
+        const box = element.getBoundingClientRect()
+        return Math.abs(box.width - 14) < 0.1 && Math.abs(box.height - 14) < 0.1 && element.children.length === 1
+      })!
+      const box = ring.getBoundingClientRect()
+      const inner = ring.children[0]!
+      return { x: box.x - origin.x, y: box.y - origin.y, ring: getComputedStyle(ring).backgroundColor, dot: inner.getBoundingClientRect().width, color: getComputedStyle(inner).backgroundColor }
+    })
+    // The picture 60 at 16 and 8: the dot's box ends 2 inside its bottom end
+    expect(dot).toMatchObject({ x: 60, y: 52, ring: "rgb(255, 255, 255)", dot: 10, color: "rgb(76, 201, 31)" })
+  })
+
+  test("typing takes the message's place: the three dots 3 before the words' start, then typing 15 in the message's gray", async ({ page }) => {
+    const measured = await row(page, "row-typing")
+    const typing = leaf(measured, "typing")
+    expect(typing.font!.size).toBe("15px")
+    // The dots' box of 24 from 83, the words after it, 1 lower than the message's first line
+    expect(typing.box!.x).toBeCloseTo(86 - 3 + 24, 1)
+    expect(typing.baseline!).toBeCloseTo(42, 1)
+    expect(measured.leaves.some((item) => item.text === "Did you get the photos?")).toBe(false)
+    const dots = await page.getByTestId("row-typing").evaluate((root) =>
+      Array.from(root.querySelectorAll("div")).filter((element) => Math.abs(element.getBoundingClientRect().width - 24) < 0.1 && Math.abs(element.getBoundingClientRect().height - 16) < 0.1).length,
+    )
+    expect(dots).toBeGreaterThanOrEqual(1)
+  })
+
+  test("a photo in the last message: its thumbnail 18 with corners of 2, 1 in on the message's first line, the words 23 in", async ({ page }) => {
+    const photo = await page.getByTestId("row-photo").evaluate((root) => {
+      const origin = root.getBoundingClientRect()
+      const thumb = Array.from(root.querySelectorAll("img")).map((img) => img.parentElement!).find((element) => Math.abs(element.getBoundingClientRect().width - 18) < 0.1)!
+      const box = thumb.getBoundingClientRect()
+      const words = Array.from(root.querySelectorAll("div"))
+        .flatMap((element) => Array.from(element.childNodes))
+        .find((node) => node.nodeType === Node.TEXT_NODE && node.textContent === "Photo")!
+      const range = document.createRange()
+      range.selectNodeContents(words)
+      return { x: box.x - origin.x, y: box.y - origin.y, height: box.height, radius: getComputedStyle(thumb).borderTopLeftRadius, words: range.getBoundingClientRect().x - origin.x }
+    })
+    // The message's first line from 26.06 (its baseline on 41): the thumbnail 1 down on it
+    expect(photo).toMatchObject({ height: 18, radius: "2px" })
+    expect(photo.x).toBeCloseTo(87, 1)
+    expect(photo.y).toBeCloseTo(27.06, 1)
+    expect(photo.words).toBeCloseTo(109, 0)
+  })
+
+  test("the strip as a photo app's stories: items 104.67 edge to edge 9 down, the picture 79.33 in a gradient ring reaching 46.33", async ({ page }) => {
     const strip = await page.getByTestId("strip").evaluate((root) => {
       const origin = root.getBoundingClientRect()
       const items = Array.from(root.querySelectorAll('[role="button"]')).map((item) => {
@@ -195,7 +251,7 @@ test.describe("iOS", () => {
           name: item.getAttribute("aria-label"),
           x: +(box.x - origin.x).toFixed(2),
           y: +(box.y - origin.y).toFixed(2),
-          width: box.width,
+          width: +box.width.toFixed(2),
           ring: circle ? { r: Number(circle.getAttribute("r")), width: Number(circle.getAttribute("stroke-width")), color: circle.getAttribute("stroke"), stops } : null,
           label: label ? { size: getComputedStyle(label).fontSize, color: getComputedStyle(label).color, top: label.getBoundingClientRect().top - box.top } : null,
         }
@@ -203,36 +259,56 @@ test.describe("iOS", () => {
       return { height: origin.height, items }
     })
     const { items } = strip
-    // The messenger's 96, and 11 more before what follows
-    expect(strip.height).toBe(107)
-    expect(items.map((item) => item.width)).toEqual(items.map(() => 60))
-    expect(items[0]!.x).toBeCloseTo(12, 1)
-    expect(items[0]!.y).toBeCloseTo(16, 1)
-    expect(items[1]!.x - items[0]!.x).toBeCloseTo(74, 1)
+    // 9 down, the ring's 92.67, the name's line 3.98 under it, and 10 before what follows
+    expect(strip.height).toBe(132)
+    for (const item of items) expect(item.width).toBeCloseTo(104.67, 1)
+    expect(items[0]!.x).toBeCloseTo(0, 1)
+    expect(items[0]!.y).toBeCloseTo(9, 1)
+    expect(items[1]!.x - items[0]!.x).toBeCloseTo(104.67, 1)
     const anna = items.find((item) => item.name?.startsWith("Anna"))!
     const mia = items.find((item) => item.name?.startsWith("Mia"))!
+    const nora = items.find((item) => item.name?.startsWith("Nora"))!
     expect(anna.name).toBe("Anna, New")
-    // Unseen: 2.33 in the messenger's green to blue; seen: 1.33 in its light gray; both lines on 30.66 less 1.165
-    expect(anna.ring).toMatchObject({ r: 29.495, width: 2.33, stops: ["#34C76F", "#3DA1FD"] })
+    // Unseen: 3.33 wide in the yellow to magenta gradient, its line inside the 46.33 reach; seen: a gray line of 1
+    expect(anna.ring!.r).toBeCloseTo(44.67, 2)
+    expect(anna.ring!.width).toBeCloseTo(3.33, 2)
+    expect(anna.ring!.stops).toEqual(["#F7CE45", "#EF8A33", "#EA3830", "#EA3381", "#D32DC5"])
     expect(anna.ring!.color).toMatch(/^url\(#/)
-    expect(mia.ring).toMatchObject({ r: 29.495, width: 1.33, color: "#D8D8E1" })
-    // The name 11, 10 under the picture (66 down the item); seen, at half its color
-    expect(anna.label!.size).toBe("11px")
-    expect(anna.label!.top).toBeCloseTo(66, 1)
-    expect(mia.label!.color).toMatch(/, 0\.5\)$/)
-    // The reader's own first: no ring, their initial (not the label's) and a 16 "+" 1 in and 2 up from the corner
-    expect(items[0]!.name).toBe("My story")
+    expect(mia.ring!.r).toBeCloseTo(45.83, 2)
+    expect(mia.ring!.width).toBe(1)
+    expect(mia.ring!.color).not.toMatch(/^url/)
+    // The name 12 in the text's color, its line 96.64 down the item (its baseline 16.33 under the ring)
+    expect(anna.label!.size).toBe("12px")
+    expect(anna.label!.top).toBeCloseTo(96.64, 1)
+    expect(mia.label!.color).toBe(anna.label!.color)
+    // Unavailable: the ring as a seen one's, the name secondary, the picture at half
+    expect(nora.name).toBe("Nora, Unavailable")
+    expect(nora.ring!.width).toBe(1)
+    expect(nora.label!.color).not.toBe(anna.label!.color)
+    // The reader's own first: no ring, their photo and a 24 disc in the text's color, centered on the picture's edge
+    expect(items[0]!.name).toBe("Your story")
     expect(items[0]!.ring).toBeNull()
     const own = await page.getByTestId("strip-me").evaluate((item) => {
-      const [picture, , plus] = Array.from(item.querySelectorAll("svg")).map((svg) => svg.getBoundingClientRect())
-      return { letters: item.querySelector("svg text")!.textContent, plus: { x: plus!.x - picture!.x, y: plus!.y - picture!.y, size: plus!.width } }
+      const picture = Array.from(item.querySelectorAll("div")).find((element) => Math.abs(element.getBoundingClientRect().width - 238 / 3) < 0.1)!.getBoundingClientRect()
+      const disc = Array.from(item.querySelectorAll("div")).find((element) => Math.abs(element.getBoundingClientRect().width - 24) < 0.1 && element.querySelector("svg"))!
+      const box = disc.getBoundingClientRect()
+      return {
+        photo: item.querySelector("img") != null,
+        x: box.x + 12 - (picture.x + picture.width / 2),
+        y: box.y + 12 - (picture.y + picture.height / 2),
+        color: getComputedStyle(disc).backgroundColor,
+        plus: disc.querySelector("svg")!.getBoundingClientRect().width,
+      }
     })
-    expect(own.letters).toBe("A")
-    expect(own.plus.size).toBe(16)
-    expect(own.plus.x).toBeCloseTo(35, 0)
-    expect(own.plus.y).toBeCloseTo(34, 0)
+    expect(own.photo).toBe(true)
+    expect(own.x).toBeCloseTo(28.33, 0)
+    expect(own.y).toBeCloseTo(28.17, 0)
+    expect(own.plus).toBeCloseTo(20.57, 1)
+    expect(own.color).not.toBe("rgba(0, 0, 0, 0)")
     await page.getByTestId("strip-anna").click()
     await expect(page.getByText(/Strip: Anna/)).toBeVisible()
+    await page.getByTestId("strip-nora").click()
+    await expect(page.getByText(/Strip: Nora/)).toBeVisible()
   })
 
   test("the pictures are the kit's Avatar: one initial, half the circle, semibold in the brand's face", async ({ page }) => {
@@ -240,13 +316,15 @@ test.describe("iOS", () => {
       page.getByTestId(testID).evaluate((item) => {
         const text = item.querySelector("svg text")!
         const style = getComputedStyle(text)
-        return { text: text.textContent, size: style.fontSize, weight: style.fontWeight, family: style.fontFamily }
+        return { text: text.textContent, size: parseFloat(style.fontSize), weight: style.fontWeight, family: style.fontFamily }
       })
-    const row = await letters("row-unread")
-    expect(row).toMatchObject({ text: "S", size: "30px" })
+    const row = await letters("row-sending")
+    expect(row).toMatchObject({ text: "K", size: 30 })
     expect(Number(row.weight) === 600 || /600|semibold/i.test(row.family)).toBe(true)
     expect(row.family).toMatch(/Inter/)
-    expect(await letters("strip-anna")).toMatchObject({ text: "A", size: "26px", family: row.family })
+    const strip = await letters("strip-kai")
+    expect(strip).toMatchObject({ text: "K", family: row.family })
+    expect(strip.size).toBeCloseTo(39.67, 1)
   })
 
 })
@@ -267,32 +345,33 @@ test.describe("Android", () => {
     expect(title.box!.x).toBeCloseTo(72, 1)
     expect(title.font!.size).toBe("16px")
     expect(Number(title.font!.weight)).toBeGreaterThanOrEqual(700)
-    expect(Number(leaf(read, "Ola").font!.weight)).toBeLessThan(500)
-    expect(leaf(read, "On my way").font!.size).toBe("14px")
+    expect(Number(leaf(read, "Ola Nowak").font!.weight)).toBeLessThan(500)
+    expect(leaf(read, "Happy birthday! 🎉").font!.size).toBe("14px")
     expect(leaf(read, "Mon").font!.size).toBe("11px")
     // The author before the message, on its one line
     const muted = await row(page, "row-muted")
     expect(leaf(muted, "Leo: Who has the long rope?")).toBeTruthy()
-    // An element for a message (a photo's mark) keeps its author before it
-    await expect(page.getByTestId("row-photo").getByText("Nora:", { exact: false })).toBeVisible()
+    // A photo's thumbnail before its words, on the one line
     await expect(page.getByTestId("row-photo").getByText("Photo", { exact: true })).toBeVisible()
+    const thumb = await page.getByTestId("row-photo").evaluate((root) => Array.from(root.querySelectorAll("img")).some((img) => Math.abs(img.getBoundingClientRect().width - 18) < 0.1))
+    expect(thumb).toBe(true)
     const badge = await page.getByTestId("row-unread").getByText("12", { exact: true }).evaluate((element) => element.parentElement!.getBoundingClientRect().height)
     expect(badge).toBeCloseTo(16, 1)
   })
 
-  test("the strip takes Material's sizes: items 64 wide and 8 apart, the picture 56 in a ring of 2", async ({ page }) => {
+  test("the strip is the same stories: items 104.67 wide edge to edge, the ring 3.33 wide", async ({ page }) => {
     const items = await page.getByTestId("strip").evaluate((root) =>
       Array.from(root.querySelectorAll('[role="button"]')).map((item) => {
         const circle = item.querySelector(":scope > svg circle")
         return { x: item.getBoundingClientRect().x - root.getBoundingClientRect().x, width: item.getBoundingClientRect().width, ring: circle ? Number(circle.getAttribute("stroke-width")) : null }
       }),
     )
-    expect(items[0]!.width).toBe(64)
-    expect(items[0]!.x).toBeCloseTo(16, 1)
-    expect(items[1]!.x - items[0]!.x).toBeCloseTo(72, 1)
-    expect(items.find((item) => item.ring != null)!.ring).toBe(2)
-    // Android keeps the Avatar's own initials, half the picture in semibold
-    const letters = await page.getByTestId("row-unread").evaluate((item) => getComputedStyle(item.querySelector("svg text")!).fontSize)
+    expect(items[0]!.width).toBeCloseTo(104.67, 1)
+    expect(items[0]!.x).toBeCloseTo(0, 1)
+    expect(items[1]!.x - items[0]!.x).toBeCloseTo(104.67, 1)
+    expect(items.find((item) => item.ring != null)!.ring).toBeCloseTo(3.33, 2)
+    // Android keeps the Avatar's own initial, half the picture in semibold
+    const letters = await page.getByTestId("row-sending").evaluate((item) => getComputedStyle(item.querySelector("svg text")!).fontSize)
     expect(letters).toBe("20px")
   })
 })

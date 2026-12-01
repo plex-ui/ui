@@ -87,6 +87,7 @@ const [size, setSize] = useState(42)
   { prop: "imageUrl", type: "string", description: "Absolute URL of a picture over the initial; when it fails to load, the initial stays" },
   { prop: "source", type: "ImageSourcePropType", description: "The picture as an Image source (a require()d asset or { uri }), as Card.Media takes it; it wins over imageUrl" },
   { prop: "Icon", type: "ComponentType<IconProps>", description: "A symbol instead of the initial, at 70% of the size" },
+  { prop: "iconSize", type: "number", default: "70% of the size", description: "The symbol's size" },
   { prop: "size", type: "number", default: "28", description: "Width and height in points" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color of the fill and the initial" },
   { prop: "variant", type: '"soft" | "solid" | "gradient"', default: '"soft"', description: "Fill style: gradient is a gradient of one of seven colors under the same initial in white" },

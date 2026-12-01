@@ -33,6 +33,8 @@ export type AvatarProps = {
   size?: number
   /** A symbol instead of the initial. */
   Icon?: ComponentType<IconProps>
+  /** The symbol's size: 0.7 of the circle by default, as the web's Avatar draws it. */
+  iconSize?: number
   /** Shows `+N` for the people a group does not show. */
   overflowCount?: number
   /** Makes the avatar a button named by `name`. */
@@ -129,7 +131,7 @@ export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" |
  * `variant="gradient"` it is a gradient of one of seven colors from top to bottom, the messenger's on each platform,
  * under the same initial in white.
  */
-export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", size: sizeProp, Icon, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
+export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", size: sizeProp, Icon, iconSize, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
   const theme = useTheme()
   const [failed, setFailed] = useState(false)
   const source: ImageSourcePropType | undefined = sourceProp ?? (imageUrl ? { uri: imageUrl } : undefined)
@@ -158,7 +160,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
       <Letters text={letters} size={size} fontSize={fontSize * Math.min(fontScale, 1.3)} color={colors.text} />
     ) : Icon ? (
       // The web's icon is 0.7 of the circle (`.AvatarIcon`, 1em of a 0.7 font size)
-      <Icon size={size * 0.7} color={colors.text} />
+      <Icon size={iconSize ?? size * 0.7} color={colors.text} />
     ) : null
   const showImage = source != null && !failed
   // Cut by the avatar before it in a see-through group: drawn whole as one drawing, masked round that one's circle
@@ -298,7 +300,9 @@ function Picture({ source, fade, onError }: { source: ImageSourcePropType; fade?
       onError={onError}
       fadeDuration={Platform.OS === "android" ? fade : undefined}
       onLoad={fades ? () => Animated.timing(opacity, { toValue: 1, duration: fade, easing: Easing.linear, useNativeDriver: false }).start() : undefined}
-      style={[StyleSheet.absoluteFill, { opacity }]}
+      // The whole circle, whatever size the source gives: on the web a `require()`d picture brings its own width and
+      // height, and stood at them, so a 240 photo showed its top left corner in a 60 circle
+      style={[StyleSheet.absoluteFill, { width: "100%", height: "100%", opacity }]}
       accessibilityIgnoresInvertColors
     />
   )

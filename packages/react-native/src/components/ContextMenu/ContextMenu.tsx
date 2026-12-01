@@ -183,6 +183,13 @@ function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: Co
               event.preventDefault()
               setOpen(true)
             },
+            // The keyboard's menu key and Shift+F10 on the focused element, as a right click
+            onKeyDown: (raw: unknown) => {
+              const event = raw as { key: string; shiftKey: boolean; preventDefault: () => void }
+              if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return
+              event.preventDefault()
+              setOpen(true)
+            },
           }
         : null)}
     >

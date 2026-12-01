@@ -1,13 +1,14 @@
 import { cloneElement, createContext, isValidElement, useContext, useState, type ReactElement, type ReactNode } from "react"
-import { Platform, StyleSheet, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
+import { Image, Platform, StyleSheet, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import Svg, { Path } from "react-native-svg"
 import PinFilled from "../../icons/plex/PinFilled"
 import SoundOffSpeaker from "../../icons/plex/SoundOffSpeaker"
 import { flattenChildren, textOf } from "../../internal/children"
 import { Pressable } from "../../internal/Pressable"
 import { useRipple } from "../../internal/ripple"
+import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import { holdProps } from "../../internal/row"
-import { controlHighlight } from "../../theme/material"
+import { controlHighlight, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Avatar } from "../Avatar/Avatar"
@@ -27,8 +28,11 @@ export type ConversationStatus = "sending" | "sent" | "read" | "failed"
  * the pin 20 in the counter's place; the checks in a box of 24 before the time, 10 after the title; the hairline
  * under a row from 86 to 16 before the end, across the row under the last one; a pinned row on the list's own
  * background (`--conversation-pinned-background` gives the pinned a ground of their own, and a hairline across the
- * row under the last of them). Android is
- * Material 3's two-line list item (Compose's ListItem): 72 high, a 40 picture 16 in, the words 16 after it, 16 before
+ * row under the last of them). The online dot 14 with a ring of 2 in the row's ground, 2 in from the picture's bottom
+ * end, its 10 green #4CC91F. Someone typing: the messenger's three dots (24 by 16, 3 before the words' start) in the
+ * message's gray at 0.85, then "typing" 15, 1 lower than the message's first line, in its place. A photo in the last
+ * message: its thumbnail 18 across, corners of 2, 1 in and 1 down on the message's first line, the words 23 in on that
+ * line only. Android is Material 3's two-line list item (Compose's ListItem): 72 high, a 40 picture 16 in, the words 16 after it, 16 before
  * the end; the title Body Large 16/24, the preview Body Medium 14/20, the time Label Small 11/16, Material's large
  * badge (16 high, digits Label Small) for the count; no hairlines.
  */
@@ -51,6 +55,9 @@ export const CONVERSATION_LIST = {
     pin: { box: 20, icon: 18 },
     muted: { icon: 16, gap: 3 },
     separatorEnd: 16,
+    online: { size: 14, ring: 2, inset: 2 },
+    typing: { start: -3, top: 1, alpha: 0.85 },
+    media: { size: 18, radius: 2, inset: 1, cut: 23 },
   },
   android: {
     height: 72,
@@ -66,12 +73,16 @@ export const CONVERSATION_LIST = {
     pin: { box: 16, icon: 16 },
     muted: { icon: 16, gap: 4 },
     status: 20,
+    // The messenger's dot, thumbnail and typing line, on the 40 picture's edge and the one line
+    online: { size: 12, ring: 2, inset: 0 },
+    typing: { start: -3, top: 0, alpha: 0.85 },
+    media: { size: 18, radius: 2, inset: 1, cut: 23 },
   },
 } as const
 
 /** Where a row of a ConversationList stands: the last one, and whether a pinned one is the last of the pinned. */
-type Place = { last: boolean; pinnedEnd: boolean }
-const PlaceContext = createContext<Place>({ last: false, pinnedEnd: false })
+type Place = { last: boolean; pinnedEnd: boolean; lastSeparator: boolean }
+const PlaceContext = createContext<Place>({ last: false, pinnedEnd: false, lastSeparator: true })
 
 /** The `pinned` of a row, through the elements a row may be wrapped in (a ContextMenu and its Trigger). */
 function pinnedOf(node: ReactNode): boolean {
@@ -84,6 +95,11 @@ function pinnedOf(node: ReactNode): boolean {
 export type ConversationListProps = {
   /** The rows: ConversationList.Item, each alone or in an element that wraps it (a ContextMenu.Trigger). */
   children?: ReactNode
+  /**
+   * iOS: the hairline across the row under the last row, as the messenger ends its list. `false` ends the list without
+   * it, as the system's own lists end. @default true
+   */
+  lastSeparator?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -92,12 +108,12 @@ export type ConversationListProps = {
  * The conversations of a messenger, one row each. It knows which row is last and which ends the pinned ones, for the
  * hairlines under them (iOS); the rows stand on the screen's own color, edge to edge.
  */
-function ConversationListRoot({ children, style, testID }: ConversationListProps) {
+function ConversationListRoot({ children, lastSeparator = true, style, testID }: ConversationListProps) {
   const rows = flattenChildren(children).filter(isValidElement) as ReactElement[]
   return (
     <View testID={testID} accessibilityRole={Platform.OS === "web" ? undefined : "list"} role="list" style={style}>
       {rows.map((row, index) => (
-        <PlaceContext.Provider key={row.key ?? index} value={{ last: index === rows.length - 1, pinnedEnd: pinnedOf(row) && !pinnedOf(rows[index + 1]) }}>
+        <PlaceContext.Provider key={row.key ?? index} value={{ last: index === rows.length - 1, pinnedEnd: pinnedOf(row) && !pinnedOf(rows[index + 1]), lastSeparator }}>
           {row}
         </PlaceContext.Provider>
       ))}
@@ -125,8 +141,17 @@ export type ConversationListItemProps = {
   unreadCount?: number
   /** The conversation is muted: a crossed speaker after the title, and a gray counter. */
   muted?: boolean
-  /** Pinned to the top: the pin at the row's end when nothing is unread; on iOS a gray row. */
+  /** Pinned to the top: the pin at the row's end when nothing is unread. */
   pinned?: boolean
+  /** The person is online: a green dot at the picture's bottom end (`--conversation-online-color`). */
+  online?: boolean
+  /**
+   * Someone is typing, in the message's place: the messenger's three dots and "typing" (`true`), or the words given
+   * ("Anna is typing").
+   */
+  typing?: boolean | string
+  /** A photo or a video the last message holds: its thumbnail before the message's first line ("Photo", a caption). */
+  media?: ImageSourcePropType
   /** The last message is the reader's own: its state before the time. */
   status?: ConversationStatus
   onPress?: () => void
@@ -134,9 +159,11 @@ export type ConversationListItemProps = {
   onLongPress?: () => void
   /** The name a screen reader gives the long press. */
   longPressLabel?: string
-  /** Unset: the title, the state, the author and the message, the time, the unread count, muted and pinned, in that order. */
+  /** Unset: the title, online, the state, the author and the message (or who types), the time, the unread count, muted and pinned, in that order. */
   accessibilityLabel?: string
   testID?: string
+  /** A test id on the unread counter. */
+  unreadTestID?: string
 }
 
 const STATUS_WORDS: Record<ConversationStatus, string> = { sending: "Sending", sent: "Sent", read: "Read", failed: "Not sent" }
@@ -175,6 +202,7 @@ function rowColors(theme: Theme) {
     press: theme.color("--conversation-press-background", gray(150, 50)),
     pinnedPress: theme.color("--conversation-pinned-press-background", theme.color("--conversation-press-background", gray(150, 50))),
     separator: theme.color("--conversation-separator-color", theme.colors.separator),
+    online: theme.color("--conversation-online-color", "#4CC91F"),
   }
 }
 
@@ -192,16 +220,20 @@ function ConversationListItem({
   unreadCount,
   muted = false,
   pinned = false,
+  online = false,
+  typing,
+  media,
   status,
   onPress,
   onLongPress,
   longPressLabel,
   accessibilityLabel,
   testID,
+  unreadTestID,
 }: ConversationListItemProps) {
   const theme = useTheme()
   const android = theme.isAndroid
-  const { last, pinnedEnd } = useContext(PlaceContext)
+  const { last, pinnedEnd, lastSeparator } = useContext(PlaceContext)
   const colors = rowColors(theme)
   const [held, setHeld] = useState(false)
   const nativeRipple = android && Platform.OS === "android"
@@ -210,7 +242,7 @@ function ConversationListItem({
   const count = unreadCount != null && unreadCount > 0 ? unreadCount : 0
   const name = textOf(title)
   const size = android ? theme.length("--conversation-avatar-size-android", CONVERSATION_LIST.android.avatar) : theme.length("--conversation-avatar-size", CONVERSATION_LIST.ios.avatar)
-  const picture = isValidElement(avatar) ? (
+  const drawn = isValidElement(avatar) ? (
     avatar.type === Avatar ? (
       cloneElement(avatar as ReactElement<{ size?: number }>, { size })
     ) : (
@@ -219,12 +251,34 @@ function ConversationListItem({
   ) : (
     <Avatar name={name} imageUrl={imageUrl} source={source} variant="gradient" size={size} />
   )
+  // The dot's ring takes the row's ground, and the pressed row's gray while it is held (iOS)
+  const dot = android ? CONVERSATION_LIST.android.online : CONVERSATION_LIST.ios.online
+  const ground = pinned && colors.pinnedBackground !== "transparent" ? colors.pinnedBackground : theme.colors.background
+  const picture = online ? (
+    <View style={{ width: size, height: size }}>
+      {drawn}
+      <View
+        pointerEvents="none"
+        style={[
+          styles.counter,
+          { position: "absolute", end: dot.inset, bottom: dot.inset, width: dot.size, height: dot.size, borderRadius: dot.size / 2 },
+          { backgroundColor: !android && held ? (pinned ? colors.pinnedPress : colors.press) : ground },
+        ]}
+      >
+        <View style={{ width: dot.size - dot.ring * 2, height: dot.size - dot.ring * 2, borderRadius: dot.size / 2 - dot.ring, backgroundColor: colors.online }} />
+      </View>
+    </View>
+  ) : (
+    drawn
+  )
+  const typingWords = typing === true ? "typing" : typeof typing === "string" && typing !== "" ? typing : null
   const label =
     accessibilityLabel ??
     [
       name,
+      online ? "Online" : null,
       status ? STATUS_WORDS[status] : null,
-      author && textOf(message) ? `${author}: ${textOf(message)}` : textOf(message) || null,
+      typingWords ?? (author && textOf(message) ? `${author}: ${textOf(message)}` : textOf(message) || null),
       time,
       count > 0 ? `${count} unread` : null,
       muted ? "Muted" : null,
@@ -239,11 +293,11 @@ function ConversationListItem({
     else ripple.end()
   }
   const content = android ? (
-    <AndroidContent theme={theme} colors={colors} picture={picture} title={title} message={message} author={author} time={time} count={count} muted={muted} pinned={pinned} status={status} />
+    <AndroidContent {...{ theme, colors, picture, title, message, author, time, count, muted, pinned, status, media, unreadTestID }} typing={typingWords} />
   ) : (
-    <IOSContent theme={theme} colors={colors} picture={picture} title={title} message={message} author={author} time={time} count={count} muted={muted} pinned={pinned} status={status} />
+    <IOSContent {...{ theme, colors, picture, title, message, author, time, count, muted, pinned, status, media, unreadTestID }} typing={typingWords} />
   )
-  const separator = android ? null : (
+  const separator = android || (last && !lastSeparator) ? null : (
       <View
         pointerEvents="none"
         style={[
@@ -290,7 +344,9 @@ function ConversationListItem({
 ConversationListItem.displayName = "ConversationList.Item"
 
 type Colors = ReturnType<typeof rowColors>
-type ContentProps = Pick<ConversationListItemProps, "title" | "message" | "author" | "time" | "status"> & {
+type ContentProps = Pick<ConversationListItemProps, "title" | "message" | "author" | "time" | "status" | "media" | "unreadTestID"> & {
+  /** The words of someone typing, in the message's place */
+  typing: string | null
   theme: Theme
   colors: Colors
   picture: ReactNode
@@ -303,7 +359,7 @@ type ContentProps = Pick<ConversationListItemProps, "title" | "message" | "autho
  * iOS: the lines placed on the messenger's baselines. The first line is the title's box; the time, the checks and
  * the muted mark stand on it at their own heights, so a larger text size grows the row rather than overlapping it.
  */
-function IOSContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned }: ContentProps) {
+function IOSContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID }: ContentProps) {
   const m = CONVERSATION_LIST.ios
   const titleTop = m.title.baseline - baselineIn(m.title.lineHeight, m.title.size)
   const timeTop = m.time.baseline - baselineIn(m.time.lineHeight, m.time.size)
@@ -318,7 +374,7 @@ function IOSContent({ theme, colors, picture, title, message, author, time, stat
   const messageType = { fontSize: m.message.size, lineHeight: m.message.lineHeight }
   const start = theme.length("--conversation-content-start", m.content)
   const end = (
-    <Badges theme={theme} colors={colors} count={count} muted={muted} pinned={pinned} />
+    <Badges theme={theme} colors={colors} count={count} muted={muted} pinned={pinned} testID={unreadTestID} />
   )
   const hasEnd = count > 0 || pinned
   return (
@@ -347,15 +403,19 @@ function IOSContent({ theme, colors, picture, title, message, author, time, stat
         </View>
         <View style={[styles.line, { marginTop: messageTop - firstLine }]}>
           <View style={[styles.grow, { minHeight: messageBox }]}>
-            {author ? (
+            {typing != null ? (
+              <Typing theme={theme} words={typing} color={colors.message} type={messageType} />
+            ) : author ? (
               <>
                 <Text numberOfLines={1} style={[messageType, { color: colors.author }]}>
                   {author}
                 </Text>
-                <Preview message={message} lines={1} type={[messageType, { color: colors.message, marginTop: authorDrop }]} />
+                <View style={{ marginTop: authorDrop }}>
+                  <Preview message={message} lines={1} type={[messageType, { color: colors.message }]} media={media} theme={theme} />
+                </View>
               </>
             ) : (
-              <Preview message={message} lines={2} type={[messageType, { color: colors.message }]} />
+              <Preview message={message} lines={2} type={[messageType, { color: colors.message }]} media={media} theme={theme} />
             )}
           </View>
           {hasEnd ? <View style={{ marginStart: m.counter.gap, marginTop: counterTop }}>{end}</View> : null}
@@ -366,9 +426,10 @@ function IOSContent({ theme, colors, picture, title, message, author, time, stat
 }
 
 /** Android: Material 3's two-line item; an unread conversation's title, message and time in bold, as Google Messages. */
-function AndroidContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned }: ContentProps) {
+function AndroidContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID }: ContentProps) {
   const m = CONVERSATION_LIST.android
   const unread = count > 0
+  const element = message != null && message !== false && typeof message !== "string" && typeof message !== "number"
   const strong = unread ? colors.title : colors.message
   const weight = unread ? ("bold" as const) : ("regular" as const)
   return (
@@ -391,13 +452,17 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
         </View>
         <View style={[styles.line, styles.centered]}>
           <View style={styles.grow}>
-            {author && message != null && message !== false && typeof message !== "string" && typeof message !== "number" ? (
-              // An element (a photo's mark) after the author's name, on the one line
+            {typing != null ? (
+              <Typing theme={theme} words={typing} color={colors.message} type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight }} />
+            ) : author && (element || media) ? (
+              // An element (a photo's mark) or a thumbnail after the author's name, on the one line
               <View style={styles.authorLine}>
                 <Text numberOfLines={1} weight={weight} style={[styles.keep, { marginEnd: m.message.size * 0.25, fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }]}>
                   {`${author}:`}
                 </Text>
-                <View style={styles.shrink}>{message}</View>
+                <View style={styles.shrink}>
+                  <Preview message={message} lines={1} type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }} weight={weight} media={media} theme={theme} />
+                </View>
               </View>
             ) : (
               <Preview
@@ -405,12 +470,14 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
                 lines={1}
                 type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }}
                 weight={weight}
+                media={media}
+                theme={theme}
               />
             )}
           </View>
           {count > 0 || pinned ? (
             <View style={{ marginStart: m.counter.gap }}>
-              <Badges theme={theme} colors={colors} count={count} muted={muted} pinned={pinned} />
+              <Badges theme={theme} colors={colors} count={count} muted={muted} pinned={pinned} testID={unreadTestID} />
             </View>
           ) : null}
         </View>
@@ -419,25 +486,87 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
   )
 }
 
-/** The message: a text in its lines, or the caller's element as it is. */
-function Preview({ message, lines, type, weight }: { message: ReactNode; lines: number; type: StyleProp<TextStyle>; weight?: "regular" | "bold" }) {
-  if (message == null || message === false) return null
-  if (typeof message === "string" || typeof message === "number") {
-    return (
+/**
+ * The message: a text in its lines, or the caller's element as it is. A thumbnail of the message's photo stands at the
+ * start of its first line, and the words of that line only make way for it, as the messenger cuts the line's start.
+ */
+function Preview({
+  message,
+  lines,
+  type,
+  weight,
+  media,
+  theme,
+}: {
+  message: ReactNode
+  lines: number
+  type: StyleProp<TextStyle>
+  weight?: "regular" | "bold"
+  media?: ImageSourcePropType
+  theme: Theme
+}) {
+  const empty = message == null || message === false
+  if (empty && media == null) return null
+  const m = theme.isAndroid ? CONVERSATION_LIST.android.media : CONVERSATION_LIST.ios.media
+  const lineHeight = (StyleSheet.flatten(type)?.lineHeight as number | undefined) ?? m.size
+  const thumb =
+    media != null ? (
+      <Image
+        source={media}
+        accessibilityIgnoresInvertColors
+        style={{ position: "absolute", start: m.inset, top: m.inset + Math.floor((lineHeight - m.size) / 2), width: m.size, height: m.size, borderRadius: m.radius }}
+      />
+    ) : null
+  if (empty || typeof message === "string" || typeof message === "number") {
+    const text = (
       <Text numberOfLines={lines} weight={weight} style={type}>
-        {message}
+        {thumb ? <View style={{ width: m.cut, height: 1 }} /> : null}
+        {empty ? "" : message}
       </Text>
     )
+    return thumb ? (
+      <View>
+        {text}
+        {thumb}
+      </View>
+    ) : (
+      text
+    )
   }
-  return <>{message}</>
+  return thumb ? (
+    <View style={styles.authorLine}>
+      <View style={{ width: m.cut, height: lineHeight }}>{thumb}</View>
+      <View style={styles.shrink}>{message}</View>
+    </View>
+  ) : (
+    <>{message}</>
+  )
+}
+
+/** Someone typing, in the message's place: the messenger's three dots before the words, both in the message's gray. */
+function Typing({ theme, words, color, type }: { theme: Theme; words: string; color: string; type: { fontSize: number; lineHeight: number } }) {
+  const m = theme.isAndroid ? CONVERSATION_LIST.android.typing : CONVERSATION_LIST.ios.typing
+  return (
+    <View style={[styles.authorLine, { marginTop: m.top }]}>
+      <View style={{ width: TYPING_DOTS.width, height: type.lineHeight, marginStart: m.start }}>
+        <View style={{ position: "absolute", top: (type.lineHeight - TYPING_DOTS.height) / 2 }}>
+          <TypingDots color={withAlpha(color, m.alpha)} still={theme.reducedMotion} />
+        </View>
+      </View>
+      <Text numberOfLines={1} style={[styles.shrink, type, { color }]}>
+        {words}
+      </Text>
+    </View>
+  )
 }
 
 /** The unread counter (the accent, gray when muted), or the pin when nothing is unread. */
-function Badges({ theme, colors, count, muted, pinned }: { theme: Theme; colors: Colors; count: number; muted: boolean; pinned: boolean }) {
+function Badges({ theme, colors, count, muted, pinned, testID }: { theme: Theme; colors: Colors; count: number; muted: boolean; pinned: boolean; testID?: string }) {
   const m = theme.isAndroid ? CONVERSATION_LIST.android : CONVERSATION_LIST.ios
   if (count > 0) {
     return (
       <View
+        testID={testID}
         style={[
           styles.counter,
           { minWidth: m.counter.height, height: m.counter.height, borderRadius: m.counter.height / 2, paddingHorizontal: m.counter.padding },

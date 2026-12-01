@@ -7,6 +7,25 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.52.0 (2026-12-01)
+
+### Changed
+
+- [`AvatarStrip`](/react-native/components/conversation-list) is drawn as a photo app draws the stories on a phone (measured at 3x): the picture 79.33 in a gap of the screen's color and a ring 3.33 wide reaching 46.33 from its center; items 104.67 wide, edge to edge from the screen's start, the ring 9 under the bar; the name 12 with its baseline 16.33 under the ring. The unseen ring is a gradient across it from its bottom left, yellow, orange, red, pink, magenta (`--avatar-strip-ring-gradient-1` to `-5`), the seen one a gray line of 1; the reader's own "+" a disc of 24 in the text's color with the kit's Plus, its center on the picture's edge. Android draws the same strip. `--avatar-strip-ring-unseen-top` and `-bottom` and the `-android` twins of the strip's size tokens are gone.
+- [`Avatar`](/react-native/components/avatar): a photo given as a `require()`d asset fills its circle on the web. It stood at the asset's own size, so a 240 photo showed only its top left corner in a 60 circle, a plain colored disc.
+- [`ContextMenu`](/react-native/components/context-menu) `Trigger` opens on the web from the keyboard's menu key and Shift+F10 on the focused element, as from a right click.
+
+### Added
+
+- [`AvatarStrip`](/react-native/components/conversation-list) `size`: the picture, 79.33 by default; the ring, its gap, the item and the "+" grow and shrink with it, the name keeps its size. `align`: `"start"` by default, `"spread"` shares the width out while the items fit. `AvatarStripItem.disabled`: an item not available now, its picture at half, its ring as a seen one's, its name secondary, still taking a press, read as "Unavailable". `--avatar-strip-ring-unseen` draws the unseen ring in one color. A tile's `icon` is half the picture (it was 0.7, large beside the faces).
+- [`Avatar`](/react-native/components/avatar) `iconSize`: the symbol's size, 0.7 of the circle by default.
+- [`ConversationList`](/react-native/components/conversation-list) `lastSeparator`: `false` ends the list without the hairline under its last row (iOS), as the system's own lists end.
+- [`ConversationList.Item`](/react-native/components/conversation-list) `online`: the messenger's 14 green dot, 2 in from the picture's bottom end, in a ring of the row's ground. `typing`: the messenger's three dots and "typing", or the words given ("Anna is typing"), in the message's place. `media`: the thumbnail of the message's photo, 18 across with corners of 2, at the start of its first line, which alone makes way for it. `unreadTestID`: a test id on the unread counter.
+
+### Example
+
+- Conversations: people with their photos, someone online and typing, a photo, a voice message and a sticker written as the messenger writes them, a group's own failed message, the saved messages; the stories over the list with the reader's own picture and an expired one.
+
 ## @plexui/react-native 0.51.1 (2026-12-01)
 
 ### Changed
