@@ -914,15 +914,16 @@
       --segmented-control-thumb-lens-shadow: var(--segmented-control-mobile-thumb-lens-shadow);
     }
 
-    /* A row of a bar (Toolbar.Row) holds the glass of the large control at its default size, smaller: a 40pt capsule,
-       the gray selection 34pt and 3pt inside it, each label 12pt from its segment's ends, as a chat list draws its
-       folders under its bar in iOS 27 (IMG_5550 at @3x: a 120px capsule 16pt from the screen's sides, lighter than
-       the bar, 248 to 255 on 247; a 102px selection 9px inside it, 230 to 234; labels with an 11pt cap height, the
-       15px of the large control) (owner 13.11: «тут тоже стекло», «Да, стекло»). sm and smaller keep the small plain
-       control and lg the large one; flat gives the small plain one. */
+    /* A row of a bar (Toolbar.Row) holds the glass of the large control at its default size as tall as the search
+       field, the glass filters and the bar's circles of iOS 26: a 44pt capsule, the gray selection 36pt and 4pt inside
+       it, each label 12pt from its segment's ends, in the large control's 15px Medium (Calendar's segments), which
+       react-native's chips in a row take too, so a bar's rows stand as tall and read alike (owner 01.12; Maps' search
+       field and its filters under it, IMG_7599 at @3x on 430pt: 44pt capsules). It was the 40pt control of a chat
+       list's folders (IMG_5550, 13.11). sm and smaller keep the small plain control and lg the large one; flat gives
+       the small plain one. */
     html [data-toolbar-row] :is([data-variant="segmented"], [data-variant="underline"])[data-orientation="horizontal"][data-size="md"]:not([data-mobile-material="flat"], [data-mobile-size="small"]) {
-      --segmented-control-size: 40px;
-      --segmented-control-gutter: 3px;
+      --segmented-control-size: 44px;
+      --segmented-control-gutter: 4px;
       --segmented-control-option-gutter: 12px;
     }
 

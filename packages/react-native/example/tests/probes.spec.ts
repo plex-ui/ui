@@ -789,8 +789,9 @@ test("a bar's search swaps at once over a move, keeping no old title (android)",
 })
 
 /**
- * The controls of one bar stand as tall and read alike: a Toolbar.Row's segmented control is a glass chip's 44 with
- * its 17pt Regular labels (Maps' filters under its search field, measured on an iPhone), and a row with `scroll` runs
+ * The controls of one bar stand as tall and read alike: a Toolbar.Row's segmented control is a glass chip's 44 (Maps'
+ * filters under its search field, measured on an iPhone), a chip in a row takes its 15pt Medium labels (Calendar's
+ * segments), and a row with `scroll` runs
  * its chips across the bar's width, the first at the gutter where the segments start, 8 apart, 10 under the segments,
  * their glass rims whole. The small chip keeps its 36 in a 44 box.
  */
@@ -818,7 +819,7 @@ test("a bar's rows of segments and glass chips stand as tall and in one type (io
   // The scroll reaches 4 over and under the chips, so their rims are not cut
   expect(filter.top - filters.top).toBeCloseTo(4, 1)
   expect(filters.bottom - filter.bottom).toBeCloseTo(4, 1)
-  // One type: a segment's label and a chip's alike, 17 Regular
+  // One type: a segment's label and a chip's alike, 15 Medium
   const type = (id: string, text: string) =>
     page
       .getByTestId(id)
@@ -830,8 +831,11 @@ test("a bar's rows of segments and glass chips stand as tall and in one type (io
   const segmentType = await type("rows-segments", "Paid")
   expect(segmentType).toEqual(await type("rows-sort", "Sort"))
   expect(segmentType).toEqual(await type("rows-chip-1", "Delivery"))
-  expect(segmentType.size).toBe("17px")
-  expect(segmentType.weight).toBe("400")
+  // The small chip too, at its own 36
+  expect(segmentType).toEqual(await type("rows-small", "Small"))
+  expect(segmentType.size).toBe("15px")
+  // Medium: a weight of 500 or more, or the face's Medium file
+  expect(Number(segmentType.weight) >= 500 || /medium/i.test(segmentType.family), JSON.stringify(segmentType)).toBe(true)
 })
 
 /**
