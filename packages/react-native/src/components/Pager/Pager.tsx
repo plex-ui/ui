@@ -208,6 +208,14 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   // a trackpad only). The pages follow the pointer; let go, they come to rest on the nearest page, or on the next one
   // past a flick, and the click the drag ends with presses nothing under it
   const restRef = useRef(restLater)
+  // Mounted: declared before the drag's effect, so on unmount it is false by the time that effect lets go
+  const alive = useRef(false)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   useEffect(() => {
     restRef.current = restLater
   })
@@ -286,7 +294,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       if (drag?.moved) {
         touching.current = false
         node.style.removeProperty("scroll-snap-type")
-        restRef.current()
+        // Not once the pager is gone: its settling would tell a page after it
+        if (alive.current) restRef.current()
       }
       drag = null
     }
