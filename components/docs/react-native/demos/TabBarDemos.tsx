@@ -75,10 +75,13 @@ type MinimizeBehavior = 'never' | 'onScrollDown';
 type TabBarLabels = 'visible' | 'hidden';
 const BADGE_COLORS = ['default', 'danger', 'accent'] as const;
 type BadgeColorPick = (typeof BADGE_COLORS)[number];
+const SELECTION_COLORS = ['primary', 'accent'] as const;
+type SelectionColorPick = (typeof SELECTION_COLORS)[number];
 
-function Screen({ tabs, labels, search, prominent, badges, badgeColor, accessory, minimizeBehavior, toolbarBackground, background }: {
+function Screen({ tabs, labels, selectionColor, search, prominent, badges, badgeColor, accessory, minimizeBehavior, toolbarBackground, background }: {
   tabs: Tab[];
   labels: TabBarLabels;
+  selectionColor: SelectionColorPick;
   search: boolean;
   prominent: boolean;
   badges: boolean;
@@ -108,6 +111,7 @@ function Screen({ tabs, labels, search, prominent, badges, badgeColor, accessory
           value={current.value}
           onValueChange={setTab}
           labels={labels}
+          selectionColor={selectionColor}
           search={search ? { value: 'search' } : undefined}
           prominent={prominent ? STORE : undefined}
           minimized={minimize && minimized}
@@ -144,6 +148,7 @@ export const Overview = docsDemo(function Overview() {
   const android = useNativePlatform() === 'android';
   const [count, setCount] = useState<(typeof COUNTS)[number]>('4');
   const [labels, setLabels] = useState<TabBarLabels>('visible');
+  const [selectionColor, setSelectionColor] = useState<SelectionColorPick>('primary');
   const [search, setSearch] = useState(false);
   const [prominent, setProminent] = useState(false);
   const [badges, setBadges] = useState(false);
@@ -165,6 +170,7 @@ export const Overview = docsDemo(function Overview() {
         <Screen
           tabs={TABS.slice(0, Number(shownCount))}
           labels={labels}
+          selectionColor={selectionColor}
           search={search}
           prominent={prominent}
           badges={badges}
@@ -195,6 +201,7 @@ export const Overview = docsDemo(function Overview() {
           </SegmentedControl>
         </DemoControlRow>
         <Segments name="labels" options={LABELS} value={labels} onChange={setLabels} />
+        {!android && <Segments name="selectionColor" options={SELECTION_COLORS} value={selectionColor} onChange={setSelectionColor} />}
         <DemoControlBoolean name="search" value={search} onChange={setSearch} />
         <DemoControlBoolean name="prominent" value={prominent} onChange={setProminent} />
         <DemoControlBoolean name="badge" value={badges} onChange={setBadges} />

@@ -35,6 +35,9 @@ export function refractsBackdrop() {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+/** How far in from the glass's edge (points) its bend eases in from none. */
+const EDGE = 1.5
+
 /** How far the bezel bends a ray, sampled from its outer edge (0) to where it meets the flat (1), and the most. */
 function bendCurve(bezel: number, thickness: number) {
   const samples = new Float32Array(128)
@@ -50,11 +53,22 @@ function bendCurve(bezel: number, thickness: number) {
   return { samples, maximum }
 }
 
-/** The displacement map of a rounded box: each point pushed out along its edge's normal by the bezel's bend there. */
-function displacementMap(width: number, height: number, radius: number) {
+/**
+ * A lens of its own: how much larger it shows what is under it, its bezel's depth and thickness (points), and how far
+ * its rim splits the colors (blue bent that share less than red, green half as much less: the rainbow at iOS 27.2's
+ * lens's edge).
+ */
+export type LensShape = { magnify?: number; bezel?: number; thickness?: number; dispersion?: number }
+
+/**
+ * The displacement map of a rounded box: each point pushed out along its edge's normal by the bezel's bend there, and
+ * with `magnify` over 1 drawn in toward the middle, so what lies under the glass shows that much larger (a lifted
+ * selection's lens: iOS 27.2 shows the tab under it about 15% larger).
+ */
+function displacementMap(width: number, height: number, radius: number, { magnify = 1, bezel: bezelSet, thickness: thicknessSet, rim = 1 }: LensShape & { rim?: number } = {}) {
   const short = Math.min(width, height)
-  const bezel = clamp(short * GLASS_REFRACTION.bezel.share, GLASS_REFRACTION.bezel.min, GLASS_REFRACTION.bezel.max)
-  const thickness = clamp(short * GLASS_REFRACTION.thickness.share, GLASS_REFRACTION.thickness.min, GLASS_REFRACTION.thickness.max)
+  const bezel = bezelSet ?? clamp(short * GLASS_REFRACTION.bezel.share, GLASS_REFRACTION.bezel.min, GLASS_REFRACTION.bezel.max)
+  const thickness = thicknessSet ?? clamp(short * GLASS_REFRACTION.thickness.share, GLASS_REFRACTION.thickness.min, GLASS_REFRACTION.thickness.max)
   const { samples, maximum } = bendCurve(bezel, thickness)
   const document = dom.document
   if (!document) return null
@@ -65,6 +79,9 @@ function displacementMap(width: number, height: number, radius: number) {
   const context = canvas.getContext("2d")
   if (!context || maximum <= 0) return null
   const field = context.createImageData(canvas.width, canvas.height)
+  const pull = magnify > 1 ? 1 - 1 / magnify : 0
+  const shifts = new Float32Array(canvas.width * canvas.height * 2)
+  let reach = 0
   for (let y = 0; y < canvas.height; y++) {
     for (let x = 0; x < canvas.width; x++) {
       const px = ((x + 0.5) * width) / canvas.width - width / 2
@@ -77,22 +94,36 @@ function displacementMap(width: number, height: number, radius: number) {
       const distance = radius - (length + Math.min(Math.max(qx, qy), 0))
       const nx = length > 0 ? (ox / length) * Math.sign(px) : qx > qy ? Math.sign(px) : 0
       const ny = length > 0 ? (oy / length) * Math.sign(py) : qx > qy ? 0 : Math.sign(py)
+      // The outermost point eases in, so the edge's last pixels read what is beside them and not far past the glass
+      const edge = distance >= 0 ? Math.min(1, distance / EDGE) : 0
       let shift = 0
-      if (distance >= 0 && distance < bezel) {
+      if (rim > 0 && distance >= 0 && distance < bezel) {
         const sample = (distance / bezel) * (samples.length - 1)
         const lower = Math.floor(sample)
         const a = samples[lower]
-        shift = a + (samples[Math.min(lower + 1, samples.length - 1)] - a) * (sample - lower)
+        shift = (a + (samples[Math.min(lower + 1, samples.length - 1)] - a) * (sample - lower)) * rim * edge
       }
-      const i = (y * canvas.width + x) * 4
-      field.data[i] = Math.round(127.5 + ((nx * shift) / maximum) * 127.5)
-      field.data[i + 1] = Math.round(127.5 + ((ny * shift) / maximum) * 127.5)
-      field.data[i + 2] = 128
-      field.data[i + 3] = 255
+      // Within the glass, a magnifying lens reads each point from nearer its middle
+      const inside = pull * edge
+      // Each point reads from within the glass's own box, past which a browser's backdrop ends in nothing
+      const dx = clamp(px + nx * shift - px * inside, -width / 2 + 0.5, width / 2 - 0.5) - px
+      const dy = clamp(py + ny * shift - py * inside, -height / 2 + 0.5, height / 2 - 0.5) - py
+      const j = (y * canvas.width + x) * 2
+      shifts[j] = dx
+      shifts[j + 1] = dy
+      reach = Math.max(reach, Math.abs(dx), Math.abs(dy))
     }
   }
+  if (reach <= 0) return null
+  for (let k = 0; k < canvas.width * canvas.height; k++) {
+    const i = k * 4
+    field.data[i] = Math.round(127.5 + (shifts[k * 2] / reach) * 127.5)
+    field.data[i + 1] = Math.round(127.5 + (shifts[k * 2 + 1] / reach) * 127.5)
+    field.data[i + 2] = 128
+    field.data[i + 3] = 255
+  }
   context.putImageData(field, 0, 0)
-  return { href: canvas.toDataURL(), scale: maximum * 2 }
+  return { href: canvas.toDataURL(), scale: reach * 2 }
 }
 
 const SVG = "http://www.w3.org/2000/svg"
@@ -107,20 +138,30 @@ const element = (document: NonNullable<Dom["document"]>, name: string, attribute
 
 /**
  * The `url(#…)` of a lens for a glass of this size and corner radius (a capsule's 999 is its height's half), its
- * filter made once for each size in a hidden SVG of the document's; none for a box with no size.
+ * filter made once for each size in a hidden SVG of the document's; none for a box with no size. `shape.magnify` over
+ * 1 shows what is under the glass that much larger; its bezel and thickness, when given, replace the glass's own.
  */
-export function refractionFilter(width: number, height: number, radius: number): string | null {
+export function refractionFilter(width: number, height: number, radius: number, shape: LensShape = {}): string | null {
   const w = Math.round(width)
   const h = Math.round(height)
   if (w <= 0 || h <= 0) return null
   const r = Math.round(clamp(radius, 0, Math.min(w, h) / 2) * 2) / 2
-  const key = `${w}x${h}r${r}`
+  const zoom = Math.round(Math.max(1, shape.magnify ?? 1) * 100) / 100
+  const split = Math.round(Math.max(0, shape.dispersion ?? 0) * 100) / 100
+  const own = zoom > 1 || split > 0 || shape.bezel != null || shape.thickness != null
+  const key = own ? `${w}x${h}r${r}m${Math.round(zoom * 100)}d${Math.round(split * 100)}b${shape.bezel ?? ""}t${shape.thickness ?? ""}` : `${w}x${h}r${r}`
   const known = lenses.get(key)
   if (known !== undefined) return known
   const document = dom.document
   const body = document?.body
-  const map = document && body ? displacementMap(w, h, r) : null
-  if (!document || !body || !map) {
+  // A rim that splits the colors bends each channel through a map of its own, its rim weaker by the split and its
+  // magnification the same, so what is inside stays sharp; each straight from the backdrop, which a browser extends
+  // past the glass's edge, where a result of the filter's own would end in nothing and speckle the rim
+  const dispersed = split > 0
+  const shares = [1, 1 - split / 2, 1 - split]
+  const maps = document && body && dispersed ? shares.map((share) => displacementMap(w, h, r, { ...shape, magnify: zoom, rim: share })) : []
+  const map = dispersed ? maps[0] : document && body ? displacementMap(w, h, r, { ...shape, magnify: zoom }) : null
+  if (!document || !body || !map || maps.some((each) => each == null)) {
     lenses.set(key, null)
     return null
   }
@@ -134,10 +175,27 @@ export function refractionFilter(width: number, height: number, radius: number):
   const id = `plex-glass-lens-${key}`
   const box = { x: 0, y: 0, width: w, height: h }
   const filter = element(document, "filter", { id, ...box, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" })
-  filter.append(
-    element(document, "feImage", { href: map.href, ...box, preserveAspectRatio: "none", result: "field" }),
-    element(document, "feDisplacementMap", { in: "SourceGraphic", in2: "field", scale: +map.scale.toFixed(2), xChannelSelector: "R", yChannelSelector: "G" }),
-  )
+  if (!dispersed) {
+    filter.append(
+      element(document, "feImage", { href: map.href, ...box, preserveAspectRatio: "none", result: "field" }),
+      element(document, "feDisplacementMap", { in: "SourceGraphic", in2: "field", scale: +map.scale.toFixed(2), xChannelSelector: "R", yChannelSelector: "G" }),
+    )
+  } else {
+    const keeps = ["1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0", "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0", "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"]
+    const names = ["red", "green", "blue"]
+    maps.forEach((each, index) => {
+      const name = names[index]
+      filter.append(
+        element(document, "feImage", { href: each!.href, ...box, preserveAspectRatio: "none", result: `${name}-field` }),
+        element(document, "feDisplacementMap", { in: "SourceGraphic", in2: `${name}-field`, scale: +each!.scale.toFixed(2), xChannelSelector: "R", yChannelSelector: "G", result: `${name}-bent` }),
+        element(document, "feColorMatrix", { in: `${name}-bent`, type: "matrix", values: keeps[index], result: name }),
+      )
+    })
+    filter.append(
+      element(document, "feComposite", { in: "red", in2: "green", operator: "arithmetic", k1: 0, k2: 1, k3: 1, k4: 0, result: "red-green" }),
+      element(document, "feComposite", { in: "red-green", in2: "blue", operator: "arithmetic", k1: 0, k2: 1, k3: 1, k4: 0 }),
+    )
+  }
   host.appendChild(filter)
   const url = `url(#${id})`
   lenses.set(key, url)
