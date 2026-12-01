@@ -571,7 +571,8 @@ const timeIn = (page: Page, message: string, time: string) =>
         texts.push({ text: node.textContent ?? "", rect: rects[rects.length - 1], color: getComputedStyle(element).color, hidden: element.closest('[aria-hidden="true"]') != null, element })
       }
       const drawn = texts.find((one) => one.text === time && one.color !== "rgba(0, 0, 0, 0)")!
-      const room = texts.find((one) => one.text.endsWith(time) && one.text !== time)
+      // The room's copy, its isolate's marks aside
+      const room = texts.find((one) => one.text.replace(/[\u2066-\u2069\u2007]/g, "").endsWith(time) && one.text !== time)
       const words = texts.find((one) => one !== drawn && one !== room && one.text.trim().length > 0 && !/^\d\d:\d\d$/.test(one.text))
       // A baseline: the text's box top, its half leading and the face's ascent (Inter's and Roboto's 0.97 and 0.93)
       const baseline = (element: Element, rect: DOMRect) => {
@@ -597,6 +598,16 @@ const timeIn = (page: Page, message: string, time: string) =>
     },
     [message, time] as const,
   )
+
+test("words of the other direction at a message's end leave the time's room at its end, under the time", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-mixed").scrollIntoViewIfNeeded()
+  // "Hello" sets the paragraph left to right; the Hebrew after it would take the room into its run, at its left
+  const mixed = await timeIn(page, "probe-mixed-message", "09:41")
+  expect(mixed.room).toBeTruthy()
+  expect(mixed.room!.x + mixed.room!.width).toBeCloseTo(mixed.time.x + mixed.time.width, 0)
+  expect(mixed.bubble.x + mixed.bubble.width - (mixed.time.x + mixed.time.width)).toBeCloseTo(10, 0)
+})
 
 for (const platform of ["ios", "android"] as const) {
   test(`the time in the bubble: on the last line, at the reactions' end, over a photo (${platform})`, async ({ page }) => {

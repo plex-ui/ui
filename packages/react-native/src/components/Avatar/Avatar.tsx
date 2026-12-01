@@ -194,11 +194,13 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
     </>
   )
   const box = [styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.background }, style]
+  // The drawn letters are hidden from assistive technologies, so a count with no name is read from the avatar itself
+  const spoken = accessibilityLabel ?? name ?? (label ? `+${label}` : undefined)
   if (onPress) {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? name}
+        accessibilityLabel={spoken}
         // A small avatar takes touches 44 (48 on Android) around its center
         hitSlop={Math.max(0, ((theme.isAndroid ? 48 : 44) - size) / 2)}
         onPress={onPress}
@@ -210,7 +212,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
     )
   }
   return (
-    <View accessible={!!(accessibilityLabel ?? name)} accessibilityRole="image" accessibilityLabel={accessibilityLabel ?? name} testID={testID} style={box}>
+    <View accessible={!!spoken} accessibilityRole="image" accessibilityLabel={spoken} testID={testID} style={box}>
       {body}
     </View>
   )

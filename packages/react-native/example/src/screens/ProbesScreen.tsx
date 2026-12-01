@@ -1,7 +1,7 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Modal, Platform, ScrollView, StyleSheet, View } from "react-native"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Badge, BottomSheet, Button, Chip, Composer, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Badge, BottomSheet, Button, Chip, Composer, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, RemoveTrash, Search, SettingsCog, Share, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 
@@ -712,6 +712,13 @@ export function ProbesScreen() {
           ))}
         </ScrollView>
       ))}
+      {/* Words of the other direction at a message's end: the time's room stays at the paragraph's end, where the time
+          is drawn, rather than joining the Hebrew run at its left */}
+      <View testID="probe-mixed">
+        <Message time="09:41" testID="probe-mixed-message">
+          {"Hello \u05E9\u05DC\u05D5\u05DD"}
+        </Message>
+      </View>
     </View>
   )
 }

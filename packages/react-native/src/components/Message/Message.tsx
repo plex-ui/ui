@@ -63,7 +63,8 @@ export type MessageProps = {
   authorColor?: AvatarColor
   /**
    * The sender's picture in a group chat (an `Avatar`), beside the last bubble of a run (`group` "single" or "last"),
-   * its foot on the bubble's; every bubble of the run keeps its room, so pass it to each. The messenger's: 34 at 7 from
+   * its foot on the bubble's (under a photo whose reactions stand outside it, on their last row's, where the messenger's
+   * message ends); every bubble of the run keeps its room, so pass it to each. The messenger's: 34 at 7 from
    * the screen's edge with the bubbles 38 further in on iOS; 42 at 6, 48 further in on Android.
    */
   avatar?: ReactNode
@@ -368,11 +369,13 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   ) : null
   // The time's room at the end of the last line: an unseen copy in the time's size, its spaces kept together, after a
   // space it may wrap at, so it goes onto a line of its own where the last one has no room. A screen reader reads it
-  // with the words. On the web its line is the time's own, so the small copy does not make the last line taller
+  // with the words. On the web its line is the time's own, so the small copy does not make the last line taller. It is
+  // a run of its own (a first-strong isolate), so it stays at the paragraph's end after words of the other direction
+  // ("Hello שלום" in a left-to-right layout), where the time is drawn, rather than joining their run
   const room =
     timeAt === "line" && timeWords != null ? (
       <RNText style={{ fontSize: MESSAGE_TIME.size, letterSpacing: theme.tracking(MESSAGE_TIME.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: MESSAGE_TIME.lineHeight } : null) }}>
-        {`  ${timeWords.replace(/ /g, " ")}${checks != null ? RECEIPT_ROOM : ""}`}
+        {` \u2068 ${timeWords.replace(/ /g, " ")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
       </RNText>
     ) : null
   // The name over the words, as the messenger sets it: one line in its color, the words' first baseline under it
@@ -648,7 +651,8 @@ function MessageRoot({
       ) : null}
       <View style={[styles.line, { maxWidth: `${m.maxWidth}%` }, outgoing ? styles.lineOutgoing : null]}>
         {pictured && end ? (
-          // At the screen's edge, its foot on the bubble's
+          // At the screen's edge, its foot on the line's: the bubble's, or under a photo the reactions' outside it, as the
+          // messenger's message ends under them
           <View style={[styles.avatar, { start: m.avatarEdge - m.gutter - m.avatarInset }]}>
             {isValidElement(avatar) && avatar.type === Avatar && (avatar.props as AvatarProps).size == null
               ? cloneElement(avatar as ReactElement<AvatarProps>, { size: m.avatarSize })
