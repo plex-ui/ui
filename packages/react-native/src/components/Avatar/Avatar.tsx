@@ -352,14 +352,21 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: sp
   const items = Children.toArray(children).filter(isValidElement)
   const sized = (child: ReactElement) => (isValidElement<AvatarProps>(child) && child.type === Avatar ? <Avatar {...child.props} size={child.props.size ?? size} /> : child)
   if (cutoutColor === "transparent") {
-    // See-through: each avatar is drawn without what the one before it covers, grown by the cut (the one before stands
-    // at the start side, at the right in a right-to-left layout)
-    const step = (size + spacing) * (isRTL() ? -1 : 1)
+    // See-through: each avatar is drawn without what the one before it covers, grown by the cut. The one before stands
+    // `spacing` from its start (at its right in a right-to-left layout), the two on the row's middle; each at its own
+    // size, so an avatar that sets one is cut where the one before it really is
+    const sizes = items.map((child) => (isValidElement<AvatarProps>(child) && child.type === Avatar ? (child.props.size ?? size) : size))
+    const rtl = isRTL()
+    const cut = (index: number) => {
+      const before = sizes[index - 1]
+      const own = sizes[index]
+      return { x: rtl ? own + spacing + before / 2 : -before / 2 - spacing, y: own / 2, r: before / 2 + cutout }
+    }
     return (
       <View accessibilityRole="list" accessibilityLabel={accessibilityLabel} testID={testID} style={[styles.group, style]}>
         {items.map((child, index) => (
           <View key={child.key ?? index} style={{ marginStart: index === 0 ? 0 : spacing, zIndex: items.length - index }}>
-            <AvatarCutContext.Provider value={index === 0 ? null : { x: size / 2 - step, y: size / 2, r: size / 2 + cutout }}>{sized(child)}</AvatarCutContext.Provider>
+            <AvatarCutContext.Provider value={index === 0 ? null : cut(index)}>{sized(child)}</AvatarCutContext.Provider>
           </View>
         ))}
       </View>

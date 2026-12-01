@@ -616,6 +616,20 @@ test("words of the other direction at a message's end leave the time's room at i
   expect(mixed.bubble.x + mixed.bubble.width - (mixed.time.x + mixed.time.width)).toBeCloseTo(10, 0)
 })
 
+test("a see-through avatar group cuts each avatar where the one before it is, at their own sizes", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-cut").scrollIntoViewIfNeeded()
+  const cut = await page.getByTestId("probe-cut").evaluate((probe) => {
+    const [first, second] = Array.from(probe.querySelectorAll('[role="list"] > div')).map((element) => element.getBoundingClientRect())
+    const hole = probe.querySelector("mask circle")!
+    return { first: first.toJSON() as DOMRect, second: second.toJSON() as DOMRect, hole: ["cx", "cy", "r"].map((name) => Number(hole.getAttribute(name))) }
+  })
+  // The first, 48 across, stands 10 into the second, 32 across, on the row's middle: its circle in the second's terms
+  expect([cut.first.width, cut.second.width, cut.second.x - cut.first.x]).toEqual([48, 32, 38])
+  expect(cut.hole).toEqual([cut.first.x + 24 - cut.second.x, cut.first.y + 24 - cut.second.y, 25.5])
+  expect(cut.hole.slice(0, 2)).toEqual([-14, 16])
+})
+
 for (const platform of ["ios", "android"] as const) {
   test(`the time in the bubble: on the last line, at the reactions' end, over a photo (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })

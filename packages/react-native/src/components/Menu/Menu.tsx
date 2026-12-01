@@ -2280,13 +2280,17 @@ function AccessoryTail({ tail, glass, side, top, fade, testID }: { tail: { x: nu
   const shade = 16
   const seam = 1.5
   const smallMiddle = tail.x + tail.out * (large / 2 - inset + small / 2)
+  // On the web the glass fades by itself (an opacity over it leaves its blur nothing to blur); a native glass of a
+  // fixed radius is no animated view, so there a layer over the drops fades them
+  const web = Platform.OS === "web"
+  const own = web ? fade : 1
   return (
-    <>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: web ? 1 : fade }]}>
       <View pointerEvents="none" style={[styles.accessoryLayer, { [side]: tail.x - large / 2 - shade, top: top - seam, width: large + shade * 2, height: large / 2 + seam + shade, overflow: "hidden" }]}>
-        <Glass {...glass} radius={large / 2} testID={testID ? `${testID}-tail-large` : undefined} style={[styles.accessoryLayer, { [side]: shade, top: -large / 2 + seam, width: large, height: large, opacity: fade } as unknown as ViewStyle]} />
+        <Glass {...glass} radius={large / 2} testID={testID ? `${testID}-tail-large` : undefined} style={[styles.accessoryLayer, { [side]: shade, top: -large / 2 + seam, width: large, height: large, opacity: own } as unknown as ViewStyle]} />
       </View>
-      <Glass {...glass} radius={small / 2} testID={testID ? `${testID}-tail-small` : undefined} style={[styles.accessoryLayer, { [side]: smallMiddle - small / 2, top: top + large / 2 + gap, width: small, height: small, opacity: fade } as unknown as ViewStyle]} />
-    </>
+      <Glass {...glass} radius={small / 2} testID={testID ? `${testID}-tail-small` : undefined} style={[styles.accessoryLayer, { [side]: smallMiddle - small / 2, top: top + large / 2 + gap, width: small, height: small, opacity: own } as unknown as ViewStyle]} />
+    </Animated.View>
   )
 }
 
