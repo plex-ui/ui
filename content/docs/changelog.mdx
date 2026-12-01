@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.63.1 (2026-12-02)
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view), and the elastic [`Toolbar`](/react-native/components/toolbar) row and [`AvatarStrip`](/react-native/components/conversation-list) (Codex on 0.63.0): a pinch or Ctrl and the wheel zoom the page again rather than stretch an end; a wheel within the ends stops a glide under it; a `pagingEnabled` scroll follows the mouse point by point (its snapping waits) and rests on the nearest page, or one on past a flick; the content's own transform (an inverted list's) stays under a stretch; a mouse drag started just after a trackpad's stretch is not pulled away by that stretch's spring back.
+- [`Pager`](/react-native/components/pager): a pager taken away during a mouse drag tells no page after it is gone.
+
 ## @plexui/react-native 0.63.0 (2026-12-01)
 
 ### Added

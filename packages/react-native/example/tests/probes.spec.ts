@@ -2911,3 +2911,47 @@ test("an elastic scroll: a mouse drags it, a throw glides on, its ends stretch a
   await expect(state).toHaveText("Pressed 1")
 })
 
+/** A paging ElasticScrollView: the mouse drag follows the pointer and rests on a page; the caller's transform stays under a stretch. */
+test("a paging elastic scroll follows the mouse and rests on a page, its own transform kept", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pages = page.getByTestId("elastic-pages")
+  await pages.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-pages")
+  const scrolled = () => pages.evaluate((node) => node.scrollLeft)
+  const matrix = () => pages.evaluate((node) => {
+    const m = new DOMMatrix(getComputedStyle(node.firstElementChild!).transform)
+    return { d: m.d, e: m.e }
+  })
+  const x = frame.left + frame.width / 2
+  const y = frame.top + frame.height / 2
+  // Followed point by point, not snapped on each move
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 80, y, { steps: 8 })
+  expect(await scrolled()).toBeGreaterThan(55)
+  expect(await scrolled()).toBeLessThan(90)
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(0, 0)
+  // Past half a page it rests on the next
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 130, y, { steps: 8 })
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(200, 0)
+  expect((await matrix()).d).toBe(-1)
+  // Pulled past the start, the stretch moves the content and its own turn stays
+  await pages.evaluate((node) => (node.scrollLeft = 0))
+  await page.waitForTimeout(700)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 100, y, { steps: 8 })
+  const stretched = await matrix()
+  expect(stretched.e).toBeGreaterThan(10)
+  expect(stretched.d).toBe(-1)
+  await page.mouse.up()
+  await expect.poll(async () => (await matrix()).e, { timeout: 2500 }).toBeCloseTo(0, 0)
+  expect((await matrix()).d).toBe(-1)
+})
+

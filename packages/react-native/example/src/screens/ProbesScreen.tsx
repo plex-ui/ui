@@ -1400,6 +1400,21 @@ function ElasticRowProbe() {
         ))}
       </ElasticScrollView>
       <Text variant="footnote" color="secondary" testID="elastic-row-state">{`Pressed ${pressed}`}</Text>
+      {/* Pages 200 wide that snap, their content turned over (a transform of the caller's own, kept under a stretch) */}
+      <ElasticScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        style={{ width: 200, height: 48, marginTop: 8 }}
+        contentContainerStyle={{ transform: [{ scaleY: -1 }] }}
+        testID="elastic-pages"
+      >
+        {["A", "B", "C"].map((name) => (
+          <View key={name} style={{ width: 200, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
+            <Text>{`Page ${name}`}</Text>
+          </View>
+        ))}
+      </ElasticScrollView>
     </View>
   )
 }

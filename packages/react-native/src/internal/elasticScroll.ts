@@ -33,6 +33,10 @@ const SPRING = 0.013
 const STILL = 0.02
 /** How long a wheel or a trackpad goes quiet before a stretched end comes back. */
 const WHEEL_QUIET = 120
+/** A paging scroll let go faster than this (points a millisecond) turns to the next page. */
+const FLICK = 0.3
+/** How long a paging scroll's smooth move to its page takes, before it snaps again. */
+const RESNAP = 600
 
 /** The stretch shown for a pull `x` past an end, in a view `d` long (UIScrollView's rubber band). */
 export const rubberBand = (x: number, d: number) => Math.sign(x) * (1 - 1 / ((Math.abs(x) * 0.55) / d + 1)) * d
@@ -53,11 +57,32 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     return rtl ? { low: -length, high: 0 } : { low: 0, high: length }
   }
   const size = () => Math.max(1, horizontal ? node.clientWidth : node.clientHeight)
-  // The stretch past an end, shown by moving the content: past the far end it moves on, past the near one back
+  // The stretch past an end, shown by moving the content: past the far end it moves on, past the near one back. The
+  // content's own transform (an inverted list's) stays under it, and is its alone again once the stretch is gone
   let band = 0
+  const inline = content.style.getPropertyValue("transform")
+  let own: string | null = null
   const show = (next: number) => {
     band = Math.abs(next) < 0.1 ? 0 : next
-    content.style.setProperty("transform", band === 0 ? "" : horizontal ? `translateX(${-band}px)` : `translateY(${-band}px)`)
+    if (band === 0) {
+      if (own !== null) content.style.setProperty("transform", inline)
+      own = null
+      return
+    }
+    if (own === null) own = view.getComputedStyle?.(content).transform ?? "none"
+    const shift = horizontal ? `translateX(${-band}px)` : `translateY(${-band}px)`
+    content.style.setProperty("transform", own && own !== "none" ? `${shift} ${own}` : shift)
+  }
+  // A paging scroll's snapping waits while the mouse moves it, and the page it rests on is the drag's
+  let unsnapped = false
+  const unsnap = () => {
+    unsnapped = true
+    node.style.setProperty("scroll-snap-type", "none")
+  }
+  const resnap = () => {
+    if (!unsnapped) return
+    unsnapped = false
+    node.style.removeProperty("scroll-snap-type")
   }
   /** Where the scroll would be with no ends: the scroll in its range, and the rest of it a pull on the rubber band. */
   const place = (at: number) => {
@@ -124,8 +149,26 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     })
   }
 
+  /** A paging scroll let go: on the nearest page, or one on past a flick, as a finger leaves it; then it snaps again. */
+  let resnapping = 0
+  const settlePage = (speed: number, start: number) => {
+    if (band !== 0) springBack(band)
+    const d = size()
+    const at = node[along] / d
+    const aimed = Math.abs(speed) > FLICK ? (speed > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1) : Math.round(at)
+    const { low, high } = range()
+    const page = Math.max(start - 1, Math.min(start + 1, aimed))
+    // `scroll`, not `scrollTo`: react-native-web sets its own scrollTo({ x, y }) on the node
+    node.scroll?.({ [horizontal ? "left" : "top"]: Math.max(low, Math.min(high, page * d)), behavior: "smooth" })
+    if (resnapping) view.clearTimeout(resnapping)
+    resnapping = view.setTimeout(() => {
+      resnapping = 0
+      resnap()
+    }, RESNAP)
+  }
+
   // The mouse drags the content; a finger and a pen scroll it as the browser does
-  let drag: { id: number; at: number; across: number; from: number; moved: boolean; trail: { at: number; t: number }[] } | null = null
+  let drag: { id: number; at: number; across: number; from: number; start: number; paging: boolean; moved: boolean; trail: { at: number; t: number }[] } | null = null
   const pointer = (event: WebPointer) => (horizontal ? event.clientX : event.clientY)
   const stop = () => {
     view.removeEventListener("pointermove", move, true)
@@ -136,7 +179,16 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     // A scroll with nowhere to go leaves the press to a scroll around it
     const { low, high } = range()
     if (high - low < 1 || !takesMouseDrag(event, horizontal ? "x" : "y")) return
-    drag = { id: event.pointerId, at: pointer(event), across: horizontal ? event.clientY : event.clientX, from: virtual(), moved: false, trail: [{ at: pointer(event), t: event.timeStamp }] }
+    drag = {
+      id: event.pointerId,
+      at: pointer(event),
+      across: horizontal ? event.clientY : event.clientX,
+      from: virtual(),
+      start: Math.round(node[along] / size()),
+      paging: unsnapped || (view.getComputedStyle?.(node).scrollSnapType ?? "none") !== "none",
+      moved: false,
+      trail: [{ at: pointer(event), t: event.timeStamp }],
+    }
     view.addEventListener("pointermove", move, true)
     view.addEventListener("pointerup", up, true)
     view.addEventListener("pointercancel", up, true)
@@ -155,6 +207,13 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
       if (Math.abs(along) < SLOP) return
       drag.moved = true
       halt()
+      // The drag takes over from a trackpad's stretch: its spring back does not run under the pointer
+      if (quiet) view.clearTimeout(quiet)
+      quiet = 0
+      pressed = 0
+      if (resnapping) view.clearTimeout(resnapping)
+      resnapping = 0
+      if (drag.paging) unsnap()
       // The content takes the pointer where it is, not a slop's length behind
       drag.at = pointer(event)
       drag.from = virtual()
@@ -176,7 +235,8 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     // Held still before the release, it does not glide
     const held = event.timeStamp - last.t > 100
     const speed = held || last.t <= first.t ? 0 : -(last.at - first.at) / (last.t - first.t)
-    if (band !== 0) springBack(band)
+    if (was.paging) settlePage(speed, was.start)
+    else if (band !== 0) springBack(band)
     else glide(speed)
   }
 
@@ -184,6 +244,8 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
   let pressed = 0
   let quiet = 0
   const wheel = (event: WebWheel) => {
+    // A pinch or Ctrl and the wheel zoom the page: the browser's
+    if (event.ctrlKey) return
     const raw = horizontal ? event.deltaX : event.deltaY
     const other = horizontal ? event.deltaY : event.deltaX
     if (raw === 0 || Math.abs(other) > Math.abs(raw)) return
@@ -191,7 +253,11 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const { low, high } = range()
     const at = node[along]
     const outward = (at >= high - 0.5 && delta > 0) || (at <= low + 0.5 && delta < 0)
-    if (band === 0 && !outward) return
+    // Within the ends the wheel scrolls as the browser's, and a glide under it stops
+    if (band === 0 && !outward) {
+      halt()
+      return
+    }
     event.preventDefault()
     halt()
     if (band === 0) pressed = 0
@@ -217,6 +283,8 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     stop()
     halt()
     if (quiet) view.clearTimeout(quiet)
+    if (resnapping) view.clearTimeout(resnapping)
+    resnap()
     node.removeEventListener("pointerdown", down)
     node.removeEventListener("dragstart", keep)
     node.removeEventListener("wheel", wheel)
@@ -225,13 +293,21 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
 }
 
 /** What the elastic scroll reads of a browser besides the drag's (the package builds without the DOM's types). */
-type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; preventDefault: () => void }
-type Style = { setProperty: (name: string, value: string) => void }
+type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; preventDefault: () => void }
+type Style = { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void }
 type StyledElement = { style: Style }
 type ScrollElement = WebTarget &
-  StyledElement & { scrollLeft: number; scrollTop: number; scrollWidth: number; scrollHeight: number; clientWidth: number; clientHeight: number }
+  StyledElement & {
+    scrollLeft: number
+    scrollTop: number
+    scrollWidth: number
+    scrollHeight: number
+    clientWidth: number
+    clientHeight: number
+    scroll?: (options: { left?: number; top?: number; behavior?: string }) => void
+  }
 type ElasticWindow = WebWindow & {
-  getComputedStyle?: (element: ScrollElement) => { direction: string }
+  getComputedStyle?: (element: object) => { direction: string; transform: string; scrollSnapType: string }
   performance?: { now: () => number }
   requestAnimationFrame: (callback: () => void) => number
   cancelAnimationFrame: (id: number) => void
