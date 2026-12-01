@@ -936,6 +936,9 @@ test("iOS: the reactions panel's strip folds Unicode's groups into one item, ope
   expect(await fillOf()).toBe("rgba(0, 0, 0, 0)")
   await expect(tab("Smileys & Emotion")).toHaveAttribute("aria-selected", "false")
   expect((await iconOf("Smileys & Emotion")).width).toBeCloseTo(22, 0)
+  // The folded groups out of the Tab order, the first one in it
+  await expect(tab("People & Body")).toHaveAttribute("tabindex", "-1")
+  await expect(tab("Smileys & Emotion")).toHaveAttribute("tabindex", "0")
   // Its press goes to the first group: the item opens into a capsule of 134 on the chosen fill, every group's icon in
   // it at 19, the current one darker
   await tab("Smileys & Emotion").click()
@@ -967,6 +970,28 @@ test("iOS: the reactions panel's strip folds Unicode's groups into one item, ope
   expect((await set.boundingBox())!.width).toBeCloseTo(28, 0)
   await expect(strip.getByRole("tab")).toHaveCount(2)
   expect((await tab("Smileys & Emotion").boundingBox())!.x - (await set.boundingBox())!.x).toBeCloseTo(2, 0)
+})
+
+test("iOS, right to left: the capsule's row scrolls the current group into view from its start", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await page.evaluate(() => (document.documentElement.dir = "rtl"))
+  await openPanelBar(page)
+  await page.getByTestId("chat-reactions-more").click()
+  await page.waitForTimeout(700)
+  const set = page.getByTestId("chat-reactions-emoji-strip-set")
+  const tab = (id: string) => page.getByTestId(`chat-reactions-emoji-strip-group:${id}`)
+  await tab("Smileys & Emotion").click()
+  await page.waitForTimeout(700)
+  // The row runs from the capsule's right: the first group at its start
+  const capsule = (await set.boundingBox())!
+  const smileys = (await tab("Smileys & Emotion").boundingBox())!
+  expect(capsule.x + capsule.width - (smileys.x + smileys.width)).toBeCloseTo(2, 0)
+  await tab("Flags").click()
+  await page.waitForTimeout(900)
+  await expect(tab("Flags")).toHaveAttribute("aria-selected", "true")
+  const flags = (await tab("Flags").boundingBox())!
+  expect(flags.x).toBeGreaterThanOrEqual(capsule.x - 1)
+  expect(flags.x + flags.width).toBeLessThanOrEqual(capsule.x + capsule.width + 1)
 })
 
 test("the keyboard opens the reactions panel: Enter on the chevron, the field takes the focus, Tab to the grid, Enter picks", async ({ page }) => {

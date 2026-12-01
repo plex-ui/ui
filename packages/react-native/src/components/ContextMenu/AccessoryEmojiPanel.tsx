@@ -10,6 +10,7 @@ import SimpleSmile from "../../icons/plex/SimpleSmile"
 import ThumbDown from "../../icons/plex/ThumbDown"
 import ThumbUp from "../../icons/plex/ThumbUp"
 import { lastInputKeyboard } from "../../internal/a11y"
+import { isRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { useTransitionValue } from "../../internal/transition"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -370,10 +371,13 @@ function GroupSet({
   const width = useTransitionValue(open ? set.width : strip.item, { duration: set.duration, easing: Easing.out(Easing.cubic), reducedMotion })
   const row = useRef<ComponentRef<typeof ScrollView>>(null)
   const scrolled = useRef(0)
+  // A browser's row right to left scrolls to negative offsets: the row's offsets are read and set from its start
+  const sign = useRef(1)
   const count = sections.length
   // The current group kept in view two items from the row's ends (the messenger's scrollRectToVisible); closed, the
   // row back at its start
   useEffect(() => {
+    if (Platform.OS === "web") sign.current = isRTL((row.current as { getScrollableNode?: () => unknown } | null)?.getScrollableNode?.()) ? -1 : 1
     const pitch = set.cell + set.gap
     const end = Math.max(0, set.inset * 2 + count * set.cell + (count - 1) * set.gap - set.width)
     let next = 0
@@ -387,7 +391,7 @@ function GroupSet({
     }
     if (next !== scrolled.current) {
       scrolled.current = next
-      row.current?.scrollTo({ x: next, animated: !reducedMotion })
+      row.current?.scrollTo({ x: sign.current * next, animated: !reducedMotion })
     }
   }, [current, count, reducedMotion, set])
   return (
@@ -398,7 +402,7 @@ function GroupSet({
         scrollEnabled={open}
         showsHorizontalScrollIndicator={false}
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
-          scrolled.current = event.nativeEvent.contentOffset.x
+          scrolled.current = sign.current * event.nativeEvent.contentOffset.x
         }}
         scrollEventThrottle={16}
         contentContainerStyle={{ paddingHorizontal: set.inset, gap: set.gap, height: strip.item, alignItems: "center" }}
@@ -419,6 +423,8 @@ function GroupSet({
               accessibilityElementsHidden={hidden}
               importantForAccessibility={hidden ? "no-hide-descendants" : "auto"}
               focusable={!hidden}
+              // React Native Web's Pressable sets a tab stop of its own over `focusable`
+              {...(hidden ? ({ tabIndex: -1 } as object) : null)}
               onPress={() => onJump(index)}
               testID={testID ? `${testID}-strip-${section.id}` : undefined}
               style={[styles.stripItem, { width: set.cell, height: set.cell }]}
