@@ -1,7 +1,14 @@
 import { cloneElement, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Platform, ScrollView, StyleSheet, TextInput, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
 import Clock from "../../icons/plex/Clock"
+import ConfettiParty from "../../icons/plex/ConfettiParty"
+import HandWaving from "../../icons/plex/HandWaving"
+import Heart from "../../icons/plex/Heart"
 import SearchSm from "../../icons/plex/SearchSm"
+import SimpleSad from "../../icons/plex/SimpleSad"
+import SimpleSmile from "../../icons/plex/SimpleSmile"
+import ThumbDown from "../../icons/plex/ThumbDown"
+import ThumbUp from "../../icons/plex/ThumbUp"
 import { lastInputKeyboard } from "../../internal/a11y"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -17,12 +24,37 @@ import { Text, textColor } from "../Text/Text"
  * groups over a hairline 42 down, its items 28 round 8 down, every 36 from 11 in, an icon of 22 in each; the search
  * field 9 under the hairline and 12 from the sides, 36 tall and round; the grid's first items 14 under the field
  * (EMOJI_ACCESSORY_GRID: items 36 every 44 from 6 in, every 45 down, the first group with no heading over it), 9 under
- * the last. Android keeps the emoji keyboard's strip and Material's sizes.
+ * the last. In the field, after its hint, the search's feelings: 24 each, 11 apart and 11 after the hint, 8 from the
+ * field's end while they fit (else they scroll with the hint), the chosen one in a circle of 28. Android keeps the
+ * emoji keyboard's strip and Material's sizes.
  */
 export const ACCESSORY_EMOJI_PANEL = {
-  ios: { strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22 }, field: { top: 9, inset: 12, height: 36 }, gridTop: 14 - 4.5, bottom: 9 },
+  ios: {
+    strip: { height: 42, top: 8, item: 28, inset: 11, gap: 8, icon: 22, emoji: 22 },
+    field: { top: 9, inset: 12, height: 36 },
+    feelings: { item: 24, gap: 11, after: 11, end: 8, chosen: 28 },
+    gridTop: 14 - 4.5,
+    bottom: 9,
+  },
   android: { strip: { height: 48, top: 6, item: 36, inset: 12, gap: 4, icon: 24, emoji: 22 }, field: { top: 8, inset: 12, height: null }, gridTop: 8, bottom: 8 },
 } as const
+
+/** A feeling in the panel's search field: its name, its icon and the emoji it shows. */
+export type EmojiSearchCategory = { id: string; label: string; icon: ReactElement; emojis: readonly string[] }
+
+/**
+ * The feelings a messenger's emoji search offers after its hint, as its open-source iOS code shows the server's groups
+ * (love, approval, disapproval, cheers, laughter, sadness, greeting), each with the kit's icon and the emoji it finds.
+ */
+export const EMOJI_SEARCH_CATEGORIES: readonly EmojiSearchCategory[] = [
+  { id: "love", label: "Love", icon: <Heart />, emojis: ["\u2764\uFE0F", "\u{1F60D}", "\u{1F970}", "\u{1F618}", "\u{1F495}", "\u{1F496}", "\u{1F498}", "\u{1F49D}", "\u{1F497}", "\u{1F493}", "\u{1F49E}", "\u{1F63B}", "\u{1F48B}", "\u{1F61A}", "\u{1F619}", "\u2764\uFE0F\u200D\u{1F525}", "\u{1F48C}", "\u{1F339}", "\u{1F491}", "\u{1F48F}"] },
+  { id: "approval", label: "Approval", icon: <ThumbUp />, emojis: ["\u{1F44D}", "\u{1F44C}", "\u{1F44F}", "\u{1F64C}", "\u{1F4AF}", "\u2705", "\u{1F91D}", "\u{1F60E}", "\u{1F197}", "\u2714\uFE0F", "\u{1F4AA}", "\u{1F525}", "\u2B50", "\u{1F3C6}", "\u{1F947}", "\u{1F919}"] },
+  { id: "disapproval", label: "Disapproval", icon: <ThumbDown />, emojis: ["\u{1F44E}", "\u{1F645}", "\u274C", "\u{1F6AB}", "\u{1F612}", "\u{1F644}", "\u{1F624}", "\u{1F926}", "\u{1F928}", "\u{1F611}", "\u26D4", "\u{1F595}"] },
+  { id: "cheers", label: "Cheers", icon: <ConfettiParty />, emojis: ["\u{1F389}", "\u{1F973}", "\u{1F37E}", "\u{1F942}", "\u{1F38A}", "\u{1F37B}", "\u{1F388}", "\u{1F386}", "\u{1F387}", "\u2728", "\u{1F381}", "\u{1F370}", "\u{1F382}"] },
+  { id: "laughter", label: "Laughter", icon: <SimpleSmile />, emojis: ["\u{1F602}", "\u{1F923}", "\u{1F606}", "\u{1F601}", "\u{1F604}", "\u{1F603}", "\u{1F600}", "\u{1F605}", "\u{1F639}", "\u{1F638}", "\u{1F643}", "\u{1F61C}", "\u{1F61D}", "\u{1F92A}"] },
+  { id: "sadness", label: "Sadness", icon: <SimpleSad />, emojis: ["\u{1F622}", "\u{1F62D}", "\u{1F61E}", "\u{1F614}", "\u{1F61F}", "\u{1F97A}", "\u{1F63F}", "\u{1F494}", "\u{1F979}", "\u{1F625}", "\u{1F613}", "\u{1F629}", "\u{1F62B}", "\u2639\uFE0F", "\u{1F641}"] },
+  { id: "greeting", label: "Greeting", icon: <HandWaving />, emojis: ["\u{1F44B}", "\u{1F917}", "\u{1F64B}", "\u{1F590}\uFE0F", "\u270B", "\u{1F919}", "\u{1F60A}", "\u{1F642}"] },
+]
 
 export type ContextMenuAccessoryEmojiPanelProps = {
   /** Every emoji the panel offers, in order: the app's data, each with its symbol, name and group. */
@@ -40,6 +72,12 @@ export type ContextMenuAccessoryEmojiPanelProps = {
   onSelect: (emoji: EmojiPickerEmoji) => void
   /** The search field's hint and name. @default "Search" */
   searchPlaceholder?: string
+  /**
+   * Feelings in the search field after its hint, as the messenger's: a press shows that feeling's emoji alone in the
+   * grid and rounds it, a second press all of them again; typing hides them. On iOS; Android's field keeps its hint
+   * alone. @default EMOJI_SEARCH_CATEGORIES ([] for none)
+   */
+  searchCategories?: readonly EmojiSearchCategory[]
   /** Shown when a search finds nothing. @default "No Emoji Found" */
   emptyLabel?: string
   /** The panel's name for assistive technologies. @default "Emoji" */
@@ -68,6 +106,7 @@ function PanelBody({
   recentsLabel = "Frequently Used",
   onSelect,
   searchPlaceholder = "Search",
+  searchCategories = EMOJI_SEARCH_CATEGORIES,
   emptyLabel = "No Emoji Found",
   accessibilityLabel = "Emoji",
   testID,
@@ -80,6 +119,19 @@ function PanelBody({
   const [query, setQuery] = useState("")
   const field = useRef<ComponentRef<typeof TextInput>>(null)
   const root = useRef<ComponentRef<typeof View>>(null)
+
+  // The search's feelings after the field's hint, which they draw themselves (its place read from the field's text),
+  // so the hint goes with them as they scroll; the chosen one's emoji fill the grid while nothing is typed
+  const feelings = android ? [] : searchCategories
+  const [feeling, setFeeling] = useState<string | null>(null)
+  const chosenFeeling = query ? null : (feelings.find((item) => item.id === feeling) ?? null)
+  const fieldBox = useRef<ComponentRef<typeof View>>(null)
+  const [textStart, setTextStart] = useState<number | null>(null)
+  const placeHint = useCallback(() => {
+    const input = field.current as unknown as { measureLayout?: (to: unknown, done: (x: number) => void, fail: () => void) => void } | null
+    if (fieldBox.current && input?.measureLayout) input.measureLayout(fieldBox.current, (x) => setTextStart(x), () => undefined)
+  }, [])
+  const hinting = feelings.length > 0 && query === ""
 
   // The grid's own scroll, which it reads to draw only the rows near the screen
   const [viewport] = useState(createSheetViewport)
@@ -131,6 +183,9 @@ function PanelBody({
       </Text>
     )
   }
+  const f = ACCESSORY_EMOJI_PANEL.ios.feelings
+  const feelingInk = theme.color("--mobile-label-secondary")
+  const focusField = () => field.current?.focus()
   const groupFor = (section: GridSection) => groups?.find((group) => `group:${group.id}` === section.id)
   const firstOf = (section: GridSection) => emojis.find((emoji) => `group:${emoji.group}` === section.id)?.symbol
 
@@ -182,7 +237,7 @@ function PanelBody({
           contentContainerStyle={{ paddingBottom: m.bottom }}
           testID={testID ? `${testID}-scroll` : undefined}
         >
-          <View style={{ paddingTop: m.field.top, paddingHorizontal: m.field.inset, paddingBottom: m.gridTop }}>
+          <View ref={fieldBox} onLayout={placeHint} style={{ marginTop: m.field.top, marginHorizontal: m.field.inset, marginBottom: m.gridTop }}>
             <FieldHeightContext.Provider value={android ? null : m.field.height}>
             <Input
               ref={field}
@@ -192,7 +247,7 @@ function PanelBody({
               value={query}
               onChangeText={setQuery}
               onSubmitEditing={() => field.current?.blur()}
-              placeholder={searchPlaceholder}
+              placeholder={hinting && textStart != null ? undefined : searchPlaceholder}
               accessibilityLabel={searchPlaceholder}
               startAdornment={<SearchSm />}
               returnKeyType="search"
@@ -200,6 +255,42 @@ function PanelBody({
               testID={testID ? `${testID}-field` : undefined}
             />
             </FieldHeightContext.Provider>
+            {hinting ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                style={[styles.feelings, { left: textStart ?? 0, opacity: textStart == null ? 0 : 1 }]}
+                contentContainerStyle={[styles.feelingsRow, { paddingEnd: f.end }]}
+                testID={testID ? `${testID}-feelings` : undefined}
+              >
+                {/* The hint, a press on it or after it into the field, as the field's own would take it */}
+                <Pressable accessible={false} aria-hidden onPress={focusField} style={styles.feelingsHint}>
+                  <Text variant="body" numberOfLines={1} style={{ color: theme.colors.labelTertiary }}>
+                    {searchPlaceholder}
+                  </Text>
+                </Pressable>
+                <Pressable accessible={false} aria-hidden onPress={focusField} style={[styles.feelingsHint, { flexGrow: 1, minWidth: f.after }]} />
+                {feelings.map((item, index) => {
+                  const on = item.id === chosenFeeling?.id
+                  return (
+                    <Pressable
+                      key={item.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={item.label}
+                      accessibilityState={{ selected: on }}
+                      aria-pressed={on}
+                      onPress={() => setFeeling(on ? null : item.id)}
+                      style={[styles.feeling, { width: f.item, height: f.item, marginStart: index > 0 ? f.gap : 0 }]}
+                      testID={testID ? `${testID}-feeling-${item.id}` : undefined}
+                    >
+                      {on ? <View style={[styles.feelingChosen, { width: f.chosen, height: f.chosen, borderRadius: f.chosen / 2, backgroundColor: chosenFill }]} /> : null}
+                      {isValidElement(item.icon) ? cloneElement(item.icon as ReactElement<IconProps>, { size: f.item, color: feelingInk }) : item.icon}
+                    </Pressable>
+                  )
+                })}
+              </ScrollView>
+            ) : null}
           </View>
           <EmojiGrid
             variant="accessory"
@@ -208,6 +299,7 @@ function PanelBody({
             recents={recents}
             recentsLabel={recentsLabel}
             query={query}
+            only={chosenFeeling?.emojis}
             emptyLabel={emptyLabel}
             onPick={pick}
             onSections={onSections}
@@ -224,5 +316,10 @@ const styles = StyleSheet.create({
   strip: { flexGrow: 0, flexShrink: 0 },
   hairline: { position: "absolute", left: 0, right: 0, height: StyleSheet.hairlineWidth, zIndex: 1 },
   stripItem: { alignItems: "center", justifyContent: "center" },
+  feelings: { position: "absolute", top: 0, bottom: 0, right: 0 },
+  feelingsRow: { flexGrow: 1, alignItems: "center" },
+  feelingsHint: { alignSelf: "stretch", justifyContent: "center" },
+  feeling: { alignItems: "center", justifyContent: "center" },
+  feelingChosen: { position: "absolute" },
   scroll: { flex: 1 },
 })

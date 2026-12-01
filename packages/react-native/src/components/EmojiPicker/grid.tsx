@@ -192,18 +192,27 @@ function matches(emoji: EmojiPickerEmoji, words: string[], raw: string) {
 }
 
 /**
- * The groups, each under its heading, the recent ones first (unknown symbols stand as themselves); a search's finds in
- * one group with no heading.
+ * The groups, each under its heading, the recent ones first, each once (unknown symbols stand as themselves); a
+ * search's finds in one group with no heading, as are the emoji of a feeling chosen (`only`) while nothing is typed.
  */
-export function emojiSections(emojis: readonly EmojiPickerEmoji[], groups: readonly EmojiPickerGroup[] | undefined, recents: readonly string[] | undefined, recentsLabel: string, query: string) {
+export function emojiSections(
+  emojis: readonly EmojiPickerEmoji[],
+  groups: readonly EmojiPickerGroup[] | undefined,
+  recents: readonly string[] | undefined,
+  recentsLabel: string,
+  query: string,
+  only?: readonly string[] | null,
+) {
   const raw = query.trim()
   if (raw) {
     const words = wordsOf(raw)
     return [{ id: "results", label: null as string | null, emojis: emojis.filter((emoji) => matches(emoji, words, raw)) }]
   }
   const bySymbol = new Map(emojis.map((emoji) => [emoji.symbol, emoji]))
+  const known = (list: readonly string[], group: string) => [...new Set(list)].map((symbol) => bySymbol.get(symbol) ?? { symbol, name: symbol, group })
+  if (only) return [{ id: "results", label: null as string | null, emojis: known(only, "results") }]
   const out: { id: string; label: string | null; emojis: EmojiPickerEmoji[] }[] = []
-  const recent = (recents ?? []).map((symbol) => bySymbol.get(symbol) ?? { symbol, name: symbol, group: "recents" })
+  const recent = known(recents ?? [], "recents")
   if (recent.length) out.push({ id: "recents", label: recentsLabel, emojis: recent })
   const grouped = new Map<string, EmojiPickerEmoji[]>()
   for (const emoji of emojis) {
@@ -230,6 +239,7 @@ export function EmojiGrid({
   recents,
   recentsLabel,
   query,
+  only,
   emptyLabel,
   emptyHeight = EMPTY_HEIGHT,
   onPick,
@@ -244,6 +254,8 @@ export function EmojiGrid({
   recents?: readonly string[]
   recentsLabel: string
   query: string
+  /** A feeling's emoji, alone in the grid while nothing is typed (a context menu's panel's search categories). */
+  only?: readonly string[] | null
   emptyLabel: string
   /** The height the empty message is centered in: the view's, where it shows less than the default 120. */
   emptyHeight?: number
@@ -264,7 +276,7 @@ export function EmojiGrid({
   // A browser's text does not grow with the system's: its scale counts on iOS and Android only
   const fontScale = Platform.OS === "web" ? 1 : window.fontScale
   const metrics = useMemo(() => gridMetrics(box.width, android, fontScale, variant), [box.width, android, fontScale, variant])
-  const sections = useMemo(() => emojiSections(emojis, groups, recents, recentsLabel, query), [emojis, groups, recents, recentsLabel, query])
+  const sections = useMemo(() => emojiSections(emojis, groups, recents, recentsLabel, query, only), [emojis, groups, recents, recentsLabel, query, only])
   // Every row with its place, in blocks
   const { blocks, height, tops } = useMemo(() => {
     const rows: Row[] = []
@@ -322,8 +334,8 @@ export function EmojiGrid({
     update()
     return viewport?.listen(update)
   }, [viewport, blocks, height, box.top, window.height])
-  // A new search starts at the top of its finds: the scroll goes back to the grid's top
-  const searched = query.trim()
+  // A new search, or a feeling chosen or let go, starts at the top of its finds: the scroll goes back to the grid's top
+  const searched = `${query.trim()}\n${only?.join("") ?? ""}`
   const lastSearch = useRef(searched)
   useEffect(() => {
     if (lastSearch.current === searched) return

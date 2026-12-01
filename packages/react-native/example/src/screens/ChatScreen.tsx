@@ -13,6 +13,8 @@ import {
   messageReactionSummary,
   NavigationButton,
   NO_MESSAGE_REACTIONS,
+  POPULAR_REACTIONS,
+  Text,
   Toolbar,
   toggleMessageReaction,
   useTheme,
@@ -175,7 +177,7 @@ export function ChatScreen() {
   const [voiced, setVoiced] = useState(0)
   // The bar's chevron opens it into the emoji panel; a pick reacts and joins the recent ones, first in the panel
   const [panelLast, setPanelLast] = useState("None")
-  const [panelRecents, setPanelRecents] = useState<string[]>(REACTIONS.map(([emoji]) => emoji))
+  const [panelRecents, setPanelRecents] = useState<string[]>(() => [...new Set([...REACTIONS.map(([emoji]) => emoji), ...POPULAR_REACTIONS])].slice(0, 48))
   // The group chat: each message's reactions, kept as the messenger keeps them (a pick joins the capsule of its emoji or
   // takes the reader's back; a second replaces the first); what the reader sends joins their last run
   const [groupReactions, setGroupReactions] = useState(GROUP_GIVEN)
@@ -195,7 +197,7 @@ export function ChatScreen() {
         </ContextMenu.AccessoryItem>
       ))}
       <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" testID={`${id}-more`} />
-      <ContextMenu.AccessoryEmojiPanel emojis={EMOJIS} groups={EMOJI_GROUPS} recents={GROUP_REACTIONS.map(([emoji]) => emoji)} onSelect={(emoji) => pick(emoji.symbol)} />
+      <ContextMenu.AccessoryEmojiPanel emojis={EMOJIS} groups={EMOJI_GROUPS} recents={[...new Set([...GROUP_REACTIONS.map(([emoji]) => emoji), ...POPULAR_REACTIONS])].slice(0, 48)} onSelect={(emoji) => pick(emoji.symbol)} />
     </>
   )
   const groupMenu = (message: string, own: boolean, photo: boolean) => {
@@ -289,7 +291,12 @@ export function ChatScreen() {
             ) : null}
           </Toolbar>
           <Message.Time day="Today" testID="group-day" />
-          <Message.System testID="group-service">Anna created the group</Message.System>
+          <Message.System testID="group-service">
+            <Text weight="semibold">Anna</Text> created the group
+          </Message.System>
+          <Message.System testID="group-service-renamed">
+            <Text weight="semibold">Anna</Text> changed the group name to “Saturday ride, 7 at the usual place”
+          </Message.System>
           <Message author="Anna" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time="09:12" {...groupHold("group-anna-1")}>
             Who's up for the lake on Saturday?
           </Message>
@@ -490,7 +497,7 @@ export function ChatScreen() {
                   recents={panelRecents}
                   onSelect={(emoji) => {
                     setPanelLast(emoji.name)
-                    setPanelRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 24))
+                    setPanelRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 48))
                   }}
                   testID="chat-reactions-emoji"
                 />

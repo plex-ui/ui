@@ -10,6 +10,8 @@ import {
   messageCanvasColor,
   messageReactionSummary,
   NO_MESSAGE_REACTIONS,
+  POPULAR_REACTIONS,
+  Text,
   toggleMessageReaction,
   useTheme,
   useToolbarInset,
@@ -224,8 +226,9 @@ export function GroupChat({
             <ContextMenu.AccessoryEmojiPanel
               emojis={EMOJIS}
               groups={EMOJI_GROUPS}
-              // The bar's reactions first, where they stood in the bar, then those used lately
-              recents={[...new Set([...GROUP_REACTIONS.map(([emoji]) => emoji), ...used])]}
+              // The bar's reactions first, where they stood in the bar, then those used lately and the popular ones: six
+              // rows of eight with no heading, as the messenger's
+              recents={[...new Set([...GROUP_REACTIONS.map(([emoji]) => emoji), ...used, ...POPULAR_REACTIONS])].slice(0, 48)}
               onSelect={(emoji: Emoji) => {
                 pick(id, emoji.symbol);
                 setUsed((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 30));
@@ -303,7 +306,12 @@ export function GroupChat({
         >
           <View style={{ height: bar.top + 8 }} />
           <Message.Time day="Today" />
-          <Message.System>Anna created the group</Message.System>
+          <Message.System>
+            <Text weight="semibold">Anna</Text> created the group
+          </Message.System>
+          <Message.System>
+            <Text weight="semibold">Anna</Text> changed the group name to “Saturday ride, 7 at the usual place”
+          </Message.System>
           <Message author="Anna" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time={at('09:12')} {...hold('anna1')}>
             Who’s up for the lake on Saturday?
           </Message>

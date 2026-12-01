@@ -19,6 +19,23 @@ export type MessageReactions = { results: readonly MessageReactionCount[]; recen
  */
 export const MESSAGE_REACTIONS = { recent: 3, max: 1 } as const
 
+/**
+ * The reactions a messenger's panel offers after the bar's own and those used lately, in its order: its usual set, the
+ * most given first. The panel's first rows, with no heading (`ContextMenu.AccessoryEmojiPanel`'s `recents`), are the
+ * bar's, the reader's recent ones and then these, at most six rows of eight.
+ */
+export const POPULAR_REACTIONS: readonly string[] = [
+  "\u{1F44D}", "\u{1F601}", "\u{1F525}", "\u2764\uFE0F\u200D\u{1F525}", "\u{1F92F}", "\u{1F622}", "\u{1F60D}", "\u{1F4AF}",
+  "\u2764\uFE0F", "\u{1F631}", "\u{1F44E}", "\u{1F970}", "\u{1F44F}", "\u{1F914}", "\u{1F92C}", "\u{1F389}",
+  "\u{1F929}", "\u{1F92E}", "\u{1F4A9}", "\u{1F64F}", "\u{1F44C}", "\u{1F54A}\uFE0F", "\u{1F921}", "\u{1F971}",
+  "\u{1F974}", "\u{1F433}", "\u{1F31A}", "\u{1F32D}", "\u{1F923}", "\u26A1", "\u{1F34C}", "\u{1F3C6}",
+  "\u{1F494}", "\u{1F928}", "\u{1F610}", "\u{1F353}", "\u{1F37E}", "\u{1F48B}", "\u{1F608}", "\u{1F634}",
+  "\u{1F62D}", "\u{1F913}", "\u{1F47B}", "\u{1F440}", "\u{1F383}", "\u{1F648}", "\u{1F607}", "\u{1F628}",
+  "\u{1F91D}", "\u270D", "\u{1F917}", "\u{1F385}", "\u{1F384}", "\u2603\uFE0F", "\u{1F485}", "\u{1F92A}",
+  "\u{1F5FF}", "\u{1F192}", "\u{1F498}", "\u{1F649}", "\u{1F984}", "\u{1F618}", "\u{1F48A}", "\u{1F64A}",
+  "\u{1F60E}", "\u{1F47E}", "\u{1F937}", "\u{1F621}",
+]
+
 /** No reactions. */
 export const NO_MESSAGE_REACTIONS: MessageReactions = { results: [], recent: [] }
 

@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react"
+import { createContext, useContext, useMemo, type ReactNode } from "react"
 import { Platform, StyleSheet, Text as RNText, type StyleProp, type TextProps as RNTextProps, type TextStyle } from "react-native"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -73,6 +73,12 @@ export function textColor(theme: Theme, color: TextColor | (string & {}) = "prim
 const TextColorContext = createContext<string | undefined>(undefined)
 export const TextColorProvider = TextColorContext.Provider
 
+// A Text set in another's words: with no variant or size of its own it keeps their face, size, line, tracking and
+// color, as a span in a paragraph, and changes only what it sets (a name semibold in a service line). The words' own
+// are handed down, not left to the platform's inheritance, so a Text in a view among them keeps them too
+type TextFont = Pick<TextStyle, "fontSize" | "lineHeight" | "letterSpacing" | "fontFamily" | "fontWeight" | "fontStyle" | "color">
+const InTextContext = createContext<TextFont | null>(null)
+
 export function textStyle(
   theme: Theme,
   { variant = "body", size, weight, mono }: Pick<TextProps, "variant" | "size" | "weight" | "mono">,
@@ -113,6 +119,8 @@ function trackingFor(theme: Theme, style: StyleProp<TextStyle>, mono: boolean | 
 // same words; grayscale smoothing draws them within 1–2% of it
 const WEB_SMOOTHING = (Platform.OS === "web" ? { WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" } : {}) as TextStyle
 
+const TABULAR: TextStyle = { fontVariant: ["tabular-nums"] }
+
 // A mono face's weights: a browser draws a weight its face lacks (510, 590) as a synthesized bold, so the named ones
 const weightNumber = (weight: FontWeightName) =>
   ({ regular: "400", medium: "500", semibold: "600", bold: "700" } as Record<FontWeightName, string>)[weight] as TextStyle["fontWeight"]
@@ -124,19 +132,26 @@ const weightNumber = (weight: FontWeightName) =>
 export function Text({ variant, size, weight, color, align, mono, tabularNums, style, children, ...rest }: TextProps) {
   const theme = useTheme()
   const inherited = useContext(TextColorContext)
+  const words = useContext(InTextContext)
+  const span = words != null && variant == null && size == null && !mono
+  const drawn: StyleProp<TextStyle>[] = [
+    span ? [WEB_SMOOTHING, words, weight ? theme.font(weight) : null] : textStyle(theme, { variant, size, weight, mono }),
+    span && !color ? null : { color: color ? textColor(theme, color) : (inherited ?? textColor(theme, "primary")) },
+    align ? { textAlign: align } : null,
+    tabularNums ? TABULAR : null,
+    style,
+    trackingFor(theme, style, mono),
+  ]
+  const flat = StyleSheet.flatten(drawn) as TextStyle
+  const { fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle } = flat
+  const ink = flat.color
+  const font = useMemo<TextFont>(
+    () => ({ fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle, color: ink }),
+    [fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle, ink],
+  )
   return (
-    <RNText
-      {...rest}
-      style={[
-        textStyle(theme, { variant, size, weight, mono }),
-        { color: color ? textColor(theme, color) : (inherited ?? textColor(theme, "primary")) },
-        align ? { textAlign: align } : null,
-        tabularNums ? { fontVariant: ["tabular-nums"] } : null,
-        style,
-        trackingFor(theme, style, mono),
-      ]}
-    >
-      {children}
+    <RNText {...rest} style={drawn}>
+      <InTextContext.Provider value={font}>{children}</InTextContext.Provider>
     </RNText>
   )
 }

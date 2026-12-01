@@ -875,7 +875,8 @@ for (const [platform, look] of [
     expect(field.x - box.x).toBeCloseTo(look.fieldInset, 0)
     if (look.field) {
       expect(field.height).toBeCloseTo(look.field, 0)
-      await expect(page.getByTestId("chat-reactions-emoji-field").locator("input")).toHaveAttribute("placeholder", "Search")
+      // The hint is the messenger's, drawn where the field's own would stand, its feelings after it
+      await expect(page.getByTestId("chat-reactions-emoji-feelings").getByText("Search")).toBeVisible()
     }
     const cells = page.getByTestId("chat-reactions-emoji-grid").getByRole("button")
     const first = (await cells.first().boundingBox())!
@@ -885,6 +886,13 @@ for (const [platform, look] of [
       expect(first.x - box.x).toBeCloseTo(look.inset, 0)
       expect([first.width, first.height].map(Math.round)).toEqual([look.item, look.item])
       expect(second.x - first.x).toBeCloseTo(look.pitch, 0)
+      // The first group the messenger's 48 (six rows of its eight) with no heading, the bar's reactions first, then
+      // the recent and the popular ones, in as many columns as the panel's width holds; the next group under its heading
+      const grid = await cells.evaluateAll((elements) => elements.slice(0, 49).map((element) => element.getBoundingClientRect().toJSON() as DOMRect))
+      const columns = grid.filter((cell) => Math.abs(cell.y - grid[0].y) < 1).length
+      expect(columns).toBe(Math.floor((box.width - 2 * look.inset + 8) / look.pitch))
+      expect(grid[47].y - grid[0].y).toBeCloseTo(Math.floor(47 / columns) * 45, 0)
+      expect(grid[48].y - grid[47].y).toBeGreaterThan(45 + 20)
     } else {
       expect(first.y - (field.y + field.height)).toBeCloseTo(8, 0)
       expect(first.x - box.x).toBeCloseTo(look.inset, 0)
@@ -931,6 +939,51 @@ test("the keyboard opens the reactions panel: Enter on the chevron, the field ta
   await page.keyboard.press("Enter")
   await expect(page.getByText("Last: Party popper")).toBeVisible()
   await expect(page.getByRole("group", { name: "Emoji" })).toHaveCount(0)
+})
+
+test("the reactions panel's field keeps feelings after its hint: a press shows only that feeling's emoji, a second all", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await openPanelBar(page)
+  await page.getByTestId("chat-reactions-more").click()
+  const cells = page.getByTestId("chat-reactions-emoji-grid").getByRole("button")
+  // Seven of them, 24 each and 11 apart, the last 8 from the field's end, scrolling where the field is too narrow
+  // for them with its hint; read in one frame once the row is shown where the field's text starts and the panel has
+  // settled
+  const row = page.getByTestId("chat-reactions-emoji-feelings")
+  await expect(row).toHaveCSS("opacity", "1")
+  await expect(row.getByRole("button")).toHaveCount(7)
+  const settled = () => row.evaluate((element) => new Promise<string>((done) => {
+    const read = () => JSON.stringify([element.getBoundingClientRect(), element.querySelector("[role=button]")!.getBoundingClientRect()])
+    const was = read()
+    setTimeout(() => done(read() === was ? "still" : "moving"), 150)
+  }))
+  await expect.poll(settled).toBe("still")
+  const field = (await page.getByTestId("chat-reactions-emoji-field").boundingBox())!
+  const look = await row.evaluate((element) => {
+    const boxes = Array.from(element.querySelectorAll("[role=button]")).map((button) => button.getBoundingClientRect().toJSON() as DOMRect)
+    return { boxes, content: element.firstElementChild!.getBoundingClientRect().right, shown: element.getBoundingClientRect().right, scrolls: element.scrollWidth > element.clientWidth }
+  })
+  const [first, second, last] = [look.boxes[0], look.boxes[1], look.boxes[6]]
+  expect([first.width, first.height]).toEqual([24, 24])
+  expect(second.x - (first.x + first.width)).toBeCloseTo(11, 0)
+  expect(look.content - (last.x + last.width)).toBeCloseTo(8, 0)
+  expect(look.shown).toBeCloseTo(field.x + field.width, 0)
+  expect(look.scrolls).toBe(last.x + last.width + 8 > field.x + field.width + 0.5)
+  const love = page.getByTestId("chat-reactions-emoji-feeling-love")
+  await love.click()
+  await expect(love).toHaveAttribute("aria-pressed", "true")
+  await expect(cells.first()).toHaveAttribute("aria-label", "Heavy black heart")
+  const only = await cells.count()
+  expect(only).toBeGreaterThan(5)
+  expect(only).toBeLessThan(48)
+  // Pressed again: every group back
+  await love.click()
+  await expect(love).toHaveAttribute("aria-pressed", "false")
+  await expect.poll(() => cells.count()).toBeGreaterThan(only)
+  // A word in the field: the feelings go, the search takes it
+  await page.getByTestId("chat-reactions-emoji-field").locator("input").fill("party popper")
+  await expect(page.getByTestId("chat-reactions-emoji-feelings")).toHaveCount(0)
+  await expect(cells).toHaveCount(1)
 })
 
 /** A text's baseline from its box: its half leading and the face's ascent (Inter's 0.969 of 1.211, Roboto's 0.928 of 1.172). */
@@ -1016,6 +1069,33 @@ test("iOS group chat: the name in the bubble in its color, the picture by the la
     expect(Math.round((await pill.boundingBox())!.height)).toBe(22)
     expect(await pill.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(255, 255, 255, 0.8)")
   }
+  // Service lines as the messenger spaces them: 6.67 under the day, 2.67 between two, 5.33 over the bubble; a name
+  // semibold in the line's 13
+  const pillOf = async (id: string) => (await page.getByTestId(id).locator(":scope > div").first().boundingBox())!
+  const day = await pillOf("group-day")
+  const created = await pillOf("group-service")
+  const renamed = await pillOf("group-service-renamed")
+  const opening = (await bubble(page, "group-anna-1").boundingBox())!
+  expect(created.y - (day.y + day.height)).toBeCloseTo(20 / 3, 1)
+  expect(renamed.y - (created.y + created.height)).toBeCloseTo(8 / 3, 1)
+  expect(opening.y - (renamed.y + renamed.height)).toBeCloseTo(16 / 3, 1)
+  const named = await page
+    .getByTestId("group-service")
+    .getByText(/^Anna$/)
+    .evaluate((element) => [getComputedStyle(element).fontSize, getComputedStyle(element).fontFamily, getComputedStyle(element.parentElement!).fontFamily])
+  expect(named[0]).toBe("13px")
+  expect([named[1], named[2]].map((family) => /semibold|600/i.test(family))).toEqual([true, false])
+  // A line of two: one shape under it, a capsule for each line 15.67 apart, the narrower's corners hollowed into the
+  // wider's (two capsules, two hollows), laid once in the pill's white
+  expect(renamed.height).toBeCloseTo(22 + 47 / 3, 0)
+  const shape = await page.getByTestId("group-service-renamed").evaluate((row) => {
+    const pill = row.firstElementChild as HTMLElement
+    const path = pill.querySelector("path")
+    return { background: getComputedStyle(pill).backgroundColor, paths: pill.querySelectorAll("path").length, fill: path ? getComputedStyle(path).fill : "", d: path?.getAttribute("d") ?? "" }
+  })
+  expect(shape.background).toBe("rgba(0, 0, 0, 0)")
+  expect([shape.paths, shape.fill]).toEqual([1, "rgba(255, 255, 255, 0.8)"])
+  expect(shape.d.match(/M/g)).toHaveLength(4)
   // The reader's thumbs up, joined to Marco's in one capsule, taken back with a press on it: Marco's stays alone; a
   // message sent joins the reader's run with one check
   const thumb = page.getByTestId("group-anna-2-reacted-\u{1F44D}")

@@ -64,9 +64,11 @@ export const ACCESSORY_TAIL = { large: 16, small: 8, gap: 2, inset: 3, off: 8, p
  * Android's card. The menu fades out as it opens. iOS's glass grows on a spring with no bounce to speak of (ζ 0.86 at
  * ω 20 rad/s, 420ms); Android's card on Material's emphasized decelerate curve over 400ms.
  */
+/** The least a panel keeps to be of use: its strip, its search and a row of its grid. */
+const ACCESSORY_PANEL_MIN = 150
 export const ACCESSORY_PANEL = {
-  ios: { height: 300, minWidth: 300, radius: 23, above: 96 },
-  android: { height: 300, minWidth: 300, radius: 28, above: null },
+  ios: { height: 300, minWidth: 300, radius: 23, above: 96, minHeight: ACCESSORY_PANEL_MIN },
+  android: { height: 300, minWidth: 300, radius: 28, above: null, minHeight: ACCESSORY_PANEL_MIN },
 } as const
 const ACCESSORY_PANEL_MOTION = {
   ios: { duration: 420, easing: springEasing({ zeta: 0.86, omega: 20 }, 420) },
@@ -129,8 +131,13 @@ function accessoryPanelFrame({
           ? element.x + element.width - width
           : centre - width / 2
   const x = Math.max(margin, Math.min(start, screen.width - margin - width))
-  const height = Math.max(bar.height, Math.min(look.height, screen.height - topEdge - bottomEdge - below))
-  const y = Math.max(topEdge, Math.min(Math.max(topEdge, look.above != null ? bar.top - look.above : bar.top + bar.height - height), screen.height - bottomEdge - below - height))
+  const room = screen.height - topEdge - bottomEdge
+  const full = Math.max(bar.height, Math.min(look.height, room))
+  // Shorter to leave the element its room, never shorter than its least: where both do not fit (a tall element over
+  // the keyboard) the element goes on past the bottom edge, covered there
+  const height = Math.max(Math.min(look.minHeight, full), Math.min(full, room - below))
+  const kept = Math.min(below, Math.max(0, room - height))
+  const y = Math.max(topEdge, Math.min(Math.max(topEdge, look.above != null ? bar.top - look.above : bar.top + bar.height - height), screen.height - bottomEdge - kept - height))
   return { x, y, width, height, radius: look.radius }
 }
 

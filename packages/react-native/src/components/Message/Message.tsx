@@ -1,4 +1,4 @@
-import { cloneElement, createContext, isValidElement, useContext, useId, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import {
   Image,
   Platform,
@@ -11,6 +11,7 @@ import {
   type ImageSourcePropType,
   type LayoutChangeEvent,
   type StyleProp,
+  type TextLayoutEvent,
   type ViewStyle,
 } from "react-native"
 import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
@@ -26,6 +27,7 @@ import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type Avatar
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
+import { SERVICE_SHAPE, serviceShapePath, webLineWidths } from "./serviceShape"
 
 export type MessageDirection = "incoming" | "outgoing"
 
@@ -715,6 +717,7 @@ function MessageRoot({
   const theme = useTheme()
   const m = metrics(theme)
   const outgoing = direction === "outgoing"
+  const start = group === "single" || group === "first"
   const end = group === "single" || group === "last"
   const danger = theme.colors.textDanger
   // Android retries with a press on the bubble, Google Messages' "Tap to try again"
@@ -806,7 +809,11 @@ function MessageRoot({
         {
           paddingStart: outgoing ? m.far : m.gutter + (pictured ? m.avatarInset : 0),
           paddingEnd: outgoing ? m.gutter : m.far,
-          marginBottom: end ? m.groupGap : m.gap,
+          // iOS halves the room over and under each bubble, as the messenger's items keep it, so a date or a service
+          // line between two runs stands as far from both: Android keeps it under
+          ...(theme.isAndroid
+            ? { marginBottom: end ? m.groupGap : m.gap }
+            : { marginTop: (start ? m.groupGap : m.gap) / 2, marginBottom: (end ? m.groupGap : m.gap) / 2 }),
           alignItems: outgoing ? "flex-end" : "flex-start",
         },
         style,
@@ -915,37 +922,14 @@ export type MessageSystemProps = {
 
 /**
  * A quiet line between messages, centered: what happened in the conversation, not a message. On iOS the messenger's
- * service pill (13 regular 7 in, 22 tall a line); on Android Google Messages' 12 in the variant gray.
+ * service pill (13 regular 7 in, 22 tall a line); on Android Google Messages' 12 in the variant gray. A name in it is
+ * a `Text` with `weight="semibold"`, as the messenger sets who did it: a Text set in words takes their size and color.
  */
 function MessageSystem({ children, style, testID }: MessageSystemProps) {
   const theme = useTheme()
   // Words, with any inline text among them, are set in the line's text; a Text of its own takes its color
   const words = hasWords(children)
-  if (!theme.isAndroid) {
-    const pill = pillColors(theme, true)
-    // The messenger's lines 22 tall each, their text 17 apart: the pill 2.5 over the first and under the last
-    const line = theme.length("--message-service-line-height", 17)
-    return (
-      <View testID={testID} style={[styles.pillRow, style]}>
-        <View
-          style={[
-            styles.pill,
-            { minHeight: MESSAGE_PILL.height, paddingHorizontal: MESSAGE_PILL.serviceInset, paddingVertical: (MESSAGE_PILL.height - line) / 2, backgroundColor: pill.background },
-          ]}
-        >
-          <TextColorProvider value={pill.color}>
-            {words ? (
-              <Text weight="regular" align="center" style={{ fontSize: MESSAGE_PILL.size, lineHeight: line, color: pill.color }}>
-                {children}
-              </Text>
-            ) : (
-              children
-            )}
-          </TextColorProvider>
-        </View>
-      </View>
-    )
-  }
+  if (!theme.isAndroid) return <ServiceLine words={words} style={style} testID={testID}>{children}</ServiceLine>
   const color = theme.material.onSurfaceVariant
   return (
     <View testID={testID} style={[styles.center, styles.centerAndroid, style]}>
@@ -962,6 +946,71 @@ function MessageSystem({ children, style, testID }: MessageSystemProps) {
   )
 }
 MessageSystem.displayName = "Message.System"
+
+/**
+ * iOS's service line: one line a capsule 22 tall, its words 7 in; several lines each a capsule of its own, as the
+ * messenger draws them (SERVICE_SHAPE), from the lines' widths as they are laid out (`onTextLayout`; on the web their
+ * boxes), a capsule round them all until those are known.
+ */
+function ServiceLine({ words, children, style, testID }: { words: boolean; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const theme = useTheme()
+  const pill = pillColors(theme, true)
+  // The messenger's lines 22 tall each, their text 15.67 apart: the pill 3.17 over the first and under the last
+  const line = theme.length("--message-service-line-height", MESSAGE_PILL.serviceLine)
+  const box = useRef<ComponentRef<typeof View>>(null)
+  const [width, setWidth] = useState(0)
+  const [lines, setLines] = useState<number[]>([])
+  const keepLines = useCallback((next: number[]) => {
+    setLines((was) => (was.length === next.length && was.every((value, index) => Math.abs(value - next[index]) < 0.5) ? was : next))
+  }, [])
+  // The web lays the words out without telling their lines: the box and its lines are read from the page after each
+  // layout
+  const web = Platform.OS === "web"
+  const readPage = useCallback(() => {
+    const read = webLineWidths(box.current)
+    if (!read) return
+    setWidth(read.width)
+    keepLines(read.lines)
+  }, [keepLines])
+  useLayoutEffect(() => {
+    if (web && words) readPage()
+  })
+  const onLayout = (event: LayoutChangeEvent) => {
+    if (web) {
+      if (words) readPage()
+    } else setWidth(event.nativeEvent.layout.width)
+  }
+  const onTextLayout = (event: TextLayoutEvent) => keepLines(event.nativeEvent.lines.map((shown) => shown.width))
+  const shaped = words && lines.length > 1 && width > 0
+  return (
+    <View testID={testID} style={[styles.pillRow, styles.serviceRow, style]}>
+      <View
+        ref={box}
+        onLayout={onLayout}
+        style={[
+          styles.pill,
+          { minHeight: MESSAGE_PILL.height, paddingHorizontal: SERVICE_SHAPE.inset, paddingVertical: (MESSAGE_PILL.height - line) / 2 },
+          shaped ? null : { backgroundColor: pill.background },
+        ]}
+      >
+        {shaped ? (
+          <Svg pointerEvents="none" width={width} height={MESSAGE_PILL.height + (lines.length - 1) * line} style={styles.serviceShape}>
+            <Path d={serviceShapePath(lines, width, line)} fill={pill.background} />
+          </Svg>
+        ) : null}
+        <TextColorProvider value={pill.color}>
+          {words ? (
+            <Text weight="regular" align="center" onTextLayout={web ? undefined : onTextLayout} style={{ fontSize: MESSAGE_PILL.size, lineHeight: line, color: pill.color }}>
+              {children}
+            </Text>
+          ) : (
+            children
+          )}
+        </TextColorProvider>
+      </View>
+    </View>
+  )
+}
 
 /**
  * A reaction's capsule in a bubble, as the messenger's open-source iOS code lays it out (and its conversations show
@@ -1042,12 +1091,16 @@ function authorInk(theme: Theme, author: ReactNode, color?: AvatarColor): string
 }
 
 /**
- * The messenger's pills between messages: the date 22 tall and round, 13 medium 6 in, in a row of 34; a service line
- * 13 regular 7 in. Without a wallpaper its day theme's are white at 80% with the words in 141,142,147, its night's
- * black at 20% (the date) and 31,31,31 (a service line) under white words; --message-pill-background,
- * --message-pill-color, --message-service-background.
+ * The messenger's pills between messages: the date 22 tall and round, 13 medium 6 in, in a row of 34 (6 over and
+ * under it, 9.33 from a bubble with the bubble's 3.33); a service line 13 regular 7 in, a line 22 tall and the next
+ * 15.67 under it, 0.67 under what stands over it and 2 over what follows (2.67 between two, 6.67 under a date, 5.33
+ * over a bubble), names in it semibold, its words at most the screen less 83 wide (the pill 34.5 from the sides; a
+ * date's 16), as the messenger's open-source iOS code lays them out and its conversations show at 430pt @3x.
+ * Without a wallpaper its day theme's are white at 80% with the words in 141,142,147, its night's black at 20% (the
+ * date) and 31,31,31 (a service line) under white words; --message-pill-background, --message-pill-color,
+ * --message-service-background.
  */
-export const MESSAGE_PILL = { height: 22, size: 13, dateInset: 6, serviceInset: 7, margin: 6, edge: 16 } as const
+export const MESSAGE_PILL = { height: 22, size: 13, dateInset: 6, serviceInset: 7, margin: 6, serviceTop: 2 / 3, serviceBottom: 2, serviceLine: 47 / 3, edge: 16, serviceEdge: 34.5 } as const
 function pillColors(theme: Theme, service: boolean): { background: string; color: string } {
   const dark = theme.scheme === "dark"
   const date = theme.color("--message-pill-background", dark ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.8)")
@@ -1276,6 +1329,8 @@ const styles = StyleSheet.create({
   avatar: { position: "absolute", bottom: 0 },
   timePill: { height: MESSAGE_TIME.pill.height, borderRadius: MESSAGE_TIME.pill.height / 2, paddingHorizontal: MESSAGE_TIME.pill.padding, justifyContent: "center", backgroundColor: MESSAGE_TIME.pill.fill },
   pillRow: { alignSelf: "stretch", alignItems: "center", marginVertical: MESSAGE_PILL.margin, paddingHorizontal: MESSAGE_PILL.edge },
+  serviceRow: { marginTop: MESSAGE_PILL.serviceTop, marginBottom: MESSAGE_PILL.serviceBottom, paddingHorizontal: MESSAGE_PILL.serviceEdge },
+  serviceShape: { position: "absolute", top: 0, left: 0 },
   pill: { borderRadius: MESSAGE_PILL.height / 2, justifyContent: "center", maxWidth: "100%" },
   timeEnd: { marginStart: "auto", alignSelf: "flex-end" },
   status: { flexDirection: "row", alignItems: "center" },
