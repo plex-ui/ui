@@ -218,6 +218,31 @@ const last = hold("last", { photo: media, shown: reacted })
 </View>
 {panel && <EmojiKeyboard emojis={emojis} groups={groups} onSelect={(emoji) => setText(text + emoji.symbol)} onKeyboard={() => field.current?.focus()} />}`
 
+export const serviceLinesCode = `import { Avatar, Message, Text, messageCanvasColor, useTheme } from "@plexui/react-native"
+
+const canvas = messageCanvasColor(useTheme())
+const name = (who) => <Text weight="semibold">{who}</Text>
+
+<ScrollView style={{ backgroundColor: canvas }} contentContainerStyle={{ flexGrow: 1, justifyContent: "flex-end" }}>
+  {/* A past year's day has its year */}
+  <Message.Time day="April 8, 2024" />
+  <Message.System>{name("Anna")} created the group “Lake Weekend”</Message.System>
+  <Message.System>{name("Marco")} joined the group via invite link</Message.System>
+  {/* The group's new photo under its line */}
+  <Message.System photo={<Image source={photo} resizeMode="cover" alt="Group photo" style={{ width: "100%", height: "100%" }} />}>
+    {name("Anna")} changed the group photo
+  </Message.System>
+  <Message.System>{name("Anna")} invited {name("Nora Lindqvist")}</Message.System>
+  {/* Lines that wrap: a capsule for each line, the narrower hollowed into the wider */}
+  <Message.System>{name("Deleted Account")} joined the group via invite link from {name("Marco")}</Message.System>
+  <Message.System>{name("Anna")} changed the group name to “Lake Saturday, every week until September”</Message.System>
+  <Message.Time day="March 13, 2025" />
+  <Message.System>{name("Anna")} invited {name("Leo Martin")} and {name("Mia Chen")}</Message.System>
+  <Message.Time day="Today" />
+  <Message.System>{name("Marco")} pinned “Leaving at 8 from the station”</Message.System>
+  <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20">Two seats left in the car</Message>
+</ScrollView>`
+
 <UsageBlock>{`import { Composer, Message } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
@@ -256,6 +281,15 @@ const last = hold("last", { photo: media, shown: reacted })
   <p><code>floating</code> stands the composer over the end of the screen. The transcript runs on under it, as under a floating bar; on iOS it fades into the screen&apos;s color behind the composer, as the messenger&apos;s edge: the color at 85% from 20 over the composer to the screen&apos;s end, coming in over its first 60 on the messenger&apos;s curve, so nothing of the transcript shows through the field&apos;s glass. <code>canvasColor</code> is that color, the conversation&apos;s canvas (<code>messageCanvasColor</code>), the screen&apos;s background unset. On iOS the window does not resize for the keyboard, so the composer rises over it; on Android the window ends over the keyboard. Inside a <code>ToolbarInsetProvider</code>, its room is the bottom of <code>useToolbarInset</code>: its height, and the keyboard under it once it rises, so a list can end clear of it. Without <code>floating</code>, it takes its own room at the end of the screen. Between its parts, touches reach what is under it.</p>
 </>} code={overviewCode} previewMinHeight={720}>
   <RNExample demo="message/Overview" />
+</ComponentPreview>
+
+### Dates and service lines
+
+<ComponentPreview details={<>
+  <p>The days and the service lines a group&apos;s history is made of, each way the messenger draws them. <code>Message.Time</code> takes the day as the app words it: Today, a weekday, a date, and a past year&apos;s date with its year, as the messenger writes them. <code>Message.System</code> takes the line, a name in it a <code>Text</code> with <code>weight=&quot;semibold&quot;</code>, as many as the line has: who did it and to whom (Anna invited Nora Lindqvist, Leo Martin and Mia Chen), a name the group took in quotes in the line&apos;s own weight. A line too long for its room wraps, a capsule for each line, as the group name and the invite link do here; lines one after another stand 2.67 apart, a line 6.67 under its day.</p>
+  <p><code>photo</code> stands under a line, the group&apos;s new photo, as the messenger&apos;s open-source code sets it: 212 square with corners of 15.5, in a frame 2 out of it with corners of 16, in an incoming bubble&apos;s color (white by day) with a stroke of 0.5 in a blue gray at 50% by day; the frame 8 under the line&apos;s words and the next line 3.83 under the frame. The photo is the app&apos;s content, filling the square: an Image of width and height <code>&quot;100%&quot;</code> with <code>resizeMode=&quot;cover&quot;</code>. On Android it stands 8 under the line with corners of 16, with no frame. <code>MESSAGE_SERVICE_PHOTO</code> holds the measures.</p>
+</>} code={serviceLinesCode} previewMinHeight={720}>
+  <RNExample demo="message/ServiceLines" />
 </ComponentPreview>
 
 ## Platforms
@@ -361,6 +395,7 @@ A message&apos;s reactions as the messenger keeps them (its open-source code&apo
 
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The line: a person added, a message pinned; in the service pill on iOS, a name in it a Text with weight=\"semibold\". Wrapped, a capsule for each line joined by hollowed corners" },
+  { prop: "photo", type: "ReactNode", description: "The group's new photo under the line: content filling a square of 212 (an Image of width and height \"100%\"), on iOS in the messenger's frame 2 out of it, 8 under the words; on Android 8 under the line with corners of 16" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

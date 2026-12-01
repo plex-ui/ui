@@ -916,6 +916,11 @@ MessageTime.displayName = "Message.Time"
 export type MessageSystemProps = {
   /** The line: "You're connected", "Message deleted", a notice about the conversation. */
   children?: ReactNode
+  /**
+   * A photo under the line, the group's new one: content that fills a square of 212 (an Image of width and height
+   * "100%"), its corners round, on iOS in the messenger's frame.
+   */
+  photo?: ReactNode
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -924,12 +929,13 @@ export type MessageSystemProps = {
  * A quiet line between messages, centered: what happened in the conversation, not a message. On iOS the messenger's
  * service pill (13 regular 7 in, 22 tall a line); on Android Google Messages' 12 in the variant gray. A name in it is
  * a `Text` with `weight="semibold"`, as the messenger sets who did it: a Text set in words takes their size and color.
+ * `photo` stands under it, the group's new photo, as the messenger shows one.
  */
-function MessageSystem({ children, style, testID }: MessageSystemProps) {
+function MessageSystem({ children, photo, style, testID }: MessageSystemProps) {
   const theme = useTheme()
   // Words, with any inline text among them, are set in the line's text; a Text of its own takes its color
   const words = hasWords(children)
-  if (!theme.isAndroid) return <ServiceLine words={words} style={style} testID={testID}>{children}</ServiceLine>
+  if (!theme.isAndroid) return <ServiceLine words={words} photo={photo} style={style} testID={testID}>{children}</ServiceLine>
   const color = theme.material.onSurfaceVariant
   return (
     <View testID={testID} style={[styles.center, styles.centerAndroid, style]}>
@@ -942,6 +948,11 @@ function MessageSystem({ children, style, testID }: MessageSystemProps) {
           children
         )}
       </TextColorProvider>
+      {photo != null ? (
+        <View testID={testID ? `${testID}-photo` : undefined} style={[styles.servicePhoto, styles.servicePhotoAndroid]}>
+          {photo}
+        </View>
+      ) : null}
     </View>
   )
 }
@@ -952,7 +963,7 @@ MessageSystem.displayName = "Message.System"
  * messenger draws them (SERVICE_SHAPE), from the lines' widths as they are laid out (`onTextLayout`; on the web their
  * boxes), a capsule round them all until those are known.
  */
-function ServiceLine({ words, children, style, testID }: { words: boolean; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+function ServiceLine({ words, photo, children, style, testID }: { words: boolean; photo?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const theme = useTheme()
   const pill = pillColors(theme, true)
   // The messenger's lines 22 tall each, their text 15.67 apart: the pill 3.17 over the first and under the last
@@ -999,8 +1010,16 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
   const shaped = words && lines.length > 1 && width > 0
   // The page rounds a line height it reports (15.6667): a capsule grows only with a line grown
   const capsule = MESSAGE_PILL.height + (pitch - line > 0.5 ? pitch - line : 0)
+  // The pill reaches past its words by half of what a capsule has over a line
+  const past = (MESSAGE_PILL.height - line) / 2
+  // The messenger's photo frame stands 8 under the words (the photo 10) and its row ends at the frame, where a line's
+  // ends 2 under its words: the room under it is the line's and the 1.17 its pill reaches past that
+  const photoRow = photo != null ? { marginBottom: MESSAGE_PILL.serviceBottom + past - MESSAGE_SERVICE_PHOTO.wordsEnd } : null
+  // The frame in an incoming bubble's color (the messenger's white by day), its stroke a blue gray at 50% by day and
+  // the frame's own at night
+  const frame = messageColors(theme, "incoming").background
   return (
-    <View testID={testID} style={[styles.pillRow, styles.serviceRow, style]}>
+    <View testID={testID} style={[styles.pillRow, styles.serviceRow, photoRow, style]}>
       <View
         ref={box}
         onLayout={onLayout}
@@ -1025,9 +1044,32 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
           )}
         </TextColorProvider>
       </View>
+      {photo != null ? (
+        <View
+          style={[
+            styles.servicePhotoFrame,
+            { marginTop: MESSAGE_SERVICE_PHOTO.frameGap - past, backgroundColor: frame },
+          ]}
+        >
+          <View testID={testID ? `${testID}-photo` : undefined} style={styles.servicePhoto}>
+            {photo}
+          </View>
+          {/* The stroke over the frame's edge, apart from the photo: a screen of 1x draws a half point as a whole one */}
+          <View pointerEvents="none" style={[styles.servicePhotoStroke, { borderColor: theme.scheme === "dark" ? frame : MESSAGE_SERVICE_PHOTO_STROKE }]} />
+        </View>
+      ) : null}
     </View>
   )
 }
+
+/**
+ * The photo under a service line on iOS, as the messenger's open-source code sets it (ChatMessageActionBubbleContentNode):
+ * 212 square with corners of 15.5, in a frame 2 out of it with corners of 16 and a stroke of 0.5, the frame 8 under the
+ * line's words; on Android 8dp under the line with Material's large corners (16dp).
+ */
+const MESSAGE_SERVICE_PHOTO_STROKE = "rgba(134, 169, 201, 0.5)"
+
+export const MESSAGE_SERVICE_PHOTO = { size: 212, radius: 15.5, frame: 2, frameRadius: 16, stroke: 0.5, frameGap: 8, wordsEnd: 2, androidGap: 8, androidRadius: 16 } as const
 
 /**
  * A reaction's capsule in a bubble, as the messenger's open-source iOS code lays it out (and its conversations show
@@ -1349,6 +1391,15 @@ const styles = StyleSheet.create({
   serviceRow: { marginTop: MESSAGE_PILL.serviceTop, marginBottom: MESSAGE_PILL.serviceBottom, paddingHorizontal: MESSAGE_PILL.serviceEdge },
   serviceShape: { position: "absolute", top: 0, left: 0 },
   pill: { borderRadius: MESSAGE_PILL.height / 2, justifyContent: "center", maxWidth: "100%" },
+  servicePhotoFrame: {
+    width: MESSAGE_SERVICE_PHOTO.size + MESSAGE_SERVICE_PHOTO.frame * 2,
+    height: MESSAGE_SERVICE_PHOTO.size + MESSAGE_SERVICE_PHOTO.frame * 2,
+    borderRadius: MESSAGE_SERVICE_PHOTO.frameRadius,
+    padding: MESSAGE_SERVICE_PHOTO.frame,
+  },
+  servicePhotoStroke: { ...StyleSheet.absoluteFillObject, borderRadius: MESSAGE_SERVICE_PHOTO.frameRadius, borderWidth: MESSAGE_SERVICE_PHOTO.stroke },
+  servicePhoto: { width: MESSAGE_SERVICE_PHOTO.size, height: MESSAGE_SERVICE_PHOTO.size, maxWidth: "100%", borderRadius: MESSAGE_SERVICE_PHOTO.radius, overflow: "hidden" },
+  servicePhotoAndroid: { marginTop: MESSAGE_SERVICE_PHOTO.androidGap, borderRadius: MESSAGE_SERVICE_PHOTO.androidRadius },
   timeEnd: { marginStart: "auto", alignSelf: "flex-end" },
   status: { flexDirection: "row", alignItems: "center" },
   statusMark: { marginEnd: 4 },

@@ -744,6 +744,15 @@ export function ProbesScreen() {
       </Text>
       {/* A service line with a blank line in it: two capsules apart, the shape no taller than its box */}
       <Message.System testID="probe-service-blank">{"Anna pinned a message\n\nLeo joined the group"}</Message.System>
+      {/* The group's new photo under its line, then a line after it, as they stand in a conversation */}
+      <View>
+        <Message.System testID="probe-service-photo" photo={<Image source={lake} resizeMode="cover" style={{ width: "100%", height: "100%" }} accessibilityIgnoresInvertColors />}>
+          <Text weight="semibold">Anna</Text> changed the group photo
+        </Message.System>
+        <Message.System testID="probe-service-after">
+          <Text weight="semibold">Anna</Text> invited <Text weight="semibold">Leo</Text>
+        </Message.System>
+      </View>
     </View>
   )
 }

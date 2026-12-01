@@ -2284,6 +2284,65 @@ test(`a button among a Text's words keeps its own label: its color and size, no 
   expect(label[0]).not.toBe(around[0])
 })
 
+for (const scheme of ["light", "dark"] as const) {
+  test(`a service line's photo stands as the messenger's: 212 in a frame 2 out, 8 under the words, the next line 3.83 under it (ios ${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    const row = page.getByTestId("probe-service-photo")
+    await row.scrollIntoViewIfNeeded()
+    const look = await row.evaluate((element) => {
+      const pill = element.firstElementChild as HTMLElement
+      const photo = element.querySelector('[data-testid="probe-service-photo-photo"]') as HTMLElement
+      const frame = photo.parentElement as HTMLElement
+      const next = document.querySelector('[data-testid="probe-service-after"]')!.firstElementChild as HTMLElement
+      const box = (node: Element) => node.getBoundingClientRect()
+      const style = getComputedStyle(frame)
+      const stroke = getComputedStyle(frame.lastElementChild as HTMLElement)
+      return {
+        pill: box(pill),
+        frame: box(frame),
+        photo: box(photo),
+        next: box(next),
+        photoRadius: getComputedStyle(photo).borderTopLeftRadius,
+        frameRadius: style.borderTopLeftRadius,
+        frameColor: style.backgroundColor,
+        stroke: [stroke.borderTopWidth, stroke.borderTopColor],
+      }
+    })
+    // The messenger's: the photo 212 with corners of 15.5, its frame 216 with corners of 16, centered under the line
+    expect(look.photo.width).toBeCloseTo(212, 0)
+    expect(look.photo.height).toBeCloseTo(212, 0)
+    expect(look.frame.width).toBeCloseTo(216, 0)
+    expect(look.photo.left - look.frame.left).toBeCloseTo(2, 0)
+    expect(look.photoRadius).toBe("15.5px")
+    expect(look.frameRadius).toBe("16px")
+    expect(look.frame.left + look.frame.width / 2).toBeCloseTo(look.pill.left + look.pill.width / 2, 0)
+    // The frame 8 under the words (the pill reaching 3.17 past them), the next line's pill 3.83 under the frame
+    expect(look.frame.top - look.pill.bottom).toBeCloseTo(8 - (22 - 47 / 3) / 2, 1)
+    expect(look.next.top - look.frame.bottom).toBeCloseTo(23 / 6, 1)
+    // White by day with a blue-gray hairline at 50%, the incoming bubble's color at night with none to see
+    // Half a point: a screen of 1x draws it as a pixel
+    expect(["0.5px", "1px"]).toContain(look.stroke[0])
+    if (scheme === "light") {
+      expect(look.frameColor).toBe("rgb(255, 255, 255)")
+      expect(look.stroke[1]).toBe("rgba(134, 169, 201, 0.5)")
+    } else expect(look.stroke[1]).toBe(look.frameColor)
+  })
+}
+
+test(`a service line's photo on Android: 212, 8 under the line, corners of 16`, async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("probe-service-photo")
+  await row.scrollIntoViewIfNeeded()
+  const look = await row.evaluate((element) => {
+    const photo = element.querySelector('[data-testid="probe-service-photo-photo"]') as HTMLElement
+    const words = element.firstElementChild as HTMLElement
+    return { words: words.getBoundingClientRect(), photo: photo.getBoundingClientRect(), radius: getComputedStyle(photo).borderTopLeftRadius }
+  })
+  expect(look.photo.width).toBeCloseTo(212, 0)
+  expect(look.photo.top - look.words.bottom).toBeCloseTo(8, 0)
+  expect(look.radius).toBe("16px")
+})
+
 test(`a service line with a blank line keeps its capsules apart, its shape within its box (ios)`, async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const row = page.getByTestId("probe-service-blank")

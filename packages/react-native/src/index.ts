@@ -150,6 +150,7 @@ export {
   MESSAGE_PILL,
   MESSAGE_REACTION,
   MESSAGE_RECEIPT,
+  MESSAGE_SERVICE_PHOTO,
   MESSAGE_TIME,
   messageCanvasColor,
   messageColors,

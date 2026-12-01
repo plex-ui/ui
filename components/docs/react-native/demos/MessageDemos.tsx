@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ToolbarInsetProvider } from '@plexui/react-native';
+import { Image, ScrollView, View } from 'react-native';
+import { Avatar, Message, Text, ToolbarInsetProvider, messageCanvasColor, useTheme } from '@plexui/react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -84,5 +85,48 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="disabled" value={disabled} onChange={setDisabled} />
       </DemoControlsBottom>
     </>
+  );
+});
+
+/** A real lake's photo, the group's new photo: the square under its line shows its middle. */
+const GROUP_PHOTO = { uri: '/demo/lake.jpg' };
+
+/**
+ * The days and the service lines a group's history is made of, each way the messenger draws them: a past year's date,
+ * a line with a quoted name, the group's new photo under its line, two names in one line, lines that wrap into two
+ * capsules, a run of lines 2.67 apart, a later day, and a message after a line.
+ */
+export const ServiceLines = docsDemo(function ServiceLines() {
+  const canvas = messageCanvasColor(useTheme());
+  const name = (who: string) => <Text weight="semibold">{who}</Text>;
+  return (
+    <RNScreen screen fixed minHeight={720}>
+      <View style={{ flex: 1, backgroundColor: canvas }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', paddingTop: 56, paddingBottom: 24 }}>
+          <Message.Time day="April 8, 2024" />
+          <Message.System>{name('Anna')} created the group “Lake Weekend”</Message.System>
+          <Message.System>{name('Marco')} joined the group via invite link</Message.System>
+          <Message.System
+            photo={<Image source={GROUP_PHOTO} resizeMode="cover" alt="Group photo" style={{ width: '100%', height: '100%' }} />}
+          >
+            {name('Anna')} changed the group photo
+          </Message.System>
+          <Message.System>
+            {name('Anna')} invited {name('Nora Lindqvist')}
+          </Message.System>
+          <Message.System>{name('Deleted Account')} joined the group via invite link from {name('Marco')}</Message.System>
+          <Message.System>{name('Anna')} changed the group name to “Lake Saturday, every week until September”</Message.System>
+          <Message.Time day="March 13, 2025" />
+          <Message.System>
+            {name('Anna')} invited {name('Leo Martin')} and {name('Mia Chen')}
+          </Message.System>
+          <Message.Time day="Today" />
+          <Message.System>{name('Marco')} pinned “Leaving at 8 from the station”</Message.System>
+          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20">
+            Two seats left in the car
+          </Message>
+        </ScrollView>
+      </View>
+    </RNScreen>
   );
 });
