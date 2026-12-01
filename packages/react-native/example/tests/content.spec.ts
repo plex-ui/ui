@@ -1,5 +1,15 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { openGallery } from "./gallery"
+
+/** A drag from a slider thumb's middle to `x` or `y`, as a finger holds iOS's thumb. */
+async function dragThumb(page: Page, thumb: Locator, to: { x?: number; y?: number }) {
+  const at = (await thumb.boundingBox())!
+  const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x ?? from.x, to.y ?? from.y, { steps: 8 })
+  await page.mouse.up()
+}
 
 for (const platform of ["ios", "android"] as const) {
   test(`chips toggle and remove, an avatar is a named button (${platform})`, async ({ page }) => {
@@ -165,12 +175,17 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("slider-value")).toHaveText("Volume: 62, brightness: 30")
     await page.keyboard.press("End")
     await expect(volume).toHaveAttribute("aria-valuenow", "100")
-    // A press on the track takes the value under it; the step of 10 rounds it
+    // A press on Android's track takes the value under it; the step of 10 rounds it. iOS takes a press only on the
+    // thumb, as UISlider: beside it nothing moves, and a drag from the thumb carries it
     const brightness = page.getByTestId("slider-brightness")
     const track = page.getByRole("slider", { name: "Brightness" })
     await track.scrollIntoViewIfNeeded()
     const box = (await track.boundingBox())!
     await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2)
+    if (platform === "ios") {
+      await expect(page.getByTestId("slider-value")).toHaveText("Volume: 100, brightness: 30")
+      await dragThumb(page, brightness.getByTestId("slider-thumb"), { x: box.x + box.width + 40 })
+    }
     await expect(page.getByTestId("slider-value")).toHaveText("Volume: 100, brightness: 100")
     await expect(brightness).toBeVisible()
 
@@ -219,15 +234,17 @@ for (const platform of ["ios", "android"] as const) {
     await high.focus()
     await page.keyboard.press("Home")
     await expect(more).toContainText("Price: 250–300")
-    // A press on the track moves the nearest thumb
+    // A press on Android's track moves the nearest thumb; on iOS a drag from the thumb
     const track = low.locator("..")
     await track.scrollIntoViewIfNeeded()
     const box = (await track.boundingBox())!
-    await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2)
+    const pull = (index: number, x: number) =>
+      platform === "ios" ? dragThumb(page, track.getByTestId("slider-thumb").nth(index), { x }) : page.mouse.click(x, box.y + box.height / 2)
+    await pull(1, box.x + box.width - 2)
     await expect(more).toContainText("Price: 250–500")
     // The pressed thumb takes the focus, so the arrows go on moving it
     await expect(high).toBeFocused()
-    await page.mouse.click(box.x + 2, box.y + box.height / 2)
+    await pull(0, box.x + 2)
     await expect(more).toContainText("Price: 0–500")
     await expect(low).toBeFocused()
     await page.keyboard.press("ArrowRight")
@@ -258,9 +275,11 @@ for (const platform of ["ios", "android"] as const) {
     await page.keyboard.press("ArrowUp")
     await expect(more).toContainText("bass: 41")
     const column = (await bass.boundingBox())!
-    await page.mouse.click(column.x + column.width / 2, column.y + 2)
+    if (platform === "ios") await dragThumb(page, bass.getByTestId("slider-thumb"), { y: column.y - 40 })
+    else await page.mouse.click(column.x + column.width / 2, column.y + 2)
     await expect(more).toContainText("bass: 100")
-    await page.mouse.click(column.x + column.width / 2, column.y + column.height - 2)
+    if (platform === "ios") await dragThumb(page, bass.getByTestId("slider-thumb"), { y: column.y + column.height + 40 })
+    else await page.mouse.click(column.x + column.width / 2, column.y + column.height - 2)
     await expect(more).toContainText("bass: 0")
   })
 }
@@ -283,6 +302,40 @@ test.describe("on a touch screen", () => {
     await page.keyboard.press("ArrowLeft")
     await expect(more).toContainText("Price: 100–490")
   })
+})
+
+test("iOS: a held thumb grows into the larger clear lens and comes back; the pointer a hand over a thumb, closed while it holds", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "lists" })
+  const thumb = page.getByTestId("slider-brightness").getByTestId("slider-thumb")
+  await thumb.scrollIntoViewIfNeeded()
+  const rest = (await thumb.boundingBox())!
+  expect([rest.width, rest.height].map(Math.round)).toEqual([38, 24])
+  const middle = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 }
+  const cursorAt = (x: number, y: number) => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)!).cursor, [x, y] as const)
+  const look = () =>
+    thumb.evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      const [lens, white] = Array.from(element.children) as HTMLElement[]
+      return { width: Math.round(box.width), height: Math.round(box.height), lens: Number(getComputedStyle(lens).opacity), white: Number(getComputedStyle(white).opacity) }
+    })
+  // At rest the white capsule; the pointer a hand over it and the arrow beside it
+  expect(await look()).toMatchObject({ lens: 0, white: 1 })
+  await page.mouse.move(middle.x, middle.y)
+  await expect.poll(() => cursorAt(middle.x, middle.y)).toBe("grab")
+  await page.mouse.move(middle.x + rest.width * 2, middle.y)
+  await expect.poll(() => cursorAt(middle.x + rest.width * 2, middle.y)).toBe("auto")
+  // Held: the lens of 57 by 38 on the thumb's center, the white gone, the pointer closed
+  await page.mouse.move(middle.x, middle.y)
+  await page.mouse.down()
+  await expect.poll(look).toEqual({ width: 57, height: 38, lens: 1, white: 0 })
+  const held = (await thumb.boundingBox())!
+  expect(held.x + held.width / 2).toBeCloseTo(middle.x, 0)
+  expect(held.y + held.height / 2).toBeCloseTo(middle.y, 0)
+  await expect.poll(() => cursorAt(middle.x, middle.y)).toBe("grabbing")
+  // Let go: the white capsule back at its size
+  await page.mouse.up()
+  await expect.poll(look).toEqual({ width: 38, height: 24, lens: 0, white: 1 })
+  await expect(page.getByTestId("slider-value")).toHaveText("Volume: 60, brightness: 30")
 })
 
 for (const platform of ["ios", "android"] as const) {

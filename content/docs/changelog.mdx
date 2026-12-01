@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.42.0 (2026-12-01)
+
+### Changed
+
+- [Slider](/react-native/components/slider) on iOS held as iOS 27.2's UISlider, measured frame by frame on the simulator (owner: "the movement's animation is wrong, and the style", "held on iOS natively it looks different: a larger glass appears"): a press takes a thumb only on it or 4pt past its ends, and a press beside it moves nothing (with `ticks` the thumb still glides to the step under it); the thumb stays where the finger took it and follows it one to one, where it jumped to the press and ran after it. Held, the white capsule becomes a clear glass lens of 57x38 on a spring of 0.12s with a damping of 0.6, its white fading in 45ms, the track and the fill showing through it (a hairline rim, light at its edges, a shadow under it); it stretches 2pt along the track while the finger moves and shrinks back on a spring of 0.2s with no overshoot when let go. The fill ends in a round cap at the thumb's center. Android keeps its press anywhere on the track.
+- [Slider](/react-native/components/slider) on the web: the pointer is a hand over a thumb and closed while it holds one (owner: "the cursor should change over the thumb").
+
 ## @plexui/react-native 0.41.0 (2026-12-01)
 
 ### Added

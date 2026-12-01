@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import Reload from "../../icons/plex/Reload"
 import { textOf } from "../../internal/children"
@@ -124,6 +124,21 @@ const SEEK_GLIDE = { duration: 60, easing: Easing.bezier(0, 0, 0.58, 1) }
  * go; a value set from outside glides on the same spring.
  */
 const TICK_HOLD = { deadZone: 0.2, hold: 0.25, margin: 0.04 }
+/** A spring by its response (seconds) and damping ratio, as SwiftUI and UIKit give theirs. */
+const springOf = (response: number, damping: number) => ({ stiffness: (2 * Math.PI / response) ** 2, damping: 2 * damping * (2 * Math.PI / response), mass: 1 })
+/**
+ * iOS 27.2's UISlider in a finger's hold, measured frame by frame on the simulator. A press takes a thumb only on it,
+ * or 4pt past its ends (`slop`); elsewhere on a plain track it does nothing (with ticks the thumb still glides to the
+ * step under it). The thumb stays where the finger took it and follows it 1:1, stretching 2pt along the track while
+ * the finger moves. Held, the white capsule (38x24) becomes a clear glass lens of 57x38 that overshoots to 59 in 65ms
+ * and settles by 200ms (a spring of 0.12s, damping 0.6), the white fading out over its first 45ms; let go, it shrinks
+ * back in about 170ms with no overshoot (0.2s, damping 1) as the white comes back. The lens shows the track and the
+ * fill through it, the fill ending at the thumb's center in a round cap: a hairline rim (black at 21% over a light
+ * page, white at 29% at night), a faint fill, light at its top and bottom edges, and a shadow under it.
+ */
+const GRIP = { along: 57, across: 38, slop: 4, stretch: 2, fade: 45, back: 150, still: 80 }
+const GRIP_SPRING = springOf(0.12, 0.6)
+const LET_GO_SPRING = springOf(0.2, 1)
 const TICK_SPRING = { stiffness: (2 * Math.PI / 0.3) ** 2, damping: 2 * 0.75 * (2 * Math.PI / 0.3), mass: 1 }
 /** The thumb's pull toward the finger, in steps, for a travel `past` its step: none within a quarter, half at half. */
 const tickPull = (past: number) => Math.sign(past) * Math.min(0.5, Math.max(0, Math.abs(past) - TICK_HOLD.hold) * (0.5 / (0.5 - TICK_HOLD.hold)))
@@ -168,8 +183,9 @@ export function Slider(props: SliderProps) {
   } = props
   const theme = useTheme()
   const [length, setLength] = useState(0)
-  // The thumb a finger holds
+  // The thumb a finger holds, and whether the pointer is over one (the web)
   const [active, setActive] = useState<number | null>(null)
+  const [hover, setHover] = useState(false)
   // A range's thumbs, so a press on the web focuses the thumb it moves and the arrows go on moving it
   const thumbs = useRef<Array<{ focus?: () => void } | null>>([])
   // Whether the press in hand runs on a right-to-left track, read as it lands
@@ -183,6 +199,7 @@ export function Slider(props: SliderProps) {
   // The thumb's length along the track: its center runs from half of it to the end less half of it, as UISlider and
   // Android keep it on the track (Android's 32dp selector)
   const thumb = android ? 32 : theme.length("--slider-thumb-width", 38)
+  const thumbAcross = android ? 32 : theme.length("--slider-thumb-height", 24)
   // Android's track answers in the 48dp minimum touch size
   const control = android ? 48 : theme.length("--slider-control-height", 52)
   const ratio = (value: number) => (max > min ? (clamp(value, min, max) - min) / (max - min) : 0)
@@ -236,6 +253,70 @@ export function Slider(props: SliderProps) {
   const glides = useRef<Animated.Value[]>([])
   if (glides.current.length !== values.length) glides.current = values.map((value) => new Animated.Value(center(value)))
   const press = useRef<{ thumb: number; from: number; origin: number; at: number; caught: number } | null>(null)
+  // iOS: each thumb's hold (GRIP), its stretch along a drag, and the thumb a finger holds on a plain track with where
+  // on it the finger took it, and its last place and time, for its pace
+  const count = values.length
+  const grips = useMemo<Grip[]>(() => Array.from({ length: count }, () => ({ size: new Animated.Value(0), white: new Animated.Value(1), stretch: new Animated.Value(0) })), [count])
+  const holding = useRef<{ thumb: number; offset: number; at: number; time: number } | null>(null)
+  const stillTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stretchTo = (index: number, to: number) => {
+    const grip = grips[index]
+    if (grip == null) return
+    if (theme.reducedMotion) return grip.stretch.setValue(0)
+    Animated.spring(grip.stretch, { toValue: to, ...LET_GO_SPRING, useNativeDriver: false }).start()
+  }
+  const grab = (index: number, on: boolean) => {
+    const grip = grips[index]
+    if (android || grip == null) return
+    if (stillTimer.current != null) clearTimeout(stillTimer.current)
+    if (theme.reducedMotion) {
+      grip.size.setValue(on ? 1 : 0)
+      grip.white.setValue(on ? 0 : 1)
+      grip.stretch.setValue(0)
+      return
+    }
+    Animated.spring(grip.size, { toValue: on ? 1 : 0, ...(on ? GRIP_SPRING : LET_GO_SPRING), useNativeDriver: false }).start()
+    Animated.timing(grip.white, { toValue: on ? 0 : 1, duration: on ? GRIP.fade : GRIP.back, easing: Easing.out(Easing.quad), useNativeDriver: false }).start()
+    if (!on) stretchTo(index, 0)
+  }
+  const across = (event: GestureResponderEvent) => (vertical ? event.nativeEvent.locationX : event.nativeEvent.locationY)
+  // The thumb under a press on iOS: on it or 4 past its ends, within its height across the track; on a tie the
+  // nearest by value (the one on the press's side when they stand on one value)
+  const thumbUnder = (position: number, cross: number) => {
+    if (Math.abs(cross - control / 2) > thumbAcross / 2) return null
+    const under = values.map((value, index) => ({ index, off: Math.abs(position - center(value)) })).filter((one) => one.off <= thumb / 2 + GRIP.slop)
+    if (under.length === 0) return null
+    const pick = nearest(valueAt(position))
+    return under.some((one) => one.index === pick) ? pick : under.reduce((best, one) => (one.off < best.off ? one : best)).index
+  }
+  // iOS's plain track takes a press only on a thumb; Android's and a track of ticks anywhere
+  const takes = (event: GestureResponderEvent) => {
+    if (disabled) return false
+    if (android || held) return true
+    flipped.current = !vertical && isRTL(event.currentTarget)
+    return thumbUnder(along(event), across(event)) != null
+  }
+  // A drag of the held thumb: where the finger is, less where on the thumb it took it
+  const drag = (event: GestureResponderEvent) => {
+    const state = holding.current
+    if (state == null || disabled) return values
+    const position = along(event)
+    const next = set(state.thumb, valueAt(position - state.offset))
+    const time = event.nativeEvent.timestamp
+    const moved = Math.abs(position - state.at) > 0.25
+    state.at = position
+    state.time = time
+    if (moved) {
+      stretchTo(state.thumb, GRIP.stretch)
+      if (stillTimer.current != null) clearTimeout(stillTimer.current)
+      const thumbIndex = state.thumb
+      stillTimer.current = setTimeout(() => stretchTo(thumbIndex, 0), GRIP.still)
+    }
+    return next
+  }
+  useEffect(() => () => {
+    if (stillTimer.current != null) clearTimeout(stillTimer.current)
+  }, [])
   const glide = (index: number, to: number) => {
     const place = glides.current[index]
     if (place == null) return
@@ -371,14 +452,21 @@ export function Slider(props: SliderProps) {
       {...(range ? {} : adjustable(0))}
       onLayout={(event: LayoutChangeEvent) => setLength(vertical ? event.nativeEvent.layout.height : event.nativeEvent.layout.width)}
       // The track follows the finger from where it lands; a scroll view does not take the drag back
-      onStartShouldSetResponder={() => !disabled}
-      onMoveShouldSetResponder={() => !disabled}
+      onStartShouldSetResponder={takes}
+      // A drag that began beside an iOS thumb never takes it on the way
+      onMoveShouldSetResponder={() => !disabled && (android || held)}
       onResponderTerminationRequest={() => false}
       onResponderGrant={(event) => {
         flipped.current = !vertical && isRTL(event.currentTarget)
         const position = along(event)
-        const index = nearest(valueAt(position))
+        const plain = !android && !held
+        const index = (plain ? thumbUnder(position, across(event)) : null) ?? nearest(valueAt(position))
         setActive(index)
+        grab(index, true)
+        if (plain) {
+          holding.current = { thumb: index, offset: position - center(values[index]), at: position, time: event.nativeEvent.timestamp }
+          return
+        }
         if (!held) {
           move(event, index)
           return
@@ -389,11 +477,16 @@ export function Slider(props: SliderProps) {
         press.current = { thumb: index, from, origin: position, at: from, caught: 0 }
         glide(index, stepAt(from))
       }}
-      onResponderMove={(event) => (held ? ride(along(event)) : move(event, active))}
+      onResponderMove={(event) => (held ? ride(along(event)) : android ? move(event, active) : drag(event))}
       onResponderRelease={(event) => {
         setActive(null)
+        if (active != null) grab(active, false)
         if (held) {
           const next = letGo()
+          if (!disabled) emitEnd(next)
+        } else if (!android) {
+          const next = drag(event)
+          holding.current = null
           if (!disabled) emitEnd(next)
         } else if (!disabled) emitEnd(move(event, active))
         // On the web the thumb that moved takes the focus, so the arrows go on moving it: on release, as a press's
@@ -402,12 +495,27 @@ export function Slider(props: SliderProps) {
       }}
       onResponderTerminate={() => {
         setActive(null)
+        if (active != null) grab(active, false)
+        holding.current = null
         letGo()
       }}
       // A tap on a touch screen ends with emulated mouse events, whose mousedown would take the focus the release just
       // gave a thumb; the track keeps its press to itself (a range's thumbs take the focus on release instead)
       {...(range && !disabled && Platform.OS === "web" ? { onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() } : {})}
-      style={vertical ? { width: control, flex: 1 } : { height: control }}
+      // On the web the pointer is a hand over a thumb, closed while it holds one
+      {...(!disabled && Platform.OS === "web"
+        ? {
+            onMouseMove: (event: { nativeEvent: { offsetX: number; offsetY: number }; currentTarget?: unknown }) => {
+              const x = event.nativeEvent.offsetX
+              const y = event.nativeEvent.offsetY
+              const position = vertical ? length - y : isRTL(event.currentTarget) ? length - x : x
+              const over = thumbUnder(position, vertical ? x : y) != null
+              setHover((was) => (was === over ? was : over))
+            },
+            onMouseLeave: () => setHover(false),
+          }
+        : {})}
+      style={[vertical ? { width: control, flex: 1 } : { height: control }, Platform.OS === "web" && !disabled ? ({ cursor: active != null ? "grabbing" : hover ? "grab" : "auto" } as ViewStyle) : null]}
     >
       {android ? (
         <AndroidTrack
@@ -425,6 +533,7 @@ export function Slider(props: SliderProps) {
       ) : (
         <IOSTrack
           theme={theme}
+          grips={grips}
           centers={held ? glides.current : values.map(center)}
           edge={thumb / 2}
           ticks={dots}
@@ -684,10 +793,12 @@ const clampUnit = (amounts: Amount[]) => {
 }
 
 /** `span` for amounts that move: from `start` along the track, `size` long, `cross` across it. */
-const moving = (vertical: boolean, start: Amount, size: Amount, cross: number) =>
+const moving = (vertical: boolean, start: Amount, size: Amount, cross: Amount) =>
   (vertical ? { position: "absolute", bottom: start, height: size, width: cross } : { position: "absolute", start, width: size, height: cross }) as Animated.WithAnimatedValue<ViewStyle>
 
 type TrackProps = { theme: Theme; centers: number[]; range: boolean; vertical: boolean; length: number; disabled: boolean; rangeColor?: string; trackColor?: string }
+/** An iOS thumb's hold: 0 at rest to 1 held, its white over the lens (1 to 0), and its stretch along a drag. */
+type Grip = { size: Animated.Value; white: Animated.Value; stretch: Animated.Value }
 
 /**
  * iOS 26's track, 6pt, filled to the last thumb, and its white capsule thumbs. With ticks, iOS 27.2's dots under it
@@ -706,7 +817,8 @@ function IOSTrack({
   disabled,
   rangeColor,
   trackColor,
-}: Omit<TrackProps, "centers"> & { centers: Array<number | Animated.Value>; edge: number; ticks: number[]; control: number }) {
+  grips,
+}: Omit<TrackProps, "centers"> & { centers: Array<number | Animated.Value>; edge: number; ticks: number[]; control: number; grips: Grip[] }) {
   const size = theme.length("--slider-track-size", 6)
   const dot = theme.length("--slider-tick-size", 3)
   const below = theme.length("--slider-tick-offset", 8.5)
@@ -724,6 +836,17 @@ function IOSTrack({
       ? Math.max(0, to - from)
       : mapped(Animated.subtract(to as Animated.Value, from as Animated.Value)).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: "clamp" })
   const shadow = theme.token("--slider-thumb-shadow")
+  // The lens a held thumb becomes (GRIP): a hairline rim, a faint fill, light at its edges, a shadow under it
+  const dark = theme.scheme === "dark"
+  const heldAlong = theme.length("--slider-thumb-held-width", GRIP.along)
+  const heldAcross = theme.length("--slider-thumb-held-height", GRIP.across)
+  const lens = {
+    backgroundColor: theme.color("--slider-thumb-held-background", dark ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.04)"),
+    borderColor: theme.color("--slider-thumb-held-rim", dark ? "rgba(255, 255, 255, 0.29)" : "rgba(0, 0, 0, 0.21)"),
+    boxShadow: dark
+      ? "0 4px 9px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 -1px 0 rgba(255, 255, 255, 0.06)"
+      : "0 4px 9px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 -1px 0 rgba(255, 255, 255, 0.5), inset 0 4px 6px rgba(0, 0, 0, 0.04)",
+  }
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, { opacity: disabled ? 0.5 : 1 }]}>
       <View
@@ -732,7 +855,8 @@ function IOSTrack({
           { borderRadius: theme.length("--slider-track-radius", 3), backgroundColor: trackColor ?? theme.color("--slider-track-color"), overflow: "hidden" },
         ]}
       >
-        <Animated.View testID="slider-fill" style={[moving(vertical, from, filled, size), { backgroundColor: rangeColor ?? theme.color("--slider-range-color") }]} />
+        {/* Its end a round cap at the thumb's center, which a held thumb's lens shows */}
+        <Animated.View testID="slider-fill" style={[moving(vertical, from, filled, size), { borderRadius: size / 2, backgroundColor: rangeColor ?? theme.color("--slider-range-color") }]} />
       </View>
       {ticks.map((at, index) => (
         <View
@@ -741,21 +865,31 @@ function IOSTrack({
           style={{ position: "absolute", start: at - dot / 2, top: control / 2 + below - dot / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: dotColor }}
         />
       ))}
-      {centers.map((at, index) => (
-        <Animated.View
-          key={index}
-          testID="slider-thumb"
-          style={[
-            moving(vertical, typeof at === "number" ? at - thumbAlong / 2 : Animated.add(at, -thumbAlong / 2), thumbAlong, thumbAcross),
-            {
-              borderRadius: thumbAcross / 2,
-              backgroundColor: theme.color("--slider-thumb-background", "#ffffff"),
-              // The resolver writes the shadow's colors as rgba(), which React Native reads; the kit's value without it
-              boxShadow: typeof shadow === "string" ? shadow : "0 0.5px 4px rgba(0, 0, 0, 0.12), 0 6px 13px rgba(0, 0, 0, 0.12)",
-            },
-          ]}
-        />
-      ))}
+      {centers.map((at, index) => {
+        const grip = grips[index]
+        // Held, the capsule grows into the lens on its spring, a drag stretching it along the track
+        const along = grip ? Animated.add(grip.size.interpolate({ inputRange: [0, 1], outputRange: [thumbAlong, heldAlong] }), grip.stretch) : thumbAlong
+        const cross = grip ? grip.size.interpolate({ inputRange: [0, 1], outputRange: [thumbAcross, heldAcross] }) : thumbAcross
+        const radius = typeof cross === "number" ? cross / 2 : Animated.multiply(cross, 0.5)
+        const start = typeof along === "number" ? Animated.add(at, -along / 2) : Animated.subtract(at, Animated.multiply(along, 0.5))
+        return (
+          <Animated.View key={index} testID="slider-thumb" style={moving(vertical, typeof at === "number" && typeof along === "number" ? at - along / 2 : start, along, cross)}>
+            <Animated.View style={[StyleSheet.absoluteFill, lens, { borderWidth: 0.5, borderRadius: radius, opacity: grip ? grip.white.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 0 }]} />
+            <Animated.View
+              style={[
+                StyleSheet.absoluteFill,
+                {
+                  borderRadius: radius,
+                  backgroundColor: theme.color("--slider-thumb-background", "#ffffff"),
+                  // The resolver writes the shadow's colors as rgba(), which React Native reads; the kit's value without it
+                  boxShadow: typeof shadow === "string" ? shadow : "0 0.5px 4px rgba(0, 0, 0, 0.12), 0 6px 13px rgba(0, 0, 0, 0.12)",
+                  opacity: grip ? grip.white : 1,
+                },
+              ]}
+            />
+          </Animated.View>
+        )
+      })}
     </View>
   )
 }
