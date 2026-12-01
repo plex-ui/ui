@@ -1,5 +1,6 @@
 import { Children, cloneElement, createContext, isValidElement, useContext, type ReactNode } from "react"
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
+import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import { space } from "../../internal/spacing"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -25,7 +26,8 @@ export type EmptyMessageProps = {
   style?: StyleProp<ViewStyle>
 }
 
-type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start" }
+/** `foot`: the actions stand at the message's foot, as the iOS kit's Empty States set their Primary button. */
+type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start"; foot?: boolean }
 const EmptyContext = createContext<Context | null>(null)
 
 function useEmpty(part: string) {
@@ -42,12 +44,21 @@ const toneColor = (theme: Theme, tone: Tone) =>
  * `.Description`, `.ActionRow`). iOS: the phone layer's (`--empty-message-*`: a 48 symbol 19 over the title, the
  * title 20/25 bold, the description 17/25 in the secondary label, actions 28 under it, 32 in from the sides), as
  * SwiftUI's ContentUnavailableView, whose actions are plain buttons in the tint (a ghost Button, its words where a
- * capsule's top would stand); `size="sm"` the web's compact message). Android: an empty view (46 in from the
+ * capsule's top would stand); `size="sm"` the web's compact message). A message that fills its space (`static` or
+ * `absolute`) and leads its actions with a filled Button sets them at its foot, as the iOS kit's Empty States (and
+ * SwiftUI's prominent button under a ContentUnavailableView, iOS 27.2) do: the large 50pt capsule across the screen,
+ * 36 in from its sides, on the safe area, the rest centered in the space over it. Android: an empty view (46 in from the
  * sides, the picture 12 over a Medium 20 title, the description 14 gray 8 under it, and a button 16 under that across
  * the column, 28 more in: 74 from the edges, the big 48dp pill).
  */
 function EmptyMessageRoot({ children, fill = "static", size = "md", align = "center", testID, style }: EmptyMessageProps) {
   const theme = useTheme()
+  // Read from the context, so a message with no SafeAreaProvider over it still draws (with no inset)
+  const insets = useContext(SafeAreaInsetsContext)
+  const parts = Children.toArray(children)
+  const footRow = !theme.isAndroid && size === "md" && fill !== "none" ? parts.find(leadsWithFilledButton) : undefined
+  const inline = size === "sm" ? 0 : theme.isAndroid ? 46 : theme.length("--empty-message-padding-inline", 32)
+  const alignItems = align === "center" ? "center" : "flex-start"
   return (
     <EmptyContext.Provider value={{ theme, size, align }}>
       <View
@@ -55,12 +66,23 @@ function EmptyMessageRoot({ children, fill = "static", size = "md", align = "cen
         style={[
           styles.root,
           // The compact message keeps no side inset, as the web's; Android's empty view stands 46 in from the sides
-          { paddingHorizontal: size === "sm" ? 0 : theme.isAndroid ? 46 : theme.length("--empty-message-padding-inline", 32), alignItems: align === "center" ? "center" : "flex-start" },
+          { paddingHorizontal: inline, alignItems: footRow ? "stretch" : alignItems },
           fill === "absolute" ? [StyleSheet.absoluteFill, styles.center] : fill === "static" ? styles.static : null,
+          // The foot's button stands on the safe area, as SwiftUI's
+          footRow ? { paddingBottom: Math.max(ROOT_PADDING, insets?.bottom ?? 0) } : null,
           style,
         ]}
       >
-        {children}
+        {footRow ? (
+          <>
+            <View style={[styles.body, { alignItems }]}>{parts.filter((part) => part !== footRow)}</View>
+            <EmptyContext.Provider value={{ theme, size, align, foot: true }}>
+              <View style={{ marginHorizontal: Math.max(0, FOOT_INSET - inline) }}>{footRow}</View>
+            </EmptyContext.Provider>
+          </>
+        ) : (
+          children
+        )}
       </View>
     </EmptyContext.Provider>
   )
@@ -153,12 +175,13 @@ function EmptyMessageDescription({ children }: { children: ReactNode }) {
 EmptyMessageDescription.displayName = "EmptyMessage.Description"
 
 function EmptyMessageActionRow({ children }: { children: ReactNode }) {
-  const { theme, size, align } = useEmpty("EmptyMessage.ActionRow")
+  const { theme, size, align, foot = false } = useEmpty("EmptyMessage.ActionRow")
   // A compact message's actions stand spacing(3) under it and spacing(2) apart
   const compact = size === "sm"
   // Android's empty view: its button spans the column, 28 in from the text's sides (74 from the screen's), the big
-  // 48dp pill. A Button that sets no width or size of its own takes them
-  const wide = theme.isAndroid && !compact
+  // 48dp pill. At an iOS message's foot each spans it too, the large 50pt capsule. A Button that sets no width or
+  // size of its own takes them
+  const wide = (theme.isAndroid && !compact) || foot
   const action = (child: ReactNode) =>
     wide && isValidElement<ButtonProps>(child) && child.type === Button
       ? cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
@@ -168,7 +191,7 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
   // A ghost Button's frame keeps its words (height - line) / 2 in, so that inset is taken off around it. A ghost Button
   // on glass or a clear material draws a capsule, so it keeps the row's spacing
   const plainInset = (child: ReactNode) => {
-    if (theme.isAndroid || compact || !isValidElement<ButtonProps>(child) || child.type !== Button || child.props.variant !== "ghost") return null
+    if (theme.isAndroid || compact || foot || !isValidElement<ButtonProps>(child) || child.type !== Button || child.props.variant !== "ghost") return null
     if (child.props.mobileMaterial != null && child.props.mobileMaterial !== "flat") return null
     const metrics = buttonMetrics(theme, child.props.size ?? "md")
     return { inset: (metrics.height - metrics.lineHeight) / 2, line: metrics.lineHeight }
@@ -189,7 +212,10 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
           each spans the column */}
       {/* Each wrapper takes its action's key, so an action that comes or goes leaves the others mounted */}
       {shown.map((child, index) => (
-        <View key={isValidElement(child) && child.key != null ? child.key : index} style={[wide ? styles.wideAction : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}>
+        <View
+          key={isValidElement(child) && child.key != null ? child.key : index}
+          style={[wide ? [styles.wideAction, foot ? styles.footAction : null] : { alignSelf: align === "center" ? "center" : "flex-start" }, { marginTop: marginOf(index) }]}
+        >
           {action(child)}
         </View>
       ))}
@@ -208,16 +234,31 @@ export const EmptyMessage = Object.assign(EmptyMessageRoot, {
 /** ContentUnavailableView's plain actions (iOS 27.2): the words of one 32.67 under the words of the one before. */
 const PLAIN_ACTION_PITCH = 32.67
 
+/** The iOS kit's Empty States: the Primary button 36 in from the screen's sides (SwiftUI's, iOS 27.2, too). */
+const FOOT_INSET = 36
+
+const ROOT_PADDING = 24
+
+/** An ActionRow whose first action is a filled Button: an iOS message that fills its space sets it at its foot. */
+function leadsWithFilledButton(part: ReactNode) {
+  if (!isValidElement<{ children?: ReactNode }>(part) || part.type !== EmptyMessageActionRow) return false
+  const first = Children.toArray(part.props.children).find((child) => child != null)
+  return isValidElement<ButtonProps>(first) && first.type === Button && (first.props.variant ?? "solid") !== "ghost"
+}
+
 /** The name of the pattern on the phone platforms; the same component as `EmptyMessage`. */
 export const EmptyState = EmptyMessage
 
 const styles = StyleSheet.create({
-  root: { paddingVertical: 24 },
+  root: { paddingVertical: ROOT_PADDING },
   // `static` fills the space it is given and centers in it, as the web's `flex: 1 0 auto`
   static: { alignSelf: "stretch", flexGrow: 1, justifyContent: "center" },
   badge: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   center: { justifyContent: "center" },
+  // Over a foot's actions: the rest grows into the space and centers in it
+  body: { flexGrow: 1, justifyContent: "center" },
   actions: { flexDirection: "column", alignItems: "center" },
   centerRow: { alignSelf: "stretch" },
   wideAction: { alignSelf: "stretch", marginHorizontal: 28 },
+  footAction: { marginHorizontal: 0 },
 })

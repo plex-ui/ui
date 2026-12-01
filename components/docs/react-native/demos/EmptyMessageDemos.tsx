@@ -35,10 +35,6 @@ export const Overview = docsDemo(function Overview() {
   const [actions, setActions] = useState<(typeof ACTION_OPTIONS)[number]>('one');
   const shownDescription = !title || description;
   const sizedIcon = size === 'md';
-  // iOS: a full message's actions are ContentUnavailableView's plain buttons, words in the tint (iOS 27.2), a compact
-  // one's a medium capsule; Android sets no size, so a full message's button is the Android 48dp pill across the column
-  const plain = !android && size === 'md';
-  const buttonSize = android ? undefined : size === 'sm' ? 'md' : 'sm';
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
@@ -74,11 +70,11 @@ export const Overview = docsDemo(function Overview() {
             {shownDescription && <EmptyMessage.Description>Create your first project to get started.</EmptyMessage.Description>}
             {actions !== 'none' && (
               <EmptyMessage.ActionRow>
-                <Button color={plain ? 'accent' : 'primary'} variant={plain ? 'ghost' : 'solid'} size={buttonSize}>
-                  New project
-                </Button>
+                {/* The main action is a Primary button of the default size, with no symbol; on Android, which sets
+                    no size, a full message's button is the 48dp pill across the column */}
+                <Button color="primary">New project</Button>
                 {actions === 'two' && (
-                  <Button color={plain ? 'accent' : 'primary'} variant="ghost" size={buttonSize}>
+                  <Button color="primary" variant="ghost">
                     Browse templates
                   </Button>
                 )}

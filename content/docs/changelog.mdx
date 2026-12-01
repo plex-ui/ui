@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.52.1 (2026-12-01)
+
+### Changed
+
+- **[Empty Message](/react-native/components/empty-message) on iOS: a filled first action stands at the message's foot, the large capsule across the screen** (owner, on the Overview: "this must be a Primary button", with the iOS 27 kit's Empty States). The kit's Empty States, and SwiftUI's prominent button under a ContentUnavailableView on iOS 27.2 (measured on the simulator at 3x on a 402pt phone), set the Primary action at the screen's foot: a 50pt capsule 36 in from the screen's sides, on the safe area, the symbol, the title and the description centered in the space over it. A message of the default size that fills its space (`static` or `absolute`) and leads its `EmptyMessage.ActionRow` with a [Button](/react-native/components/button) that is not ghost now does so: each action of the row spans the foot, at `xl` unless it sets a size; the foot stands on the bottom safe area, 24 over the edge with none. A message that hugs its content (`none`), a compact one and Android are unchanged; a ghost first action stays ContentUnavailableView's plain action.
+
+### Docs
+
+- [Empty Message](/react-native/components/empty-message): the Overview's action is a Primary [Button](/react-native/components/button) ("New project"), at the foot of the screen on iOS; "Browse templates" a ghost Button under it.
+
 ## @plexui/react-native 0.52.0 (2026-12-01)
 
 ### Changed
@@ -34,7 +44,7 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ### Docs
 
-- [Empty Message](/react-native/components/empty-message): the Overview's symbol is a folder, as ContentUnavailableView's "folder" (36pt tall drawn at 48, as the native one), in place of the four circles; its action is a plain "New project" in the tint, with no symbol (Android keeps its 48dp pill, no symbol either).
+- [Empty Message](/react-native/components/empty-message): the Overview's symbol is a folder, as ContentUnavailableView's "folder" (36pt tall drawn at 48, as the native one), in place of the four circles; its action is a plain "New project" in the tint, with no symbol (Android keeps its 48dp pill, no symbol either); 0.52.1 makes it a Primary button.
 
 ## 0.62.23 (2026-12-01)
 
