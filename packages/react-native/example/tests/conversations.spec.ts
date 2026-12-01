@@ -84,22 +84,22 @@ test.describe("iOS", () => {
     expect(time.font!.size).toBe("14px")
     expect(time.baseline!).toBeCloseTo(23, 1)
     expect(time.box!.x + time.box!.width).toBeCloseTo(long.width - 16, 0)
-    // The message 15 in two lines on baselines 41 and 60
+    // The message 15 in two lines on baselines 42.33 and 61.33: the room under the name is the room between its lines
     expect(message.font!.size).toBe("15px")
-    expect(message.baseline!).toBeCloseTo(41, 1)
+    expect(message.baseline!).toBeCloseTo(42.33, 1)
     expect(message.box!.height).toBeCloseTo(38, 1)
     // The hairline from the words' start to 16 before the end
     expect(long.line!.x).toBeCloseTo(86, 1)
     expect(long.line!.x + long.line!.width).toBeCloseTo(long.width - 16, 1)
   })
 
-  test("a group's author has a line of its own over one line of the message, on baselines 41 and 57", async ({ page }) => {
+  test("a group's author has a line of its own over one line of the message, on baselines 42.33 and 58.33", async ({ page }) => {
     const measured = await row(page, "row-pinned-group")
     const author = leaf(measured, "Anna")
     const message = leaf(measured, "The cabin is booked for Saturday, bring warm socks")
-    expect(author.baseline!).toBeCloseTo(41, 1)
+    expect(author.baseline!).toBeCloseTo(42.33, 1)
     expect(author.font!.size).toBe("15px")
-    expect(message.baseline!).toBeCloseTo(57, 1)
+    expect(message.baseline!).toBeCloseTo(58.33, 1)
     expect(message.box!.height).toBeCloseTo(19, 1)
   })
 
@@ -211,7 +211,7 @@ test.describe("iOS", () => {
     expect(typing.font!.size).toBe("15px")
     // The dots' box of 24 from 83, the words after it, 1 lower than the message's first line
     expect(typing.box!.x).toBeCloseTo(86 - 3 + 24, 1)
-    expect(typing.baseline!).toBeCloseTo(42, 1)
+    expect(typing.baseline!).toBeCloseTo(43.33, 1)
     expect(measured.leaves.some((item) => item.text === "Did you get the photos?")).toBe(false)
     const dots = await page.getByTestId("row-typing").evaluate((root) =>
       Array.from(root.querySelectorAll("div")).filter((element) => Math.abs(element.getBoundingClientRect().width - 24) < 0.1 && Math.abs(element.getBoundingClientRect().height - 16) < 0.1).length,
@@ -231,10 +231,10 @@ test.describe("iOS", () => {
       range.selectNodeContents(words)
       return { x: box.x - origin.x, y: box.y - origin.y, height: box.height, radius: getComputedStyle(thumb).borderTopLeftRadius, words: range.getBoundingClientRect().x - origin.x }
     })
-    // The message's first line from 26.06 (its baseline on 41): the thumbnail 1 down on it
+    // The message's first line from 27.39 (its baseline on 42.33): the thumbnail 1 down on it
     expect(photo).toMatchObject({ height: 18, radius: "2px" })
     expect(photo.x).toBeCloseTo(87, 1)
-    expect(photo.y).toBeCloseTo(27.06, 1)
+    expect(Math.abs(photo.y - 28.39)).toBeLessThan(0.1)
     expect(photo.words).toBeCloseTo(109, 0)
   })
 
@@ -269,10 +269,10 @@ test.describe("iOS", () => {
     const mia = items.find((item) => item.name?.startsWith("Mia"))!
     const nora = items.find((item) => item.name?.startsWith("Nora"))!
     expect(anna.name).toBe("Anna, New")
-    // Unseen: 3.33 wide in the yellow to magenta gradient, its line inside the 46.33 reach; seen: a gray line of 1
+    // Unseen: 3.33 wide in the kit's green to accent gradient, its line inside the 46.33 reach; seen: a gray line of 1
     expect(anna.ring!.r).toBeCloseTo(44.67, 2)
     expect(anna.ring!.width).toBeCloseTo(3.33, 2)
-    expect(anna.ring!.stops).toEqual(["#F7CE45", "#EF8A33", "#EA3830", "#EA3381", "#D32DC5"])
+    expect(anna.ring!.stops.map((stop) => stop?.toUpperCase())).toEqual(["#04B84C", "#0285FF"])
     expect(anna.ring!.color).toMatch(/^url\(#/)
     expect(mia.ring!.r).toBeCloseTo(45.83, 2)
     expect(mia.ring!.width).toBe(1)
@@ -383,3 +383,112 @@ test("dark: the muted counter takes the kit's dark gray, a pinned row the list's
   const gray = await page.getByTestId("row-muted").getByText("1.2K", { exact: true }).evaluate((element) => getComputedStyle(element.parentElement!).backgroundColor)
   expect(gray).toBe("rgb(93, 93, 93)")
 })
+
+// A thumbnail stands at the start of its caption's first line, the side the words' own direction starts from, and a long
+// author gives way to it (Codex r1 on 0.52.0)
+for (const platform of ["ios", "android"] as const) {
+  test(`a photo's thumbnail goes with a right to left caption, and a long author leaves it and the caption room (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const rtl = page.getByTestId("probe-photo-rtl")
+    await rtl.scrollIntoViewIfNeeded()
+    const place = (row: string) =>
+      page.getByTestId(row).evaluate((element) => {
+        const img = [...element.querySelectorAll("img")].find((image) => image.getBoundingClientRect().width < 24)!
+        const box = img.getBoundingClientRect()
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+        let words: Range | null = null
+        while (walker.nextNode()) {
+          const node = walker.currentNode as Text
+          if (/תמונה|Photo/.test(node.data) && !/Book club|Dana/.test(node.data)) {
+            words = document.createRange()
+            words.selectNodeContents(node)
+          }
+        }
+        const text = words!.getBoundingClientRect()
+        const row = element.getBoundingClientRect()
+        return { img: { left: box.left - row.left, right: box.right - row.left, width: box.width }, text: { left: text.left - row.left, right: text.right - row.left, width: text.width } }
+      })
+    const hebrew = await place("probe-photo-rtl")
+    // The caption starts at the right: the thumbnail right of its words, 4 clear of them, and touching none of them
+    expect(hebrew.img.width).toBe(18)
+    expect(hebrew.img.left).toBeGreaterThan(hebrew.text.right)
+    expect(hebrew.img.left - hebrew.text.right).toBeCloseTo(4, 0)
+    const group = await place("probe-photo-author")
+    // The caption shows, after its thumbnail, and the thumbnail stays clear of the counter
+    expect(group.text.width).toBeGreaterThan(20)
+    expect(group.text.left).toBeGreaterThan(group.img.right)
+    const count = await page.getByTestId("probe-photo-author-count").boundingBox()
+    const row = await page.getByTestId("probe-photo-author").boundingBox()
+    expect(group.img.right + row!.x).toBeLessThan(count!.x)
+  })
+}
+
+test("the strip's small size scales all but the name, and the keyboard's focus rings the picture, not the item (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const small = page.getByTestId("probe-strip-sm-anna")
+  await small.scrollIntoViewIfNeeded()
+  const k = 52 / (238 / 3)
+  const item = (await small.boundingBox())!
+  expect(item.width).toBeCloseTo((314 / 3) * k, 1)
+  const measures = await small.evaluate((element) => {
+    const img = element.querySelector("img")!.getBoundingClientRect()
+    const ring = element.querySelector("circle")!
+    const label = [...element.querySelectorAll("div")].find((node) => node.textContent === "Anna" && node.children.length === 0)!
+    return { picture: img.width, radius: Number(ring.getAttribute("r")), font: getComputedStyle(label).fontSize }
+  })
+  expect(measures.picture).toBeCloseTo(52, 0)
+  expect(measures.radius).toBeCloseTo(26 + (10 / 3) * k * 2 - ((10 / 3) * k) / 2, 1)
+  expect(measures.font).toBe("12px")
+
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "conversations" })
+  const strip = (await page.getByTestId("strip").boundingBox())!
+  expect(strip.height).toBeCloseTo(132, 0)
+  await page.getByTestId("strip-me").focus()
+  await page.keyboard.press("Tab")
+  const anna = page.getByTestId("strip-anna")
+  await expect(anna).toBeFocused()
+  const focus = await anna.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const ring = [...element.querySelectorAll("div")].find((node) => getComputedStyle(node).borderTopWidth === "3px")
+    const r = ring?.getBoundingClientRect()
+    return { outline: getComputedStyle(element).outlineStyle, ring: r && { x: r.x + r.width / 2 - box.x, y: r.y + r.height / 2 - box.y, width: r.width, height: r.height } }
+  })
+  // No box round the whole item: a ring 3 wide round the picture's ring, centered on it
+  expect(focus.outline).toBe("none")
+  expect(focus.ring).toBeTruthy()
+  expect(focus.ring!.width).toBeCloseTo(2 * (238 / 6 + 20 / 3) + 6, 0)
+  expect(focus.ring!.height).toBeCloseTo(focus.ring!.width, 0)
+  expect(focus.ring!.x).toBeCloseTo(314 / 6, 0)
+  expect(focus.ring!.y).toBeCloseTo(238 / 6 + 20 / 3, 0)
+})
+
+// The browser rounds a font's ascent and descent and gives the odd pixel of leading to the bottom: a counter's digits
+// stood 0.23 to 0.37 high until its line was cut to its capitals
+for (const platform of ["ios", "android"] as const) {
+  test(`a counter's digits stand at its center, in the list and on a strip's tile (${platform})`, async ({ page }) => {
+    const centering = (testID: string) =>
+      page.getByTestId(testID).evaluate((element) => {
+        const digits = [...element.querySelectorAll("div")].concat(element as HTMLDivElement).find((node) => node.children.length === 0 && /^\d+$/.test(node.textContent ?? ""))!
+        let capsule: HTMLElement = digits
+        while (getComputedStyle(capsule).backgroundColor === "rgba(0, 0, 0, 0)") capsule = capsule.parentElement!
+        const style = getComputedStyle(digits)
+        const mark = document.createElement("span")
+        mark.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline"
+        digits.appendChild(mark)
+        const baseline = mark.getBoundingClientRect().top
+        mark.remove()
+        const context = document.createElement("canvas").getContext("2d")!
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        const ink = context.measureText(digits.textContent!)
+        const box = capsule.getBoundingClientRect()
+        return (baseline - ink.actualBoundingBoxAscent - box.top - (box.bottom - baseline - ink.actualBoundingBoxDescent)) / 2
+      })
+    await openGallery(page, { platform, scheme: "light", screen: "conversations" })
+    await page.evaluate(() => document.fonts.ready)
+    expect(Math.abs(await centering("row-unread-count"))).toBeLessThan(0.1)
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("probe-strip-sm-tile").scrollIntoViewIfNeeded()
+    await page.evaluate(() => document.fonts.ready)
+    expect(Math.abs(await centering("probe-strip-sm-tile"))).toBeLessThan(0.1)
+  })
+}

@@ -1,7 +1,9 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type TextInput } from "react-native"
+import anna from "../../assets/people/anna.jpg"
+import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, Badge, BottomSheet, Button, Chip, Composer, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, Select, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -776,6 +778,22 @@ export function ProbesScreen() {
           <Text weight="semibold">Anna</Text> invited <Text weight="semibold">Leo</Text>
         </Message.System>
       </View>
+      {/* A photo's caption in Hebrew, which starts at the right of a left to right app, its thumbnail with it; a group's
+          long author over a photo, who gives way to the thumbnail and the caption */}
+      {/* The strip at its small size, a messenger's stories */}
+      <AvatarStrip
+        size="sm"
+        items={[
+          { key: "moments", label: "Moments", icon: Heart, count: 3, onPress: () => {}, testID: "probe-strip-sm-tile" },
+          { key: "anna", label: "Anna", source: anna, seen: false, onPress: () => {}, testID: "probe-strip-sm-anna" },
+          { key: "mia", label: "Mia", source: mia, seen: true, onPress: () => {} },
+        ]}
+        testID="probe-strip-sm"
+      />
+      <ConversationList testID="probe-photo-rows">
+        <ConversationList.Item title="Dana Levi" source={mia} media={lake} message="תמונה מהאגם" time="8:12" testID="probe-photo-rtl" />
+        <ConversationList.Item title="Book club" source={lake} author="Bartholomew Montgomery-Wellington" media={lake} message="Photo" time="8:10" unreadCount={4} unreadTestID="probe-photo-author-count" testID="probe-photo-author" />
+      </ConversationList>
     </View>
   )
 }

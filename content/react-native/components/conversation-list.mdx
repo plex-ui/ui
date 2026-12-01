@@ -7,7 +7,11 @@ metaDescription: A messenger's chat list as iOS messengers draw it and as Materi
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Avatar, AvatarStrip, Button, ContextMenu, ConversationList, IconButton, Toolbar } from "@plexui/react-native"
-import { BookmarkSaved, ComposeEditSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
+import { BookmarkSaved, CameraPhoto, ComposeEditSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
+
+// The strip's settings
+const [size, setSize] = useState("lg") // "lg" the photo app's 79.33 | "md" 64 | "sm" 52
+const [align, setAlign] = useState("start") // "start" | "spread"
 
 // The first row's settings
 const [unreadCount, setUnreadCount] = useState(3)
@@ -29,12 +33,18 @@ const [pinned, setPinned] = useState(true)
 </Toolbar>
 
 <AvatarStrip
+  size={size}
+  align={align}
   accessibilityLabel="Stories"
   items={[
+    // The first item: the reader's own picture with a "+", or a tile with a symbol and a counter
     { key: "me", label: "Your story", name: me.name, imageUrl: me.photo, add: true, onPress: addStory },
-    { key: "anna", label: "Anna", name: "Anna Berg", imageUrl: anna.photo, seen: false, onPress: () => openStory("anna") },
+    // { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
+    { key: "anna", label: "Anna", name: "Anna Berg", imageUrl: anna.photo, sublabel: "1d left", seen: false, onPress: () => openStory("anna") },
     { key: "kai", label: "Kai", name: "Kai Tanaka", seen: false, onPress: () => openStory("kai") },
     { key: "mia", label: "Mia", name: "Mia Chen", imageUrl: mia.photo, seen: true, onPress: () => openStory("mia") },
+    // An expired story: dimmed, still pressable to say why
+    { key: "nora", label: "Nora", imageUrl: nora.photo, seen: false, disabled: true, onPress: explainExpired },
   ]}
 />
 
@@ -72,26 +82,6 @@ const [pinned, setPinned] = useState(true)
   <ConversationList.Item title="Saved Messages" avatar={<Avatar Icon={BookmarkSaved} color="primary" variant="gradient" />} time="11.05.26" onPress={() => open("saved")} />
 </ConversationList>`
 
-export const stripCode = `import { AvatarStrip } from "@plexui/react-native"
-import { CameraPhoto } from "@plexui/react-native/icons"
-
-// size: the picture, 79.33 by default; the ring, the gaps, the item and the "+" grow and shrink with it
-<AvatarStrip
-  size={size}
-  align={align} // "start" | "spread"
-  accessibilityLabel="Stories"
-  items={[
-    // The first item: the reader's own picture with a "+", or a tile with a symbol and a counter
-    { key: "me", label: "Your story", name: me.name, imageUrl: me.photo, add: true, onPress: addStory },
-    // { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
-    { key: "anna", label: "Anna", name: "Anna Berg", imageUrl: anna.photo, sublabel: "2d left", seen: false, onPress: () => openStory("anna") },
-    { key: "sam", label: "Sam Rivera", imageUrl: sam.photo, seen: false, onPress: () => openStory("sam") },
-    { key: "kai", label: "Kai", name: "Kai Tanaka", seen: true, onPress: () => openStory("kai") },
-    // An expired story: dimmed, still pressable to say why
-    { key: "nora", label: "Nora", imageUrl: nora.photo, seen: false, disabled: true, onPress: explainExpired },
-  ]}
-/>`
-
 <UsageBlock>{`import { AvatarStrip, ConversationList } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
@@ -104,35 +94,30 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 <span id="muted" />
 <span id="pinned" />
 <span id="strip" />
+<span id="avatar-strip" />
+<span id="chats" />
 <span id="size" />
 <span id="align" />
 
 ### Overview
 
 <ComponentPreview details={<>
-  <p>A messenger&apos;s chats: the bar with Edit, the title and a filled compose button, the people over the list in an <code>AvatarStrip</code>, then a row for each conversation. The first row takes every setting under the example; a press opens a conversation, and a touch and hold on Sam Rivera opens its menu.</p>
-  <p>On iOS a row is drawn as a messenger&apos;s open-source chat list draws it at the default text size: 76 tall, the picture 60 from 16 in and 8 down, the words from 86 to 16 before the end. The name is 16 semibold on a baseline 23.33 down, the time 14 at the end on 23. The last message is 15 in the secondary gray on baselines 41 and 60, and every row keeps both lines, so one line, two lines and no message make rows of one height. A hairline runs under each row from the words&apos; start to 16 before the end; under the last pinned row and the last row it runs across.</p>
+  <p>A messenger&apos;s chats: the bar with Edit, the title and a filled compose button, the people over the list in an <code>AvatarStrip</code>, then a row for each conversation. The settings over the example set the strip (its first item, a second line under the names, its size, its alignment) and the first row; <code>chats</code> takes the list away, leaving the bar and the strip. A touch and hold on Sam Rivera opens its menu.</p>
+  <p>On iOS a row is drawn as a messenger&apos;s open-source chat list draws it at the default text size: 76 tall, the picture 60 from 16 in and 8 down, the words from 86 to 16 before the end. The name is 16 semibold on a baseline 23.33 down, the time 14 at the end on 23. The last message is 15 in the secondary gray on baselines 42.33 and 61.33, so there is as much room between the name and the message as between the message&apos;s lines, and every row keeps both lines, so one line, two lines and no message make rows of one height. A hairline runs under each row from the words&apos; start to 16 before the end; under the last pinned row and the last row it runs across.</p>
   <p>On Android a row is Material 3&apos;s two-line list item, as Google Messages sets its conversations: 72 tall, a 40 picture 16 in, the name Body Large 16/24 and the message Body Medium 14/20, the time Label Small 11/16 at the end, no hairlines. An unread conversation sets its name, its message and its time in bold.</p>
   <p><code>unreadCount</code> puts a counter at the row&apos;s end: on iOS 20 tall from 39 down with its digits 12 semibold, 5 in from its ends; on Android Material&apos;s large badge, 16 tall. It is the accent&apos;s, and gray when the conversation is <code>muted</code>. Counts from a thousand are shortened as the messenger shortens them: 1.2K, 12K, 1M (<code>formatConversationCount</code>).</p>
   <p><code>status</code> is the state of the last message when it is the reader&apos;s own, drawn before the time: a clock while it is <code>sending</code>, one check once <code>sent</code>, two once <code>read</code>, in the accent, and a red mark with &quot;!&quot; when it <code>failed</code>.</p>
-  <p><code>author</code> names who wrote the last message in a group. On iOS it has a line of its own in the title&apos;s color over one line of the message (baselines 41 and 57); on Android it stands before the message, &quot;Leo: Who has the long rope?&quot;.</p>
+  <p><code>author</code> names who wrote the last message in a group. On iOS it has a line of its own in the title&apos;s color over one line of the message (baselines 42.33 and 58.33); on Android it stands before the message, &quot;Leo: Who has the long rope?&quot;.</p>
   <p><code>online</code> puts the messenger&apos;s green dot on the picture: 14 across with a ring of 2 in the row&apos;s ground (the pressed gray while the row is held), 2 in from the picture&apos;s bottom end. <code>typing</code> takes the message&apos;s place with the messenger&apos;s three dots and &quot;typing&quot;, or the words given, as &quot;Anna is typing&quot; in a group, in the message&apos;s gray. <code>media</code> is the photo or the video the last message holds: its thumbnail, 18 across with corners of 2, at the start of the message&apos;s first line, as the messenger shows a photo with &quot;Photo&quot; or its caption after it; only that line makes way for it. Other kinds of message are words the app writes, as the messenger writes them: &quot;Voice Message&quot;, &quot;Sticker 😂&quot;, a file&apos;s name.</p>
   <p><code>muted</code> puts a crossed speaker after the name and grays the counter. <code>pinned</code> keeps a pin at the row&apos;s end while nothing is unread; a pinned row stands on the list&apos;s own background, its hairline from the words like every row&apos;s. <code>--conversation-pinned-background</code> gives the pinned rows a ground of their own, with a hairline across the row under the last of them.</p>
   <p>A row is one button for a screen reader, named by what it shows: the name, online, the state, the author and the message or who is typing, the time, how many are unread, muted and pinned. <code>onLongPress</code> is a touch and hold of half a second, and a <code>ContextMenu.Trigger</code> around the row sets it, so the row lifts on the menu&apos;s preview.</p>
-</>} code={overviewCode} previewMinHeight={720}>
-  <RNExample demo="conversation-list/Overview" />
-</ComponentPreview>
-
-### Avatar strip
-
-<ComponentPreview details={<>
   <p><code>AvatarStrip</code> is a row of people over a feed or a list, drawn as a photo app draws the stories on a phone: round pictures with a name under each, scrolling sideways when they do not fit. At its default size the picture is 79.33, the kit&apos;s Avatar with a photo, or the initial of <code>name</code> or else of the label; round it a gap of the screen&apos;s color 3.33 wide and the ring, 3.33 wide, reaching 46.33 from the center. The items are 104.67 wide, edge to edge from the screen&apos;s start, the ring 9 under the bar. The name is 12 in one line, its baseline 16.33 under the ring, cut short past 96, and 10 under its line before what follows.</p>
-  <p>While something is still to see (<code>seen</code> false) the ring is a gradient across it from its bottom left: yellow, orange, red, pink, magenta. Once all is seen (<code>seen</code> true) it is a gray line 1 wide; with <code>seen</code> unset there is no ring. A theme that sets <code>--avatar-strip-ring-unseen</code> draws the unseen ring in that one color instead. <code>disabled</code> marks an item that is not available now, as an expired story: its picture at half, its ring as a seen one&apos;s, its name in the secondary color; a press still reaches it, so the screen can say why.</p>
-  <p><code>size</code> sets the picture; the ring, its gap, the item&apos;s width and the &quot;+&quot; grow and shrink with it, and the name keeps its size. <code>align</code> <code>&quot;spread&quot;</code> shares the width out evenly while all the items fit, a lone one centered.</p>
+  <p>While something is still to see (<code>seen</code> false) the ring is a gradient across it, by default the kit&apos;s green at its bottom left to its accent blue at its top right; a theme sets its own two ends with <code>--avatar-strip-ring-gradient-start</code> and <code>--avatar-strip-ring-gradient-end</code>. Once all is seen (<code>seen</code> true) it is a gray line 1 wide; with <code>seen</code> unset there is no ring. A theme that sets <code>--avatar-strip-ring-unseen</code> draws the unseen ring in that one color instead. <code>disabled</code> marks an item that is not available now, as an expired story: its picture at half, its ring as a seen one&apos;s, its name in the secondary color; a press still reaches it, so the screen can say why.</p>
+  <p><code>size</code> picks the picture: <code>&quot;lg&quot;</code> 79.33, the photo app&apos;s, by default; <code>&quot;md&quot;</code> 64; <code>&quot;sm&quot;</code> 52, a messenger&apos;s stories. The ring, its gap, the item&apos;s width and the &quot;+&quot; grow and shrink with it, and the name keeps its size. <code>align</code> <code>&quot;spread&quot;</code> shares the width out evenly while all the items fit, a lone one centered.</p>
   <p>The reader&apos;s own item comes first, &quot;Your story&quot;: their own picture with <code>add</code>, a disc of 24 in the text&apos;s color with the kit&apos;s Plus 12 long in the screen&apos;s color, its center on the picture&apos;s edge at the bottom end, cut 3.33 out of the picture. In its place the first item may be a tile: <code>icon</code> draws a symbol half the picture&apos;s size in a soft circle, and <code>count</code> a counter at its bottom end. The gap round a ring and the rims round the marks take the screen&apos;s color, <code>canvasColor</code>. <code>sublabel</code> adds a second line under the name in the secondary color, as &quot;2d left&quot;.</p>
   <p>Android draws the same strip. A press dims an item on iOS and spreads a ripple in its ring&apos;s circle on Android.</p>
-</>} code={stripCode} previewMinHeight={320}>
-  <RNExample demo="conversation-list/Strip" />
+</>} code={overviewCode} previewMinHeight={720}>
+  <RNExample demo="conversation-list/Overview" />
 </ComponentPreview>
 
 ## Platforms
@@ -189,7 +174,7 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 
 <PropsTable data={[
   { prop: "items", type: "AvatarStripItem[]", description: "The people, in order; see below" },
-  { prop: "size", type: "number", default: "79.33", description: "The picture's size; the ring, its gap, the item's width and the \"+\" grow and shrink with it, the name keeps its size" },
+  { prop: "size", type: '"lg" | "md" | "sm"', default: '"lg"', description: "The picture: lg 79.33 (a photo app's stories), md 64, sm 52 (a messenger's); the ring, its gap, the item's width and the \"+\" grow and shrink with it, the name keeps its size" },
   { prop: "align", type: '"start" | "spread"', default: '"start"', description: "start: the items from the strip's start, each next to the last. spread: while they all fit they share the width out evenly, a lone one centered" },
   { prop: "canvasColor", type: "string", default: "the theme's background", description: "The screen's color under the strip, for the gap round a ring and the rims round a counter and a \"+\"" },
   { prop: "accessibilityLabel", type: "string", description: "A name for the strip itself, for a screen reader" },
@@ -208,7 +193,7 @@ import { CameraPhoto } from "@plexui/react-native/icons"
   { prop: "imageUrl", type: "string", description: "A picture for the Avatar the strip draws itself" },
   { prop: "source", type: "ImageSourcePropType", description: "A picture as an Image source; it wins over imageUrl" },
   { prop: "icon", type: "ComponentType<IconProps>", description: "A symbol half the picture's size in a soft circle in place of a picture: the first tile of a strip" },
-  { prop: "seen", type: "boolean", description: "The ring: false while something is still to see (a gradient from yellow to magenta, or the one color of --avatar-strip-ring-unseen), true once all is seen (a gray line). Unset, no ring" },
+  { prop: "seen", type: "boolean", description: "The ring: false while something is still to see (a gradient from green to the accent blue, its ends the theme's --avatar-strip-ring-gradient-start and -end, or the one color of --avatar-strip-ring-unseen), true once all is seen (a gray line). Unset, no ring" },
   { prop: "disabled", type: "boolean", default: "false", description: "Not available now, as an expired story: the picture at half, the ring as a seen one's, the name in the secondary color; a press still reaches it" },
   { prop: "count", type: "number", description: "A counter at the picture's bottom end" },
   { prop: "add", type: "boolean", default: "false", description: "A \"+\" at the picture's bottom end: the reader's own item, which adds to it" },
@@ -222,4 +207,4 @@ import { CameraPhoto } from "@plexui/react-native/icons"
 
 ### Tokens
 
-The row&apos;s colors: `--conversation-title-color`, `--conversation-message-color`, `--conversation-author-color`, `--conversation-time-color`, `--conversation-check-color`, `--conversation-clock-color`, `--conversation-failed-background`, `--conversation-counter-background`, `--conversation-counter-color`, `--conversation-counter-muted-background`, `--conversation-muted-icon-color`, `--conversation-pin-color`, `--conversation-pinned-background`, `--conversation-press-background`, `--conversation-pinned-press-background`, `--conversation-separator-color`, `--conversation-online-color`. Its sizes: `--conversation-avatar-size` and `--conversation-row-height` (each with an `-android` twin), `--conversation-content-start`. The strip: `--avatar-strip-ring-gradient-1` to `--avatar-strip-ring-gradient-5` (the unseen ring&apos;s gradient from its bottom left), `--avatar-strip-ring-unseen` (one color in its place), `--avatar-strip-ring-seen`, `--avatar-strip-avatar-size`, `--avatar-strip-spacing` and `--avatar-strip-inset`.
+The row&apos;s colors: `--conversation-title-color`, `--conversation-message-color`, `--conversation-author-color`, `--conversation-time-color`, `--conversation-check-color`, `--conversation-clock-color`, `--conversation-failed-background`, `--conversation-counter-background`, `--conversation-counter-color`, `--conversation-counter-muted-background`, `--conversation-muted-icon-color`, `--conversation-pin-color`, `--conversation-pinned-background`, `--conversation-press-background`, `--conversation-pinned-press-background`, `--conversation-separator-color`, `--conversation-online-color`. Its sizes: `--conversation-avatar-size` and `--conversation-row-height` (each with an `-android` twin), `--conversation-content-start`. The strip: `--avatar-strip-ring-gradient-start` and `--avatar-strip-ring-gradient-end` (the unseen ring&apos;s gradient from its bottom left to its top right; the kit&apos;s green and its accent by default), `--avatar-strip-ring-unseen` (one color in its place), `--avatar-strip-ring-seen`, `--avatar-strip-avatar-size-lg`, `-md` and `-sm` (each size&apos;s picture; `--avatar-strip-avatar-size` stands for `lg` too), `--avatar-strip-spacing` and `--avatar-strip-inset`.

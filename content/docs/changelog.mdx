@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.53.0 (2026-12-01)
+
+### Changed
+
+- [`AvatarStrip`](/react-native/components/conversation-list) `size` takes a name, not a number: `"lg"`, the photo app's 79.33, by default; `"md"` 64; `"sm"` 52, a messenger's stories. Their tokens are `--avatar-strip-avatar-size-lg` (or `--avatar-strip-avatar-size`), `-md` and `-sm`.
+- [`AvatarStrip`](/react-native/components/conversation-list): the unseen ring is the kit's own gradient, its green at the bottom left to its accent blue at the top right, in place of the photo app's yellow to magenta. A theme sets its two ends with `--avatar-strip-ring-gradient-start` and `--avatar-strip-ring-gradient-end`, which take the place of `--avatar-strip-ring-gradient-1` to `-5`; `--avatar-strip-ring-unseen` still draws it in one color.
+- [`ConversationList.Item`](/react-native/components/conversation-list) on iOS: the message's baselines are 42.33 and 61.33 (an author's line 42.33, one line of the message 58.33), so there is as much room between the name and the message as between the message's lines. On the messenger's 41 and 60 it was 1.33 less.
+
+### Fixed
+
+- [`Badge`](/react-native/components/badge) `variant="counter"` and the conversation list's counter: the digits stand at the capsule's center to the pixel on the web. A browser rounds the font's ascent and descent to whole pixels and gives the odd pixel of leading to the bottom, which stood them 0.23 to 0.37 high; their line is now cut to the capitals and the baseline (`text-box`).
+- [`AvatarStrip`](/react-native/components/conversation-list) is as tall as its items in a column with room to spare: its items stood the column's whole height, and the browser's focus box round a pressed item with them. The keyboard's focus is the platform's ring round the picture's ring, not a box round the item.
+- [`ConversationList.Item`](/react-native/components/conversation-list) `media`: the thumbnail stands at the start of its caption's first line on the side the caption's own direction starts from (a Hebrew caption in a left to right app starts at the right, and its thumbnail with it). On Android a long group author gives way to the thumbnail and the caption, which it hid.
+
+### Docs
+
+- The conversation list has one example: the strip's settings (the first item, the second line, the size, the alignment) join the list's, `chats` takes the list away to leave the bar and the strip, and the settings stand over the phone, as what they set stands at the top of the screen. No line of what was pressed.
 ## @plexui/react-native 0.52.1 (2026-12-01)
 
 ### Added

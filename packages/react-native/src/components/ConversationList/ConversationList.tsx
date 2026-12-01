@@ -4,6 +4,8 @@ import Svg, { Path } from "react-native-svg"
 import PinFilled from "../../icons/plex/PinFilled"
 import SoundOffSpeaker from "../../icons/plex/SoundOffSpeaker"
 import { flattenChildren, textOf } from "../../internal/children"
+import { CAP_CENTER } from "../../internal/capCenter"
+import { isRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { useRipple } from "../../internal/ripple"
 import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
@@ -23,7 +25,9 @@ export type ConversationStatus = "sending" | "sent" | "read" | "failed"
  * The measures of a conversation's row. iOS as the messenger's open-source chat list draws it at the default text
  * size: a row of 76 (two lines of the preview always kept, so every row is as tall); the picture 60, 16 from the
  * start and 8 from the top; the words from 86 to 16 before the end; the title 16 semibold on a baseline 23.33 down,
- * the time 14 on 23; the preview 15 on baselines 41 and 60 (an author's line on 41, one line of the preview on 57);
+ * the time 14 on 23; the preview 15 on baselines 42.33 and 61.33 (an author's line on 42.33, one line of the preview on 58.33): the
+ * messenger's 41 and 60 moved down 1.33, so the space between the name and the preview is the space between the
+ * preview's lines, not 1.33 less;
  * the counter 20 high from 39 down, 5 after the preview, its digits 12 semibold of one width, 5 in from its ends;
  * the pin 20 in the counter's place; the checks in a box of 24 before the time, 10 after the title; the hairline
  * under a row from 86 to 16 before the end, across the row under the last one; a pinned row on the list's own
@@ -46,8 +50,9 @@ export const CONVERSATION_LIST = {
     end: 16,
     title: { size: 16, lineHeight: 21, baseline: 70 / 3 },
     time: { size: 14, lineHeight: 18, baseline: 23 },
-    message: { size: 15, lineHeight: 19, baseline: 41 },
-    authorMessageBaseline: 57,
+    // The first line one line's pitch under the name's baseline: as much room above it as between its lines
+    message: { size: 15, lineHeight: 19, baseline: 127 / 3 },
+    authorMessageBaseline: 175 / 3,
     titleGap: 10,
     status: 24,
     statusTop: 17 / 3,
@@ -207,6 +212,16 @@ function rowColors(theme: Theme) {
 }
 
 /** Where a line of `size` on `lineHeight` puts its baseline under the line's top (the kit's Inter metrics). */
+// A letter that writes right to left (Hebrew, Arabic and theirs) or left to right
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/
+const STRONG_LETTER = /[A-Za-z\u00C0-\u02B8\u0370-\u058F\u0590-\u08FF\u0900-\u1FFF\u2C00-\uFDFF\uFE70-\uFEFC]/
+
+/** Whether words run right to left on their own, as text takes its direction from its first strong letter. */
+const writesRTL = (words: string) => {
+  const letter = STRONG_LETTER.exec(words)
+  return letter != null && RTL_LETTER.test(letter[0])
+}
+
 const baselineIn = (lineHeight: number, size: number) => (lineHeight - size * 1.21) / 2 + size * 0.968
 
 function ConversationListItem({
@@ -457,10 +472,11 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
             ) : author && (element || media) ? (
               // An element (a photo's mark) or a thumbnail after the author's name, on the one line
               <View style={styles.authorLine}>
-                <Text numberOfLines={1} weight={weight} style={[styles.keep, { marginEnd: m.message.size * 0.25, fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }]}>
+                {/* A long name gives way, so the thumbnail and the words' start keep their room */}
+                <Text numberOfLines={1} weight={weight} style={[styles.shrink, { marginEnd: m.message.size * 0.25, fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }]}>
                   {`${author}:`}
                 </Text>
-                <View style={styles.shrink}>
+                <View style={[styles.shrink, { minWidth: media != null ? m.media.cut + m.message.size * 2 : 0 }]}>
                   <Preview message={message} lines={1} type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }} weight={weight} media={media} theme={theme} />
                 </View>
               </View>
@@ -508,34 +524,30 @@ function Preview({
   const empty = message == null || message === false
   if (empty && media == null) return null
   const m = theme.isAndroid ? CONVERSATION_LIST.android.media : CONVERSATION_LIST.ios.media
-  const lineHeight = (StyleSheet.flatten(type)?.lineHeight as number | undefined) ?? m.size
-  const thumb =
+  const flat = StyleSheet.flatten(type) ?? {}
+  const lineHeight = (flat.lineHeight as number | undefined) ?? m.size
+  const fontSize = (flat.fontSize as number | undefined) ?? lineHeight / 1.27
+  // The thumbnail 1 in and 1 down on the first line, centered on it
+  const lineTop = m.inset + Math.floor((lineHeight - m.size) / 2)
+  const thumb = (top: number, side: "start" | "end" = "start") =>
     media != null ? (
-      <Image
-        source={media}
-        accessibilityIgnoresInvertColors
-        style={{ position: "absolute", start: m.inset, top: m.inset + Math.floor((lineHeight - m.size) / 2), width: m.size, height: m.size, borderRadius: m.radius }}
-      />
+      <Image source={media} accessibilityIgnoresInvertColors style={{ position: "absolute", [side]: m.inset, top, width: m.size, height: m.size, borderRadius: m.radius }} />
     ) : null
   if (empty || typeof message === "string" || typeof message === "number") {
-    const text = (
+    // The thumbnail rides in the room the first line leaves at its start, so it stands wherever the words' own direction
+    // puts that start (a Hebrew caption in a left to right app starts at the right), 1 in from that edge; the room is
+    // 1 high on the baseline, the thumbnail placed from the line's top
+    const side = !empty && writesRTL(String(message)) !== isRTL() ? "end" : "start"
+    return (
       <Text numberOfLines={lines} weight={weight} style={type}>
-        {thumb ? <View style={{ width: m.cut, height: 1 }} /> : null}
+        {media != null ? <View style={{ width: m.cut, height: 1 }}>{thumb(lineTop - (baselineIn(lineHeight, fontSize) - 1), side)}</View> : null}
         {empty ? "" : message}
       </Text>
     )
-    return thumb ? (
-      <View>
-        {text}
-        {thumb}
-      </View>
-    ) : (
-      text
-    )
   }
-  return thumb ? (
+  return media != null ? (
     <View style={styles.authorLine}>
-      <View style={{ width: m.cut, height: lineHeight }}>{thumb}</View>
+      <View style={{ width: m.cut, height: lineHeight }}>{thumb(lineTop)}</View>
       <View style={styles.shrink}>{message}</View>
     </View>
   ) : (
@@ -577,7 +589,8 @@ function Badges({ theme, colors, count, muted, pinned, testID }: { theme: Theme;
           numberOfLines={1}
           tabularNums
           weight={theme.isAndroid ? "medium" : "semibold"}
-          style={{ fontSize: m.counter.size, lineHeight: m.counter.height, color: colors.counterText, textAlign: "center" }}
+          // The digits at the capsule's center to the pixel, on the web too
+          style={[{ fontSize: m.counter.size, lineHeight: m.counter.height, color: colors.counterText, textAlign: "center" }, CAP_CENTER]}
         >
           {formatConversationCount(count)}
         </Text>

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from "react"
 import { Animated, Platform, StyleSheet, Text as NativeText, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { CAP_CENTER } from "../../internal/capCenter"
 import { Pressable } from "../../internal/Pressable"
 import CloseBold from "../../icons/plex/CloseBold"
 import Disclosure from "../../icons/plex/Disclosure"
@@ -309,6 +310,8 @@ function BadgeView({
     color: colors.text,
     style: [
       { fontSize, lineHeight, flexShrink: 1 },
+      // A counter's digits at its center to the pixel, on the web too
+      counter ? CAP_CENTER : null,
       // A family of the brand's own is set with its weight: Text gives a weight as a family of its own where the fonts
       // come one per weight, which this family replaces
       fixed || !face ? null : { ...face, fontWeight: ({ regular: "400", medium: "500", semibold: "600", bold: "700" } as const)[badgeWeight(weight)] },
