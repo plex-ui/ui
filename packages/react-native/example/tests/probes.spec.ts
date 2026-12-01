@@ -2733,5 +2733,11 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("heading-state")).toHaveText("Opened 2")
     await page.mouse.click(heading.left + 40, heading.bottom + 6)
     await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
+    // An ancestor that turns the pointer off turns the reach off too
+    await page.getByTestId("headings").evaluate((root) => ((root as HTMLElement).style.pointerEvents = "none"))
+    await page.mouse.click(heading.left + 40, heading.top - 6)
+    await page.mouse.click(heading.left + 40, heading.top + 14)
+    await page.waitForTimeout(150)
+    await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
   })
 }

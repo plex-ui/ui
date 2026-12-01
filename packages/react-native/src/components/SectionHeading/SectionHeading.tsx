@@ -102,8 +102,9 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
         >
           {({ pressed }) => (
             <>
-              {/* A browser takes no hitSlop: the touch area is a clear layer reaching as far over and under the row */}
-              {Platform.OS === "web" ? <View aria-hidden pointerEvents="auto" style={styles.reach} /> : null}
+              {/* A browser takes no hitSlop: the touch area is a clear layer reaching as far over and under the row; it
+                  takes the pointer as the heading does, so an ancestor that turns the pointer off turns it off too */}
+              {Platform.OS === "web" ? <View aria-hidden style={styles.reach} /> : null}
               {row(pressed)}
             </>
           )}

@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.60.2 (2026-12-01)
+
+### Fixed
+
+- [`SectionHeading`](/react-native/components/section-heading) and [`Badge`](/react-native/components/badge): in a browser the clear layer that takes their touches 44 tall takes the pointer as the control does, so inside a view that turns the pointer off (`pointerEvents="none"`) a tap no longer presses them (Codex on 0.60.1).
+
 ## @plexui/react-native 0.60.1 (2026-12-01)
 
 ### Fixed
