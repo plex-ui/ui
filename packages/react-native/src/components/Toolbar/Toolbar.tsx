@@ -484,7 +484,11 @@ function ToolbarRow({ children, style, scroll = false, ...rest }: ToolbarRowProp
   )
 }
 const ROW = { inRow: true }
-/** A row that scrolls: past the bar's gutters to the screen's edges, its items starting and ending on them. */
+/**
+ * A row that scrolls: past the bar's gutters to the screen's edges, its items starting and ending on them. It reaches
+ * 4 over and under its items, so their glass rims and shadows are not cut, and keeps a tap while a keyboard is up (a
+ * filter chosen under a search field being typed in takes one tap).
+ */
 function RowScroll({ edge, children }: { edge?: { left: number; right: number }; children: ReactNode }) {
   // React Native swaps a physical left and right in a right-to-left layout; the web keeps them
   const swapped = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
@@ -494,6 +498,7 @@ function RowScroll({ edge, children }: { edge?: { left: number; right: number };
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       style={[styles.rowScroll, { marginLeft: -left, marginRight: -right }]}
       contentContainerStyle={[styles.rowScrollContent, { paddingLeft: left, paddingRight: right }]}
     >
@@ -1835,8 +1840,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1, flexDirection: "column", alignItems: "stretch" },
   // A row's control fills it when it is a block control, and stands at the leading edge otherwise
   row: { flexDirection: "column", alignItems: "stretch" },
-  rowScroll: { flexGrow: 0 },
-  rowScrollContent: { flexDirection: "row", alignItems: "center", gap: 8 },
+  rowScroll: { flexGrow: 0, marginVertical: -4 },
+  rowScrollContent: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
   heading: { justifyContent: "center", minWidth: 0 },
   iosRow: { flexDirection: "row", alignItems: "center" },
   rowTop: { alignItems: "flex-start" },

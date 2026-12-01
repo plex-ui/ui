@@ -304,7 +304,7 @@ export const Overview = docsDemo(function Overview() {
                       key={name}
                       appearance="glass"
                       selected={chosen.includes(name)}
-                      onSelectedChange={(on) => setChosen((old) => (on ? [...old, name] : old.filter((other) => other !== name)))}
+                      onSelectedChange={(on: boolean) => setChosen((old) => (on ? [...old, name] : old.filter((other) => other !== name)))}
                     >
                       {name}
                     </Chip>

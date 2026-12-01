@@ -1,5 +1,5 @@
 import { holdProps } from "../../internal/row"
-import { useContext, useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import ChevronDownMd from "../../icons/plex/ChevronDownMd"
@@ -12,7 +12,6 @@ import { elevationShadow, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialArrowDropDown } from "../Icon/material"
-import { SegmentedControlRowContext } from "../SegmentedControl/SegmentedControl"
 import { Text, textStyle } from "../Text/Text"
 
 export type ChipProps = {
@@ -39,8 +38,7 @@ export type ChipProps = {
   accessibilityLabel?: string
   /**
    * iOS: `tag`, a capsule of the gray fill 40pt tall (a tag cloud in a sheet, as Maps' Filters), or `glass`, a glass
-   * capsule 44pt tall (a filter in a row over content, as Maps' filters under its search); in a `Toolbar.Row` either is
-   * 40pt, the row's height, as the segmented control there. Android draws Material's
+   * capsule 44pt tall (a filter in a row over content, as Maps' filters under its search). Android draws Material's
    * chip with either; with `glass` it is Material 3's elevated chip (`surfaceContainerLow` with a level 1 shadow),
    * which stands apart from what is under it.
    * @default "tag"
@@ -202,11 +200,7 @@ export function Chip({
   const fillPaint = blends ? blend.interpolate({ inputRange: [0, 1], outputRange: [androidFill.off, androidFill.on] }) : fill
   const labelPaint = blends ? blend.interpolate({ inputRange: [0, 1], outputRange: [androidColor.off, androidColor.on] }) : color
   const small = !android && size === "sm"
-  // iOS: in a Toolbar.Row the regular chip is the row's 40, as the segmented control there, so the controls of one
-  // bar stand as tall; the small one keeps its 36
-  const { inRow } = useContext(SegmentedControlRowContext)
-  const rowed = !android && inRow && !small
-  const height = android ? 32 : small ? 36 : glass && !rowed ? 44 : 40
+  const height = android ? 32 : small ? 36 : glass ? 44 : 40
   const label = android ? { fontSize: 14, lineHeight: 18 } : small ? { fontSize: 15, lineHeight: 20 } : { fontSize: 17, lineHeight: 22 }
   const leading = icon
   // iOS: a 17pt symbol draws about 20 (the label's size), a 15pt one about 17
@@ -227,9 +221,7 @@ export function Chip({
   const clearSize = 17 * 1.2
   // The chip is drawn 32 (34) tall inside a 48dp (44pt) touch target, as Compose's minimum interactive size and the
   // HIG ask: the target is the layout box, the chip a layer inside it, so every press in the target reaches it
-  // In a row the box is the capsule, so the rows stand 10 apart as drawn: the target reaches 44 past it (off the web)
-  const reach = android ? 48 : 44
-  const target = rowed ? height : reach
+  const target = android ? 48 : 44
   const inset = (target - height) / 2
   // A capsule, which stays one when a large text size makes it taller
   const radius = 999
@@ -308,12 +300,8 @@ export function Chip({
   // Android dims a disabled chip, its fill with it, to half (as its other disabled controls)
   const dim = android && disabled ? styles.dim : null
   const handlers = {
-    // A symbol alone keeps the target's width past its circle (36 on iOS's small chip, 32 on Android's, 40 in a row),
-    // and a chip in a row its height past its box
-    hitSlop:
-      (symbolOnly && height < reach) || target < reach
-        ? { left: symbolOnly ? (reach - height) / 2 : 0, right: symbolOnly ? (reach - height) / 2 : 0, top: (reach - target) / 2, bottom: (reach - target) / 2 }
-        : undefined,
+    // A symbol alone keeps the target's width past its circle (36 on iOS's small chip, 32 on Android's)
+    hitSlop: symbolOnly && height < target ? { left: (target - height) / 2, right: (target - height) / 2 } : undefined,
     ...(filter ? spaceToggles(press) : {}),
     // A menu chip is a button that opens its menu, even when it shows a chosen filter
     accessibilityRole: filter && !menu ? ("checkbox" as const) : ("button" as const),

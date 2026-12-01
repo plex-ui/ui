@@ -158,7 +158,7 @@ The web has no chip; a filter chip does what [Toggle Group](/components/toggle-g
 | | iOS 26 | Android |
 | --- | --- | --- |
 | Native component | None: drawn as the filter capsules of iOS apps | Chip (assist, filter, input) |
-| Look | A 40pt gray capsule (`tag`) or a 44pt glass one (`glass`), filled in the accent when selected; in a `Toolbar.Row` either is 40pt, as the segmented control there | A 32dp capsule in a light gray fill, or Material's elevated chip (`glass`: `surfaceContainerLow` under a level 1 shadow), filled in the Plex primary when selected |
+| Look | A 40pt gray capsule (`tag`) or a 44pt glass one (`glass`), filled in the accent when selected; a segmented control in a `Toolbar.Row` takes the glass chip's 44pt and 17pt type | A 32dp capsule in a light gray fill, or Material's elevated chip (`glass`: `surfaceContainerLow` under a level 1 shadow), filled in the Plex primary when selected |
 
 ## API
 
@@ -175,7 +175,7 @@ The web has no chip; a filter chip does what [Toggle Group](/components/toggle-g
   { prop: "menu", type: 'boolean | "menu" | "listbox" | "dialog"', description: "The chip opens a menu: a chevron after the label and aria-haspopup for screen readers; true is a menu, \"listbox\" and \"dialog\" name what it opens. A menu chip is read as a button" },
   { prop: "expanded", type: "boolean", description: "Whether the chip's menu is open (aria-expanded)" },
   { prop: "accessibilityLabel", type: "string", description: "Name of the chip for screen readers, in place of its label" },
-  { prop: "appearance", type: '"tag" | "glass"', default: '"tag"', description: "iOS: a 40pt capsule of the gray fill, or a 44pt glass capsule for filters over content. In a Toolbar.Row either is 40pt, the row's height, as a segmented control there, so the rows of one bar stand as tall (sm keeps 36). Android draws its chip with either, a glass one as Material's elevated chip (surfaceContainerLow under a level 1 shadow), which stands apart from what is under it" },
+  { prop: "appearance", type: '"tag" | "glass"', default: '"tag"', description: "iOS: a 40pt capsule of the gray fill, or a 44pt glass capsule for filters over content. A segmented control in a Toolbar.Row is as tall as the glass chip and written as it is, so a bar's rows of segments and of filters stand alike. Android draws its chip with either, a glass one as Material's elevated chip (surfaceContainerLow under a level 1 shadow), which stands apart from what is under it" },
   { prop: "selectionColor", type: '"accent" | "primary"', default: '"accent"', description: "iOS: the color a chosen chip takes, the app's accent (its tint) or the Plex primary. Android keeps Material's selected chip in the primary" },
   { prop: "size", type: '"md" | "sm"', default: '"md"', description: "iOS: `sm` is a 36pt chip with 15/20 type, for a row of filters under a bar. Android keeps Material's 32dp chip" },
   { prop: "removeStyle", type: '"token" | "button"', default: '"token"', description: "iOS: how an input chip is removed: as Apple's tokens, with no cross (a press selects it, a second press or Delete on the web removes it), or by a cross drawn as the field's clear button. Android keeps its cross" },

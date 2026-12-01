@@ -789,11 +789,12 @@ test("a bar's search swaps at once over a move, keeping no old title (android)",
 })
 
 /**
- * The controls of one bar stand as tall: a Toolbar.Row's segmented control is 40, so a chip in a row is 40 too (its
- * box the capsule, the target reaching 44 past it), and a row with `scroll` runs its chips across the bar's width,
- * the first at the gutter where the segments start, 8 apart, 10 under the segments. The small chip keeps its 36.
+ * The controls of one bar stand as tall and read alike: a Toolbar.Row's segmented control is a glass chip's 44 with
+ * its 17pt Regular labels (Maps' filters under its search field, measured on an iPhone), and a row with `scroll` runs
+ * its chips across the bar's width, the first at the gutter where the segments start, 8 apart, 10 under the segments,
+ * their glass rims whole. The small chip keeps its 36 in a 44 box.
  */
-test("a bar's rows of segments and glass chips stand as tall (ios)", async ({ page }) => {
+test("a bar's rows of segments and glass chips stand as tall and in one type (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("rows-bar").scrollIntoViewIfNeeded()
   const bar = await box(page, "rows-bar")
@@ -804,26 +805,33 @@ test("a bar's rows of segments and glass chips stand as tall (ios)", async ({ pa
   const sort = await box(page, "rows-sort")
   const today = await box(page, "rows-chip-0")
   const small = await box(page, "rows-small")
-  expect(segments.height).toBeCloseTo(40, 1)
-  for (const chip of [filter, sort, today]) expect(chip.height).toBeCloseTo(40, 1)
-  // The filter button a 40 circle
-  expect(filter.width).toBeCloseTo(40, 1)
-  expect(small.height).toBeCloseTo(44, 1)
+  expect(segments.height).toBeCloseTo(44, 1)
+  for (const chip of [filter, sort, today, small]) expect(chip.height).toBeCloseTo(44, 1)
+  // The filter button a 44 circle
+  expect(filter.width).toBeCloseTo(44, 1)
   // 10 under the segments, the row across the bar, its first chip on the segments' start, the chips 8 apart
   expect(filter.top - segments.bottom).toBeCloseTo(10, 1)
   expect(filters.left).toBeCloseTo(bar.left, 1)
   expect(filters.right).toBeCloseTo(bar.right, 1)
   expect(filter.left).toBeCloseTo(segments.left, 1)
   expect(sort.left - filter.right).toBeCloseTo(8, 1)
-  // The glass capsule fills the box
-  const glass = await page.getByTestId("rows-chip-1").evaluate((element) => {
-    const own = element.getBoundingClientRect()
-    const layer = Array.from(element.querySelectorAll("div")).find((node) => getComputedStyle(node).position === "absolute" && node.getBoundingClientRect().height > 0)
-    const drawn = layer!.getBoundingClientRect()
-    return { top: drawn.top - own.top, height: drawn.height }
-  })
-  expect(glass.top).toBeCloseTo(0, 1)
-  expect(glass.height).toBeCloseTo(40, 1)
+  // The scroll reaches 4 over and under the chips, so their rims are not cut
+  expect(filter.top - filters.top).toBeCloseTo(4, 1)
+  expect(filters.bottom - filter.bottom).toBeCloseTo(4, 1)
+  // One type: a segment's label and a chip's alike, 17 Regular
+  const type = (id: string, text: string) =>
+    page
+      .getByTestId(id)
+      .getByText(text, { exact: true })
+      .evaluate((element) => {
+        const style = getComputedStyle(element)
+        return { size: style.fontSize, weight: style.fontWeight, family: style.fontFamily }
+      })
+  const segmentType = await type("rows-segments", "Paid")
+  expect(segmentType).toEqual(await type("rows-sort", "Sort"))
+  expect(segmentType).toEqual(await type("rows-chip-1", "Delivery"))
+  expect(segmentType.size).toBe("17px")
+  expect(segmentType.weight).toBe("400")
 })
 
 /**
