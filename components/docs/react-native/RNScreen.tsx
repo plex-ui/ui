@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { useTheme as useSiteTheme } from 'next-themes';
 import { SystemKeyboard, ThemeProvider, Toaster, Toolbar, useKeyboardInset, useTheme } from '@plexui/react-native';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DemoControlHostContext, usePreviewEmbed } from '../PreviewEmbed';
 import { NativeScreenTitleContext, useNativePlatform, type NativePlatform } from './platform';
@@ -40,6 +40,12 @@ export type RNScreenProps = {
   bare?: boolean;
   /** The height of the screen on a narrow page, where the example stands on the page itself */
   minHeight?: number;
+  /**
+   * The screen is the phone's height and no taller (`minHeight` on a narrow page), as an app's window: what is longer
+   * scrolls inside it, so the bars over and under it stay on its edges (a conversation's composer at the bottom). Unset,
+   * a longer screen grows the preview's page, which scrolls as a whole
+   */
+  fixed?: boolean;
   /** The phone's keyboard comes up under a focused field (off for an example that draws its own) */
   keyboard?: boolean;
   /**
@@ -104,11 +110,12 @@ function useCanvasColor(grouped: boolean) {
   return grouped ? theme.colors.groupedBackground : theme.colors.background;
 }
 
-function Canvas({ layout, grouped, headerFirst, minHeight, title, bottom, onBackground, children }: {
+function Canvas({ layout, grouped, headerFirst, minHeight, height, title, bottom, onBackground, children }: {
   layout: Layout;
   grouped: boolean;
   headerFirst: boolean;
   minHeight: number;
+  height?: number;
   title?: string;
   bottom: number;
   onBackground: (color: string) => void;
@@ -122,11 +129,13 @@ function Canvas({ layout, grouped, headerFirst, minHeight, title, bottom, onBack
   const top = headerFirst && !android ? 0 : inset;
   // The web's phone rows stand 24 apart (a group, then the button under it); other examples 12
   const gap = grouped && !android ? 24 : 12;
-  return <ScreenCanvasContext.Provider value={background}>{canvasBody(layout, background, minHeight, title, bottom, inset, top, gap, children)}</ScreenCanvasContext.Provider>;
+  return <ScreenCanvasContext.Provider value={background}>{canvasBody(layout, background, minHeight, height, title, bottom, inset, top, gap, children)}</ScreenCanvasContext.Provider>;
 }
 
-function canvasBody(layout: Layout, background: string, minHeight: number, title: string | undefined, bottom: number, inset: number, top: number, gap: number, children: ReactNode) {
-  if (layout === 'screen') return <View style={{ flex: 1, minHeight, backgroundColor: background }}>{children}</View>;
+function canvasBody(layout: Layout, background: string, minHeight: number, height: number | undefined, title: string | undefined, bottom: number, inset: number, top: number, gap: number, children: ReactNode) {
+  if (layout === 'screen') {
+    return <View style={height == null ? { flex: 1, minHeight, backgroundColor: background } : { height, backgroundColor: background }}>{children}</View>;
+  }
   // The React example's bare stage (phonePresentation="none"): 24 above and below the example and 16 at the sides, the
   // example centered in at least 120 (the preview's least height), so one line stands 48 from the top
   if (layout === 'bare') {
@@ -160,6 +169,8 @@ type StageProps = {
   grouped: boolean;
   headerFirst: boolean;
   minHeight: number;
+  /** A fixed screen's height (RNScreen `fixed`), the keyboard's included */
+  height?: number;
   title?: string;
   insets: Insets;
   toaster: boolean;
@@ -175,7 +186,7 @@ type StageProps = {
 const WINDOW = { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 12001 } as const;
 
 /** The example's app, in a React root of its own */
-function StageApp({ id, platform, scheme, layout, grouped, headerFirst, minHeight, title, insets, toaster, keyboard: drawsKeyboard, onBackground, children }: StageProps) {
+function StageApp({ id, platform, scheme, layout, grouped, headerFirst, minHeight, height, title, insets, toaster, keyboard: drawsKeyboard, onBackground, children }: StageProps) {
   const active = useSyncExternalStore(subscribeStage, readStage, () => null) === id;
   // The keyboard drawn over the phone's screen takes its bottom, as Android resizes the window for it and iOS lifts what
   // is pinned to its layout guide: the screen ends over it. The safe area stays (a bottom bar's own inset stands under
@@ -188,7 +199,16 @@ function StageApp({ id, platform, scheme, layout, grouped, headerFirst, minHeigh
       <SafeAreaProvider initialMetrics={{ insets, frame: { x: 0, y: 0, width: 0, height: 0 } }}>
         <ThemeProvider platform={platform} scheme={scheme} fonts={FONTS}>
           <View style={{ flex: 1, paddingBottom: keyboard }}>
-            <Canvas layout={layout} grouped={grouped} headerFirst={headerFirst} minHeight={minHeight} title={title} bottom={insets.bottom} onBackground={onBackground}>
+            <Canvas
+              layout={layout}
+              grouped={grouped}
+              headerFirst={headerFirst}
+              minHeight={minHeight}
+              height={height == null ? undefined : height - keyboard}
+              title={title}
+              bottom={insets.bottom}
+              onBackground={onBackground}
+            >
               {children}
             </Canvas>
           </View>
@@ -247,7 +267,7 @@ function useFrameInsets(embed: boolean): Insets {
  * An example runs in a React root of its own, as a React Native app does (AppRegistry), outside the page's Strict
  * Mode: its doubled effects left react-native-web's animations detached, so an overlay stayed at its closed frame.
  */
-export function RNScreen({ children, screen = false, grouped = false, headerFirst = false, bare = false, minHeight = 160, keyboard = true, scheme: appScheme }: RNScreenProps) {
+export function RNScreen({ children, screen = false, grouped = false, headerFirst = false, bare = false, minHeight = 160, fixed = false, keyboard = true, scheme: appScheme }: RNScreenProps) {
   const id = useId();
   const embed = usePreviewEmbed() !== null;
   // On a wide page the example is drawn in the phone preview; the page keeps its controls only
@@ -258,6 +278,9 @@ export function RNScreen({ children, screen = false, grouped = false, headerFirs
   const { page, title } = useContext(NativeScreenTitleContext);
   const layout: Layout = embed ? (screen || !page ? 'screen' : bare ? 'bare' : 'page') : screen ? 'screen' : 'inline';
   const insets = useFrameInsets(embed);
+  // A fixed screen is the phone preview's window, or its own height on a narrow page
+  const windowHeight = useWindowDimensions().height;
+  const height = fixed && layout === 'screen' ? (embed ? windowHeight : minHeight) : undefined;
   const [node, setNode] = useState<HTMLDivElement | null>(null);
   const root = useRef<{ root: Root; element: HTMLDivElement } | null>(null);
   const [background, setBackground] = useState<string>();
@@ -305,6 +328,7 @@ export function RNScreen({ children, screen = false, grouped = false, headerFirs
         grouped={grouped}
         headerFirst={headerFirst}
         minHeight={embed ? 0 : minHeight}
+        height={height}
         title={title}
         insets={insets}
         toaster={embed}

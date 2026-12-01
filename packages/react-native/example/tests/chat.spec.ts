@@ -121,7 +121,7 @@ test("a failed send retries: the red mark on iOS, a press on the bubble on Andro
   await expect(page.getByTestId("chat-failed").getByText("Delivered", { exact: true })).toBeVisible()
 })
 
-test("a group chat names the sender in the bubble on iOS; a photo fills its bubble with no tail", async ({ page }) => {
+test("a group chat names the sender in the bubble on iOS; a photo fills its bubble and its tail, as the messenger's", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const name = (await page.getByTestId("chat-author").getByText("Sam", { exact: true }).boundingBox())!
   const first = await box(page, "chat-author")
@@ -129,16 +129,48 @@ test("a group chat names the sender in the bubble on iOS; a photo fills its bubb
   expect(name.y + name.height).toBeLessThan(first.y + first.height)
   expect(Math.abs(name.x - (first.x + 10))).toBeLessThan(0.5)
   // A 4:3 photo as wide as the messenger shows one, 1 inside the bubble's edge (the bubble's fill a rim round it, as
-  // the messenger sets one), cut to the bubble's corners (8 on the sender's side after a run's first), with no tail
+  // the messenger sets one); the Image itself unseen, keeping the bubble's size, its loading and its name
   const photo = await box(page, "chat-photo")
   expect([Math.round(photo.width), Math.round(photo.height)]).toEqual([302, 227])
   const image = (await page.getByTestId("chat-photo-bubble").locator("img").first().boundingBox())!
   expect([Math.round(image.width), Math.round(image.height)]).toEqual([300, 225])
   expect(image.x - photo.x).toBeCloseTo(1, 1)
   expect(image.y - photo.y).toBeCloseTo(1, 1)
-  expect(await corners(page, "chat-photo")).toEqual(["8px", "16px", "16px", "16px"])
-  expect(await tails(page, "chat-photo")).toBe(0)
-  expect(await bubble(page, "chat-photo").evaluate((element) => getComputedStyle(element).overflow)).toBe("hidden")
+  // The last of a run, it has the tail: one shape drawn, the bubble's outline (8 at the top on the sender's side,
+  // after a run's first) running down into the tail's hook, 4.75 out at the foot, and its inner curve cut back into the
+  // corner of 16 where they meet (the notch, 6.73 and 2.96 from the corner's foot); the picture drawn into all of it,
+  // the tail too, under a rim of 1 of the bubble's fill inside the outline
+  expect(await tails(page, "chat-photo")).toBe(1)
+  const shape = page.getByTestId("chat-photo-bubble").locator("svg")
+  const drawn = (await shape.boundingBox())!
+  expect([drawn.x - photo.x, drawn.width, drawn.height]).toEqual([-4.75, 306.75, 227])
+  const parts = await shape.evaluate((svg) => {
+    const picture = svg.querySelector("image")!
+    const rim = svg.querySelector("path[stroke]")!
+    return {
+      outline: svg.querySelector("clipPath path")!.getAttribute("d")!,
+      picture: ["x", "y", "width", "height"].map((name) => Number(picture.getAttribute(name))),
+      fit: picture.getAttribute("preserveAspectRatio"),
+      clipped: picture.getAttribute("clip-path"),
+      rim: [rim.getAttribute("stroke-width"), rim.getAttribute("stroke"), svg.querySelector(":scope > path")!.getAttribute("fill")],
+      // The Image's own drawing, under a layer at 0
+      unseen: (() => {
+        for (let element = svg.parentElement!.querySelector("img"); element && element !== svg.parentElement; element = element.parentElement) {
+          if (getComputedStyle(element).opacity !== "1") return getComputedStyle(element).opacity
+        }
+        return "1"
+      })(),
+    }
+  })
+  expect(parts.outline.startsWith("M 302 16 A 16 16 0 0 0 286 0 H 8 A 8 8 0 0 0 0 8 V 218.5 A 11.5 10.5 0 0 1 -4.75 227 L -4.5 227 Q")).toBe(true)
+  expect(parts.outline.endsWith("A 16 16 0 0 0 16 227 H 286 A 16 16 0 0 0 302 211 Z")).toBe(true)
+  const quadratic = parts.outline.match(/Q \S+ \S+ (\S+) (\S+) A/)!
+  expect([Number(quadratic[1]), 227 - Number(quadratic[2])].map((value) => Math.round(value * 100) / 100)).toEqual([6.73, 2.96])
+  expect(parts.picture).toEqual([-3.75, 1, 304.75, 225])
+  expect(parts.fit).toBe("xMidYMid slice")
+  expect(parts.clipped).toMatch(/^url\(#photo/)
+  expect(parts.rim).toEqual(["2", "rgb(233, 233, 235)", "rgb(233, 233, 235)"])
+  expect(parts.unseen).toBe("0")
   // Named by the app, the photo is one image to a screen reader
   await expect(page.getByRole("img", { name: "Photo", exact: true })).toBeVisible()
 })
@@ -702,6 +734,16 @@ for (const platform of ["ios", "android"] as const) {
     expect(cut.width).toBeCloseTo(27, 1)
     expect(cut.ring).toBe(laugh.fill)
     expect(cut.under).toBe(laugh.fill)
+    // Each picture's initials in the middle of its own circle, the cut one's too
+    const letters = await page.getByTestId("chat-reacted-photo-laugh").evaluate((chip) =>
+      Array.from(chip.querySelectorAll("svg text")).map((text) => {
+        const glyph = text.getBoundingClientRect()
+        const circle = text.closest("svg")!.getBoundingClientRect()
+        return glyph.x + glyph.width / 2 - (circle.x + circle.width / 2)
+      }),
+    )
+    expect(letters).toHaveLength(2)
+    letters.forEach((offset) => expect(Math.abs(offset)).toBeLessThan(0.5))
     // The gradients are the messenger's on each platform, top to bottom: Kim's green a lighter top over the color on
     // iOS, the color over a darker foot on Android
     const stops = await page.getByTestId("chat-reacted-photo-laugh").evaluate((chip) => Array.from(chip.querySelectorAll("stop")).map((stop) => stop.getAttribute("stop-color")))
@@ -1059,6 +1101,19 @@ test("iOS group chat: reactions as the messenger keeps them, one capsule per emo
   const channels = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
   const page10 = channels(accent).map((value) => 255 * 0.9 + value * 0.1)
   channels(photo).forEach((value, index) => expect(Math.abs(value - page10[index]!)).toBeLessThanOrEqual(1))
+})
+
+test("iOS group chat: a photo's menu saves it where words' speaks them; with reactions under it a photo has no tail", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  // Its reactions end the message, as the messenger's: no tail drawn, the photo cut to the bubble's corners
+  expect(await page.getByTestId("group-nora-photo-bubble").locator('clipPath[id^="photo"]').count()).toBe(0)
+  expect(await bubble(page, "group-nora-photo").evaluate((element) => getComputedStyle(element).overflow)).toBe("hidden")
+  await openGroupMenu(page, "group-nora-photo")
+  const items = await page.getByRole("menuitem").evaluateAll((elements) => elements.map((element) => element.textContent?.replace(/^\d+ Reactions?.*$/, "Reactions")))
+  expect(items).toEqual(["Reactions", "Reply", "Copy", "Save Photo", "Pin", "Forward", "Report", "Delete", "Select"])
+  await page.getByTestId("group-nora-photo-menu-save").click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(page.getByText(/Menu: Save Photo$/)).toBeVisible()
 })
 
 test.describe("on a touch screen", () => {

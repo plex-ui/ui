@@ -38,8 +38,8 @@ export function toggleMessageReaction(reactions: MessageReactions, emoji: string
 }
 
 /**
- * The reader's reactions set to `chosen` (oldest first), merged into the others' as the messenger merges its pending
- * ones: one already given is joined (one more, the reader's), a new one is added at the end with one; one of the
+ * The reader's reactions set to `chosen` (oldest first, the order they then keep), merged into the others' as the
+ * messenger merges its pending ones: one already given is joined (one more, the reader's), a new one is added at the end with one; one of the
  * reader's left out loses theirs (and goes with it when it was theirs alone). The reader stands last among who
  * reacted, which keeps three.
  */
@@ -54,6 +54,9 @@ export function setMessageReactions(reactions: MessageReactions, chosen: readonl
       results.push({ emoji, count: 1, chosenOrder: order++ })
     } else if (results[index]!.chosenOrder == null) {
       results[index] = { ...results[index]!, count: results[index]!.count + 1, chosenOrder: order++ }
+    } else {
+      // Already the reader's: it takes its place in the order given, so the oldest is the one that goes next
+      results[index] = { ...results[index]!, chosenOrder: order++ }
     }
     const was = recent.findIndex((peer) => isMine(peer, emoji))
     if (was >= 0) recent.splice(was, 1)

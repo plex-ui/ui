@@ -26,6 +26,7 @@ import {
   ConfettiParty,
   Copy,
   DotsVertical,
+  Download,
   ExclamationMarkCircle,
   Flag,
   Heart,
@@ -190,7 +191,7 @@ export function ChatScreen() {
       <ContextMenu.AccessoryEmojiPanel emojis={EMOJIS} groups={EMOJI_GROUPS} recents={GROUP_REACTIONS.map(([emoji]) => emoji)} onSelect={(emoji) => pick(emoji.symbol)} />
     </>
   )
-  const groupMenu = (message: string, own: boolean) => {
+  const groupMenu = (message: string, own: boolean, photo: boolean) => {
     const id = `${message}-menu`
     const { total, peers } = messageReactionSummary(groupReactions[message] ?? NO_MESSAGE_REACTIONS)
     return (
@@ -220,9 +221,16 @@ export function ChatScreen() {
       <ContextMenu.Item icon={<Copy />} onSelect={() => setGroupLast("Copy")}>
         Copy
       </ContextMenu.Item>
-      <ContextMenu.Item icon={<Chat />} onSelect={() => setGroupLast("Speak")}>
-        Speak
-      </ContextMenu.Item>
+      {/* A photo's menu saves it where a text's speaks it, as the messenger's */}
+      {photo ? (
+        <ContextMenu.Item icon={<Download />} onSelect={() => setGroupLast("Save Photo")} testID={`${id}-save`}>
+          Save Photo
+        </ContextMenu.Item>
+      ) : (
+        <ContextMenu.Item icon={<Chat />} onSelect={() => setGroupLast("Speak")}>
+          Speak
+        </ContextMenu.Item>
+      )}
       <ContextMenu.Item icon={<Pin />} onSelect={() => setGroupLast("Pin")}>
         Pin
       </ContextMenu.Item>
@@ -246,10 +254,10 @@ export function ChatScreen() {
   }
   // Every message of the group holds for its menu: the bar, who reacted, the items; its reactions in the bubble, each
   // a press that gives or takes back the reader's
-  const groupHold = (id: string, own = false) => ({
+  const groupHold = (id: string, own = false, photo = false) => ({
     testID: id,
     reactions: groupBar(groupMine(id), (emoji: string) => groupPick(id, emoji), `${id}-bar`),
-    menu: groupMenu(id, own),
+    menu: groupMenu(id, own, photo),
     reacted: groupReactions[id]?.results.length ? <Message.Reactions reactions={groupReactions[id]!} avatar={groupAvatar} onPress={(emoji) => groupPick(id, emoji)} testID={`${id}-reacted`} /> : undefined,
   })
   return (
@@ -296,7 +304,7 @@ export function ChatScreen() {
           <Message author="Nora" avatar={<Avatar name="Nora" variant="gradient" />} group="first" time="09:31" {...groupHold("group-nora-1")}>
             Last year's view from the pier
           </Message>
-          <Message avatar={<Avatar name="Nora" variant="gradient" />} group="last" media accessibilityLabel="Photo" time="09:31" {...groupHold("group-nora-photo")}>
+          <Message avatar={<Avatar name="Nora" variant="gradient" />} group="last" media accessibilityLabel="Photo" time="09:31" {...groupHold("group-nora-photo", false, true)}>
             <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
           </Message>
           <Message author="Mia" avatar={<Avatar name="Mia" variant="gradient" />} time="09:36" {...groupHold("group-mia")}>

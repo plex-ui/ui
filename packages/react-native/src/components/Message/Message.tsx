@@ -1,15 +1,19 @@
-import { cloneElement, createContext, isValidElement, useContext, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useContext, useId, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import {
+  Image,
   Platform,
   Text as RNText,
   StyleSheet,
   View,
   type AccessibilityProps,
   type GestureResponderEvent,
+  type ImageProps,
+  type ImageSourcePropType,
+  type LayoutChangeEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native"
-import Svg, { Path } from "react-native-svg"
+import Svg, { ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
@@ -18,7 +22,7 @@ import { Pressable } from "../../internal/Pressable"
 import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { Avatar, avatarColorIndex, AvatarLettersShiftContext, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
+import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
@@ -54,13 +58,14 @@ export type MessageProps = {
   retryLabel?: string
   /**
    * The sender's name, on the first of a run in a group chat: on iOS inside the bubble over its words, as the messenger
-   * sets it (semibold 14 in the sender's color, its baseline 18.67 under the bubble's top, the words' first 40.33); over
+   * sets it (semibold 14 in the sender's color, its baseline 18.67 under the bubble's top, the words' first 40.33; in an
+   * outgoing bubble its ink, as the messenger's accent text there, though it names no one on the reader's own); over
    * the bubble on Android (Google Messages) and over a photo.
    */
   author?: ReactNode
   /**
-   * The name's color on iOS, as an `Avatar`'s `color`: by default the one of the messenger's seven its code keys to the
-   * person, the same as a gradient `Avatar`'s for that name, so a name and its picture match.
+   * The name's color on iOS in an incoming bubble, as an `Avatar`'s `color`: by default the one of the messenger's seven
+   * its code keys to the person, the same as a gradient `Avatar`'s for that name, so a name and its picture match.
    */
   authorColor?: AvatarColor
   /**
@@ -77,7 +82,11 @@ export type MessageProps = {
   receipt?: MessageReceipt
   /** The receipt's words for assistive technologies, read after the time. @default "Sent" or "Read" */
   receiptLabel?: string
-  /** A photo or a GIF: the content fills the bubble's shape, with no padding, fill or tail. */
+  /**
+   * A photo or a GIF: the content fills the bubble's shape, with no padding or fill. On iOS a photo given as React
+   * Native's `Image` has the tail when it is the last of a run, as the messenger's: the picture drawn into it, within
+   * the bubble's rim, cut where the tail meets the body; with reactions under it, none.
+   */
   media?: boolean
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
@@ -246,6 +255,68 @@ const TAIL_BOX = { inside: Math.ceil(TAIL.width), outside: Math.ceil(TAIL.tip) }
 const TAIL_RIGHT = "M -16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 0 4.75 0 L 4.5 0 Q -9 0 -9 -8.5 V -8 H -16.5 Z"
 const TAIL_LEFT = "M 16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 1 -4.75 0 L -4.5 0 Q 9 0 9 -8.5 V -8 H 16.5 Z"
 
+/** The tail's inner curve, from its foot by the tip back up into the body: TAIL_RIGHT's quadratic, at `t`. */
+function tailCurve(t: number): { x: number; y: number } {
+  const u = 1 - t
+  return { x: u * u * 4.5 + 2 * t * u * -9 + t * t * -9, y: t * t * -8.5 }
+}
+
+/** Where the tail's inner curve meets the body's corner of radius `r`: past it the curve runs inside the body. */
+function tailMeet(r: number): number {
+  let outside = 0
+  let inside = 1
+  for (let step = 0; step < 32; step++) {
+    const t = (outside + inside) / 2
+    const point = tailCurve(t)
+    if (Math.hypot(point.x + r, point.y + r) > r) outside = t
+    else inside = t
+  }
+  return inside
+}
+
+/**
+ * A tailed bubble's outline as one shape, the messenger's: the body of `width` by `height` with its corners (the
+ * sender's side drawn at the right, mirrored when it is at the left), its side running straight down into the tail's
+ * outer curve to the tip, the inner curve back to where it meets the body's corner (a notch), then the corner on.
+ */
+function tailedOutline(width: number, height: number, corners: { top: number; topFar: number; bottomFar: number; bottom: number }, left: boolean): string {
+  const x = (value: number) => (left ? width - value : value)
+  const arc = (rx: number, ry: number, sweep: 0 | 1, toX: number, toY: number) => `A ${rx} ${ry} 0 0 ${left ? 1 - sweep : sweep} ${x(toX)} ${toY}`
+  const t = tailMeet(corners.bottom)
+  const meet = tailCurve(t)
+  const { top, topFar, bottomFar, bottom } = corners
+  return [
+    `M ${x(0)} ${topFar}`,
+    arc(topFar, topFar, 1, topFar, 0),
+    `H ${x(width - top)}`,
+    arc(top, top, 1, width, top),
+    `V ${height - TAIL.top / 2}`,
+    arc(11.5, 10.5, 0, width + TAIL.tip, height),
+    `L ${x(width + 4.5)} ${height}`,
+    // The quadratic up to the meeting point: its control drawn toward the full curve's by t
+    `Q ${x(width + 4.5 - 13.5 * t)} ${height} ${x(width + meet.x)} ${height + meet.y}`,
+    arc(bottom, bottom, 1, width - bottom, height),
+    `H ${x(bottomFar)}`,
+    arc(bottomFar, bottomFar, 1, 0, height - bottomFar),
+    "Z",
+  ].join(" ")
+}
+
+/** A photo given as React Native's Image: its source, its fit and its size when its style sets one. */
+function photoOf(children: ReactNode): { source: ImageSourcePropType; fit: string; width?: number; height?: number } | null {
+  const parts = flattenChildren(children)
+  const only = parts.length === 1 ? parts[0] : null
+  if (!isValidElement<ImageProps>(only) || only.type !== Image || only.props.source == null) return null
+  const style = (StyleSheet.flatten(only.props.style) ?? {}) as { width?: unknown; height?: unknown }
+  const fit = only.props.resizeMode === "contain" ? "xMidYMid meet" : only.props.resizeMode === "stretch" ? "none" : "xMidYMid slice"
+  return {
+    source: only.props.source,
+    fit,
+    width: typeof style.width === "number" ? style.width : undefined,
+    height: typeof style.height === "number" ? style.height : undefined,
+  }
+}
+
 /**
  * Whether there are words among the content, fragments opened (`<>Hello</>`): a phone draws no words outside a text,
  * so content with any is set in a text, inline text and all.
@@ -296,6 +367,12 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   const colors = messageColors(theme, direction)
   const outgoing = direction === "outgoing"
   const tail = m.tail && !media && (group === "single" || group === "last")
+  // A photo, the last of a run, has the tail as well, the messenger's, unless reactions stand under it: drawn by the
+  // bubble itself, the picture into the tail, as a view is cut by a rectangle with round corners alone
+  const hasReacted = reacted != null && reacted !== false
+  const photo = m.tail && media && !hasReacted && (group === "single" || group === "last") ? photoOf(children) : null
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null)
+  const clipId = `photo${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   // The corners between the bubbles of a run are smaller on the sender's side (the tail's corner keeps its radius)
   const joinTop = group === "middle" || group === "last"
   const joinBottom = group === "first" || group === "middle"
@@ -316,7 +393,6 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   // phone draws no words outside a text; content of its own (a photo) stands as it is. A Text inside takes the
   // bubble's color unless it sets its own
   const words = hasWords(children)
-  const hasReacted = reacted != null && reacted !== false
   // The time: words share the last line, at the end of the reactions' row, over a photo; other content puts it under
   // its own. A bubble with a name of its own reads it after its name, and the drawn time is not read again
   const timed = time != null && time !== false
@@ -445,7 +521,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         </View>
       )
     const row = (
-      <ReactionToneContext.Provider value={{ ...reactionTone(theme, media && !theme.isAndroid ? "page" : direction), rtl }}>
+      <ReactionToneContext.Provider value={reactionTone(theme, media && !theme.isAndroid ? "page" : direction)}>
         <View
           accessibilityRole="list"
           style={[
@@ -489,18 +565,71 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
       </View>
     )
   }
+  // A tailed photo: its picture is drawn into the bubble's one shape, the tail's notch and all, over the bubble's fill
+  // and under a rim of it inside the outline, as the messenger's (its picture reaching into the tail); the Image itself
+  // stays, unseen, for the bubble's size, its loading and its name
+  const photoBox =
+    photo != null && photo.width != null && photo.height != null ? { width: photo.width + 2 * rim, height: photo.height + 2 * rim } : measured
+  const photoShape =
+    photo != null && photoBox != null
+      ? (() => {
+          const { width, height } = photoBox
+          const outline = tailedOutline(width, height, { top: corner(joinTop), topFar: m.radius, bottomFar: m.radius, bottom: m.radius }, left)
+          const out = TAIL.tip
+          return (
+            <Svg
+              pointerEvents="none"
+              {...UNSEEN}
+              width={width + out}
+              height={height}
+              viewBox={`${left ? -out : 0} 0 ${width + out} ${height}`}
+              style={[styles.photoShape, outgoing ? { end: -out } : { start: -out }]}
+            >
+              <Defs>
+                <ClipPath id={clipId}>
+                  <Path d={outline} />
+                </ClipPath>
+              </Defs>
+              <Path d={outline} fill={colors.background} />
+              <SvgImage
+                href={photo.source}
+                x={left ? rim - out : rim}
+                y={rim}
+                width={width - 2 * rim + out}
+                height={height - 2 * rim}
+                preserveAspectRatio={photo.fit}
+                clipPath={`url(#${clipId})`}
+              />
+              <Path d={outline} fill="none" stroke={colors.background} strokeWidth={2 * rim} clipPath={`url(#${clipId})`} />
+            </Svg>
+          )
+        })()
+      : null
+  const measure =
+    photo != null && (photo.width == null || photo.height == null)
+      ? (event: LayoutChangeEvent) => {
+          const { width, height } = event.nativeEvent.layout
+          if (measured?.width !== width || measured?.height !== height) setMeasured({ width, height })
+        }
+      : undefined
   const body = (
     <View
       ref={ref}
+      onLayout={measure}
       style={[
         styles.bubble,
         corners,
-        media ? [styles.media, mediaFrame] : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
+        photoShape != null
+          ? { padding: rim }
+          : media
+            ? [styles.media, mediaFrame]
+            : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
         style,
       ]}
     >
       {tailShape}
-      {media ? clip(content) : content}
+      {photoShape != null ? <View style={styles.unseenPhoto}>{clip(content)}</View> : media ? clip(content) : content}
+      {photoShape}
       {lineTime}
       {photoTime}
     </View>
@@ -585,7 +714,9 @@ function MessageRoot({
       reacted={reacted}
       time={time}
       author={authorInside ? author : undefined}
-      authorColor={authorInside ? authorInk(theme, author, authorColor) : undefined}
+      // The reader's own bubble names in its ink (white in the accent), as the messenger's accent text in it: the
+      // seven colors are the others' names, on the incoming gray
+      authorColor={authorInside && !outgoing ? authorInk(theme, author, authorColor) : undefined}
       receipt={receipt}
       receiptLabel={receiptLabel}
       onPress={press}
@@ -816,7 +947,7 @@ MessageSystem.displayName = "Message.System"
  * A reaction's capsule in a bubble, as the messenger's open-source iOS code lays it out (and its conversations show
  * at 430pt @3x): 30 tall, the emoji 20 at 11 in; the pictures of who gave it 24 each, 4 after it, every 14 (overlapping
  * by 10), the one before over the next, which is cut 1.5 around it so the capsule shows between them, their initials
- * at half the circle, a cut one's moved 4.25 into the part that shows; the capsule 42 wide and 28 for the first
+ * in the middle of their own circle, a cut one's too; the capsule 42 wide and 28 for the first
  * picture, 12 for each next and 2 less for one alone (68, 82, 94: 9 from the end, 7 with three); a count instead, 11
  * medium in the ink, 5 after the emoji and 9 from the end (8 after its last digit counted at its widest, rounded up).
  * The capsules stand 1 out from the bubble's text, 10 under its last line's baseline and 5.67 over the bubble's foot,
@@ -939,7 +1070,7 @@ const UNSEEN = {
  * page, under a photo, an incoming bubble's over the page's color, as the messenger's code gives a row of reactions on
  * a plain page (its plate for a wallpaper, white, would not show there): the accent at 10%, the reader's the accent.
  */
-type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string; rtl?: boolean }
+type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string }
 const ReactionToneContext = createContext<ReactionTone | null>(null)
 function reactionTone(theme: Theme, direction: MessageDirection | "page"): ReactionTone {
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
@@ -1032,11 +1163,8 @@ function MessageReaction({ emoji, avatars, count, selected = false, onPress, acc
                 },
               ]}
             >
-              {/* A cut picture's letters stand in the part that shows, as the messenger's do (measured at 3x: 4.0 to 4.33
-                  across, half of the overlap less the cut) */}
-              <AvatarLettersShiftContext.Provider value={index > 0 ? ((r.overlap - r.cut) / 2) * (tone.rtl ? -1 : 1) : 0}>
-                {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar }) : picture}
-              </AvatarLettersShiftContext.Provider>
+              {/* Its letters in the middle of its own circle, a cut one's as well */}
+              {picture.type === Avatar ? cloneElement(picture as ReactElement<AvatarProps>, { size: r.avatar }) : picture}
             </View>
           ))}
         </View>
@@ -1110,6 +1238,8 @@ const styles = StyleSheet.create({
   media: { overflow: "hidden" },
   mediaEnd: { alignSelf: "flex-end" },
   tail: { position: "absolute", bottom: 0 },
+  photoShape: { position: "absolute", top: 0 },
+  unseenPhoto: { opacity: 0 },
   mark: { marginStart: MARK_GAP },
   reacted: { flexDirection: "row", flexWrap: "wrap", gap: REACTED.gap },
   reaction: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start" },

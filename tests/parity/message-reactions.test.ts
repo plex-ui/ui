@@ -57,6 +57,13 @@ describe('the messenger reactions: one capsule per emoji', () => {
     expect(next.recent.map((peer) => peer.peer)).toEqual(['Marco', 'Nora', 'You']);
     expect(setMessageReactions(next, [], 'You')).toEqual({ results: [{ emoji: FIRE, count: 3 }], recent: many.recent.slice(1) });
   });
+
+  it('keeps the reader\'s order as set, so the oldest goes next', () => {
+    const two = setMessageReactions(NO_MESSAGE_REACTIONS, ['A', 'B'], 'You');
+    const swapped = setMessageReactions(two, ['B', 'A'], 'You');
+    // Past two, the oldest of the order given goes: B, not A
+    expect(toggleMessageReaction(swapped, 'C', 'You', { max: 2 }).results.map((result) => result.emoji)).toEqual(['A', 'C']);
+  });
 });
 
 describe('the capsules drawn', () => {

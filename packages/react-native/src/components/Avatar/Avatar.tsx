@@ -256,12 +256,6 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
 const INTER_CAP_HEIGHT = 0.7275
 
 /**
- * How far the letters move across the circle, in points (to the right; a negative value to the left): an avatar a
- * neighbor overlaps sets its letters in the part that shows, as the messenger's reactions do. Not part of the API.
- */
-export const AvatarLettersShiftContext = createContext(0)
-
-/**
  * The letters, drawn rather than laid out as a line of text: a line's box snaps to the pixel grid by where it stands
  * (on the web up to a point off), so the same letters stood a point high in one circle and low in the next. The
  * messenger centers the glyphs' own bounds in the circle; here the capitals' middle stands on the circle's center (the
@@ -278,9 +272,8 @@ function Letters({ text, size, fontSize, color }: { text: string; size: number; 
 /** The letters' text in an avatar's drawing. */
 function LettersText({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
   const theme = useTheme()
-  const shift = useContext(AvatarLettersShiftContext)
   return (
-    <SvgText x={size / 2 + shift} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...theme.font("semibold")}>
+    <SvgText x={size / 2} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...theme.font("semibold")}>
       {text}
     </SvgText>
   )
