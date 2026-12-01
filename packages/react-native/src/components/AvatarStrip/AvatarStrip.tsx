@@ -107,28 +107,42 @@ function stripMeasures(theme: Theme): Measures {
 }
 
 /**
+ * The strip's geometry from the picture's size as the theme sets it: the ring keeps its distance from the picture (4.66
+ * on iOS, 3 on Android) and the item widens with it.
+ */
+function stripGeometry(theme: Theme) {
+  const m = stripMeasures(theme)
+  const avatarSize = theme.length(theme.isAndroid ? "--avatar-strip-avatar-size-android" : "--avatar-strip-avatar-size", m.avatar)
+  const ring = avatarSize / 2 + (m.ring - m.avatar / 2)
+  // The ring's outer edge, its widest stroke's half outside the radius
+  const ringOuter = ring + m.unseen / 2
+  // A larger picture widens the item by as much as its ring grows (the measured ring reaches past the 60 item by 2)
+  return { m, avatarSize, ring, ringOuter, item: m.item + Math.max(0, Math.ceil(2 * (ring - m.ring))) }
+}
+
+/**
  * A row of people over a list, as a messenger's stories: round pictures in rings that say what is still to see,
  * names under them, scrolling sideways when they do not fit. The first item may be a tile with a symbol and a counter,
  * or the reader's own picture with a "+".
  */
 export function AvatarStrip({ items, canvasColor, accessibilityLabel, style, testID }: AvatarStripProps) {
   const theme = useTheme()
-  const m = stripMeasures(theme)
+  const { m, avatarSize, ringOuter, item: itemWidth } = stripGeometry(theme)
   const [width, setWidth] = useState(0)
   const second = items.some((item) => item.sublabel != null && item.sublabel !== "")
-  const avatarSize = theme.length(theme.isAndroid ? "--avatar-strip-avatar-size-android" : "--avatar-strip-avatar-size", m.avatar)
-  // The name 2 under the ring's outer edge (4 on Android), the item as tall as the name's line under it
-  const itemHeight = Math.ceil(m.avatarTop + avatarSize / 2 + m.ring + m.unseen / 2 + m.labelGap + m.label.lineHeight) + (second ? m.sublabel.lineHeight : 0)
+  // The name 2 under the ring's outer edge (4 on Android), the item as tall as the name's line under it at least: a
+  // larger text size grows it
+  const itemHeight = Math.ceil(m.avatarTop + avatarSize / 2 + ringOuter + m.labelGap + m.label.lineHeight) + (second ? m.sublabel.lineHeight : 0)
   const spacing = theme.length(theme.isAndroid ? "--avatar-strip-spacing-android" : "--avatar-strip-spacing", m.spacing)
   const side = theme.length(theme.isAndroid ? "--avatar-strip-inset-android" : "--avatar-strip-inset", m.side)
-  const content = items.length * m.item + Math.max(0, items.length - 1) * spacing + side * 2
+  const content = items.length * itemWidth + Math.max(0, items.length - 1) * spacing + side * 2
   // iOS spreads the items over the width while they fit, as the messenger does; Android keeps Material's gaps
   const spread = !theme.isAndroid && width > 0 && content < width && items.length > 1
-  const room = width - side * 2 - items.length * m.item
+  const room = width - side * 2 - items.length * itemWidth
   const spreadGap = spread ? Math.min(AVATAR_STRIP.ios.maxSpacing, Math.floor(room / (items.length + 1))) : spacing
-  const spreadStart = spread ? Math.floor((width - (items.length * m.item + (items.length - 1) * spreadGap)) / 2) : side
+  const spreadStart = spread ? Math.floor((width - (items.length * itemWidth + (items.length - 1) * spreadGap)) / 2) : side
   const single = !theme.isAndroid && width > 0 && items.length === 1
-  const startInset = single ? Math.floor((width - m.item) / 2) : spreadStart
+  const startInset = single ? Math.floor((width - itemWidth) / 2) : spreadStart
   return (
     <ScrollView
       horizontal
@@ -148,19 +162,16 @@ export function AvatarStrip({ items, canvasColor, accessibilityLabel, style, tes
 
 function StripItem({ item, height, canvas }: { item: AvatarStripItem; height: number; canvas: string }) {
   const theme = useTheme()
-  const m = stripMeasures(theme)
+  const { m, avatarSize, ring, ringOuter, item: itemWidth } = stripGeometry(theme)
   const android = theme.isAndroid
   const [pressed, setPressed] = useState(false)
-  const avatarSize = theme.length(android ? "--avatar-strip-avatar-size-android" : "--avatar-strip-avatar-size", m.avatar)
   const center = m.avatarTop + avatarSize / 2
-  // The ring's outer edge, its widest stroke's half outside the radius
-  const ringOuter = m.ring + m.unseen / 2
   const ringBox = ringOuter * 2
   const nativeRipple = android && Platform.OS === "android"
   const ripple = useRipple(controlHighlight(theme.scheme), android && !nativeRipple, theme.reducedMotion, {
     position: "absolute",
     top: center - ringBox / 2,
-    start: (m.item - ringBox) / 2,
+    start: (itemWidth - ringBox) / 2,
     width: ringBox,
     height: ringBox,
     borderRadius: ringBox / 2,
@@ -204,7 +215,7 @@ function StripItem({ item, height, canvas }: { item: AvatarStripItem; height: nu
       onPressOut={pressOut}
       android_ripple={nativeRipple ? { color: controlHighlight(theme.scheme), borderless: true, radius: ringBox / 2 } : undefined}
       // iOS dims a pressed item; Android's ripple fills the ring's circle
-      style={{ width: m.item, height, alignItems: "center", opacity: !android && pressed ? 0.6 : 1 }}
+      style={{ width: itemWidth, minHeight: height, alignItems: "center", opacity: !android && pressed ? 0.6 : 1 }}
     >
       {ripple.layer}
       {item.seen != null ? (
@@ -212,9 +223,9 @@ function StripItem({ item, height, canvas }: { item: AvatarStripItem; height: nu
           pointerEvents="none"
           width={ringBox}
           height={ringBox}
-          style={{ position: "absolute", top: center - ringBox / 2, start: (m.item - ringBox) / 2 }}
+          style={{ position: "absolute", top: center - ringBox / 2, start: (itemWidth - ringBox) / 2 }}
         >
-          <Circle cx={ringBox / 2} cy={ringBox / 2} r={m.ring} stroke={ringColor} strokeWidth={item.seen ? m.seen : m.unseen} fill="none" />
+          <Circle cx={ringBox / 2} cy={ringBox / 2} r={ring} stroke={ringColor} strokeWidth={item.seen ? m.seen : m.unseen} fill="none" />
         </Svg>
       ) : null}
       <View style={{ marginTop: m.avatarTop, width: avatarSize, height: avatarSize }}>

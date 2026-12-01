@@ -389,12 +389,22 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
         </View>
         <View style={[styles.line, styles.centered]}>
           <View style={styles.grow}>
-            <Preview
-              message={author && typeof message === "string" ? `${author}: ${message}` : message}
-              lines={1}
-              type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }}
-              weight={weight}
-            />
+            {author && message != null && message !== false && typeof message !== "string" && typeof message !== "number" ? (
+              // An element (a photo's mark) after the author's name, on the one line
+              <View style={styles.authorLine}>
+                <Text numberOfLines={1} weight={weight} style={[styles.keep, { marginEnd: m.message.size * 0.25, fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }]}>
+                  {`${author}:`}
+                </Text>
+                <View style={styles.shrink}>{message}</View>
+              </View>
+            ) : (
+              <Preview
+                message={author && message != null && message !== false ? `${author}: ${message}` : message}
+                lines={1}
+                type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight, color: strong }}
+                weight={weight}
+              />
+            )}
           </View>
           {count > 0 || pinned ? (
             <View style={{ marginStart: m.counter.gap }}>
@@ -503,6 +513,7 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
   // The time is never cut: the title gives way to it
   keep: { flexShrink: 0 },
+  authorLine: { flexDirection: "row", alignItems: "center", minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
   statusRoom: { alignSelf: "stretch" },
   counter: { alignItems: "center", justifyContent: "center" },

@@ -244,6 +244,9 @@ test.describe("Android", () => {
     // The author before the message, on its one line
     const muted = await row(page, "row-muted")
     expect(leaf(muted, "Leo: Who has the long rope?")).toBeTruthy()
+    // An element for a message (a photo's mark) keeps its author before it
+    await expect(page.getByTestId("row-photo").getByText("Nora:", { exact: false })).toBeVisible()
+    await expect(page.getByTestId("row-photo").getByText("Photo", { exact: true })).toBeVisible()
     const badge = await page.getByTestId("row-unread").getByText("12", { exact: true }).evaluate((element) => element.parentElement!.getBoundingClientRect().height)
     expect(badge).toBeCloseTo(16, 1)
   })

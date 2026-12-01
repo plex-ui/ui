@@ -87,8 +87,9 @@ export function ConversationsScreen() {
           <ConversationList.Item title="Kai" message="Sending the tickets now" time="8:02" status="sending" onPress={open("Kai")} testID="row-sending" />
           <ConversationList.Item title="Ola" message="On my way" time="Mon" status="sent" onPress={open("Ola")} testID="row-sent" />
           <ConversationList.Item
-            title="Nora"
-            avatar={<Avatar name="Nora" source={photo} />}
+            title="Photo club"
+            author="Nora"
+            avatar={<Avatar name="Photo club" source={photo} />}
             message={
               <View style={styles.media}>
                 <ImageSquare size={17} color={theme.colors.labelSecondary} />

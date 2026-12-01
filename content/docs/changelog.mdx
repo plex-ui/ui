@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.47.1 (2026-12-01)
+
+### Fixed
+
+- [`ConversationList.Item`](/react-native/components/conversation-list) on Android keeps a group's `author` before a message given as an element (a photo's mark) or a number, as iOS does; before, the author was dropped.
+- [`AvatarStrip`](/react-native/components/conversation-list#avatar-strip): the ring follows the picture's size when `--avatar-strip-avatar-size` changes it (it keeps its distance from the picture, and the item widens with it), where a larger picture hid the ring; an item grows with a larger system text size instead of cutting its second line.
+
+### Example
+
+- The Conversations screen's photo row is a group's, its author before the photo's mark, tested on Android.
+
 ## @plexui/react-native 0.47.0 (2026-12-01)
 
 ### Added
