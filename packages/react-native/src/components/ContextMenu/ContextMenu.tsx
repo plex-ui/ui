@@ -1,4 +1,4 @@
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Dimensions, Platform, View, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from "react-native"
 import { childrenOfType } from "../../internal/children"
 import { useStillCopy } from "../../internal/stillCopy"
@@ -74,15 +74,20 @@ function ContextMenuRoot({ children, open: openProp, onOpenChange }: ContextMenu
   )
   const setOpen = apply
   const applyRef = useRef(apply)
-  applyRef.current = apply
+  useLayoutEffect(() => {
+    applyRef.current = apply
+  })
   // The element is measured as the menu opens, by a touch and hold or by `open`: the menu and its preview stand where
   // it is. Until then nothing is drawn. As it closes the last measure stays, so the preview goes back from where it
   // stood (cleared, it went to the middle of the screen at no size)
+  // Closed, the next opening is measured again
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (!open) setMeasured(false)
+  }
   useEffect(() => {
-    if (!open) {
-      setMeasured(false)
-      return
-    }
+    if (!open) return
     let live = true
     measure(target.current.node, (box) => {
       if (!live) return

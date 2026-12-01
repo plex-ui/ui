@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.60.4 (2026-12-01)
+
+### Fixed
+
+- The package follows React's rules again, as its lint checks them (React Compiler's): no ref is read or written while a component renders, no state is set at once inside an effect, and no component is made during render. [`ActionSheet`](/react-native/components/action-sheet) and [`ContextMenu`](/react-native/components/context-menu) reset their measure as they render, [`Chip`](/react-native/components/chip)'s one chosen token is kept outside its render, [`DatePicker`](/react-native/components/date-picker) keeps its open picker's guard apart from its values, [`Slider`](/react-native/components/slider) keeps its thumbs' motion in state, a [`List`](/react-native/components/list) row's press keeps its fade in state, and iOS 26's glass makes its moving-corner view once per module. Nothing looks or behaves otherwise.
+
 ## @plexui/react-native 0.60.3 (2026-12-01)
 
 ### Fixed

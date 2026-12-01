@@ -546,7 +546,7 @@ export function Glass({
   const overrides = useThemeOverrides()
   const native = liquidGlassModule()
   // On the web, glass a scroller cuts off blurs only the part that shows (visibleBackdrop)
-  const visible = useVisibleBackdrop(Platform.OS === "web" && native == null && !reduceTransparency, radius)
+  const { node: backdropNode, clipped: backdropClipped, setLayer: setBackdropLayer } = useVisibleBackdrop(Platform.OS === "web" && native == null && !reduceTransparency, radius)
   // The corners are physical. iOS 26's GlassView reads them so; a View on a phone in a right-to-left layout that swaps
   // left and right reads `left` as the start edge, so they turn there
   const swapped = native == null && Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
@@ -564,9 +564,9 @@ export function Glass({
   // iOS 26's own glass turns frostier by itself with Reduce Transparency
   if (native) {
     // A glass whose corners move (a menu's drop) is drawn by an Animated GlassView
-    const GlassView = hasAnimatedRadius(style) ? animatedGlassView(native.GlassView) : native.GlassView
+    const glass = hasAnimatedRadius(style) ? animatedGlassModule(native) : native
     return (
-      <GlassView
+      <glass.GlassView
         {...rest}
         glassEffectStyle={clear ? "clear" : "regular"}
         colorScheme={theme.scheme}
@@ -575,7 +575,7 @@ export function Glass({
         style={[shape, style]}
       >
         {children}
-      </GlassView>
+      </glass.GlassView>
     )
   }
   const web = Platform.OS === "web"
@@ -638,7 +638,7 @@ export function Glass({
     // A panel (a menu, a popover, a toast, an alert, a tip) blurs to its edge; a control's glass keeps one layer
     if (surface != null && !liquid) {
       return (
-        <EdgeGlass {...rest} node={visible.node} clipped={visible.clipped} setLayer={visible.setLayer} shape={shape} filter={filter} tone={tone} fill={fill} shadow={liquidShadow} style={style}>
+        <EdgeGlass {...rest} node={backdropNode} clipped={backdropClipped} setLayer={setBackdropLayer} shape={shape} filter={filter} tone={tone} fill={fill} shadow={liquidShadow} style={style}>
           {children}
         </EdgeGlass>
       )
@@ -648,15 +648,15 @@ export function Glass({
     // element is a group of its own), lighting black more than a gray, where iOS lights a gray more. A glass that fades
     // keeps the blur on itself (an element under an opacity leaves a blur inside it nothing to blur)
     const flatStyle = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
-    const layered = clearLight && !visible.clipped && !("opacity" in flatStyle)
-    const blurred = !visible.clipped && !layered
+    const layered = clearLight && !backdropClipped && !("opacity" in flatStyle)
+    const blurred = !backdropClipped && !layered
     // A caller's own filter (none among them) is the blur layer's, as EdgeGlass takes it
     const layerFilter = (flatStyle.backdropFilter as string | undefined) ?? (flatStyle.WebkitBackdropFilter as string | undefined) ?? filter
     const clearEdge = Math.ceil(3 * Number(/blur\(\s*([\d.]+)px\s*\)/.exec(layerFilter)?.[1] ?? 4))
     // The side lines, over the blur rather than under it (a shadow of the glass itself would be blurred into its sides)
     // A caller's own shadow (set, not a key left undefined) takes the sides' place
     const callerShadow = flatStyle.boxShadow as string | undefined
-    const sides = ownSides && (layered || visible.clipped) && callerShadow == null
+    const sides = ownSides && (layered || backdropClipped) && callerShadow == null
     const layeredShadow = layered && !sides ? (callerShadow ?? clearShadow) : undefined
     // A glass that clips its children (a button's) clips them in a layer of their own, which takes their layout, so the
     // side lines outside it show: the glass itself clips nothing
@@ -675,7 +675,7 @@ export function Glass({
     return (
       <Animated.View
         {...rest}
-        ref={visible.node as never}
+        ref={backdropNode as never}
         onLayout={
           refract && lensReady
             ? (event: LayoutChangeEvent) => {
@@ -708,14 +708,14 @@ export function Glass({
             <View style={[StyleSheet.absoluteFill, { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
           </View>
         ) : null}
-        {visible.clipped ? (
+        {backdropClipped ? (
           <>
             {/* Cut off by a scroller: the blur over the part that shows, the fill over the whole glass */}
-            <View ref={visible.setLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle} />
+            <View ref={setBackdropLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle} />
             <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, { backgroundColor: fill, backgroundImage: sheen } as ViewStyle]} />
           </>
         ) : null}
-        {light && (layered || visible.clipped)
+        {light && (layered || backdropClipped)
           ? (sides ? (["glow", "rim", "line", "side"] as const) : (["glow", "rim", "line"] as const)).map((kind) => {
               const mask = size != null && size.width > 0 && size.height > 0 ? clearLightMask(size.width, size.height, lightRadius, kind) : undefined
               return (
@@ -754,7 +754,7 @@ export function Glass({
         {layeredShadow && layeredShadow !== "none" ? (
           <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style), { boxShadow: layeredShadow } as ViewStyle]} />
         ) : null}
-        {liquid && lensFilter !== "none" && !visible.clipped ? (
+        {liquid && lensFilter !== "none" && !backdropClipped ? (
           <View
             pointerEvents="none"
             aria-hidden
@@ -816,15 +816,15 @@ function hasAnimatedRadius(style: StyleProp<ViewStyle>) {
   return RADIUS_KEYS.some((key) => typeof (flat[key] as { __getValue?: unknown } | null)?.__getValue === "function")
 }
 
-const animatedGlassViews = new WeakMap<object, unknown>()
-/** iOS 26's GlassView as an Animated component, made once. */
-function animatedGlassView<T extends object>(view: T): T {
-  let animated = animatedGlassViews.get(view)
+const animatedGlassModules = new WeakMap<object, unknown>()
+/** iOS 26's glass module with its GlassView as an Animated component, made once. */
+function animatedGlassModule<T extends { GlassView: object }>(module: T): T {
+  let animated = animatedGlassModules.get(module) as T | undefined
   if (animated == null) {
-    animated = Animated.createAnimatedComponent(view as never)
-    animatedGlassViews.set(view, animated)
+    animated = { ...module, GlassView: Animated.createAnimatedComponent(module.GlassView as never) }
+    animatedGlassModules.set(module, animated)
   }
-  return animated as T
+  return animated
 }
 
 /** The style keys that lay out a glass's children, which a fading glass hands to its children's own layer (EdgeGlass). */

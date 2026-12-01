@@ -1362,7 +1362,7 @@ function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): Vi
  */
 export function RowHighlight({ on, last, color }: { on: boolean; last: boolean; color?: string }) {
   const theme = useTheme()
-  const opacity = useRef(new Animated.Value(0)).current
+  const [opacity] = useState(() => new Animated.Value(0))
   useEffect(() => {
     if (on || theme.reducedMotion) {
       opacity.stopAnimation()

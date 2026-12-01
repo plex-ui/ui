@@ -88,16 +88,18 @@ export function ActionSheet({ open, onOpenChange, title, message, actions, cance
   const sourced = !theme.isAndroid && source != null && !unplaced
   // At its source it opens once its anchor is measured: whether it was restored is read from its own `open`
   const restored = useRestored(open)
+  // A new opening (or the window turning while open) measures again: the panel never shows at the source's last place
+  // first. Closed, the next opening tries its source again
+  const measuring = theme.isAndroid || source == null ? null : open ? `open ${windowWidth} ${screen}` : "closed"
+  const [measured, setMeasured] = useState({ measuring, source })
+  if (measured.measuring !== measuring || measured.source !== source) {
+    setMeasured({ measuring, source })
+    if (measuring === "closed") setUnplaced(false)
+    else if (measuring != null) setAnchor(null)
+  }
   useEffect(() => {
-    if (theme.isAndroid || source == null) return
-    // Closed, the next opening tries its source again
-    if (!open) {
-      setUnplaced(false)
-      return
-    }
+    if (theme.isAndroid || source == null || !open) return
     let live = true
-    // A new opening measures again: the panel never shows at the source's last place first
-    setAnchor(null)
     // A frame at a time: a sheet open as its screen appears waits for its source's layout, up to 120 frames (2s), then
     // stands in the middle
     let frame = 0
