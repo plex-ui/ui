@@ -69,15 +69,26 @@ export function textColor(theme: Theme, color: TextColor | (string & {}) = "prim
   }
 }
 
-// A text inside a control (a button's label) takes the control's color unless it sets its own
-const TextColorContext = createContext<string | undefined>(undefined)
-export const TextColorProvider = TextColorContext.Provider
-
 // A Text set in another's words: with no variant or size of its own it keeps their face, size, line, tracking and
 // color, as a span in a paragraph, and changes only what it sets (a name semibold in a service line). The words' own
 // are handed down, not left to the platform's inheritance, so a Text in a view among them keeps them too
 type TextFont = Pick<TextStyle, "fontSize" | "lineHeight" | "letterSpacing" | "fontFamily" | "fontWeight" | "fontStyle" | "color">
 const InTextContext = createContext<TextFont | null>(null)
+
+// A text inside a control (a button's label) takes the control's color unless it sets its own
+const TextColorContext = createContext<string | undefined>(undefined)
+
+/**
+ * The color a control gives the text in it. A control is no span of the words around it: its text takes its own
+ * style and this color, a button in a paragraph included.
+ */
+export function TextColorProvider({ value, children }: { value: string | undefined; children?: ReactNode }) {
+  return (
+    <TextColorContext.Provider value={value}>
+      <InTextContext.Provider value={null}>{children}</InTextContext.Provider>
+    </TextColorContext.Provider>
+  )
+}
 
 export function textStyle(
   theme: Theme,

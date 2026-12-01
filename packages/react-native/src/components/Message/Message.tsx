@@ -959,9 +959,13 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
   const line = theme.length("--message-service-line-height", MESSAGE_PILL.serviceLine)
   const box = useRef<ComponentRef<typeof View>>(null)
   const [width, setWidth] = useState(0)
-  const [lines, setLines] = useState<number[]>([])
-  const keepLines = useCallback((next: number[]) => {
-    setLines((was) => (was.length === next.length && was.every((value, index) => Math.abs(value - next[index]) < 0.5) ? was : next))
+  // The lines' widths and their distance as laid out: larger text makes the lines taller and farther apart, and the
+  // capsules grow with them
+  const [laid, setLaid] = useState<{ lines: number[]; step: number }>({ lines: [], step: line })
+  const keepLines = useCallback((lines: number[], step: number) => {
+    setLaid((was) =>
+      was.lines.length === lines.length && Math.abs(was.step - step) < 0.5 && was.lines.every((value, index) => Math.abs(value - lines[index]) < 0.5) ? was : { lines, step },
+    )
   }, [])
   // The web lays the words out without telling their lines: the box and its lines are read from the page after each
   // layout
@@ -970,8 +974,8 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
     const read = webLineWidths(box.current)
     if (!read) return
     setWidth(read.width)
-    keepLines(read.lines)
-  }, [keepLines])
+    keepLines(read.lines, read.step ?? line)
+  }, [keepLines, line])
   useLayoutEffect(() => {
     if (web && words) readPage()
   })
@@ -980,8 +984,16 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
       if (words) readPage()
     } else setWidth(event.nativeEvent.layout.width)
   }
-  const onTextLayout = (event: TextLayoutEvent) => keepLines(event.nativeEvent.lines.map((shown) => shown.width))
+  const onTextLayout = (event: TextLayoutEvent) => {
+    const shown = event.nativeEvent.lines
+    keepLines(
+      shown.map((each) => each.width),
+      shown.length > 1 ? shown[1].y - shown[0].y : (shown[0]?.height ?? line),
+    )
+  }
+  const { lines, step } = laid
   const shaped = words && lines.length > 1 && width > 0
+  const capsule = MESSAGE_PILL.height + Math.max(0, step - line)
   return (
     <View testID={testID} style={[styles.pillRow, styles.serviceRow, style]}>
       <View
@@ -994,8 +1006,8 @@ function ServiceLine({ words, children, style, testID }: { words: boolean; child
         ]}
       >
         {shaped ? (
-          <Svg pointerEvents="none" width={width} height={MESSAGE_PILL.height + (lines.length - 1) * line} style={styles.serviceShape}>
-            <Path d={serviceShapePath(lines, width, line)} fill={pill.background} />
+          <Svg pointerEvents="none" width={width} height={capsule + (lines.length - 1) * step} style={styles.serviceShape}>
+            <Path d={serviceShapePath(lines, width, step, capsule)} fill={pill.background} />
           </Svg>
         ) : null}
         <TextColorProvider value={pill.color}>

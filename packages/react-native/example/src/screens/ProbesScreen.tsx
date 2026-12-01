@@ -737,6 +737,11 @@ export function ProbesScreen() {
           <Image source={lake} style={{ width: 300, height: 225, maxWidth: "100%" }} accessibilityIgnoresInvertColors />
         </Message>
       </View>
+      {/* A button among words: no span of them, its label in its own color and size, a name among them semibold in
+          theirs */}
+      <Text variant="footnote" color="secondary" testID="probe-words">
+        <Text weight="semibold">Anna</Text> asks <Button size="sm" onPress={() => undefined} testID="probe-words-button">Join</Button>
+      </Text>
     </View>
   )
 }

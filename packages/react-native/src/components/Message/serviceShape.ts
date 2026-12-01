@@ -63,10 +63,11 @@ function hollowPath(x: number, y: number, r: number, corner: "topLeft" | "topRig
 
 /**
  * The outline of a service line's capsules, one path (so its fill, with an alpha, is laid once where they overlap):
- * `lines` are the lines' widths, `width` the box they stand centred in, `step` the lines' distance.
+ * `lines` are the lines' widths, `width` the box they stand centred in, `step` the lines' distance as laid out and
+ * `height` each capsule's (22, and as much more as larger text makes a line taller).
  */
-export function serviceShapePath(lines: readonly number[], width: number, step: number): string {
-  const { height, inset, radius } = SERVICE_SHAPE
+export function serviceShapePath(lines: readonly number[], width: number, step: number, height: number = SERVICE_SHAPE.height): string {
+  const { inset, radius } = SERVICE_SHAPE
   const rects: Rect[] = evenLines(lines).map((line, index) => {
     const wide = line + inset * 2
     return { x: (width - wide) / 2, y: index * step, width: wide, height }
@@ -117,9 +118,10 @@ type DomGlobals = { document?: { createRange: () => DomRange } }
 
 /**
  * The box under `node` on the web and the widths of its words' lines, in its layout's units: each word's boxes read
- * and joined by the line they stand on, so the space a line breaks at is not counted. Null where they cannot be read.
+ * and joined by the line they stand on, so the space a line breaks at is not counted; with the lines' distance where
+ * there are two or more. Null where they cannot be read.
  */
-export function webLineWidths(node: unknown): { width: number; lines: number[] } | null {
+export function webLineWidths(node: unknown): { width: number; lines: number[]; step: number | null } | null {
   const root = node as DomNode | null
   const document = (globalThis as unknown as DomGlobals).document
   if (!root?.getBoundingClientRect || !document) return null
@@ -148,8 +150,10 @@ export function webLineWidths(node: unknown): { width: number; lines: number[] }
     for (let index = 0; index < current.childNodes.length; index++) visit(current.childNodes[index])
   }
   visit(root)
+  const sorted = [...lines.entries()].sort(([a], [b]) => a - b)
   return {
     width: root.offsetWidth ?? drawn.width,
-    lines: [...lines.entries()].sort(([a], [b]) => a - b).map(([, { left, right }]) => (right - left) * scale),
+    lines: sorted.map(([, { left, right }]) => (right - left) * scale),
+    step: sorted.length > 1 ? sorted[1][0] - sorted[0][0] : null,
   }
 }

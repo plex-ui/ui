@@ -2267,3 +2267,19 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 }
+
+test(`a button among a Text's words keeps its own label: its color and size, no span of the words (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const words = page.getByTestId("probe-words")
+  await words.scrollIntoViewIfNeeded()
+  const style = (element: Element) => [getComputedStyle(element).color, getComputedStyle(element).fontSize, getComputedStyle(element).fontFamily]
+  const around = await words.evaluate(style)
+  const name = await words.getByText("Anna", { exact: true }).evaluate(style)
+  const label = await page.getByTestId("probe-words-button").getByText("Join", { exact: true }).evaluate(style)
+  // The name: the words' color and size, its own face
+  expect([name[0], name[1]]).toEqual([around[0], around[1]])
+  expect(name[2]).not.toBe(around[2])
+  // The label: the button's white on its accent, not the words' gray
+  expect(label[0]).toBe("rgb(255, 255, 255)")
+  expect(label[0]).not.toBe(around[0])
+})

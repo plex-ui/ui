@@ -149,7 +149,7 @@ The scale and the colors are those of [Typography](/docs/foundations/typography)
 <PropsTable data={[
   { prop: "variant", type: '"largeTitle" | "title1" | "title2" | "title3" | "headline" | "body" | "callout" | "subheadline" | "footnote" | "caption1" | "caption2"', default: '"body"', description: "A text style of the platform: Apple's sizes on iOS, the nearest Material 3 role on Android (sizes of its own for title3 and footnote)" },
   { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm" | "md" | "lg"', description: "A size of the Plex UI text scale in place of the platform style" },
-  { prop: "weight", type: '"regular" | "medium" | "semibold" | "bold"', description: "Font weight; defaults to the style's (regular with a size). A Text inside another with neither variant nor size takes its parent's size, line and color and changes only its weight, as a name in a line" },
+  { prop: "weight", type: '"regular" | "medium" | "semibold" | "bold"', description: "Font weight; defaults to the style's (regular with a size). A Text inside another with neither variant nor size takes its parent's size, line and color and changes only its weight, as a name in a line; a control among the words keeps its own text" },
   { prop: "color", type: '"primary" | "secondary" | "tertiary" | "disabled" | "inverse" | "accent" | "danger" | "success" | "warning" | "caution" | "info" | "discovery" | string', default: '"primary"', description: "A semantic color or any color string. Inside a control the text takes the control's color unless it sets its own" },
   { prop: "align", type: 'TextStyle["textAlign"]', description: "Text alignment" },
   { prop: "mono", type: "boolean", default: "false", description: "The monospace face of the kit" },
