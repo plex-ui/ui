@@ -80,14 +80,25 @@ export const EMOJI_KEYBOARD_GRID = {
 } as const
 
 /**
- * A context menu's emoji panel (ContextMenu.AccessoryEmojiPanel) on iOS, as a messenger's reactions panel lays it out
- * in its open-source code: items 36 square, 8 apart across and 9 down, 6 in from the panel's sides (8 in its 356, the
- * bar's own slots, so its reactions stand where the bar's did; never under 6), the emoji 30 in each, a pressed one on
- * a square of radius 8; each group 18 under the one before, its heading in 24 from 1 down (13 medium, uppercase,
- * centered, secondary). Android keeps the sheet's grid.
+ * A context menu's emoji sheet (ContextMenu.AccessoryEmojiPanel) on iOS, as WhatsApp's reactions sheet measures on a
+ * 430pt phone: 7 columns (more where the width holds 59.33 each) 7.33 in from the sheet's sides, rows 50 apart, the
+ * emoji 30, a pressed one on a square of 48 with corners of 10; every group, the recent ones too, under its heading at
+ * the start: 15/20 uppercase, secondary, 20 in, in a row of 32 with its text's caps 17 down to their middle. Android
+ * keeps the sheet's grid.
  */
 export const EMOJI_ACCESSORY_GRID = {
-  ios: { item: 36, across: 8, down: 9, inset: 6, minColumns: 6, emoji: 30, radius: 8, heading: { height: 33, top: 17.5 } },
+  ios: {
+    column: 59.33,
+    minColumns: 7,
+    inset: 7.33,
+    item: 48,
+    rowHeight: 50,
+    emoji: 30,
+    radius: 10,
+    heading: { height: 32, top: 7.25 },
+    headingInset: 20,
+    headingType: { fontSize: 15, lineHeight: 20 },
+  },
 } as const
 
 export type GridVariant = "sheet" | "panel" | "accessory"
@@ -120,7 +131,11 @@ export type GridMetrics = {
   /** A pressed cell's corners on iOS. */
   radius?: number
   /** The headings' weight on iOS. */
-  headingWeight?: "medium" | "semibold"
+  headingWeight?: "regular" | "medium" | "semibold"
+  /** iOS's headings at the start of their row, not in its middle. */
+  headingStart?: boolean
+  /** The headings' size and line on iOS, where not 13/18. */
+  headingType?: { fontSize: number; lineHeight: number }
 }
 
 /** Rows a block holds: the grid mounts and drops whole blocks as it scrolls. */
@@ -141,13 +156,12 @@ export function gridMetrics(width: number, android: boolean, fontScale: number, 
     return { columns: EMOJI_PICKER.android.columns, cell, cellHeight: cell, rowHeight: cell, emoji: Math.min(EMOJI_PICKER.android.emoji, Math.floor(cell * 0.7)), inset: 0, heading: grow(HEADING_LINE.android, EMOJI_PICKER.android.heading), centered: false, headingInset: variant === "sheet" ? 0 : 16 }
   }
   if (variant === "accessory") {
-    // Each column an item and the room after it, the last one's room standing past the inset
-    const { item, across, down, inset, minColumns, emoji, radius, heading } = EMOJI_ACCESSORY_GRID.ios
-    const room = Math.max(0, width - inset * 2 + across)
-    const columns = Math.max(minColumns, Math.floor(room / (item + across)))
+    const { column, minColumns, inset, item, rowHeight, emoji, radius, heading, headingInset, headingType } = EMOJI_ACCESSORY_GRID.ios
+    const room = Math.max(0, width - inset * 2)
+    const columns = Math.max(minColumns, Math.floor(room / column))
     const cell = room / columns
     const drawn = Math.min(item, cell)
-    return { columns, cell, cellHeight: drawn, rowHeight: item + down, emoji: Math.min(emoji, Math.floor(drawn * 0.85)), inset: inset - across / 2, heading: grow(HEADING_LINE.ios, heading), centered: true, headingInset: 40, item: drawn, radius, headingWeight: "medium" }
+    return { columns, cell, cellHeight: drawn, rowHeight, emoji: Math.min(emoji, Math.floor(drawn * 0.8)), inset, heading: grow(headingType.lineHeight, heading), centered: true, headingInset, item: drawn, radius, headingWeight: "regular", headingStart: true, headingType }
   }
   if (variant === "panel") {
     const { column, minColumns, inset, cellHeight, rowHeight, emoji, heading } = EMOJI_KEYBOARD_GRID.ios
@@ -284,15 +298,11 @@ export function EmojiGrid({
     const places: GridSection[] = []
     let top = 0
     let line = 0
-    for (const [index, section] of sections.entries()) {
+    for (const section of sections) {
       if (section.label != null) {
         places.push({ id: section.id, label: section.label, top })
-        // A context menu's panel starts with its first group's emoji right under its search, no heading over them (a
-        // messenger's reactions panel)
-        if (variant !== "accessory" || index > 0) {
-          rows.push({ kind: "heading", key: `${section.id}:heading`, top, height: metrics.heading.height, label: section.label, recents: section.id === "recents" })
-          top += metrics.heading.height
-        }
+        rows.push({ kind: "heading", key: `${section.id}:heading`, top, height: metrics.heading.height, label: section.label, recents: section.id === "recents" })
+        top += metrics.heading.height
       }
       for (let start = 0; start < section.emojis.length; start += metrics.columns) {
         rows.push({ kind: "cells", key: `${section.id}:${start}`, top, height: metrics.rowHeight, line: line++, emojis: section.emojis.slice(start, start + metrics.columns) })
@@ -309,7 +319,7 @@ export function EmojiGrid({
       out.push({ key: slice[0].key, top: slice[0].top, rows: slice })
     }
     return { blocks: out, height: top, tops: places }
-  }, [sections, metrics, emptyHeight, variant])
+  }, [sections, metrics, emptyHeight])
   // The groups' places for the one who scrolls (an EmojiKeyboard's strip and its heading at the top)
   const report = useRef(onSections)
   useEffect(() => {
@@ -391,7 +401,7 @@ export function EmojiGrid({
 
 const blockBottom = (blocks: Block[], index: number, height: number) => (index + 1 < blocks.length ? blocks[index + 1].top : height)
 
-/** A group's heading: centered in uppercase (iOS) or at the start (Android), with an X to clear. */
+/** A group's heading: in uppercase on iOS, in its row's middle or at its start (Android's always), with an X to clear. */
 export function EmojiHeading({
   label,
   metrics,
@@ -400,7 +410,7 @@ export function EmojiHeading({
   testID,
 }: {
   label: string
-  metrics: Pick<GridMetrics, "heading" | "centered" | "headingInset" | "headingWeight">
+  metrics: Pick<GridMetrics, "heading" | "centered" | "headingInset" | "headingWeight" | "headingStart" | "headingType">
   onClear?: () => void
   clearLabel?: string
   testID?: string
@@ -415,8 +425,8 @@ export function EmojiHeading({
         numberOfLines={1}
         weight={android ? "medium" : (metrics.headingWeight ?? "semibold")}
         color={android ? theme.material.onSurfaceVariant : "secondary"}
-        align={metrics.centered ? "center" : undefined}
-        style={[android ? styles.androidHeading : styles.iosHeading, metrics.centered ? styles.upper : null]}
+        align={metrics.centered && !metrics.headingStart ? "center" : undefined}
+        style={[android ? styles.androidHeading : (metrics.headingType ?? styles.iosHeading), metrics.centered ? styles.upper : null]}
       >
         {label}
       </Text>

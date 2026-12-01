@@ -523,7 +523,7 @@ export function ChatScreen() {
           testID="chat-emoji"
         />
       </Section>
-      <Section title="Reactions panel" note={`The bar's chevron opens it into every emoji, the menu going. Last: ${panelLast}`}>
+      <Section title="Reactions panel" note={`The bar's plus brings up a sheet of every emoji, the menu going. Last: ${panelLast}`}>
         <View style={[styles.bleed, { backgroundColor: canvas }]}>
           <Message
             direction="outgoing"

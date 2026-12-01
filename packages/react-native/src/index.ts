@@ -107,11 +107,10 @@ export { MEDIA_MARK, MediaMark, type MediaMarkPlacement, type MediaMarkProps } f
 export { Menu, type MenuContentProps, type MenuItemProps, type MenuProps } from "./components/Menu/Menu"
 export {
   ACCESSORY_EMOJI_PANEL,
+  ACCESSORY_PANEL,
   ACCESSORY_TAIL,
   ContextMenu,
-  EMOJI_SEARCH_CATEGORIES,
   type ContextMenuAccessoryEmojiPanelProps,
-  type EmojiSearchCategory,
   type ContextMenuAccessoryItemProps,
   type ContextMenuAccessoryProps,
   type ContextMenuContentProps,
@@ -124,6 +123,7 @@ export { DatePicker, type DatePickerDisplay, type DatePickerMode, type DatePicke
 export { ActionSheet, type ActionSheetAction, type ActionSheetProps } from "./components/ActionSheet/ActionSheet"
 export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetPageProps, type BottomSheetProps, type BottomSheetToolbarProps } from "./components/BottomSheet/BottomSheet"
 export { useInSheet, useSheetFloatInset, useSheetScroll } from "./components/BottomSheet/context"
+export { EMOJI_CATEGORY_BAR } from "./components/EmojiPicker/strip"
 export { EMOJI_PICKER, EmojiPicker, type EmojiPickerEmoji, type EmojiPickerGroup, type EmojiPickerProps } from "./components/EmojiPicker/EmojiPicker"
 export { EMOJI_KEYBOARD, EMOJI_KEYBOARD_GRID, EmojiKeyboard, type EmojiKeyboardProps } from "./components/EmojiKeyboard/EmojiKeyboard"
 export { OverlayRestore, type OverlayRestoreProps } from "./internal/Overlay"

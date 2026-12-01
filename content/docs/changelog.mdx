@@ -7,6 +7,25 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.50.0 (2026-12-01)
+
+### Changed
+
+- [Context Menu](/react-native/components/context-menu): the reactions panel is WhatsApp's sheet (owner: "maybe it would be simpler to take WhatsApp's approach?"). The bar's More is a plus that brings up a sheet from the screen's foot to the bar's, edge to edge and at least half the screen tall, over a dimming of 30% black. A bar lower than that goes up onto the sheet's top, the message with it on iOS. The menu goes and the bar stays under the dimming. On iOS the sheet has top corners of 38 and a grabber 40×5 on the grouped background; on Android it is Material's bottom sheet. Inside: the search field (a bar's glass field 44 tall on iOS), the grid in seven columns under uppercase headings with the recent ones first, and the bar of groups at the foot. A drag down from its top past a quarter of it or a press on the dimming closes it. A keyboard the search brings up raises it to the top of the screen. `ACCESSORY_PANEL` holds the sheet's measures, `ACCESSORY_EMOJI_PANEL` the field's and the grid's.
+- [Emoji Keyboard](/react-native/components/emoji-keyboard): the foot is iOS's and Gboard's emoji keyboard's: the letters' key (ABC, `onKeyboard`), the bar of groups and the backspace. The search field stays at the top and the grid scrolls under it. `EMOJI_KEYBOARD` drops the strip's and the foot's circles' measures for the field's and the keys'.
+
+### Added
+
+- [Context Menu](/react-native/components/context-menu) and [Emoji Keyboard](/react-native/components/emoji-keyboard): one bar of groups, WhatsApp's (`EMOJI_CATEGORY_BAR`). It sits 42 tall under a hairline: the recent ones' clock and the nine groups' icons 40 apart, the current one dark in a gray circle of 32. A press jumps to the group with its heading at the grid's top. During a search the groups stay with none chosen, and a press ends the search.
+
+### Removed
+
+- [Context Menu](/react-native/components/context-menu) and [Emoji Keyboard](/react-native/components/emoji-keyboard): the strip with its folded groups, the feelings in the field (`searchCategories`, `EMOJI_SEARCH_CATEGORIES`, `EmojiSearchCategory`) and the back arrow (`backLabel`). The emoji keyboard's `bar` and its sticky heading are gone too, and its foot no longer hides on a scroll.
+
+### Docs
+
+- [Context Menu](/react-native/components/context-menu), [Emoji Keyboard](/react-native/components/emoji-keyboard) and [Message](/react-native/components/message): the sheet, the plus and the bar of groups.
+
 ## @plexui/react-native 0.49.1 (2026-12-01)
 
 ### Fixed

@@ -246,8 +246,8 @@ function ContextMenuAccessory(_props: ContextMenuAccessoryProps) {
 ContextMenuAccessory.displayName = "ContextMenu.Accessory"
 
 export type { MenuAccessoryItemProps as ContextMenuAccessoryItemProps } from "../Menu/Menu"
-export { ACCESSORY_EMOJI_PANEL, EMOJI_SEARCH_CATEGORIES, type ContextMenuAccessoryEmojiPanelProps, type EmojiSearchCategory } from "./AccessoryEmojiPanel"
-export { ACCESSORY_TAIL } from "../Menu/Menu"
+export { ACCESSORY_EMOJI_PANEL, type ContextMenuAccessoryEmojiPanelProps } from "./AccessoryEmojiPanel"
+export { ACCESSORY_PANEL, ACCESSORY_TAIL } from "../Menu/Menu"
 
 export const ContextMenu = Object.assign(ContextMenuRoot, {
   Trigger: ContextMenuTrigger,
