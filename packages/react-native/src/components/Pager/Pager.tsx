@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from "react-native"
 import { useRTL } from "../../internal/direction"
+import { swallowNextClick, takesMouseDrag, webWindow, type WebEvent, type WebPointer, type WebTarget } from "../../internal/mouseDrag"
 import { useTheme } from "../../theme/ThemeProvider"
 
 export type PagerProps = {
@@ -222,7 +223,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       view.removeEventListener("pointercancel", up, true)
     }
     const down = (event: WebPointer) => {
-      if (event.pointerType !== "mouse" || event.button !== 0) return
+      if (!takesMouseDrag(event, "x")) return
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: node.scrollLeft, moved: false, trail: [{ x: event.clientX, t: event.timeStamp }] }
       view.addEventListener("pointermove", move, true)
       view.addEventListener("pointerup", up, true)
@@ -258,13 +259,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       drag = null
       stop()
       if (!was.moved) return
-      // The click that ends the drag presses nothing (a card, a row)
-      const swallow = (click: WebEvent) => {
-        click.stopPropagation()
-        click.preventDefault()
-      }
-      view.addEventListener("click", swallow, { capture: true, once: true })
-      setTimeout(() => view.removeEventListener("click", swallow, true), 0)
+      swallowNextClick(view)
       const first = was.trail[0]
       const held = event.timeStamp - was.trail[was.trail.length - 1].t > 100
       const speed = held || event.timeStamp <= first.t ? 0 : (event.clientX - first.x) / (event.timeStamp - first.t)
@@ -287,6 +282,13 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       node.removeEventListener("pointerdown", down)
       node.removeEventListener("dragstart", keep)
       stop()
+      // A drag cut off by a new layout or a pager turned off lets go of the pages: they snap and settle again
+      if (drag?.moved) {
+        touching.current = false
+        node.style.removeProperty("scroll-snap-type")
+        restRef.current()
+      }
+      drag = null
     }
   }, [scrollEnabled, count, width, theme.reducedMotion])
 
@@ -357,15 +359,7 @@ const styles = StyleSheet.create({
   ltr: Platform.OS === "web" ? {} : { direction: "ltr" },
 })
 
-/** What the mouse drag reads of a browser (the package builds without the DOM's types). */
-type WebPointer = { pointerType: string; button: number; pointerId: number; clientX: number; clientY: number; timeStamp: number }
-type WebEvent = { stopPropagation: () => void; preventDefault: () => void }
-type Listen = (type: string, listener: (event: never) => void, options?: boolean | { capture?: boolean; once?: boolean }) => void
-type WebTarget = { addEventListener: Listen; removeEventListener: Listen }
 type ScrollElement = WebTarget & { scrollLeft: number; style: { setProperty: (name: string, value: string) => void; removeProperty: (name: string) => void } }
-type WebWindow = WebTarget & { getSelection?: () => { removeAllRanges: () => void } | null }
-
-const webWindow = () => (globalThis as unknown as { window?: WebWindow }).window
 
 /** The element a web ScrollView scrolls (react-native-web hands its methods on the node). */
 function scrollNode(scroller: Scroller | null) {

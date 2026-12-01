@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type Te
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -442,6 +442,7 @@ export function ProbesScreen() {
       <SectionHeadingProbe />
       <ListActionProbe />
       <PagerDragProbe />
+      <ElasticRowProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
         <Toolbar.Title>Orders</Toolbar.Title>
@@ -1386,10 +1387,28 @@ function ListActionProbe() {
   )
 }
 
+/** A row of buttons wider than the screen in an ElasticScrollView: a mouse drags it, it glides, its ends stretch. */
+function ElasticRowProbe() {
+  const [pressed, setPressed] = useState(0)
+  return (
+    <View>
+      <ElasticScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} testID="elastic-row">
+        {Array.from({ length: 14 }, (_, index) => (
+          <Button key={index} size="sm" color="secondary" variant="soft" onPress={() => setPressed((count) => count + 1)} testID={`elastic-row-${index}`}>
+            {`Filter ${index + 1}`}
+          </Button>
+        ))}
+      </ElasticScrollView>
+      <Text variant="footnote" color="secondary" testID="elastic-row-state">{`Pressed ${pressed}`}</Text>
+    </View>
+  )
+}
+
 /** Three pages a mouse drags across; each page's button counts its presses. */
 function PagerDragProbe() {
   const [page, setPage] = useState(0)
   const [pressed, setPressed] = useState(0)
+  const [level, setLevel] = useState(50)
   return (
     <View>
       <Pager page={page} onPageChange={setPage} testID="pager-drag" style={{ height: 120 }}>
@@ -1398,10 +1417,12 @@ function PagerDragProbe() {
             <Button onPress={() => setPressed((count) => count + 1)} testID={`pager-drag-${name}`}>
               {`Page ${name}`}
             </Button>
+            {/* A control that drags itself: its drag is not the pager's */}
+            {name === "One" ? <Slider value={level} onChange={setLevel} style={{ width: 200 }} testID="pager-drag-slider" /> : null}
           </View>
         ))}
       </Pager>
-      <Text variant="footnote" color="secondary" testID="pager-drag-state">{`Page ${page}, pressed ${pressed}`}</Text>
+      <Text variant="footnote" color="secondary" testID="pager-drag-state">{`Page ${page}, pressed ${pressed}, level ${Math.round(level)}`}</Text>
     </View>
   )
 }

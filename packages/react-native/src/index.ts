@@ -197,6 +197,7 @@ export {
 export { Composer, type ComposerAdornmentProps, type ComposerProps } from "./components/Composer/Composer"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"
 export { Pager, type PagerProps } from "./components/Pager/Pager"
+export { ElasticScrollView, type ElasticScrollViewProps } from "./components/ElasticScrollView/ElasticScrollView"
 export { PageControl, pageControlDots, type PageControlChangeDetails, type PageControlDotSize, type PageControlProps } from "./components/PageControl/PageControl"
 export { Alert, type AlertColor, type AlertMobileActions, type AlertProps, type AlertVariant } from "./components/Alert/Alert"
 export { Tip, type TipArrowEdge, type TipGroupProps, type TipMobileActions, type TipPopoverProps, type TipProps } from "./components/Tip/Tip"
