@@ -495,26 +495,29 @@ function reducedMotion() {
  * at once, as iOS swaps a field's input view in place: sliding, they would stand over the panel or leave a gap under it,
  * and what stands over them would jump. Keys coming under a panel that stays over them (its own search field's) slide.
  */
-function useKeyboardMotion(up: boolean, android: boolean, onGone: () => void, placed: boolean | null = null) {
+function useKeyboardMotion(up: boolean, android: boolean, reduced: boolean, onGone: () => void, placed: boolean | null = null) {
   const [progress] = useState(() => new Animated.Value(up ? 1 : 0))
   useEffect(() => {
     // The panel's state now: set before this runs, by the panel that came, went or began to search in the same change
     const state = placed == null ? "none" : keyboardPanelState()
     const swap = state === "in place" || (placed === true && state === "none")
-    const { duration, easing } = keyboardTiming(android)
+    const { duration, easing } = keyboardTiming(android, reduced)
     const animation = Animated.timing(progress, { toValue: up ? 1 : 0, duration: swap ? 0 : duration, easing, useNativeDriver: false })
     animation.start(({ finished }) => {
       if (finished && !up) onGone()
     })
     return () => animation.stop()
-  }, [progress, up, android, onGone, placed])
+  }, [progress, up, android, reduced, onGone, placed])
   return progress
 }
 
-/** The system keyboard's motion as it comes and goes, for a panel in its place to move as it does; none with reduced motion. */
-export function keyboardTiming(android: boolean) {
+/**
+ * The system keyboard's motion as it comes and goes, for a panel in its place to move as it does; none with reduced
+ * motion: the theme's (the device's setting on a phone) or the browser's
+ */
+export function keyboardTiming(android: boolean, reduced = false) {
   const { duration, easing } = MOTION[android ? "android" : "ios"]
-  return { duration: reducedMotion() ? 0 : duration, easing }
+  return { duration: reduced || reducedMotion() ? 0 : duration, easing }
 }
 
 function sameField(a: KeyboardField, b: KeyboardField | null) {
@@ -556,7 +559,7 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own }: S
   // It slides up from under the screen's edge as the field takes focus and back as it loses it; from one field to the
   // next it stays, and only its keys change
   const placed = useKeyboardPanelInPlace()
-  const progress = useKeyboardMotion(target != null, theme.isAndroid, forget, local ? null : placed)
+  const progress = useKeyboardMotion(target != null, theme.isAndroid, theme.reducedMotion, forget, local ? null : placed)
   const window = useWindowDimensions().width
   const [boxWidth, setBoxWidth] = useState(0)
   const width = local ? boxWidth : window

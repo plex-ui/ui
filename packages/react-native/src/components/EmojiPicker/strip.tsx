@@ -163,6 +163,7 @@ export function EmojiStrip({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       accessibilityRole="tablist"
       style={[styles.strip, { height: layout.height }, style]}
       contentContainerStyle={{
@@ -257,6 +258,7 @@ function GroupSet({
         horizontal
         scrollEnabled={open}
         showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
           scrolled.current = sign.current * event.nativeEvent.contentOffset.x
         }}

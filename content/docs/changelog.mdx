@@ -22,6 +22,9 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 - [Emoji Keyboard](/react-native/components/emoji-keyboard) and [System Keyboard](/react-native/components/system-keyboard): the composer's emoji button no longer scrolls and rebuilds the screen (owner: "a press scrolls everything and rebuilds everything"). The panel takes the drawn keys' place in one frame and gives it back the same way, so the composer and the conversation stay still. With no keys up it rises as they would, the composer riding it. In a search the keys rise under the panel as it gives up their height, and go back the same way on Cancel.
 
+- [Context Menu](/react-native/components/context-menu) and [Emoji Keyboard](/react-native/components/emoji-keyboard): on a phone a strip item takes the first press while the field's keys are up; the press no longer goes to putting the keys down.
+- [Emoji Keyboard](/react-native/components/emoji-keyboard) and [System Keyboard](/react-native/components/system-keyboard): with the device's reduced motion the panel and the keys stand in place at once, as in a browser that asks for it.
+
 ### Docs
 
 - [Emoji Keyboard](/react-native/components/emoji-keyboard): the strip, the feelings and the swap with the keys. [Context Menu](/react-native/components/context-menu): the back arrow and the kept strip.

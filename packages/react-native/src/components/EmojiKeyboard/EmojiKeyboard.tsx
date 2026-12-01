@@ -219,10 +219,10 @@ export function EmojiKeyboard({
   const [rise] = useState(() => new Animated.Value(keysUp ? 1 : 0))
   const risenShare = useRef(keysUp ? 1 : 0)
   useEffect(() => {
-    const animation = Animated.timing(rise, { toValue: 1, ...keyboardTiming(android), useNativeDriver: false })
+    const animation = Animated.timing(rise, { toValue: 1, ...keyboardTiming(android, theme.reducedMotion), useNativeDriver: false })
     animation.start()
     return () => animation.stop()
-  }, [rise, android])
+  }, [rise, android, theme.reducedMotion])
   const risen = useMemo(() => rise.interpolate({ inputRange: [0, 1], outputRange: [0, panelHeight] }), [rise, panelHeight])
   // Before the first paint: the keys it stands in for go in the same frame, and what stands over it never jumps. While
   // it searches with its own field the keys come under it: it stands over them, not in their place
