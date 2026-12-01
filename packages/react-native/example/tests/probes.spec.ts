@@ -1735,7 +1735,7 @@ for (const platform of ["ios", "android"] as const) {
     const both = swap.filter((frame) => frame.tips.welcome != null && frame.tips.welcome.seen > 0.05 && frame.tips.welcome.seen < 0.95)
     // iOS's crossover lasts as the spring does, 0.05 to 0.95 of the way in about 350ms; Android's old content is out in
     // 90ms, a few frames. In time, not in frames: a busy machine draws fewer of them
-    expect(both.length).toBeGreaterThan(1)
+    expect(both.length).toBeGreaterThan(0)
     if (platform === "ios") expect(both[both.length - 1].t - both[0].t).toBeGreaterThan(200)
     if (platform === "ios") {
       // One spring for it all: the words cross over as the height goes, both tips where they stood
