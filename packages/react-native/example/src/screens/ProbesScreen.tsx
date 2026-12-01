@@ -792,6 +792,7 @@ export function ProbesScreen() {
       />
       <ConversationList testID="probe-photo-rows">
         <ConversationList.Item title="Dana Levi" source={mia} media={lake} message="תמונה מהאגם" time="8:12" testID="probe-photo-rtl" />
+        <ConversationList.Item title="Mia Chen" source={mia} media={lake} time="8:11" testID="probe-photo-only" />
         <ConversationList.Item title="Book club" source={lake} author="Bartholomew Montgomery-Wellington" media={lake} message="Photo" time="8:10" unreadCount={4} unreadTestID="probe-photo-author-count" testID="probe-photo-author" />
       </ConversationList>
     </View>

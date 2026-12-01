@@ -417,6 +417,12 @@ for (const platform of ["ios", "android"] as const) {
     // The caption shows, after its thumbnail, and the thumbnail stays clear of the counter
     expect(group.text.width).toBeGreaterThan(20)
     expect(group.text.left).toBeGreaterThan(group.img.right)
+    // A photo with no caption: its thumbnail where a captioned one stands, on the message's first line
+    const thumbTop = (row: string) => page.getByTestId(row).evaluate((element) => {
+      const img = [...element.querySelectorAll("img")].find((image) => image.getBoundingClientRect().width < 24)!
+      return img.getBoundingClientRect().top - element.getBoundingClientRect().top
+    })
+    expect(Math.abs((await thumbTop("probe-photo-only")) - (await thumbTop("probe-photo-rtl")))).toBeLessThan(0.1)
     const count = await page.getByTestId("probe-photo-author-count").boundingBox()
     const row = await page.getByTestId("probe-photo-author").boundingBox()
     expect(group.img.right + row!.x).toBeLessThan(count!.x)
@@ -486,6 +492,8 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "conversations" })
     await page.evaluate(() => document.fonts.ready)
     expect(Math.abs(await centering("row-unread-count"))).toBeLessThan(0.1)
+    // A count too long for its room is still cut short across
+    expect(await page.getByTestId("row-unread-count").evaluate((element) => getComputedStyle([...element.querySelectorAll("div")].find((node) => node.children.length === 0)!).overflowX)).toBe("clip")
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("probe-strip-sm-tile").scrollIntoViewIfNeeded()
     await page.evaluate(() => document.fonts.ready)

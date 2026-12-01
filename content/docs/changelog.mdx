@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.53.1 (2026-12-01)
+
+### Fixed
+
+- [`ConversationList.Item`](/react-native/components/conversation-list) `media` with no caption: the thumbnail stands on the message's first line from the line's top. On a phone it rode the baseline of a line with no words, which Android does not lay out, and stood about 12 over the message.
+- [`Badge`](/react-native/components/badge) `variant="counter"` and the conversation list's counter on the web: a count too long for its room is cut short across again, with its ellipsis; only its digits' overshoot above and below the cut to the capitals shows.
+
 ## @plexui/react-native 0.53.0 (2026-12-01)
 
 ### Changed

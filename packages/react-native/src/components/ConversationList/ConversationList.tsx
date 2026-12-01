@@ -533,6 +533,15 @@ function Preview({
     media != null ? (
       <Image source={media} accessibilityIgnoresInvertColors style={{ position: "absolute", [side]: m.inset, top, width: m.size, height: m.size, borderRadius: m.radius }} />
     ) : null
+  if (empty && media != null) {
+    // A photo without a caption: the thumbnail alone on the first line, placed from the line's top, with no text whose
+    // baseline it could ride
+    return (
+      <View style={{ height: lineHeight }}>
+        <View style={{ width: m.cut, height: lineHeight }}>{thumb(lineTop)}</View>
+      </View>
+    )
+  }
   if (empty || typeof message === "string" || typeof message === "number") {
     // The thumbnail rides in the room the first line leaves at its start, so it stands wherever the words' own direction
     // puts that start (a Hebrew caption in a left to right app starts at the right), 1 in from that edge; the room is
