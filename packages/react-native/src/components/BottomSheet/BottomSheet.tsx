@@ -11,7 +11,7 @@ import { criticalSpringEasing } from "../../internal/motion"
 import { sameLook } from "../../internal/sameLook"
 import { StillCopyContext } from "../../internal/stillCopy"
 import { nativeDriver } from "../../internal/transition"
-import { BarBackdrop, SoftBottomEdge } from "../../internal/BarBackdrop"
+import { BarBackdrop, SoftBarBottomEdge, SoftBottomEdge } from "../../internal/BarBackdrop"
 import { withAlpha } from "../../theme/material"
 import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
@@ -132,7 +132,8 @@ export type BottomSheetToolbarProps = {
 
 /**
  * A bar at the foot of the sheet, as iOS 26 sets a search over a list in a sheet (`.searchable`): on iOS a bottom
- * `Toolbar` over the content, which scrolls on under it into its soft edge and ends 7 over its field; the field stands
+ * `Toolbar` over the content, which scrolls on under it into its soft edge and ends 7 over its field (the edge shows
+ * only while rows run on under the field, not in a sheet whose rows end over it); the field stands
  * 28 from the sheet's sides and 28 over the screen's edge, and over the keyboard 8 from the sides and 7 over it, an
  * ending X 12 after it (iOS 27.2). In a sheet as tall as its content the sheet keeps the height it had at its fullest,
  * so a query that leaves fewer rows does not move the field. On Android the search stands at the top of the content,
@@ -983,8 +984,12 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
           style={[styles.iosToolbar, { bottom: footer ? footerHeight : Math.max(0, keyboard - floatInset) }, motion]}
           testID={footToolbar.props.testID}
         >
+          {/* iOS's soft edge under the bar only while rows run on under it: a sheet whose rows end over the field
+              (as tall as its content, or scrolled to its end) shows them whole, as iOS 27.2's searchable sheet */}
+          {underToolbar ? <SoftBarBottomEdge fill={background} /> : null}
           <Toolbar
             placement="bottom"
+            background="none"
             canvasColor={background}
             scrolled={underToolbar}
             safeArea={!keyboard && !footer}

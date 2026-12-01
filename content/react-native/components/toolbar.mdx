@@ -227,8 +227,8 @@ import { DotsVertical, Phone } from "@plexui/react-native/icons"
   {/* The picture and the name; a press opens the conversation's details */}
   <Toolbar.Title
     avatar={<Avatar name="Lake trip" variant="gradient" />}
-    avatarPlacement={placement} // "end": a messenger's, the picture at the bar's end; "top": Messages'
-    subtitle={placement === "end" ? "3 members" : undefined}
+    avatarPlacement={placement} // "end": a messenger's, the picture at the bar's end; "start": from the start; "top": Messages'
+    subtitle={placement !== "top" ? "3 members" : undefined}
     onPress={openDetails}
   >
     Lake trip
@@ -237,6 +237,14 @@ import { DotsVertical, Phone } from "@plexui/react-native/icons"
     <Toolbar.Trailing>
       <IconButton icon={<Phone />} accessibilityLabel="Call" />
       <IconButton icon={<DotsVertical />} accessibilityLabel="More" />
+    </Toolbar.Trailing>
+  ) : placement === "start" ? (
+    <Toolbar.Trailing>
+      <Toolbar.Group aria-label="Conversation actions">
+        <IconButton icon={<Video />} accessibilityLabel="Video call" />
+        <IconButton icon={<Phone />} accessibilityLabel="Call" />
+        <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" />
+      </Toolbar.Group>
     </Toolbar.Trailing>
   ) : null}
 </Toolbar>`
@@ -329,7 +337,7 @@ Move between an app's top-level sections with a [Tab Bar](/react-native/componen
 
 ### Conversation
 
-<ComponentPreview details={<>A conversation&apos;s bar: <code>Toolbar.Title</code> with an <code>avatar</code> stands the person&apos;s picture beside their name, and <code>onPress</code> makes them one button that opens the conversation&apos;s details. On iOS it is Messages&apos; bar, measured on the iOS 27.2 simulator: the picture 60pt in the middle, its top on Back&apos;s, over a glass capsule 33pt tall with the name (17pt Semibold) 14pt in and, with <code>onPress</code>, a chevron in the tertiary gray 6.67pt after it; the picture covers the capsule&apos;s top 5.33pt, the bar&apos;s items stand at the top of its row and the bar grows to the capsule. On Android it is Google Messages&apos; bar: the title from the start, the picture 36dp 8dp after Back and the name 12dp after it, 18sp Regular in the opaque bar (<code>background="hard"</code>, as here). <code>avatarPlacement=&quot;end&quot;</code> sets it on iOS as a messenger does, measured on its conversation (430pt @3x): the name (17pt Semibold) over its <code>subtitle</code>, a status such as last seen recently (12pt in the secondary gray), centered in a glass capsule 44pt tall with the text 14pt in, at least 150 wide for its text (178 the capsule, less where the bar&apos;s middle has no room between its items), and the picture at 38pt in a glass circle of 44pt as the bar&apos;s last item, a press on either opening the details. <code>typing</code> puts who is typing in the status&apos;s place: the messenger&apos;s three dots in the accent before &quot;typing&quot; (<code>true</code>, a conversation of two) or the names (&quot;Sam&quot;, &quot;Sam and Mia&quot;, &quot;Sam and 2 others&quot;), the line going sliding 4 down as it fades and the one coming 4 from above, in 0.2s. A floating bar of a conversation stands over the messenger&apos;s edge: its <code>canvasColor</code> at 85% from the screen&apos;s top to 34 under the bar, fading out over the 80 after it, so the transcript fades into the canvas under the bar (a <code>background</code> set keeps its own). Android keeps Google Messages&apos; bar, its subtitle in place: Google Messages shows typing in the transcript. An Avatar takes the size; another picture is cut to the circle. <code>TOOLBAR_CONVERSATION</code> holds the measures.</>} code={conversationCode} previewMinHeight={168}>
+<ComponentPreview details={<>A conversation&apos;s bar: <code>Toolbar.Title</code> with an <code>avatar</code> stands the person&apos;s picture beside their name, and <code>onPress</code> makes them one button that opens the conversation&apos;s details. On iOS it is Messages&apos; bar, measured on the iOS 27.2 simulator: the picture 60pt in the middle, its top on Back&apos;s, over a glass capsule 33pt tall with the name (17pt Semibold) 14pt in and, with <code>onPress</code>, a chevron in the tertiary gray 6.67pt after it; the picture covers the capsule&apos;s top 5.33pt, the bar&apos;s items stand at the top of its row and the bar grows to the capsule. On Android it is Google Messages&apos; bar: the title from the start, the picture 36dp 8dp after Back and the name 12dp after it, 18sp Regular in the opaque bar (<code>background="hard"</code>, as here). <code>avatarPlacement=&quot;end&quot;</code> sets it on iOS as a messenger does, measured on its conversation (430pt @3x): the name (17pt Semibold) over its <code>subtitle</code>, a status such as last seen recently (12pt in the secondary gray), centered in a glass capsule 44pt tall with the text 14pt in, at least 150 wide for its text (178 the capsule, less where the bar&apos;s middle has no room between its items), and the picture at 38pt in a glass circle of 44pt as the bar&apos;s last item, a press on either opening the details. <code>typing</code> puts who is typing in the status&apos;s place: the messenger&apos;s three dots in the accent before &quot;typing&quot; (<code>true</code>, a conversation of two) or the names (&quot;Sam&quot;, &quot;Sam and Mia&quot;, &quot;Sam and 2 others&quot;), the line going sliding 4 down as it fades and the one coming 4 from above, in 0.2s. <code>avatarPlacement=&quot;start&quot;</code> sets the title from the bar&apos;s start, so its trailing items keep their room (video, call and More in a glass group, or More alone), measured on a messenger&apos;s conversation on iOS 26 (430pt @3x): no glass of its own, the picture 40pt 8.67pt after Back&apos;s circle and centered on its row, the name 8.67pt after the picture in 17pt Semibold over its <code>subtitle</code> in 13pt in the secondary gray, their baselines 14pt apart and the pair centered on the picture (the name alone in the row&apos;s middle); the name is cut short with an ellipsis before the trailing items, the picture and the name are one press that dims them, and <code>typing</code> takes the status&apos;s place there too, the dots from the name&apos;s start. A floating bar of a conversation stands over the messenger&apos;s edge: its <code>canvasColor</code> at 85% from the screen&apos;s top to 34 under the bar, fading out over the 80 after it, so the transcript fades into the canvas under the bar (a <code>background</code> set keeps its own). Android keeps Google Messages&apos; bar, its subtitle in place: Google Messages shows typing in the transcript. An Avatar takes the size; another picture is cut to the circle. <code>TOOLBAR_CONVERSATION</code> holds the measures.</>} code={conversationCode} previewMinHeight={168}>
   <RNExample demo="toolbar/Conversation" />
 </ComponentPreview>
 
@@ -355,6 +363,7 @@ Move between an app's top-level sections with a [Tab Bar](/react-native/componen
 | `background="hard"`, top | An opaque bar of the canvas color with a hairline, once content is under it | The classic bar: 56dp in the cards' color with a 3dp shadow, plain icons in 48dp targets, a Medium 18 title from 72dp |
 | `Toolbar.Title avatar` | Messages: the picture 60pt over the name's glass capsule of 33pt, a chevron with `onPress` | Google Messages: the picture 36dp and the name from the start, 18sp |
 | `avatarPlacement="end"` | A messenger's: the name over its status in a glass capsule of 44pt, the picture 38pt in a glass circle of 44pt at the end | As `top`: Google Messages' bar |
+| `avatarPlacement="start"` | From the start: the picture 40pt after Back, the name 17pt over its 13pt status beside it, no glass; the trailing items keep their room | As `top`: Google Messages' bar |
 
 iOS calls only the bottom bar a toolbar; here `Toolbar` is both bars, and `placement` picks one.
 
@@ -387,8 +396,8 @@ iOS calls only the bottom bar a toolbar; here `Toolbar` is both bars, and `place
   { prop: "numberOfLines", type: "number", default: "1", description: "Lines of the title before it truncates" },
   { prop: "avatar", type: "ReactNode", description: "A conversation's title: the person's picture with the name, over the name's glass capsule on iOS and before it on Android. An Avatar takes the size (60 on iOS, 36 on Android); another picture is cut to the circle" },
   { prop: "onPress", type: "() => void", description: "With avatar: the picture and the name are one button, named by the name, that opens the conversation's details; on iOS a chevron follows the name (top). Unset, the title is the bar's header" },
-  { prop: "typing", type: "ReactNode", description: "Who is typing, on iOS with avatarPlacement=\"end\": the messenger's three dots in the accent before it, in the subtitle's place; true writes \"typing\", a group's names as the messenger writes them (\"Sam\", \"Sam and Mia\", \"Sam and 2 others\"). Android keeps its subtitle" },
-  { prop: "avatarPlacement", type: '"top" | "end"', default: '"top"', description: "Where the picture stands on iOS: over the name's capsule as Messages, or at the bar's end in a glass circle, the name over its subtitle in a glass capsule of 44, as a messenger. Android sets it from the start either way" },
+  { prop: "typing", type: "ReactNode", description: "Who is typing, on iOS with avatarPlacement=\"end\" or \"start\": the messenger's three dots in the accent before it, in the subtitle's place; true writes \"typing\", a group's names as the messenger writes them (\"Sam\", \"Sam and Mia\", \"Sam and 2 others\"). Android keeps its subtitle" },
+  { prop: "avatarPlacement", type: '"top" | "start" | "end"', default: '"top"', description: "Where the picture stands on iOS: over the name's capsule as Messages; at the bar's end in a glass circle, the name over its subtitle in a glass capsule of 44, as a messenger; or from the bar's start, the picture 40 beside the name over its subtitle, the title set from the start so the trailing items keep their room. Android sets it from the start either way" },
 ]} />
 
 ### Toolbar.Group

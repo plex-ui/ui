@@ -401,12 +401,14 @@ export type ToolbarTitleProps = {
   /**
    * Where a conversation's picture stands on iOS: `top`, over the name's capsule, as Messages sets it; `end`, in a
    * glass circle at the bar's end, the name over the `subtitle` (a status: "last seen recently") in a glass capsule in
-   * the middle, as a messenger's conversation sets its bar. Android keeps the picture at the start beside the name,
-   * the subtitle under it. @default "top"
+   * the middle, as a messenger's conversation sets its bar; `start`, after the leading items with the name over the
+   * `subtitle` beside it, the bar's title from the start, so the trailing items keep their room (a messenger's bar
+   * with a call and More at its end). Android keeps the picture at the start beside the name, the subtitle under it.
+   * @default "top"
    */
-  avatarPlacement?: "top" | "end"
+  avatarPlacement?: "top" | "start" | "end"
   /**
-   * Someone in the conversation is typing, on iOS with `avatarPlacement="end"`: the subtitle's place shows the
+   * Someone in the conversation is typing, on iOS with `avatarPlacement="end"` or `"start"`: the subtitle's place shows the
    * messenger's three dots before who types, in the accent. `true` writes "typing" (a conversation of two); in a group
    * the name, as the messenger writes it: "Sam", "Sam and Mia", "Sam and 2 others". The status comes back when it is
    * unset; each slides in 4 from above as the other slides 4 down, in 0.2s. Android keeps its subtitle: Google Messages
@@ -431,6 +433,11 @@ export const TOOLBAR_CONVERSATION = {
   // the name 17 semibold over a 12pt status (baselines 20.67 and 36 from its top, measured); the picture 38 in a glass
   // circle 44 at the bar's end
   iosEnd: { capsule: 44, inset: 14, minText: 150, sides: 70, avatar: 38, circle: 44 },
+  // `avatarPlacement="start"`, a messenger's conversation on iOS 26, measured at 430pt @3x: no glass of its own; the
+  // picture 40, 8.67 after Back's circle and centered on its row, the name 8.67 after the picture, 17 semibold, over its
+  // status 13 regular in the secondary label, their baselines 14 apart and the pair centered on the picture; alone the
+  // name stands in the middle of the row. The name is cut short before the trailing items
+  iosStart: { avatar: 40, gap: 8.67, name: 17, nameLine: 20, status: 13, statusLine: 16, baselines: 14 },
   android: { avatar: 36, start: 8, gap: 12 },
 } as const
 
@@ -650,6 +657,7 @@ function ConversationTitle({ title, plain, afterLeading, room }: { title: Toolba
     // The name over its status in a glass capsule; the picture is the bar's last item (EndAvatar)
     return <EndTitle title={title} role={role} room={room} />
   }
+  if (title.avatarPlacement === "start") return <StartTitle title={title} role={role} afterLeading={afterLeading} />
   const m = TOOLBAR_CONVERSATION.ios
   // The chevron's glyph is 7 of 21 wide and 12.25 tall, 7.875 in from its box's start and 6.125 from its end
   const box = 21
@@ -705,11 +713,75 @@ function EndTitle({ title, role, room }: { title: ToolbarTitleProps; role: objec
   )
 }
 
+/** Where a line of `size` on `lineHeight` puts its baseline under the line's top (the kit's Inter metrics). */
+const baselineIn = (lineHeight: number, size: number) => (lineHeight - size * 1.21) / 2 + size * 0.968
+
+/**
+ * A conversation's picture and name from the bar's start (`avatarPlacement="start"`, iOS): the picture beside the name
+ * over its status or who is typing, one press for the details, the name cut short where the bar's end items begin.
+ */
+function StartTitle({ title, role, afterLeading }: { title: ToolbarTitleProps; role: object; afterLeading: boolean }) {
+  const theme = useTheme()
+  const s = TOOLBAR_CONVERSATION.iosStart
+  const press = title.onPress
+  const typing = title.typing != null && title.typing !== false
+  const subtitle = typing || (title.subtitle != null && title.subtitle !== false)
+  const nameLine = { fontSize: s.name, lineHeight: s.nameLine }
+  const statusLine = { fontSize: s.status, lineHeight: s.statusLine }
+  // The status's line under the name's, so their baselines stand 14 apart
+  const statusTop = s.baselines - (s.nameLine - baselineIn(s.nameLine, s.name)) - baselineIn(s.statusLine, s.status)
+  // The first dot's left edge on the name's start
+  const dotsIn = TYPING_DOTS.centers[0] - TYPING_DOTS.max / 2
+  const status = typing ? (
+    <View style={styles.startTyping}>
+      <View style={{ width: TYPING_DOTS.width, height: s.statusLine, marginStart: -dotsIn }}>
+        <View style={{ position: "absolute", top: (s.statusLine - TYPING_DOTS.height) / 2 }}>
+          <TypingDots color={textColor(theme, "accent")} still={theme.reducedMotion} />
+        </View>
+      </View>
+      <Text numberOfLines={1} color="accent" style={[statusLine, styles.conversationName]}>
+        {title.typing === true ? "typing" : title.typing}
+      </Text>
+    </View>
+  ) : (
+    <Text numberOfLines={1} color={theme.colors.labelSecondary} style={statusLine}>
+      {title.subtitle}
+    </Text>
+  )
+  return (
+    <Pressable
+      {...role}
+      onPress={press}
+      disabled={!press}
+      // Beside Back the bar's gap of 10 becomes the picture's 8.67; a press dims the pair, as a plain item's
+      style={({ pressed }) => [
+        styles.conversationRow,
+        styles.startTitle,
+        { minHeight: theme.length("--toolbar-top-item-size", 44), marginStart: afterLeading ? s.gap - theme.length("--toolbar-top-item-gap", 10) : 0, opacity: pressed && press ? 0.6 : 1 },
+      ]}
+    >
+      {avatarAt(title.avatar, s.avatar)}
+      <View style={[styles.conversationName, styles.startLines, { marginStart: s.gap }]}>
+        <Text numberOfLines={1} weight="semibold" style={nameLine}>
+          {title.children}
+        </Text>
+        {subtitle ? (
+          <View style={{ marginTop: statusTop }}>
+            <SwapLine id={typing ? "typing" : "status"} still={theme.reducedMotion} start>
+              {status}
+            </SwapLine>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  )
+}
+
 /**
  * A status line that changes as the messenger's does: the one going slides 4 down as it fades, the one coming 4 from
- * above as it shows, in 0.2s.
+ * above as it shows, in 0.2s. `start` keeps both lines at the start (a title set from the start) rather than centered.
  */
-function SwapLine({ id, still, children }: { id: string; still: boolean; children: ReactNode }) {
+function SwapLine({ id, still, start = false, children }: { id: string; still: boolean; start?: boolean; children: ReactNode }) {
   // The line shown (its id and its last content, which goes as the next comes) and each change's run of the swap
   const [shown, setShown] = useState({ id, children })
   const [leaving, setLeaving] = useState<ReactNode>(null)
@@ -731,15 +803,15 @@ function SwapLine({ id, still, children }: { id: string; still: boolean; childre
     return () => swap.stop()
   }, [swaps, progress])
   return (
-    <View style={styles.swap}>
-      <Animated.View style={{ opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }] }}>
+    <View style={[styles.swap, start ? styles.swapStart : null]}>
+      <Animated.View style={{ maxWidth: "100%", opacity: progress, transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [-4, 0] }) }] }}>
         {children}
       </Animated.View>
       {leaving != null ? (
         <Animated.View
           pointerEvents="none"
           {...UNSEEN_COPY}
-          style={[styles.swapLeaving, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 4] }) }] }]}
+          style={[styles.swapLeaving, start ? styles.swapStart : null, { opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [0, 4] }) }] }]}
         >
           {leaving}
         </Animated.View>
@@ -841,8 +913,10 @@ function ToolbarRoot({
   // A conversation's title stands from the start on Android, as Google Messages sets it
   const conversation = title?.props.avatar != null
   // Messages' picture over the name: the bar's items stand at the top of the taller title
-  const avatarOnTop = conversation && title.props.avatarPlacement !== "end"
-  const titleAlign = titleAlignProp ?? (plain || (theme.isAndroid && conversation) ? "start" : "center")
+  const avatarPlacement = title?.props.avatarPlacement ?? "top"
+  const avatarOnTop = conversation && avatarPlacement === "top"
+  // A picture from the start sets the title from the start on iOS too
+  const titleAlign = titleAlignProp ?? (plain || (conversation && (theme.isAndroid || avatarPlacement === "start")) ? "start" : "center")
   const bar = { placement, plain }
   // Android's bars keep their title in the row: no large title
   const large = top && titleStyle === "large" && !theme.isAndroid
@@ -941,9 +1015,9 @@ function ToolbarRoot({
   // the blurred content, eased out toward the bar's bottom (SoftTopEdge); under the bottom bar its fade of the tabs,
   // from 8 above the tab bar's line: the screen's color fading in over 60dp in
   // four even steps (0, 0x60, 0xB0, 0xE8 of 285) and staying at 0xE8/285 (81%) down to the edge
-  // A conversation's bar on iOS (its picture at the end), floating, draws the messenger's edge over the transcript
+  // A conversation's bar on iOS (its picture at the end or the start), floating, draws the messenger's edge over the transcript
   // unless a background is set
-  const conversationEdge = background == null && top && !android && floating && title?.props.avatar != null && title.props.avatarPlacement === "end"
+  const conversationEdge = background == null && top && !android && floating && conversation && avatarPlacement !== "top"
   const backdrop = conversationEdge ? (
     <SoftTopFade fill={withAlpha(canvas, CONVERSATION_EDGE.alpha)} below={CONVERSATION_EDGE.below} tail={CONVERSATION_EDGE.tail} stops={CONVERSATION_EDGE.stops} />
   ) : plain ? (
@@ -1271,7 +1345,7 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
   const top = (now.placement ?? "top") === "top"
   const large = (bar: FrameOf) => top && !android && bar.titleStyle === "large"
   // A title's text is the screen's own; its shape sets the row's height
-  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image, avatar: bar.title.props.avatar != null, end: bar.title.props.avatarPlacement === "end" })
+  const shape = (bar: FrameOf) => (bar.title == null ? null : { large: large(bar), subtitle: bar.title.props.subtitle != null, lines: bar.title.props.numberOfLines, image: bar.title.props.image, avatar: bar.title.props.avatar != null, placement: bar.title.props.avatarPlacement ?? "top" })
   const size = (style: StyleProp<ViewStyle>) => {
     const flat = StyleSheet.flatten(style) ?? {}
     return [flat.height, flat.minHeight, flat.maxHeight, flat.paddingTop, flat.paddingBottom, flat.paddingVertical, flat.padding].join()
@@ -1748,6 +1822,11 @@ const styles = StyleSheet.create({
   typing: { alignSelf: "center", maxWidth: "100%" },
   typingDots: { position: "absolute", end: "100%" },
   swap: { alignSelf: "stretch", alignItems: "center" },
+  swapStart: { alignItems: "flex-start" },
+  startTyping: { flexDirection: "row", alignItems: "center", maxWidth: "100%" },
+  // The pair hugs its words, so the press is theirs and not the bar's whole middle; the name cuts its line in the room
+  startTitle: { alignSelf: "flex-start", maxWidth: "100%" },
+  startLines: { minWidth: 0 },
   swapLeaving: { position: "absolute", top: 0, start: 0, end: 0, alignItems: "center" },
   endAvatar: { alignItems: "center", justifyContent: "center" },
   conversationRow: { flexDirection: "row", alignItems: "center", minWidth: 0 },

@@ -7,7 +7,7 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
-## @plexui/react-native 0.46.0 (2026-12-01)
+## @plexui/react-native 0.49.0 (2026-12-01)
 
 ### Added
 
@@ -21,13 +21,71 @@ This changelog documents significant updates, bug fixes, and improvements to com
 ### Fixed
 
 - [Emoji Keyboard](/react-native/components/emoji-keyboard) and [System Keyboard](/react-native/components/system-keyboard): the composer's emoji button no longer scrolls and rebuilds the screen (owner: "a press scrolls everything and rebuilds everything"). The panel takes the drawn keys' place in one frame and gives it back the same way, so the composer and the conversation stay still. With no keys up it rises as they would, the composer riding it. In a search the keys rise under the panel as it gives up their height, and go back the same way on Cancel.
-
 - [Context Menu](/react-native/components/context-menu) and [Emoji Keyboard](/react-native/components/emoji-keyboard): on a phone a strip item takes the first press while the field's keys are up; the press no longer goes to putting the keys down.
 - [Emoji Keyboard](/react-native/components/emoji-keyboard) and [System Keyboard](/react-native/components/system-keyboard): with the device's reduced motion the panel and the keys stand in place at once, as in a browser that asks for it.
 
 ### Docs
 
 - [Emoji Keyboard](/react-native/components/emoji-keyboard): the strip, the feelings and the swap with the keys. [Context Menu](/react-native/components/context-menu): the back arrow and the kept strip.
+
+## @plexui/react-native 0.48.0 (2026-12-01)
+
+### Added
+
+- [`ListItem`](/react-native/components/list) `selection={{ checked, onCheckedChange }}`: a row of a list to pick several from, as a list in edit mode. On iOS the selection circle (the 22pt [Checkbox](/react-native/components/checkbox)) leads the row at its inset and the row's content moves 40.67pt in after it, as iOS 27.2's List in edit mode moves its text, so a 40pt picture stands 18.67pt after the circle; on Android Material's checkbox stands at the row's end. The whole row toggles it, and the circle is the row's one element for a screen reader, a checkbox named by the label.
+
+### Fixed
+
+- [`BottomSheet.Toolbar`](/react-native/components/bottom-sheet) on iOS shows its soft edge only while rows run on under the search, as iOS 27.2's searchable sheet: in a sheet whose rows end over the field (as tall as its content, or scrolled to its end) the last row stands whole instead of fading under the edge.
+
+### Docs
+
+- [List](/react-native/components/list): Pick several, a list of people with the selection circles; `selection` in the API. [Bottom Sheet](/react-native/components/bottom-sheet): when the search's soft edge shows.
+
+### Example
+
+- The Lists screen's Add people, rows with a 40 picture to pick from, tested for the circle's and the picture's places, the checkbox's name and state, and the row's press on both platforms; a probe of the sheet's search with and without rows under its field.
+
+## @plexui/react-native 0.47.1 (2026-12-01)
+
+### Fixed
+
+- [`ConversationList.Item`](/react-native/components/conversation-list) on Android keeps a group's `author` before a message given as an element (a photo's mark) or a number, as iOS does; before, the author was dropped.
+- [`AvatarStrip`](/react-native/components/conversation-list#avatar-strip): the ring follows the picture's size when `--avatar-strip-avatar-size` changes it (it keeps its distance from the picture, and the item widens with it), where a larger picture hid the ring; an item grows with a larger system text size instead of cutting its second line.
+
+### Example
+
+- The Conversations screen's photo row is a group's, its author before the photo's mark, tested on Android.
+
+## @plexui/react-native 0.47.0 (2026-12-01)
+
+### Added
+
+- [`ConversationList`](/react-native/components/conversation-list) and `ConversationList.Item`: a messenger's conversations, a row each with its picture, name, last message, time, unread count and state. On iOS a row is drawn as a messenger's open-source chat list draws it at the default text size: 76 tall with two lines of the message always kept, so every row is as tall; the picture 60 16 in and 8 down; the name 16 semibold and the time 14 on baselines 23.33 and 23; the message 15 on baselines 41 and 60, a group's author on a line of its own over one line of it; the counter 20 tall from 39 down, gray when muted; the pin in its place while nothing is unread, a pinned row on a light gray; the checks, the clock and the failed mark before the time; a hairline from the words' start, across under the last pinned row and the last. On Android it is Material 3's two-line list item as Google Messages sets its conversations: 72 tall, a 40 picture, an unread conversation in bold, Material's large badge, no hairlines. A row is one button for a screen reader, and a [`ContextMenu.Trigger`](/react-native/components/context-menu) around it opens the conversation's menu on a touch and hold.
+- [`AvatarStrip`](/react-native/components/conversation-list#avatar-strip): a row of people over a list, as a messenger's stories. On iOS the items are 60 wide and 14 apart and spread over the width while they fit; the picture 52 in a ring on a radius of 30.66, 2.33 in the accent while unseen and 1.33 in the separator's color once seen; the name 11 under it, at half its color once seen, and a second line such as "2d left". The first item may be a tile with a symbol and a counter, or the reader's own picture with a "+". On Android Material's sizes: a 56 picture in a ring of 2, items 64 wide and 8 apart.
+- `formatConversationCount` shortens a count as the messenger does (1.2K, 12K, 1M); `CONVERSATION_LIST` and `AVATAR_STRIP` hold the measures; the colors and sizes are tokens of their own (`--conversation-*`, `--avatar-strip-*`).
+
+### Docs
+
+- [Conversation List](/react-native/components/conversation-list): a chats screen with the bar's filled compose button, the strip and a row of every kind, the first row taking every setting; the strip alone with its first item, a second line and its spreading; the Platforms table and the API.
+
+### Example
+
+- A Conversations screen, tested for the rows' measures on both platforms, the counters, the checks, a long title giving way to the time, the rows' names and menus, and the strip's measures and rings.
+
+## @plexui/react-native 0.46.0 (2026-12-01)
+
+### Added
+
+- [`Toolbar.Title`](/react-native/components/toolbar) `avatarPlacement="start"`: a conversation's bar on iOS with the picture and the name from the start, so the trailing items keep their room (More alone, or video, call and More in a glass group). Measured on a messenger's conversation on iOS 26 at 430pt @3x: no glass of its own, the picture 40 8.67 after Back's circle and centered on its row, the name 8.67 after the picture in 17 semibold over its `subtitle` in 13 regular in the secondary label, their baselines 14 apart and the pair centered on the picture; the name alone stands in the row's middle and is cut short with an ellipsis before the trailing items. The picture and the name are one press (`onPress`) that dims them, apart from the trailing buttons' own. `typing` takes the status's place as with `"end"`, the dots from the name's start; `subtitle` and `accessibilityLabel` work as before. Android is unchanged. A floating bar of this kind stands over the messenger's edge, as `"end"` does.
+
+### Docs
+
+- [Toolbar](/react-native/components/toolbar): Conversation's `avatarPlacement` setting takes `start`, with video, call and More at the bar's end; the Platforms table and the API.
+
+### Example
+
+- The chat screen's bars from the start (More, and a long name cut before a group), tested for the measures, the presses and typing; the example app lists `libphonenumber-js`, which [PhoneInput](/react-native/components/phone-input) imports, so a clean install bundles again.
 
 ## @plexui/react-native 0.45.0 (2026-12-01)
 

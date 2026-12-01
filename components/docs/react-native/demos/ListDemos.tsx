@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Checkbox, List, ListDisclosure, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
+import { Avatar, Checkbox, List, ListDisclosure, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
 import { Calendar, Clock, Globe } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -217,5 +217,34 @@ export const DisclosureRows = docsDemo(function DisclosureRows() {
         </List>
       </RNScreen>
     </>
+  );
+});
+
+/** The people a group adds, one picked */
+const PEOPLE = ['Anna Berg', 'Mia Chen', 'Sam Rivera'];
+
+/**
+ * A list to pick several from, as a list in edit mode: on iOS the selection circle leads each row and the picture moves
+ * in after it, on Android Material's checkbox stands at the end; a press anywhere on a row picks it.
+ */
+export const PickSeveral = docsDemo(function PickSeveral() {
+  const [picked, setPicked] = useState<string[]>(['Mia Chen']);
+  return (
+    <RNScreen grouped headerFirst minHeight={240}>
+      <List header="Add people" footer={picked.length === 0 ? 'No one picked' : `${picked.length} picked`}>
+        {PEOPLE.map((name) => (
+          <ListItem
+            key={name}
+            label={name}
+            leading={<Avatar name={name} variant="gradient" size={40} />}
+            leadingSize={40}
+            selection={{
+              checked: picked.includes(name),
+              onCheckedChange: (next: boolean) => setPicked((old) => (next ? [...old, name] : old.filter((item) => item !== name))),
+            }}
+          />
+        ))}
+      </List>
+    </RNScreen>
   );
 });

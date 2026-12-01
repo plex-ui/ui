@@ -1,0 +1,194 @@
+---
+title: Conversation List
+description: A messenger's conversations, a row each with its picture, name, last message, time, unread count and state, and the people's strip over them.
+metaDescription: A messenger's chat list as iOS messengers draw it and as Material 3's two-line list item on Android, with the last message in two lines, a group's author, the time, the unread counter, muted and pinned conversations, the reader's own message's checks, and a strip of round pictures in rings over the list.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { AvatarStrip, Button, ContextMenu, ConversationList, IconButton, Toolbar, useTheme } from "@plexui/react-native"
+import { CameraPhoto, ComposeEditSquare, Pin, RemoveTrash, SoundOffSpeaker } from "@plexui/react-native/icons"
+
+// The first row's settings
+const [unreadCount, setUnreadCount] = useState(3)
+const [status, setStatus] = useState() // "sending" | "sent" | "read" | "failed"
+const [author, setAuthor] = useState(true)
+const [muted, setMuted] = useState(false)
+const [pinned, setPinned] = useState(true)
+
+<Toolbar floating scrolled={scrolled}>
+  <Toolbar.Leading>
+    <Button variant="ghost">Edit</Button>
+  </Toolbar.Leading>
+  <Toolbar.Title>Chats</Toolbar.Title>
+  <Toolbar.Trailing>
+    <IconButton variant="solid" color="primary" icon={<ComposeEditSquare />} accessibilityLabel="New message" onPress={compose} />
+  </Toolbar.Trailing>
+</Toolbar>
+
+<AvatarStrip
+  accessibilityLabel="Stories"
+  items={[
+    { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
+    { key: "anna", label: "Anna", seen: false, onPress: () => openStory("anna") },
+    { key: "mia", label: "Mia", seen: true, onPress: () => openStory("mia") },
+  ]}
+/>
+
+<ConversationList>
+  <ConversationList.Item
+    title="Lake trip"
+    author={author ? "Anna" : undefined}
+    message="The cabin is booked for Saturday, bring warm socks"
+    time="9:41"
+    unreadCount={unreadCount}
+    status={status}
+    muted={muted}
+    pinned={pinned}
+    onPress={() => open("lake-trip")}
+  />
+  {/* A touch and hold opens the conversation's menu */}
+  <ContextMenu>
+    <ContextMenu.Trigger>
+      <ConversationList.Item title="Sam Rivera" message="Did you see the photos from the lake?" time="8:57" unreadCount={12} onPress={() => open("sam")} />
+    </ContextMenu.Trigger>
+    <ContextMenu.Content aria-label="Sam Rivera">
+      <ContextMenu.Item icon={<Pin />} onSelect={pin}>Pin</ContextMenu.Item>
+      <ContextMenu.Item icon={<SoundOffSpeaker />} onSelect={mute}>Mute</ContextMenu.Item>
+      <ContextMenu.Separator />
+      <ContextMenu.Item icon={<RemoveTrash />} danger onSelect={remove}>Delete</ContextMenu.Item>
+    </ContextMenu.Content>
+  </ContextMenu>
+  <ConversationList.Item title="Mia Chen" message="See you at the station" time="9:12" status="read" onPress={() => open("mia")} />
+  <ConversationList.Item title="Climbing club" author="Leo" message="Who has the long rope?" time="8:30" unreadCount={1280} muted onPress={() => open("club")} />
+</ConversationList>`
+
+export const stripCode = `import { AvatarStrip } from "@plexui/react-native"
+import { CameraPhoto } from "@plexui/react-native/icons"
+
+<AvatarStrip
+  accessibilityLabel="Stories"
+  items={[
+    // The first item: a tile with a symbol and a counter, or the reader's own picture with a "+"
+    { key: "moments", label: "Moments", icon: CameraPhoto, count: 3, onPress: openMoments },
+    // { key: "me", label: "My story", add: true, onPress: addStory },
+    { key: "anna", label: "Anna", sublabel: "2d left", seen: false, onPress: () => openStory("anna") },
+    { key: "sam", label: "Sam Rivera", seen: false, imageUrl: sam.photo, onPress: () => openStory("sam") },
+    { key: "mia", label: "Mia", seen: true, onPress: () => openStory("mia") },
+  ]}
+/>`
+
+<UsageBlock>{`import { AvatarStrip, ConversationList } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+<span id="unread-count" />
+<span id="status" />
+<span id="author" />
+<span id="muted" />
+<span id="pinned" />
+<span id="strip" />
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A messenger&apos;s chats: the bar with Edit, the title and a filled compose button, the people over the list in an <code>AvatarStrip</code>, then a row for each conversation. The first row takes every setting under the example; a press opens a conversation, and a touch and hold on Sam Rivera opens its menu.</p>
+  <p>On iOS a row is drawn as a messenger&apos;s open-source chat list draws it at the default text size: 76 tall, the picture 60 from 16 in and 8 down, the words from 86 to 16 before the end. The name is 16 semibold on a baseline 23.33 down, the time 14 at the end on 23. The last message is 15 in the secondary gray on baselines 41 and 60, and every row keeps both lines, so one line, two lines and no message make rows of one height. A hairline runs under each row from the words&apos; start to 16 before the end; under the last pinned row and the last row it runs across.</p>
+  <p>On Android a row is Material 3&apos;s two-line list item, as Google Messages sets its conversations: 72 tall, a 40 picture 16 in, the name Body Large 16/24 and the message Body Medium 14/20, the time Label Small 11/16 at the end, no hairlines. An unread conversation sets its name, its message and its time in bold.</p>
+  <p><code>unreadCount</code> puts a counter at the row&apos;s end: on iOS 20 tall from 39 down with its digits 12 semibold, 5 in from its ends; on Android Material&apos;s large badge, 16 tall. It is the accent&apos;s, and gray when the conversation is <code>muted</code>. Counts from a thousand are shortened as the messenger shortens them: 1.2K, 12K, 1M (<code>formatConversationCount</code>).</p>
+  <p><code>status</code> is the state of the last message when it is the reader&apos;s own, drawn before the time: a clock while it is <code>sending</code>, one check once <code>sent</code>, two once <code>read</code>, in the accent, and a red mark with &quot;!&quot; when it <code>failed</code>.</p>
+  <p><code>author</code> names who wrote the last message in a group. On iOS it has a line of its own in the title&apos;s color over one line of the message (baselines 41 and 57); on Android it stands before the message, &quot;Leo: Who has the long rope?&quot;.</p>
+  <p><code>muted</code> puts a crossed speaker after the name and grays the counter. <code>pinned</code> keeps a pin at the row&apos;s end while nothing is unread; on iOS a pinned row stands on a light gray, as the messenger keeps its pinned conversations apart from the rest.</p>
+  <p>A row is one button for a screen reader, named by what it shows: the name, the state, the author and the message, the time, how many are unread, muted and pinned. <code>onLongPress</code> is a touch and hold of half a second, and a <code>ContextMenu.Trigger</code> around the row sets it, so the row lifts on the menu&apos;s preview.</p>
+</>} code={overviewCode} previewMinHeight={720}>
+  <RNExample demo="conversation-list/Overview" />
+</ComponentPreview>
+
+### Avatar strip
+
+<ComponentPreview details={<>
+  <p><code>AvatarStrip</code> is a row of people over a list, as a messenger&apos;s stories over its chats: round pictures with a name under each, scrolling sideways when they do not fit. On iOS the items are 60 wide and 14 apart, 12 from the sides; when they all fit they spread over the width and stand centered, as the messenger spreads a few, with gaps of 100 at most. The picture is 52 in a ring on a radius of 30.66: 2.33 wide in the accent while something is still to see (<code>seen</code> false), 1.33 in the separator&apos;s color once all is seen (<code>seen</code> true), and no ring when <code>seen</code> is unset. The name is 11 in one line under the ring, at half its color once seen.</p>
+  <p>The first item may be a tile: <code>icon</code> draws a symbol in a soft circle in place of a picture, and <code>count</code> a counter at its bottom end. The reader&apos;s own item takes <code>add</code>, a &quot;+&quot; in the accent at the picture&apos;s bottom end. Both stand in a rim of the screen&apos;s color, <code>canvasColor</code>. <code>sublabel</code> adds a second line under the name in the secondary color, as &quot;2d left&quot;.</p>
+  <p>On Android the strip takes Material&apos;s sizes: a 56 picture in a ring of 2 (1 once seen), items 64 wide and 8 apart, 16 from the sides, the name Label Medium 12/16 and the second line Label Small. A press dims an item on iOS and spreads a ripple in its circle on Android.</p>
+</>} code={stripCode} previewMinHeight={280}>
+  <RNExample demo="conversation-list/Strip" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 26 | Android |
+| --- | --- | --- |
+| Native component | None: a messenger&apos;s chat list | None: Material 3&apos;s two-line list item, as Google Messages&apos;s conversations |
+| Row | 76 tall, a 60 picture 16 in, two lines of the message always kept, a hairline from the words&apos; start | 72 tall, a 40 picture 16 in, one line of the message, no hairlines |
+| `unreadCount` | A 20 counter from 39 down, the accent&apos;s, gray when muted | Material&apos;s large badge, 16 tall; the row&apos;s words in bold |
+| `author` | A line of its own over one line of the message | Before the message, on its line |
+| `pinned` | A gray row, the pin at the end while nothing is unread | The pin at the end while nothing is unread |
+| `status` | A clock, one check, two checks in the accent, a red mark, before the time | The same, before the time |
+| Press | The row&apos;s gray highlight | A ripple |
+| `AvatarStrip` | A messenger&apos;s stories: 52 in a ring of 30.66, items 60 wide and 14 apart, spread over the width while they fit | Material&apos;s sizes: 56 in a ring of 2, items 64 wide and 8 apart |
+
+## API
+
+### ConversationList
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The rows: ConversationList.Item, each alone or in an element that wraps it, such as a ContextMenu. The list knows the last row and the last pinned one for the hairlines under them" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the list" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### ConversationList.Item
+
+<PropsTable data={[
+  { prop: "title", type: "ReactNode", description: "The conversation's name: a person, a group, a channel. One line, cut short before the time" },
+  { prop: "avatar", type: "ReactNode", description: "The picture: an Avatar, drawn at the row's size, or any element, cut round. Unset, a gradient Avatar of the title" },
+  { prop: "imageUrl", type: "string", description: "A picture for the Avatar the row draws itself" },
+  { prop: "source", type: "ImageSourcePropType", description: "A picture as an Image source for the Avatar the row draws itself; it wins over imageUrl" },
+  { prop: "message", type: "ReactNode", description: "The last message, text or an element such as a photo's mark. iOS keeps two lines for it in every row" },
+  { prop: "author", type: "string", description: "Who wrote the last message in a group: a line of its own on iOS, before the message on Android" },
+  { prop: "time", type: "string", description: "When the last message came, as the app words it: 9:41, Mon, 12.05.26" },
+  { prop: "unreadCount", type: "number", description: "The unread messages: a counter at the row's end, the accent's, gray when muted; from a thousand shortened to 1.2K" },
+  { prop: "muted", type: "boolean", default: "false", description: "A crossed speaker after the name, and a gray counter" },
+  { prop: "pinned", type: "boolean", default: "false", description: "The pin at the row's end while nothing is unread; on iOS a gray row" },
+  { prop: "status", type: '"sending" | "sent" | "read" | "failed"', description: "The last message is the reader's own: a clock, one check, two checks or a red mark before the time" },
+  { prop: "onPress", type: "() => void", description: "Called by a press on the row" },
+  { prop: "onLongPress", type: "() => void", description: "A touch and hold of half a second; a ContextMenu.Trigger around the row sets it" },
+  { prop: "longPressLabel", type: "string", description: "The name a screen reader gives the long press" },
+  { prop: "accessibilityLabel", type: "string", description: "The row's name for a screen reader. Unset: the name, the state, the author and the message, the time, the unread count, muted and pinned" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### AvatarStrip
+
+<PropsTable data={[
+  { prop: "items", type: "AvatarStripItem[]", description: "The people, in order; see below" },
+  { prop: "canvasColor", type: "string", default: "the theme's background", description: "The screen's color under the strip, for the rim round a counter and a \"+\"" },
+  { prop: "accessibilityLabel", type: "string", description: "A name for the strip itself, for a screen reader" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the strip" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### AvatarStripItem
+
+<PropsTable data={[
+  { prop: "key", type: "string", description: "The item's key in the strip" },
+  { prop: "label", type: "string", description: "The name under the picture, in one line" },
+  { prop: "sublabel", type: "string", description: "A second line under the name in the secondary color, as 2d left" },
+  { prop: "avatar", type: "ReactNode", description: "The picture: an Avatar, drawn at the strip's size, or any element, cut round" },
+  { prop: "imageUrl", type: "string", description: "A picture for the Avatar the strip draws itself" },
+  { prop: "source", type: "ImageSourcePropType", description: "A picture as an Image source; it wins over imageUrl" },
+  { prop: "icon", type: "ComponentType<IconProps>", description: "A symbol in a soft circle in place of a picture: the first tile of a strip" },
+  { prop: "seen", type: "boolean", description: "The ring: false while something is still to see (the accent), true once all is seen (the separator's color). Unset, no ring" },
+  { prop: "count", type: "number", description: "A counter at the picture's bottom end" },
+  { prop: "add", type: "boolean", default: "false", description: "A \"+\" at the picture's bottom end: the reader's own item, which adds to it" },
+  { prop: "onPress", type: "() => void", description: "Called by a press on the item" },
+  { prop: "onLongPress", type: "() => void", description: "A touch and hold" },
+  { prop: "accessibilityLabel", type: "string", description: "The item's name for a screen reader. Unset: the name, the second line, New while unseen and the count" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+`CONVERSATION_LIST` and `AVATAR_STRIP` hold the measures.
+
+### Tokens
+
+The row&apos;s colors: `--conversation-title-color`, `--conversation-message-color`, `--conversation-author-color`, `--conversation-time-color`, `--conversation-check-color`, `--conversation-clock-color`, `--conversation-failed-background`, `--conversation-counter-background`, `--conversation-counter-color`, `--conversation-counter-muted-background`, `--conversation-muted-icon-color`, `--conversation-pin-color`, `--conversation-pinned-background`, `--conversation-press-background`, `--conversation-pinned-press-background`, `--conversation-separator-color`. Its sizes: `--conversation-avatar-size` and `--conversation-row-height` (each with an `-android` twin), `--conversation-content-start`. The strip: `--avatar-strip-ring-unseen`, `--avatar-strip-ring-seen`, `--avatar-strip-avatar-size`, `--avatar-strip-spacing` and `--avatar-strip-inset` (each size with an `-android` twin).

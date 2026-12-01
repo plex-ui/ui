@@ -1,4 +1,4 @@
-import { Badge, Button, Card, List, ListItem, PageControl, Slider, Switch, Text, useTheme } from "@plexui/react-native"
+import { Avatar, Badge, Button, Card, List, ListItem, PageControl, Slider, Switch, Text, useTheme } from "@plexui/react-native"
 import { Bell, Globe, LockKeyHole, Moon, SoundOffSpeaker, SoundOnSpeaker } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Image, StyleSheet, View } from "react-native"
@@ -8,6 +8,9 @@ import { Section } from "../demo"
 export function ListsScreen() {
   const theme = useTheme()
   const [dark, setDark] = useState(false)
+  // The people picked in a list to pick several from
+  const [picked, setPicked] = useState<string[]>(["Mia Chen"])
+  const pick = (name: string) => (next: boolean) => setPicked((old) => (next ? [...old, name] : old.filter((item) => item !== name)))
   const [volume, setVolume] = useState(60)
   const [brightness, setBrightness] = useState(30)
   const [price, setPrice] = useState([100, 300])
@@ -33,6 +36,21 @@ export function ListsScreen() {
         <List header="People">
           <ListItem label="Jane Appleseed" leading={<Image source={photo} style={styles.photo} accessibilityIgnoresInvertColors />} onPress={() => setOpened("jane")} testID="row-photo" />
         </List>
+        <List header="Add people" testID="list-select">
+          {["Anna Berg", "Mia Chen", "Sam Rivera"].map((name) => (
+            <ListItem
+              key={name}
+              label={name}
+              leading={<Avatar name={name} variant="gradient" size={40} />}
+              leadingSize={40}
+              selection={{ checked: picked.includes(name), onCheckedChange: pick(name) }}
+              testID={`row-select-${name.split(" ")[0].toLowerCase()}`}
+            />
+          ))}
+        </List>
+        <Text variant="footnote" color="secondary" testID="list-picked">
+          Picked: {picked.join(", ") || "none"}
+        </Text>
         <Text variant="footnote" color="secondary" testID="list-value">
           Opened: {opened}
         </Text>

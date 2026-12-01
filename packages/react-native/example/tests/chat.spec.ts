@@ -485,6 +485,114 @@ test("iOS: a messenger's bar, the name over its status in a capsule of 44, the p
   await expect(page.getByText(`Details opened: ${before + 2}`)).toBeVisible()
 })
 
+/**
+ * A bar from the start on iOS (`avatarPlacement="start"`, measured on a messenger's conversation at 430pt @3x): the
+ * picture 40 8.67 after Back's circle and centered on it, the name 17 semibold 8.67 after the picture over its 13pt
+ * status, their baselines 14 apart and the pair centered on the picture, no glass round them; More keeps its circle at
+ * the end and its own press; a long name is cut short before a group at the end.
+ */
+test("iOS: a bar from the start, the picture 40 after Back, the name over its status, More with its own press", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bar = await page.getByTestId("chat-bar-start").evaluate((root) => {
+    const origin = root.getBoundingClientRect()
+    const at = (element: Element | null | undefined) => {
+      if (!element) return null
+      const box = element.getBoundingClientRect()
+      return { x: +(box.x - origin.x).toFixed(2), y: +(box.y - origin.y).toFixed(2), width: +box.width.toFixed(2), height: +box.height.toFixed(2) }
+    }
+    const title = root.querySelector('[role="button"][aria-label="Lake trip"]')!
+    const text = (content: string) => Array.from(title.querySelectorAll("div")).find((element) => element.textContent === content && element.children.length === 0)!
+    const name = text("Lake trip")
+    const status = text("3 members")
+    const picture = Array.from(title.querySelectorAll("div")).find((element) => {
+      const box = element.getBoundingClientRect()
+      return Math.abs(box.width - 40) < 0.3 && Math.abs(box.height - 40) < 0.3
+    })
+    // The baseline of a line: its box's top, the half-leading and Inter's ascent (0.968 of the size; its line 1.21)
+    const baseline = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      const size = parseFloat(getComputedStyle(element).fontSize)
+      const line = parseFloat(getComputedStyle(element).lineHeight)
+      return box.y - origin.y + (line - size * 1.21) / 2 + size * 0.968
+    }
+    return {
+      width: origin.width,
+      back: at(root.querySelector('[data-testid="chat-bar-start-back"]')),
+      more: at(root.querySelector('[data-testid="chat-bar-start-more"]')),
+      title: at(title),
+      picture: at(picture),
+      name: at(name),
+      baselines: [baseline(name), baseline(status)],
+      fonts: [getComputedStyle(name).fontSize, getComputedStyle(name).fontWeight, getComputedStyle(name).fontFamily, getComputedStyle(status).fontSize, getComputedStyle(status).color],
+      // No glass of its own: nothing round the pair draws a backdrop filter
+      glass: Array.from(title.querySelectorAll("div")).some((element) => getComputedStyle(element).backdropFilter !== "none"),
+    }
+  })
+  // The picture 40, 8.67 after Back's circle, centered on its row
+  expect(bar.picture!.width).toBeCloseTo(40, 1)
+  expect(bar.picture!.x - (bar.back!.x + bar.back!.width)).toBeCloseTo(8.67, 1)
+  expect(bar.picture!.y + 20).toBeCloseTo(bar.back!.y + bar.back!.height / 2, 1)
+  // The name 8.67 after it, 17 semibold over a 13pt status in the secondary label, baselines 14 apart around its middle
+  expect(bar.name!.x - (bar.picture!.x + 40)).toBeCloseTo(8.67, 1)
+  expect(bar.fonts[0]).toBe("17px")
+  expect(Number(bar.fonts[1]) >= 590 || /600|semi/i.test(bar.fonts[2])).toBe(true)
+  expect(bar.fonts[3]).toBe("13px")
+  expect(bar.baselines[1]! - bar.baselines[0]!).toBeCloseTo(14, 1)
+  expect(bar.glass).toBe(false)
+  // The pair hugs its words: More keeps its circle at the end, as far in as Back
+  expect(bar.title!.x + bar.title!.width).toBeLessThan(bar.more!.x)
+  expect(bar.width - (bar.more!.x + bar.more!.width)).toBeCloseTo(bar.back!.x, 0)
+  // The pair opens the details, More its own
+  const note = (label: string) => page.getByText(new RegExp(`${label}: \\d+`))
+  const count = async (label: string) => Number((await note(label).textContent())!.match(new RegExp(`${label}: (\\d+)`))![1])
+  const details = await count("Details opened")
+  const more = await count("More opened")
+  await page.getByTestId("chat-bar-start").getByRole("button", { name: "Lake trip" }).click()
+  await expect(page.getByText(`Details opened: ${details + 1}`)).toBeVisible()
+  await page.getByTestId("chat-bar-start-more").click()
+  await expect(page.getByText(`More opened: ${more + 1}`)).toBeVisible()
+  await expect(page.getByText(`Details opened: ${details + 1}`)).toBeVisible()
+  // A long name is cut short before the group at the end, on one line
+  const group = await page.getByTestId("chat-bar-start-group").evaluate((root) => {
+    const name = Array.from(root.querySelectorAll("div")).find((element) => element.textContent === "Saturday ride to the lake, everyone" && element.children.length === 0)!
+    const actions = root.querySelector('[aria-label="Conversation actions"]')!
+    return {
+      nameEnd: name.getBoundingClientRect().right,
+      groupStart: actions.getBoundingClientRect().left,
+      cut: name.scrollWidth > name.clientWidth + 1,
+      lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)),
+    }
+  })
+  expect(group.cut).toBe(true)
+  expect(group.lines).toBe(1)
+  expect(group.nameEnd).toBeLessThanOrEqual(group.groupStart - 9.5)
+})
+
+test("iOS: who is typing takes the status's place in a bar from the start, the dots from the name's start", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bar = page.getByTestId("chat-bar-start")
+  await page.getByTestId("chat-bar-typing").click()
+  const who = bar.getByText("Sam", { exact: true })
+  await expect(who).toBeVisible()
+  await expect(bar.getByText("3 members", { exact: true })).toHaveCount(0)
+  const look = await bar.evaluate((root) => {
+    const name = Array.from(root.querySelectorAll("div")).find((element) => element.textContent === "Lake trip" && element.children.length === 0)!
+    const sam = Array.from(root.querySelectorAll("div")).find((element) => element.textContent === "Sam" && element.children.length === 0)!
+    const dots = Array.from(root.querySelectorAll("div"))
+      .filter((dot) => getComputedStyle(dot).width === "4.5px" && getComputedStyle(dot).height === "4.5px")
+      .map((dot) => dot.getBoundingClientRect())
+    return { name: name.getBoundingClientRect().left, sam: sam.getBoundingClientRect().left, color: getComputedStyle(sam).color, dots: dots.map((dot) => [dot.left, dot.right]) }
+  })
+  expect(look.color).toBe("rgb(2, 106, 204)")
+  expect(look.dots).toHaveLength(3)
+  // The first dot from the name's start: its widest (4.5) reaches the name's edge, its middle 2.25 in (the dots pulse
+  // in size, so their middles are measured)
+  expect((look.dots[0]![0] + look.dots[0]![1]) / 2 - 2.25).toBeCloseTo(look.name, 1)
+  for (const dot of look.dots) expect(dot[1]).toBeLessThanOrEqual(look.sam + 0.5)
+  await page.getByTestId("chat-bar-typing").click()
+  await expect(bar.getByText("3 members", { exact: true })).toBeVisible()
+})
+
 test("iOS: who is typing takes the status's place in the bar, the messenger's three dots in the accent before it", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const bar = page.getByTestId("chat-bar-end")

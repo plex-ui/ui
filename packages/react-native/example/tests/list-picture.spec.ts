@@ -21,3 +21,69 @@ for (const [platform, height] of [["ios", 60], ["android", 56]] as const) {
     expect(new Set(heights)).toEqual(new Set([height]))
   })
 }
+
+/** A row's parts from the list's card: the circle, the picture and the label, and how a screen reader finds it. */
+async function selectRow(page: import("@playwright/test").Page, testID: string) {
+  return page.getByTestId(testID).evaluate((row) => {
+    const card = row.getBoundingClientRect()
+    const box = (element: Element | null | undefined) => {
+      if (!element) return null
+      const rect = element.getBoundingClientRect()
+      return { x: +(rect.x - card.x).toFixed(2), width: +rect.width.toFixed(2), middle: +(rect.y + rect.height / 2 - card.y).toFixed(2) }
+    }
+    const checkbox = row.querySelector('[role="checkbox"]')
+    const circle = Array.from(row.querySelectorAll("div")).find((element) => {
+      const rect = element.getBoundingClientRect()
+      return Math.abs(rect.width - 22) < 0.3 && Math.abs(rect.height - 22) < 0.3 && getComputedStyle(element).borderRadius !== "0px"
+    })
+    const picture = Array.from(row.querySelectorAll("div")).find((element) => {
+      const rect = element.getBoundingClientRect()
+      return Math.abs(rect.width - 40) < 0.3 && Math.abs(rect.height - 40) < 0.3
+    })
+    const label = Array.from(row.querySelectorAll("div")).find((element) => element.children.length === 0 && /^[A-Z][a-z]+ [A-Z]/.test(element.textContent ?? ""))
+    return {
+      height: card.height,
+      circle: box(circle),
+      picture: box(picture),
+      label: box(label),
+      checkbox: checkbox ? { name: checkbox.getAttribute("aria-label"), checked: checkbox.getAttribute("aria-checked") } : null,
+      rowRole: row.getAttribute("role"),
+      rowFocus: row.getAttribute("tabindex"),
+    }
+  })
+}
+
+test("iOS: a row to pick from leads with the selection circle at the inset, its picture 18.67 after it, as a list in edit mode", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "lists" })
+  const mia = await selectRow(page, "row-select-mia")
+  const anna = await selectRow(page, "row-select-anna")
+  // The 22 circle at the row's inset (20), the content 40.67 further in: the picture at 60.67, the text 14 after it
+  expect(anna.circle!.x).toBeCloseTo(20, 1)
+  expect(anna.picture!.x).toBeCloseTo(60.67, 1)
+  expect(anna.picture!.x - (anna.circle!.x + anna.circle!.width)).toBeCloseTo(18.67, 1)
+  expect(anna.label!.x).toBeCloseTo(60.67 + 40 + 14, 1)
+  expect(anna.circle!.middle).toBeCloseTo(anna.picture!.middle, 1)
+  expect(anna.height).toBeCloseTo(60, 1)
+  // One element for a screen reader: the checkbox, named by the row, checked while picked; the row itself is no stop
+  expect(mia.checkbox).toEqual({ name: "Mia Chen", checked: "true" })
+  expect(anna.checkbox).toEqual({ name: "Anna Berg", checked: "false" })
+  expect(anna.rowRole).not.toBe("button")
+  // A press anywhere on the row picks it, a second unpicks it
+  await page.getByTestId("row-select-anna").getByText("Anna Berg").click()
+  await expect(page.getByTestId("list-picked")).toHaveText("Picked: Mia Chen, Anna Berg")
+  await expect(page.getByRole("checkbox", { name: "Anna Berg" })).toHaveAttribute("aria-checked", "true")
+  await page.getByTestId("row-select-mia").click()
+  await expect(page.getByTestId("list-picked")).toHaveText("Picked: Anna Berg")
+})
+
+test("Android: a row to pick from keeps Material's checkbox at its end, and the row toggles it", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "lists" })
+  const anna = await selectRow(page, "row-select-anna")
+  // The picture where a settings row's picture stands (21 in), the checkbox after the label at the row's end
+  expect(anna.picture!.x).toBeCloseTo(21, 0)
+  const end = await page.getByRole("checkbox", { name: "Anna Berg" }).evaluate((box) => box.getBoundingClientRect().right - box.closest('[data-testid="row-select-anna"]')!.getBoundingClientRect().right)
+  expect(end).toBeGreaterThan(-24)
+  expect(anna.checkbox).toEqual({ name: "Anna Berg", checked: "false" })
+  await page.getByTestId("row-select-anna").getByText("Anna Berg").click()
+  await expect(page.getByTestId("list-picked")).toHaveText("Picked: Mia Chen, Anna Berg")
+})
