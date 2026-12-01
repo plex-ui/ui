@@ -127,9 +127,11 @@ export function useVisibleBackdrop(enabled: boolean, radius: number) {
   const layer = useRef<DomNode | null>(null)
   const insets = useRef<Insets | null>(null)
   const shape = useRef(radius)
+  // A new radius reshapes a layer already placed (its ref was attached before this ran, with the old one)
   useLayoutEffect(() => {
     shape.current = radius
-  })
+    if (layer.current != null && insets.current != null) placeLayer(layer.current, insets.current, radius)
+  }, [radius])
   const [clipped, setClipped] = useState(false)
   const web = Platform.OS === "web" && enabled
   useEffect(() => {
