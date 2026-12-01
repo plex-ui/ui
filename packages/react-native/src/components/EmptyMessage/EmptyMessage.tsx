@@ -1,4 +1,4 @@
-import { Children, cloneElement, createContext, isValidElement, useContext, type ReactNode } from "react"
+import { Children, cloneElement, createContext, isValidElement, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from "react"
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import { space } from "../../internal/spacing"
@@ -34,8 +34,11 @@ export type EmptyMessageProps = {
   style?: StyleProp<ViewStyle>
 }
 
-/** `foot`: the actions stand at the message's foot (`actionPosition="bottom"`), `inline` the message's side inset. */
-type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start"; foot: boolean; inline: number }
+/**
+ * `foot`: the actions stand at the message's foot (`actionPosition="bottom"`); `inline` the message's side inset;
+ * `footRow` an ActionRow at the foot tells the message it is there (its cleanup that it is gone).
+ */
+type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start"; foot: boolean; inline: number; footRow: () => () => void }
 const EmptyContext = createContext<Context | null>(null)
 
 function useEmpty(part: string) {
@@ -64,8 +67,14 @@ function EmptyMessageRoot({ children, fill = "static", size = "md", align = "cen
   const insets = useContext(SafeAreaInsetsContext)
   const foot = actionPosition === "bottom" && !theme.isAndroid && size === "md" && fill !== "none"
   const inline = size === "sm" ? 0 : theme.isAndroid ? 46 : theme.length("--empty-message-padding-inline", 32)
+  // The ActionRows at the foot: with none the parts keep centering in the whole message
+  const [footRows, setFootRows] = useState(0)
+  const footRow = useCallback(() => {
+    setFootRows((count) => count + 1)
+    return () => setFootRows((count) => count - 1)
+  }, [])
   return (
-    <EmptyContext.Provider value={{ theme, size, align, foot, inline }}>
+    <EmptyContext.Provider value={{ theme, size, align, foot, inline, footRow }}>
       <View
         testID={testID}
         style={[
@@ -80,7 +89,7 @@ function EmptyMessageRoot({ children, fill = "static", size = "md", align = "cen
       >
         {/* With the actions at the foot, this space and the one ActionRow leaves over itself share the room, so the
             rest centers over the actions. A slot of its own, so the parts stay mounted as the position changes */}
-        {foot ? <View style={styles.grow} /> : null}
+        {foot && footRows > 0 ? <View style={styles.grow} /> : null}
         {children}
       </View>
     </EmptyContext.Provider>
@@ -174,7 +183,9 @@ function EmptyMessageDescription({ children }: { children: ReactNode }) {
 EmptyMessageDescription.displayName = "EmptyMessage.Description"
 
 function EmptyMessageActionRow({ children }: { children: ReactNode }) {
-  const { theme, size, align, foot, inline } = useEmpty("EmptyMessage.ActionRow")
+  const { theme, size, align, foot, inline, footRow } = useEmpty("EmptyMessage.ActionRow")
+  // Before the first paint, so the message's space over the parts comes with the row
+  useLayoutEffect(() => (foot ? footRow() : undefined), [foot, footRow])
   // A compact message's actions stand spacing(3) under it and spacing(2) apart
   const compact = size === "sm"
   // Android's empty view: its button spans the column, 28 in from the text's sides (74 from the screen's), the big
