@@ -74,6 +74,15 @@ test("iOS: a row to pick from leads with the selection circle at the inset, its 
   await expect(page.getByRole("checkbox", { name: "Anna Berg" })).toHaveAttribute("aria-checked", "true")
   await page.getByTestId("row-select-mia").click()
   await expect(page.getByTestId("list-picked")).toHaveText("Picked: Anna Berg")
+  // A row with a menu of its own is picked, not its menu opened; a disabled row and its box take no press
+  await page.getByTestId("row-select-sam").getByText("Sam Rivera").click()
+  await expect(page.getByTestId("list-picked")).toHaveText("Picked: Anna Berg, Sam Rivera")
+  await expect(page.getByRole("menuitem", { name: "Message" })).toHaveCount(0)
+  const leo = page.getByRole("checkbox", { name: "Leo Martin" })
+  await expect(leo).toHaveAttribute("aria-disabled", "true")
+  await leo.click({ force: true })
+  await page.getByTestId("row-select-leo").click({ force: true })
+  await expect(page.getByTestId("list-picked")).toHaveText("Picked: Anna Berg, Sam Rivera")
 })
 
 test("Android: a row to pick from keeps Material's checkbox at its end, and the row toggles it", async ({ page }) => {

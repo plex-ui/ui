@@ -819,7 +819,8 @@ export type ListItemProps = {
    * Checkbox) leads the row at its inset and the row's content moves 40.67 in after it, as iOS 27.2's List in edit mode
    * moves its text (from 36 to 76.67 off the screen's edge), so a 40 picture stands 18.67 after the circle; on Android
    * the Checkbox stands at the row's end (leading a row with no `leading`), as before. The whole row toggles it (an
-   * `onPress` of the row gives way to it), and the circle is the row's one element for a screen reader: a checkbox
+   * `onPress` or a `menu` of the row gives way to it; a `disabled` row's box is disabled), and the circle is the row's
+   * one element for a screen reader: a checkbox
    * named by the label, checked while the row is selected. `checked` with `onCheckedChange` holds the state in the
    * app, `defaultChecked` lets the row hold its own.
    */
@@ -884,7 +885,7 @@ export function ListItem({
   onCheckedChange,
   selection,
   disclosure,
-  menu,
+  menu: menuProp,
   menuOpen,
   onMenuOpenChange,
   onPress: onPressProp,
@@ -898,11 +899,14 @@ export function ListItem({
 }: ListItemProps) {
   const theme = useTheme()
   // A row to pick several from: its Checkbox is the row's control, at its start on iOS and at its end on Android, and
-  // the row's press is the toggle
+  // the row's press is the toggle, over a press or a menu of the row's own; a disabled row's box is disabled too
   const selectionBox =
-    selection == null ? null : <Checkbox checked={selection.checked} defaultChecked={selection.defaultChecked} onCheckedChange={selection.onCheckedChange} />
+    selection == null ? null : (
+      <Checkbox checked={selection.checked} defaultChecked={selection.defaultChecked} onCheckedChange={selection.onCheckedChange} disabled={disabled} />
+    )
   const leadSelection = selectionBox != null && !theme.isAndroid
   const onPress = selectionBox != null ? undefined : onPressProp
+  const menu = selectionBox != null ? undefined : menuProp
   const { last, top, bottom } = useContext(PlaceContext)
   // The row of a ListDisclosure opens and closes its group, and says so to a screen reader as its state
   const disclosureRow = useContext(DisclosureRowContext)

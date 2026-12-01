@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.49.1 (2026-12-01)
+
+### Fixed
+
+- [`ListItem`](/react-native/components/list) `selection`: a `disabled` row's checkbox is disabled too, so neither the row nor the circle picks it and a screen reader reads it as disabled; a row with a `menu` of its own is picked by a press instead of opening its menu, on both platforms.
+
+### Example
+
+- Add people has a row with a menu and a disabled row, tested.
+
 ## @plexui/react-native 0.49.0 (2026-12-01)
 
 ### Added

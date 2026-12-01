@@ -1,4 +1,4 @@
-import { Avatar, Badge, Button, Card, List, ListItem, PageControl, Slider, Switch, Text, useTheme } from "@plexui/react-native"
+import { Avatar, Badge, Button, Card, List, ListItem, Menu, PageControl, Slider, Switch, Text, useTheme } from "@plexui/react-native"
 import { Bell, Globe, LockKeyHole, Moon, SoundOffSpeaker, SoundOnSpeaker } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Image, StyleSheet, View } from "react-native"
@@ -37,13 +37,22 @@ export function ListsScreen() {
           <ListItem label="Jane Appleseed" leading={<Image source={photo} style={styles.photo} accessibilityIgnoresInvertColors />} onPress={() => setOpened("jane")} testID="row-photo" />
         </List>
         <List header="Add people" testID="list-select">
-          {["Anna Berg", "Mia Chen", "Sam Rivera"].map((name) => (
+          {["Anna Berg", "Mia Chen", "Sam Rivera", "Leo Martin"].map((name) => (
             <ListItem
               key={name}
               label={name}
               leading={<Avatar name={name} variant="gradient" size={40} />}
               leadingSize={40}
               selection={{ checked: picked.includes(name), onCheckedChange: pick(name) }}
+              // A row's own menu gives way to picking; a disabled row is not picked
+              menu={
+                name === "Sam Rivera" ? (
+                  <Menu.Content>
+                    <Menu.Item onSelect={() => setOpened("sam's menu")}>Message</Menu.Item>
+                  </Menu.Content>
+                ) : undefined
+              }
+              disabled={name === "Leo Martin"}
               testID={`row-select-${name.split(" ")[0].toLowerCase()}`}
             />
           ))}
