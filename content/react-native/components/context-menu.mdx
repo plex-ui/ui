@@ -82,7 +82,7 @@ A menu from a button is a [Menu](/react-native/components/menu).
 
 ### Own shape
 
-<ComponentPreview details={<>An element that draws its own shape, such as a chat bubble, is the trigger alone, with <code>shape="element"</code> and its <code>radius</code>. On iOS it lifts as it is, with no card behind it and no clip, its shadow following its corners, as UIKit's targeted preview with a clear background and the element's path; on Android the dimming is cut around it at its corners. A <code>radius</code> alone keeps the card at those corners.</>} code={ownShapeCode} previewMinHeight={168}>
+<ComponentPreview details={<>An element that draws its own shape, such as a chat bubble, is the trigger alone, with <code>shape="element"</code> and its <code>radius</code>. On iOS it lifts as it is, with no card behind it, no clip and no shadow, as the messenger lifts a message (a photo's reactions under it leave room at their side, which a shadow of the element's box drew as a plate); on Android the dimming is cut around it at its corners. A <code>radius</code> alone keeps the card at those corners.</>} code={ownShapeCode} previewMinHeight={168}>
   <RNExample demo="context-menu/OwnShape" />
 </ComponentPreview>
 
@@ -123,7 +123,7 @@ A menu from a button is a [Menu](/react-native/components/menu).
   { prop: "children", type: "ReactElement", description: "The element: a ListItem, a Pressable, anything with onLongPress (required). Its own onPress and onLongPress still run; the iOS preview is drawn again from its props" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the wrapper the element is measured in" },
   { prop: "radius", type: "number", description: "The element's own corner radius: the iOS preview keeps these corners (half the element's height at most), and Android cuts the dimming around the element at them. Unset: the kit's 30 on iOS, square on Android" },
-  { prop: "shape", type: '"card" | "element"', default: '"card"', description: "card lifts the element on the preview's card (a grouped surface, clipped); element lifts an element that draws its own shape as it is, with no card and no clip, its shadow following radius" },
+  { prop: "shape", type: '"card" | "element"', default: '"card"', description: "card lifts the element on the preview's card (a grouped surface, clipped); element lifts an element that draws its own shape as it is, with no card, no clip and no shadow" },
 ]} />
 
 ### ContextMenu.Content

@@ -26,8 +26,9 @@ type PreviewLook = { radius?: number; shape: ContextMenuPreviewShape }
 
 /**
  * `card`: the element on the preview's card (a grouped surface, clipped to the kit's 30 or half the element's height).
- * `element`: an element that draws its own shape, such as a chat bubble, lifts as it is, with no card and no clip,
- * its shadow following its `radius` (UIKit's UITargetedPreview with a clear background and a visible path).
+ * `element`: an element that draws its own shape, such as a chat bubble, lifts as it is, with no card, no clip and no
+ * shadow, as the messenger lifts a message (its box is not its shape: a shadow of it drew a plate beside a photo's
+ * reactions).
  */
 export type ContextMenuPreviewShape = "card" | "element"
 
@@ -122,8 +123,8 @@ export type ContextMenuTriggerProps = {
   children: ReactElement<Holdable>
   style?: StyleProp<ViewStyle>
   /**
-   * The element's own corner radius. On iOS the lifted preview keeps these corners (and with `shape="element"` its
-   * shadow follows them); on Android the dimming is cut around the element at them. Unset: a card at the kit's 30
+   * The element's own corner radius. On iOS the lifted preview keeps these corners; on Android the dimming is cut
+   * around the element at them. Unset: a card at the kit's 30
    * (half the element's height at most) on iOS, square on Android.
    */
   radius?: number

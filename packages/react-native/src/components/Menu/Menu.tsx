@@ -1015,9 +1015,15 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                     height: box.height,
                     transform: fitScale < 1 ? [{ scale: fitScale }] : undefined,
                     borderRadius: context.radius,
-                    // An element that draws its own shape lifts as it is: no card behind it and no clip of its own
-                    ...(context.bare ? { overflow: "visible" as const } : { backgroundColor: theme.colors.groupedSurface }),
-                    boxShadow: String(theme.token("--context-menu-preview-shadow") ?? "0 0 32px rgba(0, 0, 0, 0.2)"),
+                    // An element that draws its own shape lifts as it is, as the messenger lifts a message: no card behind
+                    // it, no clip and no shadow of its box (its box is not its shape: a photo's reactions under it leave
+                    // room at their side, which a shadow drew as a plate)
+                    ...(context.bare
+                      ? { overflow: "visible" as const }
+                      : {
+                          backgroundColor: theme.colors.groupedSurface,
+                          boxShadow: String(theme.token("--context-menu-preview-shadow") ?? "0 0 32px rgba(0, 0, 0, 0.2)"),
+                        }),
                   },
                 ]}
               >

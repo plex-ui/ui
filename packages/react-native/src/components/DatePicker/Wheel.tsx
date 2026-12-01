@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Animated, Platform, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native"
+import { NO_SELECT } from "../../internal/noSelect"
 import { Pressable } from "../../internal/Pressable"
 import { nativeDriver } from "../../internal/transition"
 import { withAlpha } from "../../theme/material"
@@ -321,7 +322,7 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
         style={[
           { width, height: row, fontSize, lineHeight: row, textAlign, color: out ? withAlpha(ink, masked && pressable ? 0.2 / grayAlpha : 0.2) : color, paddingStart: align === "end" ? 4 : inset, paddingEnd: align === "start" ? 4 : align === "end" ? inset : 4 },
           theme.font("regular"),
-          web ? ({ userSelect: "none" } as object) : null,
+          NO_SELECT,
           rowStyle(position),
         ]}
       >

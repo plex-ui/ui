@@ -7,6 +7,25 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.40.0 (2026-12-01)
+
+### Added
+
+- [Message.Reactions](/react-native/components/message): a message's reactions drawn as a messenger draws them (owner: the same reactions were not joined, and one could not add to one already given): one capsule for each emoji, ordered by how many gave it besides the reader (so giving one never moves a capsule), the reader's before an equal other's; each with the pictures of who gave it while every giver is known (three reactions at most in all), else every capsule with its count; `partner` and `me` for a one-to-one conversation, `channel` for counts alone, `avatar`, `onPress`.
+- Reactions kept as the messenger's open-source code keeps them, a `MessageReactions` of `results` (each emoji's `count`, the reader's `chosenOrder`) and `recent` (who reacted last, three at most): `toggleMessageReaction` (the reader's own is taken back, any other joins that emoji's capsule or opens one at the end, and past `max`, 1, the oldest of theirs goes), `setMessageReactions`, `messageReactionItems`, `messageReactionSummary` (the menu's "3 Reactions" and who reacted last), `formatReactionCount` (999, 1K, 1.2K, 12.3K, 3.4M, cut, not rounded), `MESSAGE_REACTIONS`, `NO_MESSAGE_REACTIONS`.
+
+### Changed
+
+- [Message](/react-native/components/message): a touch and hold anywhere on a message opens its menu, beside its words and on its time and reactions as well, as no element of its own and no tab stop (it held on its content alone); on the web it selects no words and Safari shows no callout (Copy, Look Up, a photo's Save).
+- [Message](/react-native/components/message) `reacted` under a photo on iOS: the capsules in the incoming bubble's colors over the page (the reader's in the accent, 10% over white for the others'), where they stood white on a white page, as if with no capsule; Android keeps its bubble's.
+- [ContextMenu.Trigger](/react-native/components/context-menu) `shape="element"` lifts the element as it is with no shadow of its box as well (a photo's reactions under it leave room at their side, which the shadow drew as a gray plate).
+- Docs: the [Message](/react-native/components/message) page's Overview keeps its reactions with `toggleMessageReaction` and draws them with Message.Reactions; the Conversation example has more messages with reactions of every kind (one, a few joined, the reader's with others', eleven and nineteen in counts, a photo's), each with its menu; the page documents Message.Reactions and how reactions are kept.
+- Example: the chat's Group chat keeps its reactions as the messenger does, joined, taken back and replaced, with counts past three.
+
+### Fixed
+
+- No text selection on the web in Safari (on iOS as well): react-native-web hands an inline style to the page unprefixed, and Safari reads only `-webkit-user-select`, so a long press on a pressable control (or the date picker's wheel) selected its words. Every pressable sets both.
+
 ## @plexui/react-native 0.39.0 (2026-12-01)
 
 ### Added

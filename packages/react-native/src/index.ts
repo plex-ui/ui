@@ -157,7 +157,22 @@ export {
   type MessageReactionProps,
   type MessageSystemProps,
   type MessageTimeProps,
+  type MessageReactionsProps,
 } from "./components/Message/Message"
+export {
+  formatReactionCount,
+  MESSAGE_REACTIONS,
+  messageReactionItems,
+  messageReactionSummary,
+  NO_MESSAGE_REACTIONS,
+  setMessageReactions,
+  toggleMessageReaction,
+  type MessageReactionCount,
+  type MessageReactionItem,
+  type MessageReactionItemsOptions,
+  type MessageReactionPeer,
+  type MessageReactions,
+} from "./components/Message/reactions"
 export { Composer, type ComposerAdornmentProps, type ComposerProps } from "./components/Composer/Composer"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"
 export { Pager, type PagerProps } from "./components/Pager/Pager"

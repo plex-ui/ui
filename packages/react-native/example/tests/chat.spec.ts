@@ -477,8 +477,9 @@ const reaction = (page: Page, id: string, message: string) =>
         pictures: pictures.map(box),
         words: words.map(range),
         list: chip.parentElement?.getAttribute("role"),
-        // A button of its own, not inside the bubble's: no element around it takes the focus or a press
-        nested: chip.parentElement?.closest('[tabindex], [role="button"]') != null,
+        // A button of its own, not inside the bubble's: no element around it is a tab stop or a button (the message
+        // around it takes a press and a hold beside it, as no element of its own)
+        nested: chip.parentElement?.closest('[tabindex="0"], [role="button"]') != null,
       }
     },
     [id, message] as const,
@@ -675,8 +676,9 @@ for (const platform of ["ios", "android"] as const) {
     expect(photo.time.x - photo.pill.box.x).toBeCloseTo(7, 0)
     expect(photo.timeHidden).toBe(true)
     await expect(page.getByRole("img", { name: "Photo, 09:43" })).toBeVisible()
-    // Its reactions stand outside the photo, 6 under it at its start, on iOS in the date pill's colors as the
-    // messenger's reactions with no bubble (white at 80% over the white page), on Android an incoming bubble's; the
+    // Its reactions stand outside the photo, 6 under it at its start, on iOS in the incoming bubble's reaction colors
+    // over the page (the accent at 10% over the white page), as the messenger's on a plain page, never white on white;
+    // on Android an incoming bubble's; the
     // pictures' initials Avatar's own (half the circle, semibold, as in every avatar), and the second cut 1.5 around
     // the first, in the capsule's color
     const laugh = await reaction(page, "chat-reacted-photo-laugh", "chat-reacted-photo")
@@ -685,7 +687,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(laugh.pictures).toHaveLength(2)
     expect(laugh.list).toBe("list")
     const heart = await reaction(page, "chat-reacted-heart", "chat-reacted-in")
-    expect(laugh.fill).toBe(platform === "ios" ? "rgb(255, 255, 255)" : heart.fill)
+    const accent = (await reaction(page, "chat-reacted-mine", "chat-reacted-in")).fill
+    expect(laugh.fill).toBe(platform === "ios" ? over(accent, "rgb(255, 255, 255)", 0.1) : heart.fill)
     const initial = laugh.words.find((word) => word.size === "12px")!
     expect(initial).toBeTruthy()
     expect(Number(initial.weight) === 600 || /600|semibold/i.test(initial.family)).toBe(true)
@@ -893,10 +896,13 @@ test("iOS group chat: the name in the bubble in its color, the picture by the la
     expect(Math.round((await pill.boundingBox())!.height)).toBe(22)
     expect(await pill.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(255, 255, 255, 0.8)")
   }
-  // The reader's thumbs up taken back and given again; a message sent joins the reader's run with one check
-  await expect(page.getByTestId("group-thumb").locator(":scope > div").nth(1).locator(":scope > div")).toHaveCount(2)
-  await page.getByTestId("group-thumb").click()
-  await expect(page.getByTestId("group-thumb").locator(":scope > div").nth(1).locator(":scope > div")).toHaveCount(1)
+  // The reader's thumbs up, joined to Marco's in one capsule, taken back with a press on it: Marco's stays alone; a
+  // message sent joins the reader's run with one check
+  const thumb = page.getByTestId("group-anna-2-reacted-\u{1F44D}")
+  await expect(thumb.locator(":scope > div").nth(1).locator(":scope > div")).toHaveCount(2)
+  await thumb.click()
+  await expect(thumb.locator(":scope > div").nth(1).locator(":scope > div")).toHaveCount(1)
+  await expect(thumb).toHaveAttribute("aria-pressed", "false")
   await page.getByTestId("group-composer-input").fill("On my way")
   await page.getByTestId("group-composer-send").click()
   await expect(page.getByTestId("group-out-run-1")).toBeVisible()
@@ -969,22 +975,25 @@ test("iOS group chat: a message's menu as the messenger's, the bar's tail of two
   expect(small.y - (large.y + large.height)).toBeCloseTo(2, 1)
   expect(small.x + small.width / 2 - (large.x + large.width / 2)).toBeCloseTo(9, 1)
   // Who reacted first: two pictures of 24 every 14 at the row's end, the second cut see-through
-  const who = await whoReacted(page, "group-anna-menu")
+  const who = await whoReacted(page, "group-anna-2-menu")
   expect(who.pictures.map((picture) => [picture.width, picture.height])).toEqual([[24, 24], [24, 24]])
   expect(who.pictures[1].x - who.pictures[0].x).toBe(14)
   expect([who.masks, who.fills]).toEqual([1, []])
-  await expect(page.getByTestId("group-anna-menu-reacted")).toContainText("2 Reactions")
-  // Read with who reacted, each picture once (the cut one's drawing is hidden, its name is the avatar's)
-  await expect(page.getByTestId("group-anna-menu-reacted")).toHaveAccessibleName("2 Reactions You Marco")
+  await expect(page.getByTestId("group-anna-2-menu-reacted")).toContainText("2 Reactions")
+  // Read with who reacted, in the order they did, each picture once (the cut one's drawing is hidden, its name is
+  // the avatar's)
+  await expect(page.getByTestId("group-anna-2-menu-reacted")).toHaveAccessibleName("2 Reactions Marco You")
   const items = await page.getByRole("menuitem").evaluateAll((elements) => elements.map((element) => element.textContent?.replace(/^\d+ Reactions?.*$/, "Reactions")))
   expect(items).toEqual(["Reactions", "Reply", "Copy", "Speak", "Pin", "Forward", "Report", "Delete", "Select"])
-  // The bar's own reaction is in its circle; another joins the bubble's and closes the menu
-  await expect(page.getByTestId("group-anna-bar-Thumbs Up")).toHaveAttribute("aria-pressed", "true")
-  await page.getByTestId("group-anna-bar-Grinning").click()
+  // The bar's own reaction is in its circle; another replaces it (one each) and closes the menu: Marco's thumbs up
+  // alone, the reader's grin after it
+  await expect(page.getByTestId("group-anna-2-bar-Thumbs Up")).toHaveAttribute("aria-pressed", "true")
+  await page.getByTestId("group-anna-2-bar-Grinning").click()
   await expect(page.getByRole("menu")).toHaveCount(0)
-  await expect(page.getByTestId("group-anna-other")).toBeVisible()
+  await expect(page.getByTestId("group-anna-2-reacted-\u{1F601}")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByTestId("group-anna-2-reacted-\u{1F44D}")).toHaveAttribute("aria-pressed", "false")
   // The reader's message at the right: the bar at its left, 27 before its near side, the small drop leaning left;
-  // its own message has no Report, and three pictures
+  // its own message has no Report; more reactions than a message keeps by name: the sum and no pictures
   const out = await openGroupMenu(page, "group-out-2")
   expect(out.lifted.y - (out.bar.y + out.bar.height)).toBeCloseTo(8, 0)
   expect(out.bar.x).toBeCloseTo(Math.min(width - 18 - out.bar.width, out.lifted.x - 27), 0)
@@ -992,25 +1001,99 @@ test("iOS group chat: a message's menu as the messenger's, the bar's tail of two
   const outSmall = (await page.getByTestId("group-out-2-reactions-tail-small").boundingBox())!
   expect(outLarge.x + outLarge.width / 2).toBeCloseTo(Math.max(out.bar.x + 23, out.lifted.x - 1.5), 0)
   expect(outSmall.x + outSmall.width / 2 - (outLarge.x + outLarge.width / 2)).toBeCloseTo(-9, 1)
-  const three = await whoReacted(page, "group-boat-menu")
-  expect(three.pictures.map((picture) => picture.x - three.pictures[0].x)).toEqual([0, 14, 28])
-  expect(three.masks).toBe(2)
-  // Their end 14 in from the row's (the menu's 24 less its 10 of inset), the label 4 before them at the least
-  expect(three.row.x + three.row.width - (three.pictures[2].x + 24)).toBeCloseTo(14, 0)
+  await expect(page.getByTestId("group-out-2-menu-reacted")).toHaveAccessibleName("11 Reactions")
+  expect((await whoReacted(page, "group-out-2-menu")).pictures).toEqual([])
   await expect(page.getByRole("menuitem", { name: "Report" })).toHaveCount(0)
   await page.getByRole("menuitem", { name: "Forward" }).click()
   await expect(page.getByText(/Menu: Forward/)).toBeVisible()
+  // Three people on Marco's: three pictures, their end 14 in from the row's (the menu's 24 less its 10 of inset)
+  await openGroupMenu(page, "group-marco")
+  const three = await whoReacted(page, "group-marco-menu")
+  expect(three.pictures.map((picture) => picture.x - three.pictures[0].x)).toEqual([0, 14, 28])
+  expect(three.masks).toBe(2)
+  expect(three.row.x + three.row.width - (three.pictures[2].x + 24)).toBeCloseTo(14, 0)
+})
+
+/** A capsule's pictures and its count, as drawn. */
+const capsule = (page: Page, id: string) =>
+  // The live one: a lifted copy may still leave over the page
+  page.getByTestId(id).first().evaluate((element) => {
+    // After the emoji's box: the pictures' row (a slot each) or the count's text
+    const after = element.children[1]
+    return {
+      pictures: after?.children.length ?? 0,
+      count: after && after.children.length === 0 ? after.textContent : null,
+      pressed: element.getAttribute("aria-pressed"),
+      fill: getComputedStyle(element).backgroundColor,
+    }
+  })
+
+test("iOS group chat: reactions as the messenger keeps them, one capsule per emoji, pictures while three at most, else counts", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const FIRE = "\u{1F525}"
+  const THUMB = "\u{1F44D}"
+  const GRIN = "\u{1F601}"
+  // Marco's fire: the reader's joins it, one capsule of two pictures, the reader's first and filled
+  await openGroupMenu(page, "group-anna-1")
+  await page.getByTestId("group-anna-1-bar-Fire").click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(page.locator('[data-testid^="group-anna-1-reacted-"]')).toHaveCount(1)
+  expect(await capsule(page, `group-anna-1-reacted-${FIRE}`)).toMatchObject({ pictures: 2, pressed: "true" })
+  // Three reactions on Marco's, each giver known: pictures; the reader's makes four, more than a message keeps by name,
+  // so every capsule shows its count
+  expect(await capsule(page, `group-marco-reacted-${THUMB}`)).toMatchObject({ pictures: 2, count: null })
+  await page.getByTestId(`group-marco-reacted-${THUMB}`).click()
+  expect(await capsule(page, `group-marco-reacted-${THUMB}`)).toMatchObject({ pictures: 0, count: "3", pressed: "true" })
+  expect(await capsule(page, `group-marco-reacted-${GRIN}`)).toMatchObject({ pictures: 0, count: "1", pressed: "false" })
+  // A message many liked: counts in the messenger's order (by how many), the reader's grin joins the twelve
+  const order = await page.locator('[data-testid^="group-mia-reacted-"]').evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid")!.slice("group-mia-reacted-".length)))
+  expect(order).toEqual([GRIN, "❤️‍\u{1F525}", THUMB, "\u{1F92F}"])
+  await openGroupMenu(page, "group-mia")
+  await expect(page.getByTestId("group-mia-menu-reacted")).toContainText("19 Reactions")
+  await page.getByTestId("group-mia-bar-Grinning").click()
+  expect(await capsule(page, `group-mia-reacted-${GRIN}`)).toMatchObject({ count: "13", pressed: "true" })
+  // Under the photo, on the page: a capsule in the incoming bubble's reaction colors (the accent at 10% over the
+  // page), never white on white
+  const accent = (await capsule(page, `group-mia-reacted-${GRIN}`)).fill
+  const photo = (await capsule(page, "group-nora-photo-reacted-❤️")).fill
+  const channels = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number)
+  const page10 = channels(accent).map((value) => 255 * 0.9 + value * 0.1)
+  channels(photo).forEach((value, index) => expect(Math.abs(value - page10[index]!)).toBeLessThanOrEqual(1))
+})
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+test("a touch and hold anywhere on a message opens its menu, on its time beside the reactions too, selecting nothing", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const time = page.getByTestId("group-mia-bubble").getByText(/^09:36$/)
+  await time.evaluate((element) => element.scrollIntoView({ block: "center" }))
+  // The scroll's event comes after it, and a scroll ends a touch
+  await page.waitForTimeout(300)
+  // Nothing in a message takes a selection: a long press is its menu's
+  expect(await time.evaluate((element) => getComputedStyle(element).userSelect)).toBe("none")
+  await time.evaluate(async (element) => {
+    const r = element.getBoundingClientRect()
+    const x = r.x + r.width / 2
+    const y = r.y + r.height / 2
+    const touch = new Touch({ identifier: 1, target: element, clientX: x, clientY: y, pageX: x + window.scrollX, pageY: y + window.scrollY })
+    element.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, cancelable: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] }))
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    element.dispatchEvent(new TouchEvent("touchend", { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [touch] }))
+  })
+  await expect(page.getByTestId("group-mia-reactions")).toBeVisible()
+})
 })
 
 test("Android group chat: a message's menu with who reacted at its first row's end, the bar with no tail", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   await openGroupMenu(page, "group-anna-2")
   await expect(page.getByTestId("group-anna-2-reactions-tail-large")).toHaveCount(0)
-  const who = await whoReacted(page, "group-anna-menu")
+  const who = await whoReacted(page, "group-anna-2-menu")
   expect(who.pictures.map((picture) => [picture.width, picture.height])).toEqual([[24, 24], [24, 24]])
   expect(who.masks).toBe(1)
   // The popup widens for the pictures: the label 12 before them at the least, on one line
-  const label = await page.getByTestId("group-anna-menu-reacted").getByText("2 Reactions").boundingBox()
+  const label = await page.getByTestId("group-anna-2-menu-reacted").getByText("2 Reactions").boundingBox()
   expect(who.pictures[0].x - (label!.x + label!.width)).toBeGreaterThanOrEqual(12)
   expect(label!.height).toBeLessThan(24)
 })

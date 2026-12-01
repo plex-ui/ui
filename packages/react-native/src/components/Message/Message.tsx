@@ -13,6 +13,7 @@ import Svg, { Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
 import { flattenChildren } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
+import { NO_HOLD } from "../../internal/noSelect"
 import { Pressable } from "../../internal/Pressable"
 import { mix, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -20,6 +21,7 @@ import type { Theme } from "../../theme/types"
 import { Avatar, avatarColorIndex, AvatarLettersShiftContext, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
+import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
 
 export type MessageDirection = "incoming" | "outgoing"
 
@@ -93,9 +95,9 @@ export type MessageProps = {
   /** The reactions bar's name for assistive technologies. @default "Reactions" */
   reactionsLabel?: string
   /**
-   * The reactions given to the message, drawn in the bubble under its content (`Message.Reaction`s): a capsule each,
-   * the emoji with the pictures of who gave it or a count, as a messenger draws them. Under a photo (`media`) they
-   * stand outside the bubble.
+   * The reactions given to the message, drawn in the bubble under its content: `Message.Reactions` from the message's
+   * reactions (one capsule per emoji, in the messenger's order, pictures or counts by its rule), or `Message.Reaction`s
+   * of your own. Under a photo (`media`) they stand outside the bubble, on the page.
    */
   reacted?: ReactNode
   /**
@@ -426,8 +428,9 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
     // readers (its menu, its name), the capsules stand beside it, not inside it, where VoiceOver would read them as one.
     // The content keeps the bubble's padding over and at its sides; the capsules stand 9.67 under the last baseline (3
     // under the text's frame), 1 out from the text and 5.67 over the bubble's foot. Under a photo they stand outside
-    // the bubble, 6 under it at the sender's side, on the page: on iOS in the pills' colors, as the messenger's
-    // reactions with no bubble take its date pill's fill; on Android in the incoming bubble's
+    // the bubble, 6 under it at the sender's side, on the page: on iOS in the incoming bubble's colors over the page's,
+    // as the messenger's take them on a plain page, where its white plate for a wallpaper would not show; Android keeps
+    // its bubble's (a tint of the accent over the bubble's tone, which shows on the page)
     const padX = media ? 0 : m.padX
     const lineFoot = m.lineHeight - baselineIn(m.lineHeight, m.fontSize)
     const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
@@ -442,7 +445,7 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         </View>
       )
     const row = (
-      <ReactionToneContext.Provider value={{ ...reactionTone(theme, media ? (theme.isAndroid ? "incoming" : "page") : direction), rtl }}>
+      <ReactionToneContext.Provider value={{ ...reactionTone(theme, media && !theme.isAndroid ? "page" : direction), rtl }}>
         <View
           accessibilityRole="list"
           style={[
@@ -458,8 +461,8 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         </View>
       </ReactionToneContext.Provider>
     )
-    return (
-      <View testID={testID} style={styles.bubbleBox}>
+    const inner = (
+      <>
         <View
           ref={ref}
           style={[styles.bubble, corners, media ? [styles.media, mediaFrame, outgoing ? styles.mediaEnd : null] : { backgroundColor: colors.background, minWidth: m.minWidth }, style]}
@@ -470,6 +473,19 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
           {photoTime}
         </View>
         {media ? row : null}
+      </>
+    )
+    // A press or a hold anywhere on the message, beside its capsules too (the row's room, the time, the padding), is
+    // the message's, as in the messenger: the whole of it takes them, as no element of its own and no tab stop
+    // (react-native-web's Pressable is one unless its tabIndex says otherwise), so the content stays the one a screen
+    // reader and the keyboard reach and the capsules buttons of their own (the innermost press target gets a press)
+    return onPress || onLongPress ? (
+      <Pressable testID={testID} accessible={false} focusable={false} tabIndex={-1} importantForAccessibility="no" onPress={onPress} onLongPress={onLongPress} style={styles.bubbleBox}>
+        {inner}
+      </Pressable>
+    ) : (
+      <View testID={testID} style={styles.bubbleBox}>
+        {inner}
       </View>
     )
   }
@@ -660,7 +676,7 @@ function MessageRoot({
               : avatar}
           </View>
         ) : null}
-        <View style={styles.bubbleSlot}>{lifted}</View>
+        <View style={[styles.bubbleSlot, HOLD]}>{lifted}</View>
         {mark}
       </View>
       {statusContent != null && statusContent !== false ? (
@@ -673,6 +689,12 @@ function MessageRoot({
   )
 }
 MessageRoot.displayName = "Message"
+
+/**
+ * A touch and hold on a bubble on the web opens its menu, never a text selection or the browser's own callout (Safari's
+ * Copy and Look Up, an image's Save), as in the messenger, where a message's words are copied from its menu.
+ */
+const HOLD = NO_HOLD
 
 /** The exclamation mark of a failed message on iOS, and its gap from the bubble. */
 const MARK = 22
@@ -914,8 +936,8 @@ const UNSEEN = {
  * the capsule is the bubble's ink, white, and white at 10% for others' reactions; elsewhere the accent, and the accent
  * at 10% (Android: the primary). The reader's capsule knocks its count out to the bubble's color. Each tint is
  * flattened over the bubble's color, so the cut between two pictures shows the capsule, not what is under it. On the
- * page, under a photo (iOS), the messenger fills others' reactions as its date pill and the reader's as in an incoming
- * bubble, the count knocked out to the page: here the pill's fill and words (--message-pill-background and -color).
+ * page, under a photo, an incoming bubble's over the page's color, as the messenger's code gives a row of reactions on
+ * a plain page (its plate for a wallpaper, white, would not show there): the accent at 10%, the reader's the accent.
  */
 type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string; rtl?: boolean }
 const ReactionToneContext = createContext<ReactionTone | null>(null)
@@ -923,8 +945,7 @@ function reactionTone(theme: Theme, direction: MessageDirection | "page"): React
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
   if (direction === "page") {
     const page = theme.colors.background
-    const pill = pillColors(theme, false)
-    return { mine: accent, mineInk: page, other: tint(pill.background, page, 1), otherInk: pill.color }
+    return { mine: accent, mineInk: page, other: tint(accent, page, 0.1), otherInk: accent }
   }
   const colors = messageColors(theme, direction)
   if (!theme.isAndroid && direction === "outgoing") {
@@ -944,7 +965,7 @@ export type MessageReactionProps = {
   emoji: string
   /** Who gave it: Avatars (24 each, overlapping), as a small conversation shows them. */
   avatars?: ReactNode
-  /** How many gave it, shown when there are no `avatars`. */
+  /** How many gave it, shown when there are no `avatars`, shortened as the messenger's: 1.2K, 3.4M. */
   count?: number
   /** One of them is the reader's: the capsule is filled. */
   selected?: boolean
@@ -1021,7 +1042,7 @@ function MessageReaction({ emoji, avatars, count, selected = false, onPress, acc
         </View>
       ) : count != null ? (
         <Text weight="medium" style={{ marginStart: r.countGap, fontSize: r.count, lineHeight: MESSAGE_TIME.lineHeight, color: ink, fontVariant: ["tabular-nums"] }}>
-          {count}
+          {formatReactionCount(count)}
         </Text>
       ) : null}
     </Pressable>
@@ -1029,7 +1050,55 @@ function MessageReaction({ emoji, avatars, count, selected = false, onPress, acc
 }
 MessageReaction.displayName = "Message.Reaction"
 
-export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Reaction: MessageReaction })
+export type MessageReactionsProps = {
+  /** The message's reactions (`toggleMessageReaction` keeps them as the reader picks). */
+  reactions: MessageReactions
+  /** A picture of who gave one, by the name or id kept in `reactions`. @default a gradient Avatar of that name */
+  avatar?: (peer: string) => ReactNode
+  /** A press on a capsule: the reader takes theirs back or gives that one (`toggleMessageReaction`). */
+  onPress?: (emoji: string) => void
+  /** A one-to-one conversation: the other person, whose picture stands in the capsules they gave (with `me`'s). */
+  partner?: string
+  /** The reader, in a one-to-one conversation. */
+  me?: string
+  /** A channel's post: counts alone. */
+  channel?: boolean
+  /** Each capsule's is `${testID}-${emoji}`. */
+  testID?: string
+}
+
+/**
+ * A message's reactions drawn as the messenger draws them (Message's `reacted`): one capsule for each emoji, in its
+ * order (by how many gave it besides the reader), each with the pictures of who gave it while the reactions are three
+ * at most in all, else every capsule with its count; the reader's filled, their picture first.
+ */
+function MessageReactionsList({ reactions, avatar = defaultReactionAvatar, onPress, partner, me, channel, testID }: MessageReactionsProps) {
+  return (
+    <>
+      {messageReactionItems(reactions, { partner, me, channel }).map((item) => (
+        <MessageReaction
+          key={item.emoji}
+          emoji={item.emoji}
+          selected={item.selected}
+          count={item.peers ? undefined : item.count}
+          avatars={item.peers?.map((peer) => {
+            const picture = avatar(peer)
+            return isValidElement(picture) ? cloneElement(picture, { key: peer }) : picture
+          })}
+          onPress={onPress ? () => onPress(item.emoji) : undefined}
+          testID={testID ? `${testID}-${item.emoji}` : undefined}
+        />
+      ))}
+    </>
+  )
+}
+MessageReactionsList.displayName = "Message.Reactions"
+
+function defaultReactionAvatar(peer: string): ReactNode {
+  return <Avatar name={peer} variant="gradient" />
+}
+
+export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Reaction: MessageReaction, Reactions: MessageReactionsList })
 
 const styles = StyleSheet.create({
   row: { alignSelf: "stretch" },

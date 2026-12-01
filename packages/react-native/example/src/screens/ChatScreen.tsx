@@ -1,4 +1,22 @@
-import { Avatar, AvatarGroup, Composer, ContextMenu, EmojiKeyboard, EmojiPicker, IconButton, Menu, Message, NavigationButton, Toolbar, useTheme, type EmojiPickerGroup } from "@plexui/react-native"
+import {
+  Avatar,
+  AvatarGroup,
+  Composer,
+  ContextMenu,
+  EmojiKeyboard,
+  EmojiPicker,
+  IconButton,
+  Menu,
+  Message,
+  messageReactionSummary,
+  NavigationButton,
+  NO_MESSAGE_REACTIONS,
+  Toolbar,
+  toggleMessageReaction,
+  useTheme,
+  type EmojiPickerGroup,
+  type MessageReactions,
+} from "@plexui/react-native"
 import {
   Apple,
   CameraPhoto,
@@ -40,6 +58,40 @@ const GROUP_REACTIONS = [
   ["\u{1F622}", "Crying"],
   ["\u{1F60D}", "Heart Eyes"],
 ] as const
+
+/** The reader, as the group's reactions name them. */
+const ME = "You"
+
+/**
+ * Reactions as a message keeps them: each emoji with who gave it, in the order they did (the reader's own counted as
+ * theirs), or how many when more gave it than a message keeps by name (who reacted last, three).
+ */
+function given(...entries: [emoji: string, people: string[] | number][]): MessageReactions {
+  let order = 0
+  const results = entries.map(([emoji, people]) =>
+    typeof people === "number"
+      ? { emoji, count: people }
+      : { emoji, count: people.length, ...(people.includes(ME) ? { chosenOrder: ++order } : null) },
+  )
+  const recent = entries.flatMap(([emoji, people]) => (typeof people === "number" ? [] : people.map((peer) => ({ emoji, peer, ...(peer === ME ? { mine: true } : null) }))))
+  return { results, recent: recent.slice(Math.max(0, recent.length - 3)) }
+}
+
+/**
+ * The group's reactions, one message each: one person's; two on one emoji with the reader's; more than a message keeps
+ * by name, so counts; three people on two; two under the photo; four emoji on a message liked by many.
+ */
+const GROUP_GIVEN: Record<string, MessageReactions> = {
+  "group-anna-1": given(["\u{1F525}", ["Marco"]]),
+  "group-anna-2": given(["\u{1F44D}", ["Marco", ME]]),
+  "group-out-2": given(["\u{1F525}", 7], ["\u{1F44D}", 3], ["\u{1F601}", 1]),
+  "group-marco": given(["\u{1F44D}", ["Anna", "Nora"]], ["\u{1F601}", ["Leo"]]),
+  "group-nora-photo": given(["\u2764\uFE0F", ["Anna", "Marco"]]),
+  "group-mia": given(["\u{1F601}", 12], ["\u2764\uFE0F\u200D\u{1F525}", 4], ["\u{1F44D}", 2], ["\u{1F92F}", 1]),
+}
+
+/** A picture of who reacted: the reader's in green. */
+const groupAvatar = (peer: string) => <Avatar name={peer} variant="gradient" color={peer === ME ? "success" : undefined} />
 
 /** Tapback's six, then More. */
 const REACTIONS = [
@@ -116,24 +168,15 @@ export function ChatScreen() {
   // The bar's chevron opens it into the emoji panel; a pick reacts and joins the recent ones, first in the panel
   const [panelLast, setPanelLast] = useState("None")
   const [panelRecents, setPanelRecents] = useState<string[]>(REACTIONS.map(([emoji]) => emoji))
-  // The group chat: the reader's thumbs up on Anna's message, what the reader sends joins their last run
-  const [groupThumb, setGroupThumb] = useState(true)
+  // The group chat: each message's reactions, kept as the messenger keeps them (a pick joins the capsule of its emoji or
+  // takes the reader's back; a second replaces the first); what the reader sends joins their last run
+  const [groupReactions, setGroupReactions] = useState(GROUP_GIVEN)
+  const groupPick = (id: string, emoji: string) => setGroupReactions((was) => ({ ...was, [id]: toggleMessageReaction(was[id] ?? NO_MESSAGE_REACTIONS, emoji, ME) }))
+  const groupMine = (id: string) => groupReactions[id]?.results.find((result) => result.chosenOrder != null)?.emoji ?? null
   const [groupDraft, setGroupDraft] = useState("")
   const [groupSent, setGroupSent] = useState<string[]>([])
   const groupRun = ["Can't wait!", ...groupSent]
-  // The reader's other reaction on Anna's message and their own on the boat, given from a message's menu
-  const [annaOther, setAnnaOther] = useState<string | null>(null)
-  const [boatMine, setBoatMine] = useState<string | null>(null)
   const [groupLast, setGroupLast] = useState("None")
-  const annaPick = (emoji: string) => {
-    if (emoji === "\u{1F44D}") {
-      setGroupThumb((was) => !was)
-      setAnnaOther(null)
-    } else {
-      setGroupThumb(false)
-      setAnnaOther((was) => (was === emoji ? null : emoji))
-    }
-  }
   // A messenger's menu on a message of the group: its reactions bar (the reader's own in its circle, the chevron to
   // every emoji) over it, and under it who reacted, then its items; Report on the others' messages only
   const groupBar = (mine: string | null, pick: (emoji: string) => void, id: string) => (
@@ -147,23 +190,26 @@ export function ChatScreen() {
       <ContextMenu.AccessoryEmojiPanel emojis={EMOJIS} groups={EMOJI_GROUPS} recents={GROUP_REACTIONS.map(([emoji]) => emoji)} onSelect={(emoji) => pick(emoji.symbol)} />
     </>
   )
-  const groupMenu = (who: string[], own: boolean, id: string) => (
+  const groupMenu = (message: string, own: boolean) => {
+    const id = `${message}-menu`
+    const { total, peers } = messageReactionSummary(groupReactions[message] ?? NO_MESSAGE_REACTIONS)
+    return (
     <>
-      {who.length > 0 ? (
+      {total > 0 ? (
         <>
           <ContextMenu.Item
             icon={<Heart />}
             trailing={
               <AvatarGroup size={24} spacing={-10} cutoutWidth={1.5} cutoutColor="transparent" testID={`${id}-who`}>
-                {who.slice(0, 3).map((name) => (
-                  <Avatar key={name} name={name} variant="gradient" color={name === "You" ? "success" : undefined} />
+                {peers.map((peer) => (
+                  <Avatar key={peer} name={peer} variant="gradient" color={peer === ME ? "success" : undefined} />
                 ))}
               </AvatarGroup>
             }
             onSelect={() => setGroupLast("Reactions")}
             testID={`${id}-reacted`}
           >
-            {`${who.length} ${who.length === 1 ? "Reaction" : "Reactions"}`}
+            {`${total} ${total === 1 ? "Reaction" : "Reactions"}`}
           </ContextMenu.Item>
           <ContextMenu.Separator />
         </>
@@ -196,19 +242,28 @@ export function ChatScreen() {
         Select
       </ContextMenu.Item>
     </>
-  )
+    )
+  }
+  // Every message of the group holds for its menu: the bar, who reacted, the items; its reactions in the bubble, each
+  // a press that gives or takes back the reader's
+  const groupHold = (id: string, own = false) => ({
+    testID: id,
+    reactions: groupBar(groupMine(id), (emoji: string) => groupPick(id, emoji), `${id}-bar`),
+    menu: groupMenu(id, own),
+    reacted: groupReactions[id]?.results.length ? <Message.Reactions reactions={groupReactions[id]!} avatar={groupAvatar} onPress={(emoji) => groupPick(id, emoji)} testID={`${id}-reacted`} /> : undefined,
+  })
   return (
     <>
       <Section
         title="Group chat"
-        note={`A messenger's group: the day, a service line, names in the bubbles in their colors, the pictures by the last of a run, times and checks, reactions, a photo; a touch and hold on a reacted message: the bar with its tail, who reacted, the items. Sent: ${groupSent.length}. Menu: ${groupLast}`}
+        note={`A messenger's group: the day, a service line, names in the bubbles in their colors, the pictures by the last of a run, times and checks, a photo; reactions as the messenger keeps them, one capsule per emoji, pictures while three at most, else counts; a touch and hold on any message: the bar with its tail, who reacted, the items. Sent: ${groupSent.length}. Menu: ${groupLast}`}
       >
         <View style={styles.bleed} testID="group">
           <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="group-bar">
             <Toolbar.Leading>
               <NavigationButton action="back" />
             </Toolbar.Leading>
-            <Toolbar.Title avatar={<Avatar name="Lake Saturday" variant="gradient" />} avatarPlacement={android ? undefined : "end"} subtitle="4 members">
+            <Toolbar.Title avatar={<Avatar name="Lake Saturday" variant="gradient" />} avatarPlacement={android ? undefined : "end"} subtitle="12 members">
               Lake Saturday
             </Toolbar.Title>
             {android ? (
@@ -220,87 +275,32 @@ export function ChatScreen() {
           </Toolbar>
           <Message.Time day="Today" testID="group-day" />
           <Message.System testID="group-service">Anna created the group</Message.System>
-          <Message author="Anna" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time="09:12" testID="group-anna-1">
+          <Message author="Anna" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time="09:12" {...groupHold("group-anna-1")}>
             Who's up for the lake on Saturday?
           </Message>
-          <Message
-            avatar={<Avatar name="Anna" variant="gradient" />}
-            group="last"
-            time="09:12"
-            testID="group-anna-2"
-            reactions={groupBar(groupThumb ? "\u{1F44D}" : annaOther, annaPick, "group-anna-bar")}
-            menu={groupMenu(groupThumb || annaOther ? ["You", "Marco"] : ["Marco"], false, "group-anna-menu")}
-            reacted={
-              <>
-                <Message.Reaction
-                  emoji={"\u{1F44D}"}
-                  selected={groupThumb}
-                  avatars={
-                    groupThumb ? (
-                      <>
-                        <Avatar name="You" variant="gradient" color="success" />
-                        <Avatar name="Marco" variant="gradient" />
-                      </>
-                    ) : (
-                      <Avatar name="Marco" variant="gradient" />
-                    )
-                  }
-                  onPress={() => annaPick("\u{1F44D}")}
-                  testID="group-thumb"
-                />
-                {annaOther ? <Message.Reaction emoji={annaOther} selected avatars={<Avatar name="You" variant="gradient" color="success" />} onPress={() => annaPick(annaOther)} testID="group-anna-other" /> : null}
-              </>
-            }
-          >
+          <Message avatar={<Avatar name="Anna" variant="gradient" />} group="last" time="09:12" {...groupHold("group-anna-2")}>
             The forecast says 24° and sunny
           </Message>
-          <Message direction="outgoing" group="first" time="09:14" receipt="read" testID="group-out-1">
+          <Message direction="outgoing" group="first" time="09:14" receipt="read" {...groupHold("group-out-1", true)}>
             Count me in
           </Message>
-          <Message
-            direction="outgoing"
-            group="last"
-            time="09:14"
-            receipt="read"
-            testID="group-out-2"
-            reactions={groupBar(boatMine, (emoji) => setBoatMine((was) => (was === emoji ? null : emoji)), "group-boat-bar")}
-            menu={groupMenu(boatMine ? ["You", "Anna", "Marco", "Nora"] : ["Anna", "Marco", "Nora"], true, "group-boat-menu")}
-            reacted={
-              <>
-                <Message.Reaction emoji={"\u{1F525}"} count={boatMine === "\u{1F525}" ? 4 : 3} selected={boatMine === "\u{1F525}"} onPress={() => setBoatMine((was) => (was === "\u{1F525}" ? null : "\u{1F525}"))} testID="group-fire" />
-                {boatMine && boatMine !== "\u{1F525}" ? <Message.Reaction emoji={boatMine} count={1} selected onPress={() => setBoatMine(null)} testID="group-boat-mine" /> : null}
-              </>
-            }
-          >
+          <Message direction="outgoing" group="last" time="09:14" receipt="read" {...groupHold("group-out-2", true)}>
             I can bring the boat
           </Message>
-          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20" testID="group-marco">
+          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time="09:20" {...groupHold("group-marco")}>
             I'll drive. Leaving at 8 from the station, two seats left
           </Message>
-          <Message author="Nora" avatar={<Avatar name="Nora" variant="gradient" />} group="first" time="09:31" testID="group-nora-1">
+          <Message author="Leo" avatar={<Avatar name="Leo" variant="gradient" />} time="09:24" {...groupHold("group-leo")}>
+            I'll bring snacks and the speaker
+          </Message>
+          <Message author="Nora" avatar={<Avatar name="Nora" variant="gradient" />} group="first" time="09:31" {...groupHold("group-nora-1")}>
             Last year's view from the pier
           </Message>
-          <Message
-            avatar={<Avatar name="Nora" variant="gradient" />}
-            group="last"
-            media
-            accessibilityLabel="Photo"
-            time="09:31"
-            testID="group-nora-photo"
-            reacted={
-              <Message.Reaction
-                emoji={"\u2764\uFE0F"}
-                avatars={
-                  <>
-                    <Avatar name="Anna" variant="gradient" />
-                    <Avatar name="Marco" variant="gradient" />
-                  </>
-                }
-                testID="group-heart"
-              />
-            }
-          >
+          <Message avatar={<Avatar name="Nora" variant="gradient" />} group="last" media accessibilityLabel="Photo" time="09:31" {...groupHold("group-nora-photo")}>
             <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
+          </Message>
+          <Message author="Mia" avatar={<Avatar name="Mia" variant="gradient" />} time="09:36" {...groupHold("group-mia")}>
+            Don't forget the sunscreen, it'll be 24° all day
           </Message>
           {groupRun.map((text, index) => (
             <Message
@@ -309,7 +309,7 @@ export function ChatScreen() {
               group={groupRun.length === 1 ? "single" : index === 0 ? "first" : index === groupRun.length - 1 ? "last" : "middle"}
               time="09:41"
               receipt={index === 0 ? "read" : "sent"}
-              testID={`group-out-run-${index}`}
+              {...groupHold(`group-out-run-${index}`, true)}
             >
               {text}
             </Message>
