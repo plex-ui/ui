@@ -4,6 +4,7 @@ import { Pressable } from "../../internal/Pressable"
 import Svg, { Circle } from "react-native-svg"
 import { flattenChildren } from "../../internal/children"
 import { Glass, useAndroidClear } from "../../internal/Glass"
+import { liquidGlassModule } from "../../internal/optional"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
@@ -47,7 +48,8 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * light frost and a #f5f5f5 label, in both themes); `clear-light` is the clear glass over a bright color, a white
    * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a translucent
    * gray with the same label. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
-   * the button's color as a tinted glass over a blur, as iOS 27.2 draws it: on the web a tenth of what is under it shows
+   * on iOS 26 the system's own Liquid Glass tinted with the button's color; elsewhere the button's color as a tinted
+   * glass over a blur, as iOS 27.2 draws it: on the web a tenth of what is under it shows
    * through in light (3% in dark, its near-white fill), with the glass rim and sheen of a bar's prominent action
    * (`--button-prominent-glass-shadow`, `--button-prominent-glass-background` for a fill of a brand's own); disabled,
    * the gray glass of iOS 27.2 (`--button-disabled-glass`), the same element. Android keeps its flat fill.
@@ -762,6 +764,15 @@ function ButtonBody({
   const glass = theme.isIOS && (wantsGlass || clear)
   // iOS 26's prominent glass outside a bar: a solid button in its color, the rim and sheen of the bar's prominent action
   const prominentGlass = theme.isIOS && !bar && mobileMaterial === "glass" && variant === "solid"
+  // On iOS 26 that glass is the system's own Liquid Glass tinted with the button's color, as `.glassProminent` is: its
+  // rim, its light, what shows through it and its give under a finger are iOS's. Disabled, the same glass holds the
+  // color faintly, as a disabled `.glassProminent` does
+  // A bar's prominent action is the same glass in the bar's color (`--toolbar-prominent-background`); disabled, it keeps
+  // the bar's own gray
+  const nativeProminent = (prominentGlass || (prominent && !disabled && !bar?.inGroup)) && liquidGlassModule() != null
+  // A disabled `.glassProminent` on iOS 27.2 (read beside SwiftUI's own on the simulator, over white, black and a
+  // rainbow): its color at 45% in light and 33% in dark, its label black at 50% or white at 34%
+  const dark = theme.scheme === "dark"
   // On Android the same button stands on a glass of its own, as the Android bar circles: a see-through card with a
   // rim and a soft shadow (the glass of a plain bar)
   const card = theme.isAndroid && !!bar && !bar.plain && !clear && (wantsGlass || (accentAction && disabled && !bar.inGroup))
@@ -864,8 +875,10 @@ function ButtonBody({
       ? colors.pressed
       : colors.background
   // A glass button keeps its own press: only its glass changes
-  const text = grayGlass
-    ? theme.color("--button-mobile-disabled-color", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.26)" : "rgba(0, 0, 0, 0.34)")
+  const text = grayGlass && nativeProminent
+    ? theme.color("--button-prominent-glass-disabled-color", dark ? "rgba(255, 255, 255, 0.34)" : "rgba(0, 0, 0, 0.5)")
+    : grayGlass
+    ? theme.color("--button-mobile-disabled-color", dark ? "rgba(255, 255, 255, 0.26)" : "rgba(0, 0, 0, 0.34)")
     : pressed && !inert && theme.isIOS && !glass && colors.pressedText
       ? colors.pressedText
       : colors.text
@@ -922,7 +935,7 @@ function ButtonBody({
     alignSelf: block ? "stretch" : "flex-start",
     // The glass draws its own fill: a background here would cover it
     // An Android bar's glass (with its blur on the web) is laid over this style
-    ...(glass ? null : { backgroundColor: glassLayers ? "transparent" : grayGlass ? withAlpha(background, 1.7) : background }),
+    ...(glass || nativeProminent ? null : { backgroundColor: glassLayers ? "transparent" : grayGlass ? withAlpha(background, 1.7) : background }),
     ...(opticallyAlign === "start" ? { marginStart: -inset } : opticallyAlign === "end" ? { marginEnd: -inset } : null),
     borderWidth: colors.border ? StyleSheet.hairlineWidth * 2 : 0,
     borderColor: colors.border,
@@ -930,7 +943,7 @@ function ButtonBody({
     overflow: prominent || (dot && bar?.inGroup) ? "visible" : "hidden",
     borderCurve: "continuous",
     // The gray glass's inner highlights go on its fill, over the blur, so the blur does not smear them
-    boxShadow: typeof shadow === "string" ? (glassLayers ? shadowParts(shadow, false) : shadow) : undefined,
+    boxShadow: typeof shadow === "string" && !nativeProminent ? (glassLayers ? shadowParts(shadow, false) : shadow) : undefined,
   }
   // Each layer takes the button's corners: a parent's rounded clip does not reach a child's backdrop blur, which would
   // stand square past the corners
@@ -991,6 +1004,19 @@ function ButtonBody({
     onPressIn: handleIn,
     onPressOut: handleOut,
     ...rest,
+  }
+  if (nativeProminent) {
+    const fill = bar
+      ? theme.color("--toolbar-prominent-background")
+      : theme.color("--button-prominent-glass-background", buttonColors(theme, color, variant, false, selected).background)
+    const tint = disabled ? withAlpha(fill, dark ? 0.33 : 0.45) : fill
+    return (
+      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, style]}>
+        <Glass interactive={!inert} tint={tint} radius={metrics.radius} style={[body, { borderRadius: metrics.radius }]}>
+          {content}
+        </Glass>
+      </Pressable>
+    )
   }
   if (glass) {
     return (

@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.75.0 (2026-12-02)
+
+### Changed
+
+- [`Button`](/react-native/components/button) `variant="solid"` with `mobileMaterial="glass"` on iOS 26 is the system's own Liquid Glass tinted with the button's color, as SwiftUI's `.glassProminent` draws it (read beside SwiftUI's own on the simulator): what is under it shows through the color, with iOS's rim, light and give under a finger, the kit's label and symbols in it. Disabled, the same glass holds the color at 45% in light and 33% in dark, its label black at 50% or white at 34% (`--button-prominent-glass-disabled-color`), as a disabled `.glassProminent` does. It was an opaque fill with a drawn rim; the web and iOS before 26 keep that.
+- A [`Toolbar`](/react-native/components/toolbar)'s prominent action (a solid primary button, a confirming [`NavigationButton`](/react-native/components/navigation-button)) on iOS 26 is the same tinted Liquid Glass in `--toolbar-prominent-background`; disabled, it keeps the bar's gray.
+
 ## @plexui/react-native 0.74.0 (2026-12-02)
 
 ### Added
