@@ -88,6 +88,13 @@ export type ToolbarProps = ViewProps & {
   /** Pads the bar for the status bar or the home indicator. @default true */
   safeArea?: boolean
   /**
+   * The room from the screen's sides to the bar's controls and rows, in points, for the product to set: 16, as a
+   * messenger keeps on every phone, or 20, UIKit's margin on a wide phone. Without it the platform's: on iOS the layout
+   * margin at the top (`--toolbar-gutter`: 16, and 20 on a phone 414 wide or more) and 28 at the bottom; on Android
+   * Material's (4 or 6 at the top, 16 at the bottom).
+   */
+  gutter?: number
+  /**
    * The bar lies over the content at its edge, as iOS's bars do: the content runs on under it and starts its scroll
    * below it. Inside a `ToolbarInsetProvider` it tells its height, which `useToolbarInset()` gives the content (a
    * scroll view's top or bottom padding, each page of a Pager).
@@ -926,6 +933,7 @@ function ToolbarRoot({
   titleShown,
   canvasColor,
   safeArea = true,
+  gutter: gutterProp,
   floating = false,
   transition,
   style,
@@ -1007,7 +1015,7 @@ function ToolbarRoot({
       : safeArea
         ? Math.max(bottomPadding, insets.bottom - sheetLift - 6)
         : bottomPadding
-  const gutter = android ? (top ? (plain ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28)
+  const gutter = gutterProp ?? (android ? (top ? (plain ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28))
   // The bar without its title: the controls and the padding under them. The title stands its gap under the controls,
   // the first row as far under the title as in the bar
   // The padding the bar stands with: its own, or what its style sets in its place
@@ -1168,7 +1176,7 @@ function ToolbarRoot({
   const swap = useSearchSwap({ searching, middle: middleKey, trailing: hasTrailing, start }, android, theme.reducedMotion || transition != null)
   // A move between screens: the bar draws its own parts coming in (keeping their state), the other bar's are drawn
   // over and under it; a copy of the layers of a move draws only what its BarLayer asks
-  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, canvasColor, safeArea, style, leading, trailing, rows, title, content }, theme) : null
+  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, canvasColor, safeArea, gutter: gutterProp, style, leading, trailing, rows, title, content }, theme) : null
   const progress = transition?.progress as Animated.Value | undefined
   // The bar's own parts follow a copy of the move's progress: a move driven natively would otherwise take the bar's own
   // animated values (Android's search swap on the same views) into the native graph for good
@@ -1249,7 +1257,7 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   // The bar's own props, for the layers of a move to draw its screen under a leaving card
-  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, style, children }
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, gutter: gutterProp, style, children }
   const layers = (which: "under" | "over") =>
     plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
   // With the title riding the scroll the background ends under the controls, under the rows once they stop there
@@ -1399,7 +1407,7 @@ type MovePlan = {
   keepBackdrop: boolean
 }
 
-type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "style"> & {
+type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "gutter" | "style"> & {
   rows: ReactElement[]
   title?: ReactElement<ToolbarTitleProps>
   content?: ReactElement<ToolbarContentProps>
@@ -1407,8 +1415,8 @@ type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "sty
 
 /**
  * Whether two bars stand on one frame: the same middle of the row and the same rows (drawn alike, as they set the bar's
- * height), titles of one shape (large or inline, a subtitle, a picture, its lines), the same safe area and the same
- * height in their styles. A background is shared only between bars of one frame, or the live one would draw it at its
+ * height), titles of one shape (large or inline, a subtitle, a picture, its lines), the same safe area and gutter and the
+ * same height in their styles. A background is shared only between bars of one frame, or the live one would draw it at its
  * own height under the old bar's parts.
  */
 function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
@@ -1426,6 +1434,7 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
     sameLook(shape(from), shape(now)) &&
     large(from) === large(now) &&
     (from.safeArea ?? true) === (now.safeArea ?? true) &&
+    from.gutter === now.gutter &&
     size(from.style) === size(now.style)
   )
 }

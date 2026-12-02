@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.89.0 (2026-12-02)
+
+### Added
+
+- [`Toolbar`](/react-native/components/toolbar) `gutter`: the room from the screen's sides to the bar's controls and rows, for the product to set: 16, as a messenger keeps on every phone, or 20, UIKit's margin on a phone 414 wide or more. Without it a top bar on iOS keeps the layout margin (16, and 20 on a wide phone) and a bottom bar 28. A `Toolbar.Row`'s content, a pinned message too, follows it. The page's Overview shows it.
+
+### Fixed
+
+- [`TabBar`](/react-native/components/tab-bar) `background="fade"` minimized with an accessory on iOS: the screen's color fades in from the row's top, the circles' and the accessory's beside them. Before, it started at the accessory's place over the tabs, about 56 over the circles, as the bar keeps that height.
+
 ## @plexui/react-native 0.88.0 (2026-12-02)
 
 ### Added

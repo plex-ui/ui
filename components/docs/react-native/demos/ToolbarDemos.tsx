@@ -130,6 +130,8 @@ const TITLE_ALIGNS = ['center', 'start'] as const satisfies readonly ToolbarTitl
 const SEARCH = ['none', 'row', 'button'] as const;
 const FIELDS = ['top', 'bottom'] as const;
 const ROW_SIZES = ['sm', 'md', 'lg'] as const;
+// The room from the screen's sides to the bar's items: a messenger's 16 on every phone, or UIKit's 20 on a wide one
+const GUTTERS = ['16', '20'] as const;
 const FILTERS = ['Today', 'Delivery', 'Pickup', 'Over $50'];
 const BOTTOM = ['none', 'buttons', 'search', 'action'] as const;
 
@@ -179,6 +181,7 @@ export const Overview = docsDemo(function Overview() {
   const [chosen, setChosen] = useState<string[]>([]);
   const [view, setView] = useState<OrderView>('all');
   const [topBackgroundPick, setTopBackground] = useState<BarBackground>();
+  const [gutterPick, setGutter] = useState<(typeof GUTTERS)[number]>();
   // iOS 26's glass top bar, Android's soft edge, until the reader picks
   const topBackground = topBackgroundPick ?? (android ? 'soft' : 'glass');
   // An inline title stands centered until the reader picks, and from the start in Android's opaque bar
@@ -228,6 +231,8 @@ export const Overview = docsDemo(function Overview() {
         {segmented && <Segments name="size (row)" options={ROW_SIZES} value={rowSize} onChange={setRowSize} />}
         <DemoControlBoolean name="filters" value={filters} onChange={setFilters} />
         <Segments name="background (top)" options={BAR_BACKGROUNDS} value={topBackground} onChange={setTopBackground} />
+        {/* The phone here is narrower than 414: its own margin is 16 */}
+        {!android && <Segments name="gutter" options={GUTTERS} value={gutterPick ?? '16'} onChange={setGutter} />}
       </div>
       <RNScreen screen grouped minHeight={640}>
         <PhonePage
@@ -240,6 +245,7 @@ export const Overview = docsDemo(function Overview() {
               scrolled={scrolled}
               scrollY={offset}
               canvasColor={canvas}
+              gutter={!android && gutterPick ? Number(gutterPick) : undefined}
             >
               {open ? (
                 !below && (

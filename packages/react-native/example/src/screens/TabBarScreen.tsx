@@ -101,6 +101,13 @@ export function TabBarScreen() {
             {Tabs({})}
           </TabBar>
         </Frame>
+        {/* Minimized over content, the screen's color fading in from the row's top: the circles' and the accessory's */}
+        <Frame striped>
+          <TabBar defaultValue="home" defaultMinimized search={{ value: "search" }} accessory={<NowPlaying />} background="fade" safeArea={false} testID="tab-bar-fade-minimized">
+            {Tabs({})}
+          </TabBar>
+        </Frame>
+        <AccessoryMetrics minimized />
       </Section>
       <Section title="Backgrounds" note="Content under the bar: glass and hard">
         {BACKGROUNDS.map((background) => (
@@ -126,10 +133,10 @@ const styles = StyleSheet.create({
 })
 
 /** What `useTabBarMetrics` tells a screen of a bar with an accessory: how high its highest capsule stands. */
-function AccessoryMetrics() {
-  const metrics = useTabBarMetrics({ safeArea: false, accessory: true })
+function AccessoryMetrics({ minimized = false }: { minimized?: boolean }) {
+  const metrics = useTabBarMetrics({ safeArea: false, accessory: true, minimized })
   return (
-    <Text variant="footnote" color="secondary" testID="tab-bar-accessory-metrics">
+    <Text variant="footnote" color="secondary" testID={minimized ? "tab-bar-accessory-metrics-minimized" : "tab-bar-accessory-metrics"}>
       {`Capsule ${metrics.capsuleHeight} at ${metrics.bottom}, accessory ${metrics.accessoryHeight} ${metrics.accessoryGap} over it, top ${metrics.top}`}
     </Text>
   )

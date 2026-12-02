@@ -526,19 +526,36 @@ test("ios: the Room draws its authors' runs, opens at its unread band and keeps 
   await expect(page.getByTestId("room-unread")).toHaveCount(1)
 })
 
+/** By night the Room's wallpaper darkens and the others' bubbles keep the kit's dark color, their words light on it. */
+test("ios: the Room by night keeps others' words readable on their bubbles", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "dark", screen: "room" })
+  const colors = await page.locator('[data-testid^="room-message-"]').filter({ hasText: "I'll take one" }).first().evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    let words: Element | null = null
+    while (walker.nextNode()) if ((walker.currentNode as Text).data.includes("I'll take one")) words = walker.currentNode.parentElement
+    let fill: Element | null = words
+    while (fill && getComputedStyle(fill).backgroundColor === "rgba(0, 0, 0, 0)") fill = fill.parentElement
+    return [getComputedStyle(words!).color, fill ? getComputedStyle(fill).backgroundColor : ""]
+  })
+  const light = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0) / 3
+  expect(light(colors[0]) - light(colors[1])).toBeGreaterThan(120)
+})
+
 /**
  * The messenger's pinned message under the bar, in a row of it: a glass capsule 50 tall, 10 under the bar's
  * controls, the stripe a segment for each pinned message (the one shown solid), the title over the words, the list
  * button a box of 24 at 18 from the end. A press shows the one pinned before it, and the bar's room takes it in.
  */
 test("ios: the Room's pinned message stands under its bar, and a press shows the one pinned before it", async ({ page }) => {
+  // A wide phone, where the bar's own margin would be 20: the Room's bar keeps the messenger's 16
+  await page.setViewportSize({ width: 430, height: 932 })
   await openGallery(page, { platform: "ios", scheme: "light", screen: "room" })
   const pinned = page.getByTestId("room-pinned")
   const box = (await pinned.boundingBox())!
   const back = (await page.getByTestId("room-back").boundingBox())!
   expect(box.height).toBeCloseTo(50, 0)
   expect(box.y - (back.y + back.height)).toBeCloseTo(10, 0)
-  expect(box.x).toBeCloseTo(back.x, 0)
+  expect([Math.round(back.x), Math.round(box.x), Math.round(box.width)]).toEqual([16, 16, 430 - 32])
   const list = (await page.getByTestId("room-pinned-list").boundingBox())!
   expect([Math.round(list.width), Math.round(box.x + box.width - (list.x + list.width)), Math.round(list.y - box.y)]).toEqual([24, 18, 13])
   await expect(page.getByTestId("room-pinned-list")).toHaveAccessibleName("All Pinned Messages")

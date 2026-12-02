@@ -77,17 +77,20 @@ const LATER: { from: Exclude<Who, "me">; text: string }[] = [
 ]
 
 /**
- * The messenger's palette over a wallpaper (its themes other than the plain day one): others' bubbles white, the
- * day's pill black at 20% under white words, the unread band white at 90% ruled above and below by black at 20%.
+ * The messenger's palette over a wallpaper (its themes other than the plain day one): the day's pill black at 20%
+ * under white words; by day others' bubbles white and the unread band white at 90%, ruled above and below by black at
+ * 20%. By night the wallpaper darkens and the bubbles and band keep the kit's dark colors, their words light on them.
  */
+const PILLS = { "--message-pill-background": "rgba(0, 0, 0, 0.2)", "--message-pill-color": "#ffffff", "--message-service-background": "rgba(0, 0, 0, 0.2)" }
 const WALLPAPER_TOKENS = {
-  "--message-incoming-background": "#ffffff",
-  "--message-pill-background": "rgba(0, 0, 0, 0.2)",
-  "--message-pill-color": "#ffffff",
-  "--message-service-background": "rgba(0, 0, 0, 0.2)",
-  "--message-unread-background": "rgba(255, 255, 255, 0.9)",
-  "--message-unread-color": "rgb(134, 134, 141)",
-  "--message-unread-border": "rgba(0, 0, 0, 0.2)",
+  light: {
+    ...PILLS,
+    "--message-incoming-background": "#ffffff",
+    "--message-unread-background": "rgba(255, 255, 255, 0.9)",
+    "--message-unread-color": "rgb(134, 134, 141)",
+    "--message-unread-border": "rgba(0, 0, 0, 0.2)",
+  },
+  dark: PILLS,
 }
 
 /**
@@ -106,7 +109,7 @@ export function RoomScreen() {
     </ToolbarInsetProvider>
   )
   // Android's is Google Messages' plain page; iOS's on the wallpaper, in the messenger's colors for one
-  return theme.isAndroid ? room : <ThemeProvider brand={{ tokens: WALLPAPER_TOKENS }}>{room}</ThemeProvider>
+  return theme.isAndroid ? room : <ThemeProvider brand={{ tokens: WALLPAPER_TOKENS[theme.scheme === "dark" ? "dark" : "light"] }}>{room}</ThemeProvider>
 }
 
 /**
@@ -134,6 +137,7 @@ type PageBox = { parentElement: PageBox | null; getBoundingClientRect(): { top: 
 
 function Room() {
   const theme = useTheme()
+  const wall = WALLS[theme.scheme === "dark" ? "dark" : "light"]
   // The pinned message shown, the latest first; a press on it shows the one pinned before it, as the messenger's
   const [pinned, setPinned] = useState(PINNED.length - 1)
   const android = theme.isAndroid
@@ -239,8 +243,8 @@ function Room() {
     places.current[index] = { y, height }
   }
   return (
-    <View style={[styles.room, { backgroundColor: android ? canvas : WALL.bottom }]} testID="room">
-      {android ? null : <Wallpaper />}
+    <View style={[styles.room, { backgroundColor: android ? canvas : wall.bottom }]} testID="room">
+      {android ? null : <Wallpaper wall={wall} />}
       <ScrollView
         ref={scroller}
         onScroll={onScroll}
@@ -297,7 +301,8 @@ function Room() {
           ]
         })}
       </ScrollView>
-      <Toolbar floating background={android ? "hard" : undefined} canvasColor={android ? canvas : WALL.top} testID="room-bar">
+      {/* The messenger's 16 from the sides on every phone, a wide one too */}
+      <Toolbar floating background={android ? "hard" : undefined} canvasColor={android ? canvas : wall.top} gutter={android ? undefined : 16} testID="room-bar">
         <Toolbar.Leading>
           <NavigationButton action="back" onPress={leave} testID="room-back" />
         </Toolbar.Leading>
@@ -335,7 +340,7 @@ function Room() {
             requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: true }))
           }
         }}
-        canvasColor={android ? canvas : WALL.bottom}
+        canvasColor={android ? canvas : wall.bottom}
         addIcon={<Clip />}
         addLabel="Attach"
         onAdd={() => undefined}
@@ -362,19 +367,19 @@ function Room() {
 
 /**
  * The room's wallpaper: a soft gradient from a yellow green at the top to a deeper green at the foot, as a messenger's
- * default wallpaper is a gradient under its pattern (here without one). It runs down only, so the bar's and the
- * composer's soft edges fade into its color at each end.
+ * default wallpaper is a gradient under its pattern (here without one), darker by night. It runs down only, so the
+ * bar's and the composer's soft edges fade into its color at each end.
  */
-const WALL = { top: "#CDD58E", middle: "#A9C78F", bottom: "#86AE86" }
+const WALLS = { light: { top: "#CDD58E", middle: "#A9C78F", bottom: "#86AE86" }, dark: { top: "#2E3520", middle: "#24321F", bottom: "#1A2A1D" } }
 
-function Wallpaper() {
+function Wallpaper({ wall }: { wall: (typeof WALLS)["light"] }) {
   return (
     <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
       <Defs>
         <LinearGradient id="room-wallpaper" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={WALL.top} />
-          <Stop offset="0.5" stopColor={WALL.middle} />
-          <Stop offset="1" stopColor={WALL.bottom} />
+          <Stop offset="0" stopColor={wall.top} />
+          <Stop offset="0.5" stopColor={wall.middle} />
+          <Stop offset="1" stopColor={wall.bottom} />
         </LinearGradient>
       </Defs>
       <Rect width="100%" height="100%" fill="url(#room-wallpaper)" />

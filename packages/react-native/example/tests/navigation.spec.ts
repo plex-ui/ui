@@ -105,6 +105,17 @@ test("a tab bar with an accessory keeps its height when it minimizes", async ({ 
   expect(minimized).toBe(expanded)
 })
 
+/**
+ * Minimized, the accessory stands in the row beside the circles while the bar keeps its height: the fade of the
+ * screen's color starts at the row's top, as an expanded bar's at its highest capsule's, and the metrics tell that top.
+ */
+test("a minimized tab bar with an accessory fades in from its row's top, and its metrics tell that top", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "tab-bar" })
+  await expect(page.getByTestId("tab-bar-accessory-metrics-minimized")).toHaveText("Capsule 48 at 28, accessory 0 0 over it, top 76")
+  const [fade, bottom] = await page.getByTestId("tab-bar-fade-minimized").evaluate((bar) => [bar.firstElementChild!.getBoundingClientRect().top, bar.getBoundingClientRect().bottom])
+  expect(bottom - fade).toBeCloseTo(76, 0)
+})
+
 /** useTabBarMetrics with an accessory tells where the bar's highest capsule stands: its tokens, the drawn bar's. */
 for (const platform of ["ios", "android"] as const) {
   test(`a tab bar's metrics tell its accessory's capsule and gap, the top a screen keeps clear (${platform})`, async ({ page }) => {

@@ -1066,8 +1066,9 @@ function TabBarRoot({
     ) : background === "glass" && scrolled ? (
       <BarBackdrop fill={veil} blur={glassBarBlur(theme)} line={theme.color("--page-bar-line")} edge="top" />
     ) : background === "fade" ? (
-      // The screen's color coming in from the capsule's top (or the accessory's) down
-      <TabBarFade fill={canvas} top={padTop} />
+      // The screen's color coming in from the top of the highest capsule down: the accessory's over the tabs, and
+      // minimized the row's, the accessory beside the circles (the bar keeps the height of the accessory over them)
+      <TabBarFade fill={canvas} top={padTop + (minimized && accessory ? accessoryHeight + accessoryGap : 0)} />
     ) : null
   // The accessory keeps one place in the tree, so its state lives through a minimize: above the capsule, or between
   // the two circles as tall as they are. The bar keeps its height either way, as TabBar.module.css
