@@ -277,3 +277,78 @@ test("iOS: the add's menu follows its button down as the drawn keys go", async (
   const panel = (await menu.boundingBox())!
   expect(panel.y + panel.height).toBeCloseTo(down.y + down.height, 0)
 })
+
+/**
+ * The keys rising from rest and going: each frame the keys' top and the "+"'s foot. Once the keys reach the composer
+ * it rides on them 8 over, in the same frame as they move; below its place at rest it stands, the keys under it.
+ */
+test("iOS: the composer rises with the drawn keys in the same frame, 8 over them all the way up and down", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("composer-keys-open").click()
+  const add = page.getByTestId("composer-keys-add")
+  await expect(add).toBeVisible()
+  await page.waitForTimeout(300)
+  const rest = await add.evaluate((element) => element.getBoundingClientRect().bottom)
+  // Read as the composer moves: each time its window's style changes (its room over the keys), where the keys stand
+  // then, before the frame is painted. The keys must already be there, not a frame behind
+  const ride = (up: boolean) =>
+    page.evaluate(async (up) => {
+      const window = document.querySelector('[data-testid="composer-keys-window"]')!
+      const button = document.querySelector('[data-testid="composer-keys-add"]')!
+      const input = document.querySelector('[data-testid="composer-keys-input"]') as HTMLElement
+      const out: { keys: number; add: number }[] = []
+      const watch = new MutationObserver(() => {
+        const keys = document.querySelector('[data-testid="keyboard"]')
+        if (keys) out.push({ keys: keys.getBoundingClientRect().y, add: button.getBoundingClientRect().bottom })
+      })
+      watch.observe(window, { attributes: true, subtree: true, attributeFilter: ["style"] })
+      if (up) input.focus()
+      else input.blur()
+      await new Promise((done) => setTimeout(done, 800))
+      watch.disconnect()
+      return out
+    }, up)
+  const height = page.viewportSize()!.height
+  for (const up of [true, false]) {
+    const frames = (await ride(up)).filter((frame) => frame.keys < height - 1)
+    const riding = frames.filter((frame) => frame.add < rest - 0.5)
+    expect(riding.length).toBeGreaterThan(5)
+    for (const frame of riding) expect(Math.abs(frame.keys - frame.add - 8)).toBeLessThan(1)
+    // Never over the keys, nor left behind above them on the way
+    for (const frame of frames) expect(frame.keys - frame.add).toBeGreaterThan(7)
+    await page.waitForTimeout(300)
+  }
+})
+
+test("the app holds the \"+\"'s menu: opens it, a choice closes it, and a press on the \"+\" tells it (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "composer" })
+  const state = page.getByTestId("composer-menu-state")
+  await expect(state).toHaveText("Closed, chose None")
+  await page.getByTestId("composer-menu-open").click()
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await expect(state).toHaveText("Open, chose None")
+  await page.getByRole("menuitem", { name: "Photos" }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(state).toHaveText("Closed, chose Photos")
+  await page.getByTestId("composer-menu-add").click()
+  await expect(menu).toBeVisible()
+  await expect(state).toHaveText("Open, chose Photos")
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await expect(state).toHaveText("Closed, chose Photos")
+})
+
+test("Android: the field takes a brand's fill from --composer-field-background, Material's surface container without it", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "composer" })
+  const fill = (id: string) =>
+    page.getByTestId(id).evaluate((root) => {
+      const input = root.querySelector("textarea, input")!
+      let element = input as HTMLElement
+      while (element.parentElement && getComputedStyle(element).borderTopLeftRadius === "0px") element = element.parentElement
+      return getComputedStyle(element).backgroundColor
+    })
+  const own = await fill("composer-menu")
+  const branded = await fill("composer-filled")
+  expect(branded).not.toBe(own)
+})

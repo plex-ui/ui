@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native"
 import { type IconComponent } from "../Icon/createIcon"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -586,9 +586,22 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own }: S
     return () => progress.removeListener(listener)
   }, [owning, id, inset, full, progress])
   useEffect(() => (owning ? () => clearDrawnKeyboard(id) : undefined), [owning, id])
-  const slide = useMemo(() => ({ transform: [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [full, 0] }) }] }), [progress, full])
   // A press on the keyboard keeps the field's focus, as a key of the real one does
   const box = useRef<ComponentRef<typeof View>>(null)
+  // The keys' place, written on their box in the same tick that publishes the inset: what rides on the keyboard
+  // (useKeyboardInset, a Composer over it) and the keys move in one frame. An Animated style would re-render the box
+  // in a later task than the inset's readers render in, a frame behind them on the way up
+  useLayoutEffect(() => {
+    const element = box.current as unknown as { style?: { transform: string } } | null
+    if (!element?.style) return
+    const style = element.style
+    const place = (value: number) => {
+      style.transform = `translateY(${full * (1 - value)}px)`
+    }
+    place(shown.current)
+    const listener = progress.addListener(({ value }) => place(value))
+    return () => progress.removeListener(listener)
+  }, [progress, full, local, present])
   useEffect(() => {
     const element = box.current as unknown as { addEventListener?: (type: string, listener: (event: { preventDefault(): void }) => void) => void; removeEventListener: (type: string, listener: (event: { preventDefault(): void }) => void) => void } | null
     if (!layout || !element?.addEventListener) return
@@ -599,18 +612,18 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own }: S
   if (local) {
     if (!present) return null
     return (
-      <Animated.View ref={box} style={[styles.still, slide]} aria-hidden onLayout={(event) => setBoxWidth(Math.round(event.nativeEvent.layout.width))}>
+      <View ref={box} style={styles.still} aria-hidden onLayout={(event) => setBoxWidth(Math.round(event.nativeEvent.layout.width))}>
         {layout ? <KeyboardKeys layout={layout} scheme={theme.scheme === "dark" ? "dark" : "light"} /> : null}
-      </Animated.View>
+      </View>
     )
   }
   if (!present) return null
   // The moving box stays mounted with no keys in it: mounted with the keys, its first effects (run twice under Strict
   // Mode) would detach the progress and stop the motion just started for them
   const keyboard = (
-    <Animated.View ref={box} style={[styles.window as never, slide]} aria-hidden>
+    <View ref={box} style={styles.window as never} aria-hidden>
       {layout ? <KeyboardKeys layout={layout} scheme={theme.scheme === "dark" ? "dark" : "light"} /> : null}
-    </Animated.View>
+    </View>
   )
   const body = (globalThis as { document?: { body?: unknown } }).document?.body
   return portal && body ? portal(keyboard, body) : keyboard
