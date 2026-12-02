@@ -133,7 +133,7 @@ export {
 export { ScrollEdge, type ScrollEdgeProps } from "./components/ScrollEdge/ScrollEdge"
 export { DatePicker, type DatePickerDisplay, type DatePickerMode, type DatePickerProps } from "./components/DatePicker/DatePicker"
 export { ActionSheet, type ActionSheetAction, type ActionSheetProps } from "./components/ActionSheet/ActionSheet"
-export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetPageProps, type BottomSheetProps, type BottomSheetToolbarProps } from "./components/BottomSheet/BottomSheet"
+export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetPageProps, type BottomSheetProps, type BottomSheetToolbarProps, type ZoomSource } from "./components/BottomSheet/BottomSheet"
 export { useInSheet, useSheetFloatInset, useSheetScroll } from "./components/BottomSheet/context"
 export { EMOJI_CATEGORY_BAR } from "./components/EmojiPicker/strip"
 export { EMOJI_PICKER, EmojiPicker, type EmojiPickerEmoji, type EmojiPickerGroup, type EmojiPickerProps } from "./components/EmojiPicker/EmojiPicker"

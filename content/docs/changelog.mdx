@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.91.0 (2026-12-02)
+
+### Added
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) `zoomFrom` and `zoomRadius`: on iOS the sheet zooms out of a view as it opens and back into it as it closes, as iOS 18's zoom transition with which Music opens its player from the mini player. Its frame and corners grow from the view's to the sheet's on the sheet's spring, the content scaled from the view's width and fading in over the first fifth, and it shrinks back into wherever the view stands then, from a drag too. Android keeps its slide and Reduce Motion its fade.
+- [`TabBar`](/react-native/components/tab-bar) docs: a tap on the example's now playing accessory opens its player from it.
+
 ## @plexui/react-native 0.90.1 (2026-12-02)
 
 ### Fixed

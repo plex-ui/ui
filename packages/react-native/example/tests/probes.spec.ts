@@ -3920,3 +3920,56 @@ test("a tab bar minimizes and expands on one spring with no bounce, its accessor
   expect(moving(instant)).toHaveLength(0)
   await expect(bar.getByRole("tab")).toHaveCount(2)
 })
+
+/**
+ * iOS 18's zoom transition, as Music opens its player from the mini player: the sheet grows out of the view it is
+ * given, from its frame to the sheet's own, fading in over the first fifth, and shrinks back into it as it closes.
+ */
+test("a sheet zooms out of the view it comes from and back into it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const sourceView = page.getByTestId("zoom-source")
+  await sourceView.scrollIntoViewIfNeeded()
+  const from = (await sourceView.boundingBox())!
+  type Frame = { at: number; x: number; y: number; width: number; height: number; opacity: number } | null
+  const sample = async (act: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const frames: unknown[] = []
+      ;(window as unknown as { zoom: unknown[] }).zoom = frames
+      const start = performance.now()
+      const tick = () => {
+        const clip = document.querySelector('[data-testid="zoom-sheet-zoom"]')
+        const rect = clip?.getBoundingClientRect()
+        frames.push(rect ? { at: performance.now() - start, x: rect.x, y: rect.y, width: rect.width, height: rect.height, opacity: Number(getComputedStyle(clip!).opacity) } : null)
+        if (performance.now() - start < 1100) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await act()
+    await page.waitForTimeout(1200)
+    return ((await page.evaluate(() => (window as unknown as { zoom: unknown[] }).zoom)) as Frame[]).filter((frame) => frame != null) as NonNullable<Frame>[]
+  }
+  // Opening: from the view's frame, faint, to the sheet's own across the screen
+  const opening = await sample(() => sourceView.click())
+  expect(opening.length).toBeGreaterThan(5)
+  const first = opening[0]
+  expect(Math.abs(first.width - from.width)).toBeLessThan(20)
+  expect(Math.abs(first.x - from.x)).toBeLessThan(10)
+  expect(first.y).toBeGreaterThan(from.y - 60)
+  expect(first.opacity).toBeLessThan(0.6)
+  for (let at = 1; at < opening.length; at++) expect(opening[at].width).toBeGreaterThanOrEqual(opening[at - 1].width - 0.01)
+  const rest = opening[opening.length - 1]
+  const viewport = page.viewportSize()!
+  expect(rest.width).toBeCloseTo(viewport.width, 0)
+  expect(rest.y + rest.height).toBeCloseTo(viewport.height, 0)
+  expect(rest.opacity).toBe(1)
+  // The content stands at its own size at rest
+  await expect(page.getByRole("dialog").getByText("Blinding Lights")).toBeVisible()
+  // Closing: back into the view, fading as it comes to it
+  const closing = await sample(() => page.getByRole("dialog").getByRole("button", { name: "Close" }).click())
+  expect(closing.length).toBeGreaterThan(5)
+  const last = closing[closing.length - 1]
+  expect(Math.abs(last.width - from.width)).toBeLessThan(40)
+  expect(Math.abs(last.y - from.y)).toBeLessThan(60)
+  expect(last.opacity).toBeLessThan(0.5)
+  await expect(page.getByTestId("zoom-sheet-zoom")).toHaveCount(0)
+})

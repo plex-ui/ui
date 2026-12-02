@@ -590,6 +590,7 @@ export function ProbesScreen() {
       </Toolbar>
       <PushedTabs />
       <MorphingTabs />
+      <ZoomingSheet />
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (
         <TabBar key={labels} labels={labels} background="none" safeArea={false} defaultValue="home" aria-label={`Tabs ${labels}`} testID={`tabs-${labels}`}>
@@ -1433,6 +1434,30 @@ function MorphingTabs() {
         <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} />
       </TabBar>
     </View>
+  )
+}
+
+/** A mini player whose sheet zooms out of it and back into it, as iOS 18's zoom transition. */
+function ZoomingSheet() {
+  const source = useRef<ComponentRef<typeof View>>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Pressable
+        ref={source}
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        testID="zoom-source"
+        style={{ height: 48, borderRadius: 24, marginHorizontal: 24, paddingHorizontal: 16, justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}
+      >
+        <Text variant="subheadline" weight="medium">
+          Now Playing
+        </Text>
+      </Pressable>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Now Playing" detent="large" zoomFrom={source} testID="zoom-sheet">
+        <Text>Blinding Lights</Text>
+      </BottomSheet>
+    </>
   )
 }
 
