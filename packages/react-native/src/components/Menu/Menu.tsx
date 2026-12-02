@@ -1067,6 +1067,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                 <Animated.View
                   ref={panel as never}
                   {...(web ? { tabIndex: -1 as const } : null)}
+                  {...shownMark(web && !subShown)}
                   accessibilityRole="menu"
                   aria-label={ariaLabel}
                   {...keysOf(panel)}
@@ -1089,6 +1090,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
               ref={panel as never}
               // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
               {...(web ? { tabIndex: -1 as const } : null)}
+              {...shownMark(web && !subShown)}
               accessibilityRole="menu"
               aria-label={ariaLabel}
               {...keysOf(panel)}
@@ -1141,6 +1143,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                 <Animated.View
                   ref={subPanel as never}
                   {...(web ? { tabIndex: -1 as const } : null)}
+                  {...shownMark(web && subShown)}
                   accessibilityRole="menu"
                   aria-label={textOf(sub.label) || undefined}
                   {...keysOf(subPanel)}
@@ -1872,6 +1875,14 @@ function RowDim({ row, fade, alpha, width, height }: { row: MenuRow; fade: Anima
 type DomItem = { getAttribute: (name: string) => string | null; focus: (options?: { preventScroll?: boolean }) => void }
 
 /** The enabled items of a menu's panel on the web, in their order. */
+/**
+ * The web's mark on the menu shown (a submenu over its parent, which stays behind it): the keys a menu takes over
+ * from a text field that kept the focus (Overlay) go to it.
+ */
+function shownMark(shown: boolean) {
+  return shown ? ({ dataSet: { menuActive: "" } } as object) : null
+}
+
 function menuItems(node: unknown): DomItem[] {
   const found = (node as { querySelectorAll?: (selector: string) => ArrayLike<DomItem> } | null)?.querySelectorAll?.('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')
   return found ? Array.from(found).filter((item) => item.getAttribute("aria-disabled") !== "true") : []

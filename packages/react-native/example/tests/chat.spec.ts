@@ -1638,6 +1638,13 @@ test("a message's menu opened by a hold leaves the composer its focus", async ({
   await expect(page.getByRole("menu")).toHaveCount(0)
   await expect(page.getByText(/Last: Copy/)).toBeVisible()
   expect(await typing()).toBe("TEXTAREA")
+  // An input method's Enter (picking a word) stays the field's: the menu stays, the field keeps the focus
+  await hold()
+  await field.evaluate((node) => node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })))
+  await expect(page.getByRole("menu")).toBeVisible()
+  expect(await typing()).toBe("TEXTAREA")
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
   // The keyboard takes the menu over: an arrow goes to its first item, Enter presses it (and sends no draft), and the
   // focus comes back to the field
   await hold()

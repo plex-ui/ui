@@ -462,10 +462,11 @@ export const iosDim = (theme: Theme) => theme.color("--dialog-mobile-scrim", the
 
 type FocusTarget = { focus(options?: { preventScroll?: boolean }): void; isConnected?: boolean; nodeType?: number }
 type FocusPage = { activeElement?: unknown }
-type FocusWindow = { document?: FocusPage; addEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void; removeEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void }
+type FocusWindow = { document?: FocusPage; KeyboardEvent?: new (type: string, init: object) => unknown; addEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void; removeEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void }
 type FocusSeen = { target: unknown; stopImmediatePropagation(): void }
-type KeySeen = FocusSeen & { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault(): void }
-type FocusScope = { querySelector(selector: string): FocusTarget | null; querySelectorAll(selector: string): ArrayLike<FocusTarget & { getAttribute(name: string): string | null }> }
+type KeySeen = FocusSeen & { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; isComposing?: boolean; keyCode?: number; preventDefault(): void }
+type MenuElement = FocusTarget & { dispatchEvent?(event: unknown): boolean }
+type FocusScope = { querySelector(selector: string): MenuElement | null; querySelectorAll(selector: string): ArrayLike<MenuElement> }
 /** The keys that take a menu over from the field it left the focus in: the focus goes into the menu. */
 const MENU_KEYS = new Set(["Tab", "Enter", "ArrowDown", "ArrowUp", "Home", "End"])
 
@@ -475,8 +476,9 @@ const MENU_KEYS = new Set(["Tab", "Enter", "ArrowDown", "ArrowUp", "Home", "End"
  * element, and back from anywhere outside it); while the menu is open the field keeps the focus, and the trap is not
  * told of it. The menu's items still take a click; a text field inside the menu (a search) takes the focus as usual,
  * and a menu opened from the keyboard takes it as before. Keys that move through a menu (Tab, the arrows, Home, End)
- * or press in it (Enter) take it over from the field: the focus goes into the menu (the arrows and Home and End to
- * its first or last item), and Enter does not send the field's draft under it.
+ * or press in it (Enter) take it over from the field: the focus goes into the menu shown (a submenu over its parent),
+ * the arrows and Home and End on to its first or last item, and Enter does not send the field's draft under it. An
+ * input method's keys (Enter picking a word) stay the field's.
  */
 function useKeptTyping(open: boolean, root: { current: unknown }) {
   useLayoutEffect(() => {
@@ -503,16 +505,20 @@ function useKeptTyping(open: boolean, root: { current: unknown }) {
     }
     const keys = (event: KeySeen) => {
       if (!MENU_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || page.document?.activeElement !== field) return
+      // An input method's keys (Enter picks a word, the arrows go through the words) are the field's
+      if (event.isComposing || event.keyCode === 229) return
+      // The menu shown: a submenu over its parent, which stays behind it
       const scope = root.current as Partial<FocusScope> | null
-      const menu = scope?.querySelector?.('[role="menu"]')
+      const menus = Array.from(scope?.querySelectorAll?.('[role="menu"]') ?? [])
+      const menu = scope?.querySelector?.("[data-menu-active]") ?? menus[menus.length - 1]
       if (!menu) return
       release()
       event.preventDefault()
       event.stopImmediatePropagation()
-      const found = (menu as unknown as Pick<FocusScope, "querySelectorAll">).querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')
-      const items = Array.from(found).filter((item) => item.getAttribute("aria-disabled") !== "true")
-      const to = event.key === "ArrowDown" || event.key === "Home" ? items[0] : event.key === "ArrowUp" || event.key === "End" ? items[items.length - 1] : undefined
-      ;(to ?? menu).focus()
+      menu.focus({ preventScroll: true })
+      // The arrows and Home and End go on to the menu's own keys, which know its items (ArrowUp from the menu to its last)
+      const moving = event.key === "ArrowUp" ? "End" : event.key === "Enter" || event.key === "Tab" ? null : event.key
+      if (moving && page.KeyboardEvent) menu.dispatchEvent?.(new page.KeyboardEvent("keydown", { key: moving, bubbles: true, cancelable: true }))
     }
     const release = () => {
       page.removeEventListener("focus", watch, true)

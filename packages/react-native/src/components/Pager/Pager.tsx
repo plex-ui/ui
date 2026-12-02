@@ -412,10 +412,10 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       quiet = null
       if (!swipe || swipe.done) return
       swipe.done = true
-      // The fingers are taken as lifted: the inertia after them is eaten, though a busy page hands it on after a pause
-      // (a short flick's too). A trackpad's swipe, a run of events in pixels: a wheel's notch, one event (in lines or in
-      // pixels), turns a page however slow the next comes and whatever its size
-      if (swipe.events >= 2 && swipe.pixels) momentum.settle()
+      // The fingers are taken as lifted: the inertia after them is eaten, though a busy page hands it on after a pause.
+      // In pixels: a wheel's notches in lines each turn a page however slow they come. A swipe of one event, a short
+      // flick's or a wheel's notch in pixels, waits less for its inertia: a notch that comes later turns a page
+      if (swipe.pixels) momentum.settle(swipe.events < 2)
       const start = Math.round(swipe.from / stride)
       // The way the pages moved, not the wheel: past a page's end the wheel moves them no further
       const way = Math.sign(node.scrollLeft - swipe.from)

@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.95.3 (2026-12-03)
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser: a trackpad's torn pull on an end (deltas 39, 37, 9.5, 29.5 a frame) no longer lets the stretch spring back under the fingers and jump on again. The momentum is told by deltas that fall smoothly, each at least three quarters of the one before, and a stretched end waits for four such falls.
+- [`ContextMenu`](/react-native/components/context-menu) in a browser: the keys that take over a menu that left a text field its focus go to the menu shown, a submenu rather than the parent behind it; an input method's Enter and arrows stay the field's.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a trackpad flick of one event whose momentum comes after a busy page's pause turns one page again; a wheel's notch in pixels 300 ms or more after the last still turns its own.
+
 ## @plexui/react-native 0.95.2 (2026-12-02)
 
 ### Fixed

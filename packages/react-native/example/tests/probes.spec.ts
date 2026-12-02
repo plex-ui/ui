@@ -4432,6 +4432,68 @@ test("a pager turns a page for each of a wheel's notches in pixels, whatever the
   await expect(state).toContainText("Page 2,")
 })
 
+/** A flick of one event whose inertia comes after a busy page's pause (100, then 80, 70, 60) turns one page. */
+test("a pager's one-event flick turns one page though its inertia comes late", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  await page.mouse.wheel(100, 0)
+  await page.waitForTimeout(150)
+  for (const delta of [80, 70, 60]) {
+    await page.mouse.wheel(delta, 0)
+    await page.waitForTimeout(16)
+  }
+  await page.waitForTimeout(600)
+  await expect(state).toContainText("Page 1,")
+})
+
+/**
+ * A trackpad's torn pull on an end (deltas 39, 37, 9.5, 29.5, 30, 13.5, 24, 17 a frame, three times over, as fingers
+ * send them): a drop from 37 to 9.5 is the fingers', not the inertia's, so the stretch never springs back under them;
+ * after a pause (60, 150, 300 ms) the same pull goes on from the stretch shown.
+ */
+test("an elastic row's end pulled by torn trackpad deltas never steps back under the fingers", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("elastic-short")
+  await row.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-short")
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 16)
+  const read = () =>
+    row.evaluate((root) => {
+      const node = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!
+      return { at: node.scrollLeft - new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e, time: performance.now() }
+    })
+  const block = [39, 37, 9.5, 29.5, 30, 13.5, 24, 17]
+  // After a pause the end springs back until the next delta takes it on: the first step is the spring's
+  const pull = async (times: number, sprung = false) => {
+    let before = sprung ? null : await read()
+    let last = 0
+    for (let round = 0; round < times; round++) {
+      for (const delta of block) {
+        await page.mouse.wheel(-delta, 0)
+        await page.waitForTimeout(16)
+        const now = await read()
+        // Out past the start, never back toward it while the fingers pull (a busy machine's long gap aside)
+        if (before && now.time - before.time < 100) expect(now.at - before.at).toBeLessThan(2)
+        before = now
+        last = now.at
+      }
+    }
+    return last
+  }
+  expect(await pull(3)).toBeLessThan(-20)
+  for (const pause of [60, 150, 300]) {
+    await page.waitForTimeout(pause)
+    await pull(1, pause > 120)
+  }
+  await page.waitForTimeout(800)
+  expect(await row.evaluate((root) => new DOMMatrix(getComputedStyle([root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!.firstElementChild!).transform).e)).toBeCloseTo(0, 0)
+})
+
 /**
  * A mouse's quick, uneven swipe (deltas of 40 to 110 a frame, as a Magic Mouse sends them) over a row 85 longer than
  * its view: the stretch at an end follows the swipe, never stepping back against it while the fingers go on, and

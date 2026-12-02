@@ -46,6 +46,8 @@ const WHEEL_QUIET = 120
  * stretch it 180 points in a tenth of a second, though a mouse's own acceleration sends deltas of 100 a frame.
  */
 const MAX_PULL = 3
+/** How many events the inertia falls through before a stretched end takes it for the inertia. */
+const SURE_FALLS = 4
 /** A paging scroll let go faster than this (points a millisecond) turns to the next page. */
 const FLICK = 0.3
 /** How long a paging scroll's smooth move to its page takes, before it snaps again. */
@@ -281,7 +283,10 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const other = horizontal ? event.deltaY : event.deltaX
     if (raw === 0 || Math.abs(other) > Math.abs(raw)) return
     const delta = raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size() : 1)
-    const gliding = momentum(delta, event.timeStamp)
+    // At a stretched end the fingers' stretch springs back once the inertia is told, so it asks more of it: four events
+    // falling smoothly, not the two a scroll in its ends takes
+    const told = momentum(delta, event.timeStamp)
+    const gliding = told && (band === 0 || eaten || momentum.falls() >= SURE_FALLS)
     const pace = Math.max(8, Math.min(50, event.timeStamp - lastWheel))
     lastWheel = event.timeStamp
     if (!gliding) eaten = false
