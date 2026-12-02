@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.82.0 (2026-12-02)
+
+### Added
+
+- [`Spoiler`](/react-native/components/spoiler): hidden text as invisible ink. In place of each line, dust in the text's color drifts and twinkles, so the words are plainly there but cannot be read; `lines` gives each line's width (points or a share), `variant` their height, and `onPress` lets the app reveal the text. It stands still with reduced motion, and moves on the native driver on a phone and by CSS keyframes in a browser, with no render a frame.
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager): a pager of a set height takes that height again when a page holds a tall scroll view, which scrolls inside it; since 0.81.0 the page grew to its content and the rest of it could not be reached.
+- [`Pager`](/react-native/components/pager) in a browser: a page off a whole pixel (a `gap` of 12.5) still comes to rest and calls `onPageChange`, where the browser rounds its scroll; and a mouse let go fast just short of a page lands on it at that speed rather than passing it and coming back.
+
 ## @plexui/styles 0.17.26 (2026-12-02)
 
 ### Fixed

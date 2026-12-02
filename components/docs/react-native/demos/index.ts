@@ -46,6 +46,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   card: () => import('./CardDemos'),
   list: () => import('./ListDemos'),
   skeleton: () => import('./SkeletonDemos'),
+  spoiler: () => import('./SpoilerDemos'),
   progress: () => import('./ProgressDemos'),
   'progress-scale': () => import('./ProgressScaleDemos'),
   'progress-steps': () => import('./ProgressStepsDemos'),

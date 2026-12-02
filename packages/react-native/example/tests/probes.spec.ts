@@ -3599,3 +3599,142 @@ test("a carousel's gap shows only while its pictures move, and the app's page sl
   expect(moving.length).toBeGreaterThan(5)
   expect((await picture(2))!.x).toBeCloseTo(box.x, 0)
 })
+
+test("a carousel flicked fast near the next picture lands on it without passing it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "carousel" })
+  const carousel = page.getByTestId("carousel")
+  await carousel.scrollIntoViewIfNeeded()
+  const box = (await carousel.boundingBox())!
+  const y = box.y + box.width * 0.3
+  // Dragged a third of the way, then the rest in two quick moves and let go at speed, a sixth of a picture short
+  await page.mouse.move(box.x + box.width * 0.9, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.6, y, { steps: 4 })
+  await page.waitForTimeout(150)
+  const sampling = sampleCarousel(carousel, 900)
+  await page.mouse.move(box.x + box.width * 0.4, y)
+  await page.mouse.move(box.x + box.width * 0.25, y)
+  await page.mouse.up()
+  const samples = await sampling
+  const width = box.width
+  expect(samples[samples.length - 1].x).toBeCloseTo(width, 0)
+  for (let index = 1; index < samples.length; index++) expect(samples[index].x).toBeGreaterThanOrEqual(samples[index - 1].x - 0.5)
+  expect(Math.max(...samples.map((sample) => sample.x))).toBeLessThanOrEqual(width + 0.5)
+})
+
+test("a carousel whose gap is off a whole pixel still tells its page, and a pager's tall page scrolls in its room", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "carousel" })
+  const carousel = page.getByTestId("carousel-half")
+  await carousel.scrollIntoViewIfNeeded()
+  const box = (await carousel.boundingBox())!
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + box.width * 0.9, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.3, y, { steps: 8 })
+  await page.mouse.up()
+  await expect(page.getByTestId("carousel-half-page")).toHaveText("Page 2")
+  const second = (await page.getByTestId("carousel-half-picture-1").boundingBox())!
+  expect(Math.abs(second.x - box.x)).toBeLessThan(1)
+  // The pager 200pt high: its page as high, its long list scrolling inside it
+  const tall = page.getByTestId("pager-tall-scroll")
+  await tall.scrollIntoViewIfNeeded()
+  const scroll = await tall.evaluate((node) => {
+    node.scrollTop = 300
+    return { client: node.clientHeight, height: node.scrollHeight, top: node.scrollTop }
+  })
+  expect(scroll.client).toBeCloseTo(200, 0)
+  expect(scroll.height).toBeGreaterThan(1000)
+  expect(scroll.top).toBeCloseTo(300, 0)
+})
+
+/** A spoiler's groups of dust: each one's opacity and transform as the page computes them, and its dots. */
+function inkGroups(spoiler: Locator) {
+  return spoiler.evaluate((node) =>
+    Array.from(node.querySelectorAll("svg")).map((svg) => {
+      const twinkle = svg.parentElement!
+      const wander = twinkle.parentElement!
+      const path = svg.querySelector("path")!
+      return {
+        opacity: Number(getComputedStyle(twinkle).opacity),
+        animation: getComputedStyle(twinkle).animationName,
+        drift: getComputedStyle(wander).transform,
+        dots: (path.getAttribute("d") ?? "").split("M").length - 1,
+        width: svg.getBoundingClientRect().width,
+      }
+    }),
+  )
+}
+
+test("a spoiler's ink twinkles and drifts by CSS over each hidden line, no script a frame", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "spoiler" })
+  const spoiler = page.getByTestId("spoiler")
+  await spoiler.scrollIntoViewIfNeeded()
+  // Two lines of body text: 22pt each, as wide as the longest line
+  const box = (await spoiler.boundingBox())!
+  expect(box.height).toBeCloseTo(44, 0)
+  expect(box.width).toBeCloseTo(220, 0)
+  const first = await inkGroups(spoiler)
+  expect(first).toHaveLength(8)
+  // Dust in every group, about one dot in eight square points of the band over both lines
+  const dots = first.reduce((sum, group) => sum + group.dots, 0)
+  expect(dots).toBeGreaterThan(400)
+  expect(dots).toBeLessThan(900)
+  first.forEach((group) => expect(group.dots).toBeGreaterThan(20))
+  // Each group runs keyframes of its own: no two groups at one opacity, about half the dust showing
+  first.forEach((group) => expect(group.animation).not.toBe("none"))
+  const mean = first.reduce((sum, group) => sum + group.opacity, 0) / first.length
+  expect(mean).toBeGreaterThan(0.25)
+  expect(mean).toBeLessThan(0.75)
+  expect(new Set(first.map((group) => group.opacity.toFixed(2))).size).toBeGreaterThan(5)
+  // A moment on, every group shows another share and stands a little elsewhere
+  await page.waitForTimeout(400)
+  const later = await inkGroups(spoiler)
+  later.forEach((group, index) => {
+    expect(Math.abs(group.opacity - first[index].opacity)).toBeGreaterThan(0.02)
+    expect(group.drift).not.toBe(first[index].drift)
+  })
+  // The page renders nothing a frame for it: no node under the spoiler changes while it moves
+  const changes = await spoiler.evaluate(
+    (node) =>
+      new Promise<number>((resolve) => {
+        let count = 0
+        const watch = new MutationObserver((records) => (count += records.length))
+        watch.observe(node, { subtree: true, attributes: true, childList: true, characterData: true })
+        setTimeout(() => {
+          watch.disconnect()
+          resolve(count)
+        }, 500)
+      }),
+  )
+  expect(changes).toBe(0)
+  // Lines by shares of the width: the first as wide as the spoiler, the second six tenths, in the secondary label
+  const share = page.getByTestId("spoiler-share")
+  const wide = (await share.boundingBox())!
+  expect(wide.width).toBeGreaterThan(300)
+  const span = await share.evaluate((node) => {
+    const boxes = Array.from(node.querySelectorAll("path")).flatMap((path) => {
+      const svg = path.ownerSVGElement!.getBoundingClientRect()
+      const own = (path as SVGPathElement).getBBox()
+      return [{ left: svg.left + own.x, right: svg.left + own.x + own.width, top: own.y, bottom: own.y + own.height }]
+    })
+    return { right: Math.max(...boxes.map((each) => each.right)) - node.getBoundingClientRect().left }
+  })
+  expect(span.right).toBeLessThanOrEqual(wide.width + 0.5)
+  expect(span.right).toBeGreaterThan(wide.width - 4)
+})
+
+test("a spoiler's ink stands still with reduced motion, and a press reveals its text", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "spoiler" })
+  const spoiler = page.getByTestId("spoiler")
+  await spoiler.scrollIntoViewIfNeeded()
+  const first = await inkGroups(spoiler)
+  expect(first).toHaveLength(8)
+  first.forEach((group) => expect(group.opacity).toBeCloseTo(0.7, 2))
+  await page.waitForTimeout(300)
+  expect(await inkGroups(spoiler)).toEqual(first)
+  // Read as one piece of hidden text; the one a press reveals is a button
+  await expect(page.getByRole("button", { name: "Hidden ending" })).toBeVisible()
+  await page.getByTestId("spoiler-reveal").click()
+  await expect(page.getByTestId("spoiler-revealed")).toBeVisible()
+})

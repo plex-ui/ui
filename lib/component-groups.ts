@@ -102,6 +102,7 @@ export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> 
   'scroll-edge': 'navigation',
   'section-heading': 'content',
   'sign-in-button': 'actions',
+  spoiler: 'content',
   'system-keyboard': 'text-input',
   'tab-view': 'navigation',
   text: 'content',

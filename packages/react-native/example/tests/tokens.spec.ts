@@ -6,6 +6,9 @@ import postcss from "postcss"
 import functions from "../../../styles/postcss/functions.mjs"
 // The compiled tokens module of @plexui/styles (npm run build:styles), as an app on a phone gets it
 import { createTokenResolver, resolvedTokens, skippedDeclarations, tokenLayers } from "../../../styles/dist/es/tokens/index.js"
+// The rules a browser alone reads: on a phone they point the shared glass tokens to the glass a browser draws, which
+// React Native's web glass draws on its own, so the tokens React Native resolves are the ones under them
+import { BROWSER_SELECTORS } from "../../../styles/scripts/tokens-layers.mjs"
 
 const styles = join(__dirname, "../../../styles/src/styles")
 const FILES = [
@@ -29,7 +32,11 @@ async function tokenCss() {
     if (text.startsWith("@theme static {")) text = text.replace("@theme static {", "@layer theme { :root, :host {") + "\n}"
     return text
   }).join("\n")
-  return (await postcss([functions()]).process(css, { from: undefined })).css
+  const root = (await postcss([functions()]).process(css, { from: undefined })).root
+  root.walkRules((rule) => {
+    if (BROWSER_SELECTORS.has(rule.selectors.join(", "))) rule.remove()
+  })
+  return root.toString()
 }
 
 type Rgba = [number, number, number, number]
