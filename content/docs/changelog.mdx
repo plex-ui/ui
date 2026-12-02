@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.65.1 (2026-12-02)
+
+### Changed
+
+- [`SectionHeading`](/react-native/components/section-heading): an element in the title is set in the heading's type again, as words are. In 0.65.0 it was drawn as it was, outside a Text, where a fragment or a translation that renders words breaks React Native's rule that words stand in a Text (Codex on 0.65.0). A React Native [`Text`](/react-native/components/text) in the title sets its own face or weight over the heading's (a system face where the brand's lacks a glyph) and keeps the heading's size and line.
+
+### Fixed
+
+- [`SectionHeading`](/react-native/components/section-heading) `--section-heading-font-weight` takes the theme's face for the weight: with a theme that gives each weight a family of its own (`interFonts`), 400 draws Inter Regular, not Inter Bold (Codex on 0.65.0).
+- [`Pager`](/react-native/components/pager) and [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser: a drag along a control that takes it (a small [`SegmentedControl`](/react-native/components/segmented-control)'s lens) stays the control's, its press kept, and the click it ends with presses nothing, a card around it neither (Codex on 0.65.0).
+
 ## @plexui/react-native 0.65.0 (2026-12-02)
 
 ### Added

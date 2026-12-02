@@ -75,11 +75,16 @@ export function watchPress(event: WebPointer, view: WebWindow) {
   watched.add(event as object)
   endWatch?.()
   endWatch = null
+  // The axes a control under the pointer took the drag along (a segmented control's lens, along it): a press that moves
+  // that way is the control's, one that moves the other way is the scroll's
+  const owned = new Set(claimed.get(event as object) ?? [])
   const mouse = event.pointerType === "mouse"
   if (mouse && event.button !== 0) return
   const target = event.target as { closest?: (selector: string) => unknown } | undefined
   if (target?.closest?.(OWN_DRAG)) return
   let gone = false
+  // A drag a control took: its press stays the control's, and the click it ends with presses nothing either
+  let dragged = false
   const away = () => {
     if (gone) return
     gone = true
@@ -92,13 +97,17 @@ export function watchPress(event: WebPointer, view: WebWindow) {
     if (endWatch === stop) endWatch = null
   }
   const move = (next: WebPointer) => {
-    if (!mouse || gone || next.pointerId !== event.pointerId) return
-    if (Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) >= PRESS_SLOP) away()
+    if (!mouse || gone || dragged || next.pointerId !== event.pointerId) return
+    const dx = next.clientX - event.clientX
+    const dy = next.clientY - event.clientY
+    if (Math.hypot(dx, dy) < PRESS_SLOP) return
+    if (owned.has(Math.abs(dx) >= Math.abs(dy) ? "x" : "y")) dragged = true
+    else away()
   }
   const up = (next: WebPointer) => {
     if (next.pointerId !== event.pointerId) return
     stop()
-    if (gone && mouse) swallowNextClick(view)
+    if ((gone || dragged) && mouse) swallowNextClick(view)
   }
   const cancel = (next: WebPointer) => {
     if (next.pointerId !== event.pointerId) return

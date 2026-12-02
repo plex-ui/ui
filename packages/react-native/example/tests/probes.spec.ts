@@ -2986,7 +2986,7 @@ test("a press on a pager in a card is the pager's once it moves: the card lets g
   // Held before the release: no flick, back to the first page
   await page.waitForTimeout(200)
   await page.mouse.up()
-  await expect(state).toHaveText("Free, card 0, button 0, page 0")
+  await expect(state).toHaveText("Free, card 0, button 0, page 0, day")
   // The pages back in their place before the button is found
   const scrolled = () => pager.evaluate((node) => [node, ...node.querySelectorAll("*")].find((element) => element.scrollWidth > element.clientWidth + 1)?.scrollLeft)
   await expect.poll(scrolled).toBe(0)
@@ -2999,25 +2999,31 @@ test("a press on a pager in a card is the pager's once it moves: the card lets g
   await page.mouse.move(bx, by + 30, { steps: 6 })
   await page.mouse.up()
   await page.waitForTimeout(150)
-  await expect(state).toHaveText("Free, card 0, button 0, page 0")
+  await expect(state).toHaveText("Free, card 0, button 0, page 0, day")
   // A click that does not move presses: the button, then the card
   await page.mouse.click(bx, by)
-  await expect(state).toHaveText("Free, card 0, button 1, page 0")
+  await expect(state).toHaveText("Free, card 0, button 1, page 0, day")
   await page.mouse.click(x, y)
-  await expect(state).toHaveText("Free, card 1, button 1, page 0")
+  await expect(state).toHaveText("Free, card 1, button 1, page 0, day")
+  // A drag along the segmented control on the page is the control's: its lens takes it to Night, the pages stay
+  const segments = await box(page, "press-cancel-segments")
+  const sy = segments.top + segments.height / 2
+  await page.mouse.move(segments.left + segments.width / 4, sy)
+  await page.mouse.down()
+  await page.mouse.move(segments.left + (segments.width * 3) / 4, sy, { steps: 10 })
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  await expect(state).toHaveText("Free, card 1, button 1, page 0, night")
+  expect(await scrolled()).toBe(0)
 })
 
-/** A section heading's title of the app's own: drawn as it is, in its own size and line, still the heading. */
-test("a section heading draws a title element of the app's own as it is", async ({ page }) => {
+/** A brand's weight for the section heading: a face of one weight in its weight, not bold. */
+test("a section heading takes the brand's weight", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
-  const own = page.getByTestId("heading-own-text")
-  await own.scrollIntoViewIfNeeded()
-  const holder = await own.evaluate((node) => {
-    const parent = node.parentElement!
-    return { role: parent.getAttribute("role"), height: parent.getBoundingClientRect().height, size: getComputedStyle(node).fontSize }
-  })
-  expect(holder.role).toBe("heading")
-  expect(holder.size).toBe("24px")
-  expect(holder.height).toBeCloseTo(26.4, 0)
+  // The example sets Inter a family a weight (interFonts): the weight is the face the theme gives it
+  const faceOf = (id: string) => page.getByTestId(id).getByRole("heading").evaluate((node) => getComputedStyle(node).fontFamily)
+  await page.getByTestId("heading-weight").scrollIntoViewIfNeeded()
+  expect(await faceOf("heading-plain")).toContain("Inter_700Bold")
+  expect(await faceOf("heading-weight")).toContain("Inter_400Regular")
 })
 

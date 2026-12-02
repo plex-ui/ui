@@ -1359,15 +1359,10 @@ function SectionHeadingProbe() {
         People
       </SectionHeading>
       <View testID="heading-inset-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
-      {/* A title of the app's own, in its face's size and line: drawn as it is. In a whole-point box, so the probes under
-          it stay on the pixel grid their measures were taken on */}
-      <View style={{ height: 72 }}>
-        <SectionHeading testID="heading-own">
-          <Text style={{ fontSize: 24, lineHeight: 26.4 }} testID="heading-own-text">
-            In its own face
-          </Text>
-        </SectionHeading>
-      </View>
+      {/* A brand's weight for the heading: regular, as a display face of one weight */}
+      <ThemeProvider brand={{ tokens: { "--section-heading-font-weight": "400" } }}>
+        <SectionHeading testID="heading-weight">Regular weight</SectionHeading>
+      </ThemeProvider>
       <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
     </View>
   )
@@ -1463,6 +1458,7 @@ function PressCancelProbe() {
   const [cards, setCards] = useState(0)
   const [buttons, setButtons] = useState(0)
   const [held, setHeld] = useState(false)
+  const [segment, setSegment] = useState("day")
   return (
     <View>
       <Pressable
@@ -1478,11 +1474,18 @@ function PressCancelProbe() {
               <Button onPress={() => setButtons((count) => count + 1)} testID={`press-cancel-${name}`}>
                 {`Button ${name}`}
               </Button>
+              {/* A control that takes a drag along it (its lens): that drag is its own, not the pages' */}
+              {name === "A" ? (
+                <SegmentedControl aria-label="Time of day" size="sm" value={segment} onChange={setSegment} testID="press-cancel-segments" style={{ marginTop: 8, width: 200 }}>
+                  <SegmentedControl.Tab value="day">Day</SegmentedControl.Tab>
+                  <SegmentedControl.Tab value="night">Night</SegmentedControl.Tab>
+                </SegmentedControl>
+              ) : null}
             </View>
           ))}
         </Pager>
       </Pressable>
-      <Text variant="footnote" color="secondary" testID="press-cancel-state">{`${held ? "Held" : "Free"}, card ${cards}, button ${buttons}, page ${page}`}</Text>
+      <Text variant="footnote" color="secondary" testID="press-cancel-state">{`${held ? "Held" : "Free"}, card ${cards}, button ${buttons}, page ${page}, ${segment}`}</Text>
     </View>
   )
 }

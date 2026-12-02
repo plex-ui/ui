@@ -1,17 +1,17 @@
-import { isValidElement, type ComponentRef, type ReactNode } from "react"
-import { Platform, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
+import type { ComponentRef, ReactNode } from "react"
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import ArrowRightLg from "../../icons/plex/ArrowRightLg"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { mirrored, useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
-import type { Theme } from "../../theme/types"
+import type { FontWeightName, Theme } from "../../theme/types"
 import { Text } from "../Text/Text"
 
 export type SectionHeadingProps = {
   /**
-   * The section's title. Words are set in the heading's type; an element of the app's own (a Text in its brand face,
-   * with its own fallback) is drawn as it is, the heading setting no face, weight, size or line on it.
+   * The section's title, set in the heading's type. React Native's Text in it sets its own face or weight over the
+   * heading's (a system face where the brand's lacks a glyph), keeping the heading's size and line.
    */
   children: ReactNode
   /**
@@ -38,8 +38,21 @@ export type SectionHeadingProps = {
   style?: StyleProp<ViewStyle>
 }
 
+/** A brand face's weight, by the kit's name for it. */
+const WEIGHT = { regular: "400", medium: "500", semibold: "600", bold: "700" } as const
+
 /** How far the target reaches over and under the words' 28 line, to 44. */
 const REACH = 8
+
+/** A CSS weight (`400`, `700`) or a named one, as the kit names its weights; none for anything else. */
+function weightName(value: unknown): FontWeightName | null {
+  const text = value == null ? "" : String(value).trim().toLowerCase()
+  if (text === "regular" || text === "normal") return "regular"
+  if (text === "medium" || text === "semibold" || text === "bold") return text
+  const weight = Number(text)
+  if (!text || !Number.isFinite(weight)) return null
+  return weight < 450 ? "regular" : weight < 550 ? "medium" : weight < 650 ? "semibold" : "bold"
+}
 
 /** A token of the platform: Android's carries `-android`. */
 const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-android` : name)
@@ -60,26 +73,21 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
   const fontSize = theme.length(token(theme, "--section-heading-font-size"), 22)
   const lineHeight = theme.length(token(theme, "--section-heading-line-height"), 28)
   const family = theme.token("--section-heading-font-family")
-  const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: android ? ("400" as const) : ("700" as const) } : null
-  // The brand's weight for the heading: a display face of one weight is drawn in it, not in a synthesized bold
-  const brandWeight = theme.token(token(theme, "--section-heading-font-weight"))
-  const weight = brandWeight != null && String(brandWeight).trim() ? { fontWeight: String(brandWeight).trim() as TextStyle["fontWeight"] } : null
+  // The brand's weight for the heading (a display face of one weight is drawn in it, not in a synthesized bold), through
+  // the theme's faces, where each weight may be a family of its own
+  const weight = weightName(theme.token(token(theme, "--section-heading-font-weight"))) ?? (android ? "regular" : "bold")
+  const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: WEIGHT[weight] } : null
   // The space runs to what the content shows: the room it keeps inside its frame is taken off
   const space = {
     marginTop: first ? 0 : Math.max(0, theme.length(token(theme, "--section-heading-space-before"), 32) - (contentInsets?.before ?? 0)),
     marginBottom: Math.max(0, theme.length(token(theme, "--section-heading-space-after"), 12) - (contentInsets?.after ?? 0)),
   }
-  // An element of the app's own is drawn as it is: the heading's face, weight, size and line are not set on it
-  const title = isValidElement(children) ? (
-    <View accessible={!onPress} accessibilityRole={onPress ? undefined : "header"} style={styles.own}>
-      {children}
-    </View>
-  ) : (
+  const title = (
     <Text
       accessibilityRole={onPress ? undefined : "header"}
-      weight={android ? "regular" : "bold"}
+      weight={weight}
       numberOfLines={2}
-      style={[{ fontSize, lineHeight, flexShrink: 1 }, face, weight]}
+      style={[{ fontSize, lineHeight, flexShrink: 1 }, face]}
     >
       {children}
     </Text>
@@ -142,7 +150,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   words: { flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
-  own: { flexShrink: 1, minWidth: 0 },
   chevron: { marginStart: 4 },
   trailing: { flexShrink: 0 },
   pressed: { opacity: 0.5 },
