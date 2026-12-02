@@ -3357,3 +3357,51 @@ test("an elastic scroll whose content fits stays still under a wheel, unless it 
   await expect.poll(() => shift("elastic-fit-bounce", "e"), { timeout: 2500 }).toBeCloseTo(0, 0)
 })
 
+/**
+ * A glass chip under a finger, as Maps' filters: it grows to 1.12 and turns white at the touch, its label dims to 17%
+ * and its chevron goes out 150ms on (or at a quick release), and let go it is its size again and its label comes back;
+ * a drag is a scroll's and lifts nothing.
+ */
+test("a glass chip lifts under the finger, its label lit after a moment or at the release", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const chip = page.getByTestId("glass-lift")
+  await chip.scrollIntoViewIfNeeded()
+  const scale = () => chip.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).a)
+  const label = () => chip.getByText("All Cuisines").evaluate((node) => Number(getComputedStyle(node.parentElement!).opacity))
+  const chevron = () => chip.locator("svg").last().evaluate((node) => Number(getComputedStyle(node.parentElement!).opacity))
+  const white = () =>
+    chip.evaluate((node) => {
+      const veil = [...node.querySelectorAll("div")].find((el) => getComputedStyle(el).backgroundColor === "rgb(255, 255, 255)")
+      return veil ? Number(getComputedStyle(veil).opacity) : -1
+    })
+  const frame = (await chip.boundingBox())!
+  const x = frame.x + frame.width / 2
+  const y = frame.y + frame.height / 2
+  // Held: it grows and whitens at once, and its label lights a moment on
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1.12, 2)
+  await expect.poll(white, { timeout: 300 }).toBeCloseTo(1, 1)
+  await expect.poll(label, { timeout: 600 }).toBeCloseTo(0.17, 2)
+  expect(await chevron()).toBe(0)
+  // Let go: its size at once, the label and the chevron back
+  await page.mouse.up()
+  await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1, 2)
+  await expect.poll(label, { timeout: 1000 }).toBe(1)
+  expect(await chevron()).toBe(1)
+  await expect.poll(white, { timeout: 1500 }).toBe(0)
+  // A quick tap lights the label at the release
+  await page.mouse.down()
+  await page.mouse.up()
+  expect(await label()).toBeLessThan(0.9)
+  await expect.poll(label, { timeout: 1000 }).toBe(1)
+  // A drag is a scroll's: it lets the capsule go, unlit
+  await page.waitForTimeout(600)
+  await page.mouse.down()
+  await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1.12, 2)
+  await page.mouse.move(x + 30, y, { steps: 4 })
+  await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1, 2)
+  await page.mouse.up()
+  await expect.poll(label, { timeout: 1000 }).toBe(1)
+})
+
