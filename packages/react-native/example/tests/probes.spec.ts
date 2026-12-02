@@ -3159,6 +3159,7 @@ test("the theme's cap inset is where a line's capitals start, in the kit's face,
   const brand = await read("cap-inset-brand")
   const variable = await read("cap-inset-variable")
   const android = await read("cap-inset-android")
+  const alias = await read("cap-inset-alias")
   // The browser's: half the leading over the face's box, then the face's room over an H
   const measured = await page.evaluate(async () => {
     await document.fonts.ready
@@ -3183,6 +3184,8 @@ test("the theme's cap inset is where a line's capitals start, in the kit's face,
   // under Android's look as well
   expect(Math.abs(variable.title - measured.variable)).toBeLessThan(0.05)
   if (process.platform === "darwin") expect(Math.abs(android.title - measured.systemTitle)).toBeLessThan(0.05)
+  // react-native-web's System, its system stack
+  if (process.platform === "darwin") expect(Math.abs(alias.title - measured.systemTitle)).toBeLessThan(0.05)
   // A brand's face by its token, its ascent and descent in whole pixels as the browser lays a line out
   expect(brand.georgia).toBeCloseTo((22 - Math.round(0.917 * 17) - Math.round(0.219 * 17)) / 2 + Math.round(0.917 * 17) - 0.692 * 17, 2)
 })

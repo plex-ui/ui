@@ -176,36 +176,37 @@ type WebPage = {
   document?: {
     createElement: (tag: string) => WebElement & { getContext?: (kind: string) => WebCanvas | null }
     body?: { appendChild: (node: WebElement) => void } | null
-    fonts?: { status?: string }
+    fonts?: { addEventListener?: (type: string, listener: () => void) => void }
   }
   getComputedStyle?: (element: WebElement) => { fontFamily: string }
 }
 const webPage = () => (Platform.OS === "web" ? (globalThis as unknown as WebPage) : null)
 let measuringCanvas: WebCanvas | null | undefined
-/** The stacks families resolve to in the page (a CSS variable as the page sets it), and the insets measured in them. */
-const pageStacks = new Map<string, string>()
+/** The insets measured, by stack and size: forgotten whenever the page's faces change (one loads, a fallback goes). */
 const measuredInsets = new Map<string, number>()
+let watchingFaces = false
 
 /**
- * The stack a family draws in, in a browser: its CSS variables as the page resolves them (the docs' `var(--font-sans)`,
- * a page's own override), react-native-web's System stack for none. None out of a page.
+ * The stack a family draws in, in a browser: `System` as react-native-web expands it (its System stack, for none as
+ * well), and its CSS variables as the page resolves them now (the docs' `var(--font-sans)`, a page's own override).
+ * None out of a page.
  */
 function pageStack(family: string | undefined) {
   const page = webPage()
   const document = page?.document
   if (!document?.body || !page?.getComputedStyle) return null
   if (!family?.trim()) return WEB_SYSTEM_STACK
-  if (!family.includes("var(")) return family
-  let stack = pageStacks.get(family)
-  if (stack === undefined) {
-    const probe = document.createElement("span")
-    probe.style.fontFamily = family
-    document.body.appendChild(probe)
-    stack = page.getComputedStyle(probe).fontFamily
-    probe.remove?.()
-    pageStacks.set(family, stack)
-  }
-  return stack
+  const stack = family
+    .split(/,\s*/)
+    .map((face) => (face.trim() === "System" ? WEB_SYSTEM_STACK : face))
+    .join(", ")
+  if (!stack.includes("var(")) return stack
+  const probe = document.createElement("span")
+  probe.style.fontFamily = stack
+  document.body.appendChild(probe)
+  const resolved = page.getComputedStyle(probe).fontFamily
+  probe.remove?.()
+  return resolved
 }
 
 /** In a browser, where the capitals of a line in a stack start, as the browser draws it: the face it takes, measured. */
@@ -214,6 +215,10 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
   const document = page?.document
   if (!document) return null
   const key = `${stack}|${fontSize}|${lineHeight}`
+  if (!watchingFaces) {
+    watchingFaces = true
+    document.fonts?.addEventListener?.("loadingdone", () => measuredInsets.clear())
+  }
   const known = measuredInsets.get(key)
   if (known !== undefined) return known
   if (measuringCanvas === undefined) measuringCanvas = document.createElement("canvas").getContext?.("2d") ?? null
@@ -225,8 +230,7 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
   const { fontBoundingBoxAscent: over, fontBoundingBoxDescent: under, actualBoundingBoxAscent: cap } = canvas.measureText("H")
   if (over == null || under == null || cap == null) return null
   const inset = (lineHeight - over - under) / 2 + over - cap
-  // A face still loading draws in its fallback: kept only once the page's faces are in
-  if (document.fonts?.status === "loaded") measuredInsets.set(key, inset)
+  measuredInsets.set(key, inset)
   return inset
 }
 

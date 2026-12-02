@@ -453,6 +453,9 @@ export function ProbesScreen() {
         <CapInsetProbe kind="android" />
       </ThemeProvider>
       {/* Faces the page's own CSS sets: a variable alone, and one at the end of a stack */}
+      <ThemeProvider fonts={{ sans: "System" }}>
+        <CapInsetProbe kind="alias" />
+      </ThemeProvider>
       <ThemeProvider fonts={{ sans: "var(--probe-face)" }}>
         <CapInsetProbe kind="page" />
       </ThemeProvider>
@@ -1369,7 +1372,7 @@ function SkeletonStillProbe() {
 
 /** A page's section headings over their content: one that only names its section, one that opens the collection. */
 /** Where the capitals of a line start under its top, for a gap to run to them: the theme's face, the system's, a brand's. */
-function CapInsetProbe({ brand = false, kind }: { brand?: boolean; kind?: "variable" | "android" | "page" | "stack" }) {
+function CapInsetProbe({ brand = false, kind }: { brand?: boolean; kind?: "variable" | "android" | "page" | "stack" | "alias" }) {
   const theme = useTheme()
   const at = (fontFamily?: string) => Math.round(theme.capInset({ fontSize: 17, lineHeight: 22, fontFamily }) * 1000) / 1000
   const title = Math.round(theme.capInset({ fontSize: 34, lineHeight: 41 }) * 1000) / 1000
