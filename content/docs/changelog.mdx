@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.84.0 (2026-12-02)
+
+### Added
+
+- [`Composer`](/react-native/components/message) `scrollButton`: while the transcript is scrolled back from its end, a round button over the composer takes it there, as the messenger's. On iOS a glass circle of 40 with a chevron down, its end in line with the row's last button and 12 over the row, with no count on it; on Android a tonal circle of 40dp. It fades and grows in over 200ms (at once with reduced motion) and reads Scroll to the End.
+
+### Fixed
+
+- [`Composer`](/react-native/components/message) `floating` in a phone's browser stands over the browser's own keys: on the visible window's foot, 8 in and 8 over as over the keyboard, rather than behind the keys at the page's foot. The page goes back where Safari pans it up to the field, so the screen's bar stays, and the canvas fills the page on under the browser's see-through bars, nothing of the transcript showing under them.
+- [`Composer`](/react-native/components/message) `floating` on Android stands on the screen's surface (`canvasColor`), the transcript ending over its row, as Google Messages's, rather than showing between its field and its button.
+
 ## @plexui/react-native 0.83.0 (2026-12-02)
 
 ### Added

@@ -201,6 +201,8 @@ export function GroupChat({
   // The content's height when it last went to its end: a scroll event that comes after the content grew again still
   // reads as at the end
   const pinned = useRef(0);
+  // Scrolled back from its end, a round button over the composer takes it there, as the messenger's
+  const [away, setAway] = useState(false);
   const pick = (id: string, emoji: string) => setReactions((was) => ({ ...was, [id]: toggleMessageReaction(was[id] ?? NO_MESSAGE_REACTIONS, emoji, ME) }));
   // A photo's menu saves it where a text's speaks it, as the messenger's; `shown` false hides who reacted
   const hold = (id: string, own = false, photo = false, shown = true) => {
@@ -291,6 +293,8 @@ export function GroupChat({
           scrollEventThrottle={16}
           onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: ScrollEvent) => {
             atEnd.current = contentOffset.y + layoutMeasurement.height >= Math.min(contentSize.height, pinned.current) - 24;
+            const far = contentSize.height - contentOffset.y - layoutMeasurement.height > 160;
+            setAway((was) => (was === far ? was : far));
           }}
           onContentSizeChange={(_width: number, height: number) => {
             if (!atEnd.current) return;
@@ -391,6 +395,7 @@ export function GroupChat({
             if (words) setSent((was) => [...was, words]);
             setText('');
           }}
+          scrollButton={away ? { onPress: () => scroll.current?.scrollToEnd({ animated: true }) } : undefined}
           disabled={c.disabled}
           addIcon={c.add !== 'none' && c.addIcon === 'paperclip' ? <Clip /> : undefined}
           onAdd={c.add === 'press' ? () => setLast('Add') : undefined}
