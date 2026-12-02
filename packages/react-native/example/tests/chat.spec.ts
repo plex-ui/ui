@@ -54,12 +54,13 @@ test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the las
   expect(text.baseline - out1.y).toBeCloseTo(65 / 3, 0)
   expect(text.size).toBe(17)
   expect(parseFloat(text.line)).toBeCloseTo(68 / 3, 1)
-  // Others' white (a grouped list's cell on the conversation's gray canvas), the accent and its white words
+  // Others' white (a grouped list's cell on the conversation's gray canvas), the reader's the messenger's own bubble by
+  // day, its light green under black words
   expect(await fill(page, "chat-in-1")).toBe("rgb(255, 255, 255)")
   expect(await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(243, 243, 243)")
-  expect(await fill(page, "chat-out-1")).toBe("rgb(2, 133, 255)")
+  expect(await fill(page, "chat-out-1")).toBe("rgb(225, 255, 199)")
   const words = await page.getByTestId("chat-out-1-bubble").getByText(/Is the lake/).evaluate((element) => getComputedStyle(element).color)
-  expect(words).toBe("rgb(255, 255, 255)")
+  expect(words).toBe("rgb(0, 0, 0)")
   // The tail at the body's bottom corner, its foot the bubble's, its tip 4.75 out in a drawing 5 out (whole points, so
   // the web does not move it half a pixel), reaching 17 up into the corner, in the bubble's color; the incoming one
   // at the other side
@@ -67,7 +68,7 @@ test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the las
   expect(tail.y + tail.height).toBeCloseTo(last.y + last.height, 1)
   expect(tail.height).toBeCloseTo(17, 1)
   expect(tail.x + tail.width - (last.x + last.width)).toBeCloseTo(5, 1)
-  expect(await page.getByTestId("chat-out-3-bubble").locator("svg path").evaluate((element) => getComputedStyle(element).fill)).toBe("rgb(2, 133, 255)")
+  expect(await page.getByTestId("chat-out-3-bubble").locator("svg path").evaluate((element) => getComputedStyle(element).fill)).toBe("rgb(225, 255, 199)")
   const in2 = await box(page, "chat-in-2")
   const inTail = (await page.getByTestId("chat-in-2-bubble").locator("svg").boundingBox())!
   expect(in2.x - inTail.x).toBeCloseTo(5, 1)
@@ -728,7 +729,7 @@ for (const platform of ["ios", "android"] as const) {
     // Sam's the accent at 10% flattened over the bubble's color
     if (platform === "ios") expect(mine.fill).toBe("rgb(2, 133, 255)")
     expect(heart.fill).toBe(over(mine.fill, await fill(page, "chat-reacted-in"), 0.1))
-    // In iOS's outgoing bubble the reader's is white with the accent's ink; two pictures every 14 (overlapping by 10),
+    // In iOS's outgoing bubble the bubble's own green, the others' at 12%; two pictures every 14 (overlapping by 10),
     // the capsule 82 and still 9 from the end; a count 11 medium at 36 in and 9 from the end, the capsule 52
     const two = await reaction(page, "chat-reacted-two", "chat-reacted-out")
     const count = await reaction(page, "chat-reacted-count", "chat-reacted-out")
@@ -738,8 +739,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(two.chip.x + two.chip.width - (two.pictures[1].x + 24)).toBeCloseTo(9, 1)
     expect(two.chip.width).toBeCloseTo(82, 1)
     if (platform === "ios") {
-      expect(two.fill).toBe("rgb(255, 255, 255)")
-      expect(count.fill).toBe(over("rgb(255, 255, 255)", await fill(page, "chat-reacted-out"), 0.1))
+      expect(two.fill).toBe("rgb(63, 195, 59)")
+      expect(count.fill).toBe(over("rgb(63, 195, 59)", await fill(page, "chat-reacted-out"), 0.12))
     }
     const digits = count.words.find((word) => word.size === "11px")!
     expect(digits).toBeTruthy()
@@ -863,9 +864,9 @@ for (const platform of ["ios", "android"] as const) {
     expect(mine.y + mine.height - row.timeBaseline).toBeCloseTo(3, 0)
     expect(row.timeHidden).toBe(false)
     expect(row.room).toBeNull()
-    // The outgoing bubble's time: iOS draws it in the bubble's ink at 65%
+    // The outgoing bubble's time: iOS draws it in the bubble's green at 80%
     const out = await timeIn(page, "chat-reacted-out", "09:42")
-    if (platform === "ios") expect(out.timeColor).toBe("rgba(255, 255, 255, 0.65)")
+    if (platform === "ios") expect(out.timeColor).toBe("rgba(0, 140, 9, 0.8)")
     expect(out.bubble.x + out.bubble.width - (out.time.x + out.time.width)).toBeCloseTo(padX, 0)
     // Over a photo: white in a capsule of black at 30%, 18 tall, 6 from the photo's end and foot (on iOS the photo 1
     // inside the bubble's edge); the photo's name carries the time, so the drawn one is not read again
@@ -881,8 +882,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(photo.time.x - photo.pill.box.x).toBeCloseTo(7, 0)
     expect(photo.timeHidden).toBe(true)
     await expect(page.getByRole("img", { name: "Photo, 09:43" })).toBeVisible()
-    // Its reactions stand outside the photo, 6 under it at its start, on iOS as the messenger's under a bubble on a
-    // plain page: a plate of an incoming bubble's color (white on the gray canvas); on Android an incoming bubble's;
+    // Its reactions stand outside the photo, 6 under it at its start, on iOS as the messenger's under a bubble on its
+    // wallpaper: others' its service plate, black at 20% over the canvas; on Android an incoming bubble's;
     // the pictures' initials Avatar's own (half the circle, semibold, as in every avatar), and the second cut 1.5
     // around the first, in the capsule's color
     const laugh = await reaction(page, "chat-reacted-photo-laugh", "chat-reacted-photo")
@@ -891,7 +892,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(laugh.pictures).toHaveLength(2)
     expect(laugh.list).toBe("list")
     const heart = await reaction(page, "chat-reacted-heart", "chat-reacted-in")
-    expect(laugh.fill).toBe(platform === "ios" ? await fill(page, "chat-reacted-in") : heart.fill)
+    const canvas = await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor)
+    expect(laugh.fill).toBe(platform === "ios" ? over("rgb(0, 0, 0)", canvas, 0.2) : heart.fill)
     const initial = laugh.words.find((word) => word.size === "12px")!
     expect(initial).toBeTruthy()
     expect(Number(initial.weight) === 600 || /600|semibold/i.test(initial.family)).toBe(true)
@@ -1184,14 +1186,14 @@ test("iOS group chat: the name in the bubble in its color, the picture by the la
   expect([avatar.x - group.x, avatar.width, avatar.height]).toEqual([7, 34, 34])
   expect(Math.abs(avatar.y + avatar.height - (last.y + last.height))).toBeLessThan(0.5)
   // The checks: read, the second 6 after the first; the time 23 from the bubble's end (its 10 and the checks' 13),
-  // the sent check's box 11 from it and the read one's 5 (its ink 7.5); their box 8.47 over the time's baseline; opaque
-  // white in the accent, read as "Read"
+  // the sent check's box 11 from it and the read one's 5 (its ink 7.5); their box 8.47 over the time's baseline; the
+  // messenger's green by day (25,199,0), read as "Read"
   const out = await checksOf(page, "group-out-1")
   expect(out.checks.map((check) => Math.round(check.fromEnd * 100) / 100)).toEqual([11, 5])
   const outBox = await box(page, "group-out-1")
   const time = await textBaseline(page, "group-out-1-bubble", /^09:14$/)
   expect(time.baseline - outBox.y - out.checks[0].top).toBeCloseTo(8.47, 1)
-  expect(out.stroke).toBe("rgb(255, 255, 255)")
+  expect(out.stroke).toBe("rgb(25, 199, 0)")
   expect(out.label).toBe("Read")
   const sent = await checksOf(page, "group-out-run-0")
   expect(sent.checks).toHaveLength(2)
@@ -1430,11 +1432,11 @@ test("iOS group chat: reactions as the messenger keeps them, one capsule per emo
   await expect(page.getByTestId("group-mia-menu-reacted")).toContainText("19 Reactions")
   await page.getByTestId("group-mia-bar-Grinning").click()
   expect(await capsule(page, `group-mia-reacted-${GRIN}`)).toMatchObject({ count: "13", pressed: "true" })
-  // Under the photo, on the page: as the messenger's reactions under a bubble on a plain page, others' capsule a plate
-  // of an incoming bubble's color (white on the gray canvas), not a tint that fades into the page
-  const photo = (await capsule(page, "group-nora-photo-reacted-❤️")).fill
-  expect(photo).toBe(await fill(page, "group-mia"))
-  expect(photo).not.toBe(await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor))
+  // Under the photo, on the page: as the messenger's reactions under a bubble on its wallpaper, others' capsule its
+  // service plate, black at 20% over the canvas, the reader's white at 80% over it
+  const canvas = await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor)
+  const photo = await capsule(page, "group-nora-photo-reacted-❤️")
+  expect(photo.fill).toBe(photo.pressed === "true" ? over("rgb(255, 255, 255)", canvas, 0.8) : over("rgb(0, 0, 0)", canvas, 0.2))
 })
 
 test("iOS group chat: a photo's menu saves it where words' speaks them; with reactions under it a photo has no tail", async ({ page }) => {

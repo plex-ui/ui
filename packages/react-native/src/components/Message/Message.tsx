@@ -223,19 +223,18 @@ function metrics(theme: Theme): Metrics {
 }
 
 /**
- * The bubble's colors: outgoing in the accent with its on color on iOS (a brand sets `--message-outgoing-background`
- * and `--message-outgoing-color`), Material's primary container under the body text on Android; incoming on iOS a
- * grouped list's cell, white on the gray of `messageCanvasColor` in the light theme (as the messenger's default theme
- * and WhatsApp keep others' bubbles white over a tinted wallpaper), 38,38,41 in the dark (Messages, measured); the
- * surface container on Android (Google Messages: 241,240,247 / 47,48,54).
+ * The bubble's colors: outgoing on iOS by day the messenger's own bubble (its classic day theme's, light green under
+ * black words), at night in the accent with its on color, Material's primary container under the body text on
+ * Android (a brand sets `--message-outgoing-background` and `--message-outgoing-color`); incoming on iOS a grouped
+ * list's cell, white on the gray of `messageCanvasColor` in the light theme (as the messenger's default theme and
+ * WhatsApp keep others' bubbles white over a tinted wallpaper), 38,38,41 in the dark (Messages, measured); the surface
+ * container on Android (Google Messages: 241,240,247 / 47,48,54).
  */
 export function messageColors(theme: Theme, direction: MessageDirection): { background: string; color: string } {
   const dark = theme.scheme === "dark"
   if (direction === "outgoing") {
-    return {
-      background: theme.color("--message-outgoing-background", theme.isAndroid ? theme.material.primaryContainer : theme.colors.accent),
-      color: theme.color("--message-outgoing-color", theme.isAndroid ? theme.material.onSurface : theme.color("--color-text-accent-solid", "#ffffff")),
-    }
+    const { background, color } = outgoingColors(theme)
+    return { background, color }
   }
   return {
     background: theme.color(
@@ -250,6 +249,41 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
     ),
     color: theme.color("--message-incoming-color", theme.isAndroid ? theme.material.onSurface : theme.colors.text),
   }
+}
+
+/**
+ * The messenger's own bubble in its classic day theme, from its code and on its conversations at 3x: 225,255,199
+ * under black words, the time its green 0,140,9 at 80%, the checks 25,199,0, the reactions' green 63,195,59 (the
+ * others' at 12% over the bubble).
+ */
+const CLASSIC_OUTGOING = { background: "#e1ffc7", color: "#000000", secondary: "rgba(0, 140, 9, 0.8)", check: "#19c700", accent: "#3fc33b", wash: 0.12 } as const
+
+/**
+ * An outgoing bubble's colors: its fill and words, its time (`secondary`), its checks and the accent of what is drawn
+ * in it (its reactions). On iOS by day the messenger's own green bubble; on Android Material's primary container with
+ * the primary; a bubble in the accent (iOS at night) or one a brand sets (`--message-outgoing-background`) takes its
+ * words' color for all of them, the time at 65%, as the messenger's bubbles in an accent do. Each has its token:
+ * `--message-outgoing-secondary-color`, `--message-outgoing-check-color`, `--message-outgoing-accent-color`.
+ */
+function outgoingColors(theme: Theme): { background: string; color: string; secondary: string; check: string; accent: string; wash: number } {
+  const own = theme.color("--message-outgoing-background", "")
+  const tokens = (base: { background: string; color: string; secondary: string; check: string; accent: string; wash: number }) => ({
+    background: base.background,
+    color: base.color,
+    secondary: theme.color("--message-outgoing-secondary-color", base.secondary),
+    check: theme.color("--message-outgoing-check-color", base.check),
+    accent: theme.color("--message-outgoing-accent-color", base.accent),
+    wash: base.wash,
+  })
+  if (!own && theme.isAndroid) {
+    const variant = theme.material.onSurfaceVariant
+    const color = theme.color("--message-outgoing-color", theme.material.onSurface)
+    return tokens({ background: theme.material.primaryContainer, color, secondary: variant, check: variant, accent: theme.material.primary, wash: 0.1 })
+  }
+  if (!own && theme.scheme !== "dark") return tokens({ ...CLASSIC_OUTGOING, color: theme.color("--message-outgoing-color", CLASSIC_OUTGOING.color) })
+  const color = theme.color("--message-outgoing-color", theme.isAndroid ? theme.material.onSurface : theme.color("--color-text-accent-solid", "#ffffff"))
+  const secondary = withAlpha(color, 0.65)
+  return tokens({ background: own || theme.colors.accent, color, secondary, check: theme.isAndroid ? secondary : color, accent: color, wash: 0.1 })
 }
 
 /**
@@ -458,8 +492,9 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
         <Receipt receipt={checks} color={checksColor} label={named ? undefined : (checksWords ?? undefined)} />
       </View>
     )
-  // The checks are opaque in the bubble's ink on iOS (the time is the ink at 65%), the time's ink on Android
-  const checksInk = theme.isAndroid ? timeInk : colors.color
+  // The checks are the outgoing bubble's own (its green by day on iOS, opaque in its ink in the accent), the time's
+  // ink on Android
+  const checksInk = direction === "outgoing" ? outgoingColors(theme).check : theme.isAndroid ? timeInk : colors.color
   // The tail stands at the sender's side: the start of the line when incoming, which is the right in a right-to-left
   // layout (a phone's, or the web's CSS direction), so the hook is drawn the other way round there. It reaches up into
   // the body's corner, so it is drawn first, under the words
@@ -1301,12 +1336,12 @@ function pillColors(theme: Theme, service: boolean): { background: string; color
 }
 
 /**
- * The time's color: the secondary gray in a gray bubble, the bubble's ink at 65% in the accent (the messenger's
- * outgoing secondary text); Android's variant ink.
+ * The time's color: the secondary gray in a gray bubble, the outgoing bubble's own (its green by day, its ink at 65% in
+ * the accent: the messenger's outgoing secondary text); Android's variant ink.
  */
 function timeColor(theme: Theme, direction: MessageDirection): string {
-  if (theme.isAndroid) return theme.material.onSurfaceVariant
-  return direction === "outgoing" ? withAlpha(messageColors(theme, direction).color, 0.65) : textColor(theme, "secondary")
+  if (direction === "outgoing") return outgoingColors(theme).secondary
+  return theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
 }
 
 /**
@@ -1326,14 +1361,15 @@ const UNSEEN = {
 } as object
 
 /**
- * Its colors from the bubble's, as the messenger's day theme gives them: in a bubble of the accent (iOS's outgoing)
- * the capsule is the bubble's ink, white, and white at 10% for others' reactions; elsewhere the accent, and the accent
- * at 10% (Android: the primary). The reader's capsule knocks its count out to the bubble's color. Each tint is
- * flattened over the bubble's color, so the cut between two pictures shows the capsule, not what is under it. On the
- * page, under a photo, as the messenger's code draws reactions under a bubble on a plain page (its freeform colors):
- * others' capsule a plate of an incoming bubble's color (its F1F0F5 on its white page, by its F1F1F4 bubbles; white on
- * this gray canvas, by its white bubbles) with the count in the accent; the reader's the accent, its count cut out to
- * the page.
+ * Its colors from the bubble's, as the messenger's themes give them: in an incoming bubble the accent, and the accent at
+ * 10% for others' reactions (Android: the primary); in an outgoing one the bubble's own accent (`outgoingColors`): by
+ * day on iOS its green, and its green at 12%, in a bubble of the accent or a brand's its ink, white, and white at 10%.
+ * The reader's capsule knocks its count out to the bubble's color. Each tint is flattened over the bubble's color, so
+ * the cut between two pictures shows the capsule, not what is under it. On the page, under a photo, by day on iOS as
+ * the messenger draws reactions under a bubble on its wallpaper: the reader's capsule white at 80% under black, the
+ * others' its service plate, black at 20% (as its pills over a wallpaper) under white, both over the canvas; at night
+ * as its code draws them on a plain page, others' a plate of an incoming bubble's color with the count in the accent,
+ * the reader's the accent, its count cut out to the page.
  */
 type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: string }
 const ReactionToneContext = createContext<ReactionTone | null>(null)
@@ -1350,12 +1386,19 @@ function reactionTone(theme: Theme, direction: MessageDirection | "page"): React
     otherInk: theme.color("--message-reaction-color", tone.otherInk),
   })
   if (direction === "page") {
-    return own({ mine: accent, mineInk: messageCanvasColor(theme), other: messageColors(theme, "incoming").background, otherInk: accent })
+    const canvas = messageCanvasColor(theme)
+    if (theme.scheme !== "dark") {
+      return own({ mine: tint("#ffffff", canvas, 0.8), mineInk: messageColors(theme, "incoming").color, other: tint("#000000", canvas, 0.2), otherInk: "#ffffff" })
+    }
+    return own({ mine: accent, mineInk: canvas, other: messageColors(theme, "incoming").background, otherInk: accent })
+  }
+  // An outgoing bubble's reactions are its own, never the app's: a brand's capsule in its own bubble's color would
+  // vanish into it
+  if (direction === "outgoing") {
+    const out = outgoingColors(theme)
+    return { mine: out.accent, mineInk: out.background, other: tint(out.accent, out.background, out.wash), otherInk: out.accent }
   }
   const colors = messageColors(theme, direction)
-  if (!theme.isAndroid && direction === "outgoing") {
-    return { mine: colors.color, mineInk: colors.background, other: tint(colors.color, colors.background, 0.1), otherInk: colors.color }
-  }
   return own({ mine: accent, mineInk: colors.background, other: tint(accent, colors.background, 0.1), otherInk: accent })
 }
 
