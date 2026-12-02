@@ -75,6 +75,16 @@ export function lastInputKeyboard() {
  * Whether the web's focus on a node came from the keyboard (`:focus-visible`): a menu opened by a pointer focuses its
  * first item too, which then stays unmarked, as on Android; a pressed control takes no ring.
  */
+/** An element of the page a browser brings its keyboard up for: a text field, a text area, editable content. */
+export type TypingElement = { tagName: string; isContentEditable?: boolean; getAttribute(name: string): string | null }
+const NO_TYPING = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"])
+export function isTypingElement(node: unknown): node is TypingElement {
+  const element = node as Partial<TypingElement> | null
+  if (!element || typeof element.tagName !== "string") return false
+  if (element.isContentEditable === true || element.tagName === "TEXTAREA") return true
+  return element.tagName === "INPUT" && !NO_TYPING.has((element.getAttribute?.("type") ?? "text").toLowerCase())
+}
+
 export function focusVisible(node: unknown) {
   const element = node as { matches?: (selector: string) => boolean } | null
   if (!element?.matches) return false

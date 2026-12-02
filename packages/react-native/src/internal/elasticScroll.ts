@@ -41,6 +41,11 @@ const SPRING = 0.013
 const STILL = 0.02
 /** How long a wheel or a trackpad goes quiet before a stretched end comes back. */
 const WHEEL_QUIET = 120
+/**
+ * The fastest a trackpad's fingers or a wheel pull an end out, points a millisecond: a hand on the glass cannot
+ * stretch it 180 points in a tenth of a second, though a mouse's own acceleration sends deltas of 100 a frame.
+ */
+const MAX_PULL = 3
 /** A paging scroll let go faster than this (points a millisecond) turns to the next page. */
 const FLICK = 0.3
 /** How long a paging scroll's smooth move to its page takes, before it snaps again. */
@@ -306,8 +311,12 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
       return
     }
     halt()
-    if (band === 0) pressed = 0
-    pressed += delta
+    // The press goes on from the stretch shown: one a pause let spring back goes on from where the spring has it, with
+    // no jump back to the end
+    pressed = band === 0 ? 0 : pullOf(band, size())
+    // Out, no faster than a hand pulls; back in, as the wheel goes
+    const out = Math.sign(delta) === Math.sign(band || delta)
+    pressed += out ? Math.sign(delta) * Math.min(Math.abs(delta), MAX_PULL * pace) : delta
     // Pressed back in past the end: the stretch is gone and the scroll goes on as the browser's
     if (pressed !== 0 && Math.sign(pressed) !== Math.sign(band || delta)) pressed = 0
     show(rubberBand(pressed, size()))

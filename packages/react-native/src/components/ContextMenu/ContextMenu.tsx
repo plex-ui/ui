@@ -1,5 +1,6 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
 import { Dimensions, Platform, View, type AccessibilityActionEvent, type StyleProp, type ViewStyle } from "react-native"
+import { isTypingElement } from "../../internal/a11y"
 import { childrenOfType } from "../../internal/children"
 import { useStillCopy } from "../../internal/stillCopy"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -187,6 +188,11 @@ function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: Co
             onContextMenu: (event: { preventDefault: () => void }) => {
               event.preventDefault()
               setOpen(true)
+            },
+            // A press on the element leaves a text field its focus, as a hold on iOS keeps the keyboard up: the menu
+            // it opens keeps it there too
+            onMouseDown: (event: { preventDefault: () => void }) => {
+              if (isTypingElement((globalThis as { document?: { activeElement?: unknown } }).document?.activeElement)) event.preventDefault()
             },
             // The keyboard's menu key and Shift+F10 on the focused element, as a right click
             onKeyDown: (raw: unknown) => {

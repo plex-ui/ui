@@ -4394,3 +4394,78 @@ test("a pager turns a page for each of a wheel's notches, a slower and smaller o
   await notch(2)
   await expect(state).toContainText("Page 2,")
 })
+
+/** A short trackpad flick (two events) whose inertia comes after a busy page's pause turns one page, not two. */
+test("a pager's short flick turns one page though its inertia comes late", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  await page.mouse.wheel(100, 0)
+  await page.waitForTimeout(12)
+  await page.mouse.wheel(80, 0)
+  await page.waitForTimeout(150)
+  for (const delta of [70, 65, 60]) {
+    await page.mouse.wheel(delta, 0)
+    await page.waitForTimeout(12)
+  }
+  await page.waitForTimeout(600)
+  await expect(state).toContainText("Page 1,")
+})
+
+/**
+ * A mouse's quick, uneven swipe (deltas of 40 to 110 a frame, as a Magic Mouse sends them) over a row 85 longer than
+ * its view: the stretch at an end follows the swipe, never stepping back against it while the fingers go on, and
+ * after a busy page's pause (which lets the end spring back) the press goes on from where the spring has it rather
+ * than jumping back to the end.
+ */
+test("an elastic row under a quick uneven swipe never steps back against it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("elastic-short")
+  await row.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-short")
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 16)
+  // The content's place: the scroll and the stretch past an end
+  const offset = () =>
+    row.evaluate((root) => {
+      const node = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!
+      return node.scrollLeft - new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e
+    })
+  const fingers = [40, 70, 110, 90, 105, 60, 95, 80]
+  for (const way of [1, -1, 1]) {
+    let before = await offset()
+    for (const delta of fingers) {
+      await page.mouse.wheel(way * delta, 0)
+      await page.waitForTimeout(12)
+      const at = await offset()
+      expect(way * (at - before)).toBeGreaterThan(-2)
+      before = at
+    }
+    for (let k = 1; 80 * 0.85 ** k >= 2; k++) {
+      await page.mouse.wheel(way * 80 * 0.85 ** k, 0)
+      await page.waitForTimeout(12)
+    }
+    await page.waitForTimeout(700)
+    // At rest at the end it went to, unstretched
+    expect(await offset()).toBeCloseTo(way > 0 ? 85 : 0, 0)
+  }
+  // A busy page's pause among the fingers: the end springs back meanwhile, and the next delta takes it on from there
+  await row.evaluate((root) => {
+    const node = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!
+    node.scrollLeft = 0
+  })
+  await page.waitForTimeout(300)
+  for (const delta of fingers.slice(0, 4)) {
+    await page.mouse.wheel(delta, 0)
+    await page.waitForTimeout(12)
+  }
+  await page.waitForTimeout(160)
+  const sprung = await offset()
+  await page.mouse.wheel(105, 0)
+  await page.waitForTimeout(12)
+  expect(await offset()).toBeGreaterThan(sprung)
+  await page.waitForTimeout(700)
+})

@@ -1692,6 +1692,10 @@ function ElasticRowProbe() {
           <View style={{ height: 60, backgroundColor: "rgba(120, 120, 128, 0.24)" }} />
         </ElasticScrollView>
       </View>
+      {/* A row 85 longer than its view, as a row of chips a little too wide: a swipe crosses it and stretches its ends */}
+      <ElasticScrollView horizontal style={{ width: 300, height: 32, marginTop: 8 }} testID="elastic-short">
+        <View style={{ width: 385, height: 32, backgroundColor: "rgba(120, 120, 128, 0.24)" }} />
+      </ElasticScrollView>
       {/* Pages 200 wide that snap, their content turned over (a transform of the caller's own, kept under a stretch) until
           the switch turns it back */}
       <Button onPress={() => setTurned((value) => !value)} testID="elastic-pages-turn">

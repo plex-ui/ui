@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { Animated, Easing, Modal, Platform, StyleSheet, View, type BlurEvent, type EasingFunction, type ViewStyle } from "react-native"
 import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
+import { isTypingElement, lastInputKeyboard } from "./a11y"
 import { liquidGlassModule } from "./optional"
 import { SheetFloatInsetContext } from "../components/BottomSheet/context"
 import { criticalSpringEasing } from "./motion"
@@ -317,6 +318,7 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
           style: styles.entry,
         }
       : NO_FOCUS
+  useKeptTyping(Platform.OS === "web" && motion === "menu" && show)
   const timing = overlayTiming(theme, motion)
   // A sheet's and a dialog's opening is timed from its first frame drawn; a menu's own clock starts as it is placed
   const { mounted, progress } = usePresence(show, { ...timing, enter: enter ?? timing.enter, exit: exit ?? timing.exit, exitEasing: exitEasing ?? timing.exitEasing }, motion !== "menu", restored)
@@ -455,3 +457,51 @@ export const MATERIAL_SCRIM = "rgba(0, 0, 0, 0.32)"
 export const ANDROID_DIM = { dialog: "rgba(0, 0, 0, 0.5)", sheet: "rgba(0, 0, 0, 0.2)" }
 /** The dim behind an iOS alert or sheet: `--dialog-mobile-scrim`, 20% black in light and 50% in dark, as native iOS 26. */
 export const iosDim = (theme: Theme) => theme.color("--dialog-mobile-scrim", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.5)" : "rgba(0, 0, 0, 0.2)")
+
+type FocusTarget = { focus(options?: { preventScroll?: boolean }): void; isConnected?: boolean; nodeType?: number }
+type FocusPage = { activeElement?: unknown }
+type FocusWindow = { document?: FocusPage; addEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void; removeEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void }
+type FocusSeen = { target: unknown; stopImmediatePropagation(): void }
+
+/**
+ * A menu a pointer opens leaves a text field its focus, as an iOS menu leaves the first responder: the keyboard stays
+ * up under it and the field keeps its caret. React Native Web's Modal traps the focus in an overlay (its first
+ * element, and back from anywhere outside it); while the menu is open the field keeps the focus, and the trap is not
+ * told of it. The menu's items still take a click; a text field inside the menu (a search) takes the focus as usual,
+ * and a menu opened from the keyboard takes it as before.
+ */
+function useKeptTyping(open: boolean) {
+  useLayoutEffect(() => {
+    const page = globalThis as unknown as FocusWindow
+    const field = page.document?.activeElement
+    if (!open || !isTypingElement(field) || lastInputKeyboard()) return
+    const kept = field as unknown as FocusTarget
+    const watch = (event: FocusSeen) => {
+      const target = event.target as FocusTarget | null
+      if (target === kept) {
+        event.stopImmediatePropagation()
+        return
+      }
+      // Only an element's focus: the window's own (the page coming back to the front) is not one
+      if (target?.nodeType !== 1 || kept.isConnected === false) return
+      // A field of the menu's own takes the focus, and the menu keeps it from there
+      if (isTypingElement(target)) {
+        page.removeEventListener("focus", watch, true)
+        page.removeEventListener("mousedown", press as (event: FocusSeen) => void, true)
+        return
+      }
+      event.stopImmediatePropagation()
+      kept.focus({ preventScroll: true })
+    }
+    // A press in the menu (an item, the dimming) does not take the focus from the field either
+    const press = (event: FocusSeen & { preventDefault(): void }) => {
+      if (!isTypingElement(event.target)) event.preventDefault()
+    }
+    page.addEventListener("focus", watch, true)
+    page.addEventListener("mousedown", press as (event: FocusSeen) => void, true)
+    return () => {
+      page.removeEventListener("focus", watch, true)
+      page.removeEventListener("mousedown", press as (event: FocusSeen) => void, true)
+    }
+  }, [open])
+}

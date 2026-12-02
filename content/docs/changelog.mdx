@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.95.1 (2026-12-02)
+
+### Fixed
+
+- [`ContextMenu`](/react-native/components/context-menu) and [`Message`](/react-native/components/message)'s menu in a browser: opened by a press or a hold while a text field has the focus (a chat's composer), the menu leaves the field its focus, as an iOS menu leaves the keyboard up. The press on the element no longer takes the focus, and the overlay's focus trap no longer moves it to the first reaction; the items still take a press and Escape closes the menu with the field focused. Opened from the keyboard, the focus goes into the menu as before.
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser under a quick, uneven swipe (a mouse's deltas of 40 to 110 a frame): an end's stretch no longer jumps back against the swipe. A press after a pause goes on from where the spring has the end, and the wheel pulls an end no faster than 3 points a millisecond.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a short trackpad flick whose inertia comes after a busy page's pause turns one page, not two; only a wheel's notches in lines are left out of it.
+
 ## @plexui/react-native 0.95.0 (2026-12-02)
 
 ### Changed

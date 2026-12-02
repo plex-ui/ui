@@ -1604,3 +1604,38 @@ test("Android: a reply's quote in the primary, and the role after the name over 
   expect(role.x - (name.x + name.width)).toBeCloseTo(6, 0)
   expect(role.y + role.height).toBeLessThan((await box(page, "chat-reply-in")).y)
 })
+
+/**
+ * A hold on a message leaves the composer its focus, as an iOS menu leaves the first responder: the keyboard stays up
+ * under the menu, the field keeps its caret, and the menu still takes a press; Escape closes it with the field still
+ * focused.
+ */
+test("a message's menu opened by a hold leaves the composer its focus", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bubble = page.getByTestId("chat-menu-bubble")
+  await bubble.scrollIntoViewIfNeeded()
+  const field = page.getByTestId("group-composer").locator("textarea").first()
+  await field.focus()
+  const typing = () => page.evaluate(() => document.activeElement?.tagName)
+  const hold = async () => {
+    // The field's focus scrolled the page to it: the message back in view, the focus staying
+    await bubble.scrollIntoViewIfNeeded()
+    const at = (await bubble.boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(700)
+    await page.mouse.up()
+    await expect(page.getByRole("menu")).toBeVisible()
+  }
+  await hold()
+  expect(await typing()).toBe("TEXTAREA")
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  expect(await typing()).toBe("TEXTAREA")
+  // An item still takes a press, and the field keeps the focus after it
+  await hold()
+  await page.getByRole("menuitem", { name: "Copy" }).click()
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(page.getByText(/Last: Copy/)).toBeVisible()
+  expect(await typing()).toBe("TEXTAREA")
+})

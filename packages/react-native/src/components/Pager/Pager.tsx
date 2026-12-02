@@ -405,16 +405,17 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     // on the page after past a third of the way or a flick, at the swipe's speed; the rest of the inertia is eaten, as
     // a phone's paging ends at its page and never carries a glide on to the next. A wheel's notch turns a page
     const momentum = wheelMomentum()
-    let swipe: { from: number; moved: number; last: number; speed: number; done: boolean; events: number; pixels: boolean } | null = null
+    let swipe: { from: number; moved: number; last: number; speed: number; done: boolean; pixels: boolean } | null = null
     let quiet: ReturnType<typeof setTimeout> | null = null
     const finish = () => {
       if (quiet) clearTimeout(quiet)
       quiet = null
       if (!swipe || swipe.done) return
       swipe.done = true
-      // The fingers are taken as lifted: the inertia after them is eaten, though a busy page hands it on after a pause. A
-      // trackpad's swipe alone, a run of events in pixels: a wheel's notches each turn a page however slow they come
-      if (swipe.events >= 3 && swipe.pixels) momentum.settle()
+      // The fingers are taken as lifted: the inertia after them is eaten, though a busy page hands it on after a pause
+      // (a short flick's too). A trackpad's, in pixels: a wheel's notches in lines each turn a page however slow they
+      // come, and notches in pixels are alike in size, never falling as inertia does
+      if (swipe.pixels) momentum.settle()
       const start = Math.round(swipe.from / stride)
       // The way the pages moved, not the wheel: past a page's end the wheel moves them no further
       const way = Math.sign(node.scrollLeft - swipe.from)
@@ -453,7 +454,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
         touching.current = true
         if (rest.current) clearTimeout(rest.current)
         node.style.setProperty("scroll-snap-type", "none")
-        swipe = { from: node.scrollLeft, moved: 0, last: event.timeStamp, speed: 0, done: false, events: 0, pixels: true }
+        swipe = { from: node.scrollLeft, moved: 0, last: event.timeStamp, speed: 0, done: false, pixels: true }
       }
       const live = swipe!
       // A swipe's first event has no pace yet: a wheel's notch alone is read as one over the longest frame
@@ -461,7 +462,6 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       live.speed = live.moved === 0 ? across / pace : (live.speed + across / pace) / 2
       live.moved += across
       live.last = event.timeStamp
-      live.events += 1
       if (event.deltaMode !== 0) live.pixels = false
       // Between the pages either side of the one it started on, as a swipe turns one page at most
       const start = Math.round(live.from / stride)
