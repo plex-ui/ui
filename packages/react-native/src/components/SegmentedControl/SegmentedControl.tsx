@@ -258,8 +258,12 @@ function SegmentedControlRoot<T extends string>({
   const common = { options, value, select, keys, disabled, block, equal: mobileSegmentWidth === "equal" && !counted, showBadges, badgeColor, position, rtl }
   // The system control, where it can show everything the segments ask for
   const ui = !tabs && theme.isIOS && (system ?? theme.token("--mobile-system-controls") === "on") ? swiftUIModule() : null
-  const followed = options.every((option) => !option.disabled && (typeof option.children === "string" || typeof option.children === "number"))
-  if (ui && followed && !counted && position == null) {
+  // SwiftUI's segments are words alone, read as they are, and it speaks of a change only: a segment named apart from
+  // its words (`aria-label`, a badge) or a press on the selected one (`onClick`) keeps the kit's control
+  const followed = options.every(
+    (option) => !option.disabled && option["aria-label"] == null && option.badge == null && (typeof option.children === "string" || typeof option.children === "number"),
+  )
+  if (ui && followed && !counted && position == null && onClick == null) {
     return (
       <SystemControl ui={ui} options={options} value={value} select={select} disabled={disabled} block={block} size={size} material={mobileMaterial} label={ariaLabel} style={style} testID={testID} />
     )
@@ -323,17 +327,29 @@ function SystemControl({
     ...(disabled ? [m.disabled(true)] : []),
     ...(label ? [m.accessibilityLabel(label)] : []),
   ]
+  // The picker keeps the segment a finger chose until it is told otherwise: what it shows is the finger's choice for a
+  // render, then the value again, so a value the app keeps (no onChange, a change it turns down) takes the picker back
+  const [chosen, setChosen] = useState<string | null>(null)
+  useEffect(() => {
+    if (chosen == null) return
+    // Once the picker has had the finger's choice, the next frame hands it the value
+    const frame = requestAnimationFrame(() => setChosen(null))
+    return () => cancelAnimationFrame(frame)
+  }, [chosen, value])
   return (
     <ui.Host matchContents={block ? { vertical: true } : true} colorScheme={theme.scheme === "dark" ? "dark" : "light"} testID={testID} style={[block ? styles.block : styles.hug, style]}>
       <ui.Picker
-        selection={value}
+        selection={chosen ?? value}
         onSelectionChange={(next) => {
           const option = options.find((candidate) => candidate.value === next)
-          if (option) select(option)
+          if (!option) return
+          setChosen(next)
+          select(option)
         }}
         modifiers={modifiers}
       >
         {options.map((option) => (
+          // iOS draws a segmented Picker's words itself, in the system's face: no font reaches them
           <ui.Text key={option.value} modifiers={[m.tag(option.value)]}>
             {String(option.children)}
           </ui.Text>

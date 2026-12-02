@@ -1,6 +1,7 @@
 import { SegmentedControl, Text, useTheme, type ControlSize } from "@plexui/react-native"
 import { Grid, List, Moon, Sun } from "@plexui/react-native/icons"
 import { useState } from "react"
+import { Platform } from "react-native"
 import { Backdrop, Section } from "../demo"
 
 function Week({ size, material, block, width, disabled, value = "week", system, testID }: { size?: ControlSize; material?: "glass" | "flat"; block?: boolean; width?: "equal" | "content"; disabled?: boolean | "month"; value?: string; system?: boolean; testID?: string }) {
@@ -44,8 +45,9 @@ export function SegmentedScreen() {
       <Section title="Interactive" note={theme.isAndroid ? "Android segmented capsule: the accent pill slides to the selection" : "The thumb slides to the selection"}>
         <Week testID="segmented" />
       </Section>
-      {theme.isIOS ? (
-        <Section title="System" note="system: SwiftUI's segmented Picker (@expo/ui), small, large glass, flat, full width; the kit's under each">
+      {/* On an iPhone only: a browser has no system control, so the gallery there stays as it was */}
+      {theme.isIOS && Platform.OS === "ios" ? (
+        <Section title="System" note="system: SwiftUI's segmented Picker (@expo/ui), its words in the system's face; small, large glass, flat, full width; the kit's under each">
           <Week size="sm" system testID="segmented-system-small" />
           <Week size="sm" />
           <Backdrop>
