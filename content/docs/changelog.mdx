@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.68.1 (2026-12-02)
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager) and [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser (Codex on 0.68.0): a mouse press held back still reaches React's own handlers at once, so a field's clear button on a page keeps the field focused again; a drag across that nothing round the scroll takes no longer presses or long-presses what is under it; and a window that loses the pointer while a press is held back drops it, its release pressing nothing.
+
 ## @plexui/react-native 0.68.0 (2026-12-02)
 
 ### Added

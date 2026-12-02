@@ -1473,10 +1473,12 @@ function PressCancelProbe() {
   const [pulled, setPulled] = useState(0)
   const [pressIns, setPressIns] = useState(0)
   const [singles, setSingles] = useState(0)
-  // A sheet around the card that a drag down pulls, as one that closes by a swipe down takes it
+  const [longs, setLongs] = useState(0)
+  const [field, setField] = useState("")
+  // A sheet around the card that a drag down pulls, as one that closes by a swipe down takes it (a drag up is nobody's)
   const [sheet] = useState(() =>
     PanResponder.create({
-      onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dy) > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onMoveShouldSetPanResponderCapture: (_, gesture) => gesture.dy > 6 && gesture.dy > Math.abs(gesture.dx),
       onPanResponderMove: (_, gesture) => setPulled(Math.round(gesture.dy)),
     }),
   )
@@ -1489,6 +1491,7 @@ function PressCancelProbe() {
           setPressIns((count) => count + 1)
         }}
         onPressOut={() => setHeld(false)}
+        onLongPress={() => setLongs((count) => count + 1)}
         testID="press-cancel-card"
         style={{ padding: 8 }}
       >
@@ -1510,7 +1513,7 @@ function PressCancelProbe() {
         </Pager>
       </Pressable>
       <Text variant="footnote" color="secondary" testID="press-cancel-state">{`${held ? "Held" : "Free"}, card ${cards}, button ${buttons}, page ${page}, ${segment}`}</Text>
-      <Text variant="footnote" color="secondary" testID="press-cancel-sheet">{`Pulled ${pulled}, pressed in ${pressIns}`}</Text>
+      <Text variant="footnote" color="secondary" testID="press-cancel-sheet">{`Pulled ${pulled}, pressed in ${pressIns}, long ${longs}`}</Text>
       {/* A card round a pager of one photo: a drag on it is the pager's still */}
       <Pressable onPress={() => setSingles((count) => count + 1)} testID="press-cancel-single-card" style={{ padding: 8 }}>
         <Pager page={0} onPageChange={() => {}} testID="press-cancel-single" style={{ height: 60 }}>
@@ -1518,6 +1521,12 @@ function PressCancelProbe() {
         </Pager>
       </Pressable>
       <Text variant="footnote" color="secondary" testID="press-cancel-single-state">{`Single card ${singles}`}</Text>
+      {/* A field in a pager: its clear button keeps the field's focus, a press held back or not */}
+      <Pager page={0} onPageChange={() => {}} testID="press-cancel-field-pager" style={{ height: 64 }}>
+        <View style={{ flex: 1, justifyContent: "center", paddingHorizontal: 8 }}>
+          <Input value={field} onChangeText={setField} onClear={() => {}} placeholder="Search" accessibilityLabel="Pager field" />
+        </View>
+      </Pager>
     </View>
   )
 }
