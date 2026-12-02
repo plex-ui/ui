@@ -1,6 +1,6 @@
 import { useCallback, useRef, type ComponentRef, type Ref } from "react"
 import { ScrollView, type ScrollViewProps } from "react-native"
-import { useElasticScroll } from "../../internal/elasticScroll"
+import { decelerationOf, useElasticScroll } from "../../internal/elasticScroll"
 
 export type ElasticScrollViewProps = ScrollViewProps & {
   ref?: Ref<ComponentRef<typeof ScrollView>>
@@ -14,8 +14,11 @@ export type ElasticScrollViewProps = ScrollViewProps & {
  * nothing, and pressure at an end stays with the scroll (no page scroll, no browser back). Inside its ends a wheel and
  * a trackpad scroll it as the browser does, their own momentum kept. Content that fits along the scroll does not
  * move, by the mouse, a wheel or a finger, as UIScrollView's: `alwaysBounceHorizontal` or `alwaysBounceVertical`
- * (false here, on every platform) lets it stretch. On a phone it is React Native's ScrollView, which moves so already.
- * Takes every ScrollView prop and ref.
+ * (false here, on every platform) lets it stretch. It rests where ScrollView's props say, under the mouse, a wheel and
+ * a trackpad alike: `pagingEnabled` on the next page past a third of one or a flick (one page a swipe, the inertia
+ * eaten), `snapToInterval` (with `snapToAlignment`) and `snapToOffsets` on the stop nearest where the glide would end at
+ * `decelerationRate`, or the next past a flick (`disableIntervalMomentum`: the next from where it is let go). On a phone
+ * it is React Native's ScrollView, which moves so already. Takes every ScrollView prop and ref.
  */
 export function ElasticScrollView({ ref, horizontal, scrollEnabled, alwaysBounceHorizontal = false, alwaysBounceVertical = false, ...rest }: ElasticScrollViewProps) {
   const own = useRef<ComponentRef<typeof ScrollView>>(null)
@@ -27,7 +30,20 @@ export function ElasticScrollView({ ref, horizontal, scrollEnabled, alwaysBounce
     },
     [ref],
   )
-  useElasticScroll(own, { horizontal: horizontal === true, enabled: scrollEnabled !== false, alwaysBounce: horizontal === true ? alwaysBounceHorizontal : alwaysBounceVertical })
+  const { pagingEnabled, snapToInterval, snapToOffsets, snapToAlignment, disableIntervalMomentum, decelerationRate } = rest
+  useElasticScroll(own, {
+    horizontal: horizontal === true,
+    enabled: scrollEnabled !== false,
+    alwaysBounce: horizontal === true ? alwaysBounceHorizontal : alwaysBounceVertical,
+    stops: {
+      paging: pagingEnabled === true,
+      interval: snapToInterval,
+      offsets: snapToOffsets,
+      alignment: snapToAlignment,
+      momentum: disableIntervalMomentum !== true,
+      deceleration: decelerationOf(decelerationRate),
+    },
+  })
   return (
     <ScrollView
       ref={setRef}

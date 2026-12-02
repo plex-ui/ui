@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react"
+import { useEffect, useRef, type RefObject } from "react"
 import { Platform } from "react-native"
 import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
 import { wheelMomentum } from "./wheelMomentum"
@@ -18,8 +18,13 @@ import { wheelMomentum } from "./wheelMomentum"
  */
 export function useElasticScroll(
   scroller: RefObject<unknown>,
-  { horizontal = false, enabled = true, alwaysBounce = false }: { horizontal?: boolean; enabled?: boolean; alwaysBounce?: boolean } = {},
+  { horizontal = false, enabled = true, alwaysBounce = false, stops }: { horizontal?: boolean; enabled?: boolean; alwaysBounce?: boolean; stops?: ElasticStops } = {},
 ) {
+  // Read as each motion starts: a new array of offsets each render does not start the scroll over
+  const kept = useRef<ElasticStops>({})
+  useEffect(() => {
+    kept.current = stops ?? {}
+  })
   useEffect(() => {
     if (Platform.OS !== "web" || !enabled) return
     const host = scroller.current as WebScroller | null
@@ -27,12 +32,39 @@ export function useElasticScroll(
     const content = host?.getInnerViewNode?.() ?? null
     const view = webWindow() as ElasticWindow | undefined
     if (!node || !content || !view) return
-    return elastic(node, content, view, horizontal, alwaysBounce)
+    return elastic(node, content, view, horizontal, alwaysBounce, () => kept.current)
   }, [scroller, horizontal, enabled, alwaysBounce])
+}
+
+/**
+ * Where a scroll comes to rest, as ScrollView's props say it: `paging` (pagingEnabled) on pages the view's length,
+ * `interval` (snapToInterval) on every `interval` points, its item at the view's `alignment` (snapToAlignment), or on
+ * `offsets` (snapToOffsets, which go before an interval as an interval goes before paging). `momentum` false
+ * (disableIntervalMomentum) rests a flick on the next stop from where it is let go, however fast. `deceleration` is the
+ * share of a glide's speed kept each millisecond (decelerationRate: 0.998 normal, 0.99 fast).
+ */
+export type ElasticStops = {
+  paging?: boolean
+  interval?: number
+  offsets?: readonly number[]
+  alignment?: "start" | "center" | "end"
+  momentum?: boolean
+  deceleration?: number
+}
+
+/** ScrollView's decelerationRate as the share of the speed kept each millisecond, as UIScrollView's. */
+export function decelerationOf(rate: "normal" | "fast" | number | undefined) {
+  if (rate === "fast") return FAST_DECELERATION
+  if (typeof rate === "number" && rate > 0.5 && rate < 1) return rate
+  return DECELERATION
 }
 
 /** UIScrollView's normal deceleration rate: the share of the speed a glide keeps each millisecond. */
 const DECELERATION = 0.998
+/** UIScrollView's fast deceleration rate. */
+const FAST_DECELERATION = 0.99
+/** A share of a stop's interval within which a scroll is at the stop, its rounding aside. */
+const AT_STOP = 0.01
 /** How far a mouse moves along the scroll before it drags the content, as a finger's slop. */
 const SLOP = 6
 /** A rubber band's pull back: a critically damped spring, at rest in about half a second (rad/ms). */
@@ -46,8 +78,6 @@ const WHEEL_QUIET = 120
  * stretch it 180 points in a tenth of a second, though a mouse's own acceleration sends deltas of 100 a frame.
  */
 const MAX_PULL = 3
-/** How many events the inertia falls through before a stretched end takes it for the inertia. */
-const SURE_FALLS = 4
 /** A paging scroll let go faster than this (points a millisecond) turns to the next page. */
 const FLICK = 0.3
 /** How long a paging scroll's smooth move to its page takes, before it snaps again. */
@@ -62,7 +92,7 @@ const pullOf = (band: number, d: number) => {
   return (Math.sign(band) * (d / 0.55) * (1 / (1 - share) - 1)) || 0
 }
 
-function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindow, horizontal: boolean, alwaysBounce: boolean) {
+function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindow, horizontal: boolean, alwaysBounce: boolean, stops: () => ElasticStops) {
   const along = horizontal ? "scrollLeft" : "scrollTop"
   const now = () => view.performance?.now() ?? Date.now()
   /**
@@ -158,10 +188,11 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     if (band !== 0) return springBack(band)
     if (Math.abs(speed) < STILL) return
     const from = node[along]
-    const log = Math.log(DECELERATION)
+    const rate = stops().deceleration ?? DECELERATION
+    const log = Math.log(rate)
     run((t) => {
-      const at = from + (speed * (Math.pow(DECELERATION, t) - 1)) / log
-      const left = speed * Math.pow(DECELERATION, t)
+      const at = from + (speed * (Math.pow(rate, t) - 1)) / log
+      const left = speed * Math.pow(rate, t)
       const { low, high } = range()
       if (at < low || at > high) {
         node[along] = at < low ? low : high
@@ -173,22 +204,71 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     })
   }
 
-  /** A paging scroll let go: on the nearest page, or one on past a flick, as a finger leaves it; then it snaps again. */
-  let resnapping = 0
-  const settlePage = (speed: number, start: number) => {
-    if (band !== 0) springBack(band)
-    const d = size()
-    const at = node[along] / d
-    const aimed = Math.abs(speed) > FLICK ? (speed > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1) : Math.round(at)
+  /** A move to `to` (the browser's count), smooth unless the reader asks for less motion. */
+  const moveTo = (to: number) => {
     const { low, high } = range()
-    const page = Math.max(start - 1, Math.min(start + 1, aimed))
+    const reduced = view.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true
     // `scroll`, not `scrollTo`: react-native-web sets its own scrollTo({ x, y }) on the node
-    node.scroll?.({ [horizontal ? "left" : "top"]: Math.max(low, Math.min(high, page * d)), behavior: "smooth" })
+    node.scroll?.({ [horizontal ? "left" : "top"]: Math.max(low, Math.min(high, to)), behavior: reduced ? "instant" : "smooth" })
+  }
+  let resnapping = 0
+  const resnapLater = () => {
     if (resnapping) view.clearTimeout(resnapping)
     resnapping = view.setTimeout(() => {
       resnapping = 0
       resnap()
     }, RESNAP)
+  }
+  /** A paging scroll let go: on the nearest page, or one on past a flick, as a finger leaves it; then it snaps again. */
+  const settlePage = (speed: number, start: number) => {
+    if (band !== 0) springBack(band)
+    const d = size()
+    const at = node[along] / d
+    const aimed = Math.abs(speed) > FLICK ? (speed > 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1) : Math.round(at)
+    const page = Math.max(start - 1, Math.min(start + 1, aimed))
+    moveTo(page * d)
+    resnapLater()
+  }
+
+  /** Whether the scroll rests on stops of its own: an interval or offsets (react-native-web leaves them out). */
+  const stopping = () => {
+    const given = stops()
+    return (given.interval ?? 0) > 0 || (given.offsets?.length ?? 0) > 0
+  }
+  /** Whether it pages: pagingEnabled (react-native-web's mandatory snap), or the snap a drag holds off. */
+  const paging = () => !stopping() && (stops().paging === true || unsnapped || (view.getComputedStyle?.(node).scrollSnapType ?? "none") !== "none")
+  /**
+   * The stop a scroll comes to from `at`, going `way` (both from the start: a browser counts right to left down from
+   * 0): the next stop that way, or the nearest when still, as UIScrollView's target offset is picked for snapToInterval
+   * and snapToOffsets. An interval's stops put an item at the view's start, middle or end; the ends are stops too.
+   */
+  const stopFrom = (at: number, way: number) => {
+    const given = stops()
+    const { low, high } = range()
+    const end = high - low
+    const interval = given.interval ?? 0
+    let to: number
+    if (interval > 0) {
+      const d = size()
+      const shift = given.alignment === "center" ? (d - interval) / 2 : given.alignment === "end" ? d - interval : 0
+      const index = (at + shift) / interval
+      to = (way > 0 ? Math.ceil(index - AT_STOP) : way < 0 ? Math.floor(index + AT_STOP) : Math.round(index)) * interval - shift
+    } else {
+      let before = 0
+      let after = end
+      for (const offset of given.offsets ?? []) {
+        if (offset <= at && offset > before) before = offset
+        if (offset >= at && offset < after) after = offset
+      }
+      to = way > 0 ? after : way < 0 ? before : at - before <= after - at ? before : after
+    }
+    return Math.max(0, Math.min(end, to))
+  }
+  /** Comes to the stop from `aim` going `way` (the browser's count): a stretched end first comes back. */
+  const settleStop = (aim: number, way: number) => {
+    if (band !== 0) return springBack(band)
+    const flip = range().low < 0 ? -1 : 1
+    moveTo(flip * stopFrom(flip * aim, flip * way))
   }
 
   // The mouse drags the content; a finger and a pen scroll it as the browser does
@@ -212,7 +292,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
       across: horizontal ? event.clientY : event.clientX,
       from: virtual(),
       start: Math.round(node[along] / size()),
-      paging: unsnapped || (view.getComputedStyle?.(node).scrollSnapType ?? "none") !== "none",
+      paging: paging(),
       moved: false,
       trail: [{ at: pointer(event), t: event.timeStamp }],
     }
@@ -234,6 +314,10 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
       if (Math.abs(along) < SLOP) return
       drag.moved = true
       halt()
+      // The drag takes over from a wheel's swipe to a stop
+      if (swipeQuiet) view.clearTimeout(swipeQuiet)
+      swipeQuiet = 0
+      swipe = null
       // The drag takes over from a trackpad's stretch: its spring back does not run under the pointer
       if (quiet) view.clearTimeout(quiet)
       quiet = 0
@@ -264,7 +348,13 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const speed = held || last.t <= first.t ? 0 : -(last.at - first.at) / (last.t - first.t)
     if (was.paging) settlePage(speed, was.start)
     else if (band !== 0) springBack(band)
-    else glide(speed)
+    else if (stopping()) {
+      // As UIScrollView's: the stop past where the glide would end at the scroll's rate, or (no momentum) the next from
+      // where it is let go
+      const given = stops()
+      const glides = given.momentum === false ? 0 : speed / -Math.log(given.deceleration ?? DECELERATION)
+      settleStop(node[along] + glides, Math.abs(speed) > STILL ? Math.sign(speed) : 0)
+    } else glide(speed)
   }
 
   // A trackpad's fingers or a wheel pressing on an end stretch it, and it comes back once they go quiet. The inertia a
@@ -283,10 +373,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const other = horizontal ? event.deltaY : event.deltaX
     if (raw === 0 || Math.abs(other) > Math.abs(raw)) return
     const delta = raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size() : 1)
-    // At a stretched end the fingers' stretch springs back once the inertia is told, so it asks more of it: four events
-    // falling smoothly, not the two a scroll in its ends takes
-    const told = momentum(delta, event.timeStamp)
-    const gliding = told && (band === 0 || eaten || momentum.falls() >= SURE_FALLS)
+    const gliding = momentum(delta, event.timeStamp)
     const pace = Math.max(8, Math.min(50, event.timeStamp - lastWheel))
     lastWheel = event.timeStamp
     if (!gliding) eaten = false
@@ -294,6 +381,12 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     // Content that fits does not move, as UIScrollView's: the wheel is the browser's, for a scroll around it (unless it
     // is to bounce always)
     if (high - low < 1 && !alwaysBounce && band === 0) return
+    // A scroll with stops or pages takes a swipe itself, to its stop, and eats the inertia after it; a fresh press past
+    // an end stretches it as any scroll's
+    if (stopping() || paging()) {
+      const pushing = band !== 0 || (node[along] >= high - 0.5 && delta > 0) || (node[along] <= low + 0.5 && delta < 0)
+      if (swipe || gliding || !pushing) return toStop(event, delta, gliding)
+    }
     if (gliding && eaten) {
       event.preventDefault()
       return
@@ -332,6 +425,65 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
       springBack(band)
     }, WHEEL_QUIET)
   }
+  /**
+   * A wheel's or a trackpad's swipe on a scroll with stops: the fingers move it (a paging scroll's one page at most
+   * from where it started, as a finger's), and once they lift (the inertia told, or a pause) it comes to its stop: a
+   * paging scroll on the next page past a third of one or a flick, else back; stops on the nearest from where the
+   * fingers left it, or the next past a flick. The inertia is eaten, as the scroll's own glide to the stop takes over.
+   */
+  let swipe: { from: number; start: number; paged: boolean; speed: number; last: number; events: number; pixels: boolean } | null = null
+  let swipeQuiet = 0
+  const toStop = (event: WebWheel, delta: number, told: boolean) => {
+    event.preventDefault()
+    if (told) {
+      if (swipe) endSwipe()
+      return
+    }
+    if (!swipe) {
+      halt()
+      if (resnapping) view.clearTimeout(resnapping)
+      resnapping = 0
+      const paged = paging()
+      if (paged) unsnap()
+      swipe = { from: node[along], start: Math.round(node[along] / size()), paged, speed: 0, last: event.timeStamp, events: 0, pixels: true }
+    }
+    const live = swipe
+    // A swipe's first event has no pace yet: a wheel's notch alone is read as one over the longest frame
+    const pace = live.events === 0 ? 50 : Math.max(8, Math.min(50, event.timeStamp - live.last))
+    live.speed = live.events === 0 ? delta / pace : (live.speed + delta / pace) / 2
+    live.last = event.timeStamp
+    live.events += 1
+    if (event.deltaMode !== 0) live.pixels = false
+    const { low, high } = range()
+    const d = size()
+    let next = node[along] + delta
+    if (live.paged) next = Math.max((live.start - 1) * d, Math.min((live.start + 1) * d, next))
+    node[along] = Math.max(low, Math.min(high, next))
+    if (swipeQuiet) view.clearTimeout(swipeQuiet)
+    swipeQuiet = view.setTimeout(endSwipe, WHEEL_QUIET)
+  }
+  const endSwipe = () => {
+    if (swipeQuiet) view.clearTimeout(swipeQuiet)
+    swipeQuiet = 0
+    const was = swipe
+    swipe = null
+    if (!was) return
+    // The fingers are taken as lifted: the inertia after them is eaten, though a busy page hands it on after a pause.
+    // In pixels: a wheel's notches in lines each make a swipe of their own; a one-event swipe waits less for its inertia
+    if (was.pixels) momentum.settle(was.events < 2)
+    const at = node[along]
+    if (was.paged) {
+      const d = size()
+      const way = Math.sign(at - was.from)
+      const far = Math.abs(at - was.start * d) > d / 3
+      const fast = Math.abs(was.speed) > FLICK && Math.sign(was.speed) === way
+      moveTo((was.start + (far || fast ? way : 0)) * d)
+      resnapLater()
+      return
+    }
+    settleStop(at, Math.abs(was.speed) > FLICK ? Math.sign(was.speed) : 0)
+  }
+
   // A picture or a link dragged by the mouse drags the content; the browser does not take it away
   const keep = (event: WebEvent) => event.preventDefault()
 
@@ -343,6 +495,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     stop()
     halt()
     if (quiet) view.clearTimeout(quiet)
+    if (swipeQuiet) view.clearTimeout(swipeQuiet)
     if (resnapping) view.clearTimeout(resnapping)
     resnap()
     node.removeEventListener("pointerdown", down)
@@ -367,6 +520,7 @@ type ScrollElement = WebTarget &
     scroll?: (options: { left?: number; top?: number; behavior?: string }) => void
   }
 type ElasticWindow = WebWindow & {
+  matchMedia?: (query: string) => { matches: boolean }
   getComputedStyle?: (element: object) => { direction: string; transform: string; scrollSnapType: string }
   performance?: { now: () => number }
   requestAnimationFrame: (callback: () => void) => number

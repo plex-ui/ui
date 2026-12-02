@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.96.0 (2026-12-03)
+
+### Added
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser rests where ScrollView's props say, under the mouse, a wheel and a trackpad alike. `pagingEnabled` turns one page a swipe (on the next past a third of one or a flick), its momentum spent, where the browser's snap paged a swipe as far as its momentum went. `snapToInterval` with `snapToAlignment`, and `snapToOffsets`, which a browser leaves out: a drag rests on the stop nearest where its glide would end, in the way it was going, as UIScrollView picks its target offset, and a trackpad's swipe on the next stop past a flick or the nearest. `disableIntervalMomentum` rests a flick on the next stop, and `decelerationRate` (`"fast"`, 0.99) sets the glide's rate.
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view), [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a trackpad's momentum the browser delivers with a frame skipped (100, 94, 88 and, 80 ms on, 65) is still taken for the momentum, falling three quarters a frame for up to two frames, so a swipe turns no second page. A torn pull, 30 then 13.5 on a busy page, stays the fingers'. A stretched end takes the momentum at its second fall again, so the fingers' stretch no longer grows under its first frames.
+
 ## @plexui/react-native 0.95.3 (2026-12-03)
 
 ### Fixed

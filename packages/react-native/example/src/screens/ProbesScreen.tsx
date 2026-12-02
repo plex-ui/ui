@@ -1669,6 +1669,8 @@ function ListActionProbe() {
 function ElasticRowProbe() {
   const [pressed, setPressed] = useState(0)
   const [turned, setTurned] = useState(true)
+  const [centered, setCentered] = useState(false)
+  const [momentum, setMomentum] = useState(true)
   return (
     <View>
       <ElasticScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} testID="elastic-row">
@@ -1712,6 +1714,33 @@ function ElasticRowProbe() {
         {["A", "B", "C"].map((name) => (
           <View key={name} style={{ width: 200, height: 48, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
             <Text>{`Page ${name}`}</Text>
+          </View>
+        ))}
+      </ElasticScrollView>
+      {/* Five cards 260 wide, 12 apart, that rest on every 272: at the view's start, or its middle; the fast rate's glide
+          picks the card, or (no momentum) the next from where it is let go */}
+      <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+        <Button onPress={() => setCentered((value) => !value)} testID="elastic-cards-align">
+          {centered ? "Center" : "Start"}
+        </Button>
+        <Button onPress={() => setMomentum((value) => !value)} testID="elastic-cards-momentum">
+          {momentum ? "Momentum" : "Next"}
+        </Button>
+      </View>
+      <ElasticScrollView
+        horizontal
+        snapToInterval={272}
+        snapToAlignment={centered ? "center" : "start"}
+        disableIntervalMomentum={!momentum}
+        decelerationRate="fast"
+        showsHorizontalScrollIndicator={false}
+        style={{ width: 340, height: 56, marginTop: 8 }}
+        contentContainerStyle={{ gap: 12 }}
+        testID="elastic-cards"
+      >
+        {[1, 2, 3, 4, 5].map((card) => (
+          <View key={card} style={{ width: 260, height: 56, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
+            <Text>{`Card ${card}`}</Text>
           </View>
         ))}
       </ElasticScrollView>

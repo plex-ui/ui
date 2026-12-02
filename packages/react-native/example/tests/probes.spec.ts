@@ -4462,33 +4462,41 @@ test("an elastic row's end pulled by torn trackpad deltas never steps back under
   await row.scrollIntoViewIfNeeded()
   const frame = await box(page, "elastic-short")
   await page.mouse.move(frame.left + frame.width / 2, frame.top + 16)
+  // The gap before each wheel event, by the page's clock: past the wheel's quiet (120 ms, a busy machine's pause) the
+  // end rightly springs back before the event takes it on
+  await page.evaluate(() => {
+    const seen = window as unknown as { lastWheel: number; wheelGap: number }
+    seen.lastWheel = -Infinity
+    window.addEventListener("wheel", (event) => {
+      seen.wheelGap = event.timeStamp - seen.lastWheel
+      seen.lastWheel = event.timeStamp
+    }, true)
+  })
   const read = () =>
     row.evaluate((root) => {
       const node = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!
-      return { at: node.scrollLeft - new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e, time: performance.now() }
+      return { at: node.scrollLeft - new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e, gap: (window as unknown as { wheelGap: number }).wheelGap }
     })
-  const block = [39, 37, 9.5, 29.5, 30, 13.5, 24, 17]
-  // After a pause the end springs back until the next delta takes it on: the first step is the spring's
-  const pull = async (times: number, sprung = false) => {
-    let before = sprung ? null : await read()
-    let last = 0
+  // (The mouse's wheel goes in device pixels: twice the points sent)
+  const block = [39, 37, 9.5, 29.5, 30, 13.5, 24, 17].map((delta) => delta * 2)
+  const pull = async (times: number) => {
+    let before = await read()
     for (let round = 0; round < times; round++) {
       for (const delta of block) {
         await page.mouse.wheel(-delta, 0)
         await page.waitForTimeout(16)
         const now = await read()
-        // Out past the start, never back toward it while the fingers pull (a busy machine's long gap aside)
-        if (before && now.time - before.time < 100) expect(now.at - before.at).toBeLessThan(2)
+        // Out past the start, never back toward it while the fingers pull
+        if (now.gap < 110) expect(now.at - before.at).toBeLessThan(2)
         before = now
-        last = now.at
       }
     }
-    return last
+    return before.at
   }
   expect(await pull(3)).toBeLessThan(-20)
   for (const pause of [60, 150, 300]) {
     await page.waitForTimeout(pause)
-    await pull(1, pause > 120)
+    await pull(1)
   }
   await page.waitForTimeout(800)
   expect(await row.evaluate((root) => new DOMMatrix(getComputedStyle([root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!.firstElementChild!).transform).e)).toBeCloseTo(0, 0)
@@ -4548,4 +4556,97 @@ test("an elastic row under a quick uneven swipe never steps back against it", as
   await page.waitForTimeout(12)
   expect(await offset()).toBeGreaterThan(sprung)
   await page.waitForTimeout(700)
+})
+
+/**
+ * A paging ElasticScrollView under a trackpad: one swipe turns one page however far the fingers go, the inertia eaten;
+ * a wheel's notch turns one; a short slow swipe goes back to its page.
+ */
+test("a paging elastic scroll turns one page a trackpad swipe, its inertia eaten", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pages = page.getByTestId("elastic-pages")
+  await pages.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-pages")
+  const scrolled = () => pages.evaluate((node) => node.scrollLeft)
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + frame.height / 2)
+  await trackpadSwipe(page, 24)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(200, 0)
+  await page.waitForTimeout(700)
+  expect(await scrolled()).toBeCloseTo(200, 0)
+  // A short slow swipe goes back
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(8, 0)
+    await page.waitForTimeout(40)
+  }
+  await page.waitForTimeout(700)
+  expect(await scrolled()).toBeCloseTo(200, 0)
+  // A wheel's notch turns a page
+  await page.mouse.wheel(100, 0)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(400, 0)
+  await page.waitForTimeout(700)
+  // Back the other way, one page
+  await trackpadSwipe(page, -24)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(200, 0)
+  await page.waitForTimeout(700)
+  expect(await scrolled()).toBeCloseTo(200, 0)
+})
+
+/**
+ * Cards on a snapToInterval ElasticScrollView (260 wide, 12 apart, on every 272, the fast rate): a trackpad swipe and a
+ * gentle mouse flick each rest on the next card; held still, a drag rests on the nearest; centered, the stops put a
+ * card in the middle; with no momentum a fast flick goes on to the next card only.
+ */
+test("a snapping elastic scroll rests on a card under the trackpad and the mouse", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const cards = page.getByTestId("elastic-cards")
+  await cards.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-cards")
+  const scrolled = () => cards.evaluate((node) => node.scrollLeft)
+  const x = frame.left + frame.width / 2
+  const y = frame.top + frame.height / 2
+  await page.mouse.move(x, y)
+  // A trackpad swipe shorter than a card rests on the next
+  // (The mouse's wheel goes in device pixels: 48 is 24 points a frame, a brisk swipe however busy the machine)
+  await trackpadSwipe(page, 48, 6)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
+  await page.waitForTimeout(500)
+  expect(await scrolled()).toBeCloseTo(272, 0)
+  // A gentle mouse flick (about 1.2 points a millisecond) rests on the next
+  const flick = async (by: number, steps: number, pause: number) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(x - (by * i) / steps, y)
+      await page.waitForTimeout(pause)
+    }
+    await page.mouse.up()
+  }
+  await flick(100, 5, 16)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(544, 0)
+  // Held still before the release, the nearest: back to 544 from 544 + 100
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 100, y, { steps: 5 })
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(544, 0)
+  // A wheel's notch turns a card, back
+  await page.mouse.wheel(-100, 0)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
+  await page.waitForTimeout(500)
+  // Centered: a card's interval in the middle of the view, 34 before its start
+  await page.getByTestId("elastic-cards-align").click()
+  await page.mouse.move(x, y)
+  await trackpadSwipe(page, 48, 6)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(544 - 34, 0)
+  await page.waitForTimeout(500)
+  // No momentum: a fast flick goes on to the next card from where it is let go, not past it
+  await page.getByTestId("elastic-cards-align").click()
+  await page.getByTestId("elastic-cards-momentum").click()
+  await cards.evaluate((node) => (node.scrollLeft = 0))
+  await page.waitForTimeout(300)
+  await flick(120, 3, 8)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
 })
