@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.76.0 (2026-12-02)
+
+### Changed
+
+- [`Chip`](/react-native/components/chip) with `appearance="glass"` moves under a finger as iOS 26's glass capsules do (Maps' filters, measured frame by frame on an iPhone), in place of dimming to 70%. At the touch it grows to 1.12 within a frame and turns white inside its rim. 150ms on, or at a quick release, its label dims to 17% and a menu's chevron goes out. Let go, it is its size again within a frame and the label comes back over 250ms. A drag of 10pt or more is the row's scroll and lifts nothing. `--mobile-glass-lift` sets the white (a white veil at night and over a chosen chip's tint).
+
 ## @plexui/react-native 0.75.0 (2026-12-02)
 
 ### Changed

@@ -159,6 +159,12 @@ export function ProbesScreen() {
             Verified
           </Badge>
         </View>
+        {/* A glass capsule lifts under the finger, as Maps' filters */}
+        <View style={{ flexDirection: "row", padding: 8, backgroundColor: "#ECECF1", borderRadius: 8 }}>
+          <Chip appearance="glass" menu onPress={() => {}} testID="glass-lift">
+            All Cuisines
+          </Chip>
+        </View>
         {/* A label's and a counter's sizes */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {(["sm", "md", "lg", "xl"] as const).map((size) => (

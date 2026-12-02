@@ -1,5 +1,5 @@
 import { holdProps } from "../../internal/row"
-import { useContext, useEffect, useState, type ReactNode } from "react"
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import ChevronDownMd from "../../icons/plex/ChevronDownMd"
@@ -8,6 +8,7 @@ import XCircleFilled from "../../icons/plex/XCircleFilled"
 import { spaceToggles } from "../../internal/a11y"
 import { FocusRing, useFocusRing } from "../../internal/focusRing"
 import { Glass } from "../../internal/Glass"
+import { curves } from "../../internal/motion"
 import { elevationShadow, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -77,6 +78,17 @@ export type ChipProps = {
   testID?: string
   style?: StyleProp<ViewStyle>
 }
+
+/**
+ * iOS 26's glass capsule under a finger, as Maps' filters move (measured frame by frame at 60 fps): at the touch it grows
+ * to 1.12 about its centre within a frame and turns white over the next two; its label dims to 17% and its chevron goes
+ * out at once 150ms on (UIScrollView holds its content's touches so long) or at the release, if that comes first; let
+ * go, it is its size again within a frame and the label and the chevron come back over 250ms, easing in and out. A
+ * drag of 10 or more is a scroll's: the capsule goes back as let go, with no highlight.
+ */
+const LIFT = { scale: 1.12, grow: 16, whiten: 33, highlightAfter: 150, label: 0.17, back: 250, settle: 33, slop: 10 }
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
 /** The chosen token's way to let go, so that choosing another lets it go */
 let disarmToken: (() => void) | null = null
@@ -225,6 +237,9 @@ export function Chip({
   const symbolOnly = leading != null && (children == null || children === "") && trailing == null && !onRemove
   // An input chip's cross stands in a target of its own after the chip's press: on iOS the field's clear button
   const cross = onRemove != null && !token
+  const interactive = filter || !!onPress || !!onLongPress || token
+  // iOS's glass capsule lifts under the finger (LIFT); an input chip's cross keeps the plain press
+  const lifts = glass && interactive && !disabled && !cross
   const clearSize = 17 * 1.2
   // The chip is drawn 32 (34) tall inside a 48dp (44pt) touch target, as Compose's minimum interactive size and the
   // HIG ask: the target is the layout box, the chip a layer inside it, so every press in the target reaches it
@@ -233,6 +248,14 @@ export function Chip({
   // A capsule, which stays one when a large text size makes it taller
   const radius = 999
   const [pressed, setPressed] = useState(false)
+  // iOS's glass capsule lifts under the finger (LIFT): its size, its white and its label's highlight
+  const [lift] = useState(() => new Animated.Value(0))
+  const [white] = useState(() => new Animated.Value(0))
+  const [highlight] = useState(() => new Animated.Value(0))
+  const touch = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> | null } | null>(null)
+  useEffect(() => () => {
+    if (touch.current?.timer) clearTimeout(touch.current.timer)
+  }, [])
   // The web's keyboard focus ring round the capsule (iOS's focus ring, Material's focus indicator), and round an
   // input chip's cross when that is focused
   const focus = useFocusRing()
@@ -240,8 +263,19 @@ export function Chip({
   const ring = focus.shown ? <FocusRing theme={theme} radius={height / 2} top={inset} bottom={inset} /> : null
   // iOS's glass filter: a glass capsule (its rim and sheen), filled with the accent once chosen
   // a chosen one stays glass, tinted with its color: the color with a faint rim of its own, as Maps' chosen filter
+  // Lifted, the glass turns white inside its rim (Maps' filter in the light: white through; at night and over a tint a
+  // white veil, `--mobile-glass-lift`)
+  const liftWhite = theme.color("--mobile-glass-lift", selected ? "rgba(255, 255, 255, 0.2)" : theme.scheme === "dark" ? "rgba(255, 255, 255, 0.18)" : "#FFFFFF")
   const glassLayer = glass ? (
-    <Glass pointerEvents="none" radius={radius} tint={selected ? fill : undefined} style={[StyleSheet.absoluteFill, { top: inset, bottom: inset }]} />
+    <>
+      <Glass pointerEvents="none" radius={radius} tint={selected ? fill : undefined} style={[StyleSheet.absoluteFill, { top: inset, bottom: inset }]} />
+      {lifts ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { top: inset + 1, bottom: inset + 1, left: 1, right: 1, borderRadius: radius, backgroundColor: liftWhite, opacity: white }]}
+        />
+      ) : null}
+    </>
   ) : null
   // Android's elevated chip (`glass`): Material 3's level 1 shadow under its container, as an elevated card's
   // (ElevatedFilterChip: 1dp, the same pressed)
@@ -268,17 +302,26 @@ export function Chip({
     // Android: 8 after a trailing icon (Compose's FilterChip), iOS 12
     paddingRight: symbolOnly ? (height - iconSize) / 2 : cross ? 0 : trailing != null ? (android ? 8 : small ? 10 : 12) : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
     gap: 6,
-    opacity: !android && pressed ? 0.7 : 1,
+    // iOS dims a pressed chip; a glass one lifts instead (LIFT)
+    opacity: !android && pressed && !glass ? 0.7 : 1,
   }
+  // The highlight: the label and its symbol dim to LIFT.label, a menu's chevron goes out
+  const labelLight = highlight.interpolate({ inputRange: [0, 1], outputRange: [1, LIFT.label] })
+  const chevronLight = highlight.interpolate({ inputRange: [0, 1], outputRange: [1, ownChevron ? 0 : LIFT.label] })
+  const labelText = (
+    <Text color={color} weight={weight} numberOfLines={1} selectable={false} style={{ fontSize: label.fontSize, lineHeight: label.lineHeight }}>
+      {children}
+    </Text>
+  )
   const body = (
     <>
       {/* In a View: on the web the absolute layer paints over a bare (unpositioned) svg, never over a View */}
       {leading != null ? (
-        <View>
+        <Animated.View style={lifts ? { opacity: labelLight } : null}>
           <IconDefaultsProvider size={iconSize} color={leadingColor}>
             {leading}
           </IconDefaultsProvider>
-        </View>
+        </Animated.View>
       ) : null}
       {symbolOnly ? null : android ? (
         // Text's own face and tracking, in a color that blends
@@ -290,20 +333,77 @@ export function Chip({
           {children}
         </Animated.Text>
       ) : (
-        <Text color={color} weight={weight} numberOfLines={1} selectable={false} style={{ fontSize: label.fontSize, lineHeight: label.lineHeight }}>
-          {children}
-        </Text>
+        lifts ? (
+          <Animated.View style={{ opacity: labelLight }}>{labelText}</Animated.View>
+        ) : (
+          labelText
+        )
       )}
       {trailing != null ? (
-        <View style={ownChevron ? { marginLeft: 0.7 - chevronAir, marginRight: -chevronAir - 0.3 } : undefined}>
+        <Animated.View style={[ownChevron ? { marginLeft: 0.7 - chevronAir, marginRight: -chevronAir - 0.3 } : null, lifts ? { opacity: chevronLight } : null]}>
           <IconDefaultsProvider size={ownChevron ? chevronSize : iconSize} color={ownChevron && !selected && !disabled ? theme.colors.labelSecondary : leadingColor}>
             {trailing}
           </IconDefaultsProvider>
-        </View>
+        </Animated.View>
       ) : null}
     </>
   )
-  const interactive = filter || !!onPress || !!onLongPress || token
+  const run = (value: Animated.Value, toValue: number, duration: number, delay = 0, easing = Easing.linear) => {
+    value.stopAnimation()
+    Animated.timing(value, { toValue, duration, delay, easing, useNativeDriver: false }).start()
+  }
+  const liftDown = (x: number, y: number) => {
+    if (!lifts) return
+    if (touch.current?.timer) clearTimeout(touch.current.timer)
+    if (!theme.reducedMotion) run(lift, 1, LIFT.grow)
+    run(white, 1, LIFT.whiten)
+    highlight.stopAnimation()
+    highlight.setValue(0)
+    touch.current = {
+      x,
+      y,
+      timer: setTimeout(() => {
+        if (touch.current) touch.current.timer = null
+        highlight.setValue(1)
+      }, LIFT.highlightAfter),
+    }
+  }
+  const liftUp = (taken: boolean) => {
+    const held = touch.current
+    if (!held) return
+    touch.current = null
+    if (held.timer) clearTimeout(held.timer)
+    run(lift, 0, LIFT.grow)
+    // A tap lets go before the highlight: it lights at the release
+    if (!taken && held.timer) highlight.setValue(1)
+    run(highlight, 0, LIFT.back, LIFT.settle, curves.easeInOut)
+    run(white, 0, LIFT.back, LIFT.settle + LIFT.back, curves.easeInOut)
+  }
+  const liftMove = (x: number, y: number) => {
+    const held = touch.current
+    if (held && Math.hypot(x - held.x, y - held.y) >= LIFT.slop) liftUp(true)
+  }
+  type Point = { nativeEvent: { pageX?: number; pageY?: number; clientX?: number; clientY?: number; button?: number } }
+  const at = (event: Point) => [event.nativeEvent.pageX ?? event.nativeEvent.clientX ?? 0, event.nativeEvent.pageY ?? event.nativeEvent.clientY ?? 0] as const
+  // The finger's own events, ahead of the press (which a scroll holds back): the pointer's in a browser, the touch's
+  // on a phone
+  const liftHandlers = !lifts
+    ? {}
+    : Platform.OS === "web"
+      ? {
+          onPointerDown: (event: Point) => {
+            if ((event.nativeEvent.button ?? 0) === 0) liftDown(...at(event))
+          },
+          onPointerMove: (event: Point) => liftMove(...at(event)),
+          onPointerUp: () => liftUp(false),
+          onPointerCancel: () => liftUp(true),
+        }
+      : {
+          onTouchStart: (event: Point) => liftDown(...at(event)),
+          onTouchMove: (event: Point) => liftMove(...at(event)),
+          onTouchEnd: () => liftUp(false),
+          onTouchCancel: () => liftUp(true),
+        }
   // Android dims a disabled chip, its fill with it, to half (as its other disabled controls)
   const dim = android && disabled ? styles.dim : null
   const handlers = {
@@ -397,6 +497,20 @@ export function Chip({
         {layer}
         {body}
       </View>
+    )
+  }
+  if (lifts) {
+    return (
+      <AnimatedPressable
+        {...handlers}
+        {...liftHandlers}
+        testID={testID}
+        style={[styles.chip, styles.part, box, dim, styles.ownRing, style, { transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, LIFT.scale] }) }] }]}
+      >
+        {layer}
+        {ring}
+        {body}
+      </AnimatedPressable>
     )
   }
   return (
