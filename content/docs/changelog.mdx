@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.80.1 (2026-12-02)
+
+### Fixed
+
+- Glass on the web keeps its blur in Safari while a scroller it stands in runs (a pager of photos swiped by a finger or a trackpad): each blurring layer is a compositing layer of its own, where Safari drew a flat fill until the scroll came to rest. A [`Badge`](/react-native/components/badge) in glass over a photo is one.
+
 ## @plexui/react-native 0.80.0 (2026-12-02)
 
 ### Added
