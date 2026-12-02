@@ -349,10 +349,17 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
   )
 }
 
-type TabFaceProps = Pick<TabBarItemProps, "icon" | "label" | "badge" | "badgeColor"> & { color: string; showLabel: boolean; collapsed: boolean; circle: boolean }
+type TabFaceProps = Pick<TabBarItemProps, "icon" | "label" | "badge" | "badgeColor"> & {
+  color: string
+  showLabel: boolean
+  collapsed: boolean
+  circle: boolean
+  /** A part alone, for a copy cut to a shape (the face) under its badge drawn whole over it (the badge). */
+  only?: "face" | "badge"
+}
 
 /** What a tab shows: its symbol, its label under it and its badge; the lens's tinted copy draws the same. */
-function IOSTabFace({ icon, label, badge, badgeColor, color, showLabel, collapsed, circle }: TabFaceProps) {
+function IOSTabFace({ icon, label, badge, badgeColor, color, showLabel, collapsed, circle, only }: TabFaceProps) {
   const theme = useTheme()
   const capsulePadding = theme.length("--tab-bar-capsule-padding-block", 4)
   const badgeTop = collapsed ? theme.length("--tab-bar-minimized-badge-top", 2) - capsulePadding : theme.length("--tab-bar-badge-top", 2.33)
@@ -362,18 +369,20 @@ function IOSTabFace({ icon, label, badge, badgeColor, color, showLabel, collapse
   // The tokens place it for a symbol as wide as its 28 box (2.33 inside that box's edge); a narrower drawing takes it
   // in by the room it leaves on that side: the kit's icons by their shape (at the bar's size or their own), any other
   // icon by its drawing read in a browser, else by its own box
-  const [inkEnd, onIconLayout, iconBox] = useIconInkEnd(icon, iconSize, hasBadge(badge) && !circle)
+  const badged = hasBadge(badge) && !circle && only !== "face"
+  const [inkEnd, onIconLayout, iconBox] = useIconInkEnd(icon, iconSize, badged)
   const badgeStart =
     (collapsed ? theme.length("--tab-bar-minimized-badge-start", 9.67) : theme.length("--tab-bar-badge-start", 11.67)) -
     (iconSize / 2 - inkEnd)
   return (
     <>
-      <View ref={iconBox} onLayout={onIconLayout} style={[styles.iosIcon, { height: theme.length("--tab-bar-icon-box", 28) }]}>
+      {/* The badge alone keeps its symbol unseen, where it reads the symbol's drawing */}
+      <View ref={iconBox} onLayout={onIconLayout} style={[styles.iosIcon, { height: theme.length("--tab-bar-icon-box", 28) }, only === "badge" ? styles.hidden : null]}>
         <IconDefaultsProvider size={iconSize} color={color}>
           {icon}
         </IconDefaultsProvider>
       </View>
-      {showLabel ? (
+      {showLabel && only !== "badge" ? (
         <Text
           numberOfLines={1}
           allowFontScaling={false}
@@ -384,7 +393,7 @@ function IOSTabFace({ icon, label, badge, badgeColor, color, showLabel, collapse
           {label}
         </Text>
       ) : null}
-      {hasBadge(badge) && !circle ? (
+      {badged ? (
         <View pointerEvents="none" style={[styles.iosBadge, iosBadgeStyle(theme, badgeColor), { top: badgeTop, marginLeft: badgeStart }]}>
           {badge === true ? null : (
             <Text color={badgeColor === "accent" ? theme.color("--color-text-accent-solid", "#FFFFFF") : theme.color("--tab-bar-badge-color")} style={iosBadgeText(theme)} numberOfLines={1} allowFontScaling={false}>
@@ -1168,8 +1177,9 @@ function TabBarRoot({
           </Animated.View>
         ) : null}
         <View style={[styles.iosRow, { gap: theme.length("--tab-bar-gap", 8), justifyContent: circle || minimized ? "space-between" : "center" }, morph ? styles.hidden : null]}
-          // Hidden while the bar moves, its tabs stand where they will be: a tap waits for them to come
-          pointerEvents={morph ? "none" : undefined}
+          // Hidden while the bar moves, its tabs stand where they will be: a tap waits for them to come. At rest only its
+          // capsule and circle take touches: the row is as wide as the bar, and minimized the accessory stands in it
+          pointerEvents={morph ? "none" : "box-none"}
         >
           {/* The capsule grows under a finger, its tabs with it; a drag along it carries the lens */}
           <Animated.View {...(boxes ? lens.responder : null)} style={[styles.capsuleBox, { transform: [{ scale: capsuleScale }] }]}>
@@ -1336,6 +1346,66 @@ function BarMorph({
   const middle = inline + index * tabWidth + tabWidth / 2
   const itemColor = theme.color("--tab-bar-item-color")
   const circleSelected = circle != null && circle.value === value
+  const selectedBadge = tabs.some((tab) => tab.value === value && hasBadge(tab.badge))
+  const keptBadge = hasBadge(kept.badge)
+  // The expanded tabs, the selected one coming to the middle of the circle the capsule closes to: in the capsule's
+  // shape the faces (the selected one's badge aside), over it the selected tab's badge alone
+  const expanded = (part: "face" | "badge") => (
+    <Animated.View
+      style={[
+        styles.morphRow,
+        {
+          width: capsule.width[0],
+          height: capsule.height[0],
+          start: between([0, capsule.width[1] / 2 - middle]),
+          top: between([0, (capsule.height[1] - capsule.height[0]) / 2]),
+          opacity: fade([0, 0.6], 1, 0),
+        },
+      ]}
+    >
+      {tabs.map((tab, at) => {
+        const x = inline + at * tabWidth
+        const selected = tab.value === value
+        if (part === "badge" && !selected) return null
+        return (
+          <View key={tab.value}>
+            {selected && part === "face" ? <View style={[styles.pill, pill, { start: x - outset, width: tabWidth + 2 * outset, top: capsulePadding, height: tabHeight }]} /> : null}
+            <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: false, showLabel: labels }), styles.tintTab, { start: x, top: capsulePadding, width: tabWidth }]}>
+              <IOSTabFace
+                icon={tab.icon}
+                label={tab.label}
+                badge={tab.badge}
+                badgeColor={tab.badgeColor ?? badgeColor}
+                color={tab.disabled ? theme.colors.textDisabled : selected ? selectedColor : itemColor}
+                showLabel={labels}
+                collapsed={false}
+                circle={false}
+                only={selected ? part : undefined}
+              />
+            </View>
+          </View>
+        )
+      })}
+    </Animated.View>
+  )
+  // The selected tab's minimized face, in the middle of the capsule, and its badge over it
+  const collapsedFace = (part: "face" | "badge") => (
+    <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade([0.4, 1], 0, 1) }]}>
+      <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: true, showLabel: false })]}>
+        <IOSTabFace
+          icon={kept.icon}
+          label={kept.label}
+          badge={kept.badge}
+          badgeColor={kept.badgeColor ?? badgeColor}
+          color={kept.disabled ? theme.colors.textDisabled : minimizedColor}
+          showLabel={false}
+          collapsed
+          circle={false}
+          only={part}
+        />
+      </View>
+    </Animated.View>
+  )
   return (
     <View pointerEvents="none" {...COPY} style={StyleSheet.absoluteFill}>
       <Animated.View
@@ -1344,57 +1414,12 @@ function BarMorph({
       >
         <Glass radius={999} elevation="raised" refract style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, styles.morphClip]}>
-          {/* The expanded tabs, the selected one coming to the middle of the circle the capsule closes to */}
-          <Animated.View
-            style={[
-              styles.morphRow,
-              {
-                width: capsule.width[0],
-                height: capsule.height[0],
-                start: between([0, capsule.width[1] / 2 - middle]),
-                top: between([0, (capsule.height[1] - capsule.height[0]) / 2]),
-                opacity: fade([0, 0.6], 1, 0),
-              },
-            ]}
-          >
-            {tabs.map((tab, at) => {
-              const x = inline + at * tabWidth
-              const selected = tab.value === value
-              return (
-                <View key={tab.value}>
-                  {selected ? <View style={[styles.pill, pill, { start: x - outset, width: tabWidth + 2 * outset, top: capsulePadding, height: tabHeight }]} /> : null}
-                  <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: false, showLabel: labels }), styles.tintTab, { start: x, top: capsulePadding, width: tabWidth }]}>
-                    <IOSTabFace
-                      icon={tab.icon}
-                      label={tab.label}
-                      badge={tab.badge}
-                      badgeColor={tab.badgeColor ?? badgeColor}
-                      color={tab.disabled ? theme.colors.textDisabled : selected ? selectedColor : itemColor}
-                      showLabel={labels}
-                      collapsed={false}
-                      circle={false}
-                    />
-                  </View>
-                </View>
-              )
-            })}
-          </Animated.View>
-          {/* The selected tab's minimized face, in the middle of the capsule */}
-          <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade([0.4, 1], 0, 1) }]}>
-            <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: true, showLabel: false })]}>
-              <IOSTabFace
-                icon={kept.icon}
-                label={kept.label}
-                badge={kept.badge}
-                badgeColor={kept.badgeColor ?? badgeColor}
-                color={kept.disabled ? theme.colors.textDisabled : minimizedColor}
-                showLabel={false}
-                collapsed
-                circle={false}
-              />
-            </View>
-          </Animated.View>
+          {expanded("face")}
+          {collapsedFace("face")}
         </View>
+        {/* The selected tab's badge over the capsule, whole, as a tab bar's badge stands over its glass */}
+        {selectedBadge ? expanded("badge") : null}
+        {keptBadge ? collapsedFace("badge") : null}
       </Animated.View>
       {circle ? (
         <Animated.View style={[styles.morph, { end: between(circlePlace.end), top: between(circlePlace.top), width: between(circlePlace.size), height: between(circlePlace.size) }]}>

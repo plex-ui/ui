@@ -3838,6 +3838,107 @@ test("a wheel over a pager that does not turn leaves its move to the page asked 
  * circle 28 from the bar's start, the search circle shrinks from 62 to 48, the accessory comes down into the row
  * between them and its words cross-fade to the row's; an expand runs it back. Reduce Motion takes the bar there at once.
  */
+/**
+ * Minimized, the accessory stands in the row between the two circles: a press and a pointer over it reach it, not the
+ * row of the bar (as wide as the bar), and the circles stay theirs, expanded as well.
+ */
+test("a minimized tab bar's accessory and circles take the presses over them", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("morph-toggle").scrollIntoViewIfNeeded()
+  const hits = (testID: string) =>
+    page.evaluate((id) => {
+      const target = document.querySelector(`[data-testid="${id}"]`)!
+      const rect = target.getBoundingClientRect()
+      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return top != null && target.contains(top)
+    }, testID)
+  const circleHit = (name: string) =>
+    page.evaluate((label) => {
+      const bar = document.querySelector('[data-testid="morph-bar"]')!
+      const tab = [...bar.querySelectorAll('[role="tab"]')].find((each) => each.getAttribute("aria-label")?.startsWith(label))!
+      const rect = tab.getBoundingClientRect()
+      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return top != null && tab.contains(top)
+    }, name)
+  expect(await hits("morph-words")).toBe(true)
+  await page.getByTestId("morph-toggle").click()
+  await page.waitForTimeout(900)
+  expect(await hits("morph-words-inline")).toBe(true)
+  expect(await circleHit("Inbox")).toBe(true)
+  expect(await circleHit("Search")).toBe(true)
+})
+
+/**
+ * A tab's badge stands over the bar's glass, as UITabBar's: while the bar minimizes and expands, the selected tab's
+ * badge is drawn whole over the capsule closing in on it, not cut by its round edge, and so at rest.
+ */
+test("a tab bar's badge is drawn whole while the bar minimizes and expands, and at rest", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("morph-toggle").scrollIntoViewIfNeeded()
+  // On every frame: the badges seen (their own opacity and their layers') that a clipping box cuts, by four points on
+  // their edges against each clipping ancestor's rounded box
+  const watch = () =>
+    page.evaluate(() => {
+      const log: { seen: number; cut: number }[] = []
+      ;(window as unknown as { badges: unknown }).badges = log
+      const start = performance.now()
+      const opacity = (node: Element | null) => {
+        let all = 1
+        for (let at = node; at; at = at.parentElement) all *= Number(getComputedStyle(at).opacity)
+        return all
+      }
+      const inside = (x: number, y: number, box: DOMRect, radius: number) => {
+        if (x < box.left - 0.5 || x > box.right + 0.5 || y < box.top - 0.5 || y > box.bottom + 0.5) return false
+        const cx = Math.min(Math.max(x, box.left + radius), box.right - radius)
+        const cy = Math.min(Math.max(y, box.top + radius), box.bottom - radius)
+        return Math.hypot(x - cx, y - cy) <= radius + 0.5
+      }
+      const tick = () => {
+        const bar = document.querySelector('[data-testid="morph-bar"]')!
+        let seen = 0
+        let cut = 0
+        for (const text of bar.querySelectorAll("*")) {
+          if (text.children.length > 0 || text.textContent !== "2") continue
+          let badge = text.parentElement
+          while (badge && badge !== bar && getComputedStyle(badge).backgroundColor === "rgba(0, 0, 0, 0)") badge = badge.parentElement
+          if (!badge || badge === bar || opacity(badge) < 0.05) continue
+          seen++
+          const r = badge.getBoundingClientRect()
+          const points = [
+            [r.left + r.width / 2, r.top + 1],
+            [r.left + r.width / 2, r.bottom - 1],
+            [r.left + 1, r.top + r.height / 2],
+            [r.right - 1, r.top + r.height / 2],
+          ]
+          for (let at = badge.parentElement; at && at !== document.body; at = at.parentElement) {
+            const style = getComputedStyle(at)
+            if (style.overflowX === "visible" && style.overflowY === "visible") continue
+            const box = at.getBoundingClientRect()
+            const radius = Math.min(parseFloat(style.borderTopRightRadius) || 0, box.width / 2, box.height / 2)
+            if (points.some(([x, y]) => !inside(x, y, box, radius))) {
+              cut++
+              break
+            }
+          }
+        }
+        log.push({ seen, cut })
+        if (performance.now() - start < 900) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  const frames = async () => {
+    await page.waitForTimeout(1000)
+    return (await page.evaluate(() => (window as unknown as { badges: unknown }).badges)) as { seen: number; cut: number }[]
+  }
+  for (const label of ["minimize", "expand"]) {
+    await watch()
+    await page.getByTestId("morph-toggle").click()
+    const log = await frames()
+    expect(log.filter((frame) => frame.seen > 0).length, label).toBeGreaterThan(10)
+    expect(log.filter((frame) => frame.cut > 0), label).toEqual([])
+  }
+})
+
 test("a tab bar minimizes and expands on one spring with no bounce, its accessory's words cross-fading", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const bar = page.getByTestId("morph-bar")
