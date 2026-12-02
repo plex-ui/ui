@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "@playwright/test"
 import { openGallery } from "./gallery"
 
 const box = (page: Page, id: string) => page.getByTestId(id).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
@@ -3506,3 +3506,96 @@ test("a glass chip lifts under the finger, its label lit after a moment or at th
   await expect.poll(() => chip.evaluate((node) => Number(getComputedStyle(node).opacity)), { timeout: 500 }).toBe(1)
 })
 
+
+/** The scroll of a carousel's pictures, sampled each frame for `ms`. */
+const sampleCarousel = (carousel: Locator, ms: number) =>
+  carousel.evaluate(async (root, span) => {
+    // The scroll itself (with a gap, the box round it reaches past it too)
+    const node = [...root.querySelectorAll("div")].find((element) => element.scrollWidth > element.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(element).overflowX))!
+    const out: { t: number; x: number }[] = []
+    const start = performance.now()
+    while (performance.now() - start < span) {
+      out.push({ t: performance.now() - start, x: node.scrollLeft })
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    return out
+  }, ms)
+
+/**
+ * A carousel of pictures, as a post's on an iPhone: dragged and let go, the pictures land on the next one on
+ * UIScrollView's paging spring (on from the speed let go at, at rest in about a third of a second, never past it), and
+ * the count over the corner comes up and goes three seconds after.
+ */
+test("a carousel's pictures follow a mouse and land on the next on iOS's paging spring", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "carousel" })
+  const carousel = page.getByTestId("carousel")
+  await carousel.scrollIntoViewIfNeeded()
+  const box = (await carousel.boundingBox())!
+  const first = (await page.getByTestId("carousel-picture-0").boundingBox())!
+  // At rest the first picture fills the carousel, the count out of sight, the dots below
+  expect(first.x).toBeCloseTo(box.x, 0)
+  expect(first.width).toBeCloseTo(box.width, 0)
+  const counter = page.getByTestId("carousel-counter")
+  const shown = () => counter.evaluate((node) => Number(getComputedStyle(node).opacity))
+  expect(await shown()).toBe(0)
+  await expect(page.getByTestId("carousel-dots")).toBeVisible()
+  // Dragged a third of the way and let go moving
+  const y = first.y + first.height / 2
+  await page.mouse.move(box.x + box.width * 0.8, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.6, y, { steps: 4 })
+  const sampling = sampleCarousel(carousel, 1200)
+  await page.mouse.move(box.x + box.width * 0.45, y, { steps: 2 })
+  await page.mouse.up()
+  const samples = await sampling
+  const width = first.width
+  const last = samples[samples.length - 1]
+  expect(last.x).toBeCloseTo(width, 0)
+  // Onward only, never past the picture
+  for (let index = 1; index < samples.length; index++) expect(samples[index].x).toBeGreaterThanOrEqual(samples[index - 1].x - 0.5)
+  expect(Math.max(...samples.map((sample) => sample.x))).toBeLessThanOrEqual(width + 0.5)
+  // From halfway to within a point of it: the spring's tail, a few hundred milliseconds
+  const half = samples.find((sample) => sample.x >= width / 2)!
+  const there = samples.find((sample) => sample.x >= width - 1)!
+  expect(there.t - half.t).toBeLessThan(600)
+  // The count came up with the second picture, and goes three seconds after the rest
+  await expect.poll(shown, { timeout: 500 }).toBe(1)
+  await expect(counter).toHaveText("2/4")
+  await page.waitForTimeout(1200)
+  expect(await shown()).toBe(1)
+  await expect.poll(shown, { timeout: 3000 }).toBe(0)
+})
+
+/** A gap keeps the pictures apart only while they move, and a page the app sets slides there on the same spring. */
+test("a carousel's gap shows only while its pictures move, and the app's page slides to its place", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "carousel" })
+  const carousel = page.getByTestId("carousel-gap")
+  await carousel.scrollIntoViewIfNeeded()
+  const box = (await carousel.boundingBox())!
+  const picture = (index: number) => page.getByTestId(`carousel-gap-picture-${index}`).boundingBox()
+  const first = (await picture(0))!
+  expect(first.x).toBeCloseTo(box.x, 0)
+  expect(first.width).toBeCloseTo(box.width, 0)
+  // Held past halfway: 12 between the first picture and the second
+  const y = first.y + first.height / 2
+  await page.mouse.move(box.x + box.width * 0.9, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.3, y, { steps: 8 })
+  await page.waitForTimeout(150)
+  const a = (await picture(0))!
+  const b = (await picture(1))!
+  expect(b.x - (a.x + a.width)).toBeCloseTo(12, 0)
+  await page.mouse.up()
+  // At rest the second picture fills it edge to edge
+  await expect.poll(async () => (await picture(1))!.x, { timeout: 1500 }).toBeCloseTo(box.x, 0)
+  // The app's next page: from rest, onward, to its place
+  const sampling = sampleCarousel(carousel, 1000)
+  await page.getByTestId("carousel-next").click()
+  const samples = await sampling
+  const stride = first.width + 12
+  expect(samples[samples.length - 1].x).toBeCloseTo(2 * stride, 0)
+  for (let index = 1; index < samples.length; index++) expect(samples[index].x).toBeGreaterThanOrEqual(samples[index - 1].x - 0.5)
+  const moving = samples.filter((sample) => sample.x > stride + 1 && sample.x < 2 * stride - 1)
+  expect(moving.length).toBeGreaterThan(5)
+  expect((await picture(2))!.x).toBeCloseTo(box.x, 0)
+})
