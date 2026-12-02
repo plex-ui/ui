@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.66.0 (2026-12-02)
+
+### Added
+
+- [`SegmentedControl`](/react-native/components/segmented-control) on iOS: the large control (`md` and larger) lifts its selection into the clear lens under a finger too, as iOS 27.2's (measured on the simulator, a Picker in a toolbar and a large one): a press lifts the thumb in 0.16s into a lens 30pt wider and 17 taller, what is under it as large as it is; the glass control's capsule grows 5% with a slight bounce and eases back as the finger lets go, the flat one's keeps its size. A drag carries the lens across the segments and letting go selects the segment under it; a tap slides the thumb as before. With Reduce Motion it does not lift, and the glass control dims the held label as before. A control whose size or material changes while it is shown takes its new look's lens.
+
 ## @plexui/react-native 0.65.1 (2026-12-02)
 
 ### Changed
