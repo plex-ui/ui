@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Animated, I18nManager, Platform, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from "react-native"
 import { isRTL } from "./direction"
 import { takesMouseDrag, type WebPointer, type WebTarget } from "./mouseDrag"
@@ -124,27 +124,29 @@ export function useSelectionLens<B extends LensBox>({
   // The lens's glass (the web's bend and magnification), shown once the lens is up
   const [clear] = useState(() => new Animated.Value(0))
   // The selection's place in the control: the thumb between its edges, lifted into the lens (growX wider, growY taller,
-  // about its middle), flattened at speed; the thumb at rest fades as it lifts, the control grows
-  const [place] = useState(() => {
-    const start = Animated.subtract(left, Animated.multiply(lift, look.growX / 2))
-    const placeTop = Animated.add(Animated.subtract(top, Animated.multiply(lift, look.growY / 2)), Animated.multiply(squash, 0.5))
+  // about its middle), flattened at speed; the thumb at rest fades as it lifts, the control grows. Drawn again for a new
+  // look (a control that turns large or glass), the values under it kept
+  const { growX, growY, scale, magnify } = look
+  const place = useMemo(() => {
+    const start = Animated.subtract(left, Animated.multiply(lift, growX / 2))
+    const placeTop = Animated.add(Animated.subtract(top, Animated.multiply(lift, growY / 2)), Animated.multiply(squash, 0.5))
     return {
       start,
       // Never narrower than nothing, whatever the edges do on their springs
-      width: Animated.add(Animated.subtract(right, left).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: "clamp" }), Animated.multiply(lift, look.growX)),
+      width: Animated.add(Animated.subtract(right, left).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: "clamp" }), Animated.multiply(lift, growX)),
       top: placeTop,
-      height: Animated.subtract(Animated.add(height, Animated.multiply(lift, look.growY)), squash),
+      height: Animated.subtract(Animated.add(height, Animated.multiply(lift, growY)), squash),
       /** Back from the lens's place to the control's start and top, for what it shows of the control. */
       back: { start: Animated.multiply(start, -1), top: Animated.multiply(placeTop, -1) },
       rest: lift.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-      scale: grow.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + look.scale] }),
+      scale: grow.interpolate({ inputRange: [0, 1], outputRange: [1, 1 + scale] }),
     }
-  })
+  }, [left, right, lift, grow, squash, top, height, growX, growY, scale])
   // A phone's lens in strips (LENS_RIM): where each starts in the lens and the stretch of the control it shows, from the
   // lens's start (σ, a curve: the middle's magnification, m, at the rim's inner edge, bending to `reach` past the edge),
   // how much it narrows what it shows, and how much taller it draws it about the lens's middle
-  const [strips] = useState(() => {
-    const zoom = look.magnify
+  const strips = useMemo(() => {
+    const zoom = magnify
     const m = lift.interpolate({ inputRange: [0, 1], outputRange: [1, zoom] })
     const shrink = Animated.divide(1, m)
     const half = Animated.multiply(place.width, 0.5)
@@ -175,7 +177,7 @@ export function useSelectionLens<B extends LensBox>({
       facesTop: Animated.multiply(place.top, -zoom),
       scaleY: Animated.divide(m, zoom),
     }
-  })
+  }, [lift, place, magnify])
   const [engaged, setEngaged] = useState(false)
   // Whether the lens's glass is in, from its fading in till it has faded out: a backdrop's filter costs while it stands
   const [glassy, setGlassy] = useState(false)
