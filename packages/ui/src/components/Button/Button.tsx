@@ -10,6 +10,7 @@ import {
   useCallback,
 } from "react"
 import { handlePressableMouseEnter } from "../../lib/helpers"
+import { useGlassLenses } from "../../lib/useGlassLenses"
 import { wrapTextNodeSiblings } from "../../lib/renderHelpers"
 import { type ControlSize, type SemanticColors, type Sizes, type Variants } from "../../types"
 import { LoadingIndicator } from "../Indicator"
@@ -140,6 +141,7 @@ export const Button = (props: ButtonProps) => {
     ...restProps
   } = props
 
+  useGlassLenses()
   const isInert = disabled || inert
 
   const handleClick: MouseEventHandler<HTMLButtonElement> = useCallback(

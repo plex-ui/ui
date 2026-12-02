@@ -917,7 +917,7 @@ export function InputField({
  * (a caller's own transform wins).
  */
 function FieldBox({ glass, raised, radius, shift, style, ...rest }: ViewProps & { glass: boolean; raised: boolean; radius: number; shift?: Animated.Value }) {
-  if (glass) return <Glass radius={radius} elevation={raised ? "raised" : "regular"} style={style} {...rest} />
+  if (glass) return <Glass radius={radius} elevation={raised ? "raised" : "regular"} refract style={style} {...rest} />
   return shift ? <Animated.View style={[{ transform: [{ translateX: shift }] }, style]} {...rest} /> : <View style={style} {...rest} />
 }
 

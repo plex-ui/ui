@@ -1605,7 +1605,7 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
       "--segmented-control-sheen: none;",
       "--segmented-control-shadow: var(--mobile-glass-shadow);",
       // In a browser its own blur of 8 over the glass's tone (mobile-materials.css); else the buttons' blur
-      "--segmented-control-backdrop-filter: var(--segmented-control-mobile-web-backdrop-filter, var(--mobile-glass-backdrop-filter));",
+      "--segmented-control-backdrop-filter: var(--segmented-control-mobile-web-backdrop-filter, var(--mobile-glass-backdrop-filter)) var(--glass-refraction-gate, var(--glass-refraction,));",
       "--segmented-control-thumb-background: var(--segmented-control-mobile-thumb-background);",
     ]) {
       expect(block).toContain(declaration)
@@ -1699,7 +1699,7 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
     expect(glass).toContain("--segmented-control-sheen: linear-gradient(var(--segmented-control-mobile-plain-background), var(--segmented-control-mobile-plain-background));")
     expect(glass).not.toContain("--mobile-glass-sheen")
     expect(glass).toContain("--segmented-control-shadow: var(--mobile-glass-shadow);")
-    expect(glass).toContain("--segmented-control-backdrop-filter: var(--mobile-glass-backdrop-filter);")
+    expect(glass).toContain("--segmented-control-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));")
     // Size, labels and selection stay those of the plain control.
     expect(glass).not.toContain("--segmented-control-size")
     expect(glass).not.toContain("--segmented-control-thumb-background")

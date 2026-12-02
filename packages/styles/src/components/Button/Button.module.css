@@ -979,7 +979,8 @@
     --button-mobile-material-active: var(--mobile-glass-background-active);
     --button-mobile-material-sheen: var(--mobile-glass-sheen);
     --button-mobile-material-shadow: var(--mobile-glass-shadow);
-    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter);
+    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
     --button-mobile-material-opacity: 1;
     --button-mobile-material-scale: 1;
   }
@@ -992,7 +993,8 @@
     --button-mobile-material-active: var(--mobile-glass-clear-background-active);
     --button-mobile-material-sheen: none;
     --button-mobile-material-shadow: var(--mobile-glass-clear-shadow);
-    --button-mobile-material-backdrop-filter: var(--mobile-glass-clear-backdrop-filter);
+    --button-mobile-material-backdrop-filter: var(--mobile-glass-clear-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
     --button-mobile-material-opacity: 1;
     --button-mobile-material-scale: 1;
     --button-text-color: var(--mobile-glass-clear-label);

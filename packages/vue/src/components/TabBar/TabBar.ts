@@ -16,6 +16,7 @@ import s from "@plexui/styles/components/TabBar/TabBar.module.css"
 import { watchGlassRefraction } from "@plexui/styles/glass"
 import { Search as SearchIcon } from "../Icon/index.js"
 import { hasContent } from "../../lib/slotContent.js"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { barBackground, TOOLBAR_HOST, type BarBackground, type BarBackgroundAlias } from "../Toolbar/Toolbar.js"
 
 // Vue port of packages/ui/src/components/TabBar/TabBar.tsx. Exports are flat (`TabBarItem` for `TabBar.Item`);
@@ -161,6 +162,7 @@ const TabBarComponent = defineComponent({
     "update:minimized": (minimized: boolean) => typeof minimized === "boolean",
   },
   setup(props, { attrs, emit, slots }) {
+    useGlassLenses()
     const host = inject(TOOLBAR_HOST, null)
     const internalValue = ref(props.defaultValue)
     const value = computed(() => props.value ?? internalValue.value)
@@ -246,7 +248,7 @@ const TabBarComponent = defineComponent({
     return () => {
       // An accessory slot that renders nothing (a `v-if` inside it) leaves no empty capsule, as React's `false`.
       const accessory = slots.accessory?.()
-      const accessoryCapsule = hasContent(accessory) ? h("div", { key: "accessory", class: s.Accessory }, accessory) : null
+      const accessoryCapsule = hasContent(accessory) ? h("div", { key: "accessory", class: s.Accessory, "data-glass-lens": "" }, accessory) : null
       const tabs = h("div", { key: "tabs", ref: tabsElement, class: s.Tabs }, [
         slots.default?.(),
         props.search && props.prominent

@@ -176,8 +176,9 @@ describe("a search field in the content and the large title above it (iOS 27.2 F
     expect(glass).toEqual({
       "--input-soft-background-color": "var(--mobile-glass-background)",
       "background-image": "var(--mobile-glass-sheen)",
-      "-webkit-backdrop-filter": "var(--mobile-glass-backdrop-filter)",
-      "backdrop-filter": "var(--mobile-glass-backdrop-filter)",
+      "-webkit-backdrop-filter": "var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,))",
+      "backdrop-filter": "var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,))",
+      "--glass-lens": "1",
       "box-shadow": "var(--mobile-glass-shadow)",
     })
     const bar = read("packages/styles/src/components/Toolbar/Toolbar.module.css")

@@ -19,6 +19,7 @@ import {
 } from "react"
 import { useResizeObserver } from "usehooks-ts"
 import { handlePressableMouseEnter, prefersReducedMotion, waitForAnimationFrame } from "../../lib/helpers"
+import { useGlassLenses } from "../../lib/useGlassLenses"
 import { type ControlSize, type SemanticColors, type Sizes, type Variants } from "../../types"
 import { CheckMd, ChevronDownMd } from "../Icon"
 import { LoadingIndicator } from "../Indicator"
@@ -138,6 +139,7 @@ export type TabsProps<T extends string> = {
 const TabsVerticalContext = createContext(false)
 
 export const Tabs = <T extends string>({ overflow = "scroll", overflowLabel = "More", ...props }: TabsProps<T>) => {
+  useGlassLenses()
   if (overflow === "menu" && !props.block && props.orientation !== "vertical") {
     return <OverflowTabs {...props} overflowLabel={overflowLabel} />
   }

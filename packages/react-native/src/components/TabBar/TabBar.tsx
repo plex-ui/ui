@@ -1090,7 +1090,7 @@ function TabBarRoot({
       >
         {backdrop}
         {accessory ? (
-          <Glass key="accessory" radius={accessoryHeight / 2} elevation="raised" style={[styles.accessory, accessoryPlace]}>
+          <Glass key="accessory" radius={accessoryHeight / 2} elevation="raised" refract style={[styles.accessory, accessoryPlace]}>
             {accessory}
           </Glass>
         ) : null}
@@ -1149,7 +1149,7 @@ function TabBarRoot({
           ) : null}
           </Animated.View>
           {circle ? (
-            <Glass radius={circleSize / 2} elevation="raised" style={{ width: circleSize, height: circleSize }}>
+            <Glass radius={circleSize / 2} elevation="raised" refract style={{ width: circleSize, height: circleSize }}>
               <Tab {...circle} context={{ ...context, minimized: false }} kind="circle" hideLabel />
             </Glass>
           ) : null}

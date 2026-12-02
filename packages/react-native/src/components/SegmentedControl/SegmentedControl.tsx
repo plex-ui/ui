@@ -661,11 +661,11 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   // The small glass keeps the control's fill over it: one flat layer, no sheen (touch.css)
   const body = largeGlass ? (
     <View style={[track, block ? styles.stretch : null]}>
-      <Glass radius={look.height / 2} fillToken="--segmented-control-mobile-glass-background" pointerEvents="none" style={StyleSheet.absoluteFill} />
+      <Glass radius={look.height / 2} fillToken="--segmented-control-mobile-glass-background" pointerEvents="none" refract style={StyleSheet.absoluteFill} />
       {content}
     </View>
   ) : look.glass ? (
-    <Glass radius={look.height / 2} style={[track, block ? styles.stretch : null]}>
+    <Glass radius={look.height / 2} refract style={[track, block ? styles.stretch : null]}>
       {look.fill ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: look.height / 2, backgroundColor: look.fill }]} /> : null}
       {content}
     </Glass>

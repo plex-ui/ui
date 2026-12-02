@@ -16,6 +16,7 @@ import {
 import s from "@plexui/styles/components/TabBar/TabBar.module.css"
 import { watchGlassRefraction } from "@plexui/styles/glass"
 import { useLatestValue } from "../../hooks/useLatestValue"
+import { useGlassLenses } from "../../lib/useGlassLenses"
 import { Search as SearchIcon } from "../Icon"
 import { barBackground, ToolbarHostContext, type BarBackground, type BarBackgroundAlias } from "../Toolbar/Toolbar"
 
@@ -118,6 +119,7 @@ function TabBarRoot({
   className,
   ref,
 }: TabBarProps) {
+  useGlassLenses()
   const host = useContext(ToolbarHostContext)
   const [internalValue, setInternalValue] = useState(defaultValue)
   const value = valueProp ?? internalValue
@@ -196,7 +198,7 @@ function TabBarRoot({
   const context = { value, minimized, select, expand }
   // `accessory={playing && <NowPlaying />}` leaves no empty capsule when nothing plays.
   const hasAccessory = accessory != null && typeof accessory !== "boolean" && accessory !== ""
-  const accessoryCapsule = hasAccessory && <div key="accessory" className={s.Accessory}>{accessory}</div>
+  const accessoryCapsule = hasAccessory && <div key="accessory" className={s.Accessory} data-glass-lens="">{accessory}</div>
   const tabs = (
     <div key="tabs" ref={setTabs} className={s.Tabs}>
       {children}

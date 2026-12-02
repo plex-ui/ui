@@ -318,6 +318,7 @@ function ToolbarGroup({ mobileMaterial = "glass", children, style, ...rest }: To
         tint={material === "clear-light" ? clearFill(theme, material) : undefined}
         elevation={item.raised ? "raised" : "regular"}
         radius={item.height / 2}
+        refract
         style={[
           styles.slot,
           {
@@ -377,6 +378,7 @@ function ToolbarLabel({ children, style, ...rest }: ToolbarLabelProps) {
       {...rest}
       elevation={item.raised ? "raised" : "regular"}
       radius={item.height / 2}
+      refract
       style={[
         styles.slot,
         styles.label,
@@ -707,7 +709,7 @@ function ConversationTitle({ title, plain, afterLeading, room }: { title: Toolba
   return (
     <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
       <View style={styles.conversationAvatar}>{avatarAt(title.avatar, m.avatar)}</View>
-      <Glass radius={m.capsule / 2} interactive={!!press} style={{ height: m.capsule, marginTop: -m.overlap }}>
+      <Glass radius={m.capsule / 2} interactive={!!press} refract style={{ height: m.capsule, marginTop: -m.overlap }}>
         <View style={[styles.conversationCapsule, { paddingStart: m.inset, paddingEnd: press ? m.endInset - (box * 7) / 24 : m.inset }]}>
           <Text numberOfLines={1} weight="semibold" style={[styles.conversationName, { fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }]}>
             {title.children}
@@ -744,7 +746,7 @@ function EndTitle({ title, role, room }: { title: ToolbarTitleProps; role: objec
   ) : null
   return (
     <Pressable {...role} onPress={press} disabled={!press} style={styles.conversation}>
-      <Glass radius={e.capsule / 2} interactive={!!press} style={{ height: e.capsule, minWidth: Math.max(0, Math.min(e.minText + e.inset * 2, room ?? width - e.sides * 2)) }}>
+      <Glass radius={e.capsule / 2} interactive={!!press} refract style={{ height: e.capsule, minWidth: Math.max(0, Math.min(e.minText + e.inset * 2, room ?? width - e.sides * 2)) }}>
         <View style={[styles.conversationLines, { paddingHorizontal: e.inset }]}>
           <Text numberOfLines={1} weight="semibold" align="center" style={{ fontSize: 17, lineHeight: subtitle ? 20 : 22 }}>
             {title.children}
@@ -900,7 +902,7 @@ function EndAvatar({ title }: { title: ToolbarTitleProps }) {
       aria-hidden
       style={{ width: e.circle, height: e.circle }}
     >
-      <Glass radius={e.circle / 2} interactive={!!title.onPress} style={[styles.endAvatar, { width: e.circle, height: e.circle }]}>
+      <Glass radius={e.circle / 2} interactive={!!title.onPress} refract style={[styles.endAvatar, { width: e.circle, height: e.circle }]}>
         {avatarAt(title.avatar, e.avatar)}
       </Glass>
     </Pressable>

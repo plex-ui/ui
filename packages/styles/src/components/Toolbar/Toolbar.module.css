@@ -449,8 +449,10 @@
     background-color: var(--mobile-glass-background);
     background-image: var(--mobile-glass-sheen);
     box-shadow: var(--mobile-glass-shadow);
-    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-    backdrop-filter: var(--mobile-glass-backdrop-filter);
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    /* Its rim bends what is under it, as iOS 27.2's glass does at every size (@plexui/styles/glass) */
+    --glass-lens: 1;
 
     & > :where(button, a) {
       --mobile-glass-background: transparent;
@@ -459,6 +461,8 @@
       --mobile-glass-background-active: var(--toolbar-group-item-active);
       --mobile-glass-shadow: none;
       --mobile-glass-backdrop-filter: none;
+      /* Of the capsule's glass, whatever the bar's button rules below say of a button's own */
+      --glass-lens: none !important;
     }
   }
 
@@ -517,7 +521,8 @@
     --button-mobile-material-background: var(--mobile-glass-background);
     --button-mobile-material-sheen: var(--mobile-glass-sheen);
     --button-mobile-material-shadow: var(--mobile-glass-shadow);
-    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter);
+    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
     --button-mobile-material-opacity: 1;
     --button-mobile-material-scale: 1;
     --button-mobile-material-hover: var(--mobile-glass-background-hover);
@@ -533,7 +538,8 @@
     --button-mobile-material-background: var(--mobile-glass-background);
     --button-mobile-material-sheen: var(--mobile-glass-sheen);
     --button-mobile-material-shadow: var(--mobile-glass-shadow);
-    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter);
+    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
     --button-mobile-material-opacity: 1;
     --button-mobile-material-scale: 1;
   }
@@ -580,8 +586,9 @@
     background-image: var(--mobile-glass-sheen);
     box-shadow: var(--mobile-glass-shadow);
     font-weight: var(--toolbar-search-font-weight);
-    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-    backdrop-filter: var(--mobile-glass-backdrop-filter);
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
 
     & > svg {
       flex: none;

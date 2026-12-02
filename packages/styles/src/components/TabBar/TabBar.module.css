@@ -133,11 +133,15 @@
     background-color: var(--mobile-glass-background);
     background-image: var(--mobile-glass-sheen);
     box-shadow: var(--mobile-glass-shadow-raised);
-    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-    backdrop-filter: var(--mobile-glass-backdrop-filter);
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    /* The circles' and the accessory's rims bend what is under them (@plexui/styles/glass); the capsule's lens is the
+       bar's own (below) */
+    --glass-lens: 1;
   }
 
   .Tabs {
+    --glass-lens: none;
     display: flex;
     flex: 0 1 auto;
     min-width: 0;

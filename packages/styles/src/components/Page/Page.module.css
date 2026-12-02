@@ -438,7 +438,8 @@
     --button-mobile-material-background: var(--mobile-glass-background);
     --button-mobile-material-sheen: var(--mobile-glass-sheen);
     --button-mobile-material-shadow: var(--mobile-glass-shadow);
-    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter);
+    --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
     --button-mobile-material-opacity: 1;
     --button-mobile-material-scale: 1;
     --button-mobile-material-hover: var(--mobile-glass-background-hover);

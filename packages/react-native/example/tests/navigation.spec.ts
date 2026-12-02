@@ -43,13 +43,16 @@ test("iOS in Chromium: the tab bar's capsule bends what is under its rim, a lens
   expect(glass.lens).toEqual({ width: String(glass.size[0]), height: String(glass.size[1]), parts: ["feImage", "feDisplacementMap"] })
 })
 
-test("Android's tab bar and the iOS bars that hold no lens keep the frost alone", async ({ page }) => {
-  await openGallery(page, { platform: "android", scheme: "light", screen: "tab-bar" })
-  await page.waitForTimeout(500)
-  expect(await page.evaluate(() => Array.from(document.querySelectorAll("*")).some((element) => getComputedStyle(element).backdropFilter.includes("url(")))).toBe(false)
+test("Android's bars keep the frost alone; on iOS every glass of the bars bends at its rim", async ({ page }) => {
+  const lenses = () => page.evaluate(() => Array.from(document.querySelectorAll("*")).filter((element) => getComputedStyle(element).backdropFilter.includes("url(")).length)
+  for (const screen of ["tab-bar", "bars"]) {
+    await openGallery(page, { platform: "android", scheme: "light", screen })
+    await page.waitForTimeout(500)
+    expect(await lenses()).toBe(0)
+  }
+  // iOS 27.2's glass bends under the rim of its buttons, groups and fields too (ref-app glass-lens)
   await openGallery(page, { platform: "ios", scheme: "light", screen: "bars" })
-  await page.waitForTimeout(500)
-  expect(await page.evaluate(() => Array.from(document.querySelectorAll("*")).some((element) => getComputedStyle(element).backdropFilter.includes("url(")))).toBe(false)
+  await expect.poll(lenses, { timeout: 3000 }).toBeGreaterThan(3)
 })
 
 test("a minimized tab bar shows the selected tab alone and expands on a tap", async ({ page }) => {

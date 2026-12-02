@@ -875,7 +875,8 @@
       --segmented-control-background: var(--mobile-glass-background);
       --segmented-control-sheen: linear-gradient(var(--segmented-control-mobile-plain-background), var(--segmented-control-mobile-plain-background));
       --segmented-control-shadow: var(--mobile-glass-shadow);
-      --segmented-control-backdrop-filter: var(--mobile-glass-backdrop-filter);
+      --segmented-control-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+      --glass-lens: 1;
     }
 
     /* The large control with mobileMaterial="flat" is SwiftUI's .controlSize(.large) and .extraLarge in content: a
@@ -910,7 +911,8 @@
       --segmented-control-sheen: none;
       --segmented-control-shadow: var(--mobile-glass-shadow);
       /* In a browser its own filter (mobile-materials.css), else the bars' */
-      --segmented-control-backdrop-filter: var(--segmented-control-mobile-web-backdrop-filter, var(--mobile-glass-backdrop-filter));
+      --segmented-control-backdrop-filter: var(--segmented-control-mobile-web-backdrop-filter, var(--mobile-glass-backdrop-filter)) var(--glass-refraction-gate, var(--glass-refraction,));
+      --glass-lens: 1;
       --segmented-control-thumb-background: var(--segmented-control-mobile-thumb-background);
       /* Held and released as native (variables-components): it grows and whitens, the held label fades, no capsule
          of its own under the finger, and the selection travels as a clear lens (Tabs playThumbLens). */
@@ -1043,8 +1045,9 @@
   html [data-slot="input"][data-variant="soft"]:has(> input[type="search"]):not(:where([data-row] *)) {
     --input-soft-background-color: var(--mobile-glass-background);
     background-image: var(--mobile-glass-sheen);
-    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-    backdrop-filter: var(--mobile-glass-backdrop-filter);
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    --glass-lens: 1;
 
     &:not([data-invalid]) {
       box-shadow: var(--mobile-glass-shadow);

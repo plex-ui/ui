@@ -401,7 +401,7 @@ describe("Toolbar disabled buttons", () => {
     const glass = rule(".Toolbar :is(.Leading, .Trailing, .Content, .Group) > :where(button, a)[data-disabled][data-variant]:where(")
     expect(glass).toContain("--button-text-color: var(--button-mobile-disabled-color, var(--mobile-label-tertiary, var(--color-text-tertiary)));")
     expect(glass).toContain("--button-mobile-material-background: var(--mobile-glass-background);")
-    expect(glass).toContain("--button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter);")
+    expect(glass).toContain("--button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));")
     expect(glass).toContain("--button-mobile-material-opacity: 1;")
     const prominent = rule(".Toolbar :is(.Leading, .Trailing, .Content, .Group) > :where(button, a)[data-disabled][data-variant=\"solid\"]")
     expect(prominent).toContain("--button-background-color: var(--toolbar-prominent-disabled-background);")

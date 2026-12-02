@@ -201,8 +201,10 @@
     background-color: var(--mobile-glass-background);
     background-image: var(--mobile-glass-sheen);
     box-shadow: var(--mobile-glass-shadow);
-    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-    backdrop-filter: var(--mobile-glass-backdrop-filter);
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+    /* Its rim bends what is under it, as iOS 27.2's glass does at every size (@plexui/styles/glass) */
+    --glass-lens: 1;
 
     /* One button is a capsule of its own, as Back beside a group. */
     &:not(:has(> :not(:first-child))) {
@@ -279,6 +281,8 @@
       --button-border-color-hover: transparent;
       --button-background-color-hover: var(--toolbar-group-item-hover);
       --button-background-color-active: var(--toolbar-group-item-active);
+      /* Of the capsule's glass, whatever a button's own material says */
+      --glass-lens: none !important;
     }
 
     /* A neutral symbol or label is the primary label, as the kit draws it; a disabled one keeps the tertiary. */
@@ -337,8 +341,9 @@
       background-image: var(--mobile-glass-sheen);
       box-shadow: var(--mobile-glass-shadow);
       font-weight: var(--toolbar-search-font-weight);
-      -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-      backdrop-filter: var(--mobile-glass-backdrop-filter);
+      -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+      backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+      --glass-lens: 1;
 
       &:has(> svg:first-child) {
         --input-gutter: var(--toolbar-search-gutter);
@@ -372,8 +377,9 @@
       --select-control-font-size: var(--toolbar-label-font-size);
       --select-control-font-weight: var(--toolbar-label-font-weight);
       --control-gutter-pill-scaling: 1;
-      -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter);
-      backdrop-filter: var(--mobile-glass-backdrop-filter);
+      -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+      backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+      --glass-lens: 1;
 
       /* The glass shows at rest, a ghost select's too; an invalid one keeps its error line over it. */
       &::before {
@@ -415,7 +421,8 @@
       --button-mobile-material-background: var(--mobile-glass-background);
       --button-mobile-material-sheen: var(--mobile-glass-sheen);
       --button-mobile-material-shadow: var(--mobile-glass-shadow);
-      --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter);
+      --button-mobile-material-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));
+      --glass-lens: 1;
       --button-mobile-material-opacity: 1;
       --button-mobile-material-scale: 1;
       --button-mobile-material-hover: var(--mobile-glass-background-hover);

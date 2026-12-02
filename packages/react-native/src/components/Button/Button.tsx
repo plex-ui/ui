@@ -1025,7 +1025,7 @@ function ButtonBody({
   if (glass) {
     return (
       <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, outer]}>
-        <Glass interactive={!inert} clear={clear} tint={bright ? (pressed && !inert ? colors.pressed : colors.background) : undefined} elevation={bar?.raised ? "raised" : "regular"} radius={glassRadius} fillToken={pressed && !inert ? (clear ? "--mobile-glass-clear-background-active" : "--mobile-glass-background-active") : undefined} style={[body, { borderRadius: metrics.radius }, surface]}>
+        <Glass interactive={!inert} clear={clear} tint={bright ? (pressed && !inert ? colors.pressed : colors.background) : undefined} elevation={bar?.raised ? "raised" : "regular"} radius={glassRadius} fillToken={pressed && !inert ? (clear ? "--mobile-glass-clear-background-active" : "--mobile-glass-background-active") : undefined} refract style={[body, { borderRadius: metrics.radius }, surface]}>
           {content}
         </Glass>
       </Pressable>

@@ -24,13 +24,26 @@ type Canvas = {
   toDataURL: () => string
 }
 type Dom = {
-  document?: { createElement: (name: "canvas") => Canvas; createElementNS: (namespace: string, name: string) => SvgNode; body?: { appendChild: (node: SvgNode) => unknown } }
+  document?: {
+    createElement: (name: "canvas") => Canvas
+    createElementNS: (namespace: string, name: string) => SvgNode
+    body?: { appendChild: (node: SvgNode) => unknown }
+    documentElement?: LensNode
+  }
   navigator?: { userAgent?: string }
   devicePixelRatio?: number
   getComputedStyle?: (element: GlassElement) => { getPropertyValue: (name: string) => string; borderTopLeftRadius: string }
-  ResizeObserver?: new (callback: () => void) => { observe: (element: GlassElement) => void; disconnect: () => void }
+  ResizeObserver?: new (callback: (entries: Array<{ target: GlassElement }>) => void) => {
+    observe: (element: GlassElement) => void
+    unobserve?: (element: GlassElement) => void
+    disconnect: () => void
+  }
+  addEventListener?: (type: "resize", listener: () => void) => void
   setTimeout: (callback: () => void, ms: number) => unknown
   clearTimeout: (timer: unknown) => void
+  MutationObserver?: new (callback: (records: LensRecord[]) => void) => {
+    observe: (node: LensNode, options: { childList: boolean; subtree: boolean; attributes: boolean; attributeFilter: string[] }) => void
+  }
 }
 
 /** The few parts of a glass element the watcher reads and writes. */
@@ -39,6 +52,14 @@ export type GlassElement = {
   offsetHeight: number
   style: { setProperty: (name: string, value: string) => void; removeProperty: (name: string) => unknown }
 }
+// A node of the document as the kit's lenses find their glass in it
+type LensNode = GlassElement & {
+  nodeType: number
+  isConnected: boolean
+  matches: (selector: string) => boolean
+  querySelectorAll: (selector: string) => ArrayLike<LensNode>
+}
+type LensRecord = { type: string; target: LensNode; addedNodes: ArrayLike<LensNode>; removedNodes: ArrayLike<LensNode> }
 const dom = globalThis as unknown as Dom
 
 /** Whether this browser bends a backdrop through an SVG filter (Chromium's engines, Glisse's test). */
@@ -221,6 +242,70 @@ export const REFRACTION_TOKEN = "--mobile-glass-web-refraction"
 /** How long, in ms, a glass's size holds still before its lens is drawn for it. */
 export const REFRACTION_SETTLE = 120
 
+/** Set to 1 by the CSS of a glass the kit's lenses are drawn for (a property of its own, not inherited). */
+export const LENS_MARK = "--glass-lens"
+
+/** Where a marked glass's lens goes: its CSS puts `var(--glass-refraction-gate, var(--glass-refraction,))` after its filter. */
+export const LENS_PROPERTY = "--glass-refraction"
+
+/**
+ * The elements that may be glass in a bar: the kit's buttons, links and tabs, a segmented control, a toolbar's or a
+ * button group's capsule, a field or a select in one, a tab bar's circles and accessory. Of these only the ones their
+ * CSS marks (LENS_MARK) take a lens, so a button on a desktop page or in a capsule of glass takes none.
+ */
+export const LENS_CANDIDATES = [
+  ':is(button, a, [role="link"])[data-variant]',
+  "[data-variant][data-orientation]",
+  '[role="group"]',
+  "[data-toolbar-search-button]",
+  ":is(button, a)[data-value]",
+  '[data-slot="button-group"]',
+  '[data-slot="select-control"]',
+  '[data-slot="input"]',
+  '[data-slot="input-group"]',
+  "[data-glass-lens]",
+].join(", ")
+
+// What, on an element or on a bar around it, can make it glass or plain without a change of its size
+const LENS_ATTRIBUTES = [
+  "class",
+  "data-variant",
+  "data-color",
+  "data-disabled",
+  "data-mobile-material",
+  "data-mobile-size",
+  "data-uniform",
+  "data-size",
+  "data-orientation",
+  "data-placement",
+]
+
+// Draws or takes away the lens of an element: of its size and corner radius, and, `marked`, only while its CSS marks it
+// as glass
+function drawLens(element: GlassElement, property: string, marked: boolean) {
+  const style = dom.getComputedStyle!(element)
+  const glass = !marked || style.getPropertyValue(LENS_MARK).trim() === "1"
+  const url = glass ? refractionFilter(element.offsetWidth, element.offsetHeight, parseFloat(style.borderTopLeftRadius) || 0) : null
+  if (url) element.style.setProperty(property, url)
+  else element.style.removeProperty(property)
+}
+
+// The lens of one element: drawn once its size has held still, taken away while it changes
+function lensWatcher(element: GlassElement, property: string) {
+  let timer: unknown
+  const observer = new dom.ResizeObserver!(() => {
+    element.style.removeProperty(property)
+    dom.clearTimeout(timer)
+    timer = dom.setTimeout(() => drawLens(element, property, false), REFRACTION_SETTLE)
+  })
+  observer.observe(element)
+  return () => {
+    observer.disconnect()
+    dom.clearTimeout(timer)
+    element.style.removeProperty(property)
+  }
+}
+
 /**
  * Keeps the lens of a glass element of one corner radius (a capsule's, a circle's): once its size has held still for
  * REFRACTION_SETTLE ms, sets `property` on it to the `url(#…)` of a lens of that size and radius, which its CSS puts
@@ -230,26 +315,77 @@ export const REFRACTION_SETTLE = 120
  * mounted element turns it off or on at once. Returns the function that stops it and takes the lens away.
  */
 export function watchGlassRefraction(element: GlassElement, property: string): () => void {
-  const Observer = dom.ResizeObserver
-  if (!refractsBackdrop() || Observer == null || dom.getComputedStyle == null) return () => {}
-  let timer: unknown
-  const apply = () => {
-    const style = dom.getComputedStyle!(element)
-    const url = refractionFilter(element.offsetWidth, element.offsetHeight, parseFloat(style.borderTopLeftRadius) || 0)
-    if (url) element.style.setProperty(property, url)
-    else element.style.removeProperty(property)
+  if (!refractsBackdrop() || dom.ResizeObserver == null || dom.getComputedStyle == null) return () => {}
+  return lensWatcher(element, property)
+}
+
+let lensesStarted = false
+
+/**
+ * Draws the lens of every glass of the kit's bars in the document, as iOS 27.2's glass bends what is under its rim at
+ * every size (ref-app glass-lens): buttons, groups, segmented controls, fields, a tab bar's circles. It finds them
+ * (LENS_CANDIDATES) as they come and go, gives each one its CSS marks (LENS_MARK) the lens of its size in
+ * LENS_PROPERTY, and keeps it while the document lives. Once per document; each glass component of the kit calls it
+ * when it mounts. Chromium only, as the lens: elsewhere it does nothing.
+ */
+export function startGlassLenses(): void {
+  const root = dom.document?.documentElement
+  const Mutations = dom.MutationObserver
+  if (lensesStarted || root == null || Mutations == null || dom.ResizeObserver == null || dom.getComputedStyle == null || !refractsBackdrop()) return
+  lensesStarted = true
+  // Each glass's timer: its lens is drawn once its size and marks have held still for REFRACTION_SETTLE ms
+  const hosts = new Map<LensNode, unknown>()
+  const later = (host: LensNode) => {
+    dom.clearTimeout(hosts.get(host))
+    hosts.set(
+      host,
+      dom.setTimeout(() => {
+        if (host.isConnected) drawLens(host, LENS_PROPERTY, true)
+      }, REFRACTION_SETTLE),
+    )
   }
-  const observer = new Observer(() => {
-    element.style.removeProperty(property)
-    dom.clearTimeout(timer)
-    timer = dom.setTimeout(apply, REFRACTION_SETTLE)
+  // One observer for all of them: a glass's lens goes while its size changes
+  const sizes = new dom.ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const host = target as LensNode
+      if (!hosts.has(host)) continue
+      host.style.removeProperty(LENS_PROPERTY)
+      later(host)
+    }
   })
-  observer.observe(element)
-  return () => {
-    observer.disconnect()
-    dom.clearTimeout(timer)
-    element.style.removeProperty(property)
+  const add = (node: LensNode) => {
+    if (hosts.has(node)) return later(node)
+    hosts.set(node, undefined)
+    sizes.observe(node)
   }
+  const take = (node: LensNode) => {
+    if (node.nodeType !== 1) return
+    if (node.matches(LENS_CANDIDATES)) add(node)
+    Array.from(node.querySelectorAll(LENS_CANDIDATES)).forEach(add)
+  }
+  take(root)
+  new Mutations((records) => {
+    let removed = false
+    const changed = new Set<LensNode>()
+    for (const record of records) {
+      // A change of an element's attributes may make it, or the glass in it (a bar's buttons), glass or plain
+      if (record.type === "attributes") changed.add(record.target)
+      else {
+        Array.from(record.addedNodes).forEach(take)
+        if (record.removedNodes.length > 0) removed = true
+      }
+    }
+    changed.forEach(take)
+    if (!removed) return
+    hosts.forEach((timer, host) => {
+      if (host.isConnected) return
+      dom.clearTimeout(timer)
+      sizes.unobserve?.(host)
+      hosts.delete(host)
+    })
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: LENS_ATTRIBUTES })
+  // The page's width can make a glass of the phone's bars plain (a desktop's) or back with no change of its size
+  dom.addEventListener?.("resize", () => hosts.forEach((_, host) => later(host)))
 }
 
 /*

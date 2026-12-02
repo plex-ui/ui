@@ -18,6 +18,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import { useEscCloseStack } from "../../hooks/useEscCloseStack"
+import { useGlassLenses } from "../../lib/useGlassLenses"
 import { Button } from "../Button/Button"
 import { NavigationButton } from "../Button/NavigationButton"
 import SearchLg from "../Icon/svg/SearchLg"
@@ -181,6 +182,7 @@ function ToolbarRoot({
   ref,
   ...restProps
 }: ToolbarProps) {
+  useGlassLenses()
   const host = useContext(ToolbarHostContext)
   const element = useRef<HTMLDivElement | null>(null)
   const [barElement, setBarElement] = useState<HTMLDivElement | null>(null)

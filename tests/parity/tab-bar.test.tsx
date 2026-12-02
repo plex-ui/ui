@@ -524,7 +524,7 @@ describe("TabBar tokens follow the iOS 26 and 27 kits, Tab Bar - iPhone (507:246
       "background-color: var(--mobile-glass-background);",
       "background-image: var(--mobile-glass-sheen);",
       "box-shadow: var(--mobile-glass-shadow-raised);",
-      "backdrop-filter: var(--mobile-glass-backdrop-filter);",
+      "backdrop-filter: var(--mobile-glass-backdrop-filter) var(--glass-refraction-gate, var(--glass-refraction,));",
     ]) expect(css).toContain(line)
   })
 

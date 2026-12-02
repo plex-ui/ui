@@ -22,6 +22,7 @@ import {
 } from "vue"
 import s from "@plexui/styles/components/Toolbar/Toolbar.module.css"
 import { useEscCloseStack } from "../../composables/useEscCloseStack.js"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { Button, NavigationButton } from "../Button/index.js"
 import SearchLg from "../Icon/svg/SearchLg.js"
 
@@ -171,6 +172,7 @@ const ToolbarComponent = defineComponent({
     background: { type: String as PropType<ToolbarBackground>, default: undefined },
   },
   setup(props, { slots }) {
+    useGlassLenses()
     const host = inject(TOOLBAR_HOST, null)
     provide(TOOLBAR_TITLE_STYLE, computed(() => (props.placement === "top" ? props.titleStyle : undefined)))
     const element = ref<HTMLElement | null>(null)

@@ -37,6 +37,7 @@ import ChevronDownMd from "../Icon/svg/ChevronDownMd.js"
 import { LoadingIndicator } from "../Indicator/index.js"
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../Menu/index.js"
 import { visibleTabCount } from "./overflow.js"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { equalizeSegments, watchSegments } from "./segments.js"
 import s from "@plexui/styles/components/Tabs/Tabs.module.css"
 
@@ -337,6 +338,7 @@ const TabsComponent = defineComponent({
   props: tabsProps,
   emits: tabsEmits,
   setup(props, { slots, attrs, emit }) {
+    useGlassLenses()
     const rootRef = ref<HTMLDivElement | null>(null)
     const thumbRef = ref<HTMLDivElement | null>(null)
     const groupRef = ref<ExposedRovingFocusGroup | null>(null)

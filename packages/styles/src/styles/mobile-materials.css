@@ -167,3 +167,29 @@
     --segmented-control-mobile-glass-background: var(--segmented-control-mobile-web-background);
   }
 }
+
+/* The lens of a bar's glass (@plexui/styles/glass startGlassLenses), as iOS 27.2's glass bends what is under its rim
+   at every size (ref-app glass-lens): a glass's CSS marks it (--glass-lens: 1) and puts
+   var(--glass-refraction-gate, var(--glass-refraction,)) after its backdrop filter. Both are the element's own, so a
+   capsule's lens does not pass to the buttons in it. The gate, a filter that does nothing, takes every lens away at
+   once on the Android look and where a theme sets --mobile-glass-web-refraction to none (a style query: Chromium, where
+   alone a lens is drawn). */
+@property --glass-lens {
+  syntax: "*";
+  inherits: false;
+}
+
+@property --glass-refraction {
+  syntax: "*";
+  inherits: false;
+}
+
+[data-platform="android"] {
+  --glass-refraction-gate: opacity(1);
+}
+
+@container style(--mobile-glass-web-refraction: none) {
+  * {
+    --glass-refraction-gate: opacity(1);
+  }
+}

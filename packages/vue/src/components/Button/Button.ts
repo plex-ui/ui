@@ -1,6 +1,7 @@
 import { createCommentVNode, defineComponent, h, type ButtonHTMLAttributes, type PropType } from "vue"
 import type { ControlSize, SemanticColors, Sizes, Variants } from "@plexui/styles/types"
 import { handlePressableMouseEnter } from "../../lib/helpers.js"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { wrapTextNodeSiblings } from "../../lib/renderHelpers.js"
 import { LoadingIndicator } from "../Indicator/index.js"
 import { TransitionGroup } from "../Transition/index.js"
@@ -58,6 +59,7 @@ const ButtonComponent = defineComponent({
     },
   },
   setup(props, { slots, emit }) {
+    useGlassLenses()
     // Defaults to `loading` state
     const isInertState = () => props.disabled || (props.inert === undefined ? props.loading : props.inert)
 

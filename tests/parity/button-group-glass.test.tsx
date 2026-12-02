@@ -56,7 +56,7 @@ describe("ButtonGroup glass on a phone", () => {
   test("the capsule takes the kit's sizes and clears its buttons", () => {
     expect(phone).toMatch(/padding: 0 var\(--button-group-glass-padding\);/)
     expect(phone).toMatch(/background-color: var\(--mobile-glass-background\);/)
-    expect(phone).toMatch(/backdrop-filter: var\(--mobile-glass-backdrop-filter\);/)
+    expect(phone).toMatch(/backdrop-filter: var\(--mobile-glass-backdrop-filter\) var\(--glass-refraction-gate, var\(--glass-refraction,\)\);/)
     expect(phone).toMatch(/& > \[data-slot="button-group-separator"\] \{\s*display: none;/)
     expect(phone).toMatch(/--button-size: var\(--button-group-glass-item-size\);/)
     // Every item rule takes a disabled ButtonLink, a span with the link role, too
