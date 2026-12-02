@@ -3325,8 +3325,9 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
   await badge.scrollIntoViewIfNeeded()
   const parts = badge.locator("path[stroke-dasharray]")
   const read = () =>
-    parts.evaluateAll((paths) =>
-      paths.map((path) => {
+    parts.evaluateAll((paths) => ({
+      at: performance.now(),
+      parts: paths.map((path) => {
         const total = (path as SVGPathElement).getTotalLength()
         return {
           // The path goes three times round
@@ -3337,8 +3338,9 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
           width: Number(path.getAttribute("stroke-width")),
         }
       }),
-    )
-  const first = await read()
+    }))
+  const before = await read()
+  const first = before.parts
   // Dashes end to end, one turn of the outline together, a 1pt line
   expect(first.length).toBeGreaterThanOrEqual(24)
   const turn = first[0].turn
@@ -3349,7 +3351,7 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
   const rgb = (value: string) => {
     const hex = /^#([0-9a-f]{6})$/.exec(value)
     if (hex) return [0, 2, 4].map((at) => parseInt(hex[1].slice(at, at + 2), 16))
-    return (/rgb\((\d+), (\d+), (\d+)\)/.exec(value) ?? []).slice(1).map(Number)
+    return (/rgba?\((\d+), (\d+), (\d+)/.exec(value) ?? []).slice(1).map(Number)
   }
   expect(rgb(first[0].stroke)).toEqual([0xec, 0xb8, 0x6e])
   const hue = ([r, g, b]: number[]) => {
@@ -3361,15 +3363,15 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
   }
   const hues = new Set(first.map((part) => Math.round(hue(rgb(part.stroke)) / 60) % 6))
   expect(hues.size).toBeGreaterThanOrEqual(3)
-  // All move on together, clockwise (the offsets fall), at a turn in 7.5 seconds
+  // All move on together, clockwise (the offsets fall), at a turn in 7.5 seconds; a turn's end starts the next
   await page.waitForTimeout(750)
-  const later = await read()
-  const moved = later.map((part, index) => first[index].offset - part.offset)
+  const after = await read()
+  const moved = after.parts.map((part, index) => (((first[index].offset - part.offset) % turn) + turn) % turn)
   for (const step of moved) expect(step).toBeCloseTo(moved[0], 1)
-  const pace = (moved[0] / turn) / 0.75
+  const pace = moved[0] / turn / ((after.at - before.at) / 1000)
   expect(pace).toBeGreaterThan(1 / 7.5 / 1.6)
   expect(pace).toBeLessThan((1 / 7.5) * 1.6)
-  // Its own colors, a wider line and a glow inside it in the same colors
+  // Its own colors in any form (a name, a translucent rgba), blended as a gradient, a wider line and a glow inside it
   const look = page.getByTestId("badge-glint-spectrum-look").locator("path[stroke-dasharray]")
   const own = await look.evaluateAll((paths) => paths.map((path) => ({ stroke: path.getAttribute("stroke"), width: Number(path.getAttribute("stroke-width")), opacity: Number(path.getAttribute("stroke-opacity") ?? 1) })))
   const line = own.filter((part) => part.opacity === 1)
@@ -3379,6 +3381,12 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
   expect(glow.length).toBeLessThan(line.length)
   expect(line.every((part) => part.width === 2)).toBe(true)
   expect(rgb((line[0].stroke ?? "").toLowerCase())).toEqual([255, 0, 0])
+  // Halfway to the translucent blue: a violet, not a block of either, and half as far clear
+  const half = line[Math.round(line.length / 4)].stroke ?? ""
+  const [red, , blue] = rgb(half)
+  expect(red).toBeGreaterThan(60)
+  expect(blue).toBeGreaterThan(60)
+  expect(Number(/, ([\d.]+)\)$/.exec(half)?.[1])).toBeCloseTo(0.75, 1)
 })
 
 /** An orbit: a light runs round the outline, full in its middle, fading toward both ends. */

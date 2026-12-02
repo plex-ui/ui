@@ -1,12 +1,34 @@
 import { useEffect, useId, useState } from "react"
-import { Animated, Easing, StyleSheet, View, type LayoutChangeEvent } from "react-native"
+import { Animated, Easing, StyleSheet, View, processColor, type LayoutChangeEvent } from "react-native"
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg"
-import { mix } from "../theme/material"
 import { useTheme } from "../theme/ThemeProvider"
 import { curves } from "./motion"
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedRect = Animated.createAnimatedComponent(Rect)
+
+/** A color's channels, the alpha 0–1, in any form React Native reads (a name, hex, rgb(a), hsl(a)); undefined otherwise. */
+function channelsOf(color: string): [number, number, number, number] | undefined {
+  const value = processColor(color)
+  if (typeof value !== "number") return undefined
+  const argb = value >>> 0
+  return [(argb >>> 16) & 255, (argb >>> 8) & 255, argb & 255, (argb >>> 24) / 255]
+}
+
+/**
+ * The color `amount` of the way from `from` to `to`, as a gradient blends them: every channel straight between the
+ * two, weighted by their alphas (so a clear end fades the other out rather than graying it). The nearer of the two
+ * when either cannot be read.
+ */
+function blend(from: string, to: string, amount: number): string {
+  const a = channelsOf(from)
+  const b = channelsOf(to)
+  if (!a || !b) return amount < 0.5 ? from : to
+  const alpha = a[3] + (b[3] - a[3]) * amount
+  const channel = (i: number) => (alpha === 0 ? 0 : Math.round((a[i] * a[3] + (b[i] * b[3] - a[i] * a[3]) * amount) / alpha))
+  const rgb = `${channel(0)}, ${channel(1)}, ${channel(2)}`
+  return alpha >= 1 ? `rgb(${rgb})` : `rgba(${rgb}, ${Math.round(alpha * 1000) / 1000})`
+}
 
 /**
  * How a glint moves: a short slanted light across the outline now and then, a line going round it, or the whole
@@ -174,7 +196,7 @@ export function Glint({
             key={`${key}-${index}`}
             d={path.d}
             fill="none"
-            stroke={mix(to, from, at - Math.floor(at))}
+            stroke={blend(from, to, at - Math.floor(at))}
             strokeOpacity={opacity}
             strokeWidth={width}
             // A hair longer than its share, so two dashes meet without a seam

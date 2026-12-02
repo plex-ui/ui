@@ -190,7 +190,7 @@ export function ProbesScreen() {
           <Badge variant="label" size="xl" weight="bold" glint={{ motion: "spectrum" }} testID="badge-glint-spectrum">
             Wrapped
           </Badge>
-          <Badge variant="label" size="xl" glint={{ motion: "spectrum", colors: ["#FF0000", "#0000FF"], width: 2, glow: true }} testID="badge-glint-spectrum-look">
+          <Badge variant="label" size="xl" glint={{ motion: "spectrum", colors: ["red", "rgba(0, 0, 255, 0.5)"], width: 2, glow: true }} testID="badge-glint-spectrum-look">
             Own
           </Badge>
         </View>
