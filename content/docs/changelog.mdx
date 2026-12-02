@@ -7,7 +7,7 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
-## @plexui/react-native 0.80.1 (2026-12-02)
+## @plexui/react-native 0.80.2 (2026-12-02)
 
 ### Fixed
 
@@ -15,6 +15,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 - [`TabView`](/react-native/components/tab-view) with the kit's bar: each screen's scroll minimizes the bar from its own place, so going to a tab scrolled elsewhere no longer minimizes or expands the bar by itself.
 - `useTabViewScreen().bottom` is the room of the kit's bar as it stands expanded, kept while it minimizes, so a list scrolled to its end stays put.
 - [`TabBar`](/react-native/components/tab-bar) `useTabBarMinimize()` and [`TabView`](/react-native/components/tab-view)'s kit bar: a list flung to its end keeps the bar minimized; the bounce past the end no longer counts as a scroll back up.
+
+## @plexui/react-native 0.80.1 (2026-12-02)
+
+### Fixed
+
+- Glass on the web keeps its blur in Safari while a scroller it stands in runs (a pager of photos swiped by a finger or a trackpad): each blurring layer is a compositing layer of its own, where Safari drew a flat fill until the scroll came to rest. A [`Badge`](/react-native/components/badge) in glass over a photo is one.
 
 ## @plexui/react-native 0.80.0 (2026-12-02)
 

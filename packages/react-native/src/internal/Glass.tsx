@@ -688,7 +688,7 @@ export function Glass({
         style={[
           shape,
           { backgroundColor: blurred ? fill : "transparent", boxShadow: clear ? (sides ? "none" : clearShadow) : liquidShadow },
-          (blurred ? { backdropFilter: glassFilter, WebkitBackdropFilter: glassFilter, backgroundImage: sheen } : null) as unknown as ViewStyle,
+          (blurred ? { backdropFilter: glassFilter, WebkitBackdropFilter: glassFilter, backgroundImage: sheen, ...WEBKIT_LAYER } : null) as unknown as ViewStyle,
           clipsChildren ? (outerStyle as ViewStyle) : style,
           (layered ? { backgroundColor: "transparent", boxShadow: "none", backdropFilter: "none", WebkitBackdropFilter: "none" } : null) as unknown as ViewStyle,
         ]}
@@ -701,7 +701,7 @@ export function Glass({
             <View
               style={[
                 { position: "absolute", top: -clearEdge, left: -clearEdge, right: -clearEdge, bottom: -clearEdge },
-                { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter } as ViewStyle,
+                { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter, ...WEBKIT_LAYER } as ViewStyle,
                 cornerMask(cornersOf(shape, radiiOf(style)), clearEdge),
               ]}
             />
@@ -711,7 +711,7 @@ export function Glass({
         {backdropClipped ? (
           <>
             {/* Cut off by a scroller: the blur over the part that shows, the fill over the whole glass */}
-            <View ref={setBackdropLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle} />
+            <View ref={setBackdropLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter, ...WEBKIT_LAYER } as ViewStyle} />
             <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, { backgroundColor: fill, backgroundImage: sheen } as ViewStyle]} />
           </>
         ) : null}
@@ -855,6 +855,13 @@ const CONTENT_KEYS = new Set([
 ])
 
 /** The style keys the glass's layers take from a caller in place of the glass's own (EdgeGlass). */
+/**
+ * A blur's own compositing layer on the web: Safari draws a backdrop filter inside a scroller that it scrolls on its
+ * own thread (a pager of photos swiped by a finger or a trackpad) as a flat fill while the scroll runs, the blur back
+ * only at rest; a layer of its own keeps it. The glass's own transform, if it has one, comes after and stands.
+ */
+const WEBKIT_LAYER = { transform: [{ translateZ: 0 }] }
+
 const LAYER_KEYS = new Set(["backgroundColor", "boxShadow", "backdropFilter", "WebkitBackdropFilter"])
 const RADIUS_KEYS = [
   "borderRadius",
@@ -916,7 +923,7 @@ function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter
     else box[key] = value
   }
   const out = -edge
-  const blur = filter === "none" ? null : ({ backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle)
+  const blur = filter === "none" ? null : ({ backdropFilter: filter, WebkitBackdropFilter: filter, ...WEBKIT_LAYER } as ViewStyle)
   // Each layer keeps the glass's corners itself (cornerMask), with no clip around them: Chrome draws no backdrop filter
   // under an ancestor's overflow cut by elliptical corners (a menu's drop growing into its panel, "31% / 30%": no blur
   // until it settled on its round 34), and in an iframe it drew one over the whole box a rounded overflow cut. A blur
@@ -939,7 +946,7 @@ function EdgeGlass({ node, clipped, setLayer, shape: ownShape, filter: ownFilter
             key={index}
             style={[
               StyleSheet.absoluteFill,
-              { backdropFilter: layer.filter, WebkitBackdropFilter: layer.filter } as ViewStyle,
+              { backdropFilter: layer.filter, WebkitBackdropFilter: layer.filter, ...WEBKIT_LAYER } as ViewStyle,
               cornerMask(corners),
               toneMask(layer.alpha, fades ? flat.opacity : undefined),
             ]}
