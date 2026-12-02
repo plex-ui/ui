@@ -2967,3 +2967,57 @@ test("a paging elastic scroll follows the mouse and rests on a page, its own tra
   expect((await matrix()).d).toBe(1)
 })
 
+/** A pager in a card that presses: a mouse press on a page that moves, any way, lets the card go and presses nothing. */
+test("a press on a pager in a card is the pager's once it moves: the card lets go, the click presses nothing", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("press-cancel-pager")
+  await pager.scrollIntoViewIfNeeded()
+  const state = page.getByTestId("press-cancel-state")
+  const frame = await box(page, "press-cancel-pager")
+  // The page's ground, off its button, near its end so the drag stays on the page
+  const x = frame.left + frame.width - 24
+  const y = frame.top + 12
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await expect(state).toHaveText(/^Held,/)
+  // Dragged across: the pages follow and the card lets go of its press (its highlight goes)
+  await page.mouse.move(x - 60, y, { steps: 8 })
+  await expect(state).toHaveText(/^Free,/)
+  // Held before the release: no flick, back to the first page
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect(state).toHaveText("Free, card 0, button 0, page 0")
+  // The pages back in their place before the button is found
+  const scrolled = () => pager.evaluate((node) => [node, ...node.querySelectorAll("*")].find((element) => element.scrollWidth > element.clientWidth + 1)?.scrollLeft)
+  await expect.poll(scrolled).toBe(0)
+  // Up and down over the button: not the pager's drag, yet no press of the button's or the card's
+  const button = await box(page, "press-cancel-A")
+  const bx = button.left + button.width / 2
+  const by = button.top + button.height / 2
+  await page.mouse.move(bx, by)
+  await page.mouse.down()
+  await page.mouse.move(bx, by + 30, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+  await expect(state).toHaveText("Free, card 0, button 0, page 0")
+  // A click that does not move presses: the button, then the card
+  await page.mouse.click(bx, by)
+  await expect(state).toHaveText("Free, card 0, button 1, page 0")
+  await page.mouse.click(x, y)
+  await expect(state).toHaveText("Free, card 1, button 1, page 0")
+})
+
+/** A section heading's title of the app's own: drawn as it is, in its own size and line, still the heading. */
+test("a section heading draws a title element of the app's own as it is", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const own = page.getByTestId("heading-own-text")
+  await own.scrollIntoViewIfNeeded()
+  const holder = await own.evaluate((node) => {
+    const parent = node.parentElement!
+    return { role: parent.getAttribute("role"), height: parent.getBoundingClientRect().height, size: getComputedStyle(node).fontSize }
+  })
+  expect(holder.role).toBe("heading")
+  expect(holder.size).toBe("24px")
+  expect(holder.height).toBeCloseTo(26.4, 0)
+})
+

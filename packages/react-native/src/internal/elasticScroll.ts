@@ -1,6 +1,6 @@
 import { useEffect, type RefObject } from "react"
 import { Platform } from "react-native"
-import { swallowNextClick, takesMouseDrag, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
+import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
 
 /**
  * A browser's scroll that moves as UIScrollView does, for the scrolls the kit draws (react-native-web leaves them the
@@ -59,20 +59,24 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
   const size = () => Math.max(1, horizontal ? node.clientWidth : node.clientHeight)
   // The stretch past an end, shown by moving the content: past the far end it moves on, past the near one back. The
   // content's own transform (an inverted list's) stays under it, and is its alone again once the stretch is gone. Both are
-  // read as each stretch starts, so a transform the caller changed since is the one kept and given back
+  // read as each stretch starts, so a transform the caller changed since is the one kept and given back; one it sets
+  // while the content is stretched is read again, and is the one left once the stretch is gone
   let band = 0
-  let held: { inline: string; own: string } | null = null
+  let held: { inline: string; own: string; set: string } | null = null
   const show = (next: number) => {
     band = Math.abs(next) < 0.1 ? 0 : next
+    if (held && content.style.getPropertyValue("transform") !== held.set) held = null
     if (band === 0) {
       if (held) content.style.setProperty("transform", held.inline)
       held = null
       return
     }
-    if (!held) held = { inline: content.style.getPropertyValue("transform"), own: view.getComputedStyle?.(content).transform ?? "none" }
+    if (!held) held = { inline: content.style.getPropertyValue("transform"), own: view.getComputedStyle?.(content).transform ?? "none", set: "" }
     const { own } = held
     const shift = horizontal ? `translateX(${-band}px)` : `translateY(${-band}px)`
     content.style.setProperty("transform", own && own !== "none" ? `${shift} ${own}` : shift)
+    // As the browser writes it back, to tell the caller's own from it
+    held.set = content.style.getPropertyValue("transform")
   }
   // A paging scroll's snapping waits while the mouse moves it, and the page it rests on is the drag's
   let unsnapped = false
@@ -179,7 +183,10 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
   const down = (event: WebPointer) => {
     // A scroll with nowhere to go leaves the press to a scroll around it
     const { low, high } = range()
-    if (high - low < 1 || !takesMouseDrag(event, horizontal ? "x" : "y")) return
+    if (high - low < 1) return
+    // A press in a scroll that can move is the scroll's once it moves, any way
+    watchPress(event, view)
+    if (!takesMouseDrag(event, horizontal ? "x" : "y")) return
     drag = {
       id: event.pointerId,
       at: pointer(event),
@@ -229,8 +236,8 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const was = drag
     drag = null
     stop()
+    // The click it ends with presses nothing: the press watch (watchPress) swallows it
     if (!was.moved) return
-    swallowNextClick(view)
     const first = was.trail[0]
     const last = was.trail[was.trail.length - 1]
     // Held still before the release, it does not glide

@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from "react-native"
 import { useRTL } from "../../internal/direction"
-import { swallowNextClick, takesMouseDrag, webWindow, type WebEvent, type WebPointer, type WebTarget } from "../../internal/mouseDrag"
+import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget } from "../../internal/mouseDrag"
 import { useTheme } from "../../theme/ThemeProvider"
 
 export type PagerProps = {
@@ -231,6 +231,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       view.removeEventListener("pointercancel", up, true)
     }
     const down = (event: WebPointer) => {
+      // A press on a page is the pager's once it moves, any way: a card around it and a button on it let go
+      watchPress(event, view)
       if (!takesMouseDrag(event, "x")) return
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: node.scrollLeft, moved: false, trail: [{ x: event.clientX, t: event.timeStamp }] }
       view.addEventListener("pointermove", move, true)
@@ -266,8 +268,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       const was = drag
       drag = null
       stop()
+      // The click it ends with presses nothing: the press watch (watchPress) swallows it
       if (!was.moved) return
-      swallowNextClick(view)
       const first = was.trail[0]
       const held = event.timeStamp - was.trail[was.trail.length - 1].t > 100
       const speed = held || event.timeStamp <= first.t ? 0 : (event.clientX - first.x) / (event.timeStamp - first.t)

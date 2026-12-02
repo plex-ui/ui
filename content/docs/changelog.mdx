@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.65.0 (2026-12-02)
+
+### Added
+
+- [`SectionHeading`](/react-native/components/section-heading) `--section-heading-font-weight` (`-android` on Android): the brand's weight for the heading, so a display face of one weight is not drawn in a synthesized bold.
+
+### Changed
+
+- [`SectionHeading`](/react-native/components/section-heading): a title of the app's own, an element rather than words (a Text in its brand face, with its own fallback), is drawn as it is; the heading sets no face, weight, size or line on it, and it is still the heading.
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager) and [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser (the elastic [`Toolbar`](/react-native/components/toolbar) row and [`AvatarStrip`](/react-native/components/conversation-list) too): a press on them is the scroll's once it moves, any way, as UIScrollView takes its content's touches. A card the scroll sits in lets go of its press, its highlight with it, and the click after presses nothing, the card's or a button's under the pointer, a drag up or down over a pager too; a touch the browser takes to scroll lets go the same way. A slider or a field keeps its own drag.
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view): a transform the caller sets on the content while it is stretched is the one left after the stretch.
+
 ## @plexui/react-native 0.64.0 (2026-12-02)
 
 ### Added

@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
-import { Animated, Image, Modal, Platform, ScrollView, StyleSheet, View, type TextInput } from "react-native"
+import { Animated, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native"
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
@@ -442,6 +442,7 @@ export function ProbesScreen() {
       <SectionHeadingProbe />
       <ListActionProbe />
       <PagerDragProbe />
+      <PressCancelProbe />
       <ElasticRowProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">
@@ -1358,6 +1359,15 @@ function SectionHeadingProbe() {
         People
       </SectionHeading>
       <View testID="heading-inset-content" style={{ height: 40, borderRadius: 12, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+      {/* A title of the app's own, in its face's size and line: drawn as it is. In a whole-point box, so the probes under
+          it stay on the pixel grid their measures were taken on */}
+      <View style={{ height: 72 }}>
+        <SectionHeading testID="heading-own">
+          <Text style={{ fontSize: 24, lineHeight: 26.4 }} testID="heading-own-text">
+            In its own face
+          </Text>
+        </SectionHeading>
+      </View>
       <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
     </View>
   )
@@ -1443,6 +1453,36 @@ function PagerDragProbe() {
         ))}
       </Pager>
       <Text variant="footnote" color="secondary" testID="pager-drag-state">{`Page ${page}, pressed ${pressed}, level ${Math.round(level)}`}</Text>
+    </View>
+  )
+}
+
+/** A card that presses with a pager in it, as a profile's photos: a mouse press on a page that moves, any way, is the pager's. */
+function PressCancelProbe() {
+  const [page, setPage] = useState(0)
+  const [cards, setCards] = useState(0)
+  const [buttons, setButtons] = useState(0)
+  const [held, setHeld] = useState(false)
+  return (
+    <View>
+      <Pressable
+        onPress={() => setCards((count) => count + 1)}
+        onPressIn={() => setHeld(true)}
+        onPressOut={() => setHeld(false)}
+        testID="press-cancel-card"
+        style={{ padding: 8 }}
+      >
+        <Pager page={page} onPageChange={setPage} testID="press-cancel-pager" style={{ height: 100 }}>
+          {["A", "B"].map((name) => (
+            <View key={name} style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
+              <Button onPress={() => setButtons((count) => count + 1)} testID={`press-cancel-${name}`}>
+                {`Button ${name}`}
+              </Button>
+            </View>
+          ))}
+        </Pager>
+      </Pressable>
+      <Text variant="footnote" color="secondary" testID="press-cancel-state">{`${held ? "Held" : "Free"}, card ${cards}, button ${buttons}, page ${page}`}</Text>
     </View>
   )
 }
