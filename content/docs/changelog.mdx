@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.70.0 (2026-12-02)
+
+### Added
+
+- [`Badge`](/react-native/components/badge) `glint`: a light that runs round the badge's outline, as an app marks a verified photo's label. A white line, bright at its head and fading along its tail, goes round once in about three seconds; on a badge that is not a label over a picture it runs in the label's ink. With reduced motion it stands still. On iOS, Android and the web.
+
+### Fixed
+
+- `theme.capInset` (see [`Text`](/react-native/components/text), Codex on 0.69.3): in a browser, a face still loading is measured each time rather than kept, so a call once it is in measures it; and a quoted family with a comma in its name (`"Brand,Display", serif`) is measured as written.
+
 ## @plexui/react-native 0.69.3 (2026-12-02)
 
 ### Fixed

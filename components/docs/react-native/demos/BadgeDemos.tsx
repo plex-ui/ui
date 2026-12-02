@@ -94,6 +94,17 @@ export const Overview = docsDemo(function Overview() {
  * screen the quiet label (iOS's tertiary fill with a hairline rim), the accent's solid one, and a label that leads
  * somewhere, its chevron after it.
  */
+// A verified photo's label: a light runs round its outline
+export function Glint() {
+  return (
+    <ImageBackground source={PHOTO} style={{ alignSelf: 'stretch', height: 180, borderRadius: 16, overflow: 'hidden', padding: 16, justifyContent: 'flex-end' }}>
+      <Badge variant="label" mobileMaterial="glass" glint>
+        Verified
+      </Badge>
+    </ImageBackground>
+  );
+}
+
 export function OverContent() {
   return (
     <View style={{ alignSelf: 'stretch', gap: 16 }}>

@@ -176,7 +176,7 @@ type WebPage = {
   document?: {
     createElement: (tag: string) => WebElement & { getContext?: (kind: string) => WebCanvas | null }
     body?: { appendChild: (node: WebElement) => void } | null
-    fonts?: { addEventListener?: (type: string, listener: () => void) => void }
+    fonts?: { addEventListener?: (type: string, listener: () => void) => void; status?: string; check?: (font: string) => boolean }
   }
   getComputedStyle?: (element: WebElement) => { fontFamily: string }
 }
@@ -185,6 +185,11 @@ let measuringCanvas: WebCanvas | null | undefined
 /** The insets measured, by stack and size: forgotten whenever the page's faces change (one loads, a fallback goes). */
 const measuredInsets = new Map<string, number>()
 let watchingFaces = false
+
+/** A stack's faces as written, a comma inside a quoted name kept in it (`"Brand,Display", serif`): each with its spaces. */
+function facesOf(stack: string) {
+  return stack.match(/(?:"[^"]*"|'[^']*'|[^,"'])+/g) ?? [stack]
+}
 
 /**
  * The stack a family draws in, in a browser: `System` as react-native-web expands it (its System stack, for none as
@@ -196,10 +201,9 @@ function pageStack(family: string | undefined) {
   const document = page?.document
   if (!document?.body || !page?.getComputedStyle) return null
   if (!family?.trim()) return WEB_SYSTEM_STACK
-  const stack = family
-    .split(/,\s*/)
-    .map((face) => (face.trim() === "System" ? WEB_SYSTEM_STACK : face))
-    .join(", ")
+  // Only a `System` entry changes: the rest stays as written, as react-native-web sets it
+  const faces = facesOf(family)
+  const stack = faces.some((face) => face.trim() === "System") ? faces.map((face) => (face.trim() === "System" ? WEB_SYSTEM_STACK : face)).join(",") : family
   if (!stack.includes("var(")) return stack
   const probe = document.createElement("span")
   probe.style.fontFamily = stack
@@ -230,7 +234,8 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
   const { fontBoundingBoxAscent: over, fontBoundingBoxDescent: under, actualBoundingBoxAscent: cap } = canvas.measureText("H")
   if (over == null || under == null || cap == null) return null
   const inset = (lineHeight - over - under) / 2 + over - cap
-  measuredInsets.set(key, inset)
+  // A face still loading draws in its fallback for now: measured, not kept, so a call once it is in measures it
+  if (document.fonts?.status !== "loading" && document.fonts?.check?.(canvas.font) !== false) measuredInsets.set(key, inset)
   return inset
 }
 
@@ -241,7 +246,7 @@ function firstFace(family: string | undefined, resolve: (css: string) => unknown
     const resolved = resolve(value)
     if (typeof resolved === "string" && resolved.trim() && !resolved.includes("var(")) value = resolved
   }
-  return value.split(",")[0].trim().replace(/^["']|["']$/g, "")
+  return (facesOf(value)[0] ?? "").trim().replace(/^["']|["']$/g, "")
 }
 
 /** A brand's metrics for a face: `--font-metrics-<family>`, its ascent, descent and cap height in em. */

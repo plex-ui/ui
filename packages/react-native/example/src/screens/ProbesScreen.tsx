@@ -153,6 +153,12 @@ export function ProbesScreen() {
         <Badge variant="label" mobileMaterial="clear" onPress={() => setPresses((count) => count + 1)} accessibilityLabel="7 days left" testID="badge-press">
           7d left
         </Badge>
+        {/* A verified photo's label: a light runs round its outline */}
+        <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12 }}>
+          <Badge variant="label" mobileMaterial="clear" glint testID="badge-glint">
+            Verified
+          </Badge>
+        </View>
       </View>
       <View style={{ width: 300 }}>
         <Toolbar placement="bottom" background="none" testID="narrow-bar">

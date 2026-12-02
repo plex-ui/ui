@@ -91,6 +91,21 @@ import { ImageBackground, View } from "react-native"
   <RNExample demo="badge/OverContent" />
 </ComponentPreview>
 
+### Glint
+
+<ComponentPreview details={<>
+  <p>A light that runs round the outline (<code>glint</code>), as an app marks a verified photo&apos;s label: a white line, bright at its head and fading along its tail, going round once in about three seconds. On a badge that is not a label over a picture it runs in the label&apos;s ink. With reduced motion it stands still.</p>
+</>} code={`import { Badge } from "@plexui/react-native"
+import { ImageBackground } from "react-native"
+
+<ImageBackground source={photo} style={{ height: 180, borderRadius: 16, overflow: "hidden", padding: 16, justifyContent: "flex-end" }}>
+  <Badge variant="label" mobileMaterial="glass" glint>
+    Verified
+  </Badge>
+</ImageBackground>`} previewMinHeight={220}>
+  <RNExample demo="badge/Glint" />
+</ComponentPreview>
+
 ### Brand badge
 
 A brand draws a badge of its own (the day a task was done, on a capsule under a title) with tokens round it, over a soft accent pill badge: <code>--badge-background</code>, <code>--badge-color</code>, <code>--badge-font-family</code> (<code>mono</code> for the brand&apos;s mono face), <code>--badge-font-weight</code>, <code>--badge-text-transform</code>, <code>--badge-letter-spacing</code>, and each size&apos;s own <code>--badge-size-md</code>, <code>--badge-font-size-md</code> and <code>--badge-gutter-md</code> (<code>sm</code>, <code>lg</code> and <code>xl</code> alike).
@@ -119,6 +134,7 @@ Both platforms' own badges are a count or a dot on a tab or an icon (TabBar draw
   { prop: "mobileMaterial", type: '"flat" | "glass" | "clear"', default: '"flat"', description: "A label over a picture: the platform's glass, or iOS's clear glass" },
   { prop: "onPress", type: "() => void", description: "Makes the badge a button that leads somewhere, with a chevron after its label" },
   { prop: "disclosure", type: "boolean", default: "true with onPress", description: "The chevron of a pressable badge" },
+  { prop: "glint", type: "boolean", default: "false", description: "A light running round the outline, white over a picture; still with reduced motion" },
   { prop: "accessibilityLabel", type: "string", description: "A pressable badge's name for screen readers" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the badge" },

@@ -3218,3 +3218,28 @@ test("the theme's cap inset takes the face the page resolves a family to", async
   expect(Math.abs(stack.title - measured.inter)).toBeLessThan(0.05)
 })
 
+/** A verified photo's label: a light runs round its outline, bright at its head and fading behind it. */
+test("a badge's glint goes round its outline", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const badge = page.getByTestId("badge-glint")
+  await badge.scrollIntoViewIfNeeded()
+  const parts = badge.locator("rect")
+  await expect(parts).toHaveCount(5)
+  const frame = await badge.boundingBox()
+  // The head's part: a tenth of the way round a capsule of the badge's size
+  const head = parts.nth(3)
+  const around = await head.evaluate((rect) => (rect as SVGRectElement).getTotalLength())
+  const width = frame!.width - 1
+  const height = frame!.height - 1
+  // (a browser's arc is a curve of its own, within a percent of the circle's)
+  const capsule = 2 * (width - height) + Math.PI * height
+  expect(Math.abs(around - capsule) / capsule).toBeLessThan(0.01)
+  const dash = await head.getAttribute("stroke-dasharray")
+  expect(Math.abs(Number(dash?.split(/[ ,]+/)[0]) - capsule * 0.09)).toBeLessThan(0.5)
+  // It moves on
+  const offset = async () => Number(await head.getAttribute("stroke-dashoffset"))
+  const first = await offset()
+  await page.waitForTimeout(400)
+  expect(Math.abs((await offset()) - first)).toBeGreaterThan(around * 0.05)
+})
+
