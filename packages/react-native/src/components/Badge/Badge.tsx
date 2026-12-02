@@ -8,7 +8,7 @@ import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { flattenChildren } from "../../internal/children"
 import { mirrored, useRTL } from "../../internal/direction"
 import { Glass, useAndroidClear } from "../../internal/Glass"
-import { Glint } from "../../internal/Glint"
+import { Glint, type GlintOptions } from "../../internal/Glint"
 import { curves } from "../../internal/motion"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -19,6 +19,9 @@ import { Text, TextColorProvider, type TextProps } from "../Text/Text"
 export type BadgeColor = "secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution"
 export type BadgeVariant = "solid" | "soft" | "outline" | "counter" | "label"
 export type BadgeSize = "sm" | "md" | "lg" | "xl"
+
+/** A badge's glint: its color, the line's width at its middle, how much of the outline it covers (0 to 1), one turn in ms, and the soft light inside the edge. */
+export type BadgeGlint = GlintOptions
 
 export type BadgeProps = {
   children: ReactNode
@@ -60,11 +63,14 @@ export type BadgeProps = {
   /** The chevron of a pressable badge. @default true with `onPress` */
   disclosure?: boolean
   /**
-   * A light that runs round the outline, as an app marks a verified photo's label: a white line bright at its head
-   * and fading along its tail, once round in about three seconds (still with reduced motion); white on a label in glass
-   * (`mobileMaterial` glass or clear, over a picture), in the label's ink on any other badge. @default false
+   * A light that runs round the outline, as an app marks a verified photo's label: a line full in its middle and fading
+   * and thinning toward both ends, over half the outline, once round in eight seconds at an even pace along the edge
+   * (still with reduced motion). White on a label in glass (`mobileMaterial` glass or
+   * clear, over a picture), in the label's ink on any other badge. `true`, or its look: `color`, `width`, `length`,
+   * `duration`, `glow`; a brand sets them with `--badge-glint-color`, `--badge-glint-width`, `--badge-glint-length`
+   * and `--badge-glint-duration` (ms). @default false
    */
-  glint?: boolean
+  glint?: boolean | BadgeGlint
   /** A pressable badge's name for screen readers, when its label alone would not say where it leads. */
   accessibilityLabel?: string
   testID?: string
@@ -357,8 +363,23 @@ function BadgeView({
   ) : labelBadge && colors.border ? (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 0.5, borderColor: colors.border, borderCurve: "continuous" }]} />
   ) : null
-  // The light round the outline: white on a label in glass (over a picture), the label's ink elsewhere
-  const light = glint ? <Glint radius={radius} color={labelBadge && material !== "flat" ? "#ffffff" : colors.text} /> : null
+  // The light round the outline: white on a label in glass (over a picture), the label's ink elsewhere; the brand's
+  // look under the badge's own
+  const glintLook: BadgeGlint = typeof glint === "object" && glint ? glint : {}
+  const glintNumber = (name: string) => {
+    const value = parseFloat(String(theme.token(name) ?? ""))
+    return Number.isFinite(value) ? value : undefined
+  }
+  const light = glint ? (
+    <Glint
+      radius={radius}
+      color={glintLook.color ?? theme.color("--badge-glint-color", labelBadge && material !== "flat" ? "#ffffff" : colors.text)}
+      width={glintLook.width ?? glintNumber("--badge-glint-width")}
+      length={glintLook.length ?? glintNumber("--badge-glint-length")}
+      duration={glintLook.duration ?? glintNumber("--badge-glint-duration")}
+      glow={glintLook.glow}
+    />
+  ) : null
   const boxStyle = [
     styles.badge,
     // A least height: a large text size grows the badge rather than cutting its label

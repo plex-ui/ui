@@ -3218,29 +3218,47 @@ test("the theme's cap inset takes the face the page resolves a family to", async
   expect(Math.abs(stack.title - measured.inter)).toBeLessThan(0.05)
 })
 
-/** A verified photo's label: a light runs round its outline, bright at its head and fading behind it. */
+/** A verified photo's label: a light runs round its outline, full in its middle, fading toward both ends. */
 test("a badge's glint goes round its outline", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const badge = page.getByTestId("badge-glint")
   await badge.scrollIntoViewIfNeeded()
-  const parts = badge.locator("rect")
-  await expect(parts).toHaveCount(5)
-  const frame = await badge.boundingBox()
-  // The head's part: a tenth of the way round a capsule of the badge's size
-  const head = parts.nth(3)
-  const around = await head.evaluate((rect) => (rect as SVGRectElement).getTotalLength())
-  const width = frame!.width - 1
-  const height = frame!.height - 1
-  // (a browser's arc is a curve of its own, within a percent of the circle's)
-  const capsule = 2 * (width - height) + Math.PI * height
-  expect(Math.abs(around - capsule) / capsule).toBeLessThan(0.01)
-  const dash = await head.getAttribute("stroke-dasharray")
-  expect(Math.abs(Number(dash?.split(/[ ,]+/)[0]) - capsule * 0.09)).toBeLessThan(0.5)
-  // It moves on
-  const offset = async () => Number(await head.getAttribute("stroke-dashoffset"))
-  const first = await offset()
+  const parts = badge.locator("path[stroke-dasharray]")
+  // The line's eight layers
+  await expect(parts).toHaveCount(8)
+  const read = () =>
+    parts.evaluateAll((paths) =>
+      paths.map((path) => {
+        const total = (path as SVGPathElement).getTotalLength()
+        const dash = Number(path.getAttribute("stroke-dasharray")!.split(/[ ,]+/)[0])
+        const from = -Number(path.getAttribute("stroke-dashoffset"))
+        return { total, dash, from, to: from + dash, color: path.getAttribute("stroke"), width: Number(path.getAttribute("stroke-width")) }
+      }),
+    )
+  const first = await read()
+  // Each layer stays on its path, twice round the outline, never across the path's end: the light never breaks
+  for (const part of first) {
+    expect(part.from).toBeGreaterThanOrEqual(-0.5)
+    expect(part.to).toBeLessThanOrEqual(part.total + 0.5)
+  }
+  // The line covers half the outline, white over the picture, 1 wide at its middle and thinner toward its ends
+  const line = first
+  const around = line[0].total / 2
+  expect(line[0].dash / around).toBeCloseTo(0.5, 1)
+  expect(line[0].color?.toLowerCase()).toBe("#ffffff")
+  expect(line[line.length - 1].width).toBeCloseTo(1, 2)
+  expect(line[0].width).toBeLessThan(0.6)
+  // It moves on at an even pace: once round in 8 seconds, a twentieth in 400 ms
   await page.waitForTimeout(400)
-  expect(Math.abs((await offset()) - first)).toBeGreaterThan(around * 0.05)
+  const next = await read()
+  const moved = (((next[0].from - line[0].from) % around) + around) % around
+  expect(moved / around).toBeGreaterThan(0.03)
+  expect(moved / around).toBeLessThan(0.09)
+  // Its look: a color, a width, the glow's five layers inside the edge under the line's eight
+  const look = page.getByTestId("badge-glint-look").locator("path[stroke-dasharray]")
+  await expect(look).toHaveCount(13)
+  expect((await look.last().getAttribute("stroke"))?.toLowerCase()).toBe("#ffd37a")
+  expect(Number(await look.last().getAttribute("stroke-width"))).toBeCloseTo(2, 2)
 })
 
 /** A small page control's and a card's measures, as their helpers give them, are the ones they draw. */

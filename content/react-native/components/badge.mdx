@@ -43,6 +43,35 @@ const label = counter ? "12" : (removing ? { none: "Design", icon: "Research" } 
   </Button>
 )}`
 
+export const labelsCode = `import { Badge } from "@plexui/react-native"
+import { Flask } from "@plexui/react-native/icons"
+import { ImageBackground } from "react-native"
+
+const [color, setColor] = useState<"secondary" | "success" | "warning" | "danger" | "info" | "discovery" | "caution">("secondary")
+const [variant, setVariant] = useState<"soft" | "solid" | "outline" | "counter" | "label">("label")
+const [size, setSize] = useState<"sm" | "md" | "lg" | "xl">("md")
+const [pill, setPill] = useState(true)
+const [material, setMaterial] = useState<"flat" | "glass" | "clear">("clear")
+const [leading, setLeading] = useState<"none" | "icon">("none")
+const [glint, setGlint] = useState(true)
+// The badge's own glint color, or one of these
+const [glintColor, setGlintColor] = useState<string | undefined>(undefined)
+const label = variant === "counter" ? "12" : variant === "label" ? "Verified" : { none: "New", icon: "Beta" }[leading]
+
+<ImageBackground source={photo} style={{ height: 220, borderRadius: 16, overflow: "hidden", padding: 16, justifyContent: "flex-end", alignItems: "flex-start" }}>
+  <Badge
+    color={color}
+    variant={variant}
+    size={size}
+    pill={pill}
+    mobileMaterial={variant === "label" ? material : undefined}
+    glint={glint ? { color: glintColor } : false}
+  >
+    {leading === "icon" && variant !== "counter" && <Flask />}
+    {label}
+  </Badge>
+</ImageBackground>`
+
 <UsageBlock>{`import { Badge } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
@@ -66,44 +95,15 @@ const label = counter ? "12" : (removing ? { none: "Design", icon: "Research" } 
   <RNExample demo="badge/Overview" />
 </ComponentPreview>
 
+<span id="glint" />
+
 ### Labels over content
 
 <ComponentPreview details={<>
-  <p>Labels over a picture and on the screen. Over the photo: the quiet label in the platform&apos;s glass (<code>mobileMaterial="glass"</code>), an accent label in glass tinted with the accent, and a page count in iOS&apos;s clear glass (<code>mobileMaterial="clear"</code>). Under it: the quiet label, the accent&apos;s solid one, and two labels that lead somewhere, each a button with its chevron; the first names where it leads with <code>accessibilityLabel</code>.</p>
-</>} code={`import { Badge } from "@plexui/react-native"
-import { ImageBackground, View } from "react-native"
-
-<ImageBackground source={photo} style={{ height: 180, borderRadius: 16, overflow: "hidden", padding: 12, justifyContent: "space-between" }}>
-  <View style={{ flexDirection: "row", gap: 8 }}>
-    <Badge variant="label" mobileMaterial="glass">2 km away</Badge>
-    <Badge variant="label" color="accent" mobileMaterial="glass">New</Badge>
-  </View>
-  <Badge variant="label" mobileMaterial="clear" style={{ alignSelf: "flex-end" }}>1/6</Badge>
-</ImageBackground>
-<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-  <Badge variant="label">Last seen today</Badge>
-  <Badge variant="label" color="accent">New</Badge>
-  <Badge variant="label" color="accent" onPress={openProfile} accessibilityLabel="Profile 72% complete, finish it">
-    72% complete
-  </Badge>
-  <Badge variant="label" onPress={openPlan}>Member</Badge>
-</View>`} previewMinHeight={300}>
+  <p>A label over a picture, with the Overview&apos;s settings: here a verified photo&apos;s label to start with, <code>variant="label"</code> in iOS&apos;s clear glass (<code>mobileMaterial="clear"</code>) with a glint. Over a picture the quiet label stands in the platform&apos;s glass (<code>mobileMaterial="glass"</code>), and a colored one in glass tinted with its color. On the screen it is the quiet label in the tertiary fill with a hairline rim (<code>flat</code>), as a last seen.</p>
+  <p><code>glint</code> runs a light round the outline: a line full in its middle and fading and thinning toward both ends, over half the outline, going round once in eight seconds at an even pace along the edge (slow round a capsule&apos;s ends, quick along its sides). It is white on a label in glass and runs in the label&apos;s ink on any other badge. Give it an object to set its look: <code>color</code>, <code>width</code> (the line at its middle, 1), <code>length</code> (the share of the outline it covers, 0.5), <code>duration</code> (one turn in ms, 8000) and <code>glow</code> (a soft light just inside the edge, off by default). A brand sets the same with <code>--badge-glint-color</code>, <code>--badge-glint-width</code>, <code>--badge-glint-length</code> and <code>--badge-glint-duration</code>. With reduced motion the light stands still on the label&apos;s start.</p>
+</>} code={labelsCode} previewMinHeight={300}>
   <RNExample demo="badge/OverContent" />
-</ComponentPreview>
-
-### Glint
-
-<ComponentPreview details={<>
-  <p>A light that runs round the outline (<code>glint</code>), as an app marks a verified photo&apos;s label: a white line, bright at its head and fading along its tail, going round once in about three seconds. It is white on a label in glass over a picture, and runs in the label&apos;s ink on any other badge. With reduced motion it stands still.</p>
-</>} code={`import { Badge } from "@plexui/react-native"
-import { ImageBackground } from "react-native"
-
-<ImageBackground source={photo} style={{ height: 180, borderRadius: 16, overflow: "hidden", padding: 16, justifyContent: "flex-end" }}>
-  <Badge variant="label" mobileMaterial="clear" glint>
-    Verified
-  </Badge>
-</ImageBackground>`} previewMinHeight={220}>
-  <RNExample demo="badge/Glint" />
 </ComponentPreview>
 
 ### Brand badge
@@ -134,7 +134,7 @@ Both platforms' own badges are a count or a dot on a tab or an icon (TabBar draw
   { prop: "mobileMaterial", type: '"flat" | "glass" | "clear"', default: '"flat"', description: "A label over a picture: the platform's glass, or iOS's clear glass" },
   { prop: "onPress", type: "() => void", description: "Makes the badge a button that leads somewhere, with a chevron after its label" },
   { prop: "disclosure", type: "boolean", default: "true with onPress", description: "The chevron of a pressable badge" },
-  { prop: "glint", type: "boolean", default: "false", description: "A light running round the outline: white on a label in glass, in the label's ink on any other badge; still with reduced motion" },
+  { prop: "glint", type: "boolean | { color?: string; width?: number; length?: number; duration?: number; glow?: boolean }", default: "false", description: "A light running round the outline, over half of it, once in 8 seconds: white on a label in glass, in the label's ink on any other badge; an object sets its color, its width at the middle (1), the share of the outline it covers (0.5), one turn in ms (8000) and a glow inside the edge (off); still with reduced motion" },
   { prop: "accessibilityLabel", type: "string", description: "A pressable badge's name for screen readers" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the badge" },

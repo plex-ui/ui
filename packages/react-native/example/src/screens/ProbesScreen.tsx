@@ -159,6 +159,11 @@ export function ProbesScreen() {
             Verified
           </Badge>
         </View>
+        <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12 }}>
+          <Badge variant="label" mobileMaterial="clear" glint={{ color: "#FFD37A", width: 2, glow: true }} testID="badge-glint-look">
+            Gold
+          </Badge>
+        </View>
       </View>
       <View style={{ width: 300 }}>
         <Toolbar placement="bottom" background="none" testID="narrow-bar">

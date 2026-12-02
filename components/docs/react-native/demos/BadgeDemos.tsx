@@ -94,45 +94,57 @@ export const Overview = docsDemo(function Overview() {
  * screen the quiet label (iOS's tertiary fill with a hairline rim), the accent's solid one, and a label that leads
  * somewhere, its chevron after it.
  */
-// A verified photo's label: a light runs round its outline
-export function Glint() {
-  return (
-    <ImageBackground source={PHOTO} style={{ alignSelf: 'stretch', height: 180, borderRadius: 16, overflow: 'hidden', padding: 16, justifyContent: 'flex-end' }}>
-      <Badge variant="label" mobileMaterial="clear" glint>
-        Verified
-      </Badge>
-    </ImageBackground>
-  );
-}
+// The glint's color: the badge's own (white on a label in glass, its ink otherwise), or one of these
+const GLINT_COLORS = ['auto', 'white', 'gold', 'blue'] as const;
+const GLINT_INK = { auto: undefined, white: '#FFFFFF', gold: '#FFD37A', blue: '#9CC8FF' } as const;
 
-export function OverContent() {
+/**
+ * Labels over content, over a picture: one badge with the Overview's settings, set as a verified photo's label (a
+ * label in clear glass with a glint) to start with; `glint` runs a light round its outline, in its own color or one of
+ * the glint colors.
+ */
+export const OverContent = docsDemo(function OverContent() {
+  const [color, setColor] = useState<(typeof COLORS)[number]>('secondary');
+  const [variant, setVariant] = useState<(typeof VARIANTS)[number]>('label');
+  const [size, setSize] = useState<(typeof SIZES)[number]>('md');
+  const [pill, setPill] = useState(true);
+  const [leading, setLeading] = useState<(typeof LEADING_OPTIONS)[number]>('none');
+  const [material, setMaterial] = useState<(typeof MATERIALS)[number]>('clear');
+  const [glint, setGlint] = useState(true);
+  const [glintColor, setGlintColor] = useState<(typeof GLINT_COLORS)[number]>('auto');
+  const counter = variant === 'counter';
+  const labelVariant = variant === 'label';
+  const label = counter ? '12' : labelVariant ? 'Verified' : LABELS[leading];
   return (
-    <View style={{ alignSelf: 'stretch', gap: 16 }}>
-      <ImageBackground source={PHOTO} style={{ height: 180, borderRadius: 16, overflow: 'hidden', padding: 12, justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Badge variant="label" mobileMaterial="glass">
-            2 km away
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <DemoControlSelect name="color" options={COLORS} value={color} onChange={setColor} />
+        <Segments name="variant" options={VARIANTS} value={variant} onChange={setVariant} />
+        {!counter && !labelVariant && <Segments name="size" options={SIZES} value={size} onChange={setSize} />}
+        {!counter && !labelVariant && <DemoControlBoolean name="pill" value={pill} onChange={setPill} />}
+        {labelVariant && <Segments name="mobileMaterial" options={MATERIALS} value={material} onChange={setMaterial} />}
+        {!counter && <Segments name="leading" options={LEADING_OPTIONS} value={leading} onChange={setLeading} />}
+        <DemoControlBoolean name="glint" value={glint} onChange={setGlint} />
+        {glint && <Segments name="glint color" options={GLINT_COLORS} value={glintColor} onChange={setGlintColor} />}
+      </div>
+      <RNScreen minHeight={220}>
+        <ImageBackground
+          source={PHOTO}
+          style={{ alignSelf: 'stretch', height: 220, borderRadius: 16, overflow: 'hidden', padding: 16, justifyContent: 'flex-end', alignItems: 'flex-start' }}
+        >
+          <Badge
+            color={color}
+            variant={variant}
+            size={size}
+            pill={pill}
+            mobileMaterial={labelVariant ? material : undefined}
+            glint={glint ? { color: GLINT_INK[glintColor] } : false}
+          >
+            {leading === 'icon' && !counter && <Flask />}
+            {label}
           </Badge>
-          <Badge variant="label" color="accent" mobileMaterial="glass">
-            New
-          </Badge>
-        </View>
-        <Badge variant="label" mobileMaterial="clear" style={{ alignSelf: 'flex-end' }}>
-          1/6
-        </Badge>
-      </ImageBackground>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <Badge variant="label">Last seen today</Badge>
-        <Badge variant="label" color="accent">
-          New
-        </Badge>
-        <Badge variant="label" color="accent" onPress={() => {}} accessibilityLabel="Profile 72% complete, finish it">
-          72% complete
-        </Badge>
-        <Badge variant="label" onPress={() => {}}>
-          Member
-        </Badge>
-      </View>
-    </View>
+        </ImageBackground>
+      </RNScreen>
+    </>
   );
-}
+});

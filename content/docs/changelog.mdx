@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.72.0 (2026-12-02)
+
+### Added
+
+- [`Badge`](/react-native/components/badge) `glint` takes its look: `glint={{ color, width, length, duration, glow }}`, the light's color, the line's width at its middle (1), the share of the outline it covers (0.5), one turn in ms (8000) and a soft light inside the edge (off). A brand sets them with `--badge-glint-color`, `--badge-glint-width`, `--badge-glint-length` and `--badge-glint-duration`. `BadgeGlint` is its type.
+
+### Changed
+
+- [`Badge`](/react-native/components/badge) `glint` is drawn anew. It is a line over half the outline, solid in its middle and fading and thinning evenly toward both ends. It goes round once in eight seconds, clockwise, at an even pace along the edge (slow round a capsule's ends, quick along its sides). It was a comet with a stepped tail, three times as fast, and broke where it crossed the start of the outline: the light now runs on the outline drawn twice round, so it never crosses a path's end. It starts, and with reduced motion stands, on the label's start.
+- The [Badge](/react-native/components/badge) page's Labels over content example takes the Overview's settings and the glint, over a picture.
+
 ## @plexui/react-native 0.71.0 (2026-12-02)
 
 ### Added
