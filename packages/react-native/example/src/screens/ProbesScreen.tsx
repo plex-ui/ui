@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
-import { Animated, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native"
+import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native"
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
@@ -1370,6 +1370,10 @@ function SectionHeadingProbe() {
       <ThemeProvider brand={{ tokens: { "--section-heading-font-weight": "400" } }}>
         <SectionHeading testID="heading-weight">Regular weight</SectionHeading>
       </ThemeProvider>
+      {/* The brand's own face: not tracked as the system's at this size */}
+      <ThemeProvider brand={{ tokens: { "--section-heading-font-family": "Georgia" } }}>
+        <SectionHeading testID="heading-brand">In the brand's face</SectionHeading>
+      </ThemeProvider>
       <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
     </View>
   )
@@ -1466,11 +1470,24 @@ function PressCancelProbe() {
   const [buttons, setButtons] = useState(0)
   const [held, setHeld] = useState(false)
   const [segment, setSegment] = useState("day")
+  const [pulled, setPulled] = useState(0)
+  const [pressIns, setPressIns] = useState(0)
+  const [singles, setSingles] = useState(0)
+  // A sheet around the card that a drag down pulls, as one that closes by a swipe down takes it
+  const [sheet] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, gesture) => Math.abs(gesture.dy) > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onPanResponderMove: (_, gesture) => setPulled(Math.round(gesture.dy)),
+    }),
+  )
   return (
-    <View>
+    <View {...sheet.panHandlers}>
       <Pressable
         onPress={() => setCards((count) => count + 1)}
-        onPressIn={() => setHeld(true)}
+        onPressIn={() => {
+          setHeld(true)
+          setPressIns((count) => count + 1)
+        }}
         onPressOut={() => setHeld(false)}
         testID="press-cancel-card"
         style={{ padding: 8 }}
@@ -1493,6 +1510,14 @@ function PressCancelProbe() {
         </Pager>
       </Pressable>
       <Text variant="footnote" color="secondary" testID="press-cancel-state">{`${held ? "Held" : "Free"}, card ${cards}, button ${buttons}, page ${page}, ${segment}`}</Text>
+      <Text variant="footnote" color="secondary" testID="press-cancel-sheet">{`Pulled ${pulled}, pressed in ${pressIns}`}</Text>
+      {/* A card round a pager of one photo: a drag on it is the pager's still */}
+      <Pressable onPress={() => setSingles((count) => count + 1)} testID="press-cancel-single-card" style={{ padding: 8 }}>
+        <Pager page={0} onPageChange={() => {}} testID="press-cancel-single" style={{ height: 60 }}>
+          <View style={{ flex: 1, backgroundColor: "rgba(120, 120, 128, 0.16)" }} />
+        </Pager>
+      </Pressable>
+      <Text variant="footnote" color="secondary" testID="press-cancel-single-state">{`Single card ${singles}`}</Text>
     </View>
   )
 }

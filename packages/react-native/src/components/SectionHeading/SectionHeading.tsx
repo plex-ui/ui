@@ -60,7 +60,8 @@ const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-androi
 /**
  * The heading of a page's section, as iOS 26's Music and App Store set one over a row of cards: the title in Title 2
  * bold (22/28; Material's Title Large on Android), in the brand's display face where it sets `--section-heading-font-family`
- * (and its weight, where it sets `--section-heading-font-weight`: a face of one weight is not made bold),
+ * (and its weight, where it sets `--section-heading-font-weight`: a face of one weight is not made bold; untracked, or
+ * as `--section-heading-letter-spacing` says),
  * 32 under the section before it and 12 over its content (`--section-heading-space-before`, `--section-heading-space-after`,
  * and `-android` on Android), to what the content shows when it says the room it keeps inside its frame (`contentInsets`). With `onPress` it opens the whole collection, a chevron after the title (an arrow at the
  * end on Android). Announced as a header, or as a button when it opens something.
@@ -79,6 +80,12 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
   const weight = weightName(brandWeight) ?? (android ? "regular" : "bold")
   const numeric = brandWeight != null && /^[1-9]00$/.test(String(brandWeight).trim()) ? (String(brandWeight).trim() as TextStyle["fontWeight"]) : null
   const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: numeric ?? WEIGHT[weight] } : null
+  // The tracking: the brand's (`--section-heading-letter-spacing`), none in its own face (a display face is drawn as it
+  // is, not tracked as the system's at this size), the system face's at this size otherwise; in points, or in `em` of
+  // the heading's size
+  const spacingToken = String(theme.token(token(theme, "--section-heading-letter-spacing")) ?? "").trim()
+  const spacing = parseFloat(spacingToken) * (/em$/i.test(spacingToken) && !/rem$/i.test(spacingToken) ? fontSize : 1)
+  const tracking = Number.isFinite(spacing) ? { letterSpacing: spacing } : face ? { letterSpacing: 0 } : null
   // The space runs to what the content shows: the room it keeps inside its frame is taken off
   const space = {
     marginTop: first ? 0 : Math.max(0, theme.length(token(theme, "--section-heading-space-before"), 32) - (contentInsets?.before ?? 0)),
@@ -89,7 +96,7 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
       accessibilityRole={onPress ? undefined : "header"}
       weight={weight}
       numberOfLines={2}
-      style={[{ fontSize, lineHeight, flexShrink: 1 }, face]}
+      style={[{ fontSize, lineHeight, flexShrink: 1 }, face, tracking]}
     >
       {children}
     </Text>

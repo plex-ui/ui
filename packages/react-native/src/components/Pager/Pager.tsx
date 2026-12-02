@@ -220,7 +220,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     restRef.current = restLater
   })
   useEffect(() => {
-    if (Platform.OS !== "web" || !scrollEnabled || count < 2 || !width) return
+    // A pager of one page is a scroll still (iOS bounces it): a press on it is held back and let go as on more pages
+    if (Platform.OS !== "web" || !scrollEnabled || count < 1 || !width) return
     const node = scrollNode(scroller.current)
     const view = webWindow()
     if (!node || !view) return
@@ -232,8 +233,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     }
     const down = (event: WebPointer) => {
       // A press on a page is the pager's once it moves, any way: a card around it and a button on it let go
-      watchPress(event, view)
-      if (!takesMouseDrag(event, "x")) return
+      watchPress(event, view, "x", node)
+      if (count < 2 || !takesMouseDrag(event, "x")) return
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: node.scrollLeft, moved: false, trail: [{ x: event.clientX, t: event.timeStamp }] }
       view.addEventListener("pointermove", move, true)
       view.addEventListener("pointerup", up, true)

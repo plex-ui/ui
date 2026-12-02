@@ -3025,6 +3025,10 @@ test("a section heading takes the brand's weight", async ({ page }) => {
   await page.getByTestId("heading-weight").scrollIntoViewIfNeeded()
   expect(await faceOf("heading-plain")).toContain("Inter_700Bold")
   expect(await faceOf("heading-weight")).toContain("Inter_400Regular")
+  // The brand's own face is not tracked as the system's at 22
+  const trackingOf = (id: string) => page.getByTestId(id).getByRole("heading").evaluate((node) => parseFloat(getComputedStyle(node).letterSpacing) || 0)
+  expect(await trackingOf("heading-plain")).toBeLessThan(0)
+  expect(await trackingOf("heading-brand")).toBe(0)
 })
 
 /** A bottom scroll edge under buttons that float higher: iOS's bar edge raised to 46 above their top, full below. */
@@ -3051,5 +3055,54 @@ test("a bottom scroll edge reaches 46 above the floating buttons' top, as iOS's 
   const veil = look.masks[look.masks.length - 1]
   expect(veil).toContain("50px")
   expect(veil).toMatch(/rgba\(0, 0, 0, 0\) 164px/)
+})
+
+/** A mouse press in a pager is held back as UIScrollView holds its content's touches back; a drag down is the sheet's. */
+test("a press in a pager is held back: a drag at once lights nothing, a drag down pulls the sheet round it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("press-cancel-pager")
+  await pager.scrollIntoViewIfNeeded()
+  const state = page.getByTestId("press-cancel-state")
+  const sheet = page.getByTestId("press-cancel-sheet")
+  const scrolled = () => pager.evaluate((node) => [node, ...node.querySelectorAll("*")].find((element) => element.scrollWidth > element.clientWidth + 1)?.scrollLeft)
+  const frame = await box(page, "press-cancel-pager")
+  const x = frame.left + frame.width - 24
+  const y = frame.top + 12
+  // Dragged at once: the card never shows its press
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 40, y, { steps: 2 })
+  await page.waitForTimeout(250)
+  await expect(sheet).toHaveText("Pulled 0, pressed in 0")
+  await page.mouse.up()
+  await expect.poll(scrolled).toBe(0)
+  // Dragged down: across the pager, the sheet round it takes it
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x, y + 40, { steps: 5 })
+  await expect.poll(async () => Number((await sheet.textContent())?.match(/Pulled (-?\d+)/)?.[1])).toBeGreaterThan(25)
+  await page.mouse.up()
+  await expect(state).toHaveText("Free, card 0, button 0, page 0, day")
+  expect(await sheet.textContent()).toMatch(/pressed in 0$/)
+  // Held still, the press shows, and a click presses the card
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await expect(state).toHaveText(/^Held,/)
+  await page.mouse.up()
+  await expect(state).toHaveText("Free, card 1, button 0, page 0, day")
+  // A quick click presses too
+  await page.mouse.click(x, y)
+  await expect(state).toHaveText("Free, card 2, button 0, page 0, day")
+  // A pager of one photo: a drag on it presses nothing, a click presses the card
+  const single = await box(page, "press-cancel-single")
+  const singleState = page.getByTestId("press-cancel-single-state")
+  await page.mouse.move(single.left + single.width / 2, single.top + 20)
+  await page.mouse.down()
+  await page.mouse.move(single.left + single.width / 2 - 60, single.top + 20, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+  await expect(singleState).toHaveText("Single card 0")
+  await page.mouse.click(single.left + single.width / 2, single.top + 20)
+  await expect(singleState).toHaveText("Single card 1")
 })
 

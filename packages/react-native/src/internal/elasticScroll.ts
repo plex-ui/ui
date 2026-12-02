@@ -185,7 +185,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const { low, high } = range()
     if (high - low < 1) return
     // A press in a scroll that can move is the scroll's once it moves, any way
-    watchPress(event, view)
+    watchPress(event, view, horizontal ? "x" : "y", node)
     if (!takesMouseDrag(event, horizontal ? "x" : "y")) return
     drag = {
       id: event.pointerId,

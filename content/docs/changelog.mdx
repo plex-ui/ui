@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.68.0 (2026-12-02)
+
+### Added
+
+- [`SectionHeading`](/react-native/components/section-heading) `--section-heading-letter-spacing` (`-android` on Android): the heading's tracking, in points or in `em` of its size. In the brand's own face (`--section-heading-font-family`) it is untracked by default, no longer tracked as the system face at that size.
+
+### Changed
+
+- [`Pager`](/react-native/components/pager) and [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser (the elastic [`Toolbar`](/react-native/components/toolbar) row and [`AvatarStrip`](/react-native/components/conversation-list) too): a mouse press on them is held back from what it presses for a moment, as UIScrollView delays its content's touches (`delaysContentTouches`, about 150ms with react-native-web's own wait). A drag started at once lights nothing, a card round the scroll no longer flashing its press; a press held still shows; a quick click presses as ever.
+- A [`Pager`](/react-native/components/pager) of one page holds back and lets go of a press as one of more pages does (iOS bounces it); `scrollEnabled={false}` still leaves presses alone.
+
+### Fixed
+
+- A mouse drag across a [`Pager`](/react-native/components/pager) or an [`ElasticScrollView`](/react-native/components/elastic-scroll-view) (up or down over a pager) reaches what is round it again: a sheet that closes by a pull down takes it, as on iOS. Since 0.65.0 the press's let go also stopped react-native-web from following the rest of the drag, so no responder round the scroll could take it. Across the scroll the press is now handed on to the responders; along it, it is the scroll's as before.
+
 ## @plexui/react-native 0.67.1 (2026-12-02)
 
 ### Added
