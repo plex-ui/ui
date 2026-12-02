@@ -193,6 +193,9 @@ export function ProbesScreen() {
           <Badge variant="label" size="xl" glint={{ motion: "spectrum", colors: ["red", "rgba(0, 0, 255, 0.5)"], width: 2, glow: true }} testID="badge-glint-spectrum-look">
             Own
           </Badge>
+          <Badge variant="label" size="xl" glint={{ motion: "spectrum", glow: false }} testID="badge-glint-spectrum-plain">
+            Plain
+          </Badge>
         </View>
         {/* A glass capsule lifts under the finger, as Maps' filters */}
         <View style={{ flexDirection: "row", padding: 8, backgroundColor: "#ECECF1", borderRadius: 8 }}>

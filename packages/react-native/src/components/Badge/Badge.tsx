@@ -76,7 +76,8 @@ export type BadgeProps = {
    * rest. `motion: "orbit"` runs a line round the outline instead, over half of it, once round in eight seconds (both
    * still with reduced motion). `motion: "spectrum"` lights the whole outline in colors blending into each other that
    * flow round it clockwise, once round in 7.5 seconds, as Spotify rings its Wrapped chip: peach, light blue,
-   * violet and green by default, or `colors`. White on a label in glass (`mobileMaterial` glass or clear, over a
+   * violet and green by default, or `colors`, in a 1.5pt line with a faint glow inside it in the same colors, so it
+   * shows on a label's own color too. White on a label in glass (`mobileMaterial` glass or clear, over a
    * picture), in the label's ink on any other badge. `true`, or its look: `motion`, `color`, `colors`, `width`,
    * `length`, `duration`, `pause`, `glow`; a brand sets them with `--badge-glint-motion`, `--badge-glint-color`,
    * `--badge-glint-colors` (comma separated), `--badge-glint-width`, `--badge-glint-length`, `--badge-glint-duration`

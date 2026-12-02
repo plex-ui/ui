@@ -3470,7 +3470,8 @@ test("a badge's glint goes on after the badge was hidden and shown again", async
 
 /**
  * A spectrum, as Spotify rings its Wrapped chip: the whole outline lit in peach, light blue, violet and green, each
- * blending into the next, flowing round it clockwise once in 7.5 seconds.
+ * blending into the next, flowing round it clockwise once in 7.5 seconds. Its line is 1.5 with a glow inside it, so it
+ * shows on a label's own color as well as on a dark one, and it reaches the badge's edges.
  */
 test("a badge's spectrum glint lights its whole outline in colors that flow round it", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "dark", screen: "probes" })
@@ -3489,17 +3490,31 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
           offset: Number(path.getAttribute("stroke-dashoffset")),
           stroke: (path.getAttribute("stroke") ?? "").toLowerCase(),
           width: Number(path.getAttribute("stroke-width")),
+          // The glow's dashes are in a group faint as a whole
+          group: Number(path.parentElement?.getAttribute("opacity") ?? 1),
         }
       }),
     }))
   const before = await read()
-  const first = before.parts
-  // Dashes end to end, one turn of the outline together, a 1pt line
+  const first = before.parts.filter((part) => part.group === 1)
+  // Dashes end to end, one turn of the outline together, every 2pt or so, a 1.5pt line
   expect(first.length).toBeGreaterThanOrEqual(24)
   const turn = first[0].turn
+  expect(first.length).toBeGreaterThanOrEqual(Math.round(turn / 2) - 1)
   const covered = first.reduce((sum, part) => sum + part.dash - 0.5, 0)
   expect(covered / turn).toBeCloseTo(1, 2)
-  expect(first.every((part) => part.width === 1)).toBe(true)
+  expect(first.every((part) => part.width === 1.5)).toBe(true)
+  // The glow on by default: a ring of dashes twice as wide inside the line, faint as a whole (0.3), each dash opaque
+  const glowing = before.parts.filter((part) => part.group < 1)
+  expect(glowing.length).toBeGreaterThanOrEqual(12)
+  expect(glowing.every((part) => part.width === 3 && part.group === 0.3)).toBe(true)
+  // The drawing fills the badge to its edges, though a browser measures the badge in whole pixels
+  const fits = await badge.evaluate((el) => {
+    const outer = el.getBoundingClientRect()
+    const svg = el.querySelector("svg")!.getBoundingClientRect()
+    return [svg.width - outer.width, svg.height - outer.height, svg.x - outer.x]
+  })
+  for (const gap of fits) expect(Math.abs(gap)).toBeLessThan(0.05)
   // The colors: the measured peach on the first, and four distinct hues among them
   const rgb = (value: string) => {
     const hex = /^#([0-9a-f]{6})$/.exec(value)
@@ -3519,20 +3534,23 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
   // All move on together, clockwise (the offsets fall), at a turn in 7.5 seconds; a turn's end starts the next
   await page.waitForTimeout(750)
   const after = await read()
-  const moved = after.parts.map((part, index) => (((first[index].offset - part.offset) % turn) + turn) % turn)
+  const moved = after.parts.filter((part) => part.group === 1).map((part, index) => (((first[index].offset - part.offset) % turn) + turn) % turn)
   for (const step of moved) expect(step).toBeCloseTo(moved[0], 1)
   const pace = moved[0] / turn / ((after.at - before.at) / 1000)
   expect(pace).toBeGreaterThan(1 / 7.5 / 1.6)
   expect(pace).toBeLessThan((1 / 7.5) * 1.6)
   // Its own colors in any form (a name, a translucent rgba), blended as a gradient, a wider line and a glow inside it
   const look = page.getByTestId("badge-glint-spectrum-look").locator("path[stroke-dasharray]")
-  const own = await look.evaluateAll((paths) => paths.map((path) => ({ stroke: path.getAttribute("stroke"), width: Number(path.getAttribute("stroke-width")), opacity: Number(path.getAttribute("stroke-opacity") ?? 1) })))
+  const own = await look.evaluateAll((paths) =>
+    paths.map((path) => ({ stroke: path.getAttribute("stroke"), width: Number(path.getAttribute("stroke-width")), opacity: Number(path.parentElement?.getAttribute("opacity") ?? 1) })),
+  )
   const line = own.filter((part) => part.opacity === 1)
   const glow = own.filter((part) => part.opacity < 1)
-  // The glow ring lies inside the line, so it is shorter and has fewer dashes
-  expect(glow.length).toBeGreaterThanOrEqual(24)
+  // The glow ring lies inside the line, its dashes twice as long
+  expect(glow.length).toBeGreaterThanOrEqual(12)
   expect(glow.length).toBeLessThan(line.length)
   expect(line.every((part) => part.width === 2)).toBe(true)
+  expect(glow.every((part) => part.width === 4)).toBe(true)
   expect(rgb((line[0].stroke ?? "").toLowerCase())).toEqual([255, 0, 0])
   // Halfway to the translucent blue: a violet, not a block of either, and half as far clear
   const half = line[Math.round(line.length / 4)].stroke ?? ""
@@ -3540,6 +3558,10 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
   expect(red).toBeGreaterThan(60)
   expect(blue).toBeGreaterThan(60)
   expect(Number(/, ([\d.]+)\)$/.exec(half)?.[1])).toBeCloseTo(0.75, 1)
+  // `glow: false` takes the glow away: the line alone
+  const plain = page.getByTestId("badge-glint-spectrum-plain")
+  await expect(plain.locator("path[stroke-dasharray]").first()).toBeAttached()
+  expect(await plain.locator("g[opacity] path").count()).toBe(0)
 })
 
 /** An orbit: a light runs round the outline, full in its middle, fading toward both ends. */

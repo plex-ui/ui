@@ -51,7 +51,7 @@ export type GlintOptions = {
    * @default SPECTRUM_COLORS: peach, light blue, violet and green, as Spotify rings its Wrapped chip
    */
   colors?: readonly string[]
-  /** The line's thickness at the light's middle, in points. @default 1 */
+  /** The line's thickness at the light's middle, in points: 1, a spectrum's 1.5. */
   width?: number
   /**
    * How much the light covers, from 0 to 1, full in its middle and fading toward both ends: a sweep's width as a share
@@ -62,7 +62,7 @@ export type GlintOptions = {
   duration?: number
   /** The rest between two sweeps, in ms. @default 2000 */
   pause?: number
-  /** A soft light just inside the edge, under the line. @default false */
+  /** A soft light just inside the edge, under the line: off, on for a spectrum. */
   glow?: boolean
 }
 
@@ -75,7 +75,10 @@ const ORBIT = { length: 0.5, duration: 8000 }
  * blue, violet and olive green round a 1pt line, once round in about 7.5 seconds, clockwise.
  */
 export const SPECTRUM_COLORS = ["#ECB86E", "#8FBDEB", "#7869D2", "#5E7A3E", "#8FBDEB", "#7869D2", "#5E7A3E"] as const
-const SPECTRUM = { duration: 7500, step: 3, fewest: 24, most: 72, glow: 0.25 }
+// Its line 1.5 and its glow on: Spotify's 1pt ring on a 32pt chip is on a dark fill; on a label's own color (a green
+// verified label) a 1pt line in these colors drowns. Its dashes every 2pt along the line (each a color a little
+// further on), every 4 along the faint glow
+const SPECTRUM = { duration: 7500, width: 1.5, step: 2, glowStep: 4, fewest: 24, most: 120, glow: 0.3 }
 
 /**
  * The line as layers, each a share of the lit length, all centred on the light's middle: the shortest the widest, so
@@ -141,11 +144,11 @@ export function Glint({
   radius,
   motion = "sweep",
   color = "#ffffff",
-  width: line = 1,
+  width,
   length,
   duration,
   pause = SWEEP.pause,
-  glow = false,
+  glow,
   colors = SPECTRUM_COLORS,
 }: GlintOptions & { radius: number; color?: string }) {
   const theme = useTheme()
@@ -156,6 +159,8 @@ export function Glint({
   const still = theme.reducedMotion
   const spectrum = motion === "spectrum"
   const sweep = motion !== "orbit" && !spectrum
+  const line = width ?? (spectrum ? SPECTRUM.width : 1)
+  const glowing = glow ?? spectrum
   const period = sweep ? Math.max(200, duration ?? SWEEP.duration) : Math.max(500, duration ?? (spectrum ? SPECTRUM.duration : ORBIT.duration))
   const rest = sweep ? Math.max(0, pause) : 0
   // Drawn only while the box has a size: hidden (a screen pushed over it, `display: none`) it is 0 by 0 and its light
@@ -175,14 +180,18 @@ export function Glint({
   }
   const lit = Math.max(0.05, Math.min(1, length ?? (sweep ? SWEEP.length : ORBIT.length)))
   let shape = null
+  // The drawing fills the box as it stands: a browser gives the box's size in whole pixels, so a badge 29.34 wide
+  // measures 29, and a drawing 29 wide would stop short of its right edge. The drawing keeps the size it was
+  // measured at and stretches to the box (a third of a point at most)
+  const fit = box ? { width: "100%", height: "100%", viewBox: `0 0 ${box.width} ${box.height}`, preserveAspectRatio: "none" } : {}
   if (box && drawn && spectrum) {
     // The outline in short dashes, each a color between two of `colors`, end to end; all move on together, one turn
     // round in `duration`. The path goes three times round, so a dash starting anywhere in the first turn travels a
     // whole turn and never reaches the path's end, and the loop starts again where it left off
     const palette = colors.length > 0 ? colors : SPECTRUM_COLORS
-    const ring = (inset: number, width: number, opacity: number, key: string) => {
+    const ring = (inset: number, thickness: number, step: number, key: string) => {
       const path = outline(inset, inset, box.width - 2 * inset, box.height - 2 * inset, radius - inset, 3)
-      const count = Math.max(SPECTRUM.fewest, Math.min(SPECTRUM.most, Math.round(path.length / SPECTRUM.step)))
+      const count = Math.max(SPECTRUM.fewest, Math.min(SPECTRUM.most, Math.round(path.length / step)))
       const dash = path.length / count
       return Array.from({ length: count }, (_, index) => {
         // Its color: as far between two of the colors as the dash is between their places round the outline
@@ -197,8 +206,7 @@ export function Glint({
             d={path.d}
             fill="none"
             stroke={blend(from, to, at - Math.floor(at))}
-            strokeOpacity={opacity}
-            strokeWidth={width}
+            strokeWidth={thickness}
             // A hair longer than its share, so two dashes meet without a seam
             strokeDasharray={[dash + 0.5, 4 * path.length]}
             strokeDashoffset={offset as unknown as number}
@@ -207,10 +215,11 @@ export function Glint({
       })
     }
     shape = (
-      <Svg width={box.width} height={box.height}>
-        {/* The glow: a wider, faint ring just inside the line, in the same colors */}
-        {glow ? ring(line + 0.75, 2 * line, SPECTRUM.glow, "glow") : null}
-        {ring(line / 2, line, 1, "line")}
+      <Svg {...fit}>
+        {/* The glow: a wider ring just inside the line, in the same colors, faint as a whole (its dashes overlap a hair
+            to meet without a seam; faint each, the overlaps would show) */}
+        {glowing ? <G opacity={SPECTRUM.glow}>{ring(line + 0.75, 2 * line, SPECTRUM.glowStep, "glow")}</G> : null}
+        {ring(line / 2, line, SPECTRUM.step, "line")}
       </Svg>
     )
   } else if (box && drawn && sweep) {
@@ -238,7 +247,7 @@ export function Glint({
       </G>
     )
     shape = (
-      <Svg width={width} height={height}>
+      <Svg {...fit}>
         <Defs>
           {/* Full in the light's middle, fading toward both sides, quicker near it: a bright glint, not a wash */}
           <LinearGradient id={`${id}-fade`} x1="0" y1="0" x2="1" y2="0">
@@ -249,7 +258,7 @@ export function Glint({
             <Stop offset="1" stopColor={color} stopOpacity={0} />
           </LinearGradient>
         </Defs>
-        {glow ? light("glow", line, 3 * line, SWEEP_GLOW) : null}
+        {glowing ? light("glow", line, 3 * line, SWEEP_GLOW) : null}
         {light("edge", 0, line, 1)}
       </Svg>
     )
@@ -295,9 +304,9 @@ export function Glint({
       width: line * (0.5 + (0.5 * (index + 1)) / LAYERS),
     }))
     shape = (
-      <Svg width={box.width} height={box.height}>
+      <Svg {...fit}>
         {/* The glow: a wider, faint line just inside the edge, in layers as the line is, so it too fades smoothly */}
-        {glow ? layers(line + 0.75, GLOW.map((part) => ({ ...part, width: part.width * line }))) : null}
+        {glowing ? layers(line + 0.75, GLOW.map((part) => ({ ...part, width: part.width * line }))) : null}
         {layers(line / 2, core)}
       </Svg>
     )
