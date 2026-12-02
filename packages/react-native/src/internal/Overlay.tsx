@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react"
 import { Animated, Easing, Modal, Platform, StyleSheet, View, type BlurEvent, type EasingFunction, type ViewStyle } from "react-native"
 import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
@@ -318,7 +318,8 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
           style: styles.entry,
         }
       : NO_FOCUS
-  useKeptTyping(Platform.OS === "web" && motion === "menu" && show)
+  const root = useRef<ComponentRef<typeof View>>(null)
+  useKeptTyping(Platform.OS === "web" && motion === "menu" && show, root)
   const timing = overlayTiming(theme, motion)
   // A sheet's and a dialog's opening is timed from its first frame drawn; a menu's own clock starts as it is placed
   const { mounted, progress } = usePresence(show, { ...timing, enter: enter ?? timing.enter, exit: exit ?? timing.exit, exitEasing: exitEasing ?? timing.exitEasing }, motion !== "menu", restored)
@@ -360,6 +361,7 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
       {mounted ? (
         // A closing overlay takes no more touches: an action cannot run twice while it fades
         <View
+          ref={root}
           style={StyleSheet.absoluteFill}
           pointerEvents={show ? "box-none" : "none"}
           onAccessibilityEscape={show ? (onBack ?? (dismissible ? onDismiss : undefined)) : undefined}
@@ -462,15 +464,21 @@ type FocusTarget = { focus(options?: { preventScroll?: boolean }): void; isConne
 type FocusPage = { activeElement?: unknown }
 type FocusWindow = { document?: FocusPage; addEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void; removeEventListener(type: string, listener: (event: FocusSeen) => void, capture: boolean): void }
 type FocusSeen = { target: unknown; stopImmediatePropagation(): void }
+type KeySeen = FocusSeen & { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault(): void }
+type FocusScope = { querySelector(selector: string): FocusTarget | null; querySelectorAll(selector: string): ArrayLike<FocusTarget & { getAttribute(name: string): string | null }> }
+/** The keys that take a menu over from the field it left the focus in: the focus goes into the menu. */
+const MENU_KEYS = new Set(["Tab", "Enter", "ArrowDown", "ArrowUp", "Home", "End"])
 
 /**
  * A menu a pointer opens leaves a text field its focus, as an iOS menu leaves the first responder: the keyboard stays
  * up under it and the field keeps its caret. React Native Web's Modal traps the focus in an overlay (its first
  * element, and back from anywhere outside it); while the menu is open the field keeps the focus, and the trap is not
  * told of it. The menu's items still take a click; a text field inside the menu (a search) takes the focus as usual,
- * and a menu opened from the keyboard takes it as before.
+ * and a menu opened from the keyboard takes it as before. Keys that move through a menu (Tab, the arrows, Home, End)
+ * or press in it (Enter) take it over from the field: the focus goes into the menu (the arrows and Home and End to
+ * its first or last item), and Enter does not send the field's draft under it.
  */
-function useKeptTyping(open: boolean) {
+function useKeptTyping(open: boolean, root: { current: unknown }) {
   useLayoutEffect(() => {
     const page = globalThis as unknown as FocusWindow
     const field = page.document?.activeElement
@@ -485,11 +493,7 @@ function useKeptTyping(open: boolean) {
       // Only an element's focus: the window's own (the page coming back to the front) is not one
       if (target?.nodeType !== 1 || kept.isConnected === false) return
       // A field of the menu's own takes the focus, and the menu keeps it from there
-      if (isTypingElement(target)) {
-        page.removeEventListener("focus", watch, true)
-        page.removeEventListener("mousedown", press as (event: FocusSeen) => void, true)
-        return
-      }
+      if (isTypingElement(target)) return release()
       event.stopImmediatePropagation()
       kept.focus({ preventScroll: true })
     }
@@ -497,11 +501,27 @@ function useKeptTyping(open: boolean) {
     const press = (event: FocusSeen & { preventDefault(): void }) => {
       if (!isTypingElement(event.target)) event.preventDefault()
     }
-    page.addEventListener("focus", watch, true)
-    page.addEventListener("mousedown", press as (event: FocusSeen) => void, true)
-    return () => {
+    const keys = (event: KeySeen) => {
+      if (!MENU_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || page.document?.activeElement !== field) return
+      const scope = root.current as Partial<FocusScope> | null
+      const menu = scope?.querySelector?.('[role="menu"]')
+      if (!menu) return
+      release()
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      const found = (menu as unknown as Pick<FocusScope, "querySelectorAll">).querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')
+      const items = Array.from(found).filter((item) => item.getAttribute("aria-disabled") !== "true")
+      const to = event.key === "ArrowDown" || event.key === "Home" ? items[0] : event.key === "ArrowUp" || event.key === "End" ? items[items.length - 1] : undefined
+      ;(to ?? menu).focus()
+    }
+    const release = () => {
       page.removeEventListener("focus", watch, true)
       page.removeEventListener("mousedown", press as (event: FocusSeen) => void, true)
+      page.removeEventListener("keydown", keys as (event: FocusSeen) => void, true)
     }
-  }, [open])
+    page.addEventListener("focus", watch, true)
+    page.addEventListener("mousedown", press as (event: FocusSeen) => void, true)
+    page.addEventListener("keydown", keys as (event: FocusSeen) => void, true)
+    return release
+  }, [open, root])
 }

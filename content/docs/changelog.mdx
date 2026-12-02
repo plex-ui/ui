@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.95.2 (2026-12-02)
+
+### Fixed
+
+- [`ContextMenu`](/react-native/components/context-menu) in a browser: a menu that left a text field its focus lets the keyboard take it over. Tab, the arrows, Home, End and Enter move the focus into the menu (an arrow to its first or last item); before, every focus outside the field went back to it, so the keyboard could not reach the items and Enter sent the field's draft.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a mouse wheel's notches in pixels each turn a page again, whatever their size and however slow the next comes. Only a trackpad's run of events takes the inertia after it as spent.
+
 ## @plexui/react-native 0.95.1 (2026-12-02)
 
 ### Fixed

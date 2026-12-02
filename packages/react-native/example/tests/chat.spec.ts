@@ -1638,4 +1638,19 @@ test("a message's menu opened by a hold leaves the composer its focus", async ({
   await expect(page.getByRole("menu")).toHaveCount(0)
   await expect(page.getByText(/Last: Copy/)).toBeVisible()
   expect(await typing()).toBe("TEXTAREA")
+  // The keyboard takes the menu over: an arrow goes to its first item, Enter presses it (and sends no draft), and the
+  // focus comes back to the field
+  await hold()
+  await page.keyboard.press("ArrowDown")
+  await expect(page.getByRole("menuitem", { name: "Reply" })).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("menu")).toHaveCount(0)
+  await expect(page.getByText(/Last: Reply/)).toBeVisible()
+  await expect(field).toBeFocused()
+  // Tab takes the focus into the menu too
+  await hold()
+  await page.keyboard.press("Tab")
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="menu"]') != null)).toBe(true)
+  await page.keyboard.press("Escape")
+  await expect(field).toBeFocused()
 })

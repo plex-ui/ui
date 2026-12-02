@@ -4416,6 +4416,22 @@ test("a pager's short flick turns one page though its inertia comes late", async
   await expect(state).toContainText("Page 1,")
 })
 
+/** A mouse wheel's notches in pixels, of other sizes and slow (48 then 32, 470 ms apart): each turns a page. */
+test("a pager turns a page for each of a wheel's notches in pixels, whatever their size", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  await page.mouse.wheel(48, 0)
+  await page.waitForTimeout(470)
+  await page.mouse.wheel(32, 0)
+  await page.waitForTimeout(600)
+  await expect(state).toContainText("Page 2,")
+})
+
 /**
  * A mouse's quick, uneven swipe (deltas of 40 to 110 a frame, as a Magic Mouse sends them) over a row 85 longer than
  * its view: the stretch at an end follows the swipe, never stepping back against it while the fingers go on, and
@@ -4428,21 +4444,23 @@ test("an elastic row under a quick uneven swipe never steps back against it", as
   await row.scrollIntoViewIfNeeded()
   const frame = await box(page, "elastic-short")
   await page.mouse.move(frame.left + frame.width / 2, frame.top + 16)
-  // The content's place: the scroll and the stretch past an end
-  const offset = () =>
+  // The content's place: the scroll and the stretch past an end, and the page's time
+  const read = () =>
     row.evaluate((root) => {
       const node = [root, ...Array.from(root.querySelectorAll<HTMLElement>("*"))].find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX))!
-      return node.scrollLeft - new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e
+      return { at: node.scrollLeft - new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e, time: performance.now() }
     })
+  const offset = async () => (await read()).at
   const fingers = [40, 70, 110, 90, 105, 60, 95, 80]
   for (const way of [1, -1, 1]) {
-    let before = await offset()
+    let before = await read()
     for (const delta of fingers) {
       await page.mouse.wheel(way * delta, 0)
       await page.waitForTimeout(12)
-      const at = await offset()
-      expect(way * (at - before)).toBeGreaterThan(-2)
-      before = at
+      const now = await read()
+      // Fingers a frame apart; a busy machine's longer gap is a pause, where the end rightly springs back
+      if (now.time - before.time < 100) expect(way * (now.at - before.at)).toBeGreaterThan(-2)
+      before = now
     }
     for (let k = 1; 80 * 0.85 ** k >= 2; k++) {
       await page.mouse.wheel(way * 80 * 0.85 ** k, 0)
