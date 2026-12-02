@@ -1507,3 +1507,90 @@ test("Android group chat: a message's menu with who reacted at its first row's e
   expect(who.pictures[0].x - (label!.x + label!.width)).toBeGreaterThanOrEqual(12)
   expect(label!.height).toBeLessThan(24)
 })
+
+/**
+ * A reply, a role, an edited mark and a thread's count, as the messenger draws them on iOS (measured at 3x): the quote
+ * a box 40 tall with corners of 4, a stripe of 3 and its fill the quoted author's color at 10%, the author and the
+ * words (14 on 17) at baselines 15.67 and 32.67 under its top, 9 in; 7 under the name's baseline, 11 under the
+ * bubble's top without a name, the words' first baseline 21.67 under it; the role 13 in the time's color on the
+ * name's baseline, 1 in from the words' end; the arrow on the time's baseline, the count 4.6 after it, the time 5
+ * after the count, "edited" before the time.
+ */
+test("iOS: a reply's quote over the words, a role by the name, an edited mark and a thread's count by the time", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const quote = page.getByTestId("chat-reply-in-reply")
+  await quote.scrollIntoViewIfNeeded()
+  const bubbleBox = await box(page, "chat-reply-in")
+  const name = await textBaseline(page, "chat-reply-in", /^Sam$/)
+  const q = (await quote.boundingBox())!
+  expect(q.y - name.baseline).toBeCloseTo(7, 0)
+  expect(q.height).toBeCloseTo(40, 1)
+  expect(q.x - bubbleBox.x).toBeCloseTo(10, 1)
+  expect(bubbleBox.x + bubbleBox.width - (q.x + q.width)).toBeCloseTo(10, 1)
+  const look = await quote.evaluate((element) => {
+    const style = getComputedStyle(element)
+    const stripe = element.firstElementChild as HTMLElement
+    return { radius: style.borderTopLeftRadius, fill: style.backgroundColor, stripe: stripe.getBoundingClientRect().width, ink: getComputedStyle(stripe).backgroundColor }
+  })
+  expect(look.radius).toBe("4px")
+  expect(look.stripe).toBeCloseTo(3, 1)
+  // Anna's color, as her name's in the group, at 10%
+  expect(look.fill).toBe(look.ink.replace("rgb(", "rgba(").replace(")", ", 0.1)"))
+  const title = await textBaseline(page, "chat-reply-in-reply", /^Anna$/)
+  const words = await textBaseline(page, "chat-reply-in-reply", /^Who's up/)
+  expect(title.baseline - q.y).toBeCloseTo(47 / 3, 0)
+  expect(words.baseline - q.y).toBeCloseTo(98 / 3, 0)
+  expect(title.x - q.x).toBeCloseTo(9, 0)
+  expect(title.color).toBe(look.ink)
+  const text = await textBaseline(page, "chat-reply-in", /^Me, if the boat/)
+  expect(text.baseline - (q.y + q.height)).toBeCloseTo(65 / 3, 0)
+  // The role on the name's baseline, 13 in the time's color, 1 in from the words' end
+  const role = await textBaseline(page, "chat-reply-in", /^admin$/)
+  const roleBox = (await page.getByTestId("chat-reply-in").getByText("admin", { exact: true }).boundingBox())!
+  expect(role.baseline).toBeCloseTo(name.baseline, 0)
+  expect(role.size).toBe(13)
+  expect(bubbleBox.x + bubbleBox.width - (roleBox.x + roleBox.width)).toBeCloseTo(11, 0)
+  const time = await textBaseline(page, "chat-reply-in", /^edited 09:44$/)
+  expect(role.color).toBe(time.color)
+  // The edited mark before the time, in its text
+  await expect(page.getByTestId("chat-reply-in").getByText("edited 09:44", { exact: true })).toBeVisible()
+  // The thread's count: the arrow standing on the time's baseline, its count 4.6 after it, the time 5 after the count
+  const mark = page.getByTestId("chat-reply-in").getByLabel("3 replies", { exact: true })
+  const arrow = (await mark.locator("svg").boundingBox())!
+  const count = await textBaseline(page, "chat-reply-in", /^3$/)
+  const countBox = (await page.getByTestId("chat-reply-in").getByText("3", { exact: true }).boundingBox())!
+  expect(arrow.y + arrow.height).toBeCloseTo(time.baseline, 0)
+  expect(arrow.width).toBeCloseTo(10.5, 1)
+  expect(countBox.x - (arrow.x + arrow.width)).toBeCloseTo(4.6, 0)
+  expect(count.baseline).toBeCloseTo(time.baseline, 0)
+  expect(time.x - (countBox.x + countBox.width)).toBeCloseTo(5, 0)
+  // Without a name the quote stands 11 under the bubble's top
+  const plain = (await page.getByTestId("chat-reply-plain-reply").boundingBox())!
+  expect(plain.y - (await box(page, "chat-reply-plain")).y).toBeCloseTo(11, 0)
+  // Read as a reply on its own; a press takes the app to the quoted message
+  await expect(page.getByTestId("chat-reply-plain-reply")).toHaveAttribute("aria-label", "Reply to Sam: Me, if the boat has room")
+  await quote.click()
+  await expect(page.getByText(/Quote pressed: 1/)).toBeVisible()
+  // In the reader's own bubble the quote is the bubble's darker green
+  const own = await page.getByTestId("chat-reply-out-reply").evaluate((element) => getComputedStyle(element.firstElementChild!).backgroundColor)
+  expect(own).toBe("rgb(0, 167, 0)")
+  // A bubble with a name of its own reads them all in it, in order; 1,200 shortened to 1K
+  await expect(page.getByTestId("chat-reply-named-bubble")).toHaveAttribute("aria-label", "Leo, owner, Leo's plan, 1200 replies, 09:47")
+  await expect(page.getByTestId("chat-reply-named").getByText("1K", { exact: true })).toBeVisible()
+})
+
+/** On Android the quote is Material's, corners of 8 and a stripe of 4 in the primary, and the role follows the name over the bubble. */
+test("Android: a reply's quote in the primary, and the role after the name over the bubble", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  const quote = page.getByTestId("chat-reply-in-reply")
+  await quote.scrollIntoViewIfNeeded()
+  const look = await quote.evaluate((element) => {
+    const stripe = element.firstElementChild as HTMLElement
+    return { radius: getComputedStyle(element).borderTopLeftRadius, stripe: stripe.getBoundingClientRect().width }
+  })
+  expect(look).toEqual({ radius: "8px", stripe: 4 })
+  const name = (await page.getByTestId("chat-reply-in").getByText("Sam", { exact: true }).first().boundingBox())!
+  const role = (await page.getByTestId("chat-reply-in").getByText("admin", { exact: true }).boundingBox())!
+  expect(role.x - (name.x + name.width)).toBeCloseTo(6, 0)
+  expect(role.y + role.height).toBeLessThan((await box(page, "chat-reply-in")).y)
+})

@@ -18,7 +18,7 @@ import {
 } from "react-native"
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
-import { flattenChildren } from "../../internal/children"
+import { flattenChildren, textOf } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
 import { NO_HOLD } from "../../internal/noSelect"
 import { Pressable } from "../../internal/Pressable"
@@ -41,6 +41,18 @@ export type MessageReceipt = "sending" | "sent" | "read"
 
 /** A message's place in a run of messages from one sender, close in time. */
 export type MessageGroup = "single" | "first" | "middle" | "last"
+
+/** The message a message answers, quoted in its bubble over its words. */
+export type MessageReply = {
+  /** Who wrote it: the quote's title, in their color. */
+  author: ReactNode
+  /** Its words, on one line cut at its end ("Photo" for a picture). */
+  text: ReactNode
+  /** The quote's color in an incoming bubble, as an `Avatar`'s `color`: by default the one its author's name keys to. */
+  color?: AvatarColor
+  /** A press on the quote: the app takes the conversation to the message it quotes. */
+  onPress?: () => void
+}
 
 export type MessageProps = {
   /** `outgoing` stands at the trailing side in the sender's color; `incoming` at the leading side in gray. @default "incoming" */
@@ -80,6 +92,32 @@ export type MessageProps = {
    * its code keys to the person, the same as a gradient `Avatar`'s for that name, so a name and its picture match.
    */
   authorColor?: AvatarColor
+  /**
+   * The sender's role in the group ("owner", "admin"), with `author`: on iOS at the end of the name's line, 13 regular
+   * in the time's color on the name's baseline, at least 10 after the name; on Android after the name over the bubble.
+   */
+  role?: ReactNode
+  /**
+   * The message it answers, quoted in the bubble over its words, as the messenger's: on iOS a box 40 tall with
+   * corners of 4, a stripe of 3 at its start and its fill the quoted author's color at 10%, the author (semibold 14,
+   * in their color) over the words (14), one line each, 9 in; 7 under the name's baseline, or 11 under the bubble's
+   * top without a name, the words' first baseline 21.67 under it. In an outgoing bubble the bubble's own accent. On
+   * Android a box with corners of 8 and a stripe of 4 in the primary. Not over a photo (`media`).
+   */
+  reply?: MessageReply
+  /** The quote's name for assistive technologies, before its author and words. @default "Reply to" */
+  replyLabel?: string
+  /** Changed after it was sent: the word `editedLabel` before the time, as the messenger marks it. Drawn with `time`. */
+  edited?: boolean
+  /** The edited mark's word. @default "edited" */
+  editedLabel?: string
+  /**
+   * How many answer it in its thread: an arrow and the count before the time (shortened past 1,000: 1K, 3M), as the
+   * messenger's comments count. Drawn with `time`.
+   */
+  replies?: number
+  /** The count's words for assistive technologies. @default "1 reply", "3 replies" */
+  repliesLabel?: (count: number) => string
   /**
    * The sender's picture in a group chat (an `Avatar`), beside the last bubble of a run (`group` "single" or "last"),
    * its foot on the bubble's (under a photo whose reactions stand outside it, on their last row's, where the messenger's
@@ -254,9 +292,9 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
 /**
  * The messenger's own bubble in its classic day theme, from its code and on its conversations at 3x: 225,255,199
  * under black words, the time its green 0,140,9 at 80%, the checks 25,199,0, the reactions' green 63,195,59 (the
- * others' at 12% over the bubble).
+ * others' at 12% over the bubble), a quote's name and stripe its darker green 0,167,0 (its accent text).
  */
-const CLASSIC_OUTGOING = { background: "#e1ffc7", color: "#000000", secondary: "rgba(0, 140, 9, 0.8)", check: "#19c700", accent: "#3fc33b", wash: 0.12 } as const
+const CLASSIC_OUTGOING = { background: "#e1ffc7", color: "#000000", secondary: "rgba(0, 140, 9, 0.8)", check: "#19c700", accent: "#3fc33b", accentText: "#00a700", wash: 0.12 } as const
 
 /**
  * An outgoing bubble's colors: its fill and words, its time (`secondary`), its checks and the accent of what is drawn
@@ -265,25 +303,29 @@ const CLASSIC_OUTGOING = { background: "#e1ffc7", color: "#000000", secondary: "
  * words' color for all of them, the time at 65%, as the messenger's bubbles in an accent do. Each has its token:
  * `--message-outgoing-secondary-color`, `--message-outgoing-check-color`, `--message-outgoing-accent-color`.
  */
-function outgoingColors(theme: Theme): { background: string; color: string; secondary: string; check: string; accent: string; wash: number } {
+type OutgoingColors = { background: string; color: string; secondary: string; check: string; accent: string; accentText: string; wash: number }
+function outgoingColors(theme: Theme): OutgoingColors {
   const own = theme.color("--message-outgoing-background", "")
-  const tokens = (base: { background: string; color: string; secondary: string; check: string; accent: string; wash: number }) => ({
+  const accentSet = theme.color("--message-outgoing-accent-color", "")
+  const tokens = (base: OutgoingColors): OutgoingColors => ({
     background: base.background,
     color: base.color,
     secondary: theme.color("--message-outgoing-secondary-color", base.secondary),
     check: theme.color("--message-outgoing-check-color", base.check),
-    accent: theme.color("--message-outgoing-accent-color", base.accent),
+    accent: accentSet || base.accent,
+    accentText: accentSet || base.accentText,
     wash: base.wash,
   })
   if (!own && theme.isAndroid) {
     const variant = theme.material.onSurfaceVariant
     const color = theme.color("--message-outgoing-color", theme.material.onSurface)
-    return tokens({ background: theme.material.primaryContainer, color, secondary: variant, check: variant, accent: theme.material.primary, wash: 0.1 })
+    const primary = theme.material.primary
+    return tokens({ background: theme.material.primaryContainer, color, secondary: variant, check: variant, accent: primary, accentText: primary, wash: 0.1 })
   }
   if (!own && theme.scheme !== "dark") return tokens({ ...CLASSIC_OUTGOING, color: theme.color("--message-outgoing-color", CLASSIC_OUTGOING.color) })
   const color = theme.color("--message-outgoing-color", theme.isAndroid ? theme.material.onSurface : theme.color("--color-text-accent-solid", "#ffffff"))
   const secondary = withAlpha(color, 0.65)
-  return tokens({ background: own || theme.colors.accent, color, secondary, check: theme.isAndroid ? secondary : color, accent: color, wash: 0.1 })
+  return tokens({ background: own || theme.colors.accent, color, secondary, check: theme.isAndroid ? secondary : color, accent: color, accentText: color, wash: 0.1 })
 }
 
 /**
@@ -416,6 +458,15 @@ type BubbleProps = {
   /** The name inside the bubble over its content (iOS), in its color. */
   author?: ReactNode
   authorColor?: string
+  role?: ReactNode
+  reply?: MessageReply
+  replyLabel: string
+  edited: boolean
+  editedLabel: string
+  replies?: number
+  repliesLabel: (count: number) => string
+  /** The quote's test id: the message's own with -reply. */
+  replyTestID?: string
   receipt?: MessageReceipt
   receiptLabel?: string
   onPress?: (event: GestureResponderEvent) => void
@@ -425,7 +476,31 @@ type BubbleProps = {
 } & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole">
 
 /** The bubble alone: what a touch and hold lifts for the context menu, drawn again from its props. */
-function Bubble({ direction, group, media, children, reacted, time, author, authorColor, receipt, receiptLabel, onPress, onLongPress, style, testID, ...given }: BubbleProps) {
+function Bubble({
+  direction,
+  group,
+  media,
+  children,
+  reacted,
+  time,
+  author,
+  authorColor,
+  role,
+  reply,
+  replyLabel,
+  edited,
+  editedLabel,
+  replies,
+  repliesLabel,
+  replyTestID,
+  receipt,
+  receiptLabel,
+  onPress,
+  onLongPress,
+  style,
+  testID,
+  ...given
+}: BubbleProps) {
   const theme = useTheme()
   const m = metrics(theme)
   const colors = messageColors(theme, direction)
@@ -467,29 +542,45 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   const checksWords = checks != null ? (receiptLabel ?? RECEIPT_WORDS[checks]) : null
   const hasAuthor = author != null && author !== false
   const authorWords = hasAuthor && (typeof author === "string" || typeof author === "number") ? String(author) : null
+  const hasRole = hasAuthor && role != null && role !== false
+  const roleWords = hasRole ? textOf(role) || null : null
+  // The quote, over the words (none over a photo)
+  const quoted = reply != null && !media ? reply : null
+  const replyWords = quoted ? `${replyLabel} ${[textOf(quoted.author), textOf(quoted.text)].filter(Boolean).join(": ")}` : null
+  // The thread's count and the edited mark stand before the time, drawn with it
+  const answered = timed && replies != null && replies > 0 ? Math.round(replies) : 0
+  const repliesWords = answered > 0 ? repliesLabel(answered) : null
+  const editedWords = timed && edited ? editedLabel : null
   // A bubble with a name of its own reads the name inside it first, the time and the checks after it
   const a11y =
     given.accessibilityLabel != null
-      ? { ...given, accessibilityLabel: [authorWords, given.accessibilityLabel, timeWords, checksWords].filter((part) => part != null).join(", ") }
+      ? {
+          ...given,
+          accessibilityLabel: [authorWords, roleWords, replyWords, given.accessibilityLabel, repliesWords, editedWords, timeWords, checksWords]
+            .filter((part) => part != null)
+            .join(", "),
+        }
       : given
   const named = a11y.accessibilityLabel != null
   const timeInk = timeColor(theme, direction)
   const timeText = (color: string) => (
     <Text weight="regular" numberOfLines={1} style={{ fontSize: MESSAGE_TIME.size, lineHeight: MESSAGE_TIME.lineHeight, color }}>
+      {editedWords != null ? `${editedWords} ` : null}
       {time}
     </Text>
   )
   // The time and its checks: the drawn time is not read again where the words or the bubble's name read it; the
-  // checks are read on their own, or in the bubble's name
+  // checks and the thread's count are read on their own, or in the bubble's name
   const timeBlock = (color: string, checksColor: string, hideTime: boolean, style: StyleProp<ViewStyle>) =>
-    checks == null ? (
+    checks == null && answered === 0 ? (
       <View pointerEvents="none" {...(hideTime ? UNSEEN : null)} style={style}>
         {timeText(color)}
       </View>
     ) : (
       <View pointerEvents="none" style={[style, styles.timeRow]}>
+        {answered > 0 ? <RepliesMark count={answered} color={color} label={named ? undefined : (repliesWords ?? undefined)} /> : null}
         <View {...(hideTime ? UNSEEN : null)}>{timeText(color)}</View>
-        <Receipt receipt={checks} color={checksColor} label={named ? undefined : (checksWords ?? undefined)} />
+        {checks != null ? <Receipt receipt={checks} color={checksColor} label={named ? undefined : (checksWords ?? undefined)} /> : null}
       </View>
     )
   // The checks are the outgoing bubble's own (its green by day on iOS, opaque in its ink in the accent), the time's
@@ -517,30 +608,72 @@ function Bubble({ direction, group, media, children, reacted, time, author, auth
   // reader reads it with the words. On the web its line is the time's own, so the small copy does not make the last
   // line taller. It is a run of its own (a first-strong isolate), so it stays at the paragraph's end after words of the
   // other direction ("Hello שלום" in a left-to-right layout), where the time is drawn, rather than joining their run
+  // The thread's count and the edited mark keep their room too, before the time: the arrow and its gap two figure
+  // spaces and a narrow one, a figure each of the count, a no-break and a narrow space before the time
+  const repliesRoom =
+    answered > 0 ? `\u2007\u2007\u202f${"\u2007".repeat(formatReplies(answered).length)}${/[KM]$/.test(formatReplies(answered)) ? "\u202f" : ""}\u00a0\u202f` : ""
+  const editedRoom = editedWords != null ? `${editedWords.replace(/ /g, "\u00a0")}\u00a0` : ""
   const room =
     timeAt === "line" && timeWords != null ? (
       <RNText style={{ fontSize: MESSAGE_TIME.size, letterSpacing: theme.tracking(MESSAGE_TIME.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: MESSAGE_TIME.lineHeight } : null) }}>
-        {` \u2068${theme.isAndroid ? "\u00a0" : "\u202f"}${timeWords.replace(/ /g, "\u00a0")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
+        {` \u2068${theme.isAndroid ? "\u00a0" : "\u202f"}${repliesRoom}${editedRoom}${timeWords.replace(/ /g, "\u00a0")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
       </RNText>
     ) : null
-  // The name over the words, as the messenger sets it: one line in its color, the words' first baseline under it
+  // The name over the words, as the messenger sets it: one line in its color, the words' first baseline under it (a
+  // quote 7 under its baseline); a role at the line's end, on its baseline in the time's color
+  const nameFoot = m.authorLineHeight - baselineIn(m.authorLineHeight, m.authorSize)
   const authorLine = hasAuthor ? (
-    <View style={{ marginBottom: m.authorGap }}>
+    <View style={[hasRole ? styles.authorRow : null, { marginBottom: quoted ? MESSAGE_REPLY.underName - nameFoot : m.authorGap }]}>
       <TextColorProvider value={authorColor ?? colors.color}>
         {hasWords(author) ? (
-          <Text weight="semibold" numberOfLines={1} style={{ fontSize: m.authorSize, lineHeight: m.authorLineHeight, color: authorColor ?? colors.color }}>
+          <Text
+            weight="semibold"
+            numberOfLines={1}
+            style={[{ fontSize: m.authorSize, lineHeight: m.authorLineHeight, color: authorColor ?? colors.color }, hasRole ? styles.authorName : null]}
+          >
             {author}
           </Text>
         ) : (
           author
         )}
       </TextColorProvider>
+      {hasRole ? (
+        <View {...(named ? UNSEEN : null)} style={styles.role}>
+          <TextColorProvider value={timeInk}>
+            <Text
+              weight="regular"
+              numberOfLines={1}
+              style={{
+                fontSize: MESSAGE_ROLE.size,
+                lineHeight: m.authorLineHeight,
+                color: timeInk,
+                marginTop: baselineIn(m.authorLineHeight, m.authorSize) - baselineIn(m.authorLineHeight, MESSAGE_ROLE.size),
+              }}
+            >
+              {role}
+            </Text>
+          </TextColorProvider>
+        </View>
+      ) : null}
     </View>
   ) : null
-  const padTop = hasAuthor ? m.authorTop : m.padTop
+  const quote = quoted ? (
+    <ReplyQuote
+      reply={quoted}
+      ink={outgoing ? outgoingColors(theme).accentText : theme.isAndroid ? theme.material.primary : authorInk(theme, quoted.author, quoted.color)}
+      words={colors.color}
+      label={replyWords!}
+      hidden={named}
+      // The words' first baseline 21.67 under it (iOS), Material's 4 on Android
+      style={{ marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap }}
+      testID={replyTestID}
+    />
+  ) : null
+  const padTop = hasAuthor ? m.authorTop : quoted && !theme.isAndroid ? MESSAGE_REPLY.alone : m.padTop
   const content = (
     <TextColorProvider value={colors.color}>
       {authorLine}
+      {quote}
       {words ? (
         <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>
           {children}
@@ -740,6 +873,13 @@ function MessageRoot({
   retryLabel = "Try Again",
   author,
   authorColor,
+  role,
+  reply,
+  replyLabel = "Reply to",
+  edited = false,
+  editedLabel = "edited",
+  replies,
+  repliesLabel = repliesWords,
   avatar,
   receipt,
   receiptLabel,
@@ -785,6 +925,14 @@ function MessageRoot({
       // The reader's own bubble names in its ink (white in the accent), as the messenger's accent text in it: the
       // seven colors are the others' names, on the incoming gray
       authorColor={authorInside && !outgoing ? authorInk(theme, author, authorColor) : undefined}
+      role={authorInside ? role : undefined}
+      reply={reply}
+      replyLabel={replyLabel}
+      edited={edited}
+      editedLabel={editedLabel}
+      replies={replies}
+      repliesLabel={repliesLabel}
+      replyTestID={testID ? `${testID}-reply` : undefined}
       // A message not sent has no checks, as the messenger's: its mark beside the bubble tells it
       receipt={failed ? undefined : receipt}
       receiptLabel={receiptLabel}
@@ -844,7 +992,8 @@ function MessageRoot({
       )}
     </TextColorProvider>
   )
-  const statusColor = failed ? danger : theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
+  const captionInk = theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
+  const statusColor = failed ? danger : captionInk
   // The status stands under the bubble's body, in from its side; a mark beside the bubble moves it in with the body
   const inset = m.statusInset + (mark ? MARK + MARK_GAP : 0)
   return (
@@ -867,8 +1016,15 @@ function MessageRoot({
       ]}
     >
       {hasAuthor && !authorInside ? (
-        <View style={{ paddingHorizontal: m.padX, marginBottom: theme.isAndroid ? 4 : 2 }}>
-          {caption(author, theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary"))}
+        <View style={[{ paddingHorizontal: m.padX, marginBottom: theme.isAndroid ? 4 : 2 }, role != null && role !== false ? styles.captionRow : null]}>
+          {caption(author, captionInk)}
+          {role != null && role !== false ? (
+            <TextColorProvider value={captionInk}>
+              <Text variant={theme.isAndroid ? "caption1" : "caption2"} weight="regular" style={{ color: captionInk, marginStart: MESSAGE_ROLE.captionGap }}>
+                {role}
+              </Text>
+            </TextColorProvider>
+          ) : null}
         </View>
       ) : null}
       <View style={[styles.line, { maxWidth: `${m.maxWidth}%` }, outgoing ? styles.lineOutgoing : null]}>
@@ -1207,6 +1363,125 @@ const RECEIPT_WORDS: Record<MessageReceipt, string> = { sending: "Sending", sent
  * the time and 1 over the checks' box. Still with reduced motion.
  */
 export const MESSAGE_CLOCK = { size: 11, stroke: 1, start: 3, rise: 1, hourFrom: 3, hour: 6000, minute: 1000 } as const
+
+/**
+ * The messenger's quote of the message a message answers, measured on its conversations at 3x and from its code. iOS:
+ * a box 40 tall with corners of 4, a stripe of 3 at its start, its fill the quote's color at 10%; the author semibold
+ * 14 in that color over the words 14, on lines of 17, their baselines 15.67 and 32.67 under its top, 9 in and 8 from
+ * its end; 7 under the name's baseline, or 11 under the bubble's top without a name; the words' first baseline 21.67
+ * under it. Android: Material's, corners of 8, a stripe of 4, its two lines of 20 with 4 over and under them, 12 in
+ * and 8 from its end, 4 over the words.
+ */
+export const MESSAGE_REPLY = {
+  height: 40,
+  radius: 4,
+  stripe: 3,
+  inset: 9,
+  end: 8,
+  size: 14,
+  lineHeight: 17,
+  titleBaseline: 47 / 3,
+  wash: 0.1,
+  underName: 7,
+  alone: 11,
+  android: { radius: 8, stripe: 4, padding: 4, inset: 12, end: 8, lineHeight: 20, gap: 4 },
+} as const
+
+/** The quote over a message's words: a button to the quoted message where the app takes a press. */
+function ReplyQuote({
+  reply,
+  ink,
+  words,
+  label,
+  hidden,
+  style,
+  testID,
+}: {
+  reply: MessageReply
+  ink: string
+  words: string
+  label: string
+  hidden: boolean
+  style: ViewStyle
+  testID?: string
+}) {
+  const theme = useTheme()
+  const android = theme.isAndroid
+  const r = MESSAGE_REPLY
+  const a = r.android
+  const lineHeight = android ? a.lineHeight : r.lineHeight
+  const box: ViewStyle = android
+    ? { borderRadius: a.radius, paddingVertical: a.padding, paddingStart: a.inset, paddingEnd: a.end }
+    : { height: r.height, borderRadius: r.radius, paddingTop: r.titleBaseline - baselineIn(r.lineHeight, r.size), paddingStart: r.inset, paddingEnd: r.end }
+  const inside = (
+    <>
+      <View style={[styles.replyStripe, { width: android ? a.stripe : r.stripe, backgroundColor: ink }]} />
+      <Text weight={android ? "medium" : "semibold"} numberOfLines={1} style={{ fontSize: r.size, lineHeight, color: ink }}>
+        {reply.author}
+      </Text>
+      <TextColorProvider value={words}>
+        <Text weight="regular" numberOfLines={1} style={{ fontSize: r.size, lineHeight, color: words }}>
+          {reply.text}
+        </Text>
+      </TextColorProvider>
+    </>
+  )
+  const look = [styles.reply, box, { backgroundColor: withAlpha(ink, r.wash) }, style]
+  if (reply.onPress) {
+    return (
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={reply.onPress} testID={testID} style={look}>
+        {inside}
+      </Pressable>
+    )
+  }
+  return (
+    <View {...(hidden ? UNSEEN : { accessible: true, accessibilityLabel: label })} testID={testID} style={look}>
+      {inside}
+    </View>
+  )
+}
+
+/** The role at the end of the name's line: 13 regular, at least 10 after the name and 1 in from the words' end; 6 after it outside the bubble. */
+export const MESSAGE_ROLE = { size: 13, gap: 10, end: 1, captionGap: 6 } as const
+
+/**
+ * The messenger's count of a message's answers before its time: a curved arrow 10.5 by 8.67 standing on the time's
+ * baseline, the count 4.6 after it and the time 5 after the count, all in the time's color.
+ */
+export const MESSAGE_REPLIES = { width: 10.5, height: 26 / 3, gap: 4.6, end: 5 } as const
+const REPLY_ARROW = "M0 4.2L4.33 0.25L4.67 0.4V2.33C8.4 2.33 10.4 3.6 10.4 8.6H9.75C9.4 6.9 8.2 6 4.67 6V8.3L4.4 8.5Z"
+
+/** A count of answers as the messenger shortens it, cut, not rounded: 999, 1K past 1,000, 3M past a million. */
+export function formatReplies(count: number): string {
+  const n = Math.max(0, Math.round(count))
+  if (n > 1_000_000) return `${Math.floor(n / 1_000_000)}M`
+  if (n > 1000) return `${Math.floor(n / 1000)}K`
+  return String(n)
+}
+
+const repliesWords = (count: number) => (count === 1 ? "1 reply" : `${count} replies`)
+
+/** The thread's arrow and count before the time; a name of its own for assistive technologies, or none. */
+function RepliesMark({ count, color, label }: { count: number; color: string; label?: string }) {
+  const t = MESSAGE_TIME
+  const r = MESSAGE_REPLIES
+  return (
+    <View
+      {...(label != null ? { accessible: true, accessibilityRole: "text" as const, accessibilityLabel: label } : UNSEEN)}
+      pointerEvents="none"
+      style={[styles.timeRow, { marginEnd: r.end }]}
+    >
+      <View style={{ width: r.width, height: t.lineHeight }}>
+        <Svg width={r.width} height={r.height} viewBox={`0 0 ${r.width} ${r.height}`} style={[styles.repliesArrow, { top: baselineIn(t.lineHeight, t.size) - r.height }]}>
+          <Path d={REPLY_ARROW} fill={color} />
+        </Svg>
+      </View>
+      <Text weight="regular" numberOfLines={1} style={{ fontSize: t.size, lineHeight: t.lineHeight, color, marginStart: r.gap }}>
+        {formatReplies(count)}
+      </Text>
+    </View>
+  )
+}
 
 /** The checks: a clock while sending, one when sent, two when read. A name of its own for assistive technologies, or none. */
 function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: string; label?: string }) {
@@ -1567,6 +1842,13 @@ const styles = StyleSheet.create({
   timeBelow: { alignSelf: "flex-end", marginTop: 2 },
   timeOver: { position: "absolute" },
   timeRow: { flexDirection: "row", alignItems: "center" },
+  authorRow: { flexDirection: "row", alignItems: "flex-start" },
+  authorName: { flexGrow: 1, flexShrink: 1 },
+  role: { flexShrink: 0, marginStart: MESSAGE_ROLE.gap, marginEnd: MESSAGE_ROLE.end },
+  captionRow: { flexDirection: "row", alignItems: "baseline" },
+  reply: { overflow: "hidden", alignSelf: "stretch" },
+  replyStripe: { position: "absolute", top: 0, bottom: 0, start: 0 },
+  repliesArrow: { position: "absolute", start: 0 },
   receipt: { width: MESSAGE_RECEIPT.room, height: MESSAGE_TIME.lineHeight },
   check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },
   avatar: { position: "absolute", bottom: 0 },

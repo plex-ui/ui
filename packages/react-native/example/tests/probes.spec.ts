@@ -3069,6 +3069,17 @@ test("a pager under a trackpad's swipe turns one page, its inertia eaten, never 
   await page.waitForTimeout(500)
   expect(await scrolled()).toBeCloseTo(pagesAt, 0)
   await expect(state).toContainText("Page 1,")
+  // At either end of the row the wheel moves nothing: the pages are not scrolled through it
+  for (const end of ["end", "start"] as const) {
+    await row.evaluate((node, last) => (node.scrollLeft = last ? node.scrollWidth : 0), end === "end")
+    for (let i = 0; i < 6; i++) {
+      await page.mouse.wheel(end === "end" ? 60 : -60, 0)
+      await page.waitForTimeout(16)
+    }
+    await page.waitForTimeout(500)
+    expect(await scrolled()).toBeCloseTo(pagesAt, 0)
+    await expect(state).toContainText("Page 1,")
+  }
   // A page set from outside while a swipe is settling: the pages go there
   await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
   await page.mouse.wheel(-30, 0)
@@ -4334,4 +4345,34 @@ test("a sheet zooms out of the view it comes from and back into it", async ({ pa
   expect(Math.abs(last.y - from.y)).toBeLessThan(60)
   expect(last.opacity).toBeLessThan(0.5)
   await expect(page.getByTestId("zoom-sheet-zoom")).toHaveCount(0)
+})
+
+/**
+ * A busy page hands a trackpad's inertia on after a pause, past the one the pager takes as the fingers lifting: the
+ * inertia that comes then is still eaten, so the swipe turns one page, not two (a teammate's swipe: 12 of 24, then
+ * 24 falling 6% a frame).
+ */
+test("a pager's swipe turns one page though its inertia comes after a busy page's pause", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  for (const pause of [150, 300]) {
+    await page.getByTestId("pager-drag-first").click()
+    await expect(state).toContainText("Page 0,")
+    await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+    await page.waitForTimeout(600)
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.wheel(24, 0)
+      await page.waitForTimeout(16)
+    }
+    await page.waitForTimeout(pause)
+    for (let k = 1; 24 * 0.94 ** k >= 0.5; k++) {
+      await page.mouse.wheel(24 * 0.94 ** k, 0)
+      await page.waitForTimeout(16)
+    }
+    await page.waitForTimeout(700)
+    await expect(state, `after a pause of ${pause}`).toContainText("Page 1,")
+  }
 })

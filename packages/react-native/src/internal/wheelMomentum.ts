@@ -5,14 +5,20 @@
  * run's largest. Fingers moving at an even pace, and a wheel's notches (far apart), are never taken for it; fingers
  * slowing down may be, as they are about to lift. Once told, it is the inertia while it keeps its way and keeps
  * falling, though a busy page hands its events on later (up to 300 ms apart): only a new touch, a delta growing or
- * turning back, or a pause, ends it.
+ * turning back, or a pause, ends it. A scroll that took the fingers as lifted on a pause of their own (`settle`) takes
+ * what follows the same way as their inertia, even after a busy page's longer pause (up to 600 ms), while it keeps
+ * falling (or, under 90% of the run's largest, no larger): fingers going on at their pace, or growing, are a swipe.
  */
 const PACE = 100
 const GLIDE_PACE = 300
+const SETTLED_PACE = 600
 const ROUNDING = 1
 const FALLEN = 0.9
 
-/** A watch over a scroll's wheel events: each delta (along the scroll) and its time give whether it is inertia. */
+/**
+ * A watch over a scroll's wheel events: each delta (along the scroll) and its time give whether it is inertia;
+ * `settle()` says the fingers lifted, as a scroll decides on a pause.
+ */
 export function wheelMomentum() {
   let lastTime = -Infinity
   let lastSize = 0
@@ -20,16 +26,19 @@ export function wheelMomentum() {
   let peak = 0
   let falling = 0
   let gliding = false
-  return (delta: number, time: number) => {
+  let settled = false
+  const read = (delta: number, time: number) => {
     const size = Math.abs(delta)
     const way = Math.sign(delta)
     const gap = time - lastTime
-    if ((gap < PACE || (gliding && gap < GLIDE_PACE)) && way === lastWay && size <= lastSize + ROUNDING) falling += 1
+    const keeps = settled ? size < lastSize || (size <= lastSize + ROUNDING && size <= peak * FALLEN) : size <= lastSize + ROUNDING
+    if ((gap < PACE || (gliding && gap < (settled ? SETTLED_PACE : GLIDE_PACE))) && way === lastWay && keeps) falling += 1
     else {
       // Another run: a new swipe, the fingers back on the pad, or a wheel
       peak = 0
       falling = 0
       gliding = false
+      settled = false
     }
     peak = Math.max(peak, size)
     if (!gliding && falling >= 2 && size < lastSize && size <= peak * FALLEN) gliding = true
@@ -38,4 +47,10 @@ export function wheelMomentum() {
     lastWay = way
     return gliding
   }
+  read.settle = () => {
+    if (lastWay === 0) return
+    gliding = true
+    settled = true
+  }
+  return read
 }

@@ -60,18 +60,28 @@ type WebWheel = {
 }
 
 /** An element on the way from a wheel's target up to the pages. */
-type WebBox = { scrollWidth: number; clientWidth: number; parentElement: WebBox | null }
-const overflowX = (box: WebBox) =>
-  (globalThis as unknown as { getComputedStyle?: (element: WebBox) => { overflowX: string } }).getComputedStyle?.(box).overflowX ?? "visible"
+type WebBox = { scrollWidth: number; clientWidth: number; scrollLeft: number; parentElement: WebBox | null }
+const styleOf = (box: WebBox) =>
+  (globalThis as unknown as { getComputedStyle?: (element: WebBox) => { overflowX: string; direction: string } }).getComputedStyle?.(box) ?? null
 
-/** Whether a scroll across inside the pages (a row on a page) stands between the wheel's target and the pages. */
-const scrollsInside = (target: unknown, pages: unknown) => {
+/**
+ * A scroll across inside the pages (a row on a page) between the wheel's target and the pages: "scrolls" where it can
+ * still move that way, "held" at its end, where the wheel moves nothing (as a scroll inside a page on a phone takes
+ * its own touch, bouncing at its end), or none.
+ */
+const scrollInside = (target: unknown, pages: unknown, across: number): "scrolls" | "held" | null => {
   let box = target as WebBox | null
   while (box && box !== pages) {
-    if (box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(overflowX(box))) return true
+    const style = box.scrollWidth > box.clientWidth + 1 ? styleOf(box) : null
+    if (style && /auto|scroll/.test(style.overflowX)) {
+      const length = box.scrollWidth - box.clientWidth
+      // Right to left a browser counts the scroll from 0 at the start down to minus its length
+      const [low, high] = style.direction === "rtl" ? [-length, 0] : [0, length]
+      return (across > 0 ? box.scrollLeft < high - 0.5 : box.scrollLeft > low + 0.5) ? "scrolls" : "held"
+    }
     box = box.parentElement
   }
-  return false
+  return null
 }
 
 /**
@@ -402,8 +412,11 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       quiet = null
       if (!swipe || swipe.done) return
       swipe.done = true
+      // The fingers are taken as lifted: the inertia after them is eaten, though a busy page hands it on after a pause
+      momentum.settle()
       const start = Math.round(swipe.from / stride)
-      const way = Math.sign(swipe.moved)
+      // The way the pages moved, not the wheel: past a page's end the wheel moves them no further
+      const way = Math.sign(node.scrollLeft - swipe.from)
       const far = Math.abs(node.scrollLeft - start * stride) > stride / 3
       const fast = Math.abs(swipe.speed) > FLICK && Math.sign(swipe.speed) === way
       const place = Math.max(0, Math.min(count - 1, far || fast ? start + way : start))
@@ -420,8 +433,11 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       const along = event.deltaY * scale
       const taking = swipe != null && !swipe.done
       // Up or down first, the wheel is the page's
-      if (across === 0 || (!taking && (Math.abs(along) >= Math.abs(across) || scrollsInside(event.target, node)))) return
+      if (across === 0 || (!taking && Math.abs(along) >= Math.abs(across))) return
+      const inside = taking ? null : scrollInside(event.target, node, across)
+      if (inside === "scrolls") return
       event.preventDefault()
+      if (inside === "held") return
       const glide = momentum(across, event.timeStamp)
       if (glide) {
         // The fingers lifted: the swipe settles, and the inertia after it is eaten

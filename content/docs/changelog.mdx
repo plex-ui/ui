@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.94.0 (2026-12-02)
+
+### Added
+
+- [`Message`](/react-native/components/message) `reply`: the message it answers, quoted over its words as the messenger quotes it. On iOS a box 40 tall with corners of 4, a stripe of 3 and its fill at 10% in the quoted author's color, the author semibold 14 over the words 14, one line each, 7 under the name's baseline (11 under the bubble's top without a name); in the reader's own bubble the bubble's accent, its darker green by day. On Android Material's, corners of 8 and a stripe of 4 in the primary. Its `onPress` takes the app to the quoted message.
+- [`Message`](/react-native/components/message) `role`: the sender's place in the group ("owner", "admin") at the end of the name's line on iOS, 13 in the time's color on the name's baseline; after the name over the bubble on Android.
+- [`Message`](/react-native/components/message) `edited` and `replies`: "edited" before the time, and an arrow with the count of the answers in its thread before that (1K past a thousand, 3M past a million), the last line keeping room for them as for the time.
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a wheel over a row inside a page that has reached its end moves nothing, rather than passing on to the pages and turning several at once.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a trackpad's swipe that goes past the next page and comes back settles by where the pages stand, rather than by the whole way the fingers went, so it no longer turns forward after a swipe back.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a trackpad's inertia that a busy page hands on after a pause is still eaten once the pages settle, so a swipe turns one page, not two.
+
 ## @plexui/react-native 0.93.2 (2026-12-02)
 
 ### Changed

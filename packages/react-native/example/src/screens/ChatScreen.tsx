@@ -157,6 +157,7 @@ function dropLast(text: string) {
 export function ChatScreen() {
   const [sent, setSent] = useState(false)
   const [last, setLast] = useState("None")
+  const [quoted, setQuoted] = useState(0)
   // More opens the emoji picker; a pick from it joins the ones used lately
   const [picking, setPicking] = useState(false)
   const [recents, setRecents] = useState<string[]>(["❤️", "👍", "😂"])
@@ -634,6 +635,30 @@ export function ChatScreen() {
             }
           >
             <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
+          </Message>
+        </View>
+      </Section>
+      <Section title="Replies" note={`A quote of the message answered, a role by the name, an edited mark and a thread's count by the time. Quote pressed: ${quoted}`}>
+        <View style={styles.bleed}>
+          <Message
+            author="Sam"
+            role="admin"
+            reply={{ author: "Anna", text: "Who's up for the lake on Saturday? The forecast says 24° and sunny", onPress: () => setQuoted((n) => n + 1) }}
+            replies={3}
+            edited
+            time="09:44"
+            testID="chat-reply-in"
+          >
+            Me, if the boat has room
+          </Message>
+          <Message reply={{ author: "Sam", text: "Me, if the boat has room" }} time="09:45" testID="chat-reply-plain">
+            It does
+          </Message>
+          <Message direction="outgoing" reply={{ author: "Sam", text: "Me, if the boat has room" }} edited time="09:46" receipt="read" testID="chat-reply-out">
+            Two seats left
+          </Message>
+          <Message author="Leo" role="owner" replies={1200} time="09:47" accessibilityLabel="Leo's plan" testID="chat-reply-named">
+            Leaving at 8
           </Message>
         </View>
       </Section>

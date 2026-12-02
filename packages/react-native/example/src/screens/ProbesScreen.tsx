@@ -1745,6 +1745,9 @@ function PagerDragProbe() {
       <Button size="sm" color="secondary" variant="soft" onPress={() => setPage(2)} testID="pager-drag-last">
         Show the last page
       </Button>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setPage(0)} testID="pager-drag-first">
+        Show the first page
+      </Button>
     </View>
   )
 }

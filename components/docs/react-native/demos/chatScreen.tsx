@@ -117,6 +117,7 @@ export type Settings = {
   status: MessageStatus;
   failed: boolean;
   author: boolean;
+  role: boolean;
   avatar: boolean;
   receipt: MessageReceipt;
   media: boolean;
@@ -124,6 +125,9 @@ export type Settings = {
   reactions: boolean;
   reacted: boolean;
   time: boolean;
+  reply: boolean;
+  edited: boolean;
+  replies: boolean;
 };
 export const DEFAULT_SETTINGS: Settings = {
   direction: 'outgoing',
@@ -131,6 +135,7 @@ export const DEFAULT_SETTINGS: Settings = {
   status: 'none',
   failed: false,
   author: true,
+  role: false,
   avatar: true,
   receipt: 'read',
   media: false,
@@ -138,6 +143,9 @@ export const DEFAULT_SETTINGS: Settings = {
   reactions: true,
   reacted: true,
   time: true,
+  reply: true,
+  edited: false,
+  replies: false,
 };
 
 /** The composer's settings, the Composer page's controls. */
@@ -314,7 +322,7 @@ export function GroupChat({
           <Message.System>
             <Text weight="semibold">Anna</Text> changed the group name to “Saturday ride, 7 at the usual place”
           </Message.System>
-          <Message author="Anna" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time={at('09:12')} {...hold('anna1')}>
+          <Message author="Anna" role="owner" avatar={<Avatar name="Anna" variant="gradient" />} group="first" time={at('09:12')} {...hold('anna1')}>
             Who’s up for the lake on Saturday?
           </Message>
           <Message avatar={<Avatar name="Anna" variant="gradient" />} group="last" time={at('09:12')} {...hold('anna2')}>
@@ -326,7 +334,7 @@ export function GroupChat({
           <Message direction="outgoing" group="last" time={at('09:14')} receipt="read" {...hold('boat', true)}>
             I can bring the boat
           </Message>
-          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} time={at('09:20')} {...hold('marco')}>
+          <Message author="Marco" avatar={<Avatar name="Marco" variant="gradient" />} replies={2} time={at('09:20')} {...hold('marco')}>
             I’ll drive. Leaving at 8 from the station, two seats left
           </Message>
           <Message author="Leo" avatar={<Avatar name="Leo" variant="gradient" />} time={at('09:24')} {...hold('leo')}>
@@ -338,7 +346,7 @@ export function GroupChat({
           <Message avatar={<Avatar name="Nora" variant="gradient" />} group="last" media accessibilityLabel="Photo" time={at('09:31')} {...hold('photo', false, true)}>
             <Image source={LAKE} style={styles.photo} accessibilityIgnoresInvertColors />
           </Message>
-          <Message author="Mia" avatar={<Avatar name="Mia" variant="gradient" />} time={at('09:36')} {...hold('mia')}>
+          <Message author="Mia" avatar={<Avatar name="Mia" variant="gradient" />} edited time={at('09:36')} {...hold('mia')}>
             Don’t forget the sunscreen, it’ll be 24° all day
           </Message>
           {before && (
@@ -350,6 +358,10 @@ export function GroupChat({
             direction={s.direction}
             group={s.group}
             author={before ? undefined : author}
+            role={s.role ? 'admin' : undefined}
+            reply={s.reply && !s.media ? { author: 'Mia', text: 'Don’t forget the sunscreen, it’ll be 24° all day' } : undefined}
+            edited={s.edited}
+            replies={s.replies ? 3 : undefined}
             avatar={picture}
             receipt={checks}
             status={after ? undefined : status}

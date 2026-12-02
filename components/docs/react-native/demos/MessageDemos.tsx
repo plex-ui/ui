@@ -39,6 +39,7 @@ export const Overview = docsDemo(function Overview() {
   const [failed, setFailed] = useState(false);
   // The sender's name in the first bubble of an incoming run, and their picture by its last
   const [author, setAuthor] = useState(true);
+  const [role, setRole] = useState(false);
   const [avatar, setAvatar] = useState(true);
   // The checks after an outgoing message's time, the messenger's word on what became of it: Messages' words under
   // the bubble (status) tell the same, so picking one puts the other away
@@ -49,6 +50,9 @@ export const Overview = docsDemo(function Overview() {
   const [reacted, setReacted] = useState(true);
   // The time inside each bubble, as a messenger draws it: on the last line, at the reactions' end, over a photo
   const [time, setTime] = useState(true);
+  const [reply, setReply] = useState(true);
+  const [edited, setEdited] = useState(false);
+  const [replies, setReplies] = useState(false);
   const [typing, setTyping] = useState<(typeof TYPINGS)[number]>('none');
   // The composer's
   const [add, setAdd] = useState<(typeof ADDS)[number]>('menu');
@@ -61,7 +65,7 @@ export const Overview = docsDemo(function Overview() {
       <RNScreen screen fixed minHeight={720}>
         <ToolbarInsetProvider>
           <GroupChat
-            settings={{ direction, group, status, failed, author, avatar, receipt, media, menu, reactions, reacted, time }}
+            settings={{ direction, group, status, failed, author, role, avatar, receipt, media, menu, reactions, reacted, time, reply, edited, replies }}
             typing={TYPING_TEXT[typing]}
             composer={{ add, addIcon, voice, emoji, disabled }}
             onRetry={() => setFailed(false)}
@@ -82,6 +86,7 @@ export const Overview = docsDemo(function Overview() {
         />
         <DemoControlBoolean name="failed" value={failed} onChange={setFailed} />
         <DemoControlBoolean name="author" value={author} onChange={setAuthor} />
+        {author && direction === 'incoming' && <DemoControlBoolean name="role" value={role} onChange={setRole} />}
         <DemoControlBoolean name="avatar" value={avatar} onChange={setAvatar} />
         <Segments
           name="receipt"
@@ -97,6 +102,9 @@ export const Overview = docsDemo(function Overview() {
         <DemoControlBoolean name="reactions" value={reactions} onChange={setReactions} />
         <DemoControlBoolean name="reacted" value={reacted} onChange={setReacted} />
         <DemoControlBoolean name="time" value={time} onChange={setTime} />
+        {!media && <DemoControlBoolean name="reply" value={reply} onChange={setReply} />}
+        {time && <DemoControlBoolean name="edited" value={edited} onChange={setEdited} />}
+        {time && <DemoControlBoolean name="replies" value={replies} onChange={setReplies} />}
         <Segments name="typing" options={TYPINGS} value={typing} onChange={setTyping} />
         <Segments name="add" options={ADDS} value={add} onChange={setAdd} />
         {add !== 'none' && <Segments name="addIcon" options={ADD_ICONS} value={addIcon} onChange={setAddIcon} />}
