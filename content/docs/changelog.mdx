@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/styles 0.17.26 (2026-12-02)
+
+### Fixed
+
+- **The tab bar's lens goes at once where a theme sets `--mobile-glass-web-refraction: none` or the look turns to Android's, and comes back as soon as it is undone** ([Tab Bar](/components/tab-bar), React, Vue): the capsule's CSS gates it, a style query of the token and the Android rule, where before it held until the capsule's size changed. `watchGlassRefraction` draws the lens wherever a browser bends the backdrop and no longer reads the token itself (Codex on 0.17.25).
+
 ## 0.62.28 (2026-12-02)
 
 `@plexui/ui` 0.62.28, `@plexui/vue` 0.42.26 and `@plexui/styles` 0.17.25 (the glass is in styles 0.17.25; ui and vue take its lens and need it).

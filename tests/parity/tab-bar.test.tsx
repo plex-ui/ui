@@ -527,4 +527,14 @@ describe("TabBar tokens follow the iOS 26 and 27 kits, Tab Bar - iPhone (507:246
       "backdrop-filter: var(--mobile-glass-backdrop-filter);",
     ]) expect(css).toContain(line)
   })
+
+  test("in Chromium the capsule takes its lens, which the CSS leaves out at once on the Android look or a theme's none", () => {
+    const css = read("packages/styles/src/components/TabBar/TabBar.module.css")
+    expect(css).toContain("backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction-gate, var(--tab-bar-refraction,));")
+    expect(css).toContain('[data-platform="android"] .Tabs {\n    min-width: min(328px, 100%);\n    /* No lens on the Android look (the capsule\'s gate, above) */\n    --tab-bar-refraction-gate: opacity(1);')
+    expect(css).toContain("@container style(--mobile-glass-web-refraction: none) {\n    .Tabs {\n      --tab-bar-refraction-gate: opacity(1);")
+    // The watcher draws the lens wherever a browser bends the backdrop; the CSS alone decides where it shows
+    const glass = read("packages/styles/src/glass/index.ts")
+    expect(glass).not.toContain("closest(")
+  })
 })

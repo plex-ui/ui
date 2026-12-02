@@ -143,9 +143,17 @@
     min-width: 0;
     padding: var(--tab-bar-capsule-padding-block) var(--tab-bar-capsule-padding-inline);
     /* In Chromium the capsule's rim bends what is under it, as iOS 26's glass does: the bar sets the lens of its size
-       (@plexui/styles/glass watchGlassRefraction), none elsewhere */
-    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction,);
-    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction,);
+       (@plexui/styles/glass watchGlassRefraction), none elsewhere. The gate below takes it away at once, a no-op
+       filter in its place, where the theme turns it off or the look is Android's. */
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction-gate, var(--tab-bar-refraction,));
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction-gate, var(--tab-bar-refraction,));
+  }
+
+  /* --mobile-glass-web-refraction: none, read from the bar (a style query: Chromium, where alone the lens is drawn) */
+  @container style(--mobile-glass-web-refraction: none) {
+    .Tabs {
+      --tab-bar-refraction-gate: opacity(1);
+    }
   }
 
   .Item {
@@ -403,6 +411,8 @@
 
   [data-platform="android"] .Tabs {
     min-width: min(328px, 100%);
+    /* No lens on the Android look (the capsule's gate, above) */
+    --tab-bar-refraction-gate: opacity(1);
   }
 
   [data-platform="android"] .Tabs > .Item {

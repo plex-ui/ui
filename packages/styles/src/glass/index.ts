@@ -37,7 +37,6 @@ type Dom = {
 export type GlassElement = {
   offsetWidth: number
   offsetHeight: number
-  closest: (selector: string) => unknown
   style: { setProperty: (name: string, value: string) => void; removeProperty: (name: string) => unknown }
 }
 const dom = globalThis as unknown as Dom
@@ -216,7 +215,7 @@ export function refractionFilter(width: number, height: number, radius: number, 
   return url
 }
 
-/** The theme's token that turns the lens off (`none`). */
+/** The theme's token that turns the lens off (`none`), which the CSS of a glass with a lens reads. */
 export const REFRACTION_TOKEN = "--mobile-glass-web-refraction"
 
 /** How long, in ms, a glass's size holds still before its lens is drawn for it. */
@@ -226,8 +225,9 @@ export const REFRACTION_SETTLE = 120
  * Keeps the lens of a glass element of one corner radius (a capsule's, a circle's): once its size has held still for
  * REFRACTION_SETTLE ms, sets `property` on it to the `url(#…)` of a lens of that size and radius, which its CSS puts
  * after its backdrop filter (`backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction,)`); none
- * while the size changes, in Safari and Firefox, on the Android look, and where the theme sets
- * --mobile-glass-web-refraction to none. Returns the function that stops it and takes the lens away.
+ * while the size changes, and none in Safari and Firefox. The CSS leaves the lens out on the Android look and where
+ * the theme sets --mobile-glass-web-refraction to none (TabBar.module.css), so a theme or a look that changes on a
+ * mounted element turns it off or on at once. Returns the function that stops it and takes the lens away.
  */
 export function watchGlassRefraction(element: GlassElement, property: string): () => void {
   const Observer = dom.ResizeObserver
@@ -235,8 +235,7 @@ export function watchGlassRefraction(element: GlassElement, property: string): (
   let timer: unknown
   const apply = () => {
     const style = dom.getComputedStyle!(element)
-    const off = style.getPropertyValue(REFRACTION_TOKEN).trim() === "none" || element.closest('[data-platform="android"]') != null
-    const url = off ? null : refractionFilter(element.offsetWidth, element.offsetHeight, parseFloat(style.borderTopLeftRadius) || 0)
+    const url = refractionFilter(element.offsetWidth, element.offsetHeight, parseFloat(style.borderTopLeftRadius) || 0)
     if (url) element.style.setProperty(property, url)
     else element.style.removeProperty(property)
   }
