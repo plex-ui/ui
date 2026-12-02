@@ -3925,6 +3925,16 @@ test("a tab bar minimizes and expands on one spring with no bounce, its accessor
  * iOS 18's zoom transition, as Music opens its player from the mini player: the sheet grows out of the view it is
  * given, from its frame to the sheet's own, fading in over the first fifth, and shrinks back into it as it closes.
  */
+test("a sheet whose view comes as it opens keeps its content, and the focus in it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const opener = page.getByTestId("zoom-late")
+  await opener.scrollIntoViewIfNeeded()
+  await opener.click()
+  await page.waitForTimeout(1200)
+  await expect(opener).toContainText("mounted 1")
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null)).toBe(true)
+})
+
 test("a sheet zooms out of the view it comes from and back into it", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const sourceView = page.getByTestId("zoom-source")
@@ -3957,6 +3967,8 @@ test("a sheet zooms out of the view it comes from and back into it", async ({ pa
   expect(first.y).toBeGreaterThan(from.y - 60)
   expect(first.opacity).toBeLessThan(0.6)
   for (let at = 1; at < opening.length; at++) expect(opening[at].width).toBeGreaterThanOrEqual(opening[at - 1].width - 0.01)
+  // The sheet keeps its content as the view's frame comes in (no second mount), so the focus it takes stays in it
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null)).toBe(true)
   const rest = opening[opening.length - 1]
   const viewport = page.viewportSize()!
   expect(rest.width).toBeCloseTo(viewport.width, 0)

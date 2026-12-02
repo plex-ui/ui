@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.91.2 (2026-12-02)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) `zoomFrom`: a sheet that opens before its view is measured (one that mounts open, or a view that came after the sheet, as an accessory turned on) keeps its content as the zoom comes in, rather than mounting it again and losing the focus it took. On a phone in a right-to-left layout the zoom starts at the view, not at its mirror.
+
 ## @plexui/react-native 0.91.1 (2026-12-02)
 
 ### Changed

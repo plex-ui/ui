@@ -591,6 +591,7 @@ export function ProbesScreen() {
       <PushedTabs />
       <MorphingTabs />
       <ZoomingSheet />
+      <LateZoomSheet />
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (
         <TabBar key={labels} labels={labels} background="none" safeArea={false} defaultValue="home" aria-label={`Tabs ${labels}`} testID={`tabs-${labels}`}>
@@ -1459,6 +1460,31 @@ function ZoomingSheet() {
       </BottomSheet>
     </>
   )
+}
+
+/** A sheet whose view comes only as it opens (an accessory turned on after the sheet mounted): its content mounts once. */
+function LateZoomSheet() {
+  const source = useRef<ComponentRef<typeof View>>(null)
+  const [open, setOpen] = useState(false)
+  const [mounts, setMounts] = useState(0)
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" testID="zoom-late" style={{ height: 44, marginHorizontal: 24, justifyContent: "center" }}>
+        <Text variant="subheadline">{`Open late, mounted ${mounts}`}</Text>
+      </Pressable>
+      {open ? <View ref={source} style={{ height: 48, borderRadius: 24, marginHorizontal: 24, backgroundColor: "rgba(120, 120, 128, 0.16)" }} /> : null}
+      <BottomSheet open={open} onOpenChange={setOpen} title="Late" detent="large" zoomFrom={source} testID="zoom-late-sheet">
+        <Mounted onMount={() => setMounts((count) => count + 1)} />
+      </BottomSheet>
+    </>
+  )
+}
+
+function Mounted({ onMount }: { onMount: () => void }) {
+  // Once a mount, whatever the parent passes
+  const mounted = useRef(onMount)
+  useEffect(() => mounted.current(), [])
+  return <Text>Mounted</Text>
 }
 
 function OwnDot() {
