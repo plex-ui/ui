@@ -85,6 +85,15 @@ export function ProbesScreen() {
   }
   // A floating bar of one side's items, its padding gone as a floating bar sets it, in a box the tip stands at
   const bare = { paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 }
+  // A bar 16 from the sides the move of a bar at 20 comes from: their back buttons stand apart
+  const narrowBar = (
+    <Toolbar safeArea={false} gutter={16}>
+      <Toolbar.Leading>
+        <NavigationButton action="back" />
+      </Toolbar.Leading>
+      <Toolbar.Title>Mail</Toolbar.Title>
+    </Toolbar>
+  )
   // The bar the move comes from, its Share with a tooltip held open: drawn only as copies, which open no overlay
   const mailBar = (
     <Toolbar safeArea={false}>
@@ -410,6 +419,15 @@ export function ProbesScreen() {
             <Menu.Item testID="move-menu-pin">Pin</Menu.Item>
           </Menu.Content>
         </Menu>
+      </View>
+      {/* A move between bars of other gutters: their back buttons cross-fade rather than jump sideways */}
+      <View style={{ height: 80, overflow: "hidden" }}>
+        <Toolbar safeArea={false} gutter={20} testID="gutter-move-bar" transition={moving ? { from: narrowBar, progress: move, direction } : undefined}>
+          <Toolbar.Leading>
+            <NavigationButton action="back" />
+          </Toolbar.Leading>
+          <Toolbar.Title>Inbox</Toolbar.Title>
+        </Toolbar>
       </View>
       <View style={{ height: 80 }}>
         <Toolbar safeArea={false} testID="still-bar">

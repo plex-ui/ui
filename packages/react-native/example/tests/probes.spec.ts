@@ -693,6 +693,17 @@ for (const platform of ["ios", "android"] as const) {
       return { left: drawn.left + drawn.width / 2 }
     }
     const bar = page.getByTestId("move-bar")
+    // Bars of other gutters (16 and 20) share no button: the old back button, a copy at 16, fades as the bar's own at
+    // 20 comes, rather than the one at 20 standing there from the start
+    if (platform === "ios") {
+      const widened = page.getByTestId("gutter-move-bar")
+      const widenedLeft = (await rect(widened)).left
+      const oldBack = page.getByTestId("gutter-move-bar-from-items").getByRole("button", { name: "Back", includeHidden: true })
+      expect((await rect(oldBack)).left - widenedLeft).toBeCloseTo(16, 0)
+      expect((await rect(widened.getByRole("button", { name: "Back" }))).left - widenedLeft).toBeCloseTo(20, 0)
+      expect(await seen(oldBack)).toBeGreaterThan(0)
+      expect(await seen(widened.getByRole("button", { name: "Back" }))).toBeLessThan(1)
+    }
     const still = await title("still-bar", "Inbox")
     const frame = await box(page, "move-bar")
     const at = async (value: number) => {

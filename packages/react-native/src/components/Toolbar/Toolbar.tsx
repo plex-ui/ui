@@ -1454,8 +1454,14 @@ function planMove(
   const plain = (background?: ToolbarBackground) => android && top && mode(background) === "hard"
   // Content is under the bar it comes from as under this one: told, or past 0 of the scroll its large title rides
   const fromScrolled = !!from.scrolled || (rides(from, android) && offsetOf(from.scrollY) > 0)
+  // Actions are shared only where they stand alike: on the same edge, background and gutter (a bar at 16 and one at
+  // 20 cross-fade their actions rather than jump them sideways)
   const alike =
-    (from.placement ?? "top") === (now.placement ?? "top") && plain(from.background) === plain(now.background) && fromScrolled === !!now.scrolled && from.canvasColor === now.canvasColor
+    (from.placement ?? "top") === (now.placement ?? "top") &&
+    plain(from.background) === plain(now.background) &&
+    fromScrolled === !!now.scrolled &&
+    from.canvasColor === now.canvasColor &&
+    from.gutter === now.gutter
   return {
     from,
     fade: android || theme.reducedMotion,
