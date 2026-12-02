@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.93.1 (2026-12-02)
+
+### Fixed
+
+- [`Badge`](/react-native/components/badge) `glint={{ motion: "spectrum" }}` shows on a label's own color: its line is 1.5pt with its glow on by default, a faint band of the same colors just inside it (`glow: false` leaves the line alone). Spotify's 1pt ring is on a dark chip; on a green verified label a line that thin all but vanished. Its colors blend rather than step, and the glow no longer shows steps where its dashes meet.
+- [`Badge`](/react-native/components/badge) glint in a browser: the light reaches the badge's right edge. The browser measured the badge in whole pixels and the drawing stopped up to a third of a point short; it now stretches to the badge.
+
 ## @plexui/react-native 0.93.0 (2026-12-02)
 
 ### Added
