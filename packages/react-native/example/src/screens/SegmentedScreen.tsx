@@ -3,7 +3,7 @@ import { Grid, List, Moon, Sun } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Backdrop, Section } from "../demo"
 
-function Week({ size, material, block, width, disabled, value = "week", testID }: { size?: ControlSize; material?: "glass" | "flat"; block?: boolean; width?: "equal" | "content"; disabled?: boolean | "month"; value?: string; testID?: string }) {
+function Week({ size, material, block, width, disabled, value = "week", system, testID }: { size?: ControlSize; material?: "glass" | "flat"; block?: boolean; width?: "equal" | "content"; disabled?: boolean | "month"; value?: string; system?: boolean; testID?: string }) {
   const [selected, setSelected] = useState(value)
   return (
     <SegmentedControl
@@ -15,6 +15,7 @@ function Week({ size, material, block, width, disabled, value = "week", testID }
       block={block}
       mobileSegmentWidth={width}
       disabled={disabled === true}
+      system={system}
       testID={testID}
     >
       <SegmentedControl.Tab value="day" testID={testID ? `${testID}-day` : undefined}>
@@ -43,6 +44,21 @@ export function SegmentedScreen() {
       <Section title="Interactive" note={theme.isAndroid ? "Android segmented capsule: the accent pill slides to the selection" : "The thumb slides to the selection"}>
         <Week testID="segmented" />
       </Section>
+      {theme.isIOS ? (
+        <Section title="System" note="system: SwiftUI's segmented Picker (@expo/ui), small, large glass, flat, full width; the kit's under each">
+          <Week size="sm" system testID="segmented-system-small" />
+          <Week size="sm" />
+          <Backdrop>
+            <Week system testID="segmented-system-large" />
+          </Backdrop>
+          <Backdrop>
+            <Week />
+          </Backdrop>
+          <Week material="flat" system />
+          <Week material="flat" />
+          <Week size="sm" block system />
+        </Section>
+      ) : null}
       {theme.isAndroid ? (
         <Section title="Sizes" note="32, 36, 40 and 44dp by size">
           <Week size="sm" />

@@ -158,3 +158,40 @@ export const Overview = docsDemo(function Overview() {
     </>
   );
 });
+
+/**
+ * The system control (`system`): on an iPhone with @expo/ui, SwiftUI's segmented Picker, its lens and glass the
+ * system's; here, in a browser, the kit's control stands in, as it does on Android and without @expo/ui. The small
+ * control in the content and the large glass one over the day.
+ */
+export const System = docsDemo(function System() {
+  const [small, setSmall] = useState('day');
+  const [large, setLarge] = useState('week');
+  const title = useContext(NativeScreenTitleContext).title || 'Calendar';
+  return (
+    <RNScreen screen minHeight={320}>
+      <PhonePage
+        top={(scrolled, canvas) => (
+          <Toolbar scrolled={scrolled} canvasColor={canvas}>
+            <Toolbar.Title>{title}</Toolbar.Title>
+          </Toolbar>
+        )}
+      >
+        <View style={{ gap: 24 }}>
+          <SegmentedControl aria-label="View" value={small} onChange={setSmall} size="sm" block system>
+            <SegmentedControl.Tab value="day">Day</SegmentedControl.Tab>
+            <SegmentedControl.Tab value="week">Week</SegmentedControl.Tab>
+            <SegmentedControl.Tab value="month">Month</SegmentedControl.Tab>
+            <SegmentedControl.Tab value="year">Year</SegmentedControl.Tab>
+          </SegmentedControl>
+          <SegmentedControl aria-label="Period" value={large} onChange={setLarge} system>
+            <SegmentedControl.Tab value="day">Day</SegmentedControl.Tab>
+            <SegmentedControl.Tab value="week">Week</SegmentedControl.Tab>
+            <SegmentedControl.Tab value="month">Month</SegmentedControl.Tab>
+          </SegmentedControl>
+          <Agenda />
+        </View>
+      </PhonePage>
+    </RNScreen>
+  );
+});

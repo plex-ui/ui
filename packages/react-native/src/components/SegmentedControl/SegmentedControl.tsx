@@ -5,7 +5,7 @@ import { CssSlide } from "../../internal/CssSlide"
 import { childrenOfType, isRenderable, textOf } from "../../internal/children"
 import { isRTL } from "../../internal/direction"
 import { Glass } from "../../internal/Glass"
-import { maskedViewModule } from "../../internal/optional"
+import { maskedViewModule, swiftUIModule, type SwiftUIModule } from "../../internal/optional"
 import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../internal/refraction"
 import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox, type LensLook } from "../../internal/selectionLens"
 import { curves } from "../../internal/motion"
@@ -74,6 +74,16 @@ export type SegmentedControlProps<T extends string> = {
    * indicator follows a pager. Unset or at the selected index, the thumb slides to the selection as usual.
    */
   position?: number
+  /**
+   * iOS: draws the system control instead of the kit's, SwiftUI's segmented Picker through @expo/ui (an optional peer,
+   * in Expo Go): its thumb, its lens under a finger and its Liquid Glass exactly as the iPhone draws them, in the
+   * system's font. The size and `mobileMaterial` choose the same control (small, large, flat; glass through
+   * `.glassEffect()`), and its segments are always equal. The kit's control stays where the system one cannot follow:
+   * without @expo/ui, off an iPhone (Android, the web), with a disabled segment, a segment with a symbol and no label,
+   * drawn counts (`showBadges`) or a pager's `position`.
+   * @default the theme's `--mobile-system-controls` ("on"), else false
+   */
+  system?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
   /** `SegmentedControl.Tab` elements. */
@@ -120,14 +130,19 @@ type Look = {
   lens: SegmentLens
 }
 
-function iosLook(theme: Theme, size: ControlSize, material: "glass" | "flat" | undefined, inBar: boolean, inRow: boolean): Look {
+type IOSKind = "small" | "flat" | "large" | "row"
+
+function iosKind(size: ControlSize, material: "glass" | "flat" | undefined, inBar: boolean, inRow: boolean): IOSKind {
   const small = ["3xs", "2xs", "xs", "sm"].includes(size)
   // In a bar's own row every control is the large glass one (touch.css). In a Toolbar.Row the md control is a 44pt
   // glass one, as tall as the search field, the glass filters and the bar's circles (Maps, measured on an iPhone at
   // 3x), its labels the large control's 15 Medium (Calendar's), which a chip in the row takes too, so the rows of one
   // bar stand as tall and read alike (owner 01.12); flat there is the small plain one, the other sizes keep theirs
-  const kind: "small" | "flat" | "large" | "row" =
-    inBar && !inRow ? "large" : inRow && size === "md" ? (material === "flat" ? "small" : "row") : small ? "small" : material === "flat" ? "flat" : "large"
+  return inBar && !inRow ? "large" : inRow && size === "md" ? (material === "flat" ? "small" : "row") : small ? "small" : material === "flat" ? "flat" : "large"
+}
+
+function iosLook(theme: Theme, size: ControlSize, material: "glass" | "flat" | undefined, inBar: boolean, inRow: boolean): Look {
+  const kind = iosKind(size, material, inBar, inRow)
   if (kind === "large" || kind === "row") {
     const row = kind === "row"
     return {
@@ -203,6 +218,7 @@ function SegmentedControlRoot<T extends string>({
   showBadges = false,
   badgeColor = "label",
   position,
+  system,
   style,
   testID,
   children,
@@ -240,6 +256,14 @@ function SegmentedControlRoot<T extends string>({
   const style_ = theme.token("--segmented-control-style")
   const tabs = style_ === "tabs" || (style_ !== "segmented" && theme.isAndroid && inRow && position != null)
   const common = { options, value, select, keys, disabled, block, equal: mobileSegmentWidth === "equal" && !counted, showBadges, badgeColor, position, rtl }
+  // The system control, where it can show everything the segments ask for
+  const ui = !tabs && theme.isIOS && (system ?? theme.token("--mobile-system-controls") === "on") ? swiftUIModule() : null
+  const followed = options.every((option) => !option.disabled && (typeof option.children === "string" || typeof option.children === "number"))
+  if (ui && followed && !counted && position == null) {
+    return (
+      <SystemControl ui={ui} options={options} value={value} select={select} disabled={disabled} block={block} size={size} material={mobileMaterial} label={ariaLabel} style={style} testID={testID} />
+    )
+  }
   return (
     <View ref={root} accessibilityRole="tablist" aria-label={ariaLabel} accessibilityState={{ disabled }} testID={testID} onLayout={onLayout} style={[block ? styles.block : styles.hug, style]}>
       {tabs ? (
@@ -253,6 +277,71 @@ function SegmentedControlRoot<T extends string>({
   )
 }
 SegmentedControlRoot.displayName = "SegmentedControl"
+
+/**
+ * The system control (`system`): SwiftUI's segmented Picker in a Host, the size and the glass the kit's control would
+ * take there (`iosKind`), so either stands alike in a layout. Its thumb, lens, press and keyboard are the system's.
+ */
+function SystemControl({
+  ui,
+  options,
+  value,
+  select,
+  disabled,
+  block,
+  size,
+  material,
+  label,
+  style,
+  testID,
+}: {
+  ui: SwiftUIModule
+  options: SegmentedControlOptionProps[]
+  value: string
+  select: (option: SegmentedControlOptionProps) => void
+  disabled: boolean
+  block: boolean
+  size: ControlSize
+  material?: "glass" | "flat"
+  label?: string
+  style?: StyleProp<ViewStyle>
+  testID?: string
+}) {
+  const theme = useTheme()
+  const inBar = !!useContext(BarItemContext)
+  const { inRow } = useContext(SegmentedControlRowContext)
+  const kind = iosKind(size, material, inBar, inRow)
+  const m = ui.modifiers
+  // The large control is the glass capsule (`.glassEffect()` over `.controlSize(.large)`), flat the plain large one, the
+  // small one plain unless `mobileMaterial="glass"`
+  const glass = kind === "large" || kind === "row" || (kind === "small" && material === "glass")
+  const modifiers = [
+    m.pickerStyle("segmented"),
+    m.controlSize(kind === "small" ? "regular" : "large"),
+    ...(block ? [m.frame({ maxWidth: Infinity })] : []),
+    ...(glass ? [m.glassEffect()] : []),
+    ...(disabled ? [m.disabled(true)] : []),
+    ...(label ? [m.accessibilityLabel(label)] : []),
+  ]
+  return (
+    <ui.Host matchContents={block ? { vertical: true } : true} colorScheme={theme.scheme === "dark" ? "dark" : "light"} testID={testID} style={[block ? styles.block : styles.hug, style]}>
+      <ui.Picker
+        selection={value}
+        onSelectionChange={(next) => {
+          const option = options.find((candidate) => candidate.value === next)
+          if (option) select(option)
+        }}
+        modifiers={modifiers}
+      >
+        {options.map((option) => (
+          <ui.Text key={option.value} modifiers={[m.tag(option.value)]}>
+            {String(option.children)}
+          </ui.Text>
+        ))}
+      </ui.Picker>
+    </ui.Host>
+  )
+}
 
 type ControlProps = {
   options: SegmentedControlOptionProps[]

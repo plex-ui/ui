@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.74.0 (2026-12-02)
+
+### Added
+
+- [`SegmentedControl`](/react-native/components/segmented-control) `system`: on iOS with `@expo/ui` (in Expo Go since SDK 54), the control is SwiftUI's own segmented Picker, so its Liquid Glass, the lens that follows a finger dragged from the selected segment, its springs, haptics and accessibility are the system's, exactly as iOS draws them. The small control is SwiftUI's regular one (flat, or glass with `mobileMaterial="glass"`), the large one is glass; `block` fills the row. Options with text labels only, none disabled and no `showBadges`: anything else, Android, the web and an app without `@expo/ui` keep the kit's control.
+- The theme token `--mobile-system-controls`: `"on"` turns `system` on for every control that can take it, an app's whole look in one place.
+- `@expo/ui` is an optional peer dependency.
+
 ## @plexui/react-native 0.73.2 (2026-12-02)
 
 ### Fixed
