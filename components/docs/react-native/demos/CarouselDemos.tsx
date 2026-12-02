@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Carousel } from '@plexui/react-native';
-import { Image } from 'react-native';
+import { Avatar, Carousel, Text, Toolbar } from '@plexui/react-native';
+import { Image, ScrollView, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
 
@@ -18,6 +18,7 @@ const PHOTOS = [
 // Room between the photos while they move: none (a post's carousel), or a photo viewer's
 const GAPS = ['0', '12', '20'] as const;
 const DOTS = ['below', 'over', 'none'] as const;
+const BACKGROUNDS = ['minimal', 'automatic', 'prominent'] as const;
 
 /**
  * The Overview: seven photos of a post, 4 by 5, that a swipe turns one at a time. They follow the finger and land on
@@ -28,15 +29,17 @@ export const Overview = docsDemo(function Overview() {
   const [gap, setGap] = useState<(typeof GAPS)[number]>('0');
   const [counter, setCounter] = useState(true);
   const [dots, setDots] = useState<(typeof DOTS)[number]>('below');
+  const [dotsBackground, setDotsBackground] = useState<(typeof BACKGROUNDS)[number]>('minimal');
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="gap" options={GAPS} value={gap} onChange={setGap} />
         <DemoControlBoolean name="counter" value={counter} onChange={setCounter} />
         <Segments name="dots" options={DOTS} value={dots} onChange={setDots} />
+        <Segments name="dotsBackground" options={BACKGROUNDS} value={dotsBackground} onChange={setDotsBackground} />
       </div>
       <RNScreen minHeight={540}>
-        <Carousel aspectRatio={4 / 5} gap={Number(gap)} counter={counter} dots={dots}>
+        <Carousel aspectRatio={4 / 5} gap={Number(gap)} counter={counter} dots={dots} dotsBackground={dotsBackground}>
           {PHOTOS.map((photo) => (
             <Image key={photo.uri} source={photo} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
           ))}
@@ -45,3 +48,45 @@ export const Overview = docsDemo(function Overview() {
     </>
   );
 });
+
+/**
+ * A post in a feed: the photos run from one edge of the screen to the other, as a feed's post draws them, under the
+ * author's row and over the caption, which keep the screen's margins. `gap` keeps them apart while they move.
+ */
+export const Post = docsDemo(function Post() {
+  const [gap, setGap] = useState<(typeof GAPS)[number]>('0');
+  const [counter, setCounter] = useState(true);
+  return (
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <Segments name="gap" options={GAPS} value={gap} onChange={setGap} />
+        <DemoControlBoolean name="counter" value={counter} onChange={setCounter} />
+      </div>
+      <RNScreen screen minHeight={720}>
+        <View style={{ flex: 1 }}>
+          <Toolbar>
+            <Toolbar.Title>Feed</Toolbar.Title>
+          </Toolbar>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 }}>
+              <Avatar name="Inês Duarte" size={32} />
+              <View>
+                <Text variant="subheadline" weight="semibold">Inês Duarte</Text>
+                <Text variant="caption1" color="secondary">Dolomites</Text>
+              </View>
+            </View>
+            <Carousel aspectRatio={4 / 5} gap={Number(gap)} counter={counter}>
+              {PHOTOS.map((photo) => (
+                <Image key={photo.uri} source={photo} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+              ))}
+            </Carousel>
+            <Text variant="subheadline" style={{ paddingHorizontal: 16, paddingTop: 8 }}>
+              Seven days of lakes and ridges, one picture a day.
+            </Text>
+          </ScrollView>
+        </View>
+      </RNScreen>
+    </>
+  );
+});
+

@@ -29,6 +29,12 @@ export type CarouselProps = {
    * pictures shrink the dots toward the ends as iOS's page control does. @default "below"
    */
   dots?: "below" | "over" | "none"
+  /**
+   * The capsule behind the dots, as PageControl's `background`: `minimal` none (a post's dots), `prominent` always (a
+   * gray capsule below the pictures, a white veil over them), `automatic` while a finger presses or scrubs the dots.
+   * Android draws no capsule. @default "minimal"
+   */
+  dotsBackground?: "minimal" | "automatic" | "prominent"
   /** The pictures' width over their height (4 / 5 for a portrait post); without it they fill the height given. */
   aspectRatio?: number
   testID?: string
@@ -49,7 +55,7 @@ const COUNTER = { inset: 14, height: 26, padding: 9, fontSize: 13, fill: "rgba(3
  * dots below follow the swipe. `gap` keeps the pictures apart while they move. Set `page` and the carousel slides to
  * it, as a tap on a picture's side would.
  */
-export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChange, gap = 0, counter = true, dots = "below", aspectRatio, testID, style }: CarouselProps) {
+export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChange, gap = 0, counter = true, dots = "below", dotsBackground = "minimal", aspectRatio, testID, style }: CarouselProps) {
   const theme = useTheme()
   const pictures = Children.toArray(children)
   const count = pictures.length
@@ -105,7 +111,7 @@ export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChan
       position={position}
       onChange={change}
       size="sm"
-      background="minimal"
+      background={dotsBackground}
       tone={over ? "onColor" : "default"}
       testID={testID ? `${testID}-dots` : undefined}
       style={over ? styles.over : styles.below}
