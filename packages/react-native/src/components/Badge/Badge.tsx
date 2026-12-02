@@ -20,7 +20,11 @@ export type BadgeColor = "secondary" | "accent" | "success" | "danger" | "warnin
 export type BadgeVariant = "solid" | "soft" | "outline" | "counter" | "label"
 export type BadgeSize = "sm" | "md" | "lg" | "xl"
 
-/** A badge's glint: its color, the line's width at its middle, how much of the outline it covers (0 to 1), one turn in ms, and the soft light inside the edge. */
+/**
+ * A badge's glint: how it moves (`sweep`, a short slanted light now and then, or `orbit`, a line going round), its
+ * color, the line's width at its middle, how much it covers (0 to 1), one pass and the rest between sweeps in ms, and
+ * the soft light inside the edge.
+ */
 export type BadgeGlint = GlintOptions
 
 export type BadgeProps = {
@@ -67,12 +71,13 @@ export type BadgeProps = {
   /** The chevron of a pressable badge. @default true with `onPress` */
   disclosure?: boolean
   /**
-   * A light that runs round the outline, as an app marks a verified photo's label: a line full in its middle and fading
-   * and thinning toward both ends, over half the outline, once round in eight seconds at an even pace along the edge
-   * (still with reduced motion). White on a label in glass (`mobileMaterial` glass or
-   * clear, over a picture), in the label's ink on any other badge. `true`, or its look: `color`, `width`, `length`,
-   * `duration`, `glow`; a brand sets them with `--badge-glint-color`, `--badge-glint-width`, `--badge-glint-length`
-   * and `--badge-glint-duration` (ms). @default false
+   * A light on the outline, as an app marks a verified photo's label. By default a sweep: a short light leaning
+   * forward crosses the badge in a second, lighting its outline where it passes, and comes again after two seconds'
+   * rest. `motion: "orbit"` runs a line round the outline instead, over half of it, once round in eight seconds (both
+   * still with reduced motion). White on a label in glass (`mobileMaterial` glass or clear, over a picture), in the
+   * label's ink on any other badge. `true`, or its look: `motion`, `color`, `width`, `length`, `duration`, `pause`,
+   * `glow`; a brand sets them with `--badge-glint-motion`, `--badge-glint-color`, `--badge-glint-width`,
+   * `--badge-glint-length`, `--badge-glint-duration` and `--badge-glint-pause` (ms). @default false
    */
   glint?: boolean | BadgeGlint
   /**
@@ -422,13 +427,16 @@ function BadgeView({
     const value = parseFloat(String(theme.token(name) ?? ""))
     return Number.isFinite(value) ? value : undefined
   }
+  const glintMotion = glintLook.motion ?? (String(theme.token("--badge-glint-motion") ?? "") === "orbit" ? "orbit" : "sweep")
   const light = glint ? (
     <Glint
       radius={radius}
+      motion={glintMotion}
       color={glintLook.color ?? theme.color("--badge-glint-color", labelBadge && material !== "flat" ? "#ffffff" : colors.text)}
       width={glintLook.width ?? glintNumber("--badge-glint-width")}
       length={glintLook.length ?? glintNumber("--badge-glint-length")}
       duration={glintLook.duration ?? glintNumber("--badge-glint-duration")}
+      pause={glintLook.pause ?? glintNumber("--badge-glint-pause")}
       glow={glintLook.glow}
     />
   ) : null

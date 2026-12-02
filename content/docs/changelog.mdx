@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.80.0 (2026-12-02)
+
+### Added
+
+- [`Badge`](/react-native/components/badge) `glint` takes a `motion`: `sweep`, the new default, is a quieter light. A short light leaning forward crosses the badge in a second, easing in and out, and lights only its outline where it passes, then rests for two seconds and comes again. `orbit` is the line going round the outline, as before. `pause` sets the rest between sweeps; `length` and `duration` read per motion (a sweep 0.3 of the badge's width and 1000ms, an orbit 0.5 of the outline and 8000ms). A brand sets them with `--badge-glint-motion` and `--badge-glint-pause` too.
+
+### Changed
+
+- `glint` with no `motion` sweeps where it ran round: pass `motion: "orbit"` for the light going round.
+
+### Fixed
+
+- A [`Badge`](/react-native/components/badge)'s `glint` goes on after the badge was hidden and shown again (a screen pushed over it and popped, `display: none` on the web): its light starts again once the badge has a size, where it stood still before.
+- [`Chip`](/react-native/components/chip) with `appearance="glass"`: a press let go off the chip in a browser lets the lift go too (the pointer is followed on the window); an app's own `transform` in `style` stays under the lift's scale; a key's press, and the press of a removable glass chip, dim to 70% again, as they did before the lift.
+
 ## @plexui/react-native 0.79.0 (2026-12-02)
 
 ### Added

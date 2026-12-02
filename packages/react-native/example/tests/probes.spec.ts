@@ -3218,10 +3218,93 @@ test("the theme's cap inset takes the face the page resolves a family to", async
   expect(Math.abs(stack.title - measured.inter)).toBeLessThan(0.05)
 })
 
-/** A verified photo's label: a light runs round its outline, full in its middle, fading toward both ends. */
-test("a badge's glint goes round its outline", async ({ page }) => {
+/**
+ * A verified photo's label, by default: a short light leaning forward crosses it in a second, easing in and out, lit
+ * only on the outline, and comes again after two seconds' rest.
+ */
+test("a badge's glint sweeps across its outline now and then", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const badge = page.getByTestId("badge-glint")
+  await badge.scrollIntoViewIfNeeded()
+  const frame = (await badge.boundingBox())!
+  // One light, on the outline's ring the line's width in from the edge, leaning forward by 25 degrees
+  const band = badge.locator("rect")
+  await expect(band).toHaveCount(1)
+  const ring = await badge.locator("clipPath path").getAttribute("d")
+  expect(ring!.match(/M /g)).toHaveLength(2)
+  expect(await badge.locator("clipPath path").getAttribute("clip-rule")).toBe("evenodd")
+  expect(await band.locator("xpath=..").getAttribute("transform")).toBe("skewX(-25)")
+  expect((await badge.locator("stop").nth(2).getAttribute("stop-color"))?.toLowerCase()).toBe("#ffffff")
+  // A third of the badge wide
+  expect(Number(await band.getAttribute("width")) / frame.width).toBeCloseTo(0.3, 2)
+  // Its course over four seconds: across in a second, out of sight for two, and across again
+  const lean = frame.height * Math.tan((25 * Math.PI) / 180)
+  const width = Number(await band.getAttribute("width"))
+  const samples = await band.evaluate(async (rect) => {
+    const out: { t: number; x: number }[] = []
+    const start = performance.now()
+    while (performance.now() - start < 4000) {
+      out.push({ t: performance.now() - start, x: Number(rect.getAttribute("x")) })
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+    }
+    return out
+  })
+  const crossing = samples.filter((sample) => sample.x > -width + 0.5 && sample.x < frame.width + lean - 0.5)
+  expect(crossing.length).toBeGreaterThan(10)
+  // The passes: runs of frames on the badge, each a second or less, two seconds' rest between them
+  const passes: { t: number; x: number }[][] = []
+  for (const sample of crossing) {
+    const last = passes[passes.length - 1]
+    if (last && sample.t - last[last.length - 1].t < 200) last.push(sample)
+    else passes.push([sample])
+  }
+  for (const pass of passes) {
+    expect(pass[pass.length - 1].t - pass[0].t).toBeLessThan(1100)
+    // From the start to the end, never back
+    for (let index = 1; index < pass.length; index++) expect(pass[index].x).toBeGreaterThanOrEqual(pass[index - 1].x - 0.01)
+  }
+  const whole = passes.filter((pass) => pass[pass.length - 1].t - pass[0].t > 700)
+  expect(whole.length).toBeGreaterThan(0)
+  if (passes.length > 1) {
+    const rest = passes[1][0].t - passes[0][passes[0].length - 1].t
+    expect(rest).toBeGreaterThan(1800)
+    expect(rest).toBeLessThan(2700)
+  }
+  // Its look: a color, the line's ring as wide as asked and a glow's ring inside it
+  const look = page.getByTestId("badge-glint-sweep-look")
+  await expect(look.locator("rect")).toHaveCount(2)
+  await expect(look.locator("clipPath")).toHaveCount(2)
+  expect((await look.locator("stop").nth(2).getAttribute("stop-color"))?.toLowerCase()).toBe("#ffd37a")
+})
+
+/** A badge hidden (a screen pushed over it, `display: none`) and shown again: its glint goes on, sweep and orbit. */
+test("a badge's glint goes on after the badge was hidden and shown again", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const toggle = page.getByTestId("badge-glint-hide")
+  await toggle.scrollIntoViewIfNeeded()
+  const read = () =>
+    page.evaluate(() => ({
+      x: Number(document.querySelector('[data-testid="badge-glint-hidden"] rect')?.getAttribute("x")),
+      offset: Number(document.querySelector('[data-testid="badge-glint-hidden-orbit"] path[stroke-dasharray]')?.getAttribute("stroke-dashoffset")),
+    }))
+  await toggle.click()
+  await expect(page.getByTestId("badge-glint-hidden")).toBeHidden()
+  await page.waitForTimeout(400)
+  await toggle.click()
+  await expect(page.getByTestId("badge-glint-hidden")).toBeVisible()
+  await page.waitForTimeout(200)
+  const before = await read()
+  await page.waitForTimeout(400)
+  const after = await read()
+  expect(Number.isFinite(before.x) && Number.isFinite(before.offset)).toBe(true)
+  expect(after.x).not.toBeCloseTo(before.x, 1)
+  expect(after.offset).not.toBeCloseTo(before.offset, 1)
+})
+
+/** An orbit: a light runs round the outline, full in its middle, fading toward both ends. */
+test("a badge's glint goes round its outline", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const badge = page.getByTestId("badge-glint-orbit")
   await badge.scrollIntoViewIfNeeded()
   const parts = badge.locator("path[stroke-dasharray]")
   // The line's eight layers
@@ -3403,5 +3486,23 @@ test("a glass chip lifts under the finger, its label lit after a moment or at th
   await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1, 2)
   await page.mouse.up()
   await expect.poll(label, { timeout: 1000 }).toBe(1)
+  // Pressed at its edge and let go off it: the window hears the release, and the chip is its size again
+  await page.waitForTimeout(600)
+  await page.mouse.move(frame.x + 4, y)
+  await page.mouse.down()
+  await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1.12, 2)
+  await page.mouse.move(frame.x - 2, y)
+  await page.mouse.up()
+  await expect.poll(scale, { timeout: 300 }).toBeCloseTo(1, 2)
+  await expect.poll(white, { timeout: 1500 }).toBe(0)
+  // The app's own transform stays under the lift
+  const moved = page.getByTestId("glass-lift-moved")
+  expect(await moved.evaluate((node) => new DOMMatrix(getComputedStyle(node).transform).e)).toBeCloseTo(24, 1)
+  // A key's press is no finger's: the chip dims as any chip does
+  await chip.focus()
+  await page.keyboard.down("Enter")
+  await expect.poll(() => chip.evaluate((node) => Number(getComputedStyle(node).opacity)), { timeout: 500 }).toBeCloseTo(0.7, 2)
+  await page.keyboard.up("Enter")
+  await expect.poll(() => chip.evaluate((node) => Number(getComputedStyle(node).opacity)), { timeout: 500 }).toBe(1)
 })
 

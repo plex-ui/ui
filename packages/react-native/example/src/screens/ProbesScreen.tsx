@@ -153,16 +153,27 @@ export function ProbesScreen() {
         <Badge variant="label" mobileMaterial="clear" onPress={() => setPresses((count) => count + 1)} accessibilityLabel="7 days left" testID="badge-press">
           7d left
         </Badge>
-        {/* A verified photo's label: a light runs round its outline */}
-        <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12 }}>
+        {/* A verified photo's label: a short slanted light crosses its outline now and then, or runs round it */}
+        <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12, flexDirection: "row", gap: 12 }}>
           <Badge variant="label" mobileMaterial="clear" glint testID="badge-glint">
             Verified
           </Badge>
+          <Badge variant="label" mobileMaterial="clear" glint={{ motion: "orbit" }} testID="badge-glint-orbit">
+            Verified
+          </Badge>
+          <Badge variant="label" mobileMaterial="clear" glint={{ color: "#FFD37A", width: 2, glow: true, pause: 500 }} testID="badge-glint-sweep-look">
+            Gold
+          </Badge>
         </View>
+        {/* A glint hidden and shown again goes on */}
+        <GlintHidden />
         {/* A glass capsule lifts under the finger, as Maps' filters */}
         <View style={{ flexDirection: "row", padding: 8, backgroundColor: "#ECECF1", borderRadius: 8 }}>
           <Chip appearance="glass" menu onPress={() => {}} testID="glass-lift">
             All Cuisines
+          </Chip>
+          <Chip appearance="glass" onPress={() => {}} style={{ transform: [{ translateX: 24 }] }} testID="glass-lift-moved">
+            Moved
           </Chip>
         </View>
         {/* A label's and a counter's sizes */}
@@ -189,7 +200,7 @@ export function ProbesScreen() {
           </Badge>
         </View>
         <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12 }}>
-          <Badge variant="label" mobileMaterial="clear" glint={{ color: "#FFD37A", width: 2, glow: true }} testID="badge-glint-look">
+          <Badge variant="label" mobileMaterial="clear" glint={{ motion: "orbit", color: "#FFD37A", width: 2, glow: true }} testID="badge-glint-look">
             Gold
           </Badge>
         </View>
@@ -1681,6 +1692,26 @@ function TipGroupProbe() {
         ) : null}
       </Tip.Group>
       <View testID="tip-group-below" style={{ height: 120, borderRadius: 12, backgroundColor: "#ff3b30" }} />
+    </View>
+  )
+}
+
+/** Badges with a glint that a button hides (`display: none`, as a screen pushed over them) and shows again. */
+function GlintHidden() {
+  const [hidden, setHidden] = useState(false)
+  return (
+    <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12, gap: 8, alignItems: "flex-start" }}>
+      <View style={{ display: hidden ? "none" : "flex", flexDirection: "row", gap: 12 }}>
+        <Badge variant="label" mobileMaterial="clear" glint={{ pause: 0 }} testID="badge-glint-hidden">
+          Verified
+        </Badge>
+        <Badge variant="label" mobileMaterial="clear" glint={{ motion: "orbit" }} testID="badge-glint-hidden-orbit">
+          Verified
+        </Badge>
+      </View>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setHidden((value) => !value)} testID="badge-glint-hide">
+        {hidden ? "Show" : "Hide"}
+      </Button>
     </View>
   )
 }

@@ -253,9 +253,19 @@ export function Chip({
   const [white] = useState(() => new Animated.Value(0))
   const [highlight] = useState(() => new Animated.Value(0))
   const touch = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> | null } | null>(null)
-  useEffect(() => () => {
-    if (touch.current?.timer) clearTimeout(touch.current.timer)
-  }, [])
+  // A browser's pointer, followed past the chip till it lets go: the window's listeners, taken away with the lift
+  const unwatch = useRef<(() => void) | null>(null)
+  // The press is the lift's (a finger or the pointer went down on it), so it draws no dimming of its own; a key's
+  // press, or one the lift is not for, dims as any chip's. `pressing` follows the press for the handlers
+  const [owned, setOwned] = useState(false)
+  const pressing = useRef(false)
+  useEffect(
+    () => () => {
+      if (touch.current?.timer) clearTimeout(touch.current.timer)
+      unwatch.current?.()
+    },
+    [],
+  )
   // The web's keyboard focus ring round the capsule (iOS's focus ring, Material's focus indicator), and round an
   // input chip's cross when that is focused
   const focus = useFocusRing()
@@ -303,7 +313,7 @@ export function Chip({
     paddingRight: symbolOnly ? (height - iconSize) / 2 : cross ? 0 : trailing != null ? (android ? 8 : small ? 10 : 12) : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
     gap: 6,
     // iOS dims a pressed chip; a glass one lifts instead (LIFT)
-    opacity: !android && pressed && !glass ? 0.7 : 1,
+    opacity: !android && pressed && !owned ? 0.7 : 1,
   }
   // The highlight: the label and its symbol dim to LIFT.label, a menu's chevron goes out
   const labelLight = highlight.interpolate({ inputRange: [0, 1], outputRange: [1, LIFT.label] })
@@ -355,6 +365,7 @@ export function Chip({
   const liftDown = (x: number, y: number) => {
     if (!lifts) return
     if (touch.current?.timer) clearTimeout(touch.current.timer)
+    setOwned(true)
     if (!theme.reducedMotion) run(lift, 1, LIFT.grow)
     run(white, 1, LIFT.whiten)
     highlight.stopAnimation()
@@ -369,9 +380,15 @@ export function Chip({
     }
   }
   const liftUp = (taken: boolean) => {
+    unwatch.current?.()
+    unwatch.current = null
     const held = touch.current
     if (!held) return
     touch.current = null
+    // A press a scroll held back shows at the release, just after: the lift keeps it a moment, then gives it up
+    setTimeout(() => {
+      if (!pressing.current && !touch.current) setOwned(false)
+    }, LIFT.back)
     if (held.timer) clearTimeout(held.timer)
     run(lift, 0, LIFT.grow)
     // A tap lets go before the highlight: it lights at the release
@@ -383,24 +400,48 @@ export function Chip({
     const held = touch.current
     if (held && Math.hypot(x - held.x, y - held.y) >= LIFT.slop) liftUp(true)
   }
-  type Point = { nativeEvent: { pageX?: number; pageY?: number; clientX?: number; clientY?: number; button?: number } }
-  const at = (event: Point) => [event.nativeEvent.pageX ?? event.nativeEvent.clientX ?? 0, event.nativeEvent.pageY ?? event.nativeEvent.clientY ?? 0] as const
+  type Point = { pageX?: number; pageY?: number; clientX?: number; clientY?: number; button?: number; pointerId?: number }
+  type Listen = (type: string, listener: (event: Point) => void, capture: boolean) => void
+  const at = (point: Point) => [point.pageX ?? point.clientX ?? 0, point.pageY ?? point.clientY ?? 0] as const
+  // A browser's pointer, followed on the window: let go or moved off the chip, the lift still hears it
+  const watchPointer = (down: Point) => {
+    const view = globalThis as unknown as { addEventListener?: Listen; removeEventListener?: Listen }
+    if (!view.addEventListener || !view.removeEventListener) return
+    const own = (event: Point) => event.pointerId === down.pointerId
+    const move = (event: Point) => {
+      if (own(event)) liftMove(...at(event))
+    }
+    const up = (event: Point) => {
+      if (own(event)) liftUp(false)
+    }
+    const cancel = (event: Point) => {
+      if (own(event)) liftUp(true)
+    }
+    unwatch.current?.()
+    view.addEventListener("pointermove", move, true)
+    view.addEventListener("pointerup", up, true)
+    view.addEventListener("pointercancel", cancel, true)
+    unwatch.current = () => {
+      view.removeEventListener?.("pointermove", move, true)
+      view.removeEventListener?.("pointerup", up, true)
+      view.removeEventListener?.("pointercancel", cancel, true)
+    }
+  }
   // The finger's own events, ahead of the press (which a scroll holds back): the pointer's in a browser, the touch's
   // on a phone
   const liftHandlers = !lifts
     ? {}
     : Platform.OS === "web"
       ? {
-          onPointerDown: (event: Point) => {
-            if ((event.nativeEvent.button ?? 0) === 0) liftDown(...at(event))
+          onPointerDown: ({ nativeEvent }: { nativeEvent: Point }) => {
+            if ((nativeEvent.button ?? 0) !== 0) return
+            liftDown(...at(nativeEvent))
+            watchPointer(nativeEvent)
           },
-          onPointerMove: (event: Point) => liftMove(...at(event)),
-          onPointerUp: () => liftUp(false),
-          onPointerCancel: () => liftUp(true),
         }
       : {
-          onTouchStart: (event: Point) => liftDown(...at(event)),
-          onTouchMove: (event: Point) => liftMove(...at(event)),
+          onTouchStart: ({ nativeEvent }: { nativeEvent: Point }) => liftDown(...at(nativeEvent)),
+          onTouchMove: ({ nativeEvent }: { nativeEvent: Point }) => liftMove(...at(nativeEvent)),
           onTouchEnd: () => liftUp(false),
           onTouchCancel: () => liftUp(true),
         }
@@ -452,10 +493,16 @@ export function Chip({
       },
     ),
     onPressIn: () => {
+      pressing.current = true
       setPressed(true)
       focus.pressIn()
     },
-    onPressOut: () => setPressed(false),
+    onPressOut: () => {
+      pressing.current = false
+      setPressed(false)
+      // The lift's press ends with it: a later key's press dims again
+      if (!touch.current) setOwned(false)
+    },
   }
   // An input chip holds its cross beside the chip's own press, never a button inside a button; each takes the
   // target's full height
@@ -500,12 +547,17 @@ export function Chip({
     )
   }
   if (lifts) {
+    // The app's own transform (a chip moved or turned) stays, the lift's scale after it
+    const given = StyleSheet.flatten(style)?.transform
+    const scale = lift.interpolate({ inputRange: [0, 1], outputRange: [1, LIFT.scale] })
+    // A transform written as a string is the app's alone: no scale is put after it
+    const transform = typeof given === "string" ? given : [...(given ?? []), { scale }]
     return (
       <AnimatedPressable
         {...handlers}
         {...liftHandlers}
         testID={testID}
-        style={[styles.chip, styles.part, box, dim, styles.ownRing, style, { transform: [{ scale: lift.interpolate({ inputRange: [0, 1], outputRange: [1, LIFT.scale] }) }] }]}
+        style={[styles.chip, styles.part, box, dim, styles.ownRing, style, { transform }]}
       >
         {layer}
         {ring}
