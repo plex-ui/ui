@@ -1,4 +1,4 @@
-import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react"
 import { InSheetContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
 import { Animated, Easing, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
@@ -91,7 +91,21 @@ export type BottomSheetProps = {
    * @default false
    */
   grouped?: boolean
+  /**
+   * iOS: the view the sheet zooms out of as it opens and back into as it closes, as iOS 18's zoom transition
+   * (`.navigationTransition(.zoom)`), with which Music opens its player from the mini player: the sheet grows from the
+   * view's frame and corners to its own on the sheet's spring, its content scaled from the view's width and fading in
+   * over the first fifth, and shrinks back into wherever the view stands then (a tab bar may have minimized), from a
+   * drag too. Give it a ref of the app's content in a TabBar accessory, or of a card. Android keeps its sheet's slide,
+   * Reduce Motion its fade.
+   */
+  zoomFrom?: RefObject<ZoomSource | null>
+  /** The corner radius of the view the sheet zooms from. @default half its height, a capsule */
+  zoomRadius?: number
 }
+
+/** A view a sheet zooms from: anything a ref reaches that tells its frame on the screen, as a View. */
+export type ZoomSource = { measureInWindow: (callback: (x: number, y: number, width: number, height: number) => void) => void }
 
 export type BottomSheetFooterProps = {
   /** The actions, top to bottom: on iOS the main one first, as a setup sheet sets them. */
@@ -1057,6 +1071,8 @@ export function BottomSheetBase({
   exit,
   onExited,
   androidClose = true,
+  zoomFrom,
+  zoomRadius,
 }: BottomSheetProps & SheetExit) {
   const theme = useTheme()
   // A hero names the sheet from its content: the bar keeps Close alone
@@ -1149,6 +1165,16 @@ export function BottomSheetBase({
     detent === "large" ? maxHeight : detent === "medium" ? Math.min(Math.round(screen / 2), maxHeight) : typeof detent === "number" ? Math.min(detent, maxHeight) : undefined
   // Android's sheet is as wide as the screen in portrait; in landscape 80% of it and 480dp at least
   const maxWidth = android && width > screen ? Math.max(width * 0.8, Math.min(480, width)) : undefined
+  // iOS's zoom: the view the sheet comes from, where it stands as the sheet opens and again as it closes, and the
+  // sheet's room (the screen, or a preview's), both on the screen; the sheet's own place in its room from its size
+  const zoom = zoomFrom != null && !android && !reduced
+  const [source, setSource] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
+  const [room, setRoom] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
+  const roomRef = useRef<ComponentRef<typeof View>>(null)
+  useLayoutEffect(() => {
+    if (!zoom) return
+    zoomFrom.current?.measureInWindow((x, y, w, h) => setSource({ x, y, width: w, height: h }))
+  }, [open, zoom, zoomFrom])
   const closeSize = theme.length("--dialog-sheet-close-size", 44)
   // Android's bar stands with a title, or with Close alone where the sheet can be closed (as iOS's)
   const androidBar = android && (title != null || (dismissible && androidClose) || action != null)
@@ -1349,6 +1375,51 @@ export function BottomSheetBase({
     [releaseVelocity],
   )
   const topRadius = floating ? floatRadiusTop : radius
+  // The zoom's two frames in the sheet's room: the view's, and the sheet's at rest (its width, centered, on the room's
+  // bottom or its inset over it); without the view's frame the sheet slides in as any other
+  const roomBox = room ?? { x: 0, y: 0, width, height: screen }
+  const restWidth = floating ? roomBox.width - 2 * floatInset : Math.min(maxWidth ?? roomBox.width, roomBox.width)
+  const zoomPlace =
+    zoom && source
+      ? {
+          roomX: roomBox.x,
+          from: { x: source.x - roomBox.x, y: source.y - roomBox.y, width: source.width, height: source.height, radius: zoomRadius ?? source.height / 2 },
+          to: { x: (roomBox.width - restWidth) / 2, y: roomBox.height - floatInset - height, width: restWidth, height },
+        }
+      : null
+  const zoomed = (progress: Animated.Value, sheet: ReactElement) => {
+    if (!zoomPlace) return sheet
+    const { from, to } = zoomPlace
+    const between = (a: number, b: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [a, b] })
+    return (
+      // The sheet's frame on its way: from the view's to its own, its corners from the view's to the sheet's, under the
+      // drag as a sliding sheet's; it fades in over the first fifth, and out over the last on its way back
+      <Animated.View
+        pointerEvents="box-none"
+        testID={testID ? `${testID}-zoom` : undefined}
+        style={[
+          styles.zoom,
+          // A browser scrolls a box that hides its overflow to show what takes the focus (the sheet, as it opens);
+          // one that clips it cannot be scrolled
+          Platform.OS === "web" ? ({ overflow: "clip" } as unknown as ViewStyle) : null,
+          {
+            left: between(from.x, to.x),
+            top: between(from.y, to.y),
+            width: between(from.width, to.width),
+            height: between(from.height, to.height),
+            borderTopLeftRadius: between(from.radius, topRadius),
+            borderTopRightRadius: between(from.radius, topRadius),
+            borderBottomLeftRadius: between(from.radius, floating ? floatRadius : 0),
+            borderBottomRightRadius: between(from.radius, floating ? floatRadius : 0),
+            opacity: progress.interpolate({ inputRange: [0, ZOOM_FADE], outputRange: [0, 1], extrapolate: "clamp" }),
+            transform: [{ translateY: Animated.multiply(drag, progress) }],
+          },
+        ]}
+      >
+        {sheet}
+      </Animated.View>
+    )
+  }
   return (
     <Overlay
       open={open}
@@ -1374,7 +1445,20 @@ export function BottomSheetBase({
         <InSheetContext.Provider value>
         {/* A floating sheet stands 8 over the screen's bottom: a bottom Toolbar in it takes the safe area less those 8 */}
         <SheetFloatInsetContext.Provider value={floatInset}>
-        <View pointerEvents="box-none" style={styles.bottom}>
+        <View
+          pointerEvents="box-none"
+          ref={roomRef}
+          onLayout={
+            zoom
+              ? () =>
+                  roomRef.current?.measureInWindow((x, y, w, h) =>
+                    setRoom((last) => (last && last.x === x && last.y === y && last.width === w && last.height === h ? last : { x, y, width: w, height: h })),
+                  )
+              : undefined
+          }
+          style={styles.bottom}
+        >
+          {zoomed(progress, (
           <Animated.View
             {...a11y}
             {...(android ? responder.panHandlers : null)}
@@ -1390,9 +1474,12 @@ export function BottomSheetBase({
               // Held without the keyboard's room, which comes and goes under the content
               if (holdsHeight) setHeld((last) => Math.max(last, next - sheetPadding))
               setSheetWidth(event.nativeEvent.layout.width)
-              sheetRef.current?.measureInWindow((x) => {
-                sheetLeft.current = x
-              })
+              // A zooming sheet is measured while it grows: its left is where it comes to rest
+              if (zoomPlace) sheetLeft.current = zoomPlace.roomX + zoomPlace.to.x
+              else
+                sheetRef.current?.measureInWindow((x) => {
+                  sheetLeft.current = x
+                })
               if (detent === "content" && next >= floatingMax - 0.5) setReachedTop(true)
             }}
             style={[
@@ -1415,6 +1502,7 @@ export function BottomSheetBase({
                 opacity: reduced ? progress : undefined,
                 transform: reduced ? [{ translateY: drag }] : slide(progress),
               },
+              zoomPlace ? zoomContent(progress, zoomPlace) : null,
             ]}
           >
             <SheetScreen
@@ -1502,6 +1590,7 @@ export function BottomSheetBase({
             })}
             {movingItems}
           </Animated.View>
+          ))}
           {/* The dim above the sheet is a "Close sheet" button for TalkBack, after the sheet */}
           {android && Platform.OS === "android" && dismissible ? (
             <Pressable
@@ -1524,6 +1613,31 @@ export function BottomSheetBase({
  * description), 24 over the content, as Apple's setup sheets. Android: Material's dialog hero, a 24dp icon in the
  * secondary color 16 over a centered headline small (24/32), 16 over a 14/20 onSurfaceVariant text, 24 over the content.
  */
+/** The share of a zoom over which the sheet fades in (and out, on its way back into the view). */
+const ZOOM_FADE = 0.2
+
+type ZoomPlace = { from: { width: number; height: number }; to: { width: number; height: number } }
+
+/**
+ * A zooming sheet in its frame: at its own size, scaled from the view's width over the sheet's to its own size (iOS's
+ * zoom shows the sheet filling the view across, cut to the view's shape), across the frame's middle and from its top,
+ * so its bar and the start of its content ride in with the frame's top edge.
+ */
+function zoomContent(progress: Animated.Value, { from, to }: ZoomPlace): ViewStyle {
+  const between = (a: number, b: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [a, b] })
+  const scale = to.width > 0 ? Math.max(from.width / to.width, to.height > 0 ? from.height / to.height : 0) : 1
+  return {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    width: to.width,
+    marginBottom: 0,
+    maxWidth: undefined,
+    // A scale is about the sheet's middle: its top comes down by what the scale takes off half its height
+    transform: [{ translateX: between((from.width - to.width) / 2, 0) }, { translateY: between((-(1 - scale) * to.height) / 2, 0) }, { scale: between(scale, 1) }],
+  } as unknown as ViewStyle
+}
+
 function SheetHero({ hero, id }: { hero: BottomSheetHero; id: string }) {
   const theme = useTheme()
   const android = theme.isAndroid
@@ -1667,6 +1781,7 @@ const styles = StyleSheet.create({
   // A box as wide as the bar, out of sight, where a text takes its width on one line
   measure: { position: "absolute", top: 0, left: 0, right: 0, opacity: 0, alignItems: "flex-start" },
   scrimTarget: { position: "absolute", top: 0, left: 0, right: 0 },
+  zoom: { position: "absolute", overflow: "hidden", borderCurve: "continuous" },
   // The bar: 46dp circles 12 under the top edge and 12 from the sides, 11 under them; with no title the top 8 of the
   // sheet's padding
   androidBar: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, flexDirection: "row", alignItems: "center", paddingTop: 12, paddingBottom: 11, paddingHorizontal: 12, gap: 6 },

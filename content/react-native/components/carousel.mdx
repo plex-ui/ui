@@ -23,27 +23,59 @@ const [dotsBackground, setDotsBackground] = useState<"minimal" | "automatic" | "
 </Carousel>`
 
 export const postCode = `import { Avatar, Carousel, Text, Toolbar } from "@plexui/react-native"
+import { Menu } from "@plexui/react-native/icons"
+import { Bookmark, Heart, MessageCircle, Send } from "@plexui/react-native/icons/lucide"
 import { Image, ScrollView, View } from "react-native"
+
+function Action({ icon, count }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+      {icon}
+      <Text variant="subheadline" weight="semibold">{count}</Text>
+    </View>
+  )
+}
 
 <View style={{ flex: 1 }}>
   <Toolbar>
     <Toolbar.Title>Feed</Toolbar.Title>
   </Toolbar>
   <ScrollView style={{ flex: 1 }}>
-    {/* The author's row and the caption keep the screen's margins; the photos run edge to edge */}
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 10 }}>
-      <Avatar name="Inês Duarte" size={32} />
-      <View>
-        <Text variant="subheadline" weight="semibold">Inês Duarte</Text>
-        <Text variant="caption1" color="secondary">Dolomites</Text>
+    {/* The author: a row 52 high, the picture 32 at 11 from the edge, the name 9 after it */}
+    <View style={{ height: 52, flexDirection: "row", alignItems: "center", paddingStart: 11, paddingEnd: 9, gap: 9 }}>
+      <Avatar imageUrl={author} name="Inês Duarte" size={32} />
+      <View style={{ flex: 1 }}>
+        <Text variant="subheadline" weight="semibold" style={{ lineHeight: 18 }}>ines.duarte</Text>
+        <Text variant="footnote" style={{ lineHeight: 16 }}>Dolomites, Italy</Text>
       </View>
+      <Menu size={24} accessibilityLabel="More" />
     </View>
-    <Carousel aspectRatio={4 / 5} gap={[[gap]]} counter={[[counter]]}>
+    {/* The photos run edge to edge, 3 by 4; the dots stand 12 under them */}
+    <Carousel aspectRatio={3 / 4} gap={[[gap]]} counter={[[counter]]}>
       {photos.map((photo) => (
         <Image key={photo.uri} source={photo} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
       ))}
     </Carousel>
-    <Text variant="subheadline" style={{ paddingHorizontal: 16, paddingTop: 8 }}>{caption}</Text>
+    {/* The actions, their middle 42 under the photos */}
+    <View style={{ height: 38, flexDirection: "row", alignItems: "center", paddingStart: 11, paddingEnd: 12, gap: 13 }}>
+      <Action icon={<Heart size={24} />} count="163" />
+      <Action icon={<MessageCircle size={24} />} count="11" />
+      <Action icon={<Send size={24} />} count="1" />
+      <View style={{ flex: 1 }} />
+      <Bookmark size={24} accessibilityLabel="Save" />
+    </View>
+    <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+        <Avatar imageUrl={friend} name="Marco Rossi" size={20} />
+        <Text size="sm">
+          Liked by <Text weight="semibold">marco.rossi</Text> and <Text weight="semibold">others</Text>
+        </Text>
+      </View>
+      <Text size="sm">
+        <Text weight="semibold">ines.duarte</Text> {caption}
+      </Text>
+      <Text variant="footnote" color="secondary" style={{ marginTop: 3 }}>November 21</Text>
+    </View>
   </ScrollView>
 </View>`
 
@@ -56,7 +88,7 @@ import { Image, ScrollView, View } from "react-native"
 <ComponentPreview details={<>
   <p>A carousel holds pictures side by side, each filling it, and a swipe turns them one at a time, as the photos of a post do on an iPhone. The pictures follow the finger and, let go, land on the next one or go back to their own. On a phone that is the platform&apos;s own paging scroll. In a browser a mouse drags them too, and let go they land on the spring UIScrollView&apos;s paging lands with, read off an iPhone frame by frame: they carry on from the speed they were let go at and come to rest in about a third of a second, never past the picture. Set <code>page</code> and the carousel slides to it on the same spring, as a tap on a picture&apos;s side would turn it.</p>
   <p><code>gap</code> keeps the pictures apart while they move, by that many points, as a photo viewer does: at rest a picture still fills the carousel edge to edge. It is 0 by default, the pictures side by side as a post&apos;s.</p>
-  <p>The count over the top end corner (<code>counter</code>, &quot;2/7&quot;) comes up as a swipe turns to another picture and goes three seconds after the pictures rest: a capsule 26pt high, 14 in from the corner, dark gray at about half, its figures white. The dots (<code>dots</code>) stand <code>below</code> the pictures, <code>over</code> their foot in white, or not at all; they follow the swipe, and seven pictures or more shrink the dots toward the ends, as iOS&apos;s page control does. A dot pressed turns to its picture.</p>
+  <p>The count over the top end corner (<code>counter</code>, &quot;2/7&quot;) comes up as a swipe turns to another picture and goes three seconds after the pictures rest: a capsule 26pt high, 14 in from the corner, dark gray at about half, its figures white. The dots (<code>dots</code>) are a post&apos;s, 6pt across and 4 apart, and stand <code>below</code> the pictures (12 under them), <code>over</code> their foot in white, or not at all; they follow the swipe, and seven pictures or more shrink the dots toward the ends, as iOS&apos;s page control does. A dot pressed turns to its picture.</p>
   <p><code>dotsBackground</code> is the capsule behind the dots, as a <a href="/react-native/components/page-control">PageControl</a>&apos;s <code>background</code>: <code>minimal</code>, none, a post&apos;s dots; <code>prominent</code>, always, gray below the pictures and a white veil over them; <code>automatic</code>, while a finger presses the dots or scrubs along them to run through the pictures. Android draws no capsule, as its pager indicator has none.</p>
   <p>Each child is one picture: give an Image <code>width</code> and <code>height</code> of 100% to fill it. <code>aspectRatio</code> sizes the pictures from the carousel&apos;s width (4 / 5 for a portrait post); without it they fill the height the carousel is given. Only the picture shown is read by a screen reader, and the dots tell which of how many it is.</p>
 </>} code={overviewCode} previewMinHeight={540}>
@@ -66,7 +98,7 @@ import { Image, ScrollView, View } from "react-native"
 ### Post
 
 <ComponentPreview details={<>
-  <p>A post in a feed: the photos run from one edge of the screen to the other, with no margin at their sides, as a feed draws a post&apos;s photos, while the author&apos;s row over them and the caption under them keep the screen&apos;s margins. The carousel is as wide as its column: put it straight in the screen&apos;s scroll, outside the padded content. With <code>gap</code> the photos part only as they move, the edges of the screen staying their own.</p>
+  <p>A post in a feed: the photos run from one edge of the screen to the other, with no margin at their sides, as a feed draws a post&apos;s photos, while the author&apos;s row over them and the actions, the likes and the caption under them keep their own margins. The example keeps a feed&apos;s measures on an iPhone: the author&apos;s row 52 high with its picture 32 at 11 from the edge, the photos 3 by 4, their dots 6pt across and 4 apart 12 under them, the actions&apos; 24pt icons with their middle 42 under the photos, and the words under them 12 in from the edge. The carousel is as wide as its column: put it straight in the screen&apos;s scroll, outside the padded content. With <code>gap</code> the photos part only as they move, the edges of the screen staying their own.</p>
 </>} code={postCode} codeValues={{ gap: "0", counter: true }} previewMinHeight={720}>
   <RNExample demo="carousel/Post" />
 </ComponentPreview>
@@ -85,6 +117,7 @@ import { Image, ScrollView, View } from "react-native"
   { prop: "page", type: "number", description: "The picture shown, by its index (controlled); set it and the carousel slides there" },
   { prop: "defaultPage", type: "number", default: "0", description: "The first picture shown (uncontrolled)" },
   { prop: "onPageChange", type: "(page: number) => void", description: "Called with the picture a swipe, a dot or the app comes to rest on" },
+  { prop: "onPageScroll", type: "(position: number) => void", description: "Called on every frame the pictures move (a finger, the paging spring, a dot) with their place as a fractional page, from 0 to the last: for what stands over the carousel and moves with a picture" },
   { prop: "gap", type: "number", default: "0", description: "Room between two pictures in points, seen only while they move" },
   { prop: "counter", type: "boolean", default: "true", description: "The count over the top end corner, while the pictures turn and three seconds after" },
   { prop: "dots", type: '"below" | "over" | "none"', default: '"below"', description: "The page dots: under the pictures, over their foot in white, or none" },

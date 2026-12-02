@@ -9,6 +9,8 @@ import { Button, Carousel, Pager, Text } from "@plexui/react-native"
  */
 export function CarouselScreen() {
   const [page, setPage] = useState(0)
+  // Where the gap carousel's pictures stand as they move, a fractional page, and the most between two pages seen
+  const [moved, setMoved] = useState({ at: 0, between: 0 })
   const [half, setHalf] = useState(0)
   const [tall, setTall] = useState(0)
   const [still, setStill] = useState(0)
@@ -24,7 +26,14 @@ export function CarouselScreen() {
       <Carousel aspectRatio={4 / 3} testID="carousel">
         {pictures}
       </Carousel>
-      <Carousel aspectRatio={4 / 3} gap={12} page={page} onPageChange={setPage} testID="carousel-gap">
+      <Carousel
+        aspectRatio={4 / 3}
+        gap={12}
+        page={page}
+        onPageChange={setPage}
+        onPageScroll={(at) => setMoved((was) => ({ at, between: Math.max(was.between, Math.min(at % 1, 1 - (at % 1))) }))}
+        testID="carousel-gap"
+      >
         {colors.map((color, index) => (
           <View key={color} testID={`carousel-gap-picture-${index}`} style={{ flex: 1, backgroundColor: color }} />
         ))}
@@ -32,6 +41,7 @@ export function CarouselScreen() {
       <Button size="sm" color="secondary" variant="soft" onPress={() => setPage((value) => (value + 1) % 4)} testID="carousel-next">
         Next picture
       </Button>
+      <Text testID="carousel-gap-position">{`At ${moved.at.toFixed(2)}, between ${moved.between.toFixed(2)}`}</Text>
       <Carousel aspectRatio={4 / 3} gap={12.5} counter={false} dotsBackground="prominent" onPageChange={setHalf} testID="carousel-half">
         {colors.map((color, index) => (
           <View key={color} testID={`carousel-half-picture-${index}`} style={{ flex: 1, backgroundColor: color }} />

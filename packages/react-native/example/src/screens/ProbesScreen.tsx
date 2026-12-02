@@ -85,6 +85,24 @@ export function ProbesScreen() {
   }
   // A floating bar of one side's items, its padding gone as a floating bar sets it, in a box the tip stands at
   const bare = { paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0 }
+  // A bar with the platform's gutter (16 on a phone under 414) the move of a bar that sets 16 comes from
+  const plainBar = (
+    <Toolbar safeArea={false}>
+      <Toolbar.Leading>
+        <NavigationButton action="back" />
+      </Toolbar.Leading>
+      <Toolbar.Title>Mail</Toolbar.Title>
+    </Toolbar>
+  )
+  // A bar 16 from the sides the move of a bar at 20 comes from: their back buttons stand apart
+  const narrowBar = (
+    <Toolbar safeArea={false} gutter={16}>
+      <Toolbar.Leading>
+        <NavigationButton action="back" />
+      </Toolbar.Leading>
+      <Toolbar.Title>Mail</Toolbar.Title>
+    </Toolbar>
+  )
   // The bar the move comes from, its Share with a tooltip held open: drawn only as copies, which open no overlay
   const mailBar = (
     <Toolbar safeArea={false}>
@@ -411,6 +429,24 @@ export function ProbesScreen() {
           </Menu.Content>
         </Menu>
       </View>
+      {/* A move between a bar that sets 16 and one that keeps the platform's 16: they share their back button */}
+      <View style={{ height: 80, overflow: "hidden" }}>
+        <Toolbar safeArea={false} gutter={16} testID="same-gutter-move-bar" transition={moving ? { from: plainBar, progress: move, direction } : undefined}>
+          <Toolbar.Leading>
+            <NavigationButton action="back" />
+          </Toolbar.Leading>
+          <Toolbar.Title>Inbox</Toolbar.Title>
+        </Toolbar>
+      </View>
+      {/* A move between bars of other gutters: their back buttons cross-fade rather than jump sideways */}
+      <View style={{ height: 80, overflow: "hidden" }}>
+        <Toolbar safeArea={false} gutter={20} testID="gutter-move-bar" transition={moving ? { from: narrowBar, progress: move, direction } : undefined}>
+          <Toolbar.Leading>
+            <NavigationButton action="back" />
+          </Toolbar.Leading>
+          <Toolbar.Title>Inbox</Toolbar.Title>
+        </Toolbar>
+      </View>
       <View style={{ height: 80 }}>
         <Toolbar safeArea={false} testID="still-bar">
           <Toolbar.Leading>
@@ -553,6 +589,8 @@ export function ProbesScreen() {
         </Toolbar.Row>
       </Toolbar>
       <PushedTabs />
+      <MorphingTabs />
+      <ZoomingSheet />
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (
         <TabBar key={labels} labels={labels} background="none" safeArea={false} defaultValue="home" aria-label={`Tabs ${labels}`} testID={`tabs-${labels}`}>
@@ -1355,6 +1393,74 @@ const styles = StyleSheet.create({
 })
 
 /** An icon of the app's own, not the kit's: a filled disc 16 across in a 24 box, drawn at 28 (19 across). */
+/**
+ * A tab bar a button minimizes and expands, with an accessory whose words are shorter in the row: the bar morphs
+ * between its looks on one spring and the words cross-fade.
+ */
+function MorphingTabs() {
+  const [minimized, setMinimized] = useState(false)
+  // The app's ref on its accessory's words, which the copy fading out must leave to it
+  const words = useRef<ComponentRef<typeof View>>(null)
+  const [held, setHeld] = useState("")
+  return (
+    <View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button size="sm" variant="soft" onPress={() => setMinimized((now) => !now)} testID="morph-toggle">
+          {minimized ? "Expand" : "Minimize"}
+        </Button>
+        <Button size="sm" variant="soft" onPress={() => setHeld(words.current ? "held" : "lost")} testID="morph-ref">
+          {held || "Ref"}
+        </Button>
+      </View>
+      <TabBar
+        minimized={minimized}
+        onMinimizedChange={setMinimized}
+        background="none"
+        safeArea={false}
+        defaultValue="inbox"
+        search={{ value: "find" }}
+        accessory={
+          <View ref={words} style={{ flex: 1, paddingHorizontal: 16 }} testID={minimized ? "morph-words-inline" : "morph-words"}>
+            <Text variant="subheadline" weight="medium" numberOfLines={1}>
+              {minimized ? "Blinding Lights" : "Blinding Lights · The Weeknd"}
+            </Text>
+          </View>
+        }
+        aria-label="Morphing tabs"
+        testID="morph-bar"
+      >
+        <TabBar.Item value="home" label="Home" icon={<Home />} />
+        <TabBar.Item value="inbox" label="Inbox" icon={<Chat />} badge={2} />
+        <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} />
+      </TabBar>
+    </View>
+  )
+}
+
+/** A mini player whose sheet zooms out of it and back into it, as iOS 18's zoom transition. */
+function ZoomingSheet() {
+  const source = useRef<ComponentRef<typeof View>>(null)
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Pressable
+        ref={source}
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        testID="zoom-source"
+        style={{ height: 48, borderRadius: 24, marginHorizontal: 24, paddingHorizontal: 16, justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}
+      >
+        <Text variant="subheadline" weight="medium">
+          Now Playing
+        </Text>
+      </Pressable>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Now Playing" detent="large" zoomFrom={source} testID="zoom-sheet">
+        <Text>Blinding Lights</Text>
+      </BottomSheet>
+    </>
+  )
+}
+
 function OwnDot() {
   return (
     <Svg width={28} height={28} viewBox="0 0 24 24">

@@ -29,6 +29,8 @@ import type { Theme } from "../../theme/types"
 import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
+import { baselineIn } from "./baseline"
+import { MessagePinned } from "./MessagePinned"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
 import { SERVICE_SHAPE, serviceShapePath, webLineWidths, type ServiceShapeLine } from "./serviceShape"
 
@@ -162,8 +164,6 @@ type Metrics = {
   authorGap: number
 }
 
-/** How far a line's baseline stands under its top: half its leading and the face's ascent (its box 1.21 of the size). */
-const baselineIn = (lineHeight: number, size: number) => (lineHeight - size * 1.21) / 2 + size * 0.968
 
 /**
  * On iOS a messenger's bubble, as its open-source iOS code lays it out and its conversations show at 430pt @3x: radius
@@ -982,7 +982,9 @@ export type MessageUnreadProps = {
  * its words in the middle. On iOS 25 tall with 13 regular words, white by day under the pills' gray words (141,142,147)
  * and 27,27,27 at night under white ones; on Android the messenger's compact strip, 27 tall with 14 medium words, the
  * surface container high under the variant ink. It stands over the first message not yet read, a day's pill under it
- * where the day changes. --message-unread-background, --message-unread-color.
+ * where the day changes. --message-unread-background, --message-unread-color; over a wallpaper, as the messenger's
+ * other themes draw it, --message-unread-border rules it above and below with a pixel line (white at 90% under the
+ * words 134,134,141 and black at 20% for the lines, by day).
  */
 function MessageUnread({ children = "Unread Messages", style, testID }: MessageUnreadProps) {
   const theme = useTheme()
@@ -991,14 +993,23 @@ function MessageUnread({ children = "Unread Messages", style, testID }: MessageU
   const dark = theme.scheme === "dark"
   const background = theme.color("--message-unread-background", android ? theme.material.surfaceContainerHigh : dark ? "rgb(27, 27, 27)" : "#ffffff")
   const color = theme.color("--message-unread-color", android ? theme.material.onSurfaceVariant : dark ? "#ffffff" : "rgb(141, 142, 147)")
+  // Over a wallpaper the messenger's other themes rule the band above and below with a pixel line (black at 20% by
+  // day), within its 25; its day theme on its plain page has none
+  const border = theme.color("--message-unread-border", "transparent")
+  const ruled = border !== "transparent" ? StyleSheet.hairlineWidth : 0
   return (
     <View
       testID={testID}
       accessibilityRole="header"
-      style={[styles.unread, { minHeight: m.height, marginTop: m.top, marginBottom: m.bottom, paddingHorizontal: m.inset, backgroundColor: background }, style]}
+      style={[
+        styles.unread,
+        { minHeight: m.height, marginTop: m.top, marginBottom: m.bottom, paddingHorizontal: m.inset, backgroundColor: background },
+        ruled ? { borderTopWidth: ruled, borderBottomWidth: ruled, borderColor: border } : null,
+        style,
+      ]}
     >
       <TextColorProvider value={color}>
-        <Text weight={android ? "medium" : "regular"} numberOfLines={1} align="center" style={{ fontSize: m.size, lineHeight: m.height, color }}>
+        <Text weight={android ? "medium" : "regular"} numberOfLines={1} align="center" style={{ fontSize: m.size, lineHeight: m.height - 2 * ruled, color }}>
           {children}
         </Text>
       </TextColorProvider>
@@ -1328,14 +1339,24 @@ type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: st
 const ReactionToneContext = createContext<ReactionTone | null>(null)
 function reactionTone(theme: Theme, direction: MessageDirection | "page"): ReactionTone {
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
+  // An app's own capsules, where the accent's are drawn (all but iOS's outgoing bubble, which keeps the bubble's): the
+  // reader's (`--message-reaction-selected-background`, its count `--message-reaction-selected-color`) and others'
+  // (`--message-reaction-background`, `--message-reaction-color`), as a brand with a dark accent sets a light fill
+  // for the emoji to read on
+  const own = (tone: ReactionTone): ReactionTone => ({
+    mine: theme.color("--message-reaction-selected-background", tone.mine),
+    mineInk: theme.color("--message-reaction-selected-color", tone.mineInk),
+    other: theme.color("--message-reaction-background", tone.other),
+    otherInk: theme.color("--message-reaction-color", tone.otherInk),
+  })
   if (direction === "page") {
-    return { mine: accent, mineInk: messageCanvasColor(theme), other: messageColors(theme, "incoming").background, otherInk: accent }
+    return own({ mine: accent, mineInk: messageCanvasColor(theme), other: messageColors(theme, "incoming").background, otherInk: accent })
   }
   const colors = messageColors(theme, direction)
   if (!theme.isAndroid && direction === "outgoing") {
     return { mine: colors.color, mineInk: colors.background, other: tint(colors.color, colors.background, 0.1), otherInk: colors.color }
   }
-  return { mine: accent, mineInk: colors.background, other: tint(accent, colors.background, 0.1), otherInk: accent }
+  return own({ mine: accent, mineInk: colors.background, other: tint(accent, colors.background, 0.1), otherInk: accent })
 }
 
 /** `color` at `amount` over the opaque `base` as one opaque color; translucent where either cannot be read. */
@@ -1479,7 +1500,7 @@ function defaultReactionAvatar(peer: string): ReactNode {
   return <Avatar name={peer} variant="gradient" />
 }
 
-export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Unread: MessageUnread, Reaction: MessageReaction, Reactions: MessageReactionsList })
+export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Unread: MessageUnread, Pinned: MessagePinned, Reaction: MessageReaction, Reactions: MessageReactionsList })
 
 const styles = StyleSheet.create({
   row: { alignSelf: "stretch" },

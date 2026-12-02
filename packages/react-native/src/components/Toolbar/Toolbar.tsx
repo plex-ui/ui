@@ -1,6 +1,7 @@
-import { cloneElement, createContext, createElement, isValidElement, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Animated, I18nManager, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type LayoutRectangle, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { copied, inertAs } from "../../internal/copied"
 import {
   BarBackdrop,
   BarShadow,
@@ -87,6 +88,13 @@ export type ToolbarProps = ViewProps & {
   canvasColor?: string
   /** Pads the bar for the status bar or the home indicator. @default true */
   safeArea?: boolean
+  /**
+   * The room from the screen's sides to the bar's controls and rows, in points, for the product to set: 16, as a
+   * messenger keeps on every phone, or 20, UIKit's margin on a wide phone. Without it the platform's: on iOS the layout
+   * margin at the top (`--toolbar-gutter`: 16, and 20 on a phone 414 wide or more) and 28 at the bottom; on Android
+   * Material's (4 or 6 at the top, 16 at the bottom).
+   */
+  gutter?: number
   /**
    * The bar lies over the content at its edge, as iOS's bars do: the content runs on under it and starts its scroll
    * below it. Inside a `ToolbarInsetProvider` it tells its height, which `useToolbarInset()` gives the content (a
@@ -926,6 +934,7 @@ function ToolbarRoot({
   titleShown,
   canvasColor,
   safeArea = true,
+  gutter: gutterProp,
   floating = false,
   transition,
   style,
@@ -1007,7 +1016,7 @@ function ToolbarRoot({
       : safeArea
         ? Math.max(bottomPadding, insets.bottom - sheetLift - 6)
         : bottomPadding
-  const gutter = android ? (top ? (plain ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28)
+  const gutter = barGutter(theme, { placement, background, gutter: gutterProp })
   // The bar without its title: the controls and the padding under them. The title stands its gap under the controls,
   // the first row as far under the title as in the bar
   // The padding the bar stands with: its own, or what its style sets in its place
@@ -1168,7 +1177,7 @@ function ToolbarRoot({
   const swap = useSearchSwap({ searching, middle: middleKey, trailing: hasTrailing, start }, android, theme.reducedMotion || transition != null)
   // A move between screens: the bar draws its own parts coming in (keeping their state), the other bar's are drawn
   // over and under it; a copy of the layers of a move draws only what its BarLayer asks
-  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, canvasColor, safeArea, style, leading, trailing, rows, title, content }, theme) : null
+  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, canvasColor, safeArea, gutter: gutterProp, style, leading, trailing, rows, title, content }, theme) : null
   const progress = transition?.progress as Animated.Value | undefined
   // The bar's own parts follow a copy of the move's progress: a move driven natively would otherwise take the bar's own
   // animated values (Android's search swap on the same views) into the native graph for good
@@ -1249,7 +1258,7 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   // The bar's own props, for the layers of a move to draw its screen under a leaving card
-  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, style, children }
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, gutter: gutterProp, style, children }
   const layers = (which: "under" | "over") =>
     plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
   // With the title riding the scroll the background ends under the controls, under the rows once they stop there
@@ -1399,7 +1408,7 @@ type MovePlan = {
   keepBackdrop: boolean
 }
 
-type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "style"> & {
+type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "gutter" | "style"> & {
   rows: ReactElement[]
   title?: ReactElement<ToolbarTitleProps>
   content?: ReactElement<ToolbarContentProps>
@@ -1430,6 +1439,19 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
   )
 }
 
+/**
+ * The room from the screen's sides to a bar's items: its `gutter`, or the platform's: on iOS the layout margin at the
+ * top (`--toolbar-gutter`) and 28 at the bottom, on Android 4 in its classic bar, 6 in another top bar and 16 at the
+ * bottom.
+ */
+function barGutter(theme: Theme, { placement = "top", background, gutter }: Pick<ToolbarProps, "placement" | "background" | "gutter">) {
+  if (gutter != null) return gutter
+  const top = placement === "top"
+  const android = theme.isAndroid
+  const classic = android && top && (background ?? "soft") === "hard"
+  return android ? (top ? (classic ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28)
+}
+
 function planMove(
   transition: ToolbarTransition,
   now: Pick<ToolbarProps, "background" | "scrolled" | "scrollY" | "canvasColor"> & FrameOf & { leading?: ReactElement; trailing?: ReactElement },
@@ -1445,8 +1467,16 @@ function planMove(
   const plain = (background?: ToolbarBackground) => android && top && mode(background) === "hard"
   // Content is under the bar it comes from as under this one: told, or past 0 of the scroll its large title rides
   const fromScrolled = !!from.scrolled || (rides(from, android) && offsetOf(from.scrollY) > 0)
+  // Actions are shared only where they stand alike: on the same edge, background and gutter, the one each bar draws
+  // with (a bar at 16 and one at 20 cross-fade their actions rather than jump them sideways; one that sets the
+  // platform's own shares them with one that sets none)
+  const sameGutter = barGutter(theme, from) === barGutter(theme, now)
   const alike =
-    (from.placement ?? "top") === (now.placement ?? "top") && plain(from.background) === plain(now.background) && fromScrolled === !!now.scrolled && from.canvasColor === now.canvasColor
+    (from.placement ?? "top") === (now.placement ?? "top") &&
+    plain(from.background) === plain(now.background) &&
+    fromScrolled === !!now.scrolled &&
+    from.canvasColor === now.canvasColor &&
+    sameGutter
   return {
     from,
     fade: android || theme.reducedMotion,
@@ -1464,6 +1494,7 @@ function planMove(
       fromScrolled === !!now.scrolled &&
       from.canvasColor === now.canvasColor &&
       (from.placement ?? "top") === (now.placement ?? "top") &&
+      sameGutter &&
       sameFrame({ ...from, rows: before.rows, title: before.title, content: before.content }, now, android),
   }
 }
@@ -1529,35 +1560,6 @@ const innerStyle = (style: StyleProp<ViewStyle>, height: number) => {
   return byParent ? { ...kept, height } : kept
 }
 
-/** What a copy's elements leave off: a field taking the focus, a menu or a popover open over the screen. */
-const QUIET: Record<string, false> = { autoFocus: false, open: false, defaultOpen: false, visible: false }
-
-/**
- * A bar's parts for a copy of it: the same elements without their refs, which stay with the bar's own children (a
- * copy that attached one would clear it as it goes), in their children and in the props that hold elements (a title's
- * image, a subtitle), with no field taking the focus and no menu, popover or tip open (its overlay would stand outside
- * the copy, over the screen).
- */
-function copied(node: ReactNode): ReactNode {
-  if (Array.isArray(node)) return node.map(copied)
-  if (!isValidElement(node)) return node
-  const { ref: _ref, ...props } = node.props as Record<string, unknown>
-  for (const [key, value] of Object.entries(props)) {
-    if (key in QUIET && value) props[key] = QUIET[key]
-    // A single child stays single and a render function stays as it is
-    else if (isValidElement(value) || Array.isArray(value)) props[key] = copied(value as ReactNode)
-  }
-  // An element with no key keeps none (a key of null would read as the key "null")
-  return createElement(node.type, node.key == null ? props : { ...props, key: node.key })
-}
-
-/**
- * On the web a copy, and a part of the bar a move hides, is inert: out of the keyboard's way as well as the pointer's
- * and the screen reader's. A part shown again is not (one callback for each, so a part's ref changes only with it).
- */
-const inertAs = (inert: boolean) => (node: unknown) => {
-  if (Platform.OS === "web" && node) (node as { inert?: boolean }).inert = inert
-}
 const INERT = inertAs(true)
 const LIVE = inertAs(false)
 const inertIf = (inert: boolean) => (inert ? INERT : LIVE)

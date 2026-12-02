@@ -5,12 +5,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import SearchLg from "../../icons/plex/SearchLg"
 import { BarBackdrop, SoftBottomEdge, TabBarFade, ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, glassBarBlur, useAndroidGlass } from "../../internal/BarBackdrop"
 import { childrenOfType, textOf } from "../../internal/children"
-import { physicalPadding } from "../../internal/direction"
+import { isRTL, physicalPadding } from "../../internal/direction"
 import { Glass } from "../../internal/Glass"
 import { maskedViewModule } from "../../internal/optional"
+import { copied, inertAs } from "../../internal/copied"
+import { sameLook } from "../../internal/sameLook"
 import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../internal/refraction"
 import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox } from "../../internal/selectionLens"
-import { curves } from "../../internal/motion"
+import { curves, stiffSpring } from "../../internal/motion"
 import { useTabKeys } from "../../internal/tabKeys"
 import { barSurface, mix, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides, ZoomedTheme } from "../../theme/ThemeProvider"
@@ -900,6 +902,36 @@ function TabBarRoot({
   const [ownMinimized, setOwnMinimized] = useState(defaultMinimized)
   // The Android bar has no minimized state
   const minimized = theme.isIOS && (minimizedProp ?? ownMinimized)
+  // A minimize or an expand morphs the bar on one spring, 0 expanded and 1 minimized: the capsule shrinks to the
+  // selected tab's circle as the other tabs go, the circle beside it shrinks, and the accessory comes down into the
+  // row between them. The capsule and the circle are drawn again while they move (the bar's own stand in the new look,
+  // hidden); the accessory moves itself, so the app's content in it keeps its state
+  const [fold] = useState(() => new Animated.Value(minimized ? 1 : 0))
+  const [barWidth, setBarWidth] = useState<number | null>(null)
+  const [morphing, setMorphing] = useState(false)
+  // The look the bar last drew and its accessory then: when the look flips, the words the accessory showed fade out
+  // over its new ones (an app gives a shorter accessory to the row, as iOS's inline one)
+  const [look, setLook] = useState<{ minimized: boolean; accessory: ReactNode; leaving: ReactNode }>({ minimized, accessory, leaving: null })
+  if (look.minimized !== minimized || look.accessory !== accessory) {
+    const flips = look.minimized !== minimized
+    setLook({ minimized, accessory, leaving: flips ? look.accessory : look.leaving })
+    // Reduce Motion takes the bar to its new look at once, as does a bar not yet laid out
+    if (flips) setMorphing(!theme.reducedMotion && barWidth != null)
+  }
+  useLayoutEffect(() => {
+    const to = minimized ? 1 : 0
+    if (!morphing) {
+      fold.setValue(to)
+      return
+    }
+    // A flip back while the bar moves turns the same spring round from where it is
+    const spring = Animated.spring(fold, { toValue: to, ...MORPH_SPRING, useNativeDriver: false })
+    spring.start(({ finished }) => {
+      if (finished) setMorphing(false)
+    })
+    return () => spring.stop()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a spring starts as the bar flips, not as it renders
+  }, [minimized])
   const select = (next: string) => {
     if (valueProp === undefined) setOwnValue(next)
     onValueChange?.(next)
@@ -1047,39 +1079,72 @@ function TabBarRoot({
     )
   }
 
-  const padTop = minimized ? theme.length("--tab-bar-minimized-padding-top", 19) : theme.length("--tab-bar-padding-top", 12)
-  const padBottom = minimized ? theme.length("--tab-bar-minimized-padding-bottom", 28) : theme.length("--tab-bar-padding-bottom", 21)
-  // The capsule stands 21 above the bottom of a phone with a home indicator (34), as the kit draws it
-  const paddingBottom = safeArea ? Math.max(padBottom, insets.bottom - 13) : padBottom
-  const gutter = minimized ? theme.length("--tab-bar-minimized-gutter", 28) : theme.length("--tab-bar-gutter", 21)
+  const looks = { expanded: barLook(theme, insets, safeArea, false), minimized: barLook(theme, insets, safeArea, true) }
+  const { padTop, paddingBottom, sideLeft, sideRight, circleSize } = minimized ? looks.minimized : looks.expanded
   const accessoryHeight = theme.length("--tab-bar-accessory-height", 48)
-  const circleSize = minimized ? theme.length("--tab-bar-minimized-size", 48) : theme.length("--tab-bar-search-size", 62)
   const capsulePadding = theme.length("--tab-bar-capsule-padding-block", 4)
   const capsulePad: ViewStyle = minimized ? { padding: capsulePadding } : { paddingVertical: capsulePadding, paddingHorizontal: capsuleInline }
   const accessoryGap = theme.length("--tab-bar-accessory-gap", 8)
   const minimizedGap = theme.length("--tab-bar-minimized-accessory-gap", 13.33)
+  const accessoryRoom = accessory ? accessoryHeight + accessoryGap : 0
+  // The fade's top: the accessory's over the tabs, and minimized the row's
+  const fadeTop = (min: boolean) => looks[min ? "minimized" : "expanded"].padTop + (min ? accessoryRoom : 0)
   const canvas = canvasColor ?? theme.colors.background
   const veil = withAlpha(canvas, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)
+  // Where the bar's parts stand in either look, from the bar's top and its start: the row of the capsule and the circle
+  // under the accessory, the capsule at the row's start (in its middle, alone in an expanded bar), the circle at its
+  // end, both down at the row's foot
+  const rtl = isRTL()
+  const sideStart = (each: BarLook) => (rtl ? each.sideRight : each.sideLeft)
+  const sideEnd = (each: BarLook) => (rtl ? each.sideLeft : each.sideRight)
+  const capsuleHeight = (min: boolean) => (min ? looks.minimized.circleSize : theme.length("--tab-bar-item-height", 54) + 2 * capsulePadding)
+  const rowHeight = (min: boolean) => Math.max(capsuleHeight(min), circle ? looks[min ? "minimized" : "expanded"].circleSize : 0)
+  const rowTop = (min: boolean) => looks[min ? "minimized" : "expanded"].padTop + accessoryRoom
+  // The accessory keeps one place in the tree, so its state lives through a minimize: above the capsule, or between
+  // the two circles as tall as they are. The bar keeps its height either way, as TabBar.module.css
+  const accessoryAt = (min: boolean) => {
+    const at = looks[min ? "minimized" : "expanded"]
+    return min
+      ? { top: rowTop(true) + rowHeight(true) - at.circleSize, height: at.circleSize, start: sideStart(at) + at.circleSize + minimizedGap, end: sideEnd(at) + (circle ? at.circleSize + minimizedGap : 0) }
+      : { top: at.padTop, height: accessoryHeight, start: sideStart(at), end: sideEnd(at) }
+  }
+  // The expanded capsule: its tabs at their width, squeezed alike where the row is short of room
+  const tabWidth = theme.length("--tab-bar-item-width", 85)
+  const rowWidth = barWidth != null ? barWidth - looks.expanded.sideLeft - looks.expanded.sideRight : 0
+  const capsuleWidth = Math.min(
+    2 * capsuleInline + capsuleTabs.length * tabWidth,
+    rowWidth - (circle ? looks.expanded.circleSize + theme.length("--tab-bar-gap", 8) : 0),
+  )
+  const morph = morphing && barWidth != null && capsuleTabs.length > 0
+  const between = (expanded: number, min: number) => fold.interpolate({ inputRange: [0, 1], outputRange: [expanded, min] })
+  const accessoryPlace = morph
+    ? (() => {
+        const [from, to] = [accessoryAt(false), accessoryAt(true)]
+        return { top: between(from.top, to.top), height: between(from.height, to.height), start: between(from.start, to.start), end: between(from.end, to.end) }
+      })()
+    : accessoryAt(minimized)
+  // The accessory's words: the look's own, and while the bar moves those of the look it leaves, fading out over them
+  const leaving = morph && look.leaving != null && !sameLook(look.leaving, accessory) ? look.leaving : null
+  const shownOpacity = (min: boolean) => (min ? fold : fold.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }))
   const backdrop =
     background === "hard" ? (
       <BarBackdrop fill={canvas} line={scrolled ? theme.color("--page-bar-hard-line") : undefined} edge="top" />
     ) : background === "glass" && scrolled ? (
       <BarBackdrop fill={veil} blur={glassBarBlur(theme)} line={theme.color("--page-bar-line")} edge="top" />
     ) : background === "fade" ? (
-      // The screen's color coming in from the capsule's top (or the accessory's) down
-      <TabBarFade fill={canvas} top={padTop} />
+      // The screen's color coming in from the top of the highest capsule down: the accessory's over the tabs, and
+      // minimized the row's, the accessory beside the circles (the bar keeps the height of the accessory over them)
+      <TabBarFade fill={canvas} top={morph ? between(fadeTop(false), fadeTop(true)) : fadeTop(minimized)} />
     ) : null
-  // The accessory keeps one place in the tree, so its state lives through a minimize: above the capsule, or between
-  // the two circles as tall as they are. The bar keeps its height either way, as TabBar.module.css
-  const sideLeft = gutter + (safeArea ? insets.left : 0)
-  const sideRight = gutter + (safeArea ? insets.right : 0)
-  const accessoryPlace: ViewStyle = minimized
-    ? { bottom: paddingBottom, height: circleSize, left: sideLeft + circleSize + minimizedGap, right: sideRight + (circle ? circleSize + minimizedGap : 0) }
-    : { top: padTop, height: accessoryHeight, left: sideLeft, right: sideRight }
   return (
     <TabBarContext.Provider value={context}>
       <View
         {...rest}
+        onLayout={(event) => {
+          const width = event.nativeEvent.layout.width
+          setBarWidth((current) => (current === width ? current : width))
+          rest.onLayout?.(event)
+        }}
         accessibilityRole="tablist"
         aria-label={ariaLabel}
         style={[
@@ -1090,11 +1155,22 @@ function TabBarRoot({
       >
         {backdrop}
         {accessory ? (
-          <Glass key="accessory" radius={accessoryHeight / 2} elevation="raised" refract style={[styles.accessory, accessoryPlace]}>
-            {accessory}
-          </Glass>
+          <Animated.View key="accessory" style={[styles.accessory, accessoryPlace]}>
+            <Glass radius={accessoryHeight / 2} elevation="raised" refract style={styles.accessoryGlass}>
+              <Animated.View style={[styles.accessoryContent, leaving ? { opacity: shownOpacity(minimized) } : null]}>{accessory}</Animated.View>
+              {leaving ? (
+                // A copy without the refs, which stay with the app's own accessory, out of reach as it fades
+                <Animated.View ref={INERT} pointerEvents="none" {...COPY} style={[StyleSheet.absoluteFill, styles.accessoryContent, { opacity: shownOpacity(!minimized) }]}>
+                  {copied(leaving)}
+                </Animated.View>
+              ) : null}
+            </Glass>
+          </Animated.View>
         ) : null}
-        <View style={[styles.iosRow, { gap: theme.length("--tab-bar-gap", 8), justifyContent: circle || minimized ? "space-between" : "center" }]}>
+        <View style={[styles.iosRow, { gap: theme.length("--tab-bar-gap", 8), justifyContent: circle || minimized ? "space-between" : "center" }, morph ? styles.hidden : null]}
+          // Hidden while the bar moves, its tabs stand where they will be: a tap waits for them to come
+          pointerEvents={morph ? "none" : undefined}
+        >
           {/* The capsule grows under a finger, its tabs with it; a drag along it carries the lens */}
           <Animated.View {...(boxes ? lens.responder : null)} style={[styles.capsuleBox, { transform: [{ scale: capsuleScale }] }]}>
           <Glass
@@ -1154,6 +1230,32 @@ function TabBarRoot({
             </Glass>
           ) : null}
         </View>
+        {morph ? (
+          <BarMorph
+            fold={fold}
+            tabs={capsuleTabs}
+            value={value}
+            circle={circle}
+            capsule={{
+              start: [sideStart(looks.expanded) + (circle ? 0 : (rowWidth - capsuleWidth) / 2), sideStart(looks.minimized)],
+              top: [rowTop(false) + rowHeight(false) - capsuleHeight(false), rowTop(true) + rowHeight(true) - capsuleHeight(true)],
+              width: [capsuleWidth, capsuleHeight(true)],
+              height: [capsuleHeight(false), capsuleHeight(true)],
+            }}
+            circlePlace={{
+              end: [sideEnd(looks.expanded), sideEnd(looks.minimized)],
+              top: [rowTop(false) + rowHeight(false) - looks.expanded.circleSize, rowTop(true) + rowHeight(true) - looks.minimized.circleSize],
+              size: [looks.expanded.circleSize, looks.minimized.circleSize],
+            }}
+            inline={capsuleInline}
+            pill={webPill}
+            labels={showLabels}
+            badgeColor={badgeColor}
+            selectedColor={selectedColor}
+            minimizedColor={minimizedColor}
+            testID={rest.testID ? `${rest.testID}-morph` : undefined}
+          />
+        ) : null}
       </View>
     </TabBarContext.Provider>
   )
@@ -1161,6 +1263,166 @@ function TabBarRoot({
 TabBarRoot.displayName = "TabBar"
 
 export const TabBar = Object.assign(TabBarRoot, { Item: TabBarItem })
+
+/** A copy is out of the keyboard's way on the web. */
+const INERT = inertAs(true)
+
+/** The minimize's spring, as iOS 26 runs it: SwiftUI's spring(duration: 0.38, bounce: 0), stiffness (2π / 0.38)². */
+const MORPH_SPRING = stiffSpring(((2 * Math.PI) / 0.38) ** 2)
+
+type BarLook = { padTop: number; paddingBottom: number; sideLeft: number; sideRight: number; circleSize: number }
+
+/** An iOS bar's measures in one look, expanded or minimized: its padding, its sides and its circle. */
+function barLook(theme: Theme, insets: { bottom: number; left: number; right: number }, safeArea: boolean, minimized: boolean): BarLook {
+  const padBottom = minimized ? theme.length("--tab-bar-minimized-padding-bottom", 28) : theme.length("--tab-bar-padding-bottom", 21)
+  const gutter = minimized ? theme.length("--tab-bar-minimized-gutter", 28) : theme.length("--tab-bar-gutter", 21)
+  return {
+    padTop: minimized ? theme.length("--tab-bar-minimized-padding-top", 19) : theme.length("--tab-bar-padding-top", 12),
+    // The capsule stands 21 above the bottom of a phone with a home indicator (34), as the kit draws it
+    paddingBottom: safeArea ? Math.max(padBottom, insets.bottom - 13) : padBottom,
+    sideLeft: gutter + (safeArea ? insets.left : 0),
+    sideRight: gutter + (safeArea ? insets.right : 0),
+    circleSize: minimized ? theme.length("--tab-bar-minimized-size", 48) : theme.length("--tab-bar-search-size", 62),
+  }
+}
+
+type Span = [expanded: number, minimized: number]
+
+/**
+ * The capsule and the circle drawn again while the bar minimizes or expands (`fold` 0 expanded, 1 minimized): the
+ * capsule closes in on the selected tab, the tabs sliding with it so the selected one comes to the circle's middle,
+ * all of them fading as the selected tab's minimized face comes up; the circle shrinks or grows at the row's end.
+ * Places run from the bar's top and its start.
+ */
+function BarMorph({
+  fold,
+  tabs,
+  value,
+  circle,
+  capsule,
+  circlePlace,
+  inline,
+  pill,
+  labels,
+  badgeColor,
+  selectedColor,
+  minimizedColor,
+  testID,
+}: {
+  fold: Animated.Value
+  tabs: TabBarItemProps[]
+  value: string | undefined
+  circle: TabBarItemProps | undefined
+  capsule: { start: Span; top: Span; width: Span; height: Span }
+  circlePlace: { end: Span; top: Span; size: Span }
+  inline: number
+  pill: ViewStyle
+  labels: boolean
+  badgeColor: TabBarBadgeColor | undefined
+  selectedColor: string
+  minimizedColor: string
+  testID?: string
+}) {
+  const theme = useTheme()
+  const between = ([expanded, minimized]: Span) => fold.interpolate({ inputRange: [0, 1], outputRange: [expanded, minimized] })
+  const fade = (range: [number, number], from: number, to: number) => fold.interpolate({ inputRange: range, outputRange: [from, to], extrapolate: "clamp" })
+  const capsulePadding = theme.length("--tab-bar-capsule-padding-block", 4)
+  const outset = theme.length("--tab-bar-pill-outset", 6)
+  const tabHeight = theme.length("--tab-bar-item-height", 54)
+  const tabWidth = (capsule.width[0] - 2 * inline) / tabs.length
+  // A minimized bar shows the selected tab, or the first where the circle is selected
+  const index = Math.max(0, tabs.findIndex((tab) => tab.value === value))
+  const kept = tabs[index]
+  const middle = inline + index * tabWidth + tabWidth / 2
+  const itemColor = theme.color("--tab-bar-item-color")
+  const circleSelected = circle != null && circle.value === value
+  return (
+    <View pointerEvents="none" {...COPY} style={StyleSheet.absoluteFill}>
+      <Animated.View
+        testID={testID}
+        style={[styles.morph, { start: between(capsule.start), top: between(capsule.top), width: between(capsule.width), height: between(capsule.height) }]}
+      >
+        <Glass radius={999} elevation="raised" refract style={StyleSheet.absoluteFill} />
+        <View style={[StyleSheet.absoluteFill, styles.morphClip]}>
+          {/* The expanded tabs, the selected one coming to the middle of the circle the capsule closes to */}
+          <Animated.View
+            style={[
+              styles.morphRow,
+              {
+                width: capsule.width[0],
+                height: capsule.height[0],
+                start: between([0, capsule.width[1] / 2 - middle]),
+                top: between([0, (capsule.height[1] - capsule.height[0]) / 2]),
+                opacity: fade([0, 0.6], 1, 0),
+              },
+            ]}
+          >
+            {tabs.map((tab, at) => {
+              const x = inline + at * tabWidth
+              const selected = tab.value === value
+              return (
+                <View key={tab.value}>
+                  {selected ? <View style={[styles.pill, pill, { start: x - outset, width: tabWidth + 2 * outset, top: capsulePadding, height: tabHeight }]} /> : null}
+                  <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: false, showLabel: labels }), styles.tintTab, { start: x, top: capsulePadding, width: tabWidth }]}>
+                    <IOSTabFace
+                      icon={tab.icon}
+                      label={tab.label}
+                      badge={tab.badge}
+                      badgeColor={tab.badgeColor ?? badgeColor}
+                      color={tab.disabled ? theme.colors.textDisabled : selected ? selectedColor : itemColor}
+                      showLabel={labels}
+                      collapsed={false}
+                      circle={false}
+                    />
+                  </View>
+                </View>
+              )
+            })}
+          </Animated.View>
+          {/* The selected tab's minimized face, in the middle of the capsule */}
+          <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade([0.4, 1], 0, 1) }]}>
+            <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: true, showLabel: false })]}>
+              <IOSTabFace
+                icon={kept.icon}
+                label={kept.label}
+                badge={kept.badge}
+                badgeColor={kept.badgeColor ?? badgeColor}
+                color={kept.disabled ? theme.colors.textDisabled : minimizedColor}
+                showLabel={false}
+                collapsed
+                circle={false}
+              />
+            </View>
+          </Animated.View>
+        </View>
+      </Animated.View>
+      {circle ? (
+        <Animated.View style={[styles.morph, { end: between(circlePlace.end), top: between(circlePlace.top), width: between(circlePlace.size), height: between(circlePlace.size) }]}>
+          <Glass radius={999} elevation="raised" refract style={[StyleSheet.absoluteFill, styles.center]}>
+            {circleSelected ? (
+              <View
+                style={[
+                  styles.pill,
+                  { top: capsulePadding, bottom: capsulePadding, left: capsulePadding, right: capsulePadding, backgroundColor: theme.color("--tab-bar-item-background-selected") },
+                ]}
+              />
+            ) : null}
+            <IOSTabFace
+              icon={circle.icon}
+              label={circle.label}
+              badge={circle.badge}
+              badgeColor={circle.badgeColor ?? badgeColor}
+              color={circle.disabled ? theme.colors.textDisabled : circleSelected ? selectedColor : itemColor}
+              showLabel={false}
+              collapsed={false}
+              circle
+            />
+          </Glass>
+        </Animated.View>
+      ) : null}
+    </View>
+  )
+}
 
 /** A scroll of at least this many points in one direction minimizes or expands the bar, as on the web. */
 const MINIMIZE_AFTER = 8
@@ -1278,7 +1540,13 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   tintRow: { position: "absolute" },
   tintTab: { position: "absolute" },
-  accessory: { position: "absolute", flexDirection: "row", alignItems: "center", minWidth: 0, overflow: "hidden" },
+  accessory: { position: "absolute" },
+  accessoryGlass: { flex: 1, flexDirection: "row", alignItems: "center", minWidth: 0, overflow: "hidden" },
+  accessoryContent: { flex: 1, alignSelf: "stretch", flexDirection: "row", alignItems: "center", minWidth: 0 },
+  morph: { position: "absolute" },
+  morphClip: { overflow: "hidden", borderRadius: 999 },
+  morphRow: { position: "absolute" },
+  center: { alignItems: "center", justifyContent: "center" },
   iosItem: { alignItems: "center", gap: 1, borderRadius: 999 },
   pill: { position: "absolute", borderRadius: 999 },
   iosIcon: { alignItems: "center", justifyContent: "center" },

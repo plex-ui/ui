@@ -693,6 +693,20 @@ for (const platform of ["ios", "android"] as const) {
       return { left: drawn.left + drawn.width / 2 }
     }
     const bar = page.getByTestId("move-bar")
+    // Bars of other gutters (16 and 20) share no button: the old back button, a copy at 16, fades as the bar's own at
+    // 20 comes, rather than the one at 20 standing there from the start
+    if (platform === "ios") {
+      const widened = page.getByTestId("gutter-move-bar")
+      const widenedLeft = (await rect(widened)).left
+      const oldBack = page.getByTestId("gutter-move-bar-from-items").getByRole("button", { name: "Back", includeHidden: true })
+      expect((await rect(oldBack)).left - widenedLeft).toBeCloseTo(16, 0)
+      expect((await rect(widened.getByRole("button", { name: "Back" }))).left - widenedLeft).toBeCloseTo(20, 0)
+      expect(await seen(oldBack)).toBeGreaterThan(0)
+      expect(await seen(widened.getByRole("button", { name: "Back" }))).toBeLessThan(1)
+      // A bar that sets the gutter the platform gives it (16 on a phone under 414) shares its back button with one
+      // that sets none
+      expect(await seen(page.getByTestId("same-gutter-move-bar").getByRole("button", { name: "Back" }))).toBe(1)
+    }
     const still = await title("still-bar", "Inbox")
     const frame = await box(page, "move-bar")
     const at = async (value: number) => {
@@ -3590,6 +3604,10 @@ test("a carousel's gap shows only while its pictures move, and the app's page sl
   await expect.poll(async () => (await picture(1))!.x, { timeout: 1500 }).toBeCloseTo(box.x, 0)
   // Come to rest, the carousel tells the app (its dots on the second page): the app's page is the second
   await expect(page.getByTestId("carousel-gap-dots")).toHaveAttribute("aria-valuenow", "2")
+  // On the way it told the app where the pictures stood on each frame: between two pages, then at rest on the second
+  const told = page.getByTestId("carousel-gap-position")
+  await expect(told).toHaveText(/^At 1\.00, /)
+  expect(Number((await told.textContent())!.match(/between ([\d.]+)/)![1])).toBeGreaterThan(0.2)
   // The app's next page: from rest, onward, to its place
   const sampling = sampleCarousel(carousel, 1000)
   await page.getByTestId("carousel-next").click()
@@ -3813,4 +3831,145 @@ test("a wheel over a pager that does not turn leaves its move to the page asked 
     return Math.round(scroller.scrollLeft / scroller.clientWidth)
   })
   expect(left).toBe(2)
+})
+
+/**
+ * iOS 26's minimize: one spring with no bounce (SwiftUI's duration 0.38): the capsule closes to the selected tab's
+ * circle 28 from the bar's start, the search circle shrinks from 62 to 48, the accessory comes down into the row
+ * between them and its words cross-fade to the row's; an expand runs it back. Reduce Motion takes the bar there at once.
+ */
+test("a tab bar minimizes and expands on one spring with no bounce, its accessory's words cross-fading", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const bar = page.getByTestId("morph-bar")
+  await page.getByTestId("morph-toggle").scrollIntoViewIfNeeded()
+  const barBox = (await bar.boundingBox())!
+  // The expanded capsule: from 10 before its first tab to 10 past its last
+  const tabs = await bar.getByRole("tab").evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().toJSON() as DOMRect))
+  const capsule = { left: tabs[0].left - 10, width: tabs[2].right + 10 - (tabs[0].left - 10) }
+  type Sample = { at: number; capsule: { left: number; width: number } | null; words: number | null; inline: number | null }
+  // Samples the redrawn capsule and the two words' opacities on every frame for a while after the button
+  const run = async () => {
+    await page.evaluate(() => {
+      const samples: unknown[] = []
+      ;(window as unknown as { morph: unknown[] }).morph = samples
+      const start = performance.now()
+      const opacity = (id: string) => {
+        const words = document.querySelector(`[data-testid="${id}"]`)
+        return words?.parentElement ? Number(getComputedStyle(words.parentElement).opacity) : null
+      }
+      const tick = () => {
+        const morph = document.querySelector('[data-testid="morph-bar-morph"]')
+        const rect = morph?.getBoundingClientRect()
+        samples.push({ at: performance.now() - start, capsule: rect ? { left: rect.left, width: rect.width } : null, words: opacity("morph-words"), inline: opacity("morph-words-inline") })
+        if (performance.now() - start < 1100) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await page.getByTestId("morph-toggle").click()
+    await page.waitForTimeout(1200)
+    return (await page.evaluate(() => (window as unknown as { morph: unknown[] }).morph)) as Sample[]
+  }
+  const moving = (samples: Sample[]) => samples.filter((sample) => sample.capsule != null) as (Sample & { capsule: { left: number; width: number } })[]
+
+  // Minimize: the capsule shrinks to 48 without going under it, within about 0.4 s, and goes once it rests
+  const down = await run()
+  const shrinking = moving(down)
+  expect(shrinking.length).toBeGreaterThan(5)
+  expect(shrinking[0].capsule.width).toBeGreaterThan(48 + 0.6 * (capsule.width - 48))
+  for (let at = 1; at < shrinking.length; at++) expect(shrinking[at].capsule.width).toBeLessThanOrEqual(shrinking[at - 1].capsule.width + 0.01)
+  expect(Math.min(...shrinking.map((sample) => sample.capsule.width))).toBeGreaterThan(47.9)
+  const near = shrinking.find((sample) => sample.capsule.width < 49)!
+  // (critically damped at 2π / 0.38: within a point of the end of its 227 after 0.42 s)
+  expect(near.at - shrinking[0].at).toBeLessThan(520)
+  expect(down[down.length - 1].capsule).toBeNull()
+  // The words cross-fade: the row's come up as the others go
+  const crossing = shrinking.filter((sample) => sample.words != null && sample.inline != null && sample.inline > 0.2 && sample.inline < 0.8)
+  expect(crossing.length).toBeGreaterThan(0)
+  for (const sample of crossing) expect(sample.words! + sample.inline!).toBeCloseTo(1, 1)
+  await expect(page.getByTestId("morph-words")).toHaveCount(0)
+  // The copy that faded out left the app's ref on its accessory's words
+  await page.getByTestId("morph-ref").click()
+  await expect(page.getByTestId("morph-ref")).toHaveText("held")
+  // At rest: the bar's own capsule, 48 at 28 from its start, the selected tab alone in it
+  const alone = (await bar.getByRole("tab", { name: "Inbox, 2" }).boundingBox())!
+  expect(alone.x - 4 - barBox.x).toBeCloseTo(28, 0)
+  expect(shrinking[shrinking.length - 1].capsule.left - barBox.x).toBeCloseTo(28, 0)
+
+  // Expand: back to the capsule it was, never past it
+  const up = await run()
+  const growing = moving(up)
+  expect(growing.length).toBeGreaterThan(5)
+  for (let at = 1; at < growing.length; at++) expect(growing[at].capsule.width).toBeGreaterThanOrEqual(growing[at - 1].capsule.width - 0.01)
+  expect(Math.max(...growing.map((sample) => sample.capsule.width))).toBeLessThan(capsule.width + 0.1)
+  expect(growing[growing.length - 1].capsule.width).toBeCloseTo(capsule.width, 0)
+  expect(growing[growing.length - 1].capsule.left).toBeCloseTo(capsule.left, 0)
+  await expect(bar.getByRole("tab")).toHaveCount(4)
+
+  // A tap while the bar expands waits for the tabs to come: where the minimized tab stood, Home is still on its way
+  await page.getByTestId("morph-toggle").click()
+  await page.waitForTimeout(1000)
+  await expect(bar.getByRole("tab")).toHaveCount(2)
+  await page.getByTestId("morph-toggle").click()
+  await page.mouse.click(alone.x + alone.width / 2, alone.y + alone.height / 2)
+  await page.waitForTimeout(1000)
+  await expect(bar.getByRole("tab", { name: "Inbox, 2" })).toHaveAttribute("aria-selected", "true")
+
+  // Reduce Motion: no spring, the new look at once
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const instant = await run()
+  expect(moving(instant)).toHaveLength(0)
+  await expect(bar.getByRole("tab")).toHaveCount(2)
+})
+
+/**
+ * iOS 18's zoom transition, as Music opens its player from the mini player: the sheet grows out of the view it is
+ * given, from its frame to the sheet's own, fading in over the first fifth, and shrinks back into it as it closes.
+ */
+test("a sheet zooms out of the view it comes from and back into it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const sourceView = page.getByTestId("zoom-source")
+  await sourceView.scrollIntoViewIfNeeded()
+  const from = (await sourceView.boundingBox())!
+  type Frame = { at: number; x: number; y: number; width: number; height: number; opacity: number } | null
+  const sample = async (act: () => Promise<void>) => {
+    await page.evaluate(() => {
+      const frames: unknown[] = []
+      ;(window as unknown as { zoom: unknown[] }).zoom = frames
+      const start = performance.now()
+      const tick = () => {
+        const clip = document.querySelector('[data-testid="zoom-sheet-zoom"]')
+        const rect = clip?.getBoundingClientRect()
+        frames.push(rect ? { at: performance.now() - start, x: rect.x, y: rect.y, width: rect.width, height: rect.height, opacity: Number(getComputedStyle(clip!).opacity) } : null)
+        if (performance.now() - start < 1100) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await act()
+    await page.waitForTimeout(1200)
+    return ((await page.evaluate(() => (window as unknown as { zoom: unknown[] }).zoom)) as Frame[]).filter((frame) => frame != null) as NonNullable<Frame>[]
+  }
+  // Opening: from the view's frame, faint, to the sheet's own across the screen
+  const opening = await sample(() => sourceView.click())
+  expect(opening.length).toBeGreaterThan(5)
+  const first = opening[0]
+  expect(Math.abs(first.width - from.width)).toBeLessThan(20)
+  expect(Math.abs(first.x - from.x)).toBeLessThan(10)
+  expect(first.y).toBeGreaterThan(from.y - 60)
+  expect(first.opacity).toBeLessThan(0.6)
+  for (let at = 1; at < opening.length; at++) expect(opening[at].width).toBeGreaterThanOrEqual(opening[at - 1].width - 0.01)
+  const rest = opening[opening.length - 1]
+  const viewport = page.viewportSize()!
+  expect(rest.width).toBeCloseTo(viewport.width, 0)
+  expect(rest.y + rest.height).toBeCloseTo(viewport.height, 0)
+  expect(rest.opacity).toBe(1)
+  // The content stands at its own size at rest
+  await expect(page.getByRole("dialog").getByText("Blinding Lights")).toBeVisible()
+  // Closing: back into the view, fading as it comes to it
+  const closing = await sample(() => page.getByRole("dialog").getByRole("button", { name: "Close" }).click())
+  expect(closing.length).toBeGreaterThan(5)
+  const last = closing[closing.length - 1]
+  expect(Math.abs(last.width - from.width)).toBeLessThan(40)
+  expect(Math.abs(last.y - from.y)).toBeLessThan(60)
+  expect(last.opacity).toBeLessThan(0.5)
+  await expect(page.getByTestId("zoom-sheet-zoom")).toHaveCount(0)
 })

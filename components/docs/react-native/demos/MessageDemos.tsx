@@ -134,6 +134,8 @@ function GroupHistory() {
   const bar = useToolbarInset();
   const [text, setText] = useState('');
   const [sent, setSent] = useState<string[]>([]);
+  // The message pinned under the bar, until its cross unpins it
+  const [pinned, setPinned] = useState(true);
   // A message sent is followed to the history's end, as the messenger's
   const scroll = useRef<Scroller>(null);
   const follow = useRef(false);
@@ -181,7 +183,13 @@ function GroupHistory() {
           </Message>
         ))}
       </ScrollView>
-      <ChatBar name="Lake Saturday" status="12 members" canvasColor={canvas} />
+      <ChatBar name="Lake Saturday" status="12 members" canvasColor={canvas}>
+        {pinned ? (
+          <Message.Pinned onPress={() => undefined} onClose={() => setPinned(false)}>
+            Leaving at 8 from the station
+          </Message.Pinned>
+        ) : null}
+      </ChatBar>
       <Composer
         floating
         canvasColor={canvas}

@@ -528,13 +528,13 @@ const TAB_FADE: readonly [number, number][] = [
   [0.85, 60],
 ]
 
-export function TabBarFade({ fill, top }: { fill: string; top: number }) {
+export function TabBarFade({ fill, top }: { fill: string; top: number | Animated.AnimatedInterpolation<number> }) {
   const last = TAB_FADE[TAB_FADE.length - 1]
   const gradient = `linear-gradient(to bottom, ${TAB_FADE.map(([alpha, at]) => `${withAlpha(fill, alpha)} ${at}px`).join(", ")})`
   return (
-    <View pointerEvents="none" style={{ position: "absolute", top, left: 0, right: 0, bottom: 0 }}>
+    <Animated.View pointerEvents="none" style={{ position: "absolute", top, left: 0, right: 0, bottom: 0 }}>
       <View style={{ height: last[1], backgroundImage: gradient } as ViewStyle} />
       <View style={{ flex: 1, backgroundColor: withAlpha(fill, last[0]) }} />
-    </View>
+    </Animated.View>
   )
 }

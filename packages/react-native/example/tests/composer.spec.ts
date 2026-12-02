@@ -353,6 +353,32 @@ test("Android: the field takes a brand's fill from --composer-field-background, 
   expect(branded).not.toBe(own)
 })
 
+for (const platform of ["ios", "android"] as const) {
+  test(`a brand's reactions: the reader's capsule and count from --message-reaction-selected-*, others' from --message-reaction-* (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "composer" })
+    // The capsule's fill (the first box with one, from the reaction down) and its count's color
+    const colors = (id: string) =>
+      page.getByTestId(id).evaluate((root) => {
+        let fill = ""
+        for (const element of [root, ...root.querySelectorAll("*")] as HTMLElement[]) {
+          const color = getComputedStyle(element).backgroundColor
+          if (color !== "rgba(0, 0, 0, 0)" && color !== "transparent") {
+            fill = color
+            break
+          }
+        }
+        const count = [...root.querySelectorAll("*")].find((element) => /^\d+$/.test(element.textContent ?? "") && element.children.length === 0) as HTMLElement
+        return { fill, ink: getComputedStyle(count).color }
+      })
+    expect(await colors("reaction-brand-mine")).toEqual({ fill: "rgb(217, 220, 247)", ink: "rgb(27, 35, 102)" })
+    expect(await colors("reaction-brand-other")).toEqual({ fill: "rgb(238, 240, 251)", ink: "rgb(57, 74, 203)" })
+    // Without the tokens, the accent's capsule as before
+    const accent = await colors("reaction-default-mine")
+    expect(accent.fill).not.toBe("rgb(217, 220, 247)")
+    expect(accent.ink).not.toBe("rgb(27, 35, 102)")
+  })
+}
+
 /** The room's field: the rounded box its text stands in. */
 const roomField = async (page: Page) => {
   const handle = await page.getByTestId("room-composer-input").evaluateHandle((input) => {
@@ -382,7 +408,13 @@ for (const platform of ["ios", "android"] as const) {
   test(`${platform}: scrolled back, a round button over the composer takes the transcript to its end and goes`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "room" })
     const button = page.getByTestId("room-composer-scroll")
-    await expect(button).toHaveCount(0)
+    // The room opens at its unread messages, scrolled back: the button counts those not yet seen and takes the
+    // transcript to its end
+    await expect(button).toBeVisible()
+    await expect.poll(async () => Number(await page.getByTestId("room-composer-scroll-count").textContent()), { timeout: 3000 }).toBeGreaterThan(3)
+    await button.click()
+    await expect.poll(() => fromEnd(page), { timeout: 3000 }).toBeLessThan(2)
+    await expect(button).toHaveCount(0, { timeout: 3000 })
     await scrollUp(page, 600)
     await expect(button).toBeVisible()
     // It grows in from 0.8 as it fades in
@@ -443,12 +475,101 @@ for (const platform of ["ios", "android"] as const) {
     await page.waitForTimeout(100)
     await scrollUp(page, 600)
     await expect(page.getByTestId("room-composer-scroll-count")).toHaveText("1", { timeout: 4000 })
-    // The one that came after it stands after it, the transcript's last
+    // The one that came after it stands after it, the transcript's last, another's
     const last = await page.getByTestId("room-transcript").evaluate((element) => [...(element.firstElementChild?.children ?? [])].slice(-2).map((each) => each.textContent ?? ""))
     expect(last[0]).toContain("Mine first")
-    expect(last[1]).toContain("I'll drive")
+    expect(last[1]).not.toContain("Mine first")
+    expect(last[1]).toMatch(/(Mia Chen|Leo Brandt|Nora Kim|Sam Reyes)?.+09:5\d/)
   })
 }
+
+/**
+ * A group as the messenger draws it: a run of one author's messages 2 apart, the author's name in their color over
+ * the run's first and their picture by its last only; the days in pills; and the unread band over the first message
+ * not yet read, at the top under the bar as the room opens, where it stays while others come in.
+ */
+test("ios: the Room draws its authors' runs, opens at its unread band and keeps the band where it was", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "room" })
+  const message = (text: string) => page.locator('[data-testid^="room-message-"]').filter({ hasText: text }).first()
+  const first = message("I'll take one")
+  const second = message("Can I bring my sister")
+  const [a, b] = [(await first.boundingBox())!, (await second.boundingBox())!]
+  expect(Math.abs(b.y - (a.y + a.height) - 2)).toBeLessThan(0.6)
+  await expect(first).toContainText("Mia Chen")
+  await expect(second).not.toContainText("Mia Chen")
+  expect(await first.locator("img").count()).toBe(0)
+  expect(await second.locator("img").count()).toBeGreaterThan(0)
+  // The name in the author's color, not the text's
+  const [name, text] = await first.evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const texts: Text[] = []
+    while (walker.nextNode()) texts.push(walker.currentNode as Text)
+    const color = (words: string) => getComputedStyle(texts.find((each) => each.data.includes(words))!.parentElement!).color
+    return [color("Mia Chen"), color("I'll take one")]
+  })
+  expect(name).not.toBe(text)
+  await expect(page.getByRole("heading", { name: "Yesterday" })).toHaveCount(1)
+  await expect(page.getByRole("heading", { name: "Today" })).toHaveCount(1)
+  // The band at the top, as the messenger scrolls its item to the list's top inset: the item at the bar's foot (the
+  // transcript's top padding, less the 8 over its first message) and the band 6 into it
+  const band = page.getByTestId("room-unread")
+  const top = await page.getByTestId("room-transcript").evaluate((element) => {
+    const content = element.firstElementChild as HTMLElement
+    return element.getBoundingClientRect().top + parseFloat(getComputedStyle(content).paddingTop) - 8 + 6
+  })
+  await expect.poll(async () => Math.abs((await band.boundingBox())!.y - top), { timeout: 3000 }).toBeLessThan(0.6)
+  // Others come in: counted on the button, and the band stays where it was
+  const count = page.getByTestId("room-composer-scroll-count")
+  const before = Number(await count.textContent())
+  await expect.poll(async () => Number(await count.textContent()), { timeout: 5000 }).toBeGreaterThan(before)
+  expect(Math.abs((await band.boundingBox())!.y - top)).toBeLessThan(0.6)
+  await expect(page.getByTestId("room-unread")).toHaveCount(1)
+})
+
+/** By night the Room's wallpaper darkens and the others' bubbles keep the kit's dark color, their words light on it. */
+test("ios: the Room by night keeps others' words readable on their bubbles", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "dark", screen: "room" })
+  const colors = await page.locator('[data-testid^="room-message-"]').filter({ hasText: "I'll take one" }).first().evaluate((element) => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    let words: Element | null = null
+    while (walker.nextNode()) if ((walker.currentNode as Text).data.includes("I'll take one")) words = walker.currentNode.parentElement
+    let fill: Element | null = words
+    while (fill && getComputedStyle(fill).backgroundColor === "rgba(0, 0, 0, 0)") fill = fill.parentElement
+    return [getComputedStyle(words!).color, fill ? getComputedStyle(fill).backgroundColor : ""]
+  })
+  const light = (color: string) => color.match(/\d+/g)!.slice(0, 3).map(Number).reduce((a, b) => a + b, 0) / 3
+  expect(light(colors[0]) - light(colors[1])).toBeGreaterThan(120)
+})
+
+/**
+ * The messenger's pinned message under the bar, in a row of it: a glass capsule 50 tall, 10 under the bar's
+ * controls, the stripe a segment for each pinned message (the one shown solid), the title over the words, the list
+ * button a box of 24 at 18 from the end. A press shows the one pinned before it, and the bar's room takes it in.
+ */
+test("ios: the Room's pinned message stands under its bar, and a press shows the one pinned before it", async ({ page }) => {
+  // A wide phone, where the bar's own margin would be 20: the Room's bar keeps the messenger's 16
+  await page.setViewportSize({ width: 430, height: 932 })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "room" })
+  const pinned = page.getByTestId("room-pinned")
+  const box = (await pinned.boundingBox())!
+  const back = (await page.getByTestId("room-back").boundingBox())!
+  expect(box.height).toBeCloseTo(50, 0)
+  expect(box.y - (back.y + back.height)).toBeCloseTo(10, 0)
+  expect([Math.round(back.x), Math.round(box.x), Math.round(box.width)]).toEqual([16, 16, 430 - 32])
+  const list = (await page.getByTestId("room-pinned-list").boundingBox())!
+  expect([Math.round(list.width), Math.round(box.x + box.width - (list.x + list.width)), Math.round(list.y - box.y)]).toEqual([24, 18, 13])
+  await expect(page.getByTestId("room-pinned-list")).toHaveAccessibleName("All Pinned Messages")
+  // Three segments, the last (the latest pinned) solid
+  const segments = () => pinned.evaluate((element) => [...element.querySelectorAll("rect")].map((rect) => `${Math.round(Number(rect.getAttribute("y")))}:${rect.getAttribute("fill")?.endsWith("shown)") ? "shown" : "other"}`))
+  expect(await segments()).toEqual(["7:other", "20:other", "32:shown"])
+  await expect(page.getByTestId("room-pinned-message")).toHaveAccessibleName("Pinned Message, Leaving at 8 from the station")
+  await page.getByTestId("room-pinned-message").click()
+  await expect(page.getByTestId("room-pinned-message")).toHaveAccessibleName(/^Pinned Message #2, Bring cash/)
+  expect(await segments()).toEqual(["7:other", "20:shown", "32:other"])
+  // The bar's room takes the capsule in: the transcript's content starts under it
+  const pad = await page.getByTestId("room-transcript").evaluate((element) => parseFloat(getComputedStyle(element.firstElementChild as HTMLElement).paddingTop))
+  expect(pad - 8).toBeCloseTo(box.y + box.height + 10, 0)
+})
 
 test("android: a floating composer stands on the screen's surface, the transcript ending over its row", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "room" })

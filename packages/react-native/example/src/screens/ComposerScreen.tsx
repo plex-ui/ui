@@ -1,11 +1,18 @@
 import { useState } from "react"
 import { View } from "react-native"
-import { Button, Composer, Menu, Text, ThemeProvider } from "@plexui/react-native"
+import { Button, Composer, Menu, Message, Text, ThemeProvider } from "@plexui/react-native"
 
 /**
  * Composers for the app's own hold on them: one whose "+" menu the app opens and closes (addMenuOpen), and on Android
- * one whose field takes a brand's fill (--composer-field-background), the cards' color on a grouped screen.
+ * one whose field takes a brand's fill (--composer-field-background), the cards' color on a grouped screen; and a
+ * message's reactions in a brand's colors (--message-reaction-*), the reader's capsule light under its dark accent.
  */
+const REACTION_TOKENS = {
+  "--message-reaction-selected-background": "#D9DCF7",
+  "--message-reaction-selected-color": "#1B2366",
+  "--message-reaction-background": "#EEF0FB",
+  "--message-reaction-color": "#394ACB",
+}
 export function ComposerScreen() {
   const [draft, setDraft] = useState("")
   const [open, setOpen] = useState(false)
@@ -35,6 +42,22 @@ export function ComposerScreen() {
       <ThemeProvider brand={{ tokens: { "--composer-field-background": "var(--color-surface-secondary)" } }}>
         <Composer value="" onChangeText={() => {}} onSend={() => {}} testID="composer-filled" />
       </ThemeProvider>
+      <ThemeProvider brand={{ tokens: REACTION_TOKENS }}>
+        <Message
+          time="09:41"
+          reacted={
+            <>
+              <Message.Reaction emoji={"\u{1F4AF}"} count={2} selected testID="reaction-brand-mine" />
+              <Message.Reaction emoji={"\u{1F44D}"} count={1} testID="reaction-brand-other" />
+            </>
+          }
+        >
+          In a brand's colors
+        </Message>
+      </ThemeProvider>
+      <Message time="09:41" reacted={<Message.Reaction emoji={"\u{1F4AF}"} count={2} selected testID="reaction-default-mine" />}>
+        In the accent
+      </Message>
     </View>
   )
 }

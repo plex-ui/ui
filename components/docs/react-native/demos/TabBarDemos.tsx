@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react';
-import { Button, TabBar, Text, Toolbar, useTabBarMinimize, useTheme, withAlpha } from '@plexui/react-native';
+import { useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { BottomSheet, Button, TabBar, Text, Toolbar, useTabBarMinimize, useTheme, withAlpha } from '@plexui/react-native';
 import { BarChart, Home, Mic, Music, Play, PlaySm, ShoppingBag, Skip, Sparkles, Stack } from '@plexui/react-native/icons';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
 import { NOW_PLAYING, TAB_BAR_BADGES, TAB_BAR_PROMINENT, TAB_BAR_TABS } from '../../tabBarData';
@@ -29,13 +29,20 @@ const STORE: Tab = { ...TAB_BAR_PROMINENT, icon: <ShoppingBag /> };
 /**
  * The app's own content in the bottom accessory: a now playing row, the artwork 16 inside the capsule on iOS. On
  * Android the artwork is a 40dp disc of the accent at 10%, 8 inside the glass capsule and concentric with it, and
- * both controls are filled symbols
+ * both controls are filled symbols. With `onPress` a tap on it opens the player, from `source`, a ref of the row
  */
-export function NowPlaying() {
+export function NowPlaying({ onPress, source }: { onPress?: () => void; source?: RefObject<ComponentRef<typeof View> | null> } = {}) {
   const theme = useTheme();
   const android = theme.isAndroid;
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0, paddingLeft: android ? 0 : 16, paddingRight: android ? 0 : 8 }}>
+    <Pressable
+      ref={source}
+      disabled={!onPress}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={onPress ? `Now Playing, ${NOW_PLAYING}` : undefined}
+      style={{ flex: 1, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', gap: 12, minWidth: 0, paddingLeft: android ? 0 : 16, paddingRight: android ? 0 : 8 }}
+    >
       <View
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -56,7 +63,39 @@ export function NowPlaying() {
       <Button color="secondary" variant="ghost" uniform accessibilityLabel="Next">
         <Skip />
       </Button>
-    </View>
+    </Pressable>
+  );
+}
+
+/**
+ * The player a tap on the accessory opens: on iOS it zooms out of the accessory's capsule and back into it, as Music's
+ * player opens from its mini player (iOS 18's zoom transition); Android's sheet slides up as any other
+ */
+function Player({ open, onOpenChange, source }: { open: boolean; onOpenChange: (open: boolean) => void; source: RefObject<ComponentRef<typeof View> | null> }) {
+  const theme = useTheme();
+  return (
+    <BottomSheet open={open} onOpenChange={onOpenChange} title="Now Playing" detent="large" zoomFrom={source}>
+      <View style={{ alignItems: 'center', gap: 24, paddingTop: 16 }}>
+        <View
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ width: 260, height: 260, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color('--color-background-secondary-soft-alpha') }}
+        >
+          <Music size={96} />
+        </View>
+        <Text variant="title3" weight="semibold" numberOfLines={1}>
+          {NOW_PLAYING}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 16 }}>
+          <Button color="secondary" variant="soft" uniform size="xl" accessibilityLabel="Play">
+            <Play />
+          </Button>
+          <Button color="secondary" variant="soft" uniform size="xl" accessibilityLabel="Next">
+            <Skip />
+          </Button>
+        </View>
+      </View>
+    </BottomSheet>
   );
 }
 
@@ -88,7 +127,11 @@ function Screen({ tabs, labels, selectionColor, search, prominent, badges, badge
   // A tab the settings take away leaves the first one selected
   const shown = [...tabs, ...(search ? [{ value: 'search', label: 'Search' }] : []), ...(prominent ? [STORE] : [])];
   const current = shown.find((item) => item.value === tab) ?? tabs[0];
+  // A tap on the accessory opens the player from it
+  const player = useRef<ComponentRef<typeof View>>(null);
+  const [playing, setPlaying] = useState(false);
   return (
+    <>
     <PhonePage
       onScroll={minimize ? onScroll : undefined}
       top={(scrolled, canvas) => (
@@ -109,7 +152,7 @@ function Screen({ tabs, labels, selectionColor, search, prominent, badges, badge
           background={background}
           badgeColor={badgeColor === 'default' ? undefined : badgeColor}
           scrolled={scrolled} canvasColor={canvas}
-          accessory={accessory ? <NowPlaying /> : undefined}
+          accessory={accessory ? <NowPlaying source={player} onPress={() => setPlaying(true)} /> : undefined}
         >
           {tabs.map((item) => (
             <TabBar.Item key={item.value} {...item} badge={badges ? TAB_BAR_BADGES[item.value] : undefined} />
@@ -119,6 +162,8 @@ function Screen({ tabs, labels, selectionColor, search, prominent, badges, badge
     >
       <Albums section={current.value} />
     </PhonePage>
+    <Player open={accessory && playing} onOpenChange={setPlaying} source={player} />
+    </>
   );
 }
 

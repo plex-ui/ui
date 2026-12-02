@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Avatar, Carousel, Text, Toolbar } from '@plexui/react-native';
+import { Menu } from '@plexui/react-native/icons';
+import { Bookmark, Heart, MessageCircle, Send } from '@plexui/react-native/icons/lucide';
 import { Image, ScrollView, View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -49,9 +51,25 @@ export const Overview = docsDemo(function Overview() {
   );
 });
 
+/** The author's picture and a friend's, for the post's header and its likes */
+const AUTHOR = 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=96&h=96&fit=crop&q=70';
+const FRIEND = 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=64&h=64&fit=crop&q=70';
+
+/** A count after its icon in the post's actions */
+function Action({ icon, count }: { icon: ReactNode; count: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+      {icon}
+      <Text variant="subheadline" weight="semibold">{count}</Text>
+    </View>
+  );
+}
+
 /**
- * A post in a feed: the photos run from one edge of the screen to the other, as a feed's post draws them, under the
- * author's row and over the caption, which keep the screen's margins. `gap` keeps them apart while they move.
+ * A post in a feed, at a feed's measures on an iPhone (read at 3x): the author's row 52 high, the picture 32 at 11
+ * from the edge and the name 9 after it; the photos 3 by 4 from one edge of the screen to the other; their dots 12
+ * under them; the actions' middle 42 under the photos, 24pt icons, a count 5 after each and 13 to the next; the likes,
+ * the caption and the date 12 in from the edge, 14 on 20 and 13. `gap` keeps the photos apart while they move.
  */
 export const Post = docsDemo(function Post() {
   const [gap, setGap] = useState<(typeof GAPS)[number]>('0');
@@ -68,25 +86,41 @@ export const Post = docsDemo(function Post() {
             <Toolbar.Title>Feed</Toolbar.Title>
           </Toolbar>
           <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 24 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10 }}>
-              <Avatar name="Inês Duarte" size={32} />
-              <View>
-                <Text variant="subheadline" weight="semibold">Inês Duarte</Text>
-                <Text variant="caption1" color="secondary">Dolomites</Text>
+            <View style={{ height: 52, flexDirection: 'row', alignItems: 'center', paddingStart: 11, paddingEnd: 9, gap: 9 }}>
+              <Avatar imageUrl={AUTHOR} name="Inês Duarte" size={32} />
+              <View style={{ flex: 1 }}>
+                <Text variant="subheadline" weight="semibold" style={{ lineHeight: 18 }}>ines.duarte</Text>
+                <Text variant="footnote" style={{ lineHeight: 16 }}>Dolomites, Italy</Text>
               </View>
+              <Menu size={24} accessibilityLabel="More" />
             </View>
-            <Carousel aspectRatio={4 / 5} gap={Number(gap)} counter={counter}>
+            <Carousel aspectRatio={3 / 4} gap={Number(gap)} counter={counter}>
               {PHOTOS.map((photo) => (
                 <Image key={photo.uri} source={photo} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
               ))}
             </Carousel>
-            <Text variant="subheadline" style={{ paddingHorizontal: 16, paddingTop: 8 }}>
-              Seven days of lakes and ridges, one picture a day.
-            </Text>
+            <View style={{ height: 38, flexDirection: 'row', alignItems: 'center', paddingStart: 11, paddingEnd: 12, gap: 13 }}>
+              <Action icon={<Heart size={24} />} count="163" />
+              <Action icon={<MessageCircle size={24} />} count="11" />
+              <Action icon={<Send size={24} />} count="1" />
+              <View style={{ flex: 1 }} />
+              <Bookmark size={24} accessibilityLabel="Save" />
+            </View>
+            <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Avatar imageUrl={FRIEND} name="Marco Rossi" size={20} />
+                <Text size="sm">
+                  Liked by <Text weight="semibold">marco.rossi</Text> and <Text weight="semibold">others</Text>
+                </Text>
+              </View>
+              <Text size="sm">
+                <Text weight="semibold">ines.duarte</Text> Seven days of lakes and ridges
+              </Text>
+              <Text variant="footnote" color="secondary" style={{ marginTop: 3 }}>November 21</Text>
+            </View>
           </ScrollView>
         </View>
       </RNScreen>
     </>
   );
 });
-
