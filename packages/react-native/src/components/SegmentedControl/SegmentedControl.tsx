@@ -7,7 +7,7 @@ import { isRTL } from "../../internal/direction"
 import { Glass } from "../../internal/Glass"
 import { maskedViewModule } from "../../internal/optional"
 import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../internal/refraction"
-import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox } from "../../internal/selectionLens"
+import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox, type LensLook } from "../../internal/selectionLens"
 import { curves } from "../../internal/motion"
 import { useTabKeys } from "../../internal/tabKeys"
 import { barShadow, barSurface, withAlpha } from "../../theme/material"
@@ -116,8 +116,8 @@ type Look = {
   fill?: string
   thumb: string
   duration: number
-  /** The thumb lifts into a lens under a finger (SEGMENT_LENS): the small control, as SwiftUI's segmented Picker. */
-  lens: boolean
+  /** How the thumb lifts into a lens under a finger (SEGMENT_LENS, LARGE_LENS, FLAT_LENS), as iOS 27.2's does. */
+  lens: SegmentLens
 }
 
 function iosLook(theme: Theme, size: ControlSize, material: "glass" | "flat" | undefined, inBar: boolean, inRow: boolean): Look {
@@ -143,7 +143,7 @@ function iosLook(theme: Theme, size: ControlSize, material: "glass" | "flat" | u
       fill: theme.color("--segmented-control-mobile-glass-background"),
       thumb: theme.color("--segmented-control-mobile-thumb-background"),
       duration: 300,
-      lens: false,
+      lens: LARGE_LENS,
     }
   }
   return {
@@ -159,7 +159,7 @@ function iosLook(theme: Theme, size: ControlSize, material: "glass" | "flat" | u
     fill: theme.color("--segmented-control-mobile-plain-background"),
     thumb: theme.color("--segmented-control-mobile-plain-thumb-background"),
     duration: 250,
-    lens: kind === "small",
+    lens: kind === "small" ? SEGMENT_LENS : FLAT_LENS,
   }
 }
 
@@ -301,9 +301,9 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   // A drawn count ends a label in a capsule of its own: the thumb keeps 10 beside the label and the capsule, so the
   // capsule does not touch the thumb's end
   const gutter = showBadges && options.some((option) => option.badge != null) ? Math.max(look.optionGutter, 10) : look.optionGutter
-  // The large glass control held down: the held label fades to 20%, as UISegmentedControl dims a segment under the
-  // finger; the capsule stays as it is, no growth and no whitening (owner 25.11: the control must not swell and snap
-  // back on a tap)
+  // The large glass control: held, its thumb lifts into the lens and the capsule grows 5% and eases back, as iOS
+  // 27.2's (LARGE_LENS; owner 25.11 had a press's scale snap back in one frame, which the lens's spring does not); with
+  // Reduce Motion the held label fades to 20%, as UISegmentedControl dims a segment under the finger
   const largeGlass = look.glass && look.height >= 40
   const [held, setHeld] = useState<string | null>(null)
   // In a browser the large control's thumb darkens what shows through the glass under it, as iOS 27.2's does over any
@@ -327,8 +327,8 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   const selected = between ?? (measured ? { x: left, width: widths[value] } : undefined)
   const selectedX = selected?.x
   const selectedWidth = selected?.width
-  // The small control's thumb lifts into a lens under a finger (SEGMENT_LENS): its segments laid out for it, once all
-  // are measured, the thumb's place and the track's height
+  // The thumb lifts into a lens under a finger (look.lens): its segments laid out for it, once all are measured, the
+  // thumb's place and the track's height
   const [trackHeight, setTrackHeight] = useState<number | null>(null)
   const boxes: LensBox[] | undefined =
     look.lens && trackHeight != null && options.every((option) => widths[option.value] != null)
@@ -350,11 +350,12 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
       const option = options.find((each) => each.value === box.value)
       if (option) select(option)
     },
-    look: SEGMENT_LENS,
+    look: look.lens,
     // A slide of the thumb (a tap, the keyboard) eases as it did; only a finger's lens draws the thumb
     slideEngages: false,
   })
   const lensed = !!boxes && lens.engaged
+  const lifts = !!boxes && !theme.reducedMotion
   // A phone's lens draws the labels it covers again, cut to its shape, and the others round it (masks)
   const masking = theme.isIOS && look.lens ? maskedViewModule() : null
   const [x] = useState(() => new Animated.Value(0))
@@ -392,7 +393,7 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   }
   // UISegmentedControl keeps its type at a large text size; a label here grows until it fills its segment
   const maxScale = look.height / look.lineHeight
-  const { back: _back, rest: lensRest, scale: _scale, ...lensPlace } = lens.place
+  const { back: _back, rest: lensRest, scale: lensScale, ...lensPlace } = lens.place
   // A segment's label: its symbol or its words, and its count; `asSelected`, as the selected segment draws it
   const labelOf = (option: SegmentedControlOptionProps, asSelected = false) => {
     const isSelected = asSelected || option.value === value
@@ -463,7 +464,7 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
       ) : null}
       {lensed ? (
         // The thumb under a finger: the lens's, fading as it lifts and back as it lets go
-        <Animated.View pointerEvents="none" style={[styles.thumb, styles.lensThumb, lensPlace, { backgroundColor: look.thumb, opacity: lensRest }]} />
+        <Animated.View pointerEvents="none" style={[styles.thumb, styles.lensThumb, lensPlace, thumbFill, { opacity: lensRest }]} />
       ) : null}
       {options.map((option) => {
         const isSelected = option.value === value
@@ -477,8 +478,10 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
             accessibilityState={{ selected: isSelected, disabled: off }}
             aria-selected={isSelected}
             disabled={off}
-            onPressIn={largeGlass ? () => setHeld(option.value) : boxes ? (event) => lens.pressIn(option.value, event) : undefined}
-            onPressOut={largeGlass ? () => setHeld(null) : boxes ? () => lens.pressOut(option.value) : undefined}
+            // Under a finger the thumb lifts into the lens; with Reduce Motion (or before the segments are measured) the
+            // large glass control dims the held label, as UISegmentedControl does
+            onPressIn={lifts ? (event) => lens.pressIn(option.value, event) : largeGlass ? () => setHeld(option.value) : undefined}
+            onPressOut={lifts ? () => lens.pressOut(option.value) : largeGlass ? () => setHeld(null) : undefined}
             // A browser clicks where a drag of the lens began, after the drag has chosen its segment
             onPress={() => {
               if (!lens.dragged()) select(option)
@@ -521,11 +524,11 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
   const lensBox = boxes?.find((box) => box.value === lens.held) ?? boxes?.[index] ?? boxes?.[0]
   const lensGlass =
     Platform.OS === "web" && lensBox && refractsBackdrop() && theme.token(REFRACTION_TOKEN) !== "none"
-      ? refractionFilter(lensBox.right - lensBox.left + SEGMENT_LENS.growX, lensBox.height + SEGMENT_LENS.growY, (lensBox.height + SEGMENT_LENS.growY) / 2, {
-          magnify: SEGMENT_LENS.magnify,
-          bezel: SEGMENT_LENS.bezel,
-          thickness: SEGMENT_LENS.thickness,
-          dispersion: SEGMENT_LENS.dispersion,
+      ? refractionFilter(lensBox.right - lensBox.left + look.lens.growX, lensBox.height + look.lens.growY, (lensBox.height + look.lens.growY) / 2, {
+          magnify: look.lens.magnify,
+          bezel: look.lens.bezel,
+          thickness: look.lens.thickness,
+          dispersion: look.lens.dispersion,
         })
       : null
   const lensLayers = boxes ? (
@@ -548,60 +551,58 @@ function IOSControl({ options, value, select, keys, disabled, block, equal, show
       {lensed ? <Animated.View pointerEvents="none" style={[styles.lens, lensLook(theme, "--segmented-control-lens"), lensPlace, { opacity: lens.lift }]} /> : null}
     </>
   ) : null
-  if (look.lens) {
-    // The small control: the lens over its track (round the glass, which clips), a finger's drag along it carrying the lens
-    const body = look.glass ? (
-      <Glass radius={look.height / 2} style={[track, block ? styles.stretch : null]}>
-        {look.fill ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: look.height / 2, backgroundColor: look.fill }]} /> : null}
-        {content}
-      </Glass>
-    ) : (
-      <View style={[track, { backgroundColor: look.fill }, block ? styles.stretch : null]}>{content}</View>
-    )
-    return (
-      <View
-        {...(boxes ? lens.responder : null)}
-        onLayout={(event: LayoutChangeEvent) => {
-          const h = event.nativeEvent.layout.height
-          setTrackHeight((old) => (old === h ? old : h))
-        }}
-        style={block ? styles.stretch : null}
-      >
-        {body}
-        {lensLayers}
-      </View>
-    )
-  }
-  if (largeGlass) {
-    // The glass a layer under the segments, not around them: in a browser a backdrop filter inside another one sees that
-    // one alone, so the thumb beside it filters what shows through the glass, the ground as well
-    return (
-      <View style={[track, block ? styles.stretch : null]}>
-        <Glass radius={look.height / 2} fillToken="--segmented-control-mobile-glass-background" pointerEvents="none" style={StyleSheet.absoluteFill} />
-        {content}
-      </View>
-    )
-  }
-  if (look.glass) {
-    // The glass keeps the control's fill over it: one flat layer, no sheen (touch.css)
-    return (
-      <Glass radius={look.height / 2} style={[track, block ? styles.stretch : null]}>
-        {look.fill ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: look.height / 2, backgroundColor: look.fill }]} /> : null}
-        {content}
-      </Glass>
-    )
-  }
-  return <View style={[track, { backgroundColor: look.fill }, block ? styles.stretch : null]}>{content}</View>
+  // The large control's glass a layer under the segments, not around them: in a browser a backdrop filter inside
+  // another one sees that one alone, so the thumb beside it filters what shows through the glass, the ground as well.
+  // The small glass keeps the control's fill over it: one flat layer, no sheen (touch.css)
+  const body = largeGlass ? (
+    <View style={[track, block ? styles.stretch : null]}>
+      <Glass radius={look.height / 2} fillToken="--segmented-control-mobile-glass-background" pointerEvents="none" style={StyleSheet.absoluteFill} />
+      {content}
+    </View>
+  ) : look.glass ? (
+    <Glass radius={look.height / 2} style={[track, block ? styles.stretch : null]}>
+      {look.fill ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: look.height / 2, backgroundColor: look.fill }]} /> : null}
+      {content}
+    </Glass>
+  ) : (
+    <View style={[track, { backgroundColor: look.fill }, block ? styles.stretch : null]}>{content}</View>
+  )
+  // The lens over the track (round the glass, which clips), a finger's drag along it carrying the lens; the large glass
+  // capsule grows under the finger (look.lens.scale)
+  return (
+    <Animated.View
+      {...(boxes ? lens.responder : null)}
+      onLayout={(event: LayoutChangeEvent) => {
+        const h = event.nativeEvent.layout.height
+        setTrackHeight((old) => (old === h ? old : h))
+      }}
+      style={[block ? styles.stretch : null, look.lens.scale ? { transform: [{ scale: lensScale }] } : null]}
+    >
+      {body}
+      {lensLayers}
+    </Animated.View>
+  )
 }
+
+/** A segmented control's lens: how it lifts (LensLook) and how its rim bends what is under it in a browser. */
+type SegmentLens = LensLook & { bezel: number; thickness: number; dispersion: number }
 
 /**
  * iOS 27.2's segmented control under a finger (SwiftUI's segmented Picker, measured frame by frame on the simulator,
- * 01.12): a press lifts the thumb at once (within a frame or two) into a clear lens 27pt wider and 17 taller than it
- * (89 by 28 to 116 by 45), standing past the track above and below; the track keeps its size, and what is under the
- * lens shows as large as it is, its rim alone bending it. A drag carries the lens and a tap slides it as the tab bar's
- * (useSelectionLens); let go, it settles into the thumb.
+ * 01.12): a press lifts the small control's thumb at once (within a frame or two) into a clear lens 27pt wider and 17
+ * taller than it (89 by 28 to 116 by 45), standing past the track above and below; the track keeps its size, and what
+ * is under the lens shows as large as it is, its rim alone bending it. A drag carries the lens and a tap slides it as
+ * the tab bar's (useSelectionLens); let go, it settles into the thumb.
  */
-const SEGMENT_LENS = { growX: 27, growY: 17, scale: 0, magnify: 1, lift: springOf(0.1, 1), bezel: 8, thickness: 12, dispersion: 0.12 }
+const SEGMENT_LENS: SegmentLens = { growX: 27, growY: 17, scale: 0, magnify: 1, lift: springOf(0.1, 1), bezel: 8, thickness: 12, dispersion: 0.12 }
+/**
+ * The large control's (a Picker in a toolbar, 02.12): its 40pt thumb lifts in 0.16s (no bounce, 90% by 100ms) into a
+ * lens 30pt wider and 17 taller (67 by 40 to 97 by 57), what is under it as large as it is, while the glass capsule
+ * grows 5% on the press's spring (a slight overshoot) and eases back as the finger lets go.
+ */
+const LARGE_LENS: SegmentLens = { ...SEGMENT_LENS, growX: 30, scale: 0.05, lift: springOf(0.16, 1) }
+/** The flat large control's (`.controlSize(.large)`, 02.12): the large lens (71 by 45 to 102 by 62), the capsule keeping its size. */
+const FLAT_LENS: SegmentLens = { ...LARGE_LENS, scale: 0 }
 
 /**
  * The large control's thumb in a browser: a filter over what shows through the glass, as iOS 27.2 darkens it over any
