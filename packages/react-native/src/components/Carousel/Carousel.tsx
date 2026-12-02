@@ -15,6 +15,12 @@ export type CarouselProps = {
   /** Called with the picture a swipe, a dot or the app comes to rest on. */
   onPageChange?: (page: number) => void
   /**
+   * Called on every frame the pictures move (a finger, the paging spring, a dot), with their place as a fractional
+   * page from 0 to the last: for what stands over the carousel and moves with a picture, as a label in glass over a
+   * photo that a browser would lose the glass of inside the scroll.
+   */
+  onPageScroll?: (position: number) => void
+  /**
    * Room between two pictures, in points, seen only while they move: at rest a picture fills the carousel edge to
    * edge. 0 keeps them side by side, as a post's carousel of photos. @default 0
    */
@@ -63,7 +69,7 @@ const MEASURE = { dot: DOTS.dot, gap: DOTS.gap }
  * dots below follow the swipe. `gap` keeps the pictures apart while they move. Set `page` and the carousel slides to
  * it, as a tap on a picture's side would.
  */
-export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChange, gap = 0, counter = true, dots = "below", dotsBackground = "minimal", aspectRatio, testID, style }: CarouselProps) {
+export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChange, onPageScroll: onMove, gap = 0, counter = true, dots = "below", dotsBackground = "minimal", aspectRatio, testID, style }: CarouselProps) {
   const theme = useTheme()
   const pictures = Children.toArray(children)
   const count = pictures.length
@@ -97,6 +103,7 @@ export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChan
   }
   const onPageScroll = (at: number) => {
     position.setValue(at)
+    onMove?.(at)
     const near = Math.round(at)
     if (near !== middle) {
       setMiddle(near)

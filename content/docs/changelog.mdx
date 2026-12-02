@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.88.0 (2026-12-02)
+
+### Added
+
+- [`Message.Pinned`](/react-native/components/message): the message pinned in a conversation, in a [`Toolbar.Row`](/react-native/components/toolbar) under its bar as the messenger shows it, the bar's room taking it in. On iOS the messenger's glass capsule, from its open-source code and measured at 3x: 50 tall and 10 under the bar, a stripe 2 wide at 18 in with a segment for each of `count` pinned messages (`index` solid, the others at half, fading out over the stripe's ends), the title (15 medium) over the message's words (15 regular) on one line, and at the end `onList`'s list button or `onClose`'s cross. On Android a surface card with corners of 16, the stripe and the title in the primary.
+- [`Message.Unread`](/react-native/components/message) `--message-unread-border`: a pixel line above and below the band, none by default, as the messenger rules it over a wallpaper (black at 20%).
+- [`Carousel`](/react-native/components/carousel) `onPageScroll`: the pictures' place on every frame they move (a finger, the paging spring, a dot), as a fractional page from 0 to the last, for what stands over the carousel and moves with a picture.
+
+### Changed
+
+- [`Carousel`](/react-native/components/carousel)'s Post example sets its likes and caption with `Text size="sm"` rather than a size of its own.
+
 ## @plexui/react-native 0.87.0 (2026-12-02)
 
 ### Added

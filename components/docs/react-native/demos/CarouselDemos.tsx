@@ -109,12 +109,12 @@ export const Post = docsDemo(function Post() {
             <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Avatar imageUrl={FRIEND} name="Marco Rossi" size={20} />
-                <Text style={{ fontSize: 14, lineHeight: 20 }}>
-                  Liked by <Text weight="semibold" style={{ fontSize: 14 }}>marco.rossi</Text> and <Text weight="semibold" style={{ fontSize: 14 }}>others</Text>
+                <Text size="sm">
+                  Liked by <Text weight="semibold">marco.rossi</Text> and <Text weight="semibold">others</Text>
                 </Text>
               </View>
-              <Text style={{ fontSize: 14, lineHeight: 20 }}>
-                <Text weight="semibold" style={{ fontSize: 14 }}>ines.duarte</Text> Seven days of lakes and ridges
+              <Text size="sm">
+                <Text weight="semibold">ines.duarte</Text> Seven days of lakes and ridges
               </Text>
               <Text variant="footnote" color="secondary" style={{ marginTop: 3 }}>November 21</Text>
             </View>

@@ -67,12 +67,12 @@ function Action({ icon, count }) {
     <View style={{ paddingHorizontal: 12, paddingTop: 5 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
         <Avatar imageUrl={friend} name="Marco Rossi" size={20} />
-        <Text style={{ fontSize: 14, lineHeight: 20 }}>
-          Liked by <Text weight="semibold" style={{ fontSize: 14 }}>marco.rossi</Text> and <Text weight="semibold" style={{ fontSize: 14 }}>others</Text>
+        <Text size="sm">
+          Liked by <Text weight="semibold">marco.rossi</Text> and <Text weight="semibold">others</Text>
         </Text>
       </View>
-      <Text style={{ fontSize: 14, lineHeight: 20 }}>
-        <Text weight="semibold" style={{ fontSize: 14 }}>ines.duarte</Text> {caption}
+      <Text size="sm">
+        <Text weight="semibold">ines.duarte</Text> {caption}
       </Text>
       <Text variant="footnote" color="secondary" style={{ marginTop: 3 }}>November 21</Text>
     </View>
@@ -117,6 +117,7 @@ function Action({ icon, count }) {
   { prop: "page", type: "number", description: "The picture shown, by its index (controlled); set it and the carousel slides there" },
   { prop: "defaultPage", type: "number", default: "0", description: "The first picture shown (uncontrolled)" },
   { prop: "onPageChange", type: "(page: number) => void", description: "Called with the picture a swipe, a dot or the app comes to rest on" },
+  { prop: "onPageScroll", type: "(position: number) => void", description: "Called on every frame the pictures move (a finger, the paging spring, a dot) with their place as a fractional page, from 0 to the last: for what stands over the carousel and moves with a picture" },
   { prop: "gap", type: "number", default: "0", description: "Room between two pictures in points, seen only while they move" },
   { prop: "counter", type: "boolean", default: "true", description: "The count over the top end corner, while the pictures turn and three seconds after" },
   { prop: "dots", type: '"below" | "over" | "none"', default: '"below"', description: "The page dots: under the pictures, over their foot in white, or none" },

@@ -3590,6 +3590,10 @@ test("a carousel's gap shows only while its pictures move, and the app's page sl
   await expect.poll(async () => (await picture(1))!.x, { timeout: 1500 }).toBeCloseTo(box.x, 0)
   // Come to rest, the carousel tells the app (its dots on the second page): the app's page is the second
   await expect(page.getByTestId("carousel-gap-dots")).toHaveAttribute("aria-valuenow", "2")
+  // On the way it told the app where the pictures stood on each frame: between two pages, then at rest on the second
+  const told = page.getByTestId("carousel-gap-position")
+  await expect(told).toHaveText(/^At 1\.00, /)
+  expect(Number((await told.textContent())!.match(/between ([\d.]+)/)![1])).toBeGreaterThan(0.2)
   // The app's next page: from rest, onward, to its place
   const sampling = sampleCarousel(carousel, 1000)
   await page.getByTestId("carousel-next").click()

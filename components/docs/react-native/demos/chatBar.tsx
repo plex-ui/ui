@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Avatar, IconButton, NavigationButton, Toolbar, useTheme } from '@plexui/react-native';
 import { DotsHorizontal, DotsVertical, Phone, Video } from '@plexui/react-native/icons';
 
@@ -16,6 +17,7 @@ export function ChatBar({
   placement = 'end',
   canvasColor,
   onDetails,
+  children,
 }: {
   name?: string;
   status?: string;
@@ -25,6 +27,8 @@ export function ChatBar({
   /** The screen's color under the bar, for its edge. */
   canvasColor?: string;
   onDetails?: () => void;
+  /** A row under the bar, part of it: a pinned message. */
+  children?: ReactNode;
 }) {
   const theme = useTheme();
   const android = theme.isAndroid;
@@ -57,6 +61,7 @@ export function ChatBar({
           </Toolbar.Group>
         </Toolbar.Trailing>
       ) : null}
+      {children ? <Toolbar.Row>{children}</Toolbar.Row> : null}
     </Toolbar>
   );
 }

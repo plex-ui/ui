@@ -189,6 +189,7 @@ export {
   type MessageUnreadProps,
   type MessageReactionsProps,
 } from "./components/Message/Message"
+export { MESSAGE_PINNED, type MessagePinnedProps } from "./components/Message/MessagePinned"
 export {
   formatReactionCount,
   MESSAGE_REACTIONS,
