@@ -3879,13 +3879,17 @@ test("a tab bar minimizes and expands on one spring with no bounce, its accessor
   for (let at = 1; at < shrinking.length; at++) expect(shrinking[at].capsule.width).toBeLessThanOrEqual(shrinking[at - 1].capsule.width + 0.01)
   expect(Math.min(...shrinking.map((sample) => sample.capsule.width))).toBeGreaterThan(47.9)
   const near = shrinking.find((sample) => sample.capsule.width < 49)!
-  expect(near.at - shrinking[0].at).toBeLessThan(450)
+  // (critically damped at 2π / 0.38: within a point of the end of its 227 after 0.42 s)
+  expect(near.at - shrinking[0].at).toBeLessThan(520)
   expect(down[down.length - 1].capsule).toBeNull()
   // The words cross-fade: the row's come up as the others go
   const crossing = shrinking.filter((sample) => sample.words != null && sample.inline != null && sample.inline > 0.2 && sample.inline < 0.8)
   expect(crossing.length).toBeGreaterThan(0)
   for (const sample of crossing) expect(sample.words! + sample.inline!).toBeCloseTo(1, 1)
   await expect(page.getByTestId("morph-words")).toHaveCount(0)
+  // The copy that faded out left the app's ref on its accessory's words
+  await page.getByTestId("morph-ref").click()
+  await expect(page.getByTestId("morph-ref")).toHaveText("held")
   // At rest: the bar's own capsule, 48 at 28 from its start, the selected tab alone in it
   const alone = (await bar.getByRole("tab", { name: "Inbox, 2" }).boundingBox())!
   expect(alone.x - 4 - barBox.x).toBeCloseTo(28, 0)
@@ -3900,6 +3904,15 @@ test("a tab bar minimizes and expands on one spring with no bounce, its accessor
   expect(growing[growing.length - 1].capsule.width).toBeCloseTo(capsule.width, 0)
   expect(growing[growing.length - 1].capsule.left).toBeCloseTo(capsule.left, 0)
   await expect(bar.getByRole("tab")).toHaveCount(4)
+
+  // A tap while the bar expands waits for the tabs to come: where the minimized tab stood, Home is still on its way
+  await page.getByTestId("morph-toggle").click()
+  await page.waitForTimeout(1000)
+  await expect(bar.getByRole("tab")).toHaveCount(2)
+  await page.getByTestId("morph-toggle").click()
+  await page.mouse.click(alone.x + alone.width / 2, alone.y + alone.height / 2)
+  await page.waitForTimeout(1000)
+  await expect(bar.getByRole("tab", { name: "Inbox, 2" })).toHaveAttribute("aria-selected", "true")
 
   // Reduce Motion: no spring, the new look at once
   await page.emulateMedia({ reducedMotion: "reduce" })

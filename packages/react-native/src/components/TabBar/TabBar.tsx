@@ -8,6 +8,7 @@ import { childrenOfType, textOf } from "../../internal/children"
 import { isRTL, physicalPadding } from "../../internal/direction"
 import { Glass } from "../../internal/Glass"
 import { maskedViewModule } from "../../internal/optional"
+import { copied, inertAs } from "../../internal/copied"
 import { sameLook } from "../../internal/sameLook"
 import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../internal/refraction"
 import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox } from "../../internal/selectionLens"
@@ -1158,14 +1159,18 @@ function TabBarRoot({
             <Glass radius={accessoryHeight / 2} elevation="raised" refract style={styles.accessoryGlass}>
               <Animated.View style={[styles.accessoryContent, leaving ? { opacity: shownOpacity(minimized) } : null]}>{accessory}</Animated.View>
               {leaving ? (
-                <Animated.View pointerEvents="none" {...COPY} style={[StyleSheet.absoluteFill, styles.accessoryContent, { opacity: shownOpacity(!minimized) }]}>
-                  {leaving}
+                // A copy without the refs, which stay with the app's own accessory, out of reach as it fades
+                <Animated.View ref={INERT} pointerEvents="none" {...COPY} style={[StyleSheet.absoluteFill, styles.accessoryContent, { opacity: shownOpacity(!minimized) }]}>
+                  {copied(leaving)}
                 </Animated.View>
               ) : null}
             </Glass>
           </Animated.View>
         ) : null}
-        <View style={[styles.iosRow, { gap: theme.length("--tab-bar-gap", 8), justifyContent: circle || minimized ? "space-between" : "center" }, morph ? styles.hidden : null]}>
+        <View style={[styles.iosRow, { gap: theme.length("--tab-bar-gap", 8), justifyContent: circle || minimized ? "space-between" : "center" }, morph ? styles.hidden : null]}
+          // Hidden while the bar moves, its tabs stand where they will be: a tap waits for them to come
+          pointerEvents={morph ? "none" : undefined}
+        >
           {/* The capsule grows under a finger, its tabs with it; a drag along it carries the lens */}
           <Animated.View {...(boxes ? lens.responder : null)} style={[styles.capsuleBox, { transform: [{ scale: capsuleScale }] }]}>
           <Glass
@@ -1258,6 +1263,9 @@ function TabBarRoot({
 TabBarRoot.displayName = "TabBar"
 
 export const TabBar = Object.assign(TabBarRoot, { Item: TabBarItem })
+
+/** A copy is out of the keyboard's way on the web. */
+const INERT = inertAs(true)
 
 /** The minimize's spring, as iOS 26 runs it: SwiftUI's spring(duration: 0.38, bounce: 0), stiffness (2π / 0.38)². */
 const MORPH_SPRING = stiffSpring(((2 * Math.PI) / 0.38) ** 2)

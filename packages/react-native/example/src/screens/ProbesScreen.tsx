@@ -1398,11 +1398,19 @@ const styles = StyleSheet.create({
  */
 function MorphingTabs() {
   const [minimized, setMinimized] = useState(false)
+  // The app's ref on its accessory's words, which the copy fading out must leave to it
+  const words = useRef<ComponentRef<typeof View>>(null)
+  const [held, setHeld] = useState("")
   return (
     <View>
-      <Button size="sm" variant="soft" onPress={() => setMinimized((now) => !now)} testID="morph-toggle">
-        {minimized ? "Expand" : "Minimize"}
-      </Button>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button size="sm" variant="soft" onPress={() => setMinimized((now) => !now)} testID="morph-toggle">
+          {minimized ? "Expand" : "Minimize"}
+        </Button>
+        <Button size="sm" variant="soft" onPress={() => setHeld(words.current ? "held" : "lost")} testID="morph-ref">
+          {held || "Ref"}
+        </Button>
+      </View>
       <TabBar
         minimized={minimized}
         onMinimizedChange={setMinimized}
@@ -1411,9 +1419,11 @@ function MorphingTabs() {
         defaultValue="inbox"
         search={{ value: "find" }}
         accessory={
-          <Text variant="subheadline" weight="medium" numberOfLines={1} style={{ flex: 1, paddingHorizontal: 16 }} testID={minimized ? "morph-words-inline" : "morph-words"}>
-            {minimized ? "Blinding Lights" : "Blinding Lights · The Weeknd"}
-          </Text>
+          <View ref={words} style={{ flex: 1, paddingHorizontal: 16 }} testID={minimized ? "morph-words-inline" : "morph-words"}>
+            <Text variant="subheadline" weight="medium" numberOfLines={1}>
+              {minimized ? "Blinding Lights" : "Blinding Lights · The Weeknd"}
+            </Text>
+          </View>
         }
         aria-label="Morphing tabs"
         testID="morph-bar"
