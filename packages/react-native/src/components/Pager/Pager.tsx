@@ -26,6 +26,11 @@ export type PagerProps = {
   onPageScroll?: (position: number) => void
   /** Whether a swipe turns the pages; off, only `page` does. @default true */
   scrollEnabled?: boolean
+  /**
+   * Room between two pages, in points, seen only while they move: at rest a page fills the pager edge to edge, as
+   * the pictures of a photo viewer keep apart under the finger. @default 0
+   */
+  gap?: number
   /** The pages, one child each, each as wide as the pager. */
   children: ReactNode
   testID?: string
@@ -41,6 +46,14 @@ const DRAG_SLOP = 6
 /** A mouse let go faster than this (points a millisecond, its last tenth of a second) turns to the next page. */
 const FLICK = 0.3
 
+/**
+ * The web's settle onto a page: the spring UIScrollView's paging lands on its page with, read off an iPhone frame by
+ * frame (a swipe let go at 2500pt/s comes to rest 260pt on in about a third of a second): critically damped, 19.8
+ * radians a second, carrying on from the speed the mouse let go at. A browser's own smooth scroll eases in and out
+ * from rest, so a flick would stall at the release.
+ */
+const SETTLE = { frequency: 19.8, near: 0.5, still: 30 }
+
 type Scroller = ComponentRef<typeof ScrollView>
 
 /**
@@ -51,7 +64,7 @@ type Scroller = ComponentRef<typeof ScrollView>
  * the pages run from the right, the next one coming in from the left. Only the page shown is read by a screen reader
  * and reached by Tab on the web. With reduced motion a page set by `page` comes in at once.
  */
-export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, children, testID, style }: PagerProps) {
+export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, gap = 0, children, testID, style }: PagerProps) {
   const theme = useTheme()
   const pages = Children.toArray(children)
   const count = pages.length
@@ -59,6 +72,9 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   // The pager's height too: the web wraps each page in a box of its own, so a page given only a width grows to its
   // content and a vertical scroll inside it never scrolls
   const [height, setHeight] = useState(0)
+  // A page's run along the scroll: its width and the room after it
+  const room = Math.max(0, gap)
+  const stride = width + room
   // The direction of the pager's own place (a right-to-left part of a left-to-right page, too)
   const { ref: root, rtl } = useRTL<ComponentRef<typeof View>>()
   const scroller = useRef<Scroller>(null)
@@ -93,20 +109,59 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     setHeight((old) => (old === nextHeight ? old : nextHeight))
   }
 
+  // The web's settle under way: its frame, stopped by a finger, a wheel, a drag or a newer move
+  const gliding = useRef<(() => void) | null>(null)
+  /** Moves the pages to `to`: the web on the paging spring (SETTLE) from `velocity` (points a second), a phone itself. */
+  const moveTo = useCallback((to: number, animated: boolean, velocity = 0) => {
+    gliding.current?.()
+    gliding.current = null
+    const node = Platform.OS === "web" ? scrollNode(scroller.current) : null
+    if (!node) {
+      scroller.current?.scrollTo({ x: to, y: 0, animated })
+      return
+    }
+    if (!animated) {
+      node.scrollLeft = to
+      return
+    }
+    // Followed frame by frame: the browser's snapping waits until the pages are on one
+    node.style.setProperty("scroll-snap-type", "none")
+    const from = node.scrollLeft - to
+    const w = SETTLE.frequency
+    let start: number | null = null
+    let frame = 0
+    const step = (now: number) => {
+      if (start == null) start = now
+      const t = (now - start) / 1000
+      const lag = (from + (velocity + w * from) * t) * Math.exp(-w * t)
+      const speed = (velocity - w * (velocity + w * from) * t) * Math.exp(-w * t)
+      if (Math.abs(lag) < SETTLE.near && Math.abs(speed) < SETTLE.still) {
+        node.scrollLeft = to
+        gliding.current = null
+        node.style.removeProperty("scroll-snap-type")
+        return
+      }
+      node.scrollLeft = to + lag
+      frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    gliding.current = () => cancelAnimationFrame(frame)
+  }, [])
+
   const scrollTo = useCallback(
     (index: number, animated: boolean) => {
       if (!width) return
       heading.current = animated ? physical(index) : null
-      scroller.current?.scrollTo({ x: physical(index) * width, y: 0, animated })
+      moveTo(physical(index) * stride, animated)
     },
-    [width, physical],
+    [width, stride, physical, moveTo],
   )
 
   // The page set from outside (a segment pressed), or the first layout: the pager moves to it
   useEffect(() => {
     if (!width) return
-    const at = Math.round(offset.current / width)
-    if (physical(page) === at && Math.abs(offset.current - at * width) < 0.5) {
+    const at = Math.round(offset.current / stride)
+    if (physical(page) === at && Math.abs(offset.current - at * stride) < 0.5) {
       // A move toward another page started before any scroll (that page set and taken back at once) stops here
       if (heading.current != null && heading.current !== at) scrollTo(page, false)
       placed.current = true
@@ -116,24 +171,24 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     scrollTo(page, placed.current && !theme.reducedMotion)
     placed.current = true
     // `offset` is read, not watched: only a new page or layout moves the pager
-  }, [page, width, physical, scrollTo, theme.reducedMotion])
+  }, [page, width, stride, physical, scrollTo, theme.reducedMotion])
 
   /** The swipe at rest: on the nearest page, finishing a move a browser left off a page, and telling the page. */
   const settle = useCallback(() => {
     if (!width || !count) return
-    const at = Math.max(0, Math.min(count - 1, Math.round(offset.current / width)))
+    const at = Math.max(0, Math.min(count - 1, Math.round(offset.current / stride)))
     if (heading.current != null) {
       const target = heading.current
-      if (Math.abs(offset.current - target * width) >= 0.5) {
+      if (Math.abs(offset.current - target * stride) >= 0.5) {
         // A phone's end of scrolling short of it is the move a newer page cut off: the newer move runs on and ends
-        // there itself. The web's rest is the scroll gone quiet, so a smooth scroll a browser stopped is carried on
-        if (Platform.OS === "web") scroller.current?.scrollTo({ x: target * width, y: 0, animated: !theme.reducedMotion })
+        // there itself. The web's rest is the scroll gone quiet, so a move that stopped short is carried on
+        if (Platform.OS === "web" && !gliding.current) moveTo(target * stride, !theme.reducedMotion)
         return
       }
       heading.current = null
     }
-    if (Math.abs(offset.current - at * width) >= 0.5) {
-      scroller.current?.scrollTo({ x: at * width, y: 0, animated: !theme.reducedMotion })
+    if (Math.abs(offset.current - at * stride) >= 0.5) {
+      if (!gliding.current) moveTo(at * stride, !theme.reducedMotion)
       return
     }
     // A mouse drag's pages snap again once on a page
@@ -145,12 +200,12 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       latest.current.onPageChange?.(index)
       setRested((n) => n + 1)
     }
-  }, [width, count, rtl, theme.reducedMotion])
+  }, [width, stride, count, rtl, theme.reducedMotion, moveTo])
 
   // A swipe the owner did not take (no onPageChange, or `page` kept): the pager goes back to `page`, and rests there
   useEffect(() => {
     if (!rested || !width) return
-    const at = Math.round(offset.current / width)
+    const at = Math.round(offset.current / stride)
     if (physical(latest.current.page) !== at) {
       scrollTo(latest.current.page, !theme.reducedMotion)
       // The page kept is the one shown again at once: a move without animation tells no end of scrolling on Android
@@ -162,7 +217,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     offset.current = event.nativeEvent.contentOffset.x
     if (width) {
-      const at = offset.current / width
+      const at = offset.current / stride
       latest.current.onPageScroll?.(Math.max(0, Math.min(count - 1, rtl ? count - 1 - at : at)))
     }
     // The web has no end of momentum: the swipe is at rest once the scroll events stop with no finger on the pages
@@ -180,6 +235,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
           onTouchStart: () => {
             touching.current = true
             heading.current = null
+            gliding.current?.()
+            gliding.current = null
             if (rest.current) clearTimeout(rest.current)
           },
           onTouchEnd: () => {
@@ -189,6 +246,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
           // A wheel or a trackpad takes over from a move the pager started, as a finger does
           onWheel: () => {
             heading.current = null
+            gliding.current?.()
+            gliding.current = null
           },
           onTouchCancel: () => {
             touching.current = false
@@ -200,6 +259,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   useEffect(
     () => () => {
       if (rest.current) clearTimeout(rest.current)
+      gliding.current?.()
     },
     [],
   )
@@ -235,6 +295,12 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       // A press on a page is the pager's once it moves, any way: a card around it and a button on it let go
       watchPress(event, view, "x", node)
       if (count < 2 || !takesMouseDrag(event, "x")) return
+      // Caught mid-settle, the pages stop under the pointer
+      if (gliding.current) {
+        gliding.current()
+        gliding.current = null
+        heading.current = null
+      }
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, from: node.scrollLeft, moved: false, trail: [{ x: event.clientX, t: event.timeStamp }] }
       view.addEventListener("pointermove", move, true)
       view.addEventListener("pointerup", up, true)
@@ -274,15 +340,16 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       const first = was.trail[0]
       const held = event.timeStamp - was.trail[was.trail.length - 1].t > 100
       const speed = held || event.timeStamp <= first.t ? 0 : (event.clientX - first.x) / (event.timeStamp - first.t)
-      const start = Math.round(was.from / width)
-      const at = node.scrollLeft / width
+      const start = Math.round(was.from / stride)
+      const at = node.scrollLeft / stride
       // A flick left brings the page after (further right in the scroll), one right the page before
       const aimed = Math.abs(speed) > FLICK ? (speed < 0 ? Math.floor(at) + 1 : Math.ceil(at) - 1) : Math.round(at)
       // One page a drag, at most, as a finger's swipe
       const place = Math.max(0, Math.min(count - 1, start + 1, Math.max(start - 1, aimed)))
       touching.current = false
       heading.current = place
-      scroller.current?.scrollTo({ x: place * width, y: 0, animated: !theme.reducedMotion })
+      // On from the speed it was let go at (the scroll runs against the pointer)
+      moveTo(place * stride, !theme.reducedMotion, held ? 0 : -speed * 1000)
       restRef.current()
     }
     // A picture or a link dragged by the mouse turns the pages; the browser does not take it away
@@ -302,15 +369,16 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       }
       drag = null
     }
-  }, [scrollEnabled, count, width, theme.reducedMotion])
+  }, [scrollEnabled, count, width, stride, theme.reducedMotion, moveTo])
 
   const ordered = rtl ? [...pages].reverse() : pages
   return (
     <View ref={root} testID={testID} style={[styles.root, style]}>
+      {/* The pages' box, measured: a pager's padding or border leaves the pages less than its outer size. Left to right
+          in every layout, so a scroll a gap wider than the box reaches past it by half the gap either side */}
+      <View onLayout={onLayout} style={[styles.frame, styles.ltr]} {...(Platform.OS === "web" ? { dir: "ltr" } : null)}>
       <ScrollView
         ref={scroller}
-        // The scroll's own box: a pager's padding or border leaves the pages less than its outer size
-        onLayout={onLayout}
         horizontal
         pagingEnabled
         scrollEnabled={scrollEnabled && count > 1}
@@ -325,25 +393,26 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
         // A drag let go on a page with no momentum after it ends there
         onScrollEndDrag={Platform.OS === "web" ? undefined : (event) => event.nativeEvent.velocity?.x === 0 && settle()}
         {...web}
-        style={[styles.scroller, Platform.OS === "web" ? null : styles.ltr]}
+        style={[styles.scroller, Platform.OS === "web" ? null : styles.ltr, room && width ? { width: stride, alignSelf: "flex-start", marginLeft: -room / 2 } : null]}
       >
         {ordered.map((child, place) => {
           const index = rtl ? count - 1 - place : place
           // The child's own key, so a page added or moved keeps its state
           const key = isValidElement(child) && child.key != null ? child.key : index
           return (
-            <Page key={key} width={width} height={height} rtl={rtl} current={index === shown}>
+            <Page key={key} width={width} height={height} room={room} rtl={rtl} current={index === shown}>
               {child}
             </Page>
           )
         })}
       </ScrollView>
+      </View>
     </View>
   )
 }
 
 /** A page: the pager's width, the layout's direction inside, out of a screen reader's and the web's Tab reach unless shown. */
-function Page({ width, height, rtl, current, children }: { width: number; height: number; rtl: boolean; current: boolean; children: ReactNode }) {
+function Page({ width, height, room, rtl, current, children }: { width: number; height: number; room: number; rtl: boolean; current: boolean; children: ReactNode }) {
   const node = useRef<ComponentRef<typeof View>>(null)
   useEffect(() => {
     if (Platform.OS !== "web") return
@@ -357,7 +426,11 @@ function Page({ width, height, rtl, current, children }: { width: number; height
       importantForAccessibility={current ? "auto" : "no-hide-descendants"}
       aria-hidden={current ? undefined : true}
       {...(Platform.OS === "web" ? { dir: rtl ? "rtl" : "ltr" } : null)}
-      style={[{ width: width || "100%", height: height || "100%" }, Platform.OS === "web" ? null : { direction: rtl ? "rtl" : "ltr" }]}
+      // With a gap, the page's slot is half of it either side of the page
+      style={[
+        { width: width ? width + room : "100%", height: height || "100%", paddingHorizontal: room / 2 },
+        Platform.OS === "web" ? null : { direction: rtl ? "rtl" : "ltr" },
+      ]}
     >
       {children}
     </View>
@@ -366,6 +439,7 @@ function Page({ width, height, rtl, current, children }: { width: number; height
 
 const styles = StyleSheet.create({
   root: { overflow: "hidden" },
+  frame: { flexGrow: 1 },
   scroller: { flexGrow: 1 },
   // The web takes dir="ltr" (react-native-web has no direction style, and checks every style it is given here)
   ltr: Platform.OS === "web" ? {} : { direction: "ltr" },

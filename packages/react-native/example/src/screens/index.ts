@@ -1,6 +1,7 @@
 import type { ComponentType } from "react"
 import { BarsScreen } from "./BarsScreen"
 import { ButtonsScreen } from "./ButtonsScreen"
+import { CarouselScreen } from "./CarouselScreen"
 import { ChatScreen } from "./ChatScreen"
 import { ClearScreen } from "./ClearScreen"
 import { ContentScreen } from "./ContentScreen"
@@ -51,4 +52,5 @@ export const screens: Screen[] = [
   { id: "probes", title: "Probes", stage: 4, Component: ProbesScreen },
   { id: "motion", title: "Motion", stage: 4, Component: MotionScreen },
   { id: "clear", title: "Clear glass", stage: 4, Component: ClearScreen },
+  { id: "carousel", title: "Carousel", stage: 4, Component: CarouselScreen },
 ]

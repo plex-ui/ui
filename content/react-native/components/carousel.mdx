@@ -1,0 +1,58 @@
+---
+title: Carousel
+description: Pictures side by side that a swipe turns one at a time, with a count over the corner and dots under them.
+metaDescription: A React Native carousel of photos that follow the finger and land on the next as iOS's paging does, a count over the corner while they move, page dots that follow the swipe, and an optional gap between the photos while they move.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Carousel } from "@plexui/react-native"
+import { Image } from "react-native"
+
+// Room between the photos while they move: none, as a post's carousel, or a photo viewer's
+const [gap, setGap] = useState<0 | 12 | 20>(0)
+const [counter, setCounter] = useState(true)
+const [dots, setDots] = useState<"below" | "over" | "none">("below")
+
+<Carousel aspectRatio={4 / 5} gap={gap} counter={counter} dots={dots}>
+  {photos.map((photo) => (
+    <Image key={photo.uri} source={photo} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+  ))}
+</Carousel>`
+
+<UsageBlock>{`import { Carousel } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A carousel holds pictures side by side, each filling it, and a swipe turns them one at a time, as the photos of a post do on an iPhone. The pictures follow the finger and, let go, land on the next one or go back to their own. On a phone that is the platform&apos;s own paging scroll. In a browser a mouse drags them too, and let go they land on the spring UIScrollView&apos;s paging lands with, read off an iPhone frame by frame: they carry on from the speed they were let go at and come to rest in about a third of a second, never past the picture. Set <code>page</code> and the carousel slides to it on the same spring, as a tap on a picture&apos;s side would turn it.</p>
+  <p><code>gap</code> keeps the pictures apart while they move, by that many points, as a photo viewer does: at rest a picture still fills the carousel edge to edge. It is 0 by default, the pictures side by side as a post&apos;s.</p>
+  <p>The count over the top end corner (<code>counter</code>, &quot;2/7&quot;) comes up as a swipe turns to another picture and goes three seconds after the pictures rest: a capsule 26pt high, 14 in from the corner, dark gray at about half, its figures white. The dots (<code>dots</code>) stand <code>below</code> the pictures, <code>over</code> their foot in white, or not at all; they follow the swipe, and seven pictures or more shrink the dots toward the ends, as iOS&apos;s page control does. A dot pressed turns to its picture.</p>
+  <p>Each child is one picture: give an Image <code>width</code> and <code>height</code> of 100% to fill it. <code>aspectRatio</code> sizes the pictures from the carousel&apos;s width (4 / 5 for a portrait post); without it they fill the height the carousel is given. Only the picture shown is read by a screen reader, and the dots tell which of how many it is.</p>
+</>} code={overviewCode} previewMinHeight={540}>
+  <RNExample demo="carousel/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 26 | Android |
+| --- | --- | --- |
+| Native component | None: a paging scroll view of pictures, drawn as a post&apos;s carousel of photos | A horizontal pager of pictures |
+| Look | Pictures a swipe turns, a count over the corner, dots under them | The same, the scroll snapping as Android&apos;s does |
+
+## API
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The pictures, one a page, each filling it" },
+  { prop: "page", type: "number", description: "The picture shown, by its index (controlled); set it and the carousel slides there" },
+  { prop: "defaultPage", type: "number", default: "0", description: "The first picture shown (uncontrolled)" },
+  { prop: "onPageChange", type: "(page: number) => void", description: "Called with the picture a swipe, a dot or the app comes to rest on" },
+  { prop: "gap", type: "number", default: "0", description: "Room between two pictures in points, seen only while they move" },
+  { prop: "counter", type: "boolean", default: "true", description: "The count over the top end corner, while the pictures turn and three seconds after" },
+  { prop: "dots", type: '"below" | "over" | "none"', default: '"below"', description: "The page dots: under the pictures, over their foot in white, or none" },
+  { prop: "aspectRatio", type: "number", description: "The pictures' width over their height; without it they fill the height given" },
+  { prop: "testID", type: "string", description: "Test id; the count and the dots take it with -counter and -dots" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the carousel" },
+]} />

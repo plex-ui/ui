@@ -58,6 +58,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'media-mark': () => import('./MediaMarkDemos'),
   'page-control': () => import('./PageControlDemos'),
   pager: () => import('./PagerDemos'),
+  carousel: () => import('./CarouselDemos'),
   text: () => import('./TextDemos'),
   alert: () => import('./AlertDemos'),
   tip: () => import('./TipDemos'),

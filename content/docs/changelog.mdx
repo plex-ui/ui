@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.81.0 (2026-12-02)
+
+### Added
+
+- [`Carousel`](/react-native/components/carousel): pictures side by side that a swipe turns one at a time, as a post's photos on an iPhone. They follow the finger and land on the next one; a count over the corner ("2/7") comes up as they turn and goes three seconds after they rest; page dots under them, or over their foot, follow the swipe. `gap` keeps them apart while they move, `aspectRatio` sizes them, and `page` slides to a picture.
+- [`Pager`](/react-native/components/pager) `gap`: room between two pages, seen only while they move.
+
+### Changed
+
+- [`Pager`](/react-native/components/pager) in a browser lands a page let go by the mouse, or set by `page`, on the spring UIScrollView's paging lands with (read off an iPhone frame by frame: on from the release's speed, at rest in about a third of a second, never past the page), in place of the browser's smooth scroll.
+
 ## 0.62.28 (2026-12-02)
 
 `@plexui/ui` 0.62.28, `@plexui/vue` 0.42.26 and `@plexui/styles` 0.17.25 (the glass is in styles 0.17.25; ui and vue take its lens and need it).
