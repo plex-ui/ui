@@ -1,3 +1,4 @@
+import { oklchOf, rgbOfOklch } from "./cssColor"
 import type { MaterialColors, Theme } from "./types"
 
 /** The steps of the Plex gray ramp: the neutral roles are mixed from the two that bracket their Material tone. */
@@ -276,6 +277,24 @@ function channels(color: string): [number, number, number, number] | undefined {
  * `color` at `amount` over an opaque `base`, as one opaque color: a tone between the two that can be drawn twice
  * without darkening where it overlaps (a translucent fill would). Returns `color` when either cannot be read.
  */
+/**
+ * A color made from another in Oklch: at the lightness given, its chroma scaled and its hue turned, so one look kept
+ * over any brand's hue (a light tint of an accent, a dark ink of it). The color itself where it cannot be read.
+ */
+export function oklchFrom(color: string, { lightness, chroma, hue = 0 }: { lightness: number; chroma: number; hue?: number }): string {
+  const rgb = channels(color)
+  if (!rgb) return color
+  const [, c, h] = oklchOf(rgb[0], rgb[1], rgb[2])
+  const [r, g, b] = rgbOfOklch(lightness, c * chroma, h + hue)
+  return `rgb(${r}, ${g}, ${b})`
+}
+
+/** A color's Oklch lightness, 0-1 (none where it cannot be read). */
+export function oklchLightness(color: string): number | undefined {
+  const rgb = channels(color)
+  return rgb ? oklchOf(rgb[0], rgb[1], rgb[2])[0] : undefined
+}
+
 export function mix(color: string, base: string, amount: number): string {
   const top = channels(color)
   const under = channels(base)

@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.95.0 (2026-12-02)
+
+### Changed
+
+- [`Message`](/react-native/components/message) on iOS by day: the reader's own bubble is a light tint of the app's accent rather than one fixed green, made as a messenger makes its own bubble from its green (its accent 29, 170, 97 gives 217, 253, 211): in Oklch a lightness of 0.9575 with 43% of the accent's chroma, its hue turned 12.8°. Its time is a dark ink of the accent, its checks and the reader's reactions in the accent, a quote in it the accent no lighter than 0.58. The kit's blue gives 229, 243, 255; a brand's accent gives its own. `ownBubble(accent)` gives the colors, and `--message-outgoing-background` still sets a bubble of the app's own.
+
+### Fixed
+
+- [`Message`](/react-native/components/message) `reply`: a hold on the quote opens the message's menu, as a hold anywhere on the bubble, rather than pressing the quote on release. A quote that takes the app to its message is an action of the bubble's for VoiceOver and TalkBack, which read a pressable bubble as one element. On iOS the quote grows with a larger text size from its 40.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a wheel's notches each turn a page however slowly and however small they come. Only a trackpad's run of events is taken as lifted fingers whose late inertia is eaten.
+
 ## @plexui/react-native 0.94.0 (2026-12-02)
 
 ### Added

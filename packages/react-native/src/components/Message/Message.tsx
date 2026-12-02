@@ -7,6 +7,7 @@ import {
   Text as RNText,
   StyleSheet,
   View,
+  type AccessibilityActionEvent,
   type AccessibilityProps,
   type GestureResponderEvent,
   type ImageProps,
@@ -31,6 +32,7 @@ import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { baselineIn } from "./baseline"
 import { MessagePinned } from "./MessagePinned"
+import { ownBubble } from "./ownBubble"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
 import { SERVICE_SHAPE, serviceShapePath, webLineWidths, type ServiceShapeLine } from "./serviceShape"
 
@@ -261,12 +263,12 @@ function metrics(theme: Theme): Metrics {
 }
 
 /**
- * The bubble's colors: outgoing on iOS by day the messenger's own bubble (its classic day theme's, light green under
- * black words), at night in the accent with its on color, Material's primary container under the body text on
- * Android (a brand sets `--message-outgoing-background` and `--message-outgoing-color`); incoming on iOS a grouped
- * list's cell, white on the gray of `messageCanvasColor` in the light theme (as the messenger's default theme and
- * WhatsApp keep others' bubbles white over a tinted wallpaper), 38,38,41 in the dark (Messages, measured); the surface
- * container on Android (Google Messages: 241,240,247 / 47,48,54).
+ * The bubble's colors: outgoing on iOS by day a light tint of the accent under black words (`ownBubble`), at night
+ * in the accent with its on color, Material's primary container under the body text on Android (a brand sets
+ * `--message-outgoing-background` and `--message-outgoing-color`); incoming on iOS a grouped list's cell, white on
+ * the gray of `messageCanvasColor` in the light theme (as messengers keep others' bubbles white over a tinted
+ * wallpaper), 38,38,41 in the dark (Messages, measured); the surface container on Android (Google Messages:
+ * 241,240,247 / 47,48,54).
  */
 export function messageColors(theme: Theme, direction: MessageDirection): { background: string; color: string } {
   const dark = theme.scheme === "dark"
@@ -288,13 +290,6 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
     color: theme.color("--message-incoming-color", theme.isAndroid ? theme.material.onSurface : theme.colors.text),
   }
 }
-
-/**
- * The messenger's own bubble in its classic day theme, from its code and on its conversations at 3x: 225,255,199
- * under black words, the time its green 0,140,9 at 80%, the checks 25,199,0, the reactions' green 63,195,59 (the
- * others' at 12% over the bubble), a quote's name and stripe its darker green 0,167,0 (its accent text).
- */
-const CLASSIC_OUTGOING = { background: "#e1ffc7", color: "#000000", secondary: "rgba(0, 140, 9, 0.8)", check: "#19c700", accent: "#3fc33b", accentText: "#00a700", wash: 0.12 } as const
 
 /**
  * An outgoing bubble's colors: its fill and words, its time (`secondary`), its checks and the accent of what is drawn
@@ -322,7 +317,10 @@ function outgoingColors(theme: Theme): OutgoingColors {
     const primary = theme.material.primary
     return tokens({ background: theme.material.primaryContainer, color, secondary: variant, check: variant, accent: primary, accentText: primary, wash: 0.1 })
   }
-  if (!own && theme.scheme !== "dark") return tokens({ ...CLASSIC_OUTGOING, color: theme.color("--message-outgoing-color", CLASSIC_OUTGOING.color) })
+  if (!own && theme.scheme !== "dark") {
+    const made = ownBubble(theme.colors.accent)
+    return tokens({ ...made, color: theme.color("--message-outgoing-color", made.color) })
+  }
   const color = theme.color("--message-outgoing-color", theme.isAndroid ? theme.material.onSurface : theme.color("--color-text-accent-solid", "#ffffff"))
   const secondary = withAlpha(color, 0.65)
   return tokens({ background: own || theme.colors.accent, color, secondary, check: theme.isAndroid ? secondary : color, accent: color, accentText: color, wash: 0.1 })
@@ -473,7 +471,7 @@ type BubbleProps = {
   onLongPress?: (event: GestureResponderEvent) => void
   style?: StyleProp<ViewStyle>
   testID?: string
-} & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole">
+} & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole" | "accessibilityActions"> & { onAccessibilityAction?: (event: AccessibilityActionEvent) => void }
 
 /** The bubble alone: what a touch and hold lifts for the context menu, drawn again from its props. */
 function Bubble({
@@ -551,16 +549,30 @@ function Bubble({
   const answered = timed && replies != null && replies > 0 ? Math.round(replies) : 0
   const repliesWords = answered > 0 ? repliesLabel(answered) : null
   const editedWords = timed && edited ? editedLabel : null
+  // A quote that takes the app to its message is an action of the bubble's for VoiceOver and TalkBack, which read a
+  // pressable or named bubble as one element, the quote inside it with it
+  const goesToQuote = quoted?.onPress
+  const quoteActions = goesToQuote
+    ? {
+        accessibilityActions: [...(given.accessibilityActions ?? []), { name: "quote", label: replyWords! }],
+        onAccessibilityAction: (event: AccessibilityActionEvent) => {
+          if (event.nativeEvent.actionName === "quote") goesToQuote()
+          else given.onAccessibilityAction?.(event)
+        },
+      }
+    : null
   // A bubble with a name of its own reads the name inside it first, the time and the checks after it
-  const a11y =
-    given.accessibilityLabel != null
+  const a11y = {
+    ...given,
+    ...quoteActions,
+    ...(given.accessibilityLabel != null
       ? {
-          ...given,
           accessibilityLabel: [authorWords, roleWords, replyWords, given.accessibilityLabel, repliesWords, editedWords, timeWords, checksWords]
             .filter((part) => part != null)
             .join(", "),
         }
-      : given
+      : null),
+  }
   const named = a11y.accessibilityLabel != null
   const timeInk = timeColor(theme, direction)
   const timeText = (color: string) => (
@@ -664,6 +676,8 @@ function Bubble({
       words={colors.color}
       label={replyWords!}
       hidden={named}
+      // A hold on the quote is the bubble's: its menu
+      onLongPress={onLongPress}
       // The words' first baseline 21.67 under it (iOS), Material's 4 on Android
       style={{ marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap }}
       testID={replyTestID}
@@ -1394,6 +1408,7 @@ function ReplyQuote({
   words,
   label,
   hidden,
+  onLongPress,
   style,
   testID,
 }: {
@@ -1402,6 +1417,7 @@ function ReplyQuote({
   words: string
   label: string
   hidden: boolean
+  onLongPress?: (event: GestureResponderEvent) => void
   style: ViewStyle
   testID?: string
 }) {
@@ -1412,7 +1428,15 @@ function ReplyQuote({
   const lineHeight = android ? a.lineHeight : r.lineHeight
   const box: ViewStyle = android
     ? { borderRadius: a.radius, paddingVertical: a.padding, paddingStart: a.inset, paddingEnd: a.end }
-    : { height: r.height, borderRadius: r.radius, paddingTop: r.titleBaseline - baselineIn(r.lineHeight, r.size), paddingStart: r.inset, paddingEnd: r.end }
+    : {
+        // 40 tall at the default text size, growing with a larger one
+        minHeight: r.height,
+        borderRadius: r.radius,
+        paddingTop: r.titleBaseline - baselineIn(r.lineHeight, r.size),
+        paddingBottom: r.height - 2 * r.lineHeight - (r.titleBaseline - baselineIn(r.lineHeight, r.size)),
+        paddingStart: r.inset,
+        paddingEnd: r.end,
+      }
   const inside = (
     <>
       <View style={[styles.replyStripe, { width: android ? a.stripe : r.stripe, backgroundColor: ink }]} />
@@ -1429,7 +1453,7 @@ function ReplyQuote({
   const look = [styles.reply, box, { backgroundColor: withAlpha(ink, r.wash) }, style]
   if (reply.onPress) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={reply.onPress} testID={testID} style={look}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={reply.onPress} onLongPress={onLongPress} testID={testID} style={look}>
         {inside}
       </Pressable>
     )

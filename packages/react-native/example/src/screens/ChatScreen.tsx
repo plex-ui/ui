@@ -647,6 +647,11 @@ export function ChatScreen() {
             replies={3}
             edited
             time="09:44"
+            menu={
+              <ContextMenu.Item icon={<Copy />} onSelect={() => setLast("Copy")}>
+                Copy
+              </ContextMenu.Item>
+            }
             testID="chat-reply-in"
           >
             Me, if the boat has room

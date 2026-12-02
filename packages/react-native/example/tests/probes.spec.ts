@@ -4376,3 +4376,21 @@ test("a pager's swipe turns one page though its inertia comes after a busy page'
     await expect(state, `after a pause of ${pause}`).toContainText("Page 1,")
   }
 })
+
+/** A wheel's notches in lines each turn a page, however slowly they come and however small: none is taken for inertia. */
+test("a pager turns a page for each of a wheel's notches, a slower and smaller one too", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const state = page.getByTestId("pager-drag-state")
+  const notch = (lines: number) =>
+    pager.evaluate((root, deltaX) => {
+      const node = Array.from(root.querySelectorAll<HTMLElement>("*")).find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX)) ?? root
+      node.dispatchEvent(new WheelEvent("wheel", { deltaX, deltaMode: 1, bubbles: true, cancelable: true }))
+    }, lines)
+  await notch(3)
+  await expect(state).toContainText("Page 1,")
+  await page.waitForTimeout(350)
+  await notch(2)
+  await expect(state).toContainText("Page 2,")
+})

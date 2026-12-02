@@ -149,6 +149,17 @@ function oklchToRgb(l: number, c: number, h: number): [number, number, number] {
   return at(low)
 }
 
+/** A color's Oklch (lightness 0-1, chroma, hue in degrees) from its sRGB channels, 0-255. */
+export function oklchOf(r: number, g: number, b: number): [number, number, number] {
+  const decode = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+  return linearToOklch([decode(r / 255), decode(g / 255), decode(b / 255)])
+}
+
+/** An Oklch color as sRGB channels, 0-255, its chroma lowered until it fits. */
+export function rgbOfOklch(l: number, c: number, h: number): [number, number, number] {
+  return oklchToRgb(l, c, ((h % 360) + 360) % 360).map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255)) as [number, number, number]
+}
+
 function linearToOklch(linear: [number, number, number]): [number, number, number] {
   const [r, g, b] = linear
   const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)

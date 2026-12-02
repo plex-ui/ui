@@ -195,6 +195,7 @@ export {
   type MessageReactionsProps,
 } from "./components/Message/Message"
 export { MESSAGE_PINNED, type MessagePinnedProps } from "./components/Message/MessagePinned"
+export { MESSAGE_OWN_BUBBLE, ownBubble } from "./components/Message/ownBubble"
 export {
   formatReactionCount,
   MESSAGE_REACTIONS,
