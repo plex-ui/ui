@@ -589,6 +589,7 @@ export function ProbesScreen() {
         </Toolbar.Row>
       </Toolbar>
       <PushedTabs />
+      <MorphingTabs />
       {/* The same tabs with their labels and by their symbols alone */}
       {(["visible", "hidden"] as const).map((labels) => (
         <TabBar key={labels} labels={labels} background="none" safeArea={false} defaultValue="home" aria-label={`Tabs ${labels}`} testID={`tabs-${labels}`}>
@@ -1391,6 +1392,40 @@ const styles = StyleSheet.create({
 })
 
 /** An icon of the app's own, not the kit's: a filled disc 16 across in a 24 box, drawn at 28 (19 across). */
+/**
+ * A tab bar a button minimizes and expands, with an accessory whose words are shorter in the row: the bar morphs
+ * between its looks on one spring and the words cross-fade.
+ */
+function MorphingTabs() {
+  const [minimized, setMinimized] = useState(false)
+  return (
+    <View>
+      <Button size="sm" variant="soft" onPress={() => setMinimized((now) => !now)} testID="morph-toggle">
+        {minimized ? "Expand" : "Minimize"}
+      </Button>
+      <TabBar
+        minimized={minimized}
+        onMinimizedChange={setMinimized}
+        background="none"
+        safeArea={false}
+        defaultValue="inbox"
+        search={{ value: "find" }}
+        accessory={
+          <Text variant="subheadline" weight="medium" numberOfLines={1} style={{ flex: 1, paddingHorizontal: 16 }} testID={minimized ? "morph-words-inline" : "morph-words"}>
+            {minimized ? "Blinding Lights" : "Blinding Lights · The Weeknd"}
+          </Text>
+        }
+        aria-label="Morphing tabs"
+        testID="morph-bar"
+      >
+        <TabBar.Item value="home" label="Home" icon={<Home />} />
+        <TabBar.Item value="inbox" label="Inbox" icon={<Chat />} badge={2} />
+        <TabBar.Item value="settings" label="Settings" icon={<SettingsCog />} />
+      </TabBar>
+    </View>
+  )
+}
+
 function OwnDot() {
   return (
     <Svg width={28} height={28} viewBox="0 0 24 24">

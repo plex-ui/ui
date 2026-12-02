@@ -3832,3 +3832,78 @@ test("a wheel over a pager that does not turn leaves its move to the page asked 
   })
   expect(left).toBe(2)
 })
+
+/**
+ * iOS 26's minimize: one spring with no bounce (SwiftUI's duration 0.38): the capsule closes to the selected tab's
+ * circle 28 from the bar's start, the search circle shrinks from 62 to 48, the accessory comes down into the row
+ * between them and its words cross-fade to the row's; an expand runs it back. Reduce Motion takes the bar there at once.
+ */
+test("a tab bar minimizes and expands on one spring with no bounce, its accessory's words cross-fading", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const bar = page.getByTestId("morph-bar")
+  await page.getByTestId("morph-toggle").scrollIntoViewIfNeeded()
+  const barBox = (await bar.boundingBox())!
+  // The expanded capsule: from 10 before its first tab to 10 past its last
+  const tabs = await bar.getByRole("tab").evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().toJSON() as DOMRect))
+  const capsule = { left: tabs[0].left - 10, width: tabs[2].right + 10 - (tabs[0].left - 10) }
+  type Sample = { at: number; capsule: { left: number; width: number } | null; words: number | null; inline: number | null }
+  // Samples the redrawn capsule and the two words' opacities on every frame for a while after the button
+  const run = async () => {
+    await page.evaluate(() => {
+      const samples: unknown[] = []
+      ;(window as unknown as { morph: unknown[] }).morph = samples
+      const start = performance.now()
+      const opacity = (id: string) => {
+        const words = document.querySelector(`[data-testid="${id}"]`)
+        return words?.parentElement ? Number(getComputedStyle(words.parentElement).opacity) : null
+      }
+      const tick = () => {
+        const morph = document.querySelector('[data-testid="morph-bar-morph"]')
+        const rect = morph?.getBoundingClientRect()
+        samples.push({ at: performance.now() - start, capsule: rect ? { left: rect.left, width: rect.width } : null, words: opacity("morph-words"), inline: opacity("morph-words-inline") })
+        if (performance.now() - start < 1100) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await page.getByTestId("morph-toggle").click()
+    await page.waitForTimeout(1200)
+    return (await page.evaluate(() => (window as unknown as { morph: unknown[] }).morph)) as Sample[]
+  }
+  const moving = (samples: Sample[]) => samples.filter((sample) => sample.capsule != null) as (Sample & { capsule: { left: number; width: number } })[]
+
+  // Minimize: the capsule shrinks to 48 without going under it, within about 0.4 s, and goes once it rests
+  const down = await run()
+  const shrinking = moving(down)
+  expect(shrinking.length).toBeGreaterThan(5)
+  expect(shrinking[0].capsule.width).toBeGreaterThan(48 + 0.6 * (capsule.width - 48))
+  for (let at = 1; at < shrinking.length; at++) expect(shrinking[at].capsule.width).toBeLessThanOrEqual(shrinking[at - 1].capsule.width + 0.01)
+  expect(Math.min(...shrinking.map((sample) => sample.capsule.width))).toBeGreaterThan(47.9)
+  const near = shrinking.find((sample) => sample.capsule.width < 49)!
+  expect(near.at - shrinking[0].at).toBeLessThan(450)
+  expect(down[down.length - 1].capsule).toBeNull()
+  // The words cross-fade: the row's come up as the others go
+  const crossing = shrinking.filter((sample) => sample.words != null && sample.inline != null && sample.inline > 0.2 && sample.inline < 0.8)
+  expect(crossing.length).toBeGreaterThan(0)
+  for (const sample of crossing) expect(sample.words! + sample.inline!).toBeCloseTo(1, 1)
+  await expect(page.getByTestId("morph-words")).toHaveCount(0)
+  // At rest: the bar's own capsule, 48 at 28 from its start, the selected tab alone in it
+  const alone = (await bar.getByRole("tab", { name: "Inbox, 2" }).boundingBox())!
+  expect(alone.x - 4 - barBox.x).toBeCloseTo(28, 0)
+  expect(shrinking[shrinking.length - 1].capsule.left - barBox.x).toBeCloseTo(28, 0)
+
+  // Expand: back to the capsule it was, never past it
+  const up = await run()
+  const growing = moving(up)
+  expect(growing.length).toBeGreaterThan(5)
+  for (let at = 1; at < growing.length; at++) expect(growing[at].capsule.width).toBeGreaterThanOrEqual(growing[at - 1].capsule.width - 0.01)
+  expect(Math.max(...growing.map((sample) => sample.capsule.width))).toBeLessThan(capsule.width + 0.1)
+  expect(growing[growing.length - 1].capsule.width).toBeCloseTo(capsule.width, 0)
+  expect(growing[growing.length - 1].capsule.left).toBeCloseTo(capsule.left, 0)
+  await expect(bar.getByRole("tab")).toHaveCount(4)
+
+  // Reduce Motion: no spring, the new look at once
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  const instant = await run()
+  expect(moving(instant)).toHaveLength(0)
+  await expect(bar.getByRole("tab")).toHaveCount(2)
+})
