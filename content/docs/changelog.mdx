@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.73.0 (2026-12-02)
+
+### Added
+
+- [`Badge`](/react-native/components/badge) sizes for a label and a counter: `size` now sets every fill. A label is 20, 24, 28 or 32 tall round a 12, 13, 15 or 17 label (iOS's caption, footnote, subheadline and body, 8 to 14 at its ends), a counter its count 11, 13, 15 or 17 in its own proportion; both stay `md` (24 and 20.666, as before) when no size is given. A brand sets a label's other sizes with `--badge-label-size-*`, `--badge-label-gutter-*` and `--badge-label-font-size-*`.
+- [`Badge`](/react-native/components/badge) `weight`: the label's weight on every fill (`regular`, `medium`, `semibold`, `bold`). Without it a counter and a label stay the platform's medium and the other fills the Plex badge's semibold, which is why the weight changed with the fill.
+- [`Badge`](/react-native/components/badge) `textCase`: `lowercase`, `uppercase` or `none` (the default), set by the language's rules. Lower case is centred optically: its x-height's middle stands on the badge's centre, (cap height - x-height) / 2 higher than words with capitals (about 1.1 at 13pt in SF Pro), so a lower-case tag no longer looks dropped.
+- `theme.capHeight({ fontSize, fontFamily })` and `theme.xHeight({ fontSize, fontFamily })` (see [`Text`](/react-native/components/text)): a face's cap height and x-height in points, by the same metrics as `theme.capInset`. A brand's `--font-metrics-<family>` takes the x-height as a fourth number in em.
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) `alwaysBounceHorizontal` and `alwaysBounceVertical`, false by default on every platform.
+
+### Changed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view): content that fits along the scroll no longer moves under a wheel or a trackpad in a browser (it went on the rubber band and sprang back, as if there were more to see); the wheel goes on to a scroll round it, as a mouse drag did already. On a phone such content no longer bounces either (React Native's ScrollView on iOS bounced it by default), as UIScrollView's. `alwaysBounceHorizontal` or `alwaysBounceVertical` keeps the stretch.
+- The [Badge](/react-native/components/badge) page's labels over a picture are a label only (`variant="label"` in glass), with its size, weight and case.
+
 ## @plexui/react-native 0.72.0 (2026-12-02)
 
 ### Added

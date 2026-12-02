@@ -159,6 +159,29 @@ export function ProbesScreen() {
             Verified
           </Badge>
         </View>
+        {/* A label's and a counter's sizes */}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          {(["sm", "md", "lg", "xl"] as const).map((size) => (
+            <Badge key={size} variant="label" size={size} testID={`badge-label-${size}`}>
+              New
+            </Badge>
+          ))}
+          <Badge variant="counter" size="lg" testID="badge-counter-lg">
+            8
+          </Badge>
+        </View>
+        {/* The case and its optical centre, and a weight of its own */}
+        <View style={{ flexDirection: "row", gap: 8, backgroundColor: "#FFFFFF", padding: 8, borderRadius: 8 }}>
+          <Badge pill size="sm" testID="badge-case-none">
+            Online
+          </Badge>
+          <Badge pill size="sm" textCase="lowercase" testID="badge-case-lower">
+            Online
+          </Badge>
+          <Badge pill size="sm" textCase="uppercase" weight="bold" testID="badge-case-upper">
+            Online
+          </Badge>
+        </View>
         <View style={{ backgroundColor: "#2b2224", padding: 12, borderRadius: 12 }}>
           <Badge variant="label" mobileMaterial="clear" glint={{ color: "#FFD37A", width: 2, glow: true }} testID="badge-glint-look">
             Gold
@@ -1491,6 +1514,19 @@ function ElasticRowProbe() {
         ))}
       </ElasticScrollView>
       <Text variant="footnote" color="secondary" testID="elastic-row-state">{`Pressed ${pressed}`}</Text>
+      {/* Content that fits: across, down, and across with alwaysBounceHorizontal */}
+      <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
+        {(["fit-row", "fit-bounce"] as const).map((id) => (
+          <ElasticScrollView key={id} horizontal alwaysBounceHorizontal={id === "fit-bounce"} style={{ width: 120, height: 32 }} testID={`elastic-${id}`}>
+            {[0, 1, 2].map((index) => (
+              <View key={index} style={{ width: 36, height: 32, marginEnd: 6, backgroundColor: "rgba(120, 120, 128, 0.24)" }} />
+            ))}
+          </ElasticScrollView>
+        ))}
+        <ElasticScrollView style={{ width: 60, height: 80 }} testID="elastic-fit-column">
+          <View style={{ height: 60, backgroundColor: "rgba(120, 120, 128, 0.24)" }} />
+        </ElasticScrollView>
+      </View>
       {/* Pages 200 wide that snap, their content turned over (a transform of the caller's own, kept under a stretch) until
           the switch turns it back */}
       <Button onPress={() => setTurned((value) => !value)} testID="elastic-pages-turn">

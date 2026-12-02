@@ -184,3 +184,11 @@ const gap = 16 - theme.capInset({ fontSize: 17, lineHeight: 22 })
 <ThemeProvider brand={{ tokens: { "--font-metrics-brand-display": "0.93 0.24 0.7" } }}>
 ```
 
+`useTheme().capHeight({ fontSize, fontFamily })` and `useTheme().xHeight({ fontSize, fontFamily })` give the face's cap height and x-height in points, by the same metrics (SF Pro 13: about 9.2 and 6.8). Words in lower case have no capitals to center by: their x-height's middle stands on the center when they rise by half the difference, as Badge's `textCase="lowercase"` sets them. A brand gives its face's x-height as a fourth number in `--font-metrics-<family>`, in em; without it the x-height is three quarters of the cap height.
+
+```tsx
+const theme = useTheme()
+// A lower-case word centered by its x-height in a box centered by capitals
+const rise = (theme.capHeight({ fontSize: 13 }) - theme.xHeight({ fontSize: 13 })) / 2
+```
+

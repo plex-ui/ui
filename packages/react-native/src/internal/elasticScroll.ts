@@ -11,7 +11,14 @@ import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, 
  * nothing, and the scroll keeps its pressure at an end to itself (`overscroll-behavior: contain`), so the page does not
  * scroll on and the browser does not go back.
  */
-export function useElasticScroll(scroller: RefObject<unknown>, { horizontal = false, enabled = true }: { horizontal?: boolean; enabled?: boolean } = {}) {
+/**
+ * `alwaysBounce`: content that fits along the scroll still stretches when a drag or a wheel pulls it, as
+ * UIScrollView's `alwaysBounceHorizontal` and `alwaysBounceVertical`; without it content that fits does not move.
+ */
+export function useElasticScroll(
+  scroller: RefObject<unknown>,
+  { horizontal = false, enabled = true, alwaysBounce = false }: { horizontal?: boolean; enabled?: boolean; alwaysBounce?: boolean } = {},
+) {
   useEffect(() => {
     if (Platform.OS !== "web" || !enabled) return
     const host = scroller.current as WebScroller | null
@@ -19,8 +26,8 @@ export function useElasticScroll(scroller: RefObject<unknown>, { horizontal = fa
     const content = host?.getInnerViewNode?.() ?? null
     const view = webWindow() as ElasticWindow | undefined
     if (!node || !content || !view) return
-    return elastic(node, content, view, horizontal)
-  }, [scroller, horizontal, enabled])
+    return elastic(node, content, view, horizontal, alwaysBounce)
+  }, [scroller, horizontal, enabled, alwaysBounce])
 }
 
 /** UIScrollView's normal deceleration rate: the share of the speed a glide keeps each millisecond. */
@@ -47,7 +54,7 @@ const pullOf = (band: number, d: number) => {
   return (Math.sign(band) * (d / 0.55) * (1 / (1 - share) - 1)) || 0
 }
 
-function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindow, horizontal: boolean) {
+function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindow, horizontal: boolean, alwaysBounce: boolean) {
   const along = horizontal ? "scrollLeft" : "scrollTop"
   const now = () => view.performance?.now() ?? Date.now()
   /** The ends of the scroll: right to left a browser counts the scroll from 0 at the start down to minus its length. */
@@ -181,9 +188,9 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     view.removeEventListener("pointercancel", up, true)
   }
   const down = (event: WebPointer) => {
-    // A scroll with nowhere to go leaves the press to a scroll around it
+    // A scroll with nowhere to go leaves the press to a scroll around it, unless it is to bounce always
     const { low, high } = range()
-    if (high - low < 1) return
+    if (high - low < 1 && !alwaysBounce) return
     // A press in a scroll that can move is the scroll's once it moves, any way
     watchPress(event, view, horizontal ? "x" : "y", node)
     if (!takesMouseDrag(event, horizontal ? "x" : "y")) return
@@ -259,6 +266,9 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     if (raw === 0 || Math.abs(other) > Math.abs(raw)) return
     const delta = raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size() : 1)
     const { low, high } = range()
+    // Content that fits does not move, as UIScrollView's: the wheel is the browser's, for a scroll around it (unless it
+    // is to bounce always)
+    if (high - low < 1 && !alwaysBounce && band === 0) return
     const at = node[along]
     const outward = (at >= high - 0.5 && delta > 0) || (at <= low + 0.5 && delta < 0)
     // Within the ends the wheel scrolls as the browser's, and a glide under it stops

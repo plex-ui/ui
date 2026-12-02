@@ -17,6 +17,9 @@ const [material, setMaterial] = useState<"flat" | "glass" | "clear">("flat")
 const [leading, setLeading] = useState<"none" | "icon">("none")
 const [onRemove, setOnRemove] = useState(false)
 const [onPress, setOnPress] = useState(false)
+// The fill's own weight (a counter's and a label's medium, the other fills' semibold), or one of the four
+const [weight, setWeight] = useState<"regular" | "medium" | "semibold" | "bold" | undefined>(undefined)
+const [textCase, setTextCase] = useState<"none" | "lowercase" | "uppercase">("none")
 const [shown, setShown] = useState(true)
 // A counter shows a count; a badge with a cross is a tag the reader added; a pressable badge takes no cross
 const counter = variant === "counter"
@@ -33,6 +36,8 @@ const label = counter ? "12" : (removing ? { none: "Design", icon: "Research" } 
     removeLabel={\`Remove \${label}\`}
     onRemove={removing ? () => setShown(false) : undefined}
     onPress={onPress && !counter ? () => {} : undefined}
+    weight={weight}
+    textCase={textCase}
   >
     {leading === "icon" && !counter && <Flask />}
     {label}
@@ -44,32 +49,33 @@ const label = counter ? "12" : (removing ? { none: "Design", icon: "Research" } 
 )}`
 
 export const labelsCode = `import { Badge } from "@plexui/react-native"
-import { Flask } from "@plexui/react-native/icons"
+import { CheckCircleFilled } from "@plexui/react-native/icons"
 import { ImageBackground } from "react-native"
 
 const [color, setColor] = useState<"secondary" | "success" | "warning" | "danger" | "info" | "discovery" | "caution">("secondary")
-// Over a picture: a label in glass, a solid fill or a count (soft, outline and the flat label are for a plain screen)
-const [variant, setVariant] = useState<"label" | "solid" | "counter">("label")
 const [size, setSize] = useState<"sm" | "md" | "lg" | "xl">("md")
-const [pill, setPill] = useState(true)
+// Over a picture a label stands in glass (the flat label is for a plain screen)
 const [material, setMaterial] = useState<"clear" | "glass">("clear")
 const [leading, setLeading] = useState<"none" | "icon">("none")
+// The label's own weight (medium), or one of the four
+const [weight, setWeight] = useState<"regular" | "medium" | "semibold" | "bold" | undefined>(undefined)
+const [textCase, setTextCase] = useState<"none" | "lowercase" | "uppercase">("none")
 const [glint, setGlint] = useState(true)
-// The badge's own glint color, or one of these
+// The label's own glint color (white in glass), or one of these
 const [glintColor, setGlintColor] = useState<string | undefined>(undefined)
-const label = variant === "counter" ? "12" : variant === "label" ? "Verified" : { none: "New", icon: "Beta" }[leading]
 
 <ImageBackground source={photo} style={{ height: 220, borderRadius: 16, overflow: "hidden", padding: 16, justifyContent: "flex-end", alignItems: "flex-start" }}>
   <Badge
+    variant="label"
     color={color}
-    variant={variant}
     size={size}
-    pill={pill}
-    mobileMaterial={variant === "label" ? material : undefined}
+    mobileMaterial={material}
+    weight={weight}
+    textCase={textCase}
     glint={glint ? { color: glintColor } : false}
   >
-    {leading === "icon" && variant !== "counter" && <Flask />}
-    {label}
+    {leading === "icon" && <CheckCircleFilled />}
+    Verified
   </Badge>
 </ImageBackground>`
 
@@ -86,12 +92,13 @@ const label = variant === "counter" ? "12" : variant === "label" ? "Verified" : 
 
 <ComponentPreview details={<>
   <p>The props follow <code>@plexui/ui</code>'s Badge. Both platforms draw the Plex badge from the same tokens: the height, gutter, radius and semibold type of each size, and the semantic colors of the fills.</p>
-  <p>Style a badge with <code>color</code> and <code>variant</code>, and set its <code>size</code>: 20, 22, 24 or 36 points tall, the last the height of a phone's control. <code>pill</code> rounds it fully (on a phone it keeps the gutter of its size). Its content can be composed: an icon before the text takes the badge's color, size and spacing. iOS and Android draw the same badge.</p>
+  <p>Style a badge with <code>color</code> and <code>variant</code>, and set its <code>size</code>: 20, 22, 24 or 36 points tall, the last the height of a phone's control. <code>pill</code> rounds it fully (on a phone it keeps the gutter of its size); a counter and a label are always capsules. Its content can be composed: an icon before the text takes the badge's color, size and spacing. iOS and Android draw the same badge.</p>
   <p><code>onRemove</code> adds a cross at the end, a button of its own named by <code>removeLabel</code>; here it removes the badge, and Show again brings it back. At <code>size="xl"</code> a badge has the height of a control, for a row of removable badges beside a button. Long text ends in an ellipsis and the cross stays. Inside a control that takes the press itself, <code>removable</code> draws the cross as a plain mark.</p>
-  <p><code>variant="counter"</code>, a React Native fill, draws the badge as an unread count: a solid capsule 20.666 tall, never narrower than it is tall, with a 13 Medium label. A <code>secondary</code> counter is the accent; the other colors fill it with their solid color. It has one size and one shape, so <code>size</code> and <code>pill</code> do not change it; the example shows a count there and hides them, with the icon and the cross. It draws the same on both platforms; on Android it also moves as an unread count does there: it springs in from nothing, shrinks away when its whole-number count reaches 0 (iOS shows the 0), and rolls the digits that change.</p>
-  <p><code>variant="label"</code>, another React Native fill, is a label over content: a last seen, a role, New over a card or a picture. It has one size, as the counter: a capsule 24 tall with 10 at its ends and a 13 Medium label (iOS&apos;s footnote size). A <code>secondary</code> label is the quiet one, iOS&apos;s tertiary system fill (gray 118 118 128 at 12%, 24% in dark) with a hairline rim (0.5, black at 8%, white at 16% in dark) and the secondary label color, so it reads over a picture as it does on a plain screen; any other color fills it with its solid color, with no rim. Over a picture, a video or a color, <code>mobileMaterial</code> sets it in glass: <code>glass</code> is the platform&apos;s glass at the label&apos;s size, the label in the primary label color (a colored label tints it, as a chosen glass filter); <code>clear</code> is iOS 26&apos;s clear glass with the kit&apos;s #f5f5f5 label in both themes. Android has no glass: there <code>glass</code> stands on the glass of its bar circles and <code>clear</code> on a translucent gray. The label&apos;s tokens: <code>--badge-label-size</code>, <code>--badge-label-gutter</code>, <code>--badge-label-font-size</code>, <code>--badge-label-background</code>, <code>--badge-label-border</code> and <code>--badge-label-color</code>; the brand badge tokens below leave it as it is.</p>
+  <p><code>variant="counter"</code>, a React Native fill, draws the badge as an unread count: a solid capsule 20.666 tall, never narrower than it is tall, with a 13 Medium label. A <code>secondary</code> counter is the accent; the other colors fill it with their solid color. That is its <code>md</code>; its other sizes take a count of 11, 15 or 17 in the same proportion. It is always a capsule, so <code>pill</code> does not change it; the example shows a count there and hides the pill, the icon and the cross. It draws the same on both platforms; on Android it also moves as an unread count does there: it springs in from nothing, shrinks away when its whole-number count reaches 0 (iOS shows the 0), and rolls the digits that change.</p>
+  <p><code>variant="label"</code>, another React Native fill, is a label over content: a last seen, a role, New over a card or a picture. At <code>md</code> it is a capsule 24 tall with 10 at its ends and a 13 Medium label (iOS&apos;s footnote size); <code>sm</code>, <code>lg</code> and <code>xl</code> take iOS&apos;s caption, subheadline and body: 20 tall round 12, 28 round 15 and 32 round 17, with 8, 12 and 14 at the ends. A <code>secondary</code> label is the quiet one, iOS&apos;s tertiary system fill (gray 118 118 128 at 12%, 24% in dark) with a hairline rim (0.5, black at 8%, white at 16% in dark) and the secondary label color, so it reads over a picture as it does on a plain screen; any other color fills it with its solid color, with no rim. Over a picture, a video or a color, <code>mobileMaterial</code> sets it in glass: <code>glass</code> is the platform&apos;s glass at the label&apos;s size, the label in the primary label color (a colored label tints it, as a chosen glass filter); <code>clear</code> is iOS 26&apos;s clear glass with the kit&apos;s #f5f5f5 label in both themes. Android has no glass: there <code>glass</code> stands on the glass of its bar circles and <code>clear</code> on a translucent gray. The label&apos;s tokens: <code>--badge-label-size</code>, <code>--badge-label-gutter</code>, <code>--badge-label-font-size</code> (for <code>md</code>; the other sizes add <code>-sm</code>, <code>-lg</code> or <code>-xl</code>), <code>--badge-label-background</code>, <code>--badge-label-border</code> and <code>--badge-label-color</code>; the brand badge tokens below leave it as it is.</p>
   <p><code>onPress</code> makes a badge a button that leads somewhere (a plan, a profile to finish): the list&apos;s drill-in chevron follows its label at the label&apos;s size, 4 after it, unless <code>disclosure</code> is false. It takes touches 44 (48 on Android) tall around it; iOS dims it as it is pressed, Android lays its label color over it. A pressable badge draws no remove cross, so the example hides <code>onRemove</code> while <code>onPress</code> is on.</p>
   <p>The React page also leads a badge with a <code>LoadingIndicator</code>. A React Native Badge gives an icon its color and size, but not a spinner: <code>ActivityIndicator</code> takes neither from the badge, and on iOS it has only its 20 and 36 point sizes, so this example offers an icon only.</p>
+  <p><code>weight</code> sets the label&apos;s weight on every fill. Without it the weight is the fill&apos;s own, which is why it changes with the variant: a counter and a label are the platform&apos;s medium, the soft, solid and outline fills the Plex badge&apos;s semibold (or a brand&apos;s <code>--badge-font-weight</code>). In the example <code>auto</code> leaves it to the fill. <code>textCase</code> sets the words in lower case or in capitals by the language&apos;s rules. Words in lower case are centred optically: their x-height&apos;s middle, not their capitals&apos;, stands on the badge&apos;s centre, so a lower-case tag does not look dropped beside one with capitals.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="badge/Overview" />
 </ComponentPreview>
@@ -101,7 +108,7 @@ const label = variant === "counter" ? "12" : variant === "label" ? "Verified" : 
 ### Labels over content
 
 <ComponentPreview details={<>
-  <p>A badge over a picture, with the Overview&apos;s settings that read over one: a label in glass, a solid fill or a count. Soft and outline fills and the flat label are for a plain screen, where their words stand out; over a photo they drown. It starts as a verified photo&apos;s label, <code>variant="label"</code> in iOS&apos;s clear glass (<code>mobileMaterial="clear"</code>) with a glint. Over a picture the quiet label stands in the platform&apos;s glass (<code>mobileMaterial="glass"</code>), and a colored one in glass tinted with its color. On the screen it is the quiet label in the tertiary fill with a hairline rim (<code>flat</code>), as a last seen.</p>
+  <p>A label over a picture stands in glass: <code>variant="label"</code> with <code>mobileMaterial</code>. It starts as a verified photo&apos;s label, in iOS&apos;s clear glass (<code>clear</code>) with a glint; <code>glass</code> is the platform&apos;s glass, the label in the primary label color. A colored label in glass is tinted with its color. The label takes its sizes, an icon before its words, a weight and a case here as on a plain screen. The soft and outline fills and the flat label are for a plain screen, where their words stand out; over a photo they drown, so this example does not offer them (on the screen the quiet label is the flat one, in the tertiary fill with a hairline rim, as a last seen).</p>
   <p><code>glint</code> runs a light round the outline: a line full in its middle and fading and thinning toward both ends, over half the outline, going round once in eight seconds at an even pace along the edge (slow round a capsule&apos;s ends, quick along its sides). It is white on a label in glass and runs in the label&apos;s ink on any other badge. Give it an object to set its look: <code>color</code>, <code>width</code> (the line at its middle, 1), <code>length</code> (the share of the outline it covers, 0.5), <code>duration</code> (one turn in ms, 8000) and <code>glow</code> (a soft light just inside the edge, off by default). A brand sets the same with <code>--badge-glint-color</code>, <code>--badge-glint-width</code>, <code>--badge-glint-length</code> and <code>--badge-glint-duration</code>. With reduced motion the light stands still on the label&apos;s start.</p>
 </>} code={labelsCode} previewMinHeight={300}>
   <RNExample demo="badge/OverContent" />
@@ -126,8 +133,8 @@ Both platforms' own badges are a count or a dot on a tab or an icon (TabBar draw
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "Text, and an icon before it" },
   { prop: "color", type: '"secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution"', default: '"secondary"', description: "Semantic color" },
-  { prop: "variant", type: '"soft" | "solid" | "outline" | "counter" | "label"', default: '"soft"', description: "Fill style: counter is a solid capsule of one size, as an unread count; label a capsule of one size, as a label over content" },
-  { prop: "size", type: '"sm" | "md" | "lg" | "xl"', default: '"sm"', description: "Height: 20, 22, 24 or 36 points" },
+  { prop: "variant", type: '"soft" | "solid" | "outline" | "counter" | "label"', default: '"soft"', description: "Fill style: counter is a solid capsule, as an unread count; label a capsule, as a label over content" },
+  { prop: "size", type: '"sm" | "md" | "lg" | "xl"', default: '"sm"; a counter\'s and a label\'s "md"', description: "Height: 20, 22, 24 or 36 points; a label 20, 24, 28 or 32 round a 12, 13, 15 or 17 label; a counter its count 11, 13, 15 or 17 (20.666 tall round 13)" },
   { prop: "pill", type: "boolean", default: "false", description: "Fully rounded, with a wider gutter" },
   { prop: "onRemove", type: "() => void", description: "Adds a cross at the end of the badge that calls this when pressed" },
   { prop: "removeLabel", type: "string", default: '"Remove"', description: "Name of the cross for screen readers" },
@@ -136,6 +143,8 @@ Both platforms' own badges are a count or a dot on a tab or an icon (TabBar draw
   { prop: "onPress", type: "() => void", description: "Makes the badge a button that leads somewhere, with a chevron after its label" },
   { prop: "disclosure", type: "boolean", default: "true with onPress", description: "The chevron of a pressable badge" },
   { prop: "glint", type: "boolean | { color?: string; width?: number; length?: number; duration?: number; glow?: boolean }", default: "false", description: "A light running round the outline, over half of it, once in 8 seconds: white on a label in glass, in the label's ink on any other badge; an object sets its color, its width at the middle (1), the share of the outline it covers (0.5), one turn in ms (8000) and a glow inside the edge (off); still with reduced motion" },
+  { prop: "weight", type: '"regular" | "medium" | "semibold" | "bold"', description: "The label's weight on every fill; without it a counter and a label are medium, the other fills semibold (or --badge-font-weight)" },
+  { prop: "textCase", type: '"none" | "lowercase" | "uppercase"', default: '"none"', description: "The label's case, by the language's rules: lower case is centred optically, its x-height's middle on the badge's centre ((cap height - x-height) / 2 higher, about 1.1 at 13pt); capitals and words as given are centred by the capitals" },
   { prop: "accessibilityLabel", type: "string", description: "A pressable badge's name for screen readers" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the badge" },

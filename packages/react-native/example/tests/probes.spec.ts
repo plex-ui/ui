@@ -3235,6 +3235,7 @@ test("a badge's glint goes round its outline", async ({ page }) => {
         return { total, dash, from, to: from + dash, color: path.getAttribute("stroke"), width: Number(path.getAttribute("stroke-width")) }
       }),
     )
+  const started = Date.now()
   const first = await read()
   // Each layer stays on its path, twice round the outline, never across the path's end: the light never breaks
   for (const part of first) {
@@ -3248,12 +3249,13 @@ test("a badge's glint goes round its outline", async ({ page }) => {
   expect(line[0].color?.toLowerCase()).toBe("#ffffff")
   expect(line[line.length - 1].width).toBeCloseTo(1, 2)
   expect(line[0].width).toBeLessThan(0.6)
-  // It moves on at an even pace: once round in 8 seconds, a twentieth in 400 ms
+  // It moves on at an even pace: once round in 8 seconds
   await page.waitForTimeout(400)
   const next = await read()
+  const elapsed = Date.now() - started
   const moved = (((next[0].from - line[0].from) % around) + around) % around
-  expect(moved / around).toBeGreaterThan(0.03)
-  expect(moved / around).toBeLessThan(0.09)
+  expect(moved / around).toBeGreaterThan((0.6 * 400) / 8000)
+  expect(moved / around).toBeLessThan((1.4 * elapsed) / 8000)
   // Its look: a color, a width, the glow's five layers inside the edge under the line's eight
   const look = page.getByTestId("badge-glint-look").locator("path[stroke-dasharray]")
   await expect(look).toHaveCount(13)
@@ -3289,4 +3291,69 @@ for (const platform of ["ios", "android"] as const) {
     expect(header.x - frame.x).toBeCloseTo(card.inset, 1)
   })
 }
+
+/** A badge's case: lower case set by the language's rules and raised to its x-height's middle; capitals as they are. */
+test("a badge's text case sets the words and their optical centre", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const words = (id: string) => page.getByTestId(id).locator("div[dir], span").filter({ hasText: /online/i }).last()
+  await page.getByTestId("badge-case-none").scrollIntoViewIfNeeded()
+  await expect(page.getByTestId("badge-case-none")).toHaveText("Online")
+  await expect(page.getByTestId("badge-case-lower")).toHaveText("online")
+  await expect(page.getByTestId("badge-case-upper")).toHaveText("ONLINE")
+  const top = async (id: string) => (await words(id).boundingBox())!.y - (await page.getByTestId(id).boundingBox())!.y
+  // Raised by half what the capitals pass the x-height: SF's 13pt, about 1.1
+  const raised = (await top("badge-case-none")) - (await top("badge-case-lower"))
+  expect(raised).toBeGreaterThan(0.8)
+  expect(raised).toBeLessThan(1.6)
+  expect(await top("badge-case-upper")).toBeCloseTo(await top("badge-case-none"), 1)
+  // A weight of its own
+  const face = await words("badge-case-upper").evaluate((node) => `${getComputedStyle(node).fontWeight} ${getComputedStyle(node).fontFamily}`)
+  expect(face).toMatch(/^700 |700|bold/i)
+})
+
+/** A label and a counter take the four sizes: a label in iOS's text sizes, a counter in its own proportion. */
+test("a label and a counter take their sizes", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("badge-label-md").scrollIntoViewIfNeeded()
+  for (const [size, height, font] of [["sm", 20, 12], ["md", 24, 13], ["lg", 28, 15], ["xl", 32, 17]] as const) {
+    const badge = page.getByTestId(`badge-label-${size}`)
+    expect((await badge.boundingBox())!.height).toBeCloseTo(height, 0)
+    expect(await badge.locator("div[dir], span").filter({ hasText: "New" }).last().evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBe(font)
+  }
+  // 20.666 round 13 at md: round 15, 23.85 tall
+  const counter = (await page.getByTestId("badge-counter-lg").boundingBox())!
+  expect(counter.height).toBeCloseTo((20.666 * 15) / 13, 0)
+  expect(counter.width).toBeGreaterThanOrEqual(counter.height - 0.5)
+})
+
+/** Content that fits along an ElasticScrollView does not move under a wheel, across or down, unless it is to bounce always. */
+test("an elastic scroll whose content fits stays still under a wheel, unless it bounces always", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("elastic-fit-row").scrollIntoViewIfNeeded()
+  const shift = (id: string, axis: "e" | "f") => page.getByTestId(id).evaluate((node, which) => new DOMMatrix(getComputedStyle(node.firstElementChild!).transform)[which as "e" | "f"], axis)
+  const press = async (id: string, dx: number, dy: number) => {
+    const frame = (await page.getByTestId(id).boundingBox())!
+    await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
+    for (let i = 0; i < 15; i++) await page.mouse.wheel(dx, dy)
+  }
+  // Across and down: nothing moves
+  await press("elastic-fit-row", 30, 0)
+  expect(await shift("elastic-fit-row", "e")).toBe(0)
+  expect(await page.getByTestId("elastic-fit-row").evaluate((node) => node.scrollLeft)).toBe(0)
+  await press("elastic-fit-column", 0, 30)
+  expect(await shift("elastic-fit-column", "f")).toBe(0)
+  // A dragged mouse leaves it still too
+  const frame = (await page.getByTestId("elastic-fit-row").boundingBox())!
+  await page.mouse.move(frame.x + 100, frame.y + 16)
+  await page.mouse.down()
+  await page.mouse.move(frame.x + 20, frame.y + 16, { steps: 6 })
+  expect(await shift("elastic-fit-row", "e")).toBe(0)
+  await page.mouse.up()
+  // Bouncing always: it stretches on the rubber band, less than the pull (450 in a view 120 wide: about 81), and comes back
+  await press("elastic-fit-bounce", 30, 0)
+  const stretched = -(await shift("elastic-fit-bounce", "e"))
+  expect(stretched).toBeGreaterThan(60)
+  expect(stretched).toBeLessThan(100)
+  await expect.poll(() => shift("elastic-fit-bounce", "e"), { timeout: 2500 }).toBeCloseTo(0, 0)
+})
 

@@ -136,12 +136,25 @@ export type Theme = {
    * the face's room over its capitals. Take it off a gap that is to run to the words' visible top, as a design measures
    * to a heading's capitals (17/22 in SF Pro: about 5). The face is the theme's sans face, or `fontFamily`; a brand's
    * own face says its metrics with `--font-metrics-<family>` (its family in lower case, a hyphen for anything but a
-   * letter or a figure): its ascent, descent and cap height in em, as `"0.93 0.24 0.7"`. Otherwise, in a browser, the
+   * letter or a figure): its ascent, descent and cap height in em, and its x-height as a fourth if it likes, as
+   * `"0.93 0.24 0.7 0.52"`. Otherwise, in a browser, the
    * face the page draws the family in is measured (its CSS variables as the page sets them, its fallbacks, the host's
    * system face); on a phone the face's tables count (SF Pro, Roboto, Inter), and on iOS a line shorter than its face
    * stands at its foot.
    */
   capInset(line: { fontSize: number; lineHeight: number; fontFamily?: string }): number
+  /**
+   * The height of a face's capitals at a size, in points (SF Pro 13: about 9.2), by the same metrics as `capInset`: a
+   * brand's `--font-metrics-<family>`, the face a browser draws in, measured, or the face's tables.
+   */
+  capHeight(text: { fontSize: number; fontFamily?: string }): number
+  /**
+   * The height of a face's lower-case letters without ascenders (its x-height) at a size, in points (SF Pro 13: about
+   * 6.8), by the same metrics: a brand gives it as a fourth number in `--font-metrics-<family>` (in em; without it,
+   * three quarters of the cap height). Set words in lower case optically centred with it: their x-height's middle, not
+   * their capitals', on the centre, (capHeight - xHeight) / 2 higher.
+   */
+  xHeight(text: { fontSize: number; fontFamily?: string }): number
   /** The family and weight of the sans face for a weight. */
   font(weight: FontWeightName): Pick<TextStyle, "fontFamily" | "fontWeight">
   monoFont: Pick<TextStyle, "fontFamily">

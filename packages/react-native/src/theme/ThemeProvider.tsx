@@ -155,17 +155,20 @@ function warnUnresolvedColors(brand: BrandTheme | undefined, resolver: TokenReso
   }
 }
 
-/** A face's ascent, descent and cap height, in em: the line box sets it by the first two, its capitals start under the top. */
-type FaceMetrics = readonly [ascent: number, descent: number, capHeight: number]
+/**
+ * A face's ascent, descent, cap height and x-height, in em: the line box sets it by the first two, its capitals start
+ * under the top, its lower-case letters stand the x-height tall.
+ */
+type FaceMetrics = readonly [ascent: number, descent: number, capHeight: number, xHeight: number]
 /**
  * SF Pro's, iOS's face, as UIKit sets it (17pt: ascender 16.18, descender 4.1, cap height 11.98); a browser on a Mac
  * draws the system face by the Mac's own tables, a taller ascent and a shorter descent (as the browser measures it).
  */
-const SF_METRICS: FaceMetrics = Platform.OS === "web" ? [1980 / 2048, 432 / 2048, 1443 / 2048] : [1950 / 2048, 494 / 2048, 1443 / 2048]
+const SF_METRICS: FaceMetrics = Platform.OS === "web" ? [1980 / 2048, 432 / 2048, 1443 / 2048, 1078 / 2048] : [1950 / 2048, 494 / 2048, 1443 / 2048, 1078 / 2048]
 /** Roboto's (Android's face), from its tables. */
-const ROBOTO_METRICS: FaceMetrics = [1900 / 2048, 500 / 2048, 1456 / 2048]
+const ROBOTO_METRICS: FaceMetrics = [1900 / 2048, 500 / 2048, 1456 / 2048, 1082 / 2048]
 /** Inter's (Plex UI's face), from its tables. */
-const INTER_METRICS: FaceMetrics = [2728 / 2816, 680 / 2816, 2048 / 2816]
+const INTER_METRICS: FaceMetrics = [2728 / 2816, 680 / 2816, 2048 / 2816, 1536 / 2816]
 /** react-native-web's System face: the stack a Text without a family draws in. */
 const WEB_SYSTEM_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
 
@@ -221,7 +224,10 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
   const key = `${stack}|${fontSize}|${lineHeight}`
   if (!watchingFaces) {
     watchingFaces = true
-    document.fonts?.addEventListener?.("loadingdone", () => measuredInsets.clear())
+    document.fonts?.addEventListener?.("loadingdone", () => {
+      measuredInsets.clear()
+      measuredHeights.clear()
+    })
   }
   const known = measuredInsets.get(key)
   if (known !== undefined) return known
@@ -239,6 +245,30 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
   return inset
 }
 
+const measuredHeights = new Map<string, { cap: number; x: number }>()
+/** In a browser, the cap height and the x-height of a stack at a size, as the browser draws it: the face it takes, measured. */
+function measuredLetters(stack: string, fontSize: number) {
+  const page = webPage()
+  const document = page?.document
+  if (!document) return null
+  const key = `${stack}|${fontSize}`
+  const known = measuredHeights.get(key)
+  if (known) return known
+  if (measuringCanvas === undefined) measuringCanvas = document.createElement("canvas").getContext?.("2d") ?? null
+  const canvas = measuringCanvas
+  if (!canvas) return null
+  canvas.font = "1px serif"
+  canvas.font = `${fontSize}px ${stack}`
+  if (canvas.font.startsWith("1px")) return null
+  const cap = canvas.measureText("H").actualBoundingBoxAscent
+  const x = canvas.measureText("x").actualBoundingBoxAscent
+  if (cap == null || x == null) return null
+  const letters = { cap, x }
+  // A face still loading draws in its fallback for now: measured, not kept
+  if (document.fonts?.status !== "loading" && document.fonts?.check?.(canvas.font) !== false) measuredHeights.set(key, letters)
+  return letters
+}
+
 /** The first face of a family or a stack, its CSS variables resolved by the tokens. */
 function firstFace(family: string | undefined, resolve: (css: string) => unknown) {
   let value = family?.trim() ?? ""
@@ -249,12 +279,16 @@ function firstFace(family: string | undefined, resolve: (css: string) => unknown
   return (facesOf(value)[0] ?? "").trim().replace(/^["']|["']$/g, "")
 }
 
-/** A brand's metrics for a face: `--font-metrics-<family>`, its ascent, descent and cap height in em. */
+/**
+ * A brand's metrics for a face: `--font-metrics-<family>`, its ascent, descent and cap height in em, and its x-height
+ * if it gives one (three quarters of the cap height if not).
+ */
 function brandMetrics(name: string, token: (name: string) => unknown): FaceMetrics | null {
   if (!name) return null
   const own = token(`--font-metrics-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
   const values = Array.isArray(own) ? own.map(Number) : String(own ?? "").trim().split(/[\s,]+/).map(Number)
-  return values.length === 3 && values.every((value) => Number.isFinite(value) && value >= 0) ? [values[0], values[1], values[2]] : null
+  if ((values.length !== 3 && values.length !== 4) || !values.every((value) => Number.isFinite(value) && value >= 0)) return null
+  return [values[0], values[1], values[2], values[3] ?? values[2] * 0.75]
 }
 
 /** The metrics of a face the kit knows, or of the system face where it runs (SF on iOS, Roboto on Android). */
@@ -283,6 +317,19 @@ function capInsetOf(family: string | undefined, fontSize: number, lineHeight: nu
   const whole = Platform.OS === "web" ? Math.round : (value: number) => value
   const over = whole(ascent * fontSize)
   return (lineHeight - over - whole(descent * fontSize)) / 2 + over - capHeight * fontSize
+}
+
+/** A face's cap height and x-height at a size, in points: a brand's metrics, a browser's measure, or the face's tables. */
+function lettersOf(family: string | undefined, fontSize: number, token: (name: string) => unknown, resolve: (css: string) => unknown) {
+  const stack = pageStack(family)
+  const name = firstFace(stack ?? family, resolve)
+  const own = brandMetrics(name, token)
+  if (!own && stack) {
+    const measured = measuredLetters(stack, fontSize)
+    if (measured) return measured
+  }
+  const [, , capHeight, xHeight] = own ?? knownMetrics(name)
+  return { cap: capHeight * fontSize, x: xHeight * fontSize }
 }
 
 function fontFor(fonts: FontFamilies | undefined, weight: FontWeightName) {
@@ -341,6 +388,14 @@ export function createTheme(options: {
     capInset({ fontSize, lineHeight, fontFamily }) {
       const family = fontFamily ?? fontFor(fonts, "regular").fontFamily
       return capInsetOf(typeof family === "string" ? family : undefined, fontSize, lineHeight, token, (css) => resolver.value(css, scheme))
+    },
+    capHeight({ fontSize, fontFamily }) {
+      const family = fontFamily ?? fontFor(fonts, "regular").fontFamily
+      return lettersOf(typeof family === "string" ? family : undefined, fontSize, token, (css) => resolver.value(css, scheme)).cap
+    },
+    xHeight({ fontSize, fontFamily }) {
+      const family = fontFamily ?? fontFor(fonts, "regular").fontFamily
+      return lettersOf(typeof family === "string" ? family : undefined, fontSize, token, (css) => resolver.value(css, scheme)).x
     },
     font: (weight) => fontFor(fonts, weight),
     monoFont: fonts?.mono ? { fontFamily: fonts.mono } : { fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }) },

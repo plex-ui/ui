@@ -12,7 +12,7 @@ import { Glint, type GlintOptions } from "../../internal/Glint"
 import { curves } from "../../internal/motion"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
-import type { Theme } from "../../theme/types"
+import type { FontWeightName, Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, TextColorProvider, type TextProps } from "../Text/Text"
 
@@ -26,15 +26,19 @@ export type BadgeGlint = GlintOptions
 export type BadgeProps = {
   children: ReactNode
   /**
-   * The fill: `soft`, `solid` or `outline` in the color, or `counter`, a solid capsule of one size, as an unread count
-   * (`size` and `pill` do not change it). On Android a counter of a whole number moves as its count changes, and a
-   * count of 0 hides it. `label`, a label over content (a last seen, a role, New over a card or a picture): a capsule of
-   * one size, 24 tall with 10 at its ends and a 13 Medium label; a `secondary` label is the quiet one, iOS's tertiary
-   * fill with a hairline rim in the secondary label color, any other color its solid fill (see `mobileMaterial` over a
-   * picture). @default "soft"
+   * The fill: `soft`, `solid` or `outline` in the color, or `counter`, a solid capsule as an unread count (20.666 tall
+   * round a 13 Medium count at `md`; `pill` does not change it). On Android a counter of a whole number moves as its
+   * count changes, and a count of 0 hides it. `label`, a label over content (a last seen, a role, New over a card or a
+   * picture): a capsule, 24 tall with 10 at its ends and a 13 Medium label at `md`; a `secondary` label is the quiet one,
+   * iOS's tertiary fill with a hairline rim in the secondary label color, any other color its solid fill (see
+   * `mobileMaterial` over a picture). @default "soft"
    */
   variant?: BadgeVariant
-  /** 20, 22, 24 or 32 tall (36 on a phone for `xl`). @default "sm" */
+  /**
+   * The size. The Plex badge: 20, 22, 24 or 32 tall (36 on a phone for `xl`). A label: 20, 24, 28 or 32, round a 12, 13,
+   * 15 or 17 label (iOS's caption, footnote, subheadline and body). A counter: its count 11, 13, 15 or 17, the capsule
+   * in the same proportion (20.666 round 13). @default "sm"; a counter's and a label's "md"
+   */
   size?: BadgeSize
   /** A capsule. @default false */
   pill?: boolean
@@ -71,6 +75,18 @@ export type BadgeProps = {
    * and `--badge-glint-duration` (ms). @default false
    */
   glint?: boolean | BadgeGlint
+  /**
+   * The label's weight, on every fill: without it a counter and a label are the platform's medium, the other fills the
+   * Plex badge's semibold (or the brand's `--badge-font-weight`).
+   */
+  weight?: FontWeightName
+  /**
+   * The label's case: `lowercase` sets it in lower case and centres it optically, its x-height's middle on the badge's
+   * centre ((cap height - x-height) / 2 higher, about 1.1 at 13pt), as words without capitals sit; `uppercase` sets it
+   * in capitals, centred by them; `none` leaves the words as given, centred by the capitals. The case follows the
+   * reader's language rules (`toLocaleLowerCase`). @default "none"
+   */
+  textCase?: "none" | "lowercase" | "uppercase"
   /** A pressable badge's name for screen readers, when its label alone would not say where it leads. */
   accessibilityLabel?: string
   testID?: string
@@ -78,17 +94,25 @@ export type BadgeProps = {
 }
 
 /**
- * The counter (`variant="counter"`): a solid capsule 20.666 tall with 6.333 around a Medium 13 label, never
- * narrower than it is tall. The neutral badge is the accent, as an unread count; the others the solid fill of their color.
+ * The counter (`variant="counter"`): a solid capsule 20.666 tall with 6.333 around a Medium 13 label at `md`, never
+ * narrower than it is tall; the other sizes take a count of 11, 15 or 17 in the same proportion. The neutral badge is
+ * the accent, as an unread count; the others the solid fill of their color.
  */
 const COUNTER = { height: 20.666, padding: 6.333, fontSize: 13 }
+const COUNTER_FONT: Record<BadgeSize, number> = { sm: 11, md: 13, lg: 15, xl: 17 }
 
 /**
- * The label (`variant="label"`): a capsule 24 tall with 10 at its ends round a Medium 13/18 label, one size, as a label
- * over content (iOS's footnote size; each a token a brand may set: `--badge-label-size`, `--badge-label-gutter`,
- * `--badge-label-font-size`).
+ * The label (`variant="label"`): a capsule round a Medium label, as a label over content, in iOS's text sizes: caption
+ * 1, footnote (24 tall with 10 at its ends round 13/18, `md`), subheadline and body. Each a token a brand may set:
+ * `--badge-label-size`, `--badge-label-gutter`, `--badge-label-font-size` for `md`, and `-sm`, `-lg`, `-xl` after them
+ * for the other sizes.
  */
-const LABEL = { height: 24, padding: 10, fontSize: 13, lineHeight: 18 }
+const LABEL: Record<BadgeSize, { height: number; padding: number; fontSize: number; lineHeight: number }> = {
+  sm: { height: 20, padding: 8, fontSize: 12, lineHeight: 16 },
+  md: { height: 24, padding: 10, fontSize: 13, lineHeight: 18 },
+  lg: { height: 28, padding: 12, fontSize: 15, lineHeight: 20 },
+  xl: { height: 32, padding: 14, fontSize: 17, lineHeight: 22 },
+}
 
 /** A badge's material: a label's glass over a picture, else its flat fill. */
 type BadgeMaterial = "flat" | "glass" | "clear"
@@ -144,10 +168,11 @@ export function badgeColors(theme: Theme, variant: BadgeVariant, color: BadgeCol
  * `--badge-font-weight`, `--badge-text-transform`, `--badge-letter-spacing`, and the size's `--badge-size-*`,
  * `--badge-font-size-*`, `--badge-gutter-*`. Material 3's badge is a dot or a count on
  * an icon (TabBar draws that), so Android draws the Plex badge too, in the same tokens. With
- * `variant="counter"` a badge is a counter, as an unread count: solid, a capsule, one size (`size` and `pill` aside).
+ * `variant="counter"` a badge is a counter, as an unread count: solid, a capsule (`pill` aside), 20.666 tall at `md`.
  * On Android a counter of a whole number grows in from 0, shrinks away at 0 and rolls its changed digits. With
- * `variant="label"` it is a label over content (24 tall, 13 Medium, a capsule; the quiet one translucent with a hairline
- * rim), over a picture in the platform's glass (`mobileMaterial`). With `onPress` it leads somewhere, a chevron after it.
+ * `variant="label"` it is a label over content (24 tall and 13 Medium at `md`, a capsule; the quiet one translucent
+ * with a hairline rim), over a picture in the platform's glass (`mobileMaterial`). `weight` and `textCase` set the
+ * label's weight and case on every fill. With `onPress` it leads somewhere, a chevron after it.
  */
 export function Badge(props: BadgeProps) {
   const theme = useTheme()
@@ -255,7 +280,7 @@ function badgeWeight(weight: unknown): "regular" | "medium" | "semibold" | "bold
 function BadgeView({
   children,
   variant = "soft",
-  size = "sm",
+  size: sizeProp,
   pill = false,
   color = "secondary",
   onRemove,
@@ -268,13 +293,17 @@ function BadgeView({
   testID,
   style,
   glint = false,
+  weight: weightProp,
+  textCase = "none",
   motion,
 }: BadgeProps & { motion?: CountMotion }) {
   const theme = useTheme()
   const counter = variant === "counter"
   const labelBadge = variant === "label"
-  // The counter and the label are the platform's own, one size each: a brand's badge tokens do not reach them
+  // The counter and the label are the platform's own, in iOS's sizes: a brand's badge tokens do not reach them
   const fixed = counter || labelBadge
+  // A counter and a label are `md` unless asked (a counter 20.666, a label 24), the Plex badge `sm`
+  const size: BadgeSize = sizeProp ?? (fixed ? "md" : "sm")
   // A label over a picture stands on glass: iOS's (a colored label tints it), Android's bar-circle card, or the clear gray
   const material: BadgeMaterial = labelBadge ? mobileMaterial : "flat"
   const quiet = color === "secondary"
@@ -295,16 +324,28 @@ function BadgeView({
   const transform = theme.token("--badge-text-transform")
   const tracking = theme.token("--badge-letter-spacing") != null ? theme.length("--badge-letter-spacing") : undefined
   const weight = theme.token("--badge-font-weight")
-  const labelFont = theme.length("--badge-label-font-size", LABEL.fontSize)
-  const height = counter ? COUNTER.height : labelBadge ? theme.length("--badge-label-size", LABEL.height) : theme.length(`--badge-size-${size}`, 20)
-  const fontSize = counter ? COUNTER.fontSize : labelBadge ? labelFont : theme.length(`--badge-font-size-${size}`, 12)
-  const lineHeight = labelBadge ? (labelFont * LABEL.lineHeight) / LABEL.fontSize : Math.round(fontSize * 1.34)
+  // The label's size, its tokens `md`'s own (`--badge-label-size`) and the other sizes' with the size after them
+  const step = LABEL[size]
+  const labelToken = (name: string) => (size === "md" ? name : `${name}-${size}`)
+  const labelFont = theme.length(labelToken("--badge-label-font-size"), step.fontSize)
+  // A counter's count at its size, the capsule round it in the `md` counter's proportion
+  const counterFont = COUNTER_FONT[size]
+  const counterScale = counterFont / COUNTER.fontSize
+  const height = counter ? COUNTER.height * counterScale : labelBadge ? theme.length(labelToken("--badge-label-size"), step.height) : theme.length(`--badge-size-${size}`, 20)
+  const fontSize = counter ? counterFont : labelBadge ? labelFont : theme.length(`--badge-font-size-${size}`, 12)
+  const lineHeight = labelBadge ? (labelFont * step.lineHeight) / step.fontSize : Math.round(fontSize * 1.34)
   // A symbol at the label's size: a 13pt SF symbol draws as a 15 Plex icon, as a 17pt one as 20
-  const iconSize = counter ? COUNTER.fontSize : labelBadge ? Math.round((labelFont * 20) / 17) : theme.length(`--badge-icon-font-size-${size}`, 12)
+  const iconSize = counter ? counterFont : labelBadge ? Math.round((labelFont * 20) / 17) : theme.length(`--badge-icon-font-size-${size}`, 12)
   const gutter = theme.length(`--badge-gutter-${size}`, 6)
   // A capsule stays one when a large text size grows the badge
   const radius = pill || fixed ? 9999 : theme.length(`--badge-radius-${size}`, 4)
-  const paddingHorizontal = counter ? COUNTER.padding : labelBadge ? theme.length("--badge-label-gutter", LABEL.padding) : pill ? gutter * theme.length("--control-gutter-pill-scaling", 1.25) : gutter
+  const paddingHorizontal = counter
+    ? COUNTER.padding * counterScale
+    : labelBadge
+      ? theme.length(labelToken("--badge-label-gutter"), step.padding)
+      : pill
+        ? gutter * theme.length("--control-gutter-pill-scaling", 1.25)
+        : gutter
   const target = theme.isAndroid ? 48 : 44
   // A pressable badge (not a counter) leads somewhere: a button, with the drill-in chevron after its label
   const press = onPress != null && !counter
@@ -316,8 +357,17 @@ function BadgeView({
   // Android's clear gray over a light blur on the web: a line under the label (a photo's rim) goes soft
   const androidClear = useAndroidClear(labelBadge && quiet && material === "clear")
   // A badge's label scales with the text size up to 130%: past that it would crowd what it labels
+  // The label's weight: the one asked for, else the platform's medium on a counter and a label, the badge's on the rest
+  const labelWeight: FontWeightName = weightProp ?? (fixed ? "medium" : badgeWeight(weight))
+  // The case asked for, by the reader's language rules
+  const cased = (text: string) => (textCase === "lowercase" ? text.toLocaleLowerCase() : textCase === "uppercase" ? text.toLocaleUpperCase() : text)
+  // Words in lower case sit lower than words with capitals in the same box: they rise by half what the capitals pass the
+  // x-height, in the face the label is drawn in
+  const labelFamily = face?.fontFamily ?? (mono ? theme.monoFont.fontFamily : theme.font(labelWeight).fontFamily)
+  const lettersOf = { fontSize, fontFamily: typeof labelFamily === "string" ? labelFamily : undefined }
+  const lowerShift = textCase === "lowercase" && !counter ? (theme.capHeight(lettersOf) - theme.xHeight(lettersOf)) / 2 : 0
   const label: TextProps = {
-    weight: fixed ? "medium" : badgeWeight(weight),
+    weight: labelWeight,
     mono,
     numberOfLines: 1,
     maxFontSizeMultiplier: 1.3,
@@ -328,8 +378,10 @@ function BadgeView({
       counter ? CAP_CENTER : null,
       // A family of the brand's own is set with its weight: Text gives a weight as a family of its own where the fonts
       // come one per weight, which this family replaces
-      fixed || !face ? null : { ...face, fontWeight: ({ regular: "400", medium: "500", semibold: "600", bold: "700" } as const)[badgeWeight(weight)] },
-      !fixed && (transform === "uppercase" || transform === "lowercase" || transform === "capitalize") ? { textTransform: transform } : null,
+      fixed || !face ? null : { ...face, fontWeight: ({ regular: "400", medium: "500", semibold: "600", bold: "700" } as const)[labelWeight] },
+      !fixed && textCase === "none" && (transform === "uppercase" || transform === "lowercase" || transform === "capitalize") ? { textTransform: transform } : null,
+      // Lower case: the x-height's middle on the centre, not the capitals'
+      lowerShift ? { transform: [{ translateY: -lowerShift }] } : null,
       !fixed && tracking != null ? { letterSpacing: tracking } : null,
     ],
   }
@@ -409,7 +461,7 @@ function BadgeView({
           flattenChildren(children).map((child, index) =>
             typeof child === "string" || typeof child === "number" ? (
               <Text key={index} {...label}>
-                {child}
+                {typeof child === "string" ? cased(child) : child}
               </Text>
             ) : layer ? (
               <View key={index}>{child}</View>
