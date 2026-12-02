@@ -88,6 +88,15 @@ const ANDROID_HEADER_GAP = 2
 const GAP_STEPS: Record<CardSize, number> = { sm: 3, md: 4, lg: 5 }
 
 /**
+ * A card's measures at a size: `inset`, the room inside its edge (a ghost card keeps none; a picture's caption keeps
+ * it), and `gap`, the room between its parts (a picture and the header under it), so a part can give some of it back.
+ */
+export function cardMetrics(theme: Theme, size: CardSize = "md"): { inset: number; gap: number } {
+  const inset = theme.isAndroid ? (size === "lg" ? 24 : size === "sm" ? 12 : 16) : theme.length(`--card-padding-${size}`, PADDING[size])
+  return { inset, gap: theme.isAndroid ? inset * 0.75 : space(theme, GAP_STEPS[size]) }
+}
+
+/**
  * The fill and border of a card: a section of an iOS inset grouped list, or on Android a section card of a
  * settings screen (the Android look has no card of its own): no border, the card's color on the gray page.
  */
@@ -144,11 +153,10 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
         }
       : onPress
   const tint = color ? cardColors(theme, color) : null
-  const inset = theme.isAndroid ? (size === "lg" ? 24 : size === "sm" ? 12 : 16) : theme.length(`--card-padding-${size}`, PADDING[size])
+  const { inset, gap } = cardMetrics(theme, size)
   // A ghost card has no padding, as the web's: its parts stand at its edges, unclipped (it has no fill to clip to)
   const ghost = variant === "ghost"
   const padding = ghost ? 0 : inset
-  const gap = theme.isAndroid ? inset * 0.75 : space(theme, GAP_STEPS[size])
   // Android's sections round to 16 (a list's sections)
   const group = useContext(GroupContext)
   const overrides = useThemeOverrides()

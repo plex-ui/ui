@@ -190,3 +190,16 @@ import { Clock } from "@plexui/react-native/icons"
 | `Card.Action` | `children`, `style`, `testID` | Actions at the end of the header, such as a menu or a close button, in a row `--card-action-gap` apart (12 on iOS, `--card-action-gap-android` 8 on Android) |
 | `Card.Value` | `children`, `style`, `testID` | A figure at the end of the header, in the accent |
 | `Card.Group` | `children`, `joined` (default `true`), `style`, `testID` | Cards joined in one inset grouped section with hairlines between them, or `--card-group-gap` apart |
+
+### cardMetrics
+
+`cardMetrics(theme, size)` returns `{ inset, gap }` for a size: `inset`, the room inside the card's edge (a ghost card keeps none; a picture's caption keeps it), and `gap`, the room between its parts (on iOS the spacing steps 12, 16 and 20; on Android three quarters of the inset). A part that keeps room of its own inside its frame can give some of the gap back with them:
+
+```tsx
+import { Card, cardMetrics, useTheme } from "@plexui/react-native"
+
+const theme = useTheme()
+const { gap } = cardMetrics(theme, "md")
+// A row under the picture that stands 8 under it rather than the card's gap
+<View style={{ marginTop: 8 - gap }} />
+```

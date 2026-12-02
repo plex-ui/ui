@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionE
 import { isRTL } from "../../internal/direction"
 import { curves } from "../../internal/motion"
 import { useTheme } from "../../theme/ThemeProvider"
+import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 
 export type PageControlDotSize = "full" | "small" | "smaller" | "hidden"
@@ -72,6 +73,38 @@ export type PageControlProps = {
   "aria-label"?: string
   testID?: string
   style?: StyleProp<ViewStyle>
+}
+
+/** A page control's measures at a size (dots alone, no page icons), for the room round it. */
+export type PageControlMetrics = {
+  /** A full dot's size. */
+  dot: number
+  /** The room between two dots. */
+  gap: number
+  /** The room at each end of the row of dots, inside the capsule. */
+  padding: number
+  /** The control's thickness across the dots: the capsule's, which is all the room it takes (iOS 24, 16 at `sm`). */
+  thickness: number
+  /** The room between the control's edge and its dots, across them: (thickness - dot) / 2 (5.5 at `sm` on iOS, 6 on Android). */
+  inset: number
+  /** The touch target round it (44, 48 on Android), which reaches past the capsule without taking room. */
+  target: number
+}
+
+/**
+ * A page control's measures at a size, as the control draws them: its dots, their gap, its capsule's thickness and the
+ * room between its edge and its dots, so the dots can stand a given distance from a picture over them and from the
+ * words under them.
+ */
+export function pageControlMetrics(theme: Theme, size: "sm" | "md" = "md"): PageControlMetrics {
+  const android = theme.isAndroid
+  const small = size === "sm"
+  const dot = small ? (android ? 4 : 5) : android ? ANDROID_DOT : theme.length("--page-control-dot-size", 8)
+  const gap = small ? 4 : android ? ANDROID_GAP : theme.length("--page-control-gap", 8)
+  const padding = small ? 6 : theme.length("--page-control-padding-inline", 12)
+  const thickness = small ? 16 : theme.length("--page-control-height", 24)
+  const target = android ? 48 : theme.length("--page-control-target-size", 44)
+  return { dot, gap, padding, thickness, inset: (thickness - dot) / 2, target }
 }
 
 /**
@@ -205,9 +238,7 @@ export function PageControl({
   const android = theme.isAndroid
   const small = size === "sm"
   const vertical = direction === "vertical"
-  const dot = small ? (android ? 4 : 5) : android ? ANDROID_DOT : theme.length("--page-control-dot-size", 8)
-  const gap = small ? 4 : android ? ANDROID_GAP : theme.length("--page-control-gap", 8)
-  const padding = small ? 6 : theme.length("--page-control-padding-inline", 12)
+  const { dot, gap, padding, thickness, target } = pageControlMetrics(theme, size)
   // Android draws every page's dot at full size up to ANDROID_MAX_DOTS; past that, and on iOS from seven pages, the
   // dots are a window that holds the current page, so a long run of pages never runs off the screen
   const windowed = !android || count > ANDROID_MAX_DOTS
@@ -252,8 +283,7 @@ export function PageControl({
   // Android draws no capsule, not even for `prominent`
   // An icon's slot thickens the capsule by as much as it passes a dot (UIPageControl's: 30pt round a symbol, 25.7 round
   // dots alone), so its padding stays round it
-  const capsuleHeight = (small ? 16 : theme.length("--page-control-height", 24)) + (showsIcon ? iconSlot - dot : 0)
-  const target = android ? 48 : theme.length("--page-control-target-size", 44)
+  const capsuleHeight = thickness + (showsIcon ? iconSlot - dot : 0)
   const showBackground = !android && (background === "prominent" || (background === "automatic" && press != null))
   const text = valueText(current, count)
   const keys =

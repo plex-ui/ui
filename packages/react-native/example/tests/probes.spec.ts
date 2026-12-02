@@ -3243,3 +3243,32 @@ test("a badge's glint goes round its outline", async ({ page }) => {
   expect(Math.abs((await offset()) - first)).toBeGreaterThan(around * 0.05)
 })
 
+/** A small page control's and a card's measures, as their helpers give them, are the ones they draw. */
+for (const platform of ["ios", "android"] as const) {
+  test(`page control and card metrics match what they draw (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+    const id = platform === "android" ? "metrics-android" : "metrics"
+    const values = page.getByTestId(`${id}-values`)
+    await values.scrollIntoViewIfNeeded()
+    const { pages, card } = JSON.parse((await values.textContent()) ?? "{}")
+    expect(pages.inset).toBe(platform === "ios" ? 5.5 : 6)
+    // The control takes its thickness of room, its dots the inset in from its edges
+    const control = page.getByTestId(`${id}-pages`)
+    const drawn = await control.evaluate((node) => {
+      const frame = node.getBoundingClientRect()
+      const dots = [...node.querySelectorAll("div")].map((dot) => dot.getBoundingClientRect()).filter((r) => r.width > 0 && r.width < 8 && Math.abs(r.width - r.height) < 0.01)
+      const room = (node.parentElement as HTMLElement).getBoundingClientRect()
+      return { room: room.height, dot: dots[0].height, top: dots[0].top - (frame.top + frame.height / 2) }
+    })
+    expect(drawn.room).toBeCloseTo(pages.thickness, 1)
+    expect(drawn.dot).toBeCloseTo(pages.dot, 1)
+    expect(drawn.top + pages.thickness / 2).toBeCloseTo(pages.inset, 1)
+    // The card's parts stand its gap apart, its words its inset in from its edge
+    const frame = (await page.getByTestId(`${id}-card`).boundingBox())!
+    const header = (await page.getByTestId(`${id}-card-header`).boundingBox())!
+    const content = (await page.getByTestId(`${id}-card-content`).boundingBox())!
+    expect(content.y - (header.y + header.height)).toBeCloseTo(card.gap, 1)
+    expect(header.x - frame.x).toBeCloseTo(card.inset, 1)
+  })
+}
+

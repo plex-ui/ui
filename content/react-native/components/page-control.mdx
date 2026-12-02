@@ -103,3 +103,16 @@ const pages = cards.slice(0, 5)
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the touch target" },
 ]} />
+
+### pageControlMetrics
+
+`pageControlMetrics(theme, size)` returns the measures the control draws at a size (dots alone): `dot`, `gap`, `padding` (at each end of the row), `thickness` (the room it takes across the dots: 24, 16 at `sm`), `inset` (the room between its edge and its dots, `(thickness - dot) / 2`: 5.5 at `sm` on iOS, 6 on Android) and `target` (44, 48 on Android, reaching past the capsule without taking room). Set the room round the control from them, so the dots stand a given distance from a picture over them and from the words under them:
+
+```tsx
+import { PageControl, pageControlMetrics, useTheme } from "@plexui/react-native"
+
+const theme = useTheme()
+const { inset } = pageControlMetrics(theme, "sm")
+// The dots 12 under the picture
+<PageControl count={5} value={page} size="sm" style={{ marginTop: 12 - inset }} />
+```

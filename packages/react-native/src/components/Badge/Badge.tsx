@@ -61,8 +61,8 @@ export type BadgeProps = {
   disclosure?: boolean
   /**
    * A light that runs round the outline, as an app marks a verified photo's label: a white line bright at its head
-   * and fading along its tail, once round in about three seconds (still with reduced motion); in the label's ink on a
-   * badge that is not a label over a picture. @default false
+   * and fading along its tail, once round in about three seconds (still with reduced motion); white on a label in glass
+   * (`mobileMaterial` glass or clear, over a picture), in the label's ink on any other badge. @default false
    */
   glint?: boolean
   /** A pressable badge's name for screen readers, when its label alone would not say where it leads. */
@@ -357,8 +357,8 @@ function BadgeView({
   ) : labelBadge && colors.border ? (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, borderWidth: 0.5, borderColor: colors.border, borderCurve: "continuous" }]} />
   ) : null
-  // The light round the outline: white over a picture, the label's ink elsewhere
-  const light = glint ? <Glint radius={radius} color={labelBadge ? "#ffffff" : colors.text} /> : null
+  // The light round the outline: white on a label in glass (over a picture), the label's ink elsewhere
+  const light = glint ? <Glint radius={radius} color={labelBadge && material !== "flat" ? "#ffffff" : colors.text} /> : null
   const boxStyle = [
     styles.badge,
     // A least height: a large text size grows the badge rather than cutting its label

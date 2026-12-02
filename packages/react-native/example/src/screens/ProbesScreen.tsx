@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, cardMetrics, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -446,6 +446,10 @@ export function ProbesScreen() {
       <CardTitleProbe />
       <SkeletonStillProbe />
       <SectionHeadingProbe />
+      <MetricsProbe />
+      <ThemeProvider platform="android">
+        <MetricsProbe android />
+      </ThemeProvider>
       <CapInsetProbe />
       {/* A brand's own face says its metrics */}
       <ThemeProvider brand={{ tokens: { "--font-metrics-georgia": "0.917 0.219 0.692" } }}>
@@ -1387,6 +1391,30 @@ function CapInsetProbe({ brand = false, kind }: { brand?: boolean; kind?: "varia
     <Text variant="caption2" color="tertiary" testID={kind ? `cap-inset-${kind}` : brand ? "cap-inset-brand" : "cap-inset"}>
       {JSON.stringify(insets)}
     </Text>
+  )
+}
+
+/** A small page control and a card beside the measures their helpers give, to set room round them by. */
+function MetricsProbe({ android = false }: { android?: boolean }) {
+  const theme = useTheme()
+  const id = android ? "metrics-android" : "metrics"
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ alignItems: "center" }}>
+        <PageControl count={3} defaultValue={0} size="sm" background="minimal" testID={`${id}-pages`} />
+      </View>
+      <Card testID={`${id}-card`}>
+        <Card.Header testID={`${id}-card-header`}>
+          <Card.Title>Weekly summary</Card.Title>
+        </Card.Header>
+        <Card.Content testID={`${id}-card-content`}>
+          <View style={{ height: 20 }} />
+        </Card.Content>
+      </Card>
+      <Text variant="caption2" color="tertiary" testID={`${id}-values`}>
+        {JSON.stringify({ pages: pageControlMetrics(theme, "sm"), card: cardMetrics(theme, "md") })}
+      </Text>
+    </View>
   )
 }
 

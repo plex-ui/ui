@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.71.0 (2026-12-02)
+
+### Added
+
+- `pageControlMetrics(theme, size)` (see [`PageControl`](/react-native/components/page-control)): the measures the control draws at a size: its dots, their gap, the room it takes across them, and `inset`, the room between its edge and its dots (5.5 at `sm` on iOS, 6 on Android). With them, the dots can stand a given distance from a picture over them and from the words under them.
+- `cardMetrics(theme, size)` (see [`Card`](/react-native/components/card)): a card's `inset` and the `gap` between its parts at a size, so a part can give some of the gap back.
+
+### Fixed
+
+- [`Badge`](/react-native/components/badge) `glint` on a flat label runs in the label's ink, as the docs said: it was white, and hard to see on a light screen. It stays white on a label in glass (Codex on 0.70.0).
+
 ## @plexui/react-native 0.70.0 (2026-12-02)
 
 ### Added
