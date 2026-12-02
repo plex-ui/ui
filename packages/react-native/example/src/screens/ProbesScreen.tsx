@@ -1718,10 +1718,21 @@ function PagerDragProbe() {
             </Button>
             {/* A control that drags itself: its drag is not the pager's */}
             {name === "One" ? <Slider value={level} onChange={setLevel} style={{ width: 200 }} testID="pager-drag-slider" /> : null}
+            {/* A row that scrolls across on its own page: a wheel over it scrolls the row, not the pages */}
+            {name === "Two" ? (
+              <ScrollView horizontal style={{ alignSelf: "stretch", flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }} testID="pager-drag-row">
+                {Array.from({ length: 12 }, (_, index) => (
+                  <Text key={index} style={{ width: 64 }}>{`Item ${index}`}</Text>
+                ))}
+              </ScrollView>
+            ) : null}
           </View>
         ))}
       </Pager>
       <Text variant="footnote" color="secondary" testID="pager-drag-state">{`Page ${page}, pressed ${pressed}, level ${Math.round(level)}`}</Text>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setPage(2)} testID="pager-drag-last">
+        Show the last page
+      </Button>
     </View>
   )
 }

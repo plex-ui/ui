@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.92.2 (2026-12-02)
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser under a trackpad or a wheel: a scroll across inside a page (a row of chips, a pager or a carousel on the page) takes the wheel over it, and the pages stay. A swipe longer than a page is held at the next page rather than running past it and coming back. A page set from outside while a swipe is settling is where the pages go.
+
 ## @plexui/react-native 0.92.1 (2026-12-02)
 
 ### Fixed

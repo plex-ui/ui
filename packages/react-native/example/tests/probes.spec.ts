@@ -3011,7 +3011,9 @@ test("an elastic scroll under a trackpad's swipe: its inertia bounces the end a 
 /**
  * Pager under a trackpad's swipe with its inertia, as a finger's swipe on a phone: one page a swipe, the pages
  * following the fingers and settling on the next page as they lift, the inertia eaten (never a second page, never
- * back); short of a third and slow, back on the page it left; a wheel's notch turns a page.
+ * back), a swipe longer than a page held at the next; short of a third and slow, back on the page it left; a wheel's
+ * notch turns a page. A row scrolling across on a page takes the wheel over it, and a page set from outside while a
+ * swipe is settling is where the pages go.
  */
 test("a pager under a trackpad's swipe turns one page, its inertia eaten, never moving back", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
@@ -3019,9 +3021,12 @@ test("a pager under a trackpad's swipe turns one page, its inertia eaten, never 
   await pager.scrollIntoViewIfNeeded()
   const frame = await box(page, "pager-drag")
   const state = page.getByTestId("pager-drag-state")
+  const scrolled = () =>
+    pager.evaluate((root) => (Array.from(root.querySelectorAll<HTMLElement>("*")).find((node) => /auto|scroll/.test(getComputedStyle(node).overflowX)) ?? root).scrollLeft)
   await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  // A swipe longer than a page is held at the next, and never pulled back to it
   await sampleFrames(page, "pager-drag", "scroll")
-  await trackpadSwipe(page, 24)
+  await trackpadSwipe(page, 24, 24)
   await expect(state).toContainText("Page 1,")
   await page.waitForTimeout(700)
   const values = await stopFrames(page)
@@ -3031,16 +3036,46 @@ test("a pager under a trackpad's swipe turns one page, its inertia eaten, never 
   expect(Math.max(...back)).toBeLessThan(0.5)
   const stride = values[values.length - 1]
   expect(stride).toBeGreaterThan(frame.width * 0.8)
+  // Back the other way, a swipe's length
+  await sampleFrames(page, "pager-drag", "scroll")
+  await trackpadSwipe(page, -24)
+  await expect(state).toContainText("Page 0,")
+  await page.waitForTimeout(700)
+  const longer = await stopFrames(page)
+  const forth = longer.slice(1).map((value, i) => value - longer[i])
+  expect(Math.max(...forth)).toBeLessThan(0.5)
+  expect(Math.min(...longer)).toBeGreaterThan(-0.5)
   // A short slow swipe goes back to its page
   for (let i = 0; i < 4; i++) {
     await page.mouse.wheel(8, 0)
     await page.waitForTimeout(40)
   }
   await page.waitForTimeout(700)
-  await expect(state).toContainText("Page 1,")
+  await expect(state).toContainText("Page 0,")
   // A wheel's notch turns a page
   await page.mouse.wheel(100, 0)
+  await expect(state).toContainText("Page 1,")
+  await page.waitForTimeout(500)
+  // A row across on the page scrolls under the wheel; the pages stay
+  const row = page.getByTestId("pager-drag-row")
+  const rowBox = (await row.boundingBox())!
+  await page.mouse.move(rowBox.x + rowBox.width / 2, rowBox.y + rowBox.height / 2)
+  const pagesAt = await scrolled()
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(30, 0)
+    await page.waitForTimeout(16)
+  }
+  await expect.poll(() => row.evaluate((node) => node.scrollLeft)).toBeGreaterThan(20)
+  await page.waitForTimeout(500)
+  expect(await scrolled()).toBeCloseTo(pagesAt, 0)
+  await expect(state).toContainText("Page 1,")
+  // A page set from outside while a swipe is settling: the pages go there
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  await page.mouse.wheel(-30, 0)
+  await page.getByTestId("pager-drag-last").evaluate((node) => (node as HTMLElement).click())
+  await page.waitForTimeout(900)
   await expect(state).toContainText("Page 2,")
+  expect(await scrolled()).toBeCloseTo(stride * 2, 0)
 })
 
 /** A paging ElasticScrollView: the mouse drag follows the pointer and rests on a page; the caller's transform stays under a stretch. */
