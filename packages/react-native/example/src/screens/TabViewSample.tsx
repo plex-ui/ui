@@ -1,5 +1,5 @@
-import { Button, TabView, Text, useTabBarMetrics, useTheme } from "@plexui/react-native"
-import { Grid, Home, Pulse, Stack } from "@plexui/react-native/icons"
+import { Button, TabView, Text, useTabViewScreen, useTheme } from "@plexui/react-native"
+import { Grid, Home, Music, PlayCircle, Pulse, Stack } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { Modal, Platform, ScrollView, View } from "react-native"
 
@@ -7,9 +7,9 @@ const HUES = [0, 30, 60, 120, 180, 210, 260, 300, 330, 20, 90, 200, 280, 350]
 
 /** A tab's screen: a title over colored rows, for the glass to show what passes under it. */
 function Page({ title, onClose }: { title: string; onClose: () => void }) {
-  const metrics = useTabBarMetrics()
+  const { scrollProps, bottom } = useTabViewScreen()
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: metrics.top + 16 }}>
+    <ScrollView {...scrollProps} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: bottom + 16 }}>
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: Platform.OS === "ios" ? 0 : 48 }}>
         <Text variant="largeTitle" weight="bold">
           {title}
@@ -22,6 +22,19 @@ function Page({ title, onClose }: { title: string; onClose: () => void }) {
         <View key={hue} style={{ height: 72, borderRadius: 16, backgroundColor: `hsl(${hue}, 70%, 60%)` }} />
       ))}
     </ScrollView>
+  )
+}
+
+/** A mini player: the accessory over the tabs, beside them once they minimize. */
+function NowPlaying({ placement }: { placement: "regular" | "inline" }) {
+  return (
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16 }}>
+      <Music size={20} />
+      <Text variant="subheadline" weight="medium" numberOfLines={1} style={{ flex: 1 }}>
+        {placement === "inline" ? "Blinding Lights" : "Blinding Lights · The Weeknd"}
+      </Text>
+      <PlayCircle size={24} />
+    </View>
   )
 }
 
@@ -42,7 +55,13 @@ export function TabViewSample() {
         </Button>
       ) : null}
       <Modal visible={open != null} presentationStyle="fullScreen" animationType="slide" onRequestClose={close}>
-        <TabView value={tab} onValueChange={setTab} system={open === "system"}>
+        <TabView
+          value={tab}
+          onValueChange={setTab}
+          system={open === "system"}
+          minimizeBehavior="onScrollDown"
+          accessory={(placement) => <NowPlaying placement={placement} />}
+        >
           <TabView.Tab value="home" label="Home" icon={<Home />}>
             <Page title="Home" onClose={close} />
           </TabView.Tab>

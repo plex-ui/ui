@@ -62,7 +62,15 @@ export {
   type TabBarProps,
   type TabBarSearch,
 } from "./components/TabBar/TabBar"
-export { TabView, type TabViewProps, type TabViewTabProps } from "./components/TabView/TabView"
+export {
+  TabView,
+  useTabViewScreen,
+  type TabViewAccessoryPlacement,
+  type TabViewMinimizeBehavior,
+  type TabViewProps,
+  type TabViewScreen,
+  type TabViewTabProps,
+} from "./components/TabView/TabView"
 export {
   SegmentedControl,
   type SegmentedControlBadgeProp,

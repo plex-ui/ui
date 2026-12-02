@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.79.0 (2026-12-02)
+
+### Added
+
+- [`TabView`](/react-native/components/tab-view) `accessory`: content in a glass capsule over the tabs, iOS 26's bottom accessory (a mini player), beside the tabs once they minimize; a function takes where it stands, `"regular"` or `"inline"`. On iOS it is the system's own accessory, the kit's content in its glass.
+- [`TabView`](/react-native/components/tab-view) `minimizeBehavior="onScrollDown"`: the bar minimizes while a screen scrolls down and comes back when it scrolls up, the selected tab alone in a circle, the accessory beside it. On iOS it is UIKit's own minimizing (`tabBarMinimizeBehavior`), its glass flowing from one shape into the other, and the system's bar watches a screen's ScrollView itself; the kit's bar follows a ScrollView that takes `useTabViewScreen().scrollProps`. Android's bar does not minimize.
+- `useTabViewScreen()`: for a tab's screen, the props its ScrollView takes and `bottom`, the room the kit's bar takes under it (0 under the system's bar, whose room `contentInsetAdjustmentBehavior="automatic"` takes).
+
 ## @plexui/react-native 0.78.0 (2026-12-02)
 
 ### Added

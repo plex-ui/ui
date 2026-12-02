@@ -125,7 +125,12 @@ export type NativeTabsModule = {
       onTabSelectionPrevented?: (event: { nativeEvent: { selectedScreenKey: string; provenance: number; preventedScreenKey: string } }) => void
       colorScheme?: "light" | "dark" | "inherit"
       nativeContainerStyle?: { backgroundColor?: string }
-      ios?: { tabBarTintColor?: string }
+      ios?: {
+        tabBarTintColor?: string
+        tabBarMinimizeBehavior?: "automatic" | "never" | "onScrollDown" | "onScrollUp"
+        // Drawn twice, for the accessory over the tabs and for the one inline beside the minimized tabs
+        bottomAccessory?: (environment: "regular" | "inline") => ReactNode
+      }
       children?: ReactNode
     }
   >

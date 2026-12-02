@@ -41,7 +41,7 @@ function Rows({ section }: { section: string }) {
  * Android the artwork is a 40dp disc of the accent at 10%, 8 inside the glass capsule and concentric with it, and
  * both controls are filled symbols
  */
-function NowPlaying() {
+export function NowPlaying() {
   const theme = useTheme();
   const android = theme.isAndroid;
   return (

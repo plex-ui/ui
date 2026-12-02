@@ -6,7 +6,7 @@ metaDescription: "A view of tabs and their screens for React Native: on iOS the 
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
-export const overviewCode = `import { List, ListItem, TabView, Toolbar, useTabBarMetrics } from "@plexui/react-native"
+export const overviewCode = `import { List, ListItem, TabView, Toolbar, useTabViewScreen } from "@plexui/react-native"
 import { Home, Mic, Sparkles, Stack } from "@plexui/react-native/icons"
 
 const [tab, setTab] = useState("home")
@@ -15,18 +15,28 @@ const [selectionColor, setSelectionColor] = useState<"primary" | "accent">("prim
 const [search, setSearch] = useState(false)
 const [badge, setBadge] = useState(false)
 const [badgeColor, setBadgeColor] = useState<"danger" | "accent">()
+const [accessory, setAccessory] = useState(false)
+const [minimizeBehavior, setMinimizeBehavior] = useState<"never" | "onScrollDown">("never") // iOS
 
-// A tab's screen: its top bar and rows, clear of the tab bar
+// A tab's screen: its top bar and rows, clear of the tab bar; its scroll minimizes the bar
 function Section({ title }: { title: string }) {
-  const { top } = useTabBarMetrics()
+  const { scrollProps, bottom } = useTabViewScreen()
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: top }}>
+    <ScrollView {...scrollProps} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: bottom }}>
       <List>{/* the section's rows */}</List>
     </ScrollView>
   )
 }
 
-<TabView value={tab} onValueChange={setTab} labels={labels} selectionColor={selectionColor} badgeColor={badgeColor}>
+<TabView
+  value={tab}
+  onValueChange={setTab}
+  labels={labels}
+  selectionColor={selectionColor}
+  badgeColor={badgeColor}
+  accessory={accessory ? <NowPlaying /> : undefined}
+  minimizeBehavior={minimizeBehavior}
+>
   <TabView.Tab value="home" label="Home" icon={<Home />}>
     <Section title="Home" />
   </TabView.Tab>
@@ -58,6 +68,7 @@ For a bar the app places over its own screens, use [Tab Bar](/react-native/compo
   <p>A tab view holds the top-level sections of an app and their screens: each <code>TabView.Tab</code> is a destination, a <code>value</code>, a <code>label</code> and an <code>icon</code>, and its children are its screen. Control the selected tab with <code>value</code> and <code>onValueChange</code>, or let the view keep it from <code>defaultValue</code> (the first tab). A screen mounts when it is first shown and stays, so a list keeps its scroll when a person comes back to it. The example is a whole screen: each tab a top bar named by its section over its rows; its settings change the tabs in place.</p>
   <p>On iOS the tab bar is the system's own: UIKit's UITabBarController, through react-native-screens (4.30, in Expo Go since SDK 58). Its Liquid Glass, the lens that lifts out of the selected tab and follows a drag, the springs and VoiceOver are iOS's, exactly as a native app draws them. The tabs keep the kit's look: each Plex UI icon is drawn into an image at the screen's scale and handed to the bar as a template, so it takes the bar's colors as an SF Symbol does, and the labels are in the theme's face (Inter by default) at 10pt, semibold. The screens' ScrollViews take the bar's room themselves with <code>contentInsetAdjustmentBehavior="automatic"</code>. The bar follows the theme's scheme, light or dark, whatever the device's. Without react-native-screens, with <code>system={false}</code>, on Android and in a browser, the kit's <a href="/react-native/components/tab-bar">Tab Bar</a> stands over the screens instead, the same tabs in the same places; a screen then keeps clear of it with <code>useTabBarMetrics().top</code>.</p>
   <p>Every tab is in the primary label and the selected one sits on a pill, as iOS 27.2 draws a bar tinted <code>.primary</code>; <code>selectionColor="accent"</code> draws the selected tab in the accent (by default the ThemeProvider's <code>selectionColor</code>). <code>labels="hidden"</code> shows the tabs by their symbols alone, each label still its tab's name for VoiceOver. A tab with <code>role="search"</code> is the search tab, in a glass circle of its own at the trailing end, as iOS 26 places a UISearchTab (on iOS 27 the system sets it apart while it activates search, which the view asks for); without an <code>icon</code> it shows the kit's magnifier. A tab's <code>badge</code> shows a count or a short word in a capsule over its symbol: iOS's red, or the accent with <code>badgeColor="accent"</code>; 0 shows none and <code>true</code> an empty capsule. A <code>disabled</code> tab cannot be selected; the kit's bar draws it in the disabled color, and iOS's glass bar, which keeps its items' colors to itself, as the others.</p>
+  <p><code>accessory</code> is content in a glass capsule over the tabs, iOS 26's bottom accessory (a mini player); a function takes where it stands, <code>"regular"</code> over the tabs or <code>"inline"</code> beside them, to show less there. With <code>minimizeBehavior="onScrollDown"</code> the bar minimizes while a screen scrolls down and comes back when it scrolls up: the selected tab alone in a circle, the accessory beside it, the search circle at the end. On iOS both are the system's, its glass flowing from one shape into the other; the system's bar watches a screen's ScrollView itself. The kit's bar follows a ScrollView that takes <code>useTabViewScreen().scrollProps</code>, and <code>useTabViewScreen().bottom</code> is the room it takes under a screen (0 under the system's bar). Android's bar does not minimize.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="tab-view/Overview" />
 </ComponentPreview>
@@ -83,6 +94,8 @@ In a browser the view draws the kit's Tab Bar over the screens, as on Android.
   { prop: "labels", type: '"visible" | "hidden"', default: '"visible"', description: "hidden shows the tabs by their symbols alone; each label stays its tab's accessible name" },
   { prop: "selectionColor", type: '"primary" | "accent"', default: "the ThemeProvider's selectionColor", description: "The selected tab's color: primary, the label color, or accent" },
   { prop: "badgeColor", type: '"danger" | "accent"', description: "The badges' color: iOS's red, or the accent; a tab's own badgeColor wins" },
+  { prop: "accessory", type: 'ReactNode | ((placement: "regular" | "inline") => ReactNode)', description: "Content in a glass capsule over the tabs (iOS 26's bottom accessory); minimized, beside them" },
+  { prop: "minimizeBehavior", type: '"never" | "onScrollDown"', default: '"never"', description: "iOS: onScrollDown minimizes the bar while a screen scrolls down and expands it when it scrolls back up" },
   { prop: "children", type: "ReactNode", description: "TabView.Tab elements" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the view, which fills its parent (flex: 1)" },
   { prop: "testID", type: "string", description: "Test id" },
@@ -101,6 +114,13 @@ In a browser the view draws the kit's Tab Bar over the screens, as on Android.
   { prop: "onPress", type: "() => void", description: "Called when a person selects the tab" },
   { prop: "children", type: "ReactNode", description: "The tab's screen" },
   { prop: "testID", type: "string", description: "Test id of the tab's item" },
+]} />
+
+### useTabViewScreen
+
+<PropsTable data={[
+  { prop: "scrollProps", type: "{ onScroll?, scrollEventThrottle? }", description: "For a screen's ScrollView: the kit's bar minimizes as it scrolls; empty under the system's bar, which watches the scroll itself" },
+  { prop: "bottom", type: "number", description: "The room the kit's bar takes under a screen, up to its highest capsule; 0 under the system's bar, whose room contentInsetAdjustmentBehavior=\"automatic\" takes" },
 ]} />
 
 On iOS the bar is UIKit's, so VoiceOver reads it as a native tab bar: each tab by its label, its badge after it, the selected one as selected. The kit's Tab Bar is a tab list named Tabs, each tab a tab with its selected state.
