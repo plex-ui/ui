@@ -62,7 +62,7 @@ export const Overview = docsDemo(function Overview() {
         {!counter && <Segments name="leading" options={LEADING_OPTIONS} value={leading} onChange={setLeading} />}
         {!counter && !onPress && <DemoControlBoolean name="onRemove" value={onRemove} onChange={setOnRemove} />}
         {!counter && <DemoControlBoolean name="onPress" value={onPress} onChange={setOnPress} />}
-        <DemoControlSelect name="weight" options={WEIGHTS} value={weight} onChange={setWeight} />
+        <Segments name="weight" options={WEIGHTS} value={weight} onChange={setWeight} />
         {!counter && <Segments name="textCase" options={CASES} value={textCase} onChange={setTextCase} />}
       </div>
       <RNScreen minHeight={168}>
@@ -128,7 +128,7 @@ export const OverContent = docsDemo(function OverContent() {
         <Segments name="size" options={SIZES} value={size} onChange={setSize} />
         <Segments name="mobileMaterial" options={MATERIALS_OVER} value={material} onChange={setMaterial} />
         <Segments name="leading" options={LEADING_OPTIONS} value={leading} onChange={setLeading} />
-        <DemoControlSelect name="weight" options={WEIGHTS} value={weight} onChange={setWeight} />
+        <Segments name="weight" options={WEIGHTS} value={weight} onChange={setWeight} />
         <Segments name="textCase" options={CASES} value={textCase} onChange={setTextCase} />
         <DemoControlBoolean name="glint" value={glint} onChange={setGlint} />
         {glint && <Segments name="glint color" options={GLINT_COLORS} value={glintColor} onChange={setGlintColor} />}

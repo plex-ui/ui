@@ -362,8 +362,8 @@ function BadgeView({
   // The case asked for, by the reader's language rules
   const cased = (text: string) => (textCase === "lowercase" ? text.toLocaleLowerCase() : textCase === "uppercase" ? text.toLocaleUpperCase() : text)
   // Words in lower case sit lower than words with capitals in the same box: they rise by half what the capitals pass the
-  // x-height, in the face the label is drawn in
-  const labelFamily = face?.fontFamily ?? (mono ? theme.monoFont.fontFamily : theme.font(labelWeight).fontFamily)
+  // x-height, in the face the label is drawn in (a counter and a label keep the kit's face, not the brand badge's)
+  const labelFamily = !fixed && face ? face.fontFamily : mono ? theme.monoFont.fontFamily : theme.font(labelWeight).fontFamily
   const lettersOf = { fontSize, fontFamily: typeof labelFamily === "string" ? labelFamily : undefined }
   const lowerShift = textCase === "lowercase" && !counter ? (theme.capHeight(lettersOf) - theme.xHeight(lettersOf)) / 2 : 0
   const label: TextProps = {

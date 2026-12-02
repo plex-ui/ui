@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.73.1 (2026-12-02)
+
+### Fixed
+
+- [`Badge`](/react-native/components/badge) `textCase="lowercase"` on a label or a counter raises the words by the kit's face, the one they are drawn in, not by a brand's `--badge-font-family` (which those two do not take).
+- `theme.capHeight` and `theme.xHeight` in a browser measure a face again once it loads, as `theme.capInset` does, when they are called without it.
+
 ## @plexui/react-native 0.73.0 (2026-12-02)
 
 ### Added

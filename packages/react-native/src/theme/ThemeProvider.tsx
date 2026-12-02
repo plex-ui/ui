@@ -222,13 +222,7 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
   const document = page?.document
   if (!document) return null
   const key = `${stack}|${fontSize}|${lineHeight}`
-  if (!watchingFaces) {
-    watchingFaces = true
-    document.fonts?.addEventListener?.("loadingdone", () => {
-      measuredInsets.clear()
-      measuredHeights.clear()
-    })
-  }
+  watchFaces(document)
   const known = measuredInsets.get(key)
   if (known !== undefined) return known
   if (measuringCanvas === undefined) measuringCanvas = document.createElement("canvas").getContext?.("2d") ?? null
@@ -246,12 +240,22 @@ function measuredInset(stack: string, fontSize: number, lineHeight: number) {
 }
 
 const measuredHeights = new Map<string, { cap: number; x: number }>()
+/** Once a face loads, what was measured in its fallback is measured again: the insets and the letters' heights alike. */
+function watchFaces(document: { fonts?: { addEventListener?: (type: string, listener: () => void) => void } }) {
+  if (watchingFaces) return
+  watchingFaces = true
+  document.fonts?.addEventListener?.("loadingdone", () => {
+    measuredInsets.clear()
+    measuredHeights.clear()
+  })
+}
 /** In a browser, the cap height and the x-height of a stack at a size, as the browser draws it: the face it takes, measured. */
 function measuredLetters(stack: string, fontSize: number) {
   const page = webPage()
   const document = page?.document
   if (!document) return null
   const key = `${stack}|${fontSize}`
+  watchFaces(document)
   const known = measuredHeights.get(key)
   if (known) return known
   if (measuringCanvas === undefined) measuringCanvas = document.createElement("canvas").getContext?.("2d") ?? null
