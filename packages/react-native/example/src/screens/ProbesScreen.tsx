@@ -577,6 +577,10 @@ export function ProbesScreen() {
       <SheetSearchProbe />
       <EmojiPanelProbe />
       <ComposerKeysProbe />
+      {/* A long count on the button down keeps its digits, wider than the button */}
+      <View style={{ paddingTop: 64 }} testID="probe-scroll-count">
+        <Composer value="" onChangeText={() => undefined} onVoice={() => undefined} scrollButton={{ onPress: () => undefined, count: 12345 }} testID="probe-count" />
+      </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {[
           ["Albums", "open-select-sheet"],

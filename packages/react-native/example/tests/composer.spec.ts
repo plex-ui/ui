@@ -375,7 +375,7 @@ const fromEnd = (page: Page) => page.getByTestId("room-transcript").evaluate((el
  * Scrolled back from its end, a conversation offers a way back down, as the messenger's: a glass circle of 40 with a
  * chevron down, its end in line with the microphone's and 12 over the composer's row; a press takes the transcript to
  * its end and the button fades away. On Android a tonal circle of 40. The messages come in meanwhile are counted on
- * it, the messenger's unread badge centered over its top edge (Material's at its top end corner on Android), and read
+ * it, the messenger's unread badge centered over it, its top 7 over the button's (Material's at its top end corner on Android), and read
  * after its name.
  */
 for (const platform of ["ios", "android"] as const) {
@@ -403,7 +403,8 @@ for (const platform of ["ios", "android"] as const) {
     const badge = (await count.locator("div").first().boundingBox())!
     if (platform === "ios") {
       expect(Math.abs(badge.x + badge.width / 2 - (box.x + box.width / 2))).toBeLessThan(1)
-      expect(Math.abs(badge.y + badge.height / 2 - box.y)).toBeLessThan(1.5)
+      // The messenger's: its top 7 over the button's
+      expect(Math.abs(badge.y - (box.y - 7))).toBeLessThan(1)
     } else {
       expect(Math.abs(badge.y - (box.y - 4))).toBeLessThan(1)
       expect(Math.abs(badge.x + badge.width - (box.x + box.width + 4))).toBeLessThan(1)
@@ -411,6 +412,41 @@ for (const platform of ["ios", "android"] as const) {
     await button.click()
     await expect.poll(() => fromEnd(page), { timeout: 3000 }).toBeLessThan(2)
     await expect(button).toHaveCount(0, { timeout: 3000 })
+  })
+
+  test(`${platform}: a long count on the button down is shortened as the messenger's and keeps its digits`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const button = page.getByTestId("probe-count-scroll")
+    await button.scrollIntoViewIfNeeded()
+    await expect(button).toHaveAccessibleName("Scroll to the End, 12345")
+    const count = page.getByTestId("probe-count-scroll-count")
+    await expect(count).toHaveText("12K")
+    await expect.poll(async () => Math.round((await button.boundingBox())!.width), { timeout: 3000 }).toBe(40)
+    const box = (await button.boundingBox())!
+    const badge = (await count.locator("div").first().boundingBox())!
+    // Its words whole, not cut to an ellipsis
+    const cut = await count.evaluate((element) => [...element.querySelectorAll("div")].some((each) => each.scrollWidth > each.clientWidth + 0.5))
+    expect(cut).toBe(false)
+    if (platform === "ios") expect(Math.abs(badge.x + badge.width / 2 - (box.x + box.width / 2))).toBeLessThan(1)
+    else expect(Math.abs(badge.x + badge.width - (box.x + box.width + 4))).toBeLessThan(1)
+  })
+
+  test(`${platform}: the Room keeps its messages in the order they came, the others' after the reader's own`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "room" })
+    const input = page.getByTestId("room-composer-input")
+    await input.click()
+    await input.fill("Mine first")
+    await page.getByTestId("room-composer-send").click()
+    await input.blur()
+    await expect(page.getByTestId("room-transcript")).toContainText("Mine first")
+    await expect.poll(() => fromEnd(page), { timeout: 3000 }).toBeLessThan(2)
+    await page.waitForTimeout(100)
+    await scrollUp(page, 600)
+    await expect(page.getByTestId("room-composer-scroll-count")).toHaveText("1", { timeout: 4000 })
+    // The one that came after it stands after it, the transcript's last
+    const last = await page.getByTestId("room-transcript").evaluate((element) => [...(element.firstElementChild?.children ?? [])].slice(-2).map((each) => each.textContent ?? ""))
+    expect(last[0]).toContain("Mine first")
+    expect(last[1]).toContain("I'll drive")
   })
 }
 

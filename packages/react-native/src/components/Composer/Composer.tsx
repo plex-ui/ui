@@ -26,6 +26,7 @@ import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Badge } from "../Badge/Badge"
+import { formatConversationCount } from "../ConversationList/ConversationList"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialSend } from "../Icon/material"
@@ -82,8 +83,10 @@ export type ComposerProps = {
    * 40 with a chevron down, its end in line with the row's last button and 12 over the row; on Android a tonal icon
    * button of 40dp there. Pass it while the transcript is scrolled up from its end (it comes and goes with a fade), and
    * scroll there in its `onPress`. `count`, the messages come in while scrolled up, stands on it as the messenger's
-   * unread badge: the kit's counter in the accent, centered over its top edge on iOS, at its top end corner on Android
-   * as Material's badge; a screen reader reads it after the label ("Scroll to the End, 3"), so the label leaves it out.
+   * unread badge: the kit's counter in the accent, centered over it on iOS with its top 7 over the button's (as the
+   * messenger's, measured), at its top end corner on Android as Material's badge; a long count shortened as the
+   * messenger's (1.5K, 12K). A screen reader reads it whole after the label ("Scroll to the End, 3"), so the label
+   * leaves it out.
    */
   scrollButton?: { onPress: () => void; accessibilityLabel?: string; count?: number }
   /** The lines the field grows to before its text scrolls. @default 6 */
@@ -672,7 +675,7 @@ function ScrollButton({
           style={[styles.scrollBadge, theme.isAndroid ? styles.scrollBadgeEnd : styles.scrollBadgeTop]}
           testID={testID ? `${testID}-count` : undefined}
         >
-          <Badge variant="counter">{String(unread)}</Badge>
+          <Badge variant="counter">{formatConversationCount(unread)}</Badge>
         </View>
       ) : null}
     </Animated.View>
@@ -773,8 +776,9 @@ const styles = StyleSheet.create({
   // The count over the button: centered on its top edge (a counter of 20.666), as the messenger's; on Android over its
   // top end corner, as Material's badge on an icon
   scrollBadge: { position: "absolute" },
-  scrollBadgeTop: { top: -10.333, left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
-  scrollBadgeEnd: { top: -4, end: -4 },
+  // Boxes wider than the button, so a long count keeps its digits: centered over it on iOS, from its end on Android
+  scrollBadgeTop: { top: -7, left: -100, right: -100, flexDirection: "row", justifyContent: "center" },
+  scrollBadgeEnd: { top: -4, end: -4, width: 200, flexDirection: "row", justifyContent: "flex-end" },
   under: { position: "absolute", top: "100%", left: 0, right: 0 },
   floating: { position: "absolute", left: 0, right: 0 },
   disabled: { opacity: 0.5 },

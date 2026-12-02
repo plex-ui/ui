@@ -34,7 +34,8 @@ function Room() {
   const inset = useToolbarInset()
   const leave = useContext(LeaveContext)
   const [draft, setDraft] = useState("")
-  const [sent, setSent] = useState<string[]>([])
+  // The transcript after the first 24, in the order it came: the others' messages and the reader's own
+  const [later, setLater] = useState<{ text: string; outgoing: boolean }[]>([])
   const scroller = useRef<ScrollViewInstance>(null)
   const [away, setAway] = useState(false)
   // While the reader is scrolled back, the others write on: a message every 2 seconds, counted on the button down
@@ -44,16 +45,24 @@ function Room() {
     const timer = setInterval(() => setUnread((count) => Math.min(count + 1, 99)), 2000)
     return () => clearInterval(timer)
   }, [away])
+  // Each one that comes joins the transcript at once (the reader sees it on going down); the count on the button falls
+  // to none at the end
   const [arrived, setArrived] = useState(0)
-  if (!away && unread > 0) {
-    setArrived((count) => count + unread)
-    setUnread(0)
+  if (unread > arrived) {
+    const come = Array.from({ length: unread - arrived }, (_, index) => ({ text: WORDS[(later.length + index + 3) % WORDS.length], outgoing: false }))
+    setLater((was) => [...was, ...come])
+    setArrived(unread)
   }
-  const later = Array.from({ length: arrived + unread }, (_, index) => WORDS[(index + 3) % WORDS.length])
-  const messages = [...Array.from({ length: 24 }, (_, index) => WORDS[index % WORDS.length]), ...later, ...sent]
+  if (!away && unread > 0) {
+    setUnread(0)
+    setArrived(0)
+  }
+  const messages = [...Array.from({ length: 24 }, (_, index) => ({ text: WORDS[index % WORDS.length], outgoing: index % 3 === 2 })), ...later]
   // The transcript stays at its end as the bars and the composer take their room (and the keys theirs), unless scrolled up
   const awayRef = useRef(away)
-  awayRef.current = away
+  useEffect(() => {
+    awayRef.current = away
+  })
   const toEnd = () => {
     if (!awayRef.current) requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false }))
   }
@@ -72,8 +81,7 @@ function Room() {
         contentContainerStyle={{ paddingTop: inset.top + 8, paddingBottom: inset.bottom + 8 }}
         testID="room-transcript"
       >
-        {messages.map((text, index) => {
-          const outgoing = (index < 24 && index % 3 === 2) || index >= 24 + later.length
+        {messages.map(({ text, outgoing }, index) => {
           return (
             <Message
               key={index}
@@ -102,7 +110,7 @@ function Room() {
         onChangeText={setDraft}
         onSend={() => {
           const text = draft.trim()
-          if (text) setSent((was) => [...was, text])
+          if (text) setLater((was) => [...was, { text, outgoing: true }])
           setDraft("")
         }}
         canvasColor={canvas}
