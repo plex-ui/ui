@@ -5,7 +5,7 @@ import { useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { TextVariant } from "../../theme/typography"
-import { textStyle } from "../Text/Text"
+import { textColor, textStyle } from "../Text/Text"
 
 /** A hidden line's width: points, or a share of the spoiler's width (`"60%"`). */
 export type SpoilerLine = number | `${number}%`
@@ -15,7 +15,7 @@ export type SpoilerProps = {
   lines?: SpoilerLine[]
   /** The text the lines stand for: its line height sets each line's room and its size the ink's band. @default "body" */
   variant?: TextVariant
-  /** The ink's color: the label's (`primary`) or the secondary label's, as the text it hides. @default "primary" */
+  /** The ink's color: Text's `primary` or `secondary`, as the text it hides is drawn. @default "primary" */
   tone?: "primary" | "secondary"
   /** Called on a press: the app shows the text. Without it the ink takes no press. */
   onPress?: () => void
@@ -75,7 +75,8 @@ function dust(shape: string) {
 export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", onPress, "aria-label": label = "Hidden text", testID, style }: SpoilerProps) {
   const theme = useTheme()
   const { fontSize = 17, lineHeight = 22 } = textStyle(theme, { variant })
-  const ink = tone === "secondary" ? theme.colors.textSecondary : theme.colors.text
+  // The text's own color for its tone, as Text draws it: the secondary label is the phone's on iOS
+  const ink = textColor(theme, tone)
   const [width, setWidth] = useState(0)
   // Right to left the lines start at the right, as the words they hide
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()

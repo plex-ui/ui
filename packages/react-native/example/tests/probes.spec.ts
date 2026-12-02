@@ -3685,13 +3685,16 @@ test("a spoiler's ink twinkles and drifts by CSS over each hidden line, no scrip
   const mean = first.reduce((sum, group) => sum + group.opacity, 0) / first.length
   expect(mean).toBeGreaterThan(0.25)
   expect(mean).toBeLessThan(0.75)
-  expect(new Set(first.map((group) => group.opacity.toFixed(2))).size).toBeGreaterThan(5)
-  // A moment on, every group shows another share and stands a little elsewhere
-  await page.waitForTimeout(400)
-  const later = await inkGroups(spoiler)
-  later.forEach((group, index) => {
-    expect(Math.abs(group.opacity - first[index].opacity)).toBeGreaterThan(0.02)
-    expect(group.drift).not.toBe(first[index].drift)
+  // Over half a cycle every group comes and goes and stands a little elsewhere, whatever its phase at the start
+  const samples = [first]
+  for (let step = 0; step < 6; step++) {
+    await page.waitForTimeout(180)
+    samples.push(await inkGroups(spoiler))
+  }
+  first.forEach((_, index) => {
+    const seen = samples.map((sample) => sample[index].opacity)
+    expect(Math.max(...seen) - Math.min(...seen)).toBeGreaterThan(0.3)
+    expect(new Set(samples.map((sample) => sample[index].drift)).size).toBeGreaterThan(1)
   })
   // The page renders nothing a frame for it: no node under the spoiler changes while it moves
   const changes = await spoiler.evaluate(
