@@ -1,0 +1,106 @@
+---
+title: Tab View
+description: "Tabs with their screens: the system's own tab bar on iOS, the kit's elsewhere."
+metaDescription: "A view of tabs and their screens for React Native: on iOS the system's own tab bar (UITabBarController through react-native-screens), its Liquid Glass, lens and search circle, with Plex UI icons and the theme's face; on Android and the web the kit's Tab Bar over the screens."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { List, ListItem, TabView, Toolbar, useTabBarMetrics } from "@plexui/react-native"
+import { Home, Mic, Sparkles, Stack } from "@plexui/react-native/icons"
+
+const [tab, setTab] = useState("home")
+const [labels, setLabels] = useState<"visible" | "hidden">("visible")
+const [selectionColor, setSelectionColor] = useState<"primary" | "accent">("primary") // iOS
+const [search, setSearch] = useState(false)
+const [badge, setBadge] = useState(false)
+const [badgeColor, setBadgeColor] = useState<"danger" | "accent">()
+
+// A tab's screen: its top bar and rows, clear of the tab bar
+function Section({ title }: { title: string }) {
+  const { top } = useTabBarMetrics()
+  return (
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: top }}>
+      <List>{/* the section's rows */}</List>
+    </ScrollView>
+  )
+}
+
+<TabView value={tab} onValueChange={setTab} labels={labels} selectionColor={selectionColor} badgeColor={badgeColor}>
+  <TabView.Tab value="home" label="Home" icon={<Home />}>
+    <Section title="Home" />
+  </TabView.Tab>
+  <TabView.Tab value="new" label="New" icon={<Sparkles />} badge={badge ? 3 : undefined}>
+    <Section title="New" />
+  </TabView.Tab>
+  <TabView.Tab value="radio" label="Radio" icon={<Mic />} badge={badge ? "Live" : undefined}>
+    <Section title="Radio" />
+  </TabView.Tab>
+  <TabView.Tab value="library" label="Library" icon={<Stack />}>
+    <Section title="Library" />
+  </TabView.Tab>
+  {search ? (
+    <TabView.Tab value="search" label="Search" role="search">
+      <Section title="Search" />
+    </TabView.Tab>
+  ) : null}
+</TabView>`
+
+<UsageBlock>{`import { TabView } from "@plexui/react-native"`}</UsageBlock>
+
+For a bar the app places over its own screens, use [Tab Bar](/react-native/components/tab-bar).
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A tab view holds the top-level sections of an app and their screens: each <code>TabView.Tab</code> is a destination, a <code>value</code>, a <code>label</code> and an <code>icon</code>, and its children are its screen. Control the selected tab with <code>value</code> and <code>onValueChange</code>, or let the view keep it from <code>defaultValue</code> (the first tab). A screen mounts when it is first shown and stays, so a list keeps its scroll when a person comes back to it. The example is a whole screen: each tab a top bar named by its section over its rows; its settings change the tabs in place.</p>
+  <p>On iOS the tab bar is the system's own: UIKit's UITabBarController, through react-native-screens (4.30, in Expo Go since SDK 58). Its Liquid Glass, the lens that lifts out of the selected tab and follows a drag, the springs and VoiceOver are iOS's, exactly as a native app draws them. The tabs keep the kit's look: each Plex UI icon is drawn into an image at the screen's scale and handed to the bar as a template, so it takes the bar's colors as an SF Symbol does, and the labels are in the theme's face (Inter by default) at 10pt, semibold. The screens' ScrollViews take the bar's room themselves with <code>contentInsetAdjustmentBehavior="automatic"</code>. The bar follows the theme's scheme, light or dark, whatever the device's. Without react-native-screens, with <code>system={false}</code>, on Android and in a browser, the kit's <a href="/react-native/components/tab-bar">Tab Bar</a> stands over the screens instead, the same tabs in the same places; a screen then keeps clear of it with <code>useTabBarMetrics().top</code>.</p>
+  <p>Every tab is in the primary label and the selected one sits on a pill, as iOS 27.2 draws a bar tinted <code>.primary</code>; <code>selectionColor="accent"</code> draws the selected tab in the accent (by default the ThemeProvider's <code>selectionColor</code>). <code>labels="hidden"</code> shows the tabs by their symbols alone, each label still its tab's name for VoiceOver. A tab with <code>role="search"</code> is the search tab, in a glass circle of its own at the trailing end, as iOS 26 places a UISearchTab (on iOS 27 the system sets it apart while it activates search, which the view asks for); without an <code>icon</code> it shows the kit's magnifier. A tab's <code>badge</code> shows a count or a short word in a capsule over its symbol: iOS's red, or the accent with <code>badgeColor="accent"</code>; 0 shows none and <code>true</code> an empty capsule. A <code>disabled</code> tab cannot be selected; the kit's bar draws it in the disabled color, and iOS's glass bar, which keeps its items' colors to itself, as the others.</p>
+</>} code={overviewCode} previewMinHeight={168}>
+  <RNExample demo="tab-view/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 26 | Android |
+| --- | --- | --- |
+| Native component | Tab bar controller (UITabBarController), the system's own tab bar | Navigation bar over its screens: the kit's [Tab Bar](/react-native/components/tab-bar) |
+| Look | The system's glass capsule, lens, search circle and badges, the tabs' Plex UI icons as template images and the theme's face; the kit's Tab Bar without react-native-screens or with `system={false}` | The kit's glass capsule of tabs |
+
+In a browser the view draws the kit's Tab Bar over the screens, as on Android.
+
+## API
+
+### TabView
+
+<PropsTable data={[
+  { prop: "value", type: "string", description: "The selected tab (controlled); use with onValueChange" },
+  { prop: "defaultValue", type: "string", description: "The selected tab when it is first rendered; the first tab when there is none" },
+  { prop: "onValueChange", type: "(value: string) => void", description: "Called with the value of the tab a person selects; a value the app keeps sends the system's bar back to it" },
+  { prop: "system", type: "boolean", default: "true where react-native-screens exports Tabs", description: "iOS: the system's own tab bar (UITabBarController through react-native-screens); false draws the kit's Tab Bar over the screens, as Android and the web always do" },
+  { prop: "labels", type: '"visible" | "hidden"', default: '"visible"', description: "hidden shows the tabs by their symbols alone; each label stays its tab's accessible name" },
+  { prop: "selectionColor", type: '"primary" | "accent"', default: "the ThemeProvider's selectionColor", description: "The selected tab's color: primary, the label color, or accent" },
+  { prop: "badgeColor", type: '"danger" | "accent"', description: "The badges' color: iOS's red, or the accent; a tab's own badgeColor wins" },
+  { prop: "children", type: "ReactNode", description: "TabView.Tab elements" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the view, which fills its parent (flex: 1)" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### TabView.Tab
+
+<PropsTable data={[
+  { prop: "value", type: "string", description: "The value of the tab (required)" },
+  { prop: "label", type: "string", description: "The label under the symbol, and the tab's accessible name (required)" },
+  { prop: "icon", type: "ReactNode", description: "The symbol, a Plex UI icon; a search tab without one shows the kit's magnifier" },
+  { prop: "role", type: '"search"', description: "The search tab, in a glass circle of its own at the trailing end" },
+  { prop: "badge", type: "ReactNode", description: "A count or a short word over the symbol; true draws an empty capsule, 0 shows none" },
+  { prop: "badgeColor", type: '"danger" | "accent"', description: "The badge's color, over the view's badgeColor" },
+  { prop: "disabled", type: "boolean", default: "false", description: "The tab cannot be selected" },
+  { prop: "onPress", type: "() => void", description: "Called when a person selects the tab" },
+  { prop: "children", type: "ReactNode", description: "The tab's screen" },
+  { prop: "testID", type: "string", description: "Test id of the tab's item" },
+]} />
+
+On iOS the bar is UIKit's, so VoiceOver reads it as a native tab bar: each tab by its label, its badge after it, the selected one as selected. The kit's Tab Bar is a tab list named Tabs, each tab a tab with its selected state.

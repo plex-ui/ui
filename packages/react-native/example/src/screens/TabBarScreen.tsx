@@ -1,8 +1,9 @@
 import { TabBar, Text, useTabBarMetrics, useTheme, type TabBarBackground } from "@plexui/react-native"
 import { Grid, Home, Music, PlayCircle, PlusLg, Pulse, Stack } from "@plexui/react-native/icons"
 import { useState, type ReactNode } from "react"
-import { StyleSheet, View } from "react-native"
+import { Platform, StyleSheet, View } from "react-native"
 import { Frame, Section } from "../demo"
+import { TabViewSample } from "./TabViewSample"
 
 /** The tabs of a music app; search, where a bar has it, is the circle at the end. */
 function Tabs({ badges = {}, disabled }: { badges?: Record<string, ReactNode>; disabled?: string }) {
@@ -110,6 +111,12 @@ export function TabBarScreen() {
           </Frame>
         ))}
       </Section>
+      {/* On a device only: a tab view takes the whole screen, and the web's pictures of the gallery stay as they are */}
+      {Platform.OS !== "web" ? (
+        <Section title="Tab view" note={theme.isIOS ? "Tabs and their screens: on an iPhone the system's own tab bar, the kit's icons and face" : "Tabs and their screens over the kit's bar"}>
+          <TabViewSample />
+        </Section>
+      ) : null}
     </>
   )
 }

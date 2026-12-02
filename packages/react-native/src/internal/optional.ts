@@ -102,6 +102,70 @@ export function swiftUIModule() {
   return swiftUI
 }
 
+/**
+ * react-native-screens' Tabs (4.30 and later, in Expo Go since SDK 58): UIKit's UITabBarController, its tab bar the
+ * system's own Liquid Glass, lens and minimizing. Only on iOS, and only where the package exports Tabs.
+ */
+type NativeTabsIcon = { type: "imageSource"; imageSource: { uri: string; width: number; height: number; scale: number }; renderingMode?: "template" }
+type NativeTabsItemState = {
+  tabBarItemTitleFontFamily?: string
+  tabBarItemTitleFontSize?: number
+  tabBarItemTitleFontWeight?: string
+  tabBarItemTitleFontColor?: string
+  tabBarItemIconColor?: string
+  tabBarItemBadgeBackgroundColor?: string
+}
+type NativeTabsAppearance = { stacked?: { normal?: NativeTabsItemState; selected?: NativeTabsItemState }; inline?: { normal?: NativeTabsItemState; selected?: NativeTabsItemState } }
+export type NativeTabSelectedEvent = { nativeEvent: { selectedScreenKey: string; provenance: number; isRepeated: boolean; actionOrigin: string } }
+export type NativeTabsModule = {
+  Host: ComponentType<
+    ViewProps & {
+      navStateRequest: { selectedScreenKey: string; baseProvenance: number }
+      onTabSelected?: (event: NativeTabSelectedEvent) => void
+      onTabSelectionPrevented?: (event: { nativeEvent: { selectedScreenKey: string; provenance: number; preventedScreenKey: string } }) => void
+      colorScheme?: "light" | "dark" | "inherit"
+      nativeContainerStyle?: { backgroundColor?: string }
+      ios?: { tabBarTintColor?: string }
+      children?: ReactNode
+    }
+  >
+  Screen: ComponentType<{
+    screenKey: string
+    title?: string
+    badgeValue?: string
+    preventNativeSelection?: boolean
+    tabBarItemAccessibilityLabel?: string
+    tabBarItemTestID?: string
+    style?: ViewProps["style"]
+    ios?: {
+      icon?: NativeTabsIcon
+      standardAppearance?: NativeTabsAppearance
+      scrollEdgeAppearance?: NativeTabsAppearance
+      role?: "search"
+      automaticallyActivatesSearch?: boolean
+    }
+    children?: ReactNode
+  }>
+}
+
+let nativeTabs: NativeTabsModule | null | undefined
+
+export function nativeTabsModule() {
+  if (nativeTabs === undefined) {
+    let found: NativeTabsModule | null = null
+    if (Platform.OS === "ios") {
+      try {
+        const module = require("react-native-screens") as { Tabs?: Partial<NativeTabsModule> }
+        if (module.Tabs?.Host && module.Tabs.Screen) found = module.Tabs as NativeTabsModule
+      } catch {
+        found = null
+      }
+    }
+    nativeTabs = found
+  }
+  return nativeTabs
+}
+
 /** @react-native-masked-view/masked-view, on a phone (a browser's lens bends what is under it, or stays clear). */
 export function maskedViewModule() {
   if (masked === undefined) {

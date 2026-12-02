@@ -72,6 +72,7 @@ const config = {
       'expo-blur': './components/docs/react-native/missing-module.ts',
       'expo-glass-effect': './components/docs/react-native/missing-module.ts',
       '@react-native-masked-view/masked-view': './components/docs/react-native/missing-module.ts',
+      'react-native-screens': './components/docs/react-native/missing-module.ts',
     },
   },
   async redirects() {

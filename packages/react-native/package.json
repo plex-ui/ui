@@ -95,6 +95,7 @@
     "react": ">=19",
     "react-native": ">=0.80",
     "react-native-safe-area-context": ">=5",
+    "react-native-screens": ">=4.30",
     "react-native-svg": ">=15"
   },
   "peerDependenciesMeta": {
@@ -108,6 +109,9 @@
       "optional": true
     },
     "expo-glass-effect": {
+      "optional": true
+    },
+    "react-native-screens": {
       "optional": true
     }
   },
