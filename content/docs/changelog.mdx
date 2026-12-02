@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.92.1 (2026-12-02)
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser under a trackpad's swipe: the inertia the system goes on with once the fingers lift no longer presses on an end. A stretch the fingers made goes back as they lift, and a glide that runs into the end gives with its speed and comes back, as a thrown scroll does, at rest within half a second; the rest of the inertia is eaten. The inertia is told from the fingers by its deltas, since a browser gives no phase.
+- [`Pager`](/react-native/components/pager) and [`Carousel`](/react-native/components/carousel) in a browser: a trackpad's swipe across turns one page, as a finger's swipe on a phone. The pages follow the fingers and, as they lift, settle on the next page past a third of the way or a flick, or back on their own page; the inertia after it is eaten, so it never carries on to a second page or pulls back. A wheel's notch across turns a page.
+- [`Message`](/react-native/components/message) reactions under a photo on iOS by day: the reader's count is black on its white capsule whatever color an app gives its incoming bubbles' words, rather than taking that color.
+
 ## @plexui/react-native 0.92.0 (2026-12-02)
 
 ### Changed

@@ -1388,7 +1388,8 @@ function reactionTone(theme: Theme, direction: MessageDirection | "page"): React
   if (direction === "page") {
     const canvas = messageCanvasColor(theme)
     if (theme.scheme !== "dark") {
-      return own({ mine: tint("#ffffff", canvas, 0.8), mineInk: messageColors(theme, "incoming").color, other: tint("#000000", canvas, 0.2), otherInk: "#ffffff" })
+      // Inks of their own, not a bubble's: the plates are white and black whatever an app's bubbles are
+      return own({ mine: tint("#ffffff", canvas, 0.8), mineInk: "#000000", other: tint("#000000", canvas, 0.2), otherInk: "#ffffff" })
     }
     return own({ mine: accent, mineInk: canvas, other: messageColors(theme, "incoming").background, otherInk: accent })
   }

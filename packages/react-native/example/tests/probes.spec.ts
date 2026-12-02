@@ -2925,6 +2925,124 @@ test("an elastic scroll: a mouse drags it, a throw glides on, its ends stretch a
   await expect(state).toHaveText("Pressed 1")
 })
 
+/**
+ * A trackpad's swipe with the inertia the system goes on with once the fingers lift, as wheel events: the fingers
+ * at an even pace, then deltas falling a little each frame. Each about 16 ms apart, as a trackpad's frames.
+ */
+const trackpadSwipe = async (page: Page, across: number, fingers = 12, tail = 40) => {
+  const way = Math.sign(across)
+  for (let i = 0; i < fingers; i++) {
+    await page.mouse.wheel(across, 0)
+    await page.waitForTimeout(12)
+  }
+  for (let k = 1; k <= tail; k++) {
+    const delta = Math.abs(across) * 0.94 ** k
+    if (delta < 0.5) break
+    await page.mouse.wheel(way * delta, 0)
+    await page.waitForTimeout(12)
+  }
+}
+
+/** A value sampled at every frame until `stop` is called: what a page reads frame by frame. */
+const sampleFrames = (page: Page, testID: string, read: "scroll" | "stretch") =>
+  page.getByTestId(testID).evaluate((root, what) => {
+    const node = (what === "scroll" ? Array.from(root.querySelectorAll<HTMLElement>("*")).find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX)) : root) ?? root
+    const values: number[] = []
+    const frame = () => {
+      values.push(what === "scroll" ? node.scrollLeft : new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e)
+      ;(window as unknown as { __frames?: number }).__frames = requestAnimationFrame(frame)
+    }
+    ;(window as unknown as { __values?: number[] }).__values = values
+    frame()
+  }, read)
+const stopFrames = (page: Page) =>
+  page.evaluate(() => {
+    const own = window as unknown as { __frames?: number; __values?: number[] }
+    cancelAnimationFrame(own.__frames!)
+    return own.__values!
+  })
+
+/**
+ * ElasticScrollView under a trackpad's swipe with its inertia, as UIScrollView under a finger's: the fingers pressing
+ * on the end stretch it, and the inertia after them never presses on: a stretch the fingers made goes back as they
+ * lift; a glide that runs into the end strikes it as a thrown scroll does, a small give that comes back. At rest half a
+ * second after the last event.
+ */
+test("an elastic scroll under a trackpad's swipe: its inertia bounces the end a little and never presses on it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("elastic-row")
+  await row.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-row")
+  const stretch = () => row.evaluate((node) => new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e)
+  const length = await row.evaluate((node) => node.scrollWidth - node.clientWidth)
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + frame.height / 2)
+  // The fingers lift short of the end, the inertia runs into it: a give of at most 40 that comes back
+  await row.evaluate((node, to) => (node.scrollLeft = to), Math.max(0, length - 420))
+  await page.waitForTimeout(100)
+  await sampleFrames(page, "elastic-row", "stretch")
+  await trackpadSwipe(page, 24)
+  const last = Date.now()
+  await expect.poll(stretch, { timeout: 2000, intervals: [16] }).toBeCloseTo(0, 0)
+  const settled = Date.now() - last
+  const values = await stopFrames(page)
+  expect(Math.min(...values)).toBeGreaterThan(-40)
+  expect(settled).toBeLessThan(500)
+  expect(await row.evaluate((node) => node.scrollLeft)).toBeGreaterThan(length - 2)
+  // The fingers press on the end and lift: the stretch they made goes back with the inertia, never growing under it
+  await row.evaluate((node, to) => (node.scrollLeft = to), length)
+  await page.waitForTimeout(100)
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.wheel(24, 0)
+    await page.waitForTimeout(12)
+  }
+  const lifted = await stretch()
+  expect(lifted).toBeLessThan(-5)
+  await sampleFrames(page, "elastic-row", "stretch")
+  for (let k = 1; k <= 40; k++) {
+    await page.mouse.wheel(24 * 0.94 ** k, 0)
+    await page.waitForTimeout(12)
+  }
+  // The first falling delta may still be the fingers' (slowing as they lift): one more frame's press at most
+  const tail = await stopFrames(page)
+  expect(Math.min(...tail)).toBeGreaterThan(lifted - 10)
+  await expect.poll(stretch, { timeout: 600 }).toBeCloseTo(0, 0)
+})
+
+/**
+ * Pager under a trackpad's swipe with its inertia, as a finger's swipe on a phone: one page a swipe, the pages
+ * following the fingers and settling on the next page as they lift, the inertia eaten (never a second page, never
+ * back); short of a third and slow, back on the page it left; a wheel's notch turns a page.
+ */
+test("a pager under a trackpad's swipe turns one page, its inertia eaten, never moving back", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  await sampleFrames(page, "pager-drag", "scroll")
+  await trackpadSwipe(page, 24)
+  await expect(state).toContainText("Page 1,")
+  await page.waitForTimeout(700)
+  const values = await stopFrames(page)
+  await expect(state).toContainText("Page 1,")
+  // Never back: each frame at or past the one before, and at rest on the page
+  const back = values.slice(1).map((value, i) => values[i] - value)
+  expect(Math.max(...back)).toBeLessThan(0.5)
+  const stride = values[values.length - 1]
+  expect(stride).toBeGreaterThan(frame.width * 0.8)
+  // A short slow swipe goes back to its page
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(8, 0)
+    await page.waitForTimeout(40)
+  }
+  await page.waitForTimeout(700)
+  await expect(state).toContainText("Page 1,")
+  // A wheel's notch turns a page
+  await page.mouse.wheel(100, 0)
+  await expect(state).toContainText("Page 2,")
+})
+
 /** A paging ElasticScrollView: the mouse drag follows the pointer and rests on a page; the caller's transform stays under a stretch. */
 test("a paging elastic scroll follows the mouse and rests on a page, its own transform kept", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
