@@ -277,3 +277,110 @@ test("iOS: the add's menu follows its button down as the drawn keys go", async (
   const panel = (await menu.boundingBox())!
   expect(panel.y + panel.height).toBeCloseTo(down.y + down.height, 0)
 })
+
+/** The room's field: the rounded box its text stands in. */
+const roomField = async (page: Page) => {
+  const handle = await page.getByTestId("room-composer-input").evaluateHandle((input) => {
+    let element = input as HTMLElement
+    while (element.parentElement && getComputedStyle(element).borderTopLeftRadius === "0px") element = element.parentElement
+    return element
+  })
+  return (await handle.asElement()!.boundingBox())!
+}
+
+/** Scrolls the room's transcript up from its end by `by`, as a reader going back would. */
+const scrollUp = (page: Page, by: number) =>
+  page.getByTestId("room-transcript").evaluate((element, distance) => {
+    element.scrollTop = element.scrollHeight - element.clientHeight - distance
+    element.dispatchEvent(new Event("scroll"))
+  }, by)
+const fromEnd = (page: Page) => page.getByTestId("room-transcript").evaluate((element) => Math.round(element.scrollHeight - element.clientHeight - element.scrollTop))
+
+/**
+ * Scrolled back from its end, a conversation offers a way back down, as the messenger's: a glass circle of 40 with a
+ * chevron down, its end in line with the microphone's and 12 over the composer's row, no count on it; a press takes
+ * the transcript to its end and the button fades away. On Android a tonal circle of 40.
+ */
+for (const platform of ["ios", "android"] as const) {
+  test(`${platform}: scrolled back, a round button over the composer takes the transcript to its end and goes`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "room" })
+    const button = page.getByTestId("room-composer-scroll")
+    await expect(button).toHaveCount(0)
+    await scrollUp(page, 600)
+    await expect(button).toBeVisible()
+    // It grows in from 0.8 as it fades in
+    await expect.poll(async () => Math.round((await button.boundingBox())!.width), { timeout: 3000 }).toBe(40)
+    const box = (await button.boundingBox())!
+    const voice = await rect(page, "room-composer-voice")
+    const row = await roomField(page)
+    expect([Math.round(box.width), Math.round(box.height)]).toEqual([40, 40])
+    expect(Math.abs(box.x + box.width - (voice.x + voice.width))).toBeLessThan(1)
+    if (platform === "ios") expect(Math.abs(row.y - (box.y + box.height) - 12)).toBeLessThan(1)
+    else expect(row.y - (box.y + box.height)).toBeGreaterThan(0)
+    await expect(button).toHaveAccessibleName("Scroll to the End")
+    expect(await button.evaluate((element) => element.textContent?.trim() ?? "")).toBe("")
+    await button.click()
+    await expect.poll(() => fromEnd(page), { timeout: 3000 }).toBeLessThan(2)
+    await expect(button).toHaveCount(0, { timeout: 3000 })
+  })
+}
+
+test("android: a floating composer stands on the screen's surface, the transcript ending over its row", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "room" })
+  const fill = await page.getByTestId("room-composer").evaluate((root) => {
+    const box = root.getBoundingClientRect()
+    const layer = Array.from(root.children).find((child) => {
+      const style = getComputedStyle(child)
+      const own = child.getBoundingClientRect()
+      return style.position === "absolute" && Math.abs(own.top - box.top) < 1 && Math.abs(own.height - box.height) < 1 && style.backgroundColor !== "rgba(0, 0, 0, 0)"
+    })
+    return layer ? getComputedStyle(layer).backgroundColor : null
+  })
+  const canvas = await page.getByTestId("room").evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(fill).toBe(canvas)
+})
+
+/**
+ * In a phone's browser the keys shrink the visual viewport and Safari pans the page up to the field. A floating
+ * composer stands over the keys itself: on the visible foot, 8 in and 8 over it as over a phone's own keyboard, the
+ * page put back where it was, and the canvas filling the page on under the browser's own bars, nothing of the
+ * transcript under it. Chromium's viewport is a stand-in here, its height set as Safari's keys set it.
+ */
+test("iOS in a phone's browser: the floating composer stands 8 over the keys, 8 in, the canvas under it to the page's foot", async ({ page }) => {
+  await page.addInitScript(() => {
+    const target = new EventTarget()
+    const state = { height: 0, offsetTop: 0 }
+    const view = Object.assign(target, { scale: 1, width: 0, offsetLeft: 0, pageLeft: 0, pageTop: 0 })
+    Object.defineProperty(view, "height", { get: () => state.height || document.documentElement.clientHeight })
+    Object.defineProperty(view, "offsetTop", { get: () => state.offsetTop })
+    Object.defineProperty(window, "visualViewport", { configurable: true, get: () => view })
+    ;(window as unknown as { keys: (height: number) => void }).keys = (height: number) => {
+      state.height = height
+      view.dispatchEvent(new Event("resize"))
+    }
+  })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "room" })
+  const page_ = await page.evaluate(() => document.documentElement.clientHeight)
+  const input = page.getByTestId("room-composer-input")
+  await input.focus()
+  const visible = page_ - 330
+  await page.evaluate((height) => (window as unknown as { keys: (height: number) => void }).keys(height), visible)
+  const field = () => roomField(page)
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(visible - 8)
+  const add = await rect(page, "room-composer-add")
+  expect(Math.abs(add.x - 8)).toBeLessThan(0.6)
+  // The canvas from the composer's foot down to the page's
+  const under = await page.getByTestId("room-composer").evaluate((root) => {
+    const box = root.getBoundingClientRect()
+    const layer = Array.from(root.children).find((child) => Math.abs(child.getBoundingClientRect().top - box.bottom) < 1 && getComputedStyle(child).position === "absolute")
+    if (!layer) return null
+    const own = layer.getBoundingClientRect()
+    return { top: Math.round(own.top), bottom: Math.round(own.bottom), color: getComputedStyle(layer).backgroundColor }
+  })
+  const canvas = await page.getByTestId("room").evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(under).toEqual({ top: visible, bottom: page_, color: canvas })
+  // The keys go: the composer goes back down with no lift
+  await input.blur()
+  await page.evaluate(() => (window as unknown as { keys: (height: number) => void }).keys(0))
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBeGreaterThan(visible + 100)
+})

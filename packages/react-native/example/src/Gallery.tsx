@@ -70,6 +70,18 @@ export function Gallery({ settings, onChange }: { settings: Settings; onChange: 
   // #181819); Material's surfaceContainer was lighter than the cards at night. The others on surface
   const canvas = theme.isAndroid ? (screen.grouped ? theme.colors.groupedBackground : theme.material.surface) : theme.colors.groupedBackground
   const bar = theme.isAndroid ? theme.material.surfaceContainer : theme.colors.background
+  // A screen that fills the window stands alone, without the gallery's header (its bar is the screen's own)
+  if (screen.full) {
+    return (
+      <View style={[styles.page, { backgroundColor: Platform.OS === "web" ? theme.color("--gray-100") : canvas }]}>
+        <View style={[styles.phone, { backgroundColor: canvas }]} testID={`screen-${screen.id}`}>
+          <LinkContext.Provider value={settings}>
+            <screen.Component />
+          </LinkContext.Provider>
+        </View>
+      </View>
+    )
+  }
   return (
     <View style={[styles.page, { backgroundColor: Platform.OS === "web" ? theme.color("--gray-100") : canvas }]}>
       <View style={[styles.phone, { backgroundColor: canvas }]} testID="gallery">

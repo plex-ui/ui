@@ -1,5 +1,7 @@
-import { cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useState, type ComponentRef, type ReactNode, type Ref } from "react"
+import { cloneElement, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react"
 import {
+  Animated,
+  Easing,
   Platform,
   Text as NativeText,
   TextInput,
@@ -12,12 +14,13 @@ import {
 } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import ArrowUpLg from "../../icons/plex/ArrowUpLg"
+import ChevronDownLg from "../../icons/plex/ChevronDownLg"
 import Mic from "../../icons/plex/Mic"
 import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
 import { SoftBottomEdge } from "../../internal/BarBackdrop"
 import { Glass } from "../../internal/Glass"
-import { useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardPanelShown, useKeyboardRise } from "../../internal/keyboard"
+import { useBrowserKeyboard, useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardPanelShown, useKeyboardRise } from "../../internal/keyboard"
 import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -66,6 +69,13 @@ export type ComposerProps = {
   endAdornment?: ReactNode
   /** Content over the field, within the composer: a reply or an edit the message belongs to. */
   accessory?: ReactNode
+  /**
+   * The button that scrolls the transcript to its end, over the composer's end: on iOS the messenger's glass circle of
+   * 40 with a chevron down, its end in line with the row's last button and 12 over the row; on Android a tonal icon
+   * button of 40dp there. Pass it while the transcript is scrolled up from its end (it comes and goes with a fade), and
+   * scroll there in its `onPress`.
+   */
+  scrollButton?: { onPress: () => void; accessibilityLabel?: string }
   /** The lines the field grows to before its text scrolls. @default 6 */
   maxLines?: number
   /**
@@ -75,8 +85,10 @@ export type ComposerProps = {
    */
   floating?: boolean
   /**
-   * The screen's color under a floating composer on iOS: the transcript fades into it behind the composer, as the
-   * messenger's edge does (its conversation's canvas: `messageCanvasColor`). @default the screen's background
+   * The screen's color under a floating composer: on iOS the transcript fades into it behind the composer, as the
+   * messenger's edge does, and on Android it fills the composer's row, as Google Messages's (its conversation's
+   * canvas: `messageCanvasColor`). Under a phone browser's keys it fills the page on down to its foot.
+   * @default the screen's background
    */
   canvasColor?: string
   disabled?: boolean
@@ -163,6 +175,7 @@ function ComposerRoot({
   sendLabel = "Send",
   endAdornment,
   accessory,
+  scrollButton,
   maxLines = 6,
   floating = false,
   canvasColor,
@@ -182,7 +195,9 @@ function ComposerRoot({
   const web = Platform.OS === "web"
   // A panel in the keyboard's place (EmojiKeyboard) under it counts as the keyboard: its sides and gap over it
   const panel = useKeyboardPanel()
-  const keyboard = keyboardHeight > 0 || panel > 0
+  // A phone browser's own keys (Safari's, Chrome's) count too: the composer takes its sides and its gap over them
+  const browser = useBrowserKeyboard()
+  const keyboard = keyboardHeight > 0 || panel > 0 || browser.height > 0
   const m = metrics(theme, keyboard)
   const icon = iconSize(theme)
   // The composer's buttons are the kit's Button, as a bar's items: on iOS 26's glass circles at the field's height for
@@ -231,8 +246,24 @@ function ComposerRoot({
         ? Math.max(restBottom, panelShown + m.bottom) - panelShown
         : m.bottom + (web && drawnKeyboard > 0 ? insets.bottom : 0)
   // Floating on iOS, it stands over the keyboard: the window does not resize for it (an Android window does, and a
-  // docs stage ends its screen over the drawn one)
-  const lift = floating && Platform.OS === "ios" ? keyboardHeight : 0
+  // docs stage ends its screen over the drawn one). In a phone's browser the page does not resize either: it stands
+  // over the visible window's foot
+  const lift = !floating ? 0 : Platform.OS === "ios" ? keyboardHeight : web ? browser.lift : 0
+  // A phone's browser pans the whole page up to the field as its keys come up, the screen's bar and the transcript's
+  // top going off the screen. A floating composer stands over the keys itself, so the page goes back where it was, as
+  // a messenger's screen stays put over its keyboard; not a page that scrolls by itself
+  const root = useRef<ComponentRef<typeof View>>(null)
+  useEffect(() => {
+    if (!web || !floating || browser.height === 0) return
+    const page = globalThis as unknown as {
+      scrollY: number
+      scrollTo(x: number, y: number): void
+      document: { activeElement: unknown; documentElement: { scrollHeight: number; clientHeight: number } }
+    }
+    const node = root.current as unknown as { contains?: (other: unknown) => boolean } | null
+    const { scrollHeight, clientHeight } = page.document.documentElement
+    if (page.scrollY > 0 && scrollHeight <= clientHeight + 1 && node?.contains?.(page.document.activeElement)) page.scrollTo(0, 0)
+  }, [web, floating, browser])
   // Its room at the screen's end, for the transcript to end clear of it: its height and, raised, the keyboard under it
   const setInset = useToolbarInsetSetter()
   const [height, setHeight] = useState(0)
@@ -454,6 +485,7 @@ function ComposerRoot({
 
   return (
     <View
+      ref={root}
       testID={testID}
       pointerEvents="box-none"
       onLayout={onLayout}
@@ -465,9 +497,24 @@ function ComposerRoot({
         style,
       ]}
     >
+      {floating && android ? (
+        // Google Messages's composer stands on the screen's surface, the transcript ending over it, never under its row
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canvasColor ?? theme.material.surface }]} />
+      ) : null}
       {floating && !android ? (
         // The canvas over the transcript behind the composer, fading in from 20 over it (a dimmed composer keeps it)
-        <SoftBottomEdge fill={withAlpha(canvasColor ?? theme.colors.background, EDGE_IOS.alpha)} top={EDGE_IOS.tail - EDGE_IOS.over} tail={EDGE_IOS.tail} blur={0} stops={EDGE_IOS.stops} />
+        <SoftBottomEdge
+          fill={withAlpha(canvasColor ?? theme.colors.background, EDGE_IOS.alpha)}
+          top={EDGE_IOS.tail - EDGE_IOS.over}
+          tail={EDGE_IOS.tail}
+          blur={0}
+          stops={EDGE_IOS.stops}
+        />
+      ) : null}
+      {floating && web && lift > 0 ? (
+        // Over a phone browser's keys the page runs on under the browser's own see-through bars to its foot: the canvas
+        // fills it whole, as a messenger's composer stands on its keys with nothing of the transcript under it
+        <View pointerEvents="none" style={[styles.under, { height: lift, backgroundColor: canvasColor ?? theme.colors.background }]} />
       ) : null}
       {accessory != null ? (
         <View pointerEvents="box-none" style={[styles.accessory, disabled ? styles.disabled : null]}>
@@ -479,10 +526,84 @@ function ComposerRoot({
         {field}
         {android ? sendButton : voiceButton}
       </View>
+      <ScrollButton
+        shown={scrollButton != null}
+        onPress={scrollButton?.onPress}
+        label={scrollButton?.accessibilityLabel ?? "Scroll to the End"}
+        bar={barItem}
+        style={{ end: side, marginBottom: SCROLL_BUTTON.over - (android ? 8 : 0) }}
+        testID={testID ? `${testID}-scroll` : undefined}
+      />
     </View>
   )
 }
 ComposerRoot.displayName = "Composer"
+
+/** The messenger's button over its composer's end: 12 over the row; it comes and goes in 200ms. */
+const SCROLL_BUTTON = { over: 12, duration: 200 }
+
+/**
+ * The button that scrolls the transcript to its end: the composer's glass circle with a chevron down on iOS, a tonal
+ * icon button on Android; it fades and grows in from 80% while it comes, and the other way as it goes, touches passing
+ * through it once it is gone. Its last press keeps working through its fade out.
+ */
+function ScrollButton({
+  shown,
+  onPress,
+  label,
+  bar,
+  style,
+  testID,
+}: {
+  shown: boolean
+  onPress?: () => void
+  label: string
+  bar: BarItemStyle
+  style: ViewStyle
+  testID?: string
+}) {
+  const theme = useTheme()
+  const reduceMotion = theme.reducedMotion
+  const progress = useRef(new Animated.Value(shown ? 1 : 0)).current
+  const [present, setPresent] = useState(shown)
+  const last = useRef(onPress)
+  if (onPress) last.current = onPress
+  if (shown && !present) setPresent(true)
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      toValue: shown ? 1 : 0,
+      duration: reduceMotion ? 0 : SCROLL_BUTTON.duration,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: Platform.OS !== "web",
+    })
+    animation.start(({ finished }) => {
+      if (finished && !shown) setPresent(false)
+    })
+    return () => animation.stop()
+  }, [shown, progress, reduceMotion])
+  if (!present) return null
+  const press = () => last.current?.()
+  return (
+    <Animated.View
+      pointerEvents={shown ? "box-none" : "none"}
+      style={[
+        styles.scroll,
+        style,
+        { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] },
+      ]}
+    >
+      {theme.isAndroid ? (
+        <Button uniform variant="soft" color="secondary" size="md" accessibilityLabel={label} onPress={press} testID={testID}>
+          <ChevronDownLg />
+        </Button>
+      ) : (
+        <ComposerButton bar={bar} uniform variant="ghost" accessibilityLabel={label} onPress={press} testID={testID}>
+          <ChevronDownLg />
+        </ComposerButton>
+      )}
+    </Animated.View>
+  )
+}
 
 /**
  * The composer's icons at one size, so at one stroke (the kit draws its icons with a stroke of 2 on 24): the control
@@ -574,6 +695,8 @@ export const Composer = Object.assign(ComposerRoot, { Adornment: ComposerAdornme
 
 const styles = StyleSheet.create({
   root: { alignSelf: "stretch" },
+  scroll: { position: "absolute", bottom: "100%" },
+  under: { position: "absolute", top: "100%", left: 0, right: 0 },
   floating: { position: "absolute", left: 0, right: 0 },
   disabled: { opacity: 0.5 },
   accessory: { marginBottom: 8 },

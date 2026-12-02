@@ -1,0 +1,106 @@
+import { Avatar, Composer, Message, NavigationButton, Toolbar, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from "@plexui/react-native"
+import { Clip } from "@plexui/react-native/icons"
+import { useEffect, useRef, useState } from "react"
+import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native"
+
+const WORDS = [
+  "Who's up for the lake on Saturday?",
+  "The forecast says 24° and sunny",
+  "Count me in",
+  "I can bring the boat",
+  "I'll drive. Leaving at 8 from the station, two seats left",
+  "I'll bring snacks and the speaker",
+  "Don't forget the sunscreen, it'll be 24° all day",
+  "Has anyone checked whether the pier is open this weekend? Last time the gate was shut until ten",
+]
+
+/**
+ * A conversation that fills the window, as a messenger's: its bar over the transcript, the composer floating at its
+ * foot over the transcript's end, and in a phone's browser over the browser's own keyboard; scrolled back, a button
+ * over the composer takes the transcript to its end. Checked on the iOS Simulator's Safari with its keyboard up.
+ */
+export function RoomScreen() {
+  return (
+    <ToolbarInsetProvider>
+      <Room />
+    </ToolbarInsetProvider>
+  )
+}
+
+function Room() {
+  const theme = useTheme()
+  const canvas = messageCanvasColor(theme)
+  const inset = useToolbarInset()
+  const [draft, setDraft] = useState("")
+  const [sent, setSent] = useState<string[]>([])
+  const scroller = useRef<ScrollViewInstance>(null)
+  const [away, setAway] = useState(false)
+  const messages = [...Array.from({ length: 24 }, (_, index) => WORDS[index % WORDS.length]), ...sent]
+  // The transcript stays at its end as the bars and the composer take their room (and the keys theirs), unless scrolled up
+  const awayRef = useRef(away)
+  awayRef.current = away
+  const toEnd = () => {
+    if (!awayRef.current) requestAnimationFrame(() => scroller.current?.scrollToEnd({ animated: false }))
+  }
+  useEffect(toEnd, [inset.top, inset.bottom])
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent
+    setAway(contentSize.height - contentOffset.y - layoutMeasurement.height > 160)
+  }
+  return (
+    <View style={[styles.room, { backgroundColor: canvas }]} testID="room">
+      <ScrollView
+        ref={scroller}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        onContentSizeChange={toEnd}
+        contentContainerStyle={{ paddingTop: inset.top + 8, paddingBottom: inset.bottom + 8 }}
+        testID="room-transcript"
+      >
+        {messages.map((text, index) => {
+          const outgoing = index % 3 === 2 || index >= 24
+          return (
+            <Message
+              key={index}
+              direction={outgoing ? "outgoing" : "incoming"}
+              avatar={outgoing ? undefined : <Avatar name="Anna" variant="gradient" />}
+              time="09:41"
+              receipt={outgoing ? "read" : undefined}
+            >
+              {text}
+            </Message>
+          )
+        })}
+      </ScrollView>
+      <Toolbar floating background={theme.isAndroid ? "hard" : undefined} canvasColor={canvas} testID="room-bar">
+        <Toolbar.Leading>
+          <NavigationButton action="back" />
+        </Toolbar.Leading>
+        <Toolbar.Title avatar={<Avatar name="Lake Saturday" variant="gradient" />} avatarPlacement={theme.isAndroid ? undefined : "end"} subtitle="12 members">
+          Lake Saturday
+        </Toolbar.Title>
+      </Toolbar>
+      <Composer
+        floating
+        testID="room-composer"
+        value={draft}
+        onChangeText={setDraft}
+        onSend={() => {
+          const text = draft.trim()
+          if (text) setSent((was) => [...was, text])
+          setDraft("")
+        }}
+        canvasColor={canvas}
+        addIcon={<Clip />}
+        addLabel="Attach"
+        onAdd={() => undefined}
+        onVoice={() => undefined}
+        scrollButton={away ? { onPress: () => scroller.current?.scrollToEnd({ animated: true }) } : undefined}
+      />
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  room: { flex: 1 },
+})

@@ -91,6 +91,83 @@ export function useKeyboardRise() {
   return useSyncExternalStore(subscribeDrawn, () => (Platform.OS === "web" && drawnUp > 0 ? Math.min(1, drawnFull / drawnUp) : 0), () => 0)
 }
 
+/**
+ * A phone browser's own software keyboard (Safari's, Chrome's), as its visual viewport shows it while a field has the
+ * focus: `height`, what the keys and the browser's bars over them take from the window (Safari on iOS: its address
+ * pill and its form bar, "^ v ✓", over the keys); `lift`, how far the visible window's foot stands over the page's foot
+ * (0 once the browser has panned the page up to the field). Both 0 with no keyboard, a pinch zoom, and off the web.
+ */
+export type BrowserKeyboard = { height: number; lift: number }
+const NO_BROWSER_KEYBOARD: BrowserKeyboard = { height: 0, lift: 0 }
+// An address bar that collapses or comes back changes the window by less
+const BROWSER_KEYBOARD_MIN = 120
+type ViewportDom = {
+  visualViewport?: {
+    height: number
+    offsetTop: number
+    scale: number
+    addEventListener(type: string, listener: () => void): void
+    removeEventListener(type: string, listener: () => void): void
+  }
+  document?: {
+    activeElement: { tagName: string; isContentEditable?: boolean; getAttribute(name: string): string | null } | null
+    documentElement: { clientHeight: number }
+    addEventListener(type: string, listener: () => void): void
+    removeEventListener(type: string, listener: () => void): void
+  }
+}
+const viewportDom = globalThis as unknown as ViewportDom
+// The fields a browser brings its keyboard up for
+const NO_KEYS = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"])
+function measureBrowserKeyboard(): BrowserKeyboard {
+  const view = viewportDom.visualViewport
+  const document = viewportDom.document
+  if (!view || !document || Math.abs(view.scale - 1) > 0.01) return NO_BROWSER_KEYBOARD
+  const active = document.activeElement
+  const tag = active?.tagName
+  const typing = tag === "TEXTAREA" || (tag === "INPUT" && !NO_KEYS.has((active!.getAttribute("type") ?? "text").toLowerCase())) || active?.isContentEditable === true
+  const layout = document.documentElement.clientHeight
+  const height = Math.round(layout - view.height)
+  if (!typing || height < BROWSER_KEYBOARD_MIN) return NO_BROWSER_KEYBOARD
+  return { height, lift: Math.max(0, Math.round(layout - view.offsetTop - view.height)) }
+}
+let browserKeyboard = NO_BROWSER_KEYBOARD
+const browserListeners = new Set<() => void>()
+const updateBrowserKeyboard = () => {
+  const next = measureBrowserKeyboard()
+  if (next.height === browserKeyboard.height && next.lift === browserKeyboard.lift) return
+  browserKeyboard = next
+  browserListeners.forEach((listener) => listener())
+}
+// A field that takes the focus brings the keys up before the viewport has changed, and one that loses it takes them
+// down after: the viewport's own events tell the rest, a frame after a focus moves
+const afterFocus = () => setTimeout(updateBrowserKeyboard, 0)
+function subscribeBrowserKeyboard(listener: () => void) {
+  const view = viewportDom.visualViewport
+  const document = viewportDom.document
+  if (Platform.OS !== "web" || !view || !document) return () => {}
+  browserListeners.add(listener)
+  if (browserListeners.size === 1) {
+    view.addEventListener("resize", updateBrowserKeyboard)
+    view.addEventListener("scroll", updateBrowserKeyboard)
+    document.addEventListener("focusin", afterFocus)
+    document.addEventListener("focusout", afterFocus)
+    browserKeyboard = measureBrowserKeyboard()
+  }
+  return () => {
+    browserListeners.delete(listener)
+    if (browserListeners.size > 0) return
+    view.removeEventListener("resize", updateBrowserKeyboard)
+    view.removeEventListener("scroll", updateBrowserKeyboard)
+    document.removeEventListener("focusin", afterFocus)
+    document.removeEventListener("focusout", afterFocus)
+  }
+}
+/** A phone browser's own keyboard (BrowserKeyboard); none off the web. */
+export function useBrowserKeyboard(): BrowserKeyboard {
+  return useSyncExternalStore(subscribeBrowserKeyboard, () => (Platform.OS === "web" ? browserKeyboard : NO_BROWSER_KEYBOARD), () => NO_BROWSER_KEYBOARD)
+}
+
 // The software keyboard's last height on a phone (iOS from the screen's bottom edge, Android over its navigation bar),
 // for a panel that takes its place to take its height too
 let lastKeyboard = 0

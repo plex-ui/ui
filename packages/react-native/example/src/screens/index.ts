@@ -19,14 +19,18 @@ import { MotionScreen } from "./MotionScreen"
 import { OverlaysScreen } from "./OverlaysScreen"
 import { ProbesScreen } from "./ProbesScreen"
 import { ProgressScreen } from "./ProgressScreen"
+import { RoomScreen } from "./RoomScreen"
 import { SegmentedScreen } from "./SegmentedScreen"
 import { SignInScreen } from "./SignInScreen"
 import { TabBarScreen } from "./TabBarScreen"
 import { TextScreen } from "./TextScreen"
 import { ThemeScreen } from "./ThemeScreen"
 
-/** `grouped`: a settings page, whose Android canvas is Settings' surfaceContainer (other screens stand on surface). */
-export type Screen = { id: string; title: string; stage: number; grouped?: boolean; Component: ComponentType }
+/**
+ * `grouped`: a settings page, whose Android canvas is Settings' surfaceContainer (other screens stand on surface).
+ * `full`: the screen fills the window, without the gallery's header (a conversation over a phone browser's keyboard).
+ */
+export type Screen = { id: string; title: string; stage: number; grouped?: boolean; full?: boolean; Component: ComponentType }
 
 /** Every screen of the gallery, in the order of the stages of the package. */
 export const screens: Screen[] = [
@@ -55,4 +59,5 @@ export const screens: Screen[] = [
   { id: "clear", title: "Clear glass", stage: 4, Component: ClearScreen },
   { id: "carousel", title: "Carousel", stage: 4, Component: CarouselScreen },
   { id: "spoiler", title: "Spoiler", stage: 4, Component: SpoilerScreen },
+  { id: "room", title: "Room", stage: 4, full: true, Component: RoomScreen },
 ]
