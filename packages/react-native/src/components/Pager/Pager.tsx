@@ -54,6 +54,12 @@ const FLICK = 0.3
  */
 const SETTLE = { frequency: 19.8, near: 0.5, still: 30 }
 
+/**
+ * How near a page the pages count as on it, in points: under a point, as a browser rounds its scroll to a whole pixel
+ * (a page 373.5 in, with a gap of 12.5, rests at 374).
+ */
+const ON_PAGE = 1
+
 type Scroller = ComponentRef<typeof ScrollView>
 
 /**
@@ -127,7 +133,14 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     // Followed frame by frame: the browser's snapping waits until the pages are on one
     node.style.setProperty("scroll-snap-type", "none")
     const from = node.scrollLeft - to
-    const w = SETTLE.frequency
+    if (Math.abs(from) < SETTLE.near) {
+      node.scrollLeft = to
+      node.style.removeProperty("scroll-snap-type")
+      return
+    }
+    // A release quicker toward the page than the spring would carry it there quickens the spring to that speed, so
+    // the pages come in on it and still never pass the page: as UIScrollView's paging stops on its page, never over it
+    const w = from * velocity < 0 ? Math.max(SETTLE.frequency, Math.abs(velocity / from)) : SETTLE.frequency
     let start: number | null = null
     let frame = 0
     const step = (now: number) => {
@@ -161,7 +174,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   useEffect(() => {
     if (!width) return
     const at = Math.round(offset.current / stride)
-    if (physical(page) === at && Math.abs(offset.current - at * stride) < 0.5) {
+    if (physical(page) === at && Math.abs(offset.current - at * stride) < ON_PAGE) {
       // A move toward another page started before any scroll (that page set and taken back at once) stops here
       if (heading.current != null && heading.current !== at) scrollTo(page, false)
       placed.current = true
@@ -179,7 +192,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
     const at = Math.max(0, Math.min(count - 1, Math.round(offset.current / stride)))
     if (heading.current != null) {
       const target = heading.current
-      if (Math.abs(offset.current - target * stride) >= 0.5) {
+      if (Math.abs(offset.current - target * stride) >= ON_PAGE) {
         // A phone's end of scrolling short of it is the move a newer page cut off: the newer move runs on and ends
         // there itself. The web's rest is the scroll gone quiet, so a move that stopped short is carried on
         if (Platform.OS === "web" && !gliding.current) moveTo(target * stride, !theme.reducedMotion)
@@ -187,7 +200,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       }
       heading.current = null
     }
-    if (Math.abs(offset.current - at * stride) >= 0.5) {
+    if (Math.abs(offset.current - at * stride) >= ON_PAGE) {
       if (!gliding.current) moveTo(at * stride, !theme.reducedMotion)
       return
     }
@@ -439,7 +452,8 @@ function Page({ width, height, room, rtl, current, children }: { width: number; 
 
 const styles = StyleSheet.create({
   root: { overflow: "hidden" },
-  frame: { flexGrow: 1 },
+  // As a scroll view: it takes the pager's room and no more, a tall page inside scrolling in it
+  frame: { flexGrow: 1, flexShrink: 1 },
   scroller: { flexGrow: 1 },
   // The web takes dir="ltr" (react-native-web has no direction style, and checks every style it is given here)
   ltr: Platform.OS === "web" ? {} : { direction: "ltr" },

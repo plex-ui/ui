@@ -9,12 +9,29 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ## 0.62.29 (2026-12-02)
 
-`@plexui/ui` 0.62.29, `@plexui/vue` 0.42.27, `@plexui/styles` 0.17.27 and `@plexui/react-native` 0.81.1 (the lenses are in styles 0.17.27; ui and vue start them and need it).
+`@plexui/ui` 0.62.29, `@plexui/vue` 0.42.27, `@plexui/styles` 0.17.27 and `@plexui/react-native` 0.82.2 (the lenses are in styles 0.17.27; ui and vue start them and need it).
 
 ### Added
 
 - **In Chromium every glass of a phone's bars bends what is under its rim** ([Toolbar](/components/toolbar), [Tab Bar](/components/tab-bar), [Button](/components/button), [Button Group](/components/button-group), [Segmented Control](/components/segmented-control), [Page](/components/page); React, Vue), as iOS 27.2's glass does at every size: the buttons, capsules and field of a toolbar, a page's header buttons, a button group's capsule, a segmented control, a tab bar's circles and accessory, not the tab bar's capsule alone. Each takes a lens of its own size once that size holds still; a capsule's buttons are of its glass and take none. One watcher for the document finds them (`@plexui/styles/glass`, `startGlassLenses`), which the kit's glass components start, a glass link, a search field or a group of links standing alone among them; a round button (`pill`) at the same size takes a lens of its new corners. Safari and Firefox keep the frost; on the Android look, or where `--mobile-glass-web-refraction` is `none`, the lenses go at once.
 - **`@plexui/react-native` on the web: the bars' buttons, groups, fields, segmented controls and a tab bar's circles and accessory bend at their rims too** ([Toolbar](/react-native/components/toolbar), [Tab Bar](/react-native/components/tab-bar), [Button](/react-native/components/button), [Segmented Control](/react-native/components/segmented-control), [Input](/react-native/components/input)), as the tab bar's capsule already did. Clear glass bends too, its lens at the glass's rim inside its wider blur.
+
+## @plexui/react-native 0.82.1 (2026-12-02)
+
+### Fixed
+
+- [`Spoiler`](/react-native/components/spoiler) `tone="secondary"` draws its ink in the secondary color [`Text`](/react-native/components/text) draws, the phone's secondary label on iOS, so the words a press reveals are the ink's color.
+
+## @plexui/react-native 0.82.0 (2026-12-02)
+
+### Added
+
+- [`Spoiler`](/react-native/components/spoiler): hidden text as invisible ink. In place of each line, dust in the text's color drifts and twinkles, so the words are plainly there but cannot be read; `lines` gives each line's width (points or a share), `variant` their height, and `onPress` lets the app reveal the text. It stands still with reduced motion, and moves on the native driver on a phone and by CSS keyframes in a browser, with no render a frame.
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager): a pager of a set height takes that height again when a page holds a tall scroll view, which scrolls inside it; since 0.81.0 the page grew to its content and the rest of it could not be reached.
+- [`Pager`](/react-native/components/pager) in a browser: a page off a whole pixel (a `gap` of 12.5) still comes to rest and calls `onPageChange`, where the browser rounds its scroll; and a mouse let go fast just short of a page lands on it at that speed rather than passing it and coming back.
 
 ## @plexui/styles 0.17.26 (2026-12-02)
 

@@ -1,0 +1,51 @@
+---
+title: Spoiler
+description: Hidden text as invisible ink, dust that drifts and twinkles over the lines the words take, until a press reveals them.
+metaDescription: A React Native spoiler that hides text as invisible ink, dust of tiny dots in the text's color drifting and twinkling over each hidden line, still with reduced motion, and revealed by a press.
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Spoiler, Text } from "@plexui/react-native"
+
+const [shown, setShown] = useState(false)
+
+{shown ? (
+  <Text color="[[tone]]">{ending}</Text>
+) : (
+  <Spoiler lines={["100%", "64%"]} tone="[[tone]]" onPress={() => setShown(true)} aria-label="Hidden ending" />
+)}`
+
+<UsageBlock>{`import { Spoiler } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A spoiler stands for text a reader has not chosen to see yet: in place of each line, a band of dust in the text&apos;s color, so the words are plainly there but cannot be read. The dots are 1 to 1.5pt across, about one to every eight square points of a band the text&apos;s size high, and each comes and goes and drifts a point or so on its own, in eight groups out of step with each other: about half the dust shows at any moment and it never pulses as one.</p>
+  <p>Give each hidden line&apos;s width in <code>lines</code>: points, or a share of the spoiler&apos;s width (<code>&quot;64%&quot;</code>), the last line shorter as a paragraph ends. <code>variant</code> takes the text&apos;s style, so each line is as tall as a line of it; <code>tone</code> the primary or the secondary text color. Right to left the lines start at the right.</p>
+  <p>The app reveals the words: with <code>onPress</code> the ink is a button, and the app shows the text in its place. A screen reader reads the spoiler as one piece of hidden text, named by <code>aria-label</code>, never the words under it. With reduced motion the dust stands still.</p>
+  <p>On a phone the dust moves on the native driver, two clocks for every group; in a browser by CSS keyframes. Neither renders anything a frame.</p>
+</>} code={overviewCode} codeValues={{ tone: "primary" }} previewMinHeight={320}>
+  <RNExample demo="spoiler/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 26 | Android |
+| --- | --- | --- |
+| Native component | None: hidden text drawn as invisible ink | None: the same ink |
+| Look | Dust in the text&apos;s color over each hidden line, drifting and twinkling | The same |
+
+## API
+
+<PropsTable data={[
+  { prop: "lines", type: "(number | `${number}%`)[]", default: '["100%"]', description: "The hidden lines, each by its width: points, or a share of the spoiler's width" },
+  { prop: "variant", type: "TextVariant", default: '"body"', description: "The text the lines stand for: its line height sets each line's room, its size the ink's band" },
+  { prop: "tone", type: '"primary" | "secondary"', default: '"primary"', description: "The ink's color: the text's or the secondary text's" },
+  { prop: "onPress", type: "() => void", description: "Called on a press, for the app to show the text; without it the ink takes no press" },
+  { prop: "aria-label", type: "string", default: '"Hidden text"', description: "What a screen reader says for it" },
+  { prop: "testID", type: "string", description: "Test id" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the spoiler" },
+]} />

@@ -160,6 +160,7 @@ export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDis
 export { Chip, type ChipProps } from "./components/Chip/Chip"
 export { SectionHeading, type SectionHeadingProps } from "./components/SectionHeading/SectionHeading"
 export { Skeleton, type SkeletonProps, type SkeletonTextProps } from "./components/Skeleton/Skeleton"
+export { Spoiler, type SpoilerLine, type SpoilerProps } from "./components/Spoiler/Spoiler"
 export { Progress, progressSegments, type ProgressColor, type ProgressProps, type ProgressSegment, type ProgressSize } from "./components/Progress/Progress"
 export { ProgressSteps, type ProgressStepsProps, type ProgressStepsSize, type StepDescriptionProps, type StepProps, type StepTitleProps } from "./components/ProgressSteps/ProgressSteps"
 export { Stepper, stepValue, type StepperProps } from "./components/Stepper/Stepper"
