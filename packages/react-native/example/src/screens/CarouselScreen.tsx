@@ -4,12 +4,15 @@ import { Button, Carousel, Pager, Text } from "@plexui/react-native"
 
 /**
  * Carousels of four colored pictures: edge to edge, with a 12pt gap and a button that turns them as the app would, and
- * with a gap of 12.5 (a page off a whole pixel). Under them a pager 200pt high whose page scrolls a long list.
+ * with a gap of 12.5 (a page off a whole pixel). Under them a pager 200pt high whose page scrolls a long list, and
+ * one that does not turn by a swipe, moved by a button alone: a wheel over it in its move leaves the move be.
  */
 export function CarouselScreen() {
   const [page, setPage] = useState(0)
   const [half, setHalf] = useState(0)
   const [tall, setTall] = useState(0)
+  const [still, setStill] = useState(0)
+  const [changes, setChanges] = useState<number[]>([])
   const colors = ["#D9480F", "#2B8A3E", "#1864AB", "#862E9C"]
   const pictures = colors.map((color, index) => (
     <View key={color} testID={`carousel-picture-${index}`} style={{ flex: 1, backgroundColor: color, alignItems: "center", justifyContent: "center" }}>
@@ -45,6 +48,25 @@ export function CarouselScreen() {
           <View />
         </Pager>
       </View>
+      <View testID="pager-still" style={{ height: 80 }}>
+        <Pager
+          page={still}
+          onPageChange={(next) => {
+            setStill(next)
+            setChanges((was) => [...was, next])
+          }}
+          scrollEnabled={false}
+          style={{ flex: 1 }}
+        >
+          {colors.slice(0, 3).map((color) => (
+            <View key={color} style={{ flex: 1, backgroundColor: color }} />
+          ))}
+        </Pager>
+      </View>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setStill((value) => (value === 0 ? 2 : 0))} testID="pager-still-move">
+        Last or first page
+      </Button>
+      <Text testID="pager-still-changes">{`Changed by the pager: ${changes.join(", ") || "none"}`}</Text>
     </View>
   )
 }

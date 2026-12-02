@@ -470,6 +470,14 @@ test("iOS in a phone's browser: the floating composer stands 8 over the keys, 8 
   await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(visible - 8)
   await end(400)
   await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(page_ - 400 - 8)
+  // One taller than the window, in a page that scrolls: scrolled with the keys up, it stays 8 over them
+  await end(-300)
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(visible - 8)
+  await page.evaluate(() => window.scrollTo(0, 200))
+  await expect.poll(() => page.evaluate(() => Math.round(window.scrollY)), { timeout: 3000 }).toBe(200)
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(visible - 8)
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await end(400)
   // The keys go: the composer goes back down with no lift
   await input.blur()
   await page.evaluate(() => (window as unknown as { keys: (height: number) => void }).keys(0))

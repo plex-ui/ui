@@ -3777,3 +3777,28 @@ test.describe("a pager in a phone's browser leaves a vertical finger to the page
     })
   }
 })
+
+/**
+ * A pager that does not turn by a swipe keeps its scroll view enabled in a browser (for a finger to reach the page),
+ * so a wheel over it reaches the pager: in a move set by `page` it leaves the move be, landing on the page asked for
+ * with no page of the pager's own on the way.
+ */
+test("a wheel over a pager that does not turn leaves its move to the page asked for", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "carousel" })
+  const pager = page.getByTestId("pager-still")
+  await pager.scrollIntoViewIfNeeded()
+  const box = (await pager.boundingBox())!
+  await page.getByTestId("pager-still-move").click()
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  for (let step = 0; step < 6; step++) {
+    await page.mouse.wheel(0, 20)
+    await page.waitForTimeout(30)
+  }
+  await page.waitForTimeout(1000)
+  await expect(page.getByTestId("pager-still-changes")).toHaveText("Changed by the pager: none")
+  const left = await pager.evaluate((element) => {
+    const scroller = Array.from(element.querySelectorAll("div")).find((node) => getComputedStyle(node).overflowX === "hidden" && node.scrollWidth > node.clientWidth)!
+    return Math.round(scroller.scrollLeft / scroller.clientWidth)
+  })
+  expect(left).toBe(2)
+})

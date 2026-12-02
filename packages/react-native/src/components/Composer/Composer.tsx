@@ -274,7 +274,12 @@ function ComposerRoot({
       ResizeObserver?: new (callback: () => void) => { observe(target: unknown): void; disconnect(): void }
       requestAnimationFrame(callback: () => void): number
       cancelAnimationFrame(frame: number): void
-      document: { activeElement: unknown; documentElement: { scrollHeight: number; clientHeight: number } }
+      document: {
+        activeElement: unknown
+        documentElement: { scrollHeight: number; clientHeight: number }
+        addEventListener(type: string, listener: () => void, options: { capture: boolean; passive: boolean }): void
+        removeEventListener(type: string, listener: () => void, options: { capture: boolean }): void
+      }
     }
     const node = root.current as unknown as { contains?: (other: unknown) => boolean; parentElement?: { getBoundingClientRect(): { bottom: number } } | null } | null
     const { scrollHeight, clientHeight } = page.document.documentElement
@@ -285,14 +290,24 @@ function ComposerRoot({
       const foot = container?.getBoundingClientRect().bottom
       setOver(view && foot != null ? Math.max(0, Math.round(foot - view.offsetTop - view.height)) : browser.lift)
     }
-    if (!container || !page.ResizeObserver) {
-      const frame = page.requestAnimationFrame(measure)
-      return () => page.cancelAnimationFrame(frame)
+    // Once a frame at most: the container's resizing, and any scroll round it (the page's, a box it stands in) that
+    // moves it over the keys without resizing it
+    let frame: number | null = null
+    const later = () => {
+      if (frame == null) frame = page.requestAnimationFrame(() => {
+        frame = null
+        measure()
+      })
     }
-    // Its first call comes as it starts watching
-    const watch = new page.ResizeObserver(measure)
-    watch.observe(container)
-    return () => watch.disconnect()
+    later()
+    const watch = container && page.ResizeObserver ? new page.ResizeObserver(later) : null
+    if (container) watch?.observe(container)
+    page.document.addEventListener("scroll", later, { capture: true, passive: true })
+    return () => {
+      watch?.disconnect()
+      page.document.removeEventListener("scroll", later, { capture: true })
+      if (frame != null) page.cancelAnimationFrame(frame)
+    }
   }, [web, floating, browser])
   // Its room at the screen's end, for the transcript to end clear of it: its height and, raised, the keyboard under it
   const setInset = useToolbarInsetSetter()

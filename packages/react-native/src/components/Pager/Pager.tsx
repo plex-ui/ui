@@ -256,8 +256,10 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
             touching.current = false
             restLater()
           },
-          // A wheel or a trackpad takes over from a move the pager started, as a finger does
+          // A wheel or a trackpad takes over from a move the pager started, as a finger does; a pager that does not
+          // turn (its scroll view kept enabled on the web) leaves its moves to `page`
           onWheel: () => {
+            if (!scrollEnabled || count < 2) return
             heading.current = null
             gliding.current?.()
             gliding.current = null
