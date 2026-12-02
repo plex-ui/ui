@@ -385,6 +385,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   }, [scrollEnabled, count, width, stride, theme.reducedMotion, moveTo])
 
   const ordered = rtl ? [...pages].reverse() : pages
+  // A finger turns the pages: off, or with one page, a swipe is the screen's (the page scrolls under a vertical one)
+  const turns = scrollEnabled && count > 1
   return (
     <View ref={root} testID={testID} style={[styles.root, style]}>
       {/* The pages' box, measured: a pager's padding or border leaves the pages less than its outer size. Left to right
@@ -394,7 +396,9 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
         ref={scroller}
         horizontal
         pagingEnabled
-        scrollEnabled={scrollEnabled && count > 1}
+        // A browser's still scroll view (react-native-web's scrollEnabled false) takes `touch-action: none`, so a finger
+        // on it would scroll nothing, not even the page it stands in: on the web it stays enabled and `still` holds it
+        scrollEnabled={Platform.OS === "web" || turns}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={onScroll}
@@ -406,7 +410,12 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
         // A drag let go on a page with no momentum after it ends there
         onScrollEndDrag={Platform.OS === "web" ? undefined : (event) => event.nativeEvent.velocity?.x === 0 && settle()}
         {...web}
-        style={[styles.scroller, Platform.OS === "web" ? null : styles.ltr, room && width ? { width: stride, alignSelf: "flex-start", marginLeft: -room / 2 } : null]}
+        style={[
+          styles.scroller,
+          Platform.OS === "web" ? null : styles.ltr,
+          Platform.OS === "web" && !turns ? styles.still : null,
+          room && width ? { width: stride, alignSelf: "flex-start", marginLeft: -room / 2 } : null,
+        ]}
       >
         {ordered.map((child, place) => {
           const index = rtl ? count - 1 - place : place
@@ -455,6 +464,9 @@ const styles = StyleSheet.create({
   // As a scroll view: it takes the pager's room and no more, a tall page inside scrolling in it
   frame: { flexGrow: 1, flexShrink: 1 },
   scroller: { flexGrow: 1 },
+  // Still on the web: no finger or wheel scrolls it (its pages still move to `page`), and a pan in any direction goes
+  // to what it stands in: a vertical one scrolls the page, a sideways one a carousel the pager is a card of
+  still: { overflowX: "hidden", touchAction: "auto" } as ViewStyle,
   // The web takes dir="ltr" (react-native-web has no direction style, and checks every style it is given here)
   ltr: Platform.OS === "web" ? {} : { direction: "ltr" },
 })

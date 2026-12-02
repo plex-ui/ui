@@ -3741,3 +3741,39 @@ test("a spoiler's ink stands still with reduced motion, and a press reveals its 
   await page.getByTestId("spoiler-reveal").click()
   await expect(page.getByTestId("spoiler-revealed")).toBeVisible()
 })
+
+/**
+ * In a phone's browser a finger dragged up on a pager scrolls the page the pager stands in: a pager of one photo (a
+ * still scroll view, which react-native-web gives `touch-action: none`) as much as one of several, whose sideways
+ * scroll leaves a vertical pan to the page.
+ */
+test.describe("a pager in a phone's browser leaves a vertical finger to the page", () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  for (const id of ["press-cancel-single", "press-cancel-pager"]) {
+    test(id, async ({ page }) => {
+      await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+      const pager = page.getByTestId(id)
+      await pager.scrollIntoViewIfNeeded()
+      // What scrolls the screen: the pager's nearest ancestor that scrolls up and down, or the document
+      const scrolled = () =>
+        pager.evaluate((element) => {
+          let around = element.parentElement
+          while (around && !(/(auto|scroll)/.test(getComputedStyle(around).overflowY) && around.scrollHeight > around.clientHeight)) around = around.parentElement
+          return Math.round((around ?? document.scrollingElement!).scrollTop)
+        })
+      const box = (await pager.boundingBox())!
+      const before = await scrolled()
+      const cdp = await page.context().newCDPSession(page)
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
+      for (let step = 1; step <= 10; step++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - step * 15 }] })
+        await page.waitForTimeout(16)
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await expect.poll(async () => (await scrolled()) - before, { timeout: 2000 }).toBeGreaterThan(60)
+    })
+  }
+})
