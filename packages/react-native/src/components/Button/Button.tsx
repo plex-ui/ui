@@ -1005,14 +1005,18 @@ function ButtonBody({
     onPressOut: handleOut,
     ...rest,
   }
+  // A glass button's `style`: what places it among its siblings goes on its pressable, what shapes it (its size, its
+  // corners, its padding) on its glass, the surface one sees (BottomActions sets its height and corners so)
+  const { outer, surface } = glass || nativeProminent ? splitStyle(style) : { outer: style, surface: null }
+  const glassRadius = typeof surface?.borderRadius === "number" ? surface.borderRadius : metrics.radius
   if (nativeProminent) {
     const fill = bar
       ? theme.color("--toolbar-prominent-background")
       : theme.color("--button-prominent-glass-background", buttonColors(theme, color, variant, false, selected).background)
     const tint = disabled ? withAlpha(fill, dark ? 0.33 : 0.45) : fill
     return (
-      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, style]}>
-        <Glass interactive={!inert} tint={tint} radius={metrics.radius} style={[body, { borderRadius: metrics.radius }]}>
+      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, outer]}>
+        <Glass interactive={!inert} tint={tint} radius={glassRadius} style={[body, { borderRadius: metrics.radius }, surface]}>
           {content}
         </Glass>
       </Pressable>
@@ -1020,8 +1024,8 @@ function ButtonBody({
   }
   if (glass) {
     return (
-      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, style]}>
-        <Glass interactive={!inert} clear={clear} tint={bright ? (pressed && !inert ? colors.pressed : colors.background) : undefined} elevation={bar?.raised ? "raised" : "regular"} radius={metrics.radius} fillToken={pressed && !inert ? (clear ? "--mobile-glass-clear-background-active" : "--mobile-glass-background-active") : undefined} style={[body, { borderRadius: metrics.radius }]}>
+      <Pressable {...pressable} style={[{ alignSelf: block ? "stretch" : "flex-start" }, yields ? styles.shrinks : null, outer]}>
+        <Glass interactive={!inert} clear={clear} tint={bright ? (pressed && !inert ? colors.pressed : colors.background) : undefined} elevation={bar?.raised ? "raised" : "regular"} radius={glassRadius} fillToken={pressed && !inert ? (clear ? "--mobile-glass-clear-background-active" : "--mobile-glass-background-active") : undefined} style={[body, { borderRadius: metrics.radius }, surface]}>
           {content}
         </Glass>
       </Pressable>
@@ -1044,6 +1048,33 @@ function ButtonBody({
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
+
+/** The style keys that place a view among its siblings: a glass button's pressable takes them. */
+const OUTER_KEYS = new Set([
+  "margin", "marginTop", "marginBottom", "marginLeft", "marginRight", "marginStart", "marginEnd", "marginHorizontal", "marginVertical",
+  "marginBlock", "marginBlockStart", "marginBlockEnd", "marginInline", "marginInlineStart", "marginInlineEnd",
+  "position", "top", "bottom", "left", "right", "start", "end", "inset", "insetBlock", "insetBlockStart", "insetBlockEnd", "insetInline", "insetInlineStart", "insetInlineEnd",
+  "flex", "flexGrow", "flexShrink", "flexBasis", "alignSelf", "zIndex", "transform", "transformOrigin", "opacity", "display",
+])
+/** The size keys both take: the pressable is as large as its glass. */
+const SIZE_KEYS = new Set(["width", "height", "minWidth", "maxWidth", "minHeight", "maxHeight", "aspectRatio"])
+
+/** A glass button's style, split into its pressable's (its place, its size) and its glass's (its size, its shape). */
+function splitStyle(style: StyleProp<ViewStyle>): { outer: ViewStyle; surface: ViewStyle } {
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
+  const outer: Record<string, unknown> = {}
+  const surface: Record<string, unknown> = {}
+  for (const key of Object.keys(flat)) {
+    if (OUTER_KEYS.has(key)) outer[key] = flat[key]
+    else if (SIZE_KEYS.has(key)) {
+      outer[key] = flat[key]
+      surface[key] = flat[key]
+    } else surface[key] = flat[key]
+  }
+  // A pressable that grows (flex) takes its glass with it
+  if (outer.flex != null || outer.flexGrow != null) surface.flexGrow = 1
+  return { outer: outer as ViewStyle, surface: surface as ViewStyle }
+}
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
