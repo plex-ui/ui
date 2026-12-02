@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.69.2 (2026-12-02)
+
+### Fixed
+
+- `theme.capInset` (see [`Text`](/react-native/components/text), Codex on 0.69.1): in a browser it measures the face the page draws the family in, so a page's own `--font-sans`, a stack whose fallback is a page variable, and an Android browser's system face (Roboto, not a Mac's SF) all count as drawn. A brand's `--font-metrics-<family>` still comes first; a phone counts by the face's tables.
+
 ## @plexui/react-native 0.69.1 (2026-12-02)
 
 ### Fixed

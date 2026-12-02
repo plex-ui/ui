@@ -166,40 +166,114 @@ const SF_METRICS: FaceMetrics = Platform.OS === "web" ? [1980 / 2048, 432 / 2048
 const ROBOTO_METRICS: FaceMetrics = [1900 / 2048, 500 / 2048, 1456 / 2048]
 /** Inter's (Plex UI's face), from its tables. */
 const INTER_METRICS: FaceMetrics = [2728 / 2816, 680 / 2816, 2048 / 2816]
+/** react-native-web's System face: the stack a Text without a family draws in. */
+const WEB_SYSTEM_STACK = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'
+
+type WebMeasure = { fontBoundingBoxAscent?: number; fontBoundingBoxDescent?: number; actualBoundingBoxAscent?: number }
+type WebCanvas = { font: string; measureText: (text: string) => WebMeasure }
+type WebElement = { style: { fontFamily: string }; remove?: () => void }
+type WebPage = {
+  document?: {
+    createElement: (tag: string) => WebElement & { getContext?: (kind: string) => WebCanvas | null }
+    body?: { appendChild: (node: WebElement) => void } | null
+    fonts?: { status?: string }
+  }
+  getComputedStyle?: (element: WebElement) => { fontFamily: string }
+}
+const webPage = () => (Platform.OS === "web" ? (globalThis as unknown as WebPage) : null)
+let measuringCanvas: WebCanvas | null | undefined
+/** The stacks families resolve to in the page (a CSS variable as the page sets it), and the insets measured in them. */
+const pageStacks = new Map<string, string>()
+const measuredInsets = new Map<string, number>()
 
 /**
- * The face a family draws in: the first of a stack, a CSS variable resolved first (the docs' `var(--font-sans)`), by
- * the tokens or, in a browser, by the page's own.
+ * The stack a family draws in, in a browser: its CSS variables as the page resolves them (the docs' `var(--font-sans)`,
+ * a page's own override), react-native-web's System stack for none. None out of a page.
  */
-function faceName(family: string | undefined, resolve: (css: string) => unknown) {
+function pageStack(family: string | undefined) {
+  const page = webPage()
+  const document = page?.document
+  if (!document?.body || !page?.getComputedStyle) return null
+  if (!family?.trim()) return WEB_SYSTEM_STACK
+  if (!family.includes("var(")) return family
+  let stack = pageStacks.get(family)
+  if (stack === undefined) {
+    const probe = document.createElement("span")
+    probe.style.fontFamily = family
+    document.body.appendChild(probe)
+    stack = page.getComputedStyle(probe).fontFamily
+    probe.remove?.()
+    pageStacks.set(family, stack)
+  }
+  return stack
+}
+
+/** In a browser, where the capitals of a line in a stack start, as the browser draws it: the face it takes, measured. */
+function measuredInset(stack: string, fontSize: number, lineHeight: number) {
+  const page = webPage()
+  const document = page?.document
+  if (!document) return null
+  const key = `${stack}|${fontSize}|${lineHeight}`
+  const known = measuredInsets.get(key)
+  if (known !== undefined) return known
+  if (measuringCanvas === undefined) measuringCanvas = document.createElement("canvas").getContext?.("2d") ?? null
+  const canvas = measuringCanvas
+  if (!canvas) return null
+  canvas.font = "1px serif"
+  canvas.font = `${fontSize}px ${stack}`
+  if (canvas.font.startsWith("1px")) return null
+  const { fontBoundingBoxAscent: over, fontBoundingBoxDescent: under, actualBoundingBoxAscent: cap } = canvas.measureText("H")
+  if (over == null || under == null || cap == null) return null
+  const inset = (lineHeight - over - under) / 2 + over - cap
+  // A face still loading draws in its fallback: kept only once the page's faces are in
+  if (document.fonts?.status === "loaded") measuredInsets.set(key, inset)
+  return inset
+}
+
+/** The first face of a family or a stack, its CSS variables resolved by the tokens. */
+function firstFace(family: string | undefined, resolve: (css: string) => unknown) {
   let value = family?.trim() ?? ""
   if (value.includes("var(")) {
     const resolved = resolve(value)
     if (typeof resolved === "string" && resolved.trim() && !resolved.includes("var(")) value = resolved
-    else {
-      const name = /var\(\s*(--[\w-]+)/.exec(value)?.[1]
-      const web = globalThis as unknown as { document?: { documentElement: object }; getComputedStyle?: (element: object) => { getPropertyValue: (name: string) => string } }
-      const css = name && web.document && web.getComputedStyle ? web.getComputedStyle(web.document.documentElement).getPropertyValue(name).trim() : ""
-      value = css || value
-    }
   }
   return value.split(",")[0].trim().replace(/^["']|["']$/g, "")
 }
 
-/**
- * The metrics of a face: a brand's (`--font-metrics-<family>`), a face the kit knows, or the system face of where it
- * runs (SF on iOS and in a browser, a Mac's, whatever the theme's look; Roboto on Android).
- */
-function faceMetrics(family: string | undefined, token: (name: string) => unknown, resolve: (css: string) => unknown): FaceMetrics {
-  const name = faceName(family, resolve)
-  if (name) {
-    const own = token(`--font-metrics-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
-    const values = Array.isArray(own) ? own.map(Number) : String(own ?? "").trim().split(/[\s,]+/).map(Number)
-    if (values.length === 3 && values.every((value) => Number.isFinite(value) && value >= 0)) return [values[0], values[1], values[2]]
-    if (/^inter\b|^inter_/i.test(name)) return INTER_METRICS
-    if (/^roboto\b|^roboto_/i.test(name)) return ROBOTO_METRICS
-  }
+/** A brand's metrics for a face: `--font-metrics-<family>`, its ascent, descent and cap height in em. */
+function brandMetrics(name: string, token: (name: string) => unknown): FaceMetrics | null {
+  if (!name) return null
+  const own = token(`--font-metrics-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
+  const values = Array.isArray(own) ? own.map(Number) : String(own ?? "").trim().split(/[\s,]+/).map(Number)
+  return values.length === 3 && values.every((value) => Number.isFinite(value) && value >= 0) ? [values[0], values[1], values[2]] : null
+}
+
+/** The metrics of a face the kit knows, or of the system face where it runs (SF on iOS, Roboto on Android). */
+function knownMetrics(name: string): FaceMetrics {
+  if (/^inter\b|^inter_/i.test(name)) return INTER_METRICS
+  if (/^roboto\b|^roboto_/i.test(name)) return ROBOTO_METRICS
   return Platform.OS === "android" ? ROBOTO_METRICS : SF_METRICS
+}
+
+/**
+ * Where a line's capitals start under the top of its line box. A brand's metrics for its face come first; in a browser
+ * the face it draws in is measured (the page's variables, its fallbacks, the host's system face); elsewhere the face's
+ * tables: iOS sets a line shorter than its face at its foot, React Native centering only a taller one.
+ */
+function capInsetOf(family: string | undefined, fontSize: number, lineHeight: number, token: (name: string) => unknown, resolve: (css: string) => unknown) {
+  const stack = pageStack(family)
+  const name = firstFace(stack ?? family, resolve)
+  const own = brandMetrics(name, token)
+  if (!own && stack) {
+    const measured = measuredInset(stack, fontSize, lineHeight)
+    if (measured != null) return measured
+  }
+  const [ascent, descent, capHeight] = own ?? knownMetrics(name)
+  if (Platform.OS === "ios" && lineHeight < (ascent + descent) * fontSize) return lineHeight - (descent + capHeight) * fontSize
+  // A browser lays a line out by the face's ascent and descent in whole pixels
+  const whole = Platform.OS === "web" ? Math.round : (value: number) => value
+  const over = whole(ascent * fontSize)
+  return (lineHeight - over - whole(descent * fontSize)) / 2 + over - capHeight * fontSize
 }
 
 function fontFor(fonts: FontFamilies | undefined, weight: FontWeightName) {
@@ -257,14 +331,7 @@ export function createTheme(options: {
     },
     capInset({ fontSize, lineHeight, fontFamily }) {
       const family = fontFamily ?? fontFor(fonts, "regular").fontFamily
-      const [ascent, descent, capHeight] = faceMetrics(typeof family === "string" ? family : undefined, token, (css) => resolver.value(css, scheme))
-      // iOS sets a line shorter than its face at the line's foot, its baseline over the descent (React Native centers
-      // only a taller one)
-      if (Platform.OS === "ios" && lineHeight < (ascent + descent) * fontSize) return lineHeight - (descent + capHeight) * fontSize
-      // A browser lays a line out by the face's ascent and descent in whole pixels
-      const whole = Platform.OS === "web" ? Math.round : (value: number) => value
-      const over = whole(ascent * fontSize)
-      return (lineHeight - over - whole(descent * fontSize)) / 2 + over - capHeight * fontSize
+      return capInsetOf(typeof family === "string" ? family : undefined, fontSize, lineHeight, token, (css) => resolver.value(css, scheme))
     },
     font: (weight) => fontFor(fonts, weight),
     monoFont: fonts?.mono ? { fontFamily: fonts.mono } : { fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }) },

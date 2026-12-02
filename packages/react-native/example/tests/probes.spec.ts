@@ -3168,16 +3168,50 @@ test("the theme's cap inset is where a line's capitals start, in the kit's face,
       const box = context.measureText("H")
       return (line - box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2 + box.fontBoundingBoxAscent - box.actualBoundingBoxAscent
     }
-    return { sans: inset("Inter_400Regular", 17, 22), system: inset("system-ui", 17, 22), title: inset("Inter_400Regular", 34, 41), systemTitle: inset("system-ui", 34, 41) }
+    // A variable as the page resolves it (this page sets no --font-sans: the face it inherits)
+    const probe = document.createElement("span")
+    probe.style.fontFamily = "var(--font-sans)"
+    document.body.appendChild(probe)
+    const variable = getComputedStyle(probe).fontFamily
+    probe.remove()
+    return { sans: inset("Inter_400Regular", 17, 22), system: inset("system-ui", 17, 22), title: inset("Inter_400Regular", 34, 41), systemTitle: inset("system-ui", 34, 41), variable: inset(variable, 34, 41) }
   })
   expect(Math.abs(insets.sans - measured.sans)).toBeLessThan(0.05)
   expect(Math.abs(insets.title - measured.title)).toBeLessThan(0.05)
   if (process.platform === "darwin") expect(Math.abs(insets.system - measured.system)).toBeLessThan(0.05)
-  // A face given as a CSS variable is the face it resolves to (the kit's Inter); the system face is the browser's (a
-  // Mac's SF) under Android's look as well
-  expect(Math.abs(variable.title - measured.title)).toBeLessThan(0.05)
+  // A face given as a CSS variable is the face the page resolves it to; the system face is the browser's (a Mac's SF)
+  // under Android's look as well
+  expect(Math.abs(variable.title - measured.variable)).toBeLessThan(0.05)
   if (process.platform === "darwin") expect(Math.abs(android.title - measured.systemTitle)).toBeLessThan(0.05)
   // A brand's face by its token, its ascent and descent in whole pixels as the browser lays a line out
   expect(brand.georgia).toBeCloseTo((22 - Math.round(0.917 * 17) - Math.round(0.219 * 17)) / 2 + Math.round(0.917 * 17) - 0.692 * 17, 2)
+})
+
+/** A face the page's own CSS sets is the face measured: a variable it overrides, a stack ending in one of its own. */
+test("the theme's cap inset takes the face the page resolves a family to", async ({ page }) => {
+  await page.addInitScript(() => {
+    const set = () => {
+      document.documentElement?.style.setProperty("--probe-face", "system-ui")
+      document.documentElement?.style.setProperty("--probe-fallback", "system-ui")
+    }
+    set()
+    document.addEventListener("readystatechange", set)
+  })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const read = async (id: string) => JSON.parse((await page.getByTestId(id).textContent()) ?? "{}") as Record<string, number>
+  const own = await read("cap-inset-page")
+  const stack = await read("cap-inset-stack")
+  const measured = await page.evaluate(async () => {
+    await document.fonts.ready
+    const context = document.createElement("canvas").getContext("2d")!
+    const inset = (font: string) => {
+      context.font = `34px ${font}`
+      const box = context.measureText("H")
+      return (41 - box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2 + box.fontBoundingBoxAscent - box.actualBoundingBoxAscent
+    }
+    return { system: inset("system-ui"), inter: inset("Inter_400Regular") }
+  })
+  expect(Math.abs(own.title - measured.system)).toBeLessThan(0.05)
+  expect(Math.abs(stack.title - measured.inter)).toBeLessThan(0.05)
 })
 
