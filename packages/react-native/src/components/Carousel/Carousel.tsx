@@ -1,7 +1,7 @@
 import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { useTheme } from "../../theme/ThemeProvider"
-import { PageControl } from "../PageControl/PageControl"
+import { PageControl, PageControlDotsContext } from "../PageControl/PageControl"
 import { Pager } from "../Pager/Pager"
 import { Text } from "../Text/Text"
 
@@ -25,8 +25,9 @@ export type CarouselProps = {
    */
   counter?: boolean
   /**
-   * The page dots: `below` the pictures, `over` their foot in white, or `none`. They follow the swipe, and many
-   * pictures shrink the dots toward the ends as iOS's page control does. @default "below"
+   * The page dots: `below` the pictures, `over` their foot in white, or `none`. A post's dots: 6pt across and 4 apart,
+   * the row of them 12 under the pictures. They follow the swipe, and many pictures shrink the dots toward the ends
+   * as iOS's page control does. @default "below"
    */
   dots?: "below" | "over" | "none"
   /**
@@ -47,6 +48,13 @@ export type CarouselProps = {
  * 13. It comes up within a few frames as the picture under the middle changes, and goes after three seconds at rest.
  */
 const COUNTER = { inset: 14, height: 26, padding: 9, fontSize: 13, fill: "rgba(32, 32, 32, 0.48)", rest: 3000, show: 100, hide: 250 }
+
+/**
+ * The dots, as a post's under its photos on an iPhone (measured at 3x): 6pt across, 4 apart, their tops 12 under the
+ * photos. The control keeps `sm`'s capsule, 16 thick, so it stands `below - (16 - dot) / 2` under them.
+ */
+const DOTS = { dot: 6, gap: 4, below: 12, thickness: 16 }
+const MEASURE = { dot: DOTS.dot, gap: DOTS.gap }
 
 /**
  * Pictures side by side that a swipe turns one at a time, as a post's carousel of photos: they follow the finger
@@ -105,6 +113,7 @@ export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChan
     if (next !== page) onPageChange?.(next)
   }
   const control = (over: boolean) => (
+    <PageControlDotsContext.Provider value={MEASURE}>
     <PageControl
       count={count}
       value={page}
@@ -114,8 +123,9 @@ export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChan
       background={dotsBackground}
       tone={over ? "onColor" : "default"}
       testID={testID ? `${testID}-dots` : undefined}
-      style={over ? styles.over : styles.below}
+      style={over ? styles.over : undefined}
     />
+    </PageControlDotsContext.Provider>
   )
   return (
     <View testID={testID} style={[styles.root, style]}>
@@ -143,7 +153,7 @@ export function Carousel({ children, page: pageProp, defaultPage = 0, onPageChan
         ) : null}
         {dots === "over" && count > 1 ? control(true) : null}
       </View>
-      {dots === "below" && count > 1 ? control(false) : null}
+      {dots === "below" && count > 1 ? <View style={styles.below}>{control(false)}</View> : null}
     </View>
   )
 }
@@ -167,6 +177,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   count: { fontSize: COUNTER.fontSize, lineHeight: 16 },
-  below: { alignSelf: "center", marginTop: 6 },
+  // The control's touch room reaches past its capsule without taking room (negative margins of its own), so the row
+  // of dots stands by its container's padding
+  below: { alignItems: "center", paddingTop: DOTS.below - (DOTS.thickness - DOTS.dot) / 2 },
   over: { position: "absolute", bottom: 8, alignSelf: "center" },
 })

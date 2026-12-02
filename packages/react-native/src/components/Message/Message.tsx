@@ -1328,14 +1328,24 @@ type ReactionTone = { mine: string; mineInk: string; other: string; otherInk: st
 const ReactionToneContext = createContext<ReactionTone | null>(null)
 function reactionTone(theme: Theme, direction: MessageDirection | "page"): ReactionTone {
   const accent = theme.isAndroid ? theme.material.primary : theme.colors.accent
+  // An app's own capsules, where the accent's are drawn (all but iOS's outgoing bubble, which keeps the bubble's): the
+  // reader's (`--message-reaction-selected-background`, its count `--message-reaction-selected-color`) and others'
+  // (`--message-reaction-background`, `--message-reaction-color`), as a brand with a dark accent sets a light fill
+  // for the emoji to read on
+  const own = (tone: ReactionTone): ReactionTone => ({
+    mine: theme.color("--message-reaction-selected-background", tone.mine),
+    mineInk: theme.color("--message-reaction-selected-color", tone.mineInk),
+    other: theme.color("--message-reaction-background", tone.other),
+    otherInk: theme.color("--message-reaction-color", tone.otherInk),
+  })
   if (direction === "page") {
-    return { mine: accent, mineInk: messageCanvasColor(theme), other: messageColors(theme, "incoming").background, otherInk: accent }
+    return own({ mine: accent, mineInk: messageCanvasColor(theme), other: messageColors(theme, "incoming").background, otherInk: accent })
   }
   const colors = messageColors(theme, direction)
   if (!theme.isAndroid && direction === "outgoing") {
     return { mine: colors.color, mineInk: colors.background, other: tint(colors.color, colors.background, 0.1), otherInk: colors.color }
   }
-  return { mine: accent, mineInk: colors.background, other: tint(accent, colors.background, 0.1), otherInk: accent }
+  return own({ mine: accent, mineInk: colors.background, other: tint(accent, colors.background, 0.1), otherInk: accent })
 }
 
 /** `color` at `amount` over the opaque `base` as one opaque color; translucent where either cannot be read. */

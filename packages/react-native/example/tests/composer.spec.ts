@@ -353,6 +353,32 @@ test("Android: the field takes a brand's fill from --composer-field-background, 
   expect(branded).not.toBe(own)
 })
 
+for (const platform of ["ios", "android"] as const) {
+  test(`a brand's reactions: the reader's capsule and count from --message-reaction-selected-*, others' from --message-reaction-* (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "composer" })
+    // The capsule's fill (the first box with one, from the reaction down) and its count's color
+    const colors = (id: string) =>
+      page.getByTestId(id).evaluate((root) => {
+        let fill = ""
+        for (const element of [root, ...root.querySelectorAll("*")] as HTMLElement[]) {
+          const color = getComputedStyle(element).backgroundColor
+          if (color !== "rgba(0, 0, 0, 0)" && color !== "transparent") {
+            fill = color
+            break
+          }
+        }
+        const count = [...root.querySelectorAll("*")].find((element) => /^\d+$/.test(element.textContent ?? "") && element.children.length === 0) as HTMLElement
+        return { fill, ink: getComputedStyle(count).color }
+      })
+    expect(await colors("reaction-brand-mine")).toEqual({ fill: "rgb(217, 220, 247)", ink: "rgb(27, 35, 102)" })
+    expect(await colors("reaction-brand-other")).toEqual({ fill: "rgb(238, 240, 251)", ink: "rgb(57, 74, 203)" })
+    // Without the tokens, the accent's capsule as before
+    const accent = await colors("reaction-default-mine")
+    expect(accent.fill).not.toBe("rgb(217, 220, 247)")
+    expect(accent.ink).not.toBe("rgb(27, 35, 102)")
+  })
+}
+
 /** The room's field: the rounded box its text stands in. */
 const roomField = async (page: Page) => {
   const handle = await page.getByTestId("room-composer-input").evaluateHandle((input) => {

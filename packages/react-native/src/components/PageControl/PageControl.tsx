@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import { isRTL } from "../../internal/direction"
 import { curves } from "../../internal/motion"
@@ -106,6 +106,12 @@ export function pageControlMetrics(theme: Theme, size: "sm" | "md" = "md"): Page
   const target = android ? 48 : theme.length("--page-control-target-size", 44)
   return { dot, gap, padding, thickness, inset: (thickness - dot) / 2, target }
 }
+
+/**
+ * Dots of another measure for the controls under it, the capsule as thick as the size's: the kit's Carousel sets a
+ * post's (6 across, 4 apart) for the control it draws. Not exported from the package.
+ */
+export const PageControlDotsContext = createContext<{ dot: number; gap: number } | null>(null)
 
 /**
  * The size of each dot, as @plexui/ui's `pageControlDots` (the iOS 26 kit's Page control): up to six pages show
@@ -238,7 +244,8 @@ export function PageControl({
   const android = theme.isAndroid
   const small = size === "sm"
   const vertical = direction === "vertical"
-  const { dot, gap, padding, thickness, target } = pageControlMetrics(theme, size)
+  const measure = useContext(PageControlDotsContext)
+  const { dot, gap, padding, thickness, target } = { ...pageControlMetrics(theme, size), ...measure }
   // Android draws every page's dot at full size up to ANDROID_MAX_DOTS; past that, and on iOS from seven pages, the
   // dots are a window that holds the current page, so a long run of pages never runs off the screen
   const windowed = !android || count > ANDROID_MAX_DOTS

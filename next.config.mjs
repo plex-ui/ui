@@ -65,6 +65,7 @@ const config = {
     resolveAlias: {
       '@plexui/react-native': './packages/react-native/src/index.ts',
       '@plexui/react-native/icons': './packages/react-native/src/icons/plex/index.ts',
+      '@plexui/react-native/icons/lucide': './packages/react-native/src/icons/lucide/index.ts',
       // react-native-web whose overlays open in the example's phone screen
       'react-native': './components/docs/react-native/shims/react-native.js',
       'react-native-svg': './components/docs/react-native/shims/svg.js',
