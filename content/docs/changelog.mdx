@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.77.0 (2026-12-02)
+
+### Added
+
+- [`TabView`](/react-native/components/tab-view): tabs and their screens. On iOS the tab bar is the system's own, UIKit's UITabBarController through react-native-screens (4.30, in Expo Go since SDK 58), so its Liquid Glass, the lens that lifts out of the selected tab and follows a drag, its springs and VoiceOver are iOS's, exactly as a native app draws them. The tabs keep the kit's look: each Plex UI icon is drawn into an image at the screen's scale and handed to the bar as a template, so it takes the bar's colors as an SF Symbol does, and the labels are in the theme's face at 10pt, semibold. `role="search"` is the search tab in its own glass circle; badges are iOS's red or the accent; the bar follows the theme's scheme. A screen mounts when it is first shown and stays. Without react-native-screens, with `system={false}`, on Android and in a browser, the kit's [`TabBar`](/react-native/components/tab-bar) stands over the screens instead.
+- `react-native-screens` (>=4.30) is an optional peer dependency.
+
 ## @plexui/react-native 0.76.0 (2026-12-02)
 
 ### Changed
