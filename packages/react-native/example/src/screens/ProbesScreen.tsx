@@ -448,7 +448,7 @@ export function ProbesScreen() {
         {Array.from({ length: 12 }, (_, line) => (
           <Text key={line}>{`Line ${line + 1} under the floating buttons`}</Text>
         ))}
-        <ScrollEdge edge="bottom" fadeEnd={164} testID="edge-reach" />
+        <ScrollEdge edge="bottom" itemsTop={118} testID="edge-reach" />
       </View>
       <ElasticRowProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}

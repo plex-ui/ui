@@ -3027,8 +3027,8 @@ test("a section heading takes the brand's weight", async ({ page }) => {
   expect(await faceOf("heading-weight")).toContain("Inter_400Regular")
 })
 
-/** A bottom scroll edge under buttons that float higher: iOS's bar edge raised to the height given, full below. */
-test("a bottom scroll edge reaches the height it is given, as iOS's bar edge raised", async ({ page }) => {
+/** A bottom scroll edge under buttons that float higher: iOS's bar edge raised to 46 above their top, full below. */
+test("a bottom scroll edge reaches 46 above the floating buttons' top, as iOS's bar edge raised", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const edge = page.getByTestId("edge-reach")
   await edge.scrollIntoViewIfNeeded()

@@ -22,9 +22,15 @@ export type ScrollEdgeProps = {
    * Bottom edge over buttons that float with no bar of their own (a bottom Toolbar's glass buttons over a tab bar or a
    * sheet's content): how far the edge reaches up, from the screen's bottom. It is then the soft edge of iOS 27.2's
    * bottom bar raised to there: the blur and the veil full up to 108pt under its end, half about 54 under it, nothing
-   * at it. iOS's bar puts its end 46 above its buttons' top: pass the buttons' top and 46. Android draws no bottom edge.
+   * at it. `itemsTop` says it by the buttons instead. Android draws no bottom edge.
    */
   fadeEnd?: number
+  /**
+   * Bottom edge over buttons that float with no bar of their own: their top, from the screen's bottom. The soft edge
+   * then reaches `--scroll-edge-bottom-reach` above it (46, where iOS 27.2's bottom bar ends its soft edge over its
+   * buttons); the fade takes it as its row's end. `fadeEnd`, given too, wins.
+   */
+  itemsTop?: number
   /**
    * `soft`: iOS 27.2's soft edge, a blur under a veil of the screen's color. `fade`: the screen's color alone, with no
    * blur, as TabBar's `fade` turned over: 85% in full down to the middle of the row's 44pt controls (26 above its
@@ -53,7 +59,7 @@ export type ScrollEdgeProps = {
  * edge is the soft edge of its top bar over the status bar alone, the bottom one draws nothing. Lay it over the
  * screen, after the scroll view.
  */
-export function ScrollEdge({ edge = "top", scrolled: scrolledProp = false, canvasColor, fadeEnd, background = "soft", progress, testID, style }: ScrollEdgeProps): ReactNode {
+export function ScrollEdge({ edge = "top", scrolled: scrolledProp = false, canvasColor, fadeEnd: fadeEndProp, itemsTop, background = "soft", progress, testID, style }: ScrollEdgeProps): ReactNode {
   const theme = useTheme()
   // With a progress the edge's strength follows the scroll; it is set on each layer, as an ancestor's opacity would
   // cut a blur off the content it blurs
@@ -63,6 +69,10 @@ export function ScrollEdge({ edge = "top", scrolled: scrolledProp = false, canva
   const canvas = normalizeCssColor(canvasColor ?? theme.colors.background)
   const top = edge === "top"
   if (top && !scrolled) return null
+  // The bottom edge by the floating buttons' top: the soft edge reaches the token's length above them, the fade's row
+  // ends there
+  const reach = background === "fade" ? 0 : theme.length("--scroll-edge-bottom-reach", 46)
+  const fadeEnd = fadeEndProp ?? (!top && itemsTop != null ? itemsTop + reach : undefined)
   const height = StyleSheet.flatten(style)?.height
   if (background === "fade") {
     // The row's bottom (from the screen's edge): a fade's end, a height given, or the safe area alone
