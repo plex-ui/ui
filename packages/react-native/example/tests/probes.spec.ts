@@ -3588,6 +3588,8 @@ test("a carousel's gap shows only while its pictures move, and the app's page sl
   await page.mouse.up()
   // At rest the second picture fills it edge to edge
   await expect.poll(async () => (await picture(1))!.x, { timeout: 1500 }).toBeCloseTo(box.x, 0)
+  // Come to rest, the carousel tells the app (its dots on the second page): the app's page is the second
+  await expect(page.getByTestId("carousel-gap-dots")).toHaveAttribute("aria-valuenow", "2")
   // The app's next page: from rest, onward, to its place
   const sampling = sampleCarousel(carousel, 1000)
   await page.getByTestId("carousel-next").click()
@@ -3633,6 +3635,16 @@ test("a carousel whose gap is off a whole pixel still tells its page, and a page
   await page.mouse.move(box.x + box.width * 0.3, y, { steps: 8 })
   await page.mouse.up()
   await expect(page.getByTestId("carousel-half-page")).toHaveText("Page 2")
+  // Its dots stand in a capsule (dotsBackground prominent); the first carousel's have none
+  const capsule = (id: string) =>
+    page.getByTestId(id).evaluate((root) =>
+      [root, ...Array.from(root.querySelectorAll("*"))].some((node) => {
+        const color = getComputedStyle(node).backgroundColor
+        return color !== "rgba(0, 0, 0, 0)" && color !== "transparent" && node.getBoundingClientRect().width > 30
+      }),
+    )
+  expect(await capsule("carousel-half-dots")).toBe(true)
+  expect(await capsule("carousel-dots")).toBe(false)
   const second = (await page.getByTestId("carousel-half-picture-1").boundingBox())!
   expect(Math.abs(second.x - box.x)).toBeLessThan(1)
   // The pager 200pt high: its page as high, its long list scrolling inside it

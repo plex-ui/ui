@@ -32,7 +32,7 @@ export function CarouselScreen() {
       <Button size="sm" color="secondary" variant="soft" onPress={() => setPage((value) => (value + 1) % 4)} testID="carousel-next">
         Next picture
       </Button>
-      <Carousel aspectRatio={4 / 3} gap={12.5} counter={false} onPageChange={setHalf} testID="carousel-half">
+      <Carousel aspectRatio={4 / 3} gap={12.5} counter={false} dotsBackground="prominent" onPageChange={setHalf} testID="carousel-half">
         {colors.map((color, index) => (
           <View key={color} testID={`carousel-half-picture-${index}`} style={{ flex: 1, backgroundColor: color }} />
         ))}
