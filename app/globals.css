@@ -1432,3 +1432,9 @@ body:has([data-context-menu-dimming]) [data-radix-popper-content-wrapper]:not([d
 }
 
 
+
+/* An anchor kept for an old link (`<span id="glint" />` before a heading) stops where the headings stop, under the
+   header, as fumadocs' headings do with scroll-m-28 */
+span[id]:empty {
+  scroll-margin-top: 7rem;
+}
