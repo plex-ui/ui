@@ -703,6 +703,9 @@ for (const platform of ["ios", "android"] as const) {
       expect((await rect(widened.getByRole("button", { name: "Back" }))).left - widenedLeft).toBeCloseTo(20, 0)
       expect(await seen(oldBack)).toBeGreaterThan(0)
       expect(await seen(widened.getByRole("button", { name: "Back" }))).toBeLessThan(1)
+      // A bar that sets the gutter the platform gives it (16 on a phone under 414) shares its back button with one
+      // that sets none
+      expect(await seen(page.getByTestId("same-gutter-move-bar").getByRole("button", { name: "Back" }))).toBe(1)
     }
     const still = await title("still-bar", "Inbox")
     const frame = await box(page, "move-bar")

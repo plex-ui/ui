@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.89.2 (2026-12-02)
+
+### Fixed
+
+- [`Toolbar`](/react-native/components/toolbar) `transition` compares the gutters the two bars draw with: a bar that sets the platform's own (16 on iOS under 414, 6 in an Android top bar) shares its actions with one that sets none, rather than fading them out and in.
+
 ## @plexui/react-native 0.89.1 (2026-12-02)
 
 ### Fixed

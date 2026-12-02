@@ -1015,7 +1015,7 @@ function ToolbarRoot({
       : safeArea
         ? Math.max(bottomPadding, insets.bottom - sheetLift - 6)
         : bottomPadding
-  const gutter = gutterProp ?? (android ? (top ? (plain ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28))
+  const gutter = barGutter(theme, { placement, background, gutter: gutterProp })
   // The bar without its title: the controls and the padding under them. The title stands its gap under the controls,
   // the first row as far under the title as in the bar
   // The padding the bar stands with: its own, or what its style sets in its place
@@ -1415,8 +1415,8 @@ type FrameOf = Pick<ToolbarProps, "placement" | "titleStyle" | "safeArea" | "gut
 
 /**
  * Whether two bars stand on one frame: the same middle of the row and the same rows (drawn alike, as they set the bar's
- * height), titles of one shape (large or inline, a subtitle, a picture, its lines), the same safe area and gutter and the
- * same height in their styles. A background is shared only between bars of one frame, or the live one would draw it at its
+ * height), titles of one shape (large or inline, a subtitle, a picture, its lines), the same safe area and the same
+ * height in their styles. A background is shared only between bars of one frame, or the live one would draw it at its
  * own height under the old bar's parts.
  */
 function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
@@ -1434,9 +1434,21 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
     sameLook(shape(from), shape(now)) &&
     large(from) === large(now) &&
     (from.safeArea ?? true) === (now.safeArea ?? true) &&
-    from.gutter === now.gutter &&
     size(from.style) === size(now.style)
   )
+}
+
+/**
+ * The room from the screen's sides to a bar's items: its `gutter`, or the platform's: on iOS the layout margin at the
+ * top (`--toolbar-gutter`) and 28 at the bottom, on Android 4 in its classic bar, 6 in another top bar and 16 at the
+ * bottom.
+ */
+function barGutter(theme: Theme, { placement = "top", background, gutter }: Pick<ToolbarProps, "placement" | "background" | "gutter">) {
+  if (gutter != null) return gutter
+  const top = placement === "top"
+  const android = theme.isAndroid
+  const classic = android && top && (background ?? "soft") === "hard"
+  return android ? (top ? (classic ? 4 : 6) : 16) : top ? theme.length("--toolbar-gutter", 16) : theme.length("--toolbar-bottom-gutter", 28)
 }
 
 function planMove(
@@ -1454,14 +1466,16 @@ function planMove(
   const plain = (background?: ToolbarBackground) => android && top && mode(background) === "hard"
   // Content is under the bar it comes from as under this one: told, or past 0 of the scroll its large title rides
   const fromScrolled = !!from.scrolled || (rides(from, android) && offsetOf(from.scrollY) > 0)
-  // Actions are shared only where they stand alike: on the same edge, background and gutter (a bar at 16 and one at
-  // 20 cross-fade their actions rather than jump them sideways)
+  // Actions are shared only where they stand alike: on the same edge, background and gutter, the one each bar draws
+  // with (a bar at 16 and one at 20 cross-fade their actions rather than jump them sideways; one that sets the
+  // platform's own shares them with one that sets none)
+  const sameGutter = barGutter(theme, from) === barGutter(theme, now)
   const alike =
     (from.placement ?? "top") === (now.placement ?? "top") &&
     plain(from.background) === plain(now.background) &&
     fromScrolled === !!now.scrolled &&
     from.canvasColor === now.canvasColor &&
-    from.gutter === now.gutter
+    sameGutter
   return {
     from,
     fade: android || theme.reducedMotion,
@@ -1479,6 +1493,7 @@ function planMove(
       fromScrolled === !!now.scrolled &&
       from.canvasColor === now.canvasColor &&
       (from.placement ?? "top") === (now.placement ?? "top") &&
+      sameGutter &&
       sameFrame({ ...from, rows: before.rows, title: before.title, content: before.content }, now, android),
   }
 }
