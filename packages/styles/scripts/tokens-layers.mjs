@@ -35,6 +35,15 @@ const ROOT_SELECTORS = new Map([
   ["@theme static", [[0, 1, 0], {}]],
 ])
 
+/**
+ * Root rules that a browser alone reads (whitespace collapsed). They stay out of the layers as any selector missing
+ * above does; the tokens test leaves them out of the root declarations it checks. mobile-materials.css: on a phone the
+ * shared glass tokens point to the glass a browser draws, which React Native's web glass draws on its own.
+ */
+export const BROWSER_SELECTORS = new Set([
+  ":root:where(html), :where([data-theme]):not(:where([data-platform=\"android\"], [data-platform=\"android\"] *))",
+])
+
 const MEDIA = new Map([
   ["(resolution >= 150dpi), (resolution >= 1.5dppx)", { highDensity: true }],
   ["(prefers-reduced-motion: reduce)", { reducedMotion: true }],

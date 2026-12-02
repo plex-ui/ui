@@ -1604,7 +1604,8 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
       "--segmented-control-background: var(--segmented-control-mobile-glass-background);",
       "--segmented-control-sheen: none;",
       "--segmented-control-shadow: var(--mobile-glass-shadow);",
-      "--segmented-control-backdrop-filter: var(--mobile-glass-backdrop-filter);",
+      // In a browser its own blur of 8 over the glass's tone (mobile-materials.css); else the buttons' blur
+      "--segmented-control-backdrop-filter: var(--segmented-control-mobile-web-backdrop-filter, var(--mobile-glass-backdrop-filter));",
       "--segmented-control-thumb-background: var(--segmented-control-mobile-thumb-background);",
     ]) {
       expect(block).toContain(declaration)

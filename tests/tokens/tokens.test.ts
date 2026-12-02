@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import postcss from "postcss"
 import { describe, expect, it } from "vitest"
-import { buildLayers, normalizeValue, TOKEN_FILES, DEFAULT_CONTEXT } from "../../packages/styles/scripts/tokens-layers.mjs"
+import { BROWSER_SELECTORS, buildLayers, normalizeValue, TOKEN_FILES, DEFAULT_CONTEXT } from "../../packages/styles/scripts/tokens-layers.mjs"
 import {
   createTokenResolver,
   mixColors,
@@ -43,9 +43,13 @@ describe("tokens.generated.ts", () => {
           if (node.type === "rule") selector = selector ?? (node as postcss.Rule).selector.replace(/\s+/g, " ")
           if (node.type === "atrule" && (node as postcss.AtRule).name === "theme") inTheme = true
         }
+        // A rule a browser alone reads (BROWSER_SELECTORS) is no root of React Native's
         const isRoot =
           (inTheme && !selector) ||
-          (selector !== undefined && rootLike.test(selector) && !/\[data-(slot|surface|row|variant)/.test(selector))
+          (selector !== undefined &&
+            rootLike.test(selector) &&
+            !/\[data-(slot|surface|row|variant)/.test(selector) &&
+            !BROWSER_SELECTORS.has(selector))
         if (!isRoot) {
           contextual++
           return
