@@ -23,7 +23,7 @@ const rows: ComparisonRow[] = [
   },
   {
     feature: 'Frameworks',
-    plexui: 'React and Vue, parity-tested',
+    plexui: 'React and Vue (parity-tested), React Native for iOS and Android',
     competitor: 'React (Vue via Reka UI, a separate port)',
   },
   {

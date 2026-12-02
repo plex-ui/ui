@@ -26,7 +26,7 @@ export function Hero() {
 
         {/* Subtitle */}
         <p className="mt-6 max-w-[42rem] text-lg leading-7 text-fd-muted-foreground">
-          React and Vue components that Claude and Codex build with correctly.
+          React, Vue and React Native components that Claude and Codex build with correctly.
           Design tokens, a 9-size scale, dark mode, an MCP server and a registry
           they follow. Start with the system, then make it yours.
         </p>

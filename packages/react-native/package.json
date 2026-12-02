@@ -1,9 +1,9 @@
 {
   "name": "@plexui/react-native",
   "version": "0.86.0",
-  "description": "Plex UI components for React Native and Expo: iOS 26 and Material 3, on the shared @plexui/styles tokens",
+  "description": "Plex UI components for React Native and Expo, with the names and props of @plexui/ui: the iOS 27 look with Liquid Glass on iOS, the Plex Android look (Material 3 Expressive) on Android, on the shared @plexui/styles tokens",
   "license": "MIT",
-  "homepage": "https://plexui.com",
+  "homepage": "https://plexui.com/react-native/components",
   "repository": {
     "type": "git",
     "url": "https://github.com/plex-ui/ui.git",
@@ -17,7 +17,10 @@
     "design-system",
     "plexui",
     "ios",
-    "material-3"
+    "android",
+    "liquid-glass",
+    "material-3",
+    "chat"
   ],
   "sideEffects": false,
   "main": "./dist/es/index.js",

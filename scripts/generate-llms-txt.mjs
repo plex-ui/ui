@@ -99,7 +99,11 @@ const outputs = [
     file: "llms.txt",
     manifest: readManifest("manifest.json"),
     title: "PlexUI",
-    intro: ["Every example's code: https://plexui.com/llms-full.txt", "Vue 3: https://plexui.com/llms-vue.txt"],
+    intro: [
+      "Every example's code: https://plexui.com/llms-full.txt",
+      "Vue 3: https://plexui.com/llms-vue.txt",
+      "React Native and Expo (@plexui/react-native): the same component names and props for an iOS and Android app, the iOS 27 look on iOS and the Plex Android look on Android: https://plexui.com/react-native/components",
+    ],
   },
   {
     file: "llms-full.txt",

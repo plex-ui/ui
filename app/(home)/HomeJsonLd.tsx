@@ -2,7 +2,7 @@ const faqs = [
   {
     question: 'How do I install Plex UI?',
     answer:
-      'Install @plexui/ui (React) or @plexui/vue (Vue) from npm and import the stylesheet in your global CSS. The library is open-source and free: no account, no license key. See the installation guide for the full setup.',
+      'Install @plexui/ui (React) or @plexui/vue (Vue) from npm and import the stylesheet in your global CSS; for an iOS and Android app, @plexui/react-native (React Native and Expo). The library is open-source and free: no account, no license key. See the installation guide for the full setup.',
   },
   {
     question: 'Can I use it in commercial projects?',
@@ -12,7 +12,7 @@ const faqs = [
   {
     question: 'How do I receive updates?',
     answer:
-      'Updates ship as regular npm releases. Bump the @plexui/ui or @plexui/vue version in your package.json to pick them up. The changelog lists every change per version.',
+      'Updates ship as regular npm releases. Bump the @plexui/ui, @plexui/vue or @plexui/react-native version in your package.json to pick them up. The changelog lists every change per version.',
   },
   {
     question: 'How do I set up Plex UI for Claude or Codex?',
@@ -27,7 +27,7 @@ const faqs = [
   {
     question: 'Why is Plex UI a good fit for AI agents like Claude and Codex?',
     answer:
-      'AI agents write code fast, but they need proper building blocks to produce professional interfaces. Plex UI gives them production-grade components with consistent naming, one size scale, a clear token system, and the same API in React and Vue, plus an MCP server and llms.txt so they use it correctly.',
+      'AI agents write code fast, but they need proper building blocks to produce professional interfaces. Plex UI gives them production-grade components with consistent naming, one size scale, a clear token system, and the same API in React and Vue (and the same names and props in React Native), plus an MCP server and llms.txt so they use it correctly.',
   },
 ];
 

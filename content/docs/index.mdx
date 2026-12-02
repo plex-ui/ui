@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: Plex UI is a production-grade component library for React and Vue with semantic design tokens, a 9-size scale, and full TypeScript support
+description: Plex UI is a production-grade component library for React, Vue and React Native with semantic design tokens, a 9-size scale, and full TypeScript support
 ---
 
 ## Plex UI
 
-A production-grade design system for React and Vue with Tailwind 4 styling, CSS variable design tokens, and accessible components.
+A production-grade design system for React and Vue with Tailwind 4 styling, CSS variable design tokens, and accessible components, and for React Native with the same component names and props on iOS and Android.
 
 ### Why Plex UI
 
@@ -14,6 +14,8 @@ A production-grade design system for React and Vue with Tailwind 4 styling, CSS 
 **9 sizes, not 4.** Most libraries give you 3 or 4 size options. Plex UI has a unified 9-step scale (22px to 48px) across Button, Input, Select, SelectControl, and SegmentedControl. One `size` prop handles everything from dense dashboards to spacious landing pages.
 
 **React and Vue.** The same components, props, defaults and rendered markup in both frameworks, styled by the same CSS and checked against each other by parity tests.
+
+**React Native.** [`@plexui/react-native`](/react-native/components) takes the same component names and props to an iOS and Android app (React Native and Expo), from the same tokens: on iPhone the iOS 27 look, with native sizes and Liquid Glass; on Android the Plex Android look, with Material 3 Expressive where it has no pattern of its own. It also has the parts of a chat screen: messages, a composer, a conversation list.
 
 **Built for AI agents.** An MCP server, `llms.txt` and a shadcn registry give Claude and Codex the real component API, so the UI they write uses the right props, sizes and tokens.
 

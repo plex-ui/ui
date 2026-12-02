@@ -1,14 +1,24 @@
 # @plexui/react-native
 
-Plex UI components for React Native and Expo. One set of components draws the iOS 26 look (the phone layer of
-Plex UI: native sizes, glass) or Material 3 on Android, from the same design tokens as the web (`@plexui/styles`).
+Plex UI for React Native and Expo: the component names and props of `@plexui/ui`, drawn as iOS on an iPhone and as
+Android on Android, from the same design tokens as the web (`@plexui/styles`).
+
+- **iOS**: the iOS 27 look, measured on the native controls: the system's sizes, Liquid Glass bars, buttons, tab bar
+  and menus (native glass through `expo-glass-effect` on iOS 26 and later, a blur elsewhere).
+- **Android**: the Plex Android look, with Material 3 Expressive where it has no pattern of its own.
+- **Web**: every component runs in a browser through react-native-web and draws iOS; the examples in the docs are live.
+- **Chat**: messages in runs with reactions, receipts and the unread band, a composer that floats over the keyboard
+  (a phone browser's too) with a button down to the end and its unread count, a conversation list with stories, an
+  emoji keyboard and picker.
 
 ## Install
 
 ```bash
 npx expo install @plexui/react-native react-native-svg react-native-safe-area-context
-# optional: native glass on iOS 26, a blur elsewhere
+# optional: native glass on iOS 26 and later, a blur elsewhere
 npx expo install expo-glass-effect expo-blur
+# optional: on a phone the lifted lens of the tab bar and the segmented control shows what is under it
+npx expo install @react-native-masked-view/masked-view
 ```
 
 The docs, with a live example of every component: https://plexui.com/react-native/components
@@ -20,22 +30,26 @@ import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular"
 import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium"
 import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold"
 import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold"
-import { Button, IconButton, Text, ThemeProvider, interFonts } from "@plexui/react-native"
+import { Button, IconButton, Text, ThemeProvider, Toaster, interFonts } from "@plexui/react-native"
 import { Plus, Search } from "@plexui/react-native/icons"
 import { useFonts } from "expo-font"
+import { SafeAreaProvider } from "react-native-safe-area-context"
 
 export default function App() {
   const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
   if (!loaded) return null
   return (
-    <ThemeProvider fonts={interFonts}>
-      <Text variant="title2">Hello</Text>
-      <Button onPress={() => {}}>
-        <Plus />
-        New
-      </Button>
-      <IconButton icon={<Search />} accessibilityLabel="Search" />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider fonts={interFonts}>
+        <Text variant="title2">Hello</Text>
+        <Button onPress={() => {}}>
+          <Plus />
+          New
+        </Button>
+        <IconButton icon={<Search />} accessibilityLabel="Search" />
+        <Toaster />
+      </ThemeProvider>
+    </SafeAreaProvider>
   )
 }
 ```
@@ -67,14 +81,30 @@ UI's own colors and radii (a stand-in for a system prompt, which is in the syste
 
 ## Components
 
-- `Text`, `Heading`, icons (`@plexui/react-native/icons`, `/icons/lucide`, `/icons/tabler`, `/icons/hugeicons`)
-- `Button`, `IconButton`, `NavigationButton` (back, close, confirm)
-- `Toolbar` with `Toolbar.Leading`, `.Title`, `.Content`, `.Group`, `.Trailing`, `.Row`: an iOS 26 bar or a
-  Material 3 top app bar (`placement="bottom"`: a bottom toolbar or Material's docked toolbar)
-- `TabBar` with `TabBar.Item`: the iOS 26 glass tab bar (search and prominent tabs, badges, minimized, accessory) or
-  Material 3's navigation bar; `useTabBarMinimize()` minimizes it on scroll
-- `SegmentedControl` with `SegmentedControl.Tab`: the iOS segmented control (small plain, large glass) or Material 3's
-  connected button group
+One name on every platform, as in `@plexui/ui`, in the groups of the docs' sidebar. Each has a page with its API and
+live examples at https://plexui.com/react-native/components.
+
+- **Actions**: `Button`, `IconButton`, `NavigationButton` (back, close, confirm); `BottomActions`, the bottom action of
+  a setup screen; `ContextMenu` on a touch and hold; `Menu`, iOS's glass menu or Material's; `SignInButton` (Apple,
+  Google); `TextLink`.
+- **Text input**: `Input` and `TextField`, `Textarea`, `FloatingLabelInput`, `InputGroup`, `TagInput`, `Field` and
+  `FieldError` (a form cell of an iOS list), `OTPInput`, `PhoneInput`; `SystemKeyboard`, the system keyboard drawn in
+  a browser.
+- **Selection**: `Switch`, `Checkbox`, `RadioGroup`, `Chip`, `SegmentedControl`, `Select`, `DatePicker` (compact,
+  inline, wheels; Material's dialogs), `Slider`, `Stepper`; `EmojiKeyboard` in the keyboard's place and `EmojiPicker`
+  in a sheet.
+- **Navigation**: `Toolbar` (iOS's navigation bar and bottom toolbar; Material's top app bar), `TabBar` (the glass
+  tab bar; Material's navigation bar) and `TabView` over its screens, `PageControl`, `Pager`, `ElasticScrollView`
+  (UIScrollView's drag and rubber band in a browser), `ScrollEdge`.
+- **Overlays**: `Dialog` (iOS's alert; Material's dialog), `ActionSheet`, `BottomSheet`, `Popover`, `Tip` (TipKit),
+  `toast()` with `Toaster`, `Tooltip` and `CopyTooltip`.
+- **Feedback**: `Alert`, `EmptyMessage`, `LoadingIndicator`, `CircularProgress` and `LoadingDots`, `Progress`,
+  `ProgressScale` (Health's ranges), `ProgressSteps`, `Reveal`, `ShimmerText`, `Skeleton`.
+- **Content**: `Text` and `Heading`, `Avatar` and `AvatarGroup`, `Badge`, `Card`, `List` with `ListItem` (iOS's inset
+  grouped list; Material's), `Carousel`, `Message` with `Message.Time`, `.System`, `.Unread`, `.Reaction` and
+  `Composer`, `ConversationList` with `AvatarStrip`, `IntroHeader`, `MediaMark`, `RollingNumber`, `SectionHeading`,
+  `Separator`, `Spoiler`; icons from `@plexui/react-native/icons` (also `/icons/lucide`, `/icons/tabler`,
+  `/icons/hugeicons`).
 
 ```tsx
 const [tab, setTab] = useState("home")
@@ -86,28 +116,6 @@ const minimize = useTabBarMinimize()
   <TabBar.Item value="chats" label="Chats" icon={<Chats />} badge={3} />
 </TabBar>
 ```
-
-### Forms and overlays
-
-- `Switch`, `Checkbox` (`checked` may be `"indeterminate"`), `RadioGroup` + `RadioGroup.Item`: iOS 26 switch, circle
-  checkbox and list checkmark; Material 3 switch, checkbox and radio button.
-- `Input` and `TextField` (`label`, `description`, `errorMessage`): a 44pt iOS field; Material's outlined (`outline`)
-  or filled (`soft`) text field with its floating label.
-- `OTPInput` (`length`, `value`, `onChange`, `onComplete`, `grouping`, `invalid`, `errorMessage`): a one-time code,
-  one digit per cell, autofilled from the keyboard; the web's phone cells on iOS, outlined code boxes on Android.
-- `Field` (`label`, `description`, `errorMessage`, `required`, `hideLabel`, `orientation`, `row`) and `FieldError`: a
-  label, help and an error around a control, on its own or as a row of a `List` (`columns`, `headerProminence`,
-  `action`; a ghost `Button` among the rows is an action row), as the cells of an iOS form.
-- `Textarea` (`rows`, `autoResize`, `maxRows`, `autoSelect`), `FloatingLabelInput` (`label`, `type`, `revealable`,
-  `multiline`, `labelPlacement`): several lines; a label floating onto the Android outline, a cell named by its
-  placeholder on iOS.
-- `InputGroup` with `.Input`, `.Textarea`, `.Addon` (`align`), `.Button`, `.Text`: a field with a prefix, a unit, a
-  menu or a button; `TagInput` (`value`, `onChange`, `validator`, `maxTags`, `delimiters`): typed words as tags.
-- `Select` (`options`, `value`, `onChange(option)`): the field and a menu with a checkmark at the chosen option.
-- `Menu` (`Trigger`, `Content`, `Item`, `Separator`, `Label`): iOS 26 glass menu; Material 3 dropdown menu.
-- `Dialog` (`title`, `description`, `actions`): the iOS 26 alert; Material 3's basic dialog.
-- `BottomSheet`, `ActionSheet` (React Native only): sheets from the bottom edge, dragged down to close.
-- `toast()` and `<Toaster />`, as sonner on the web: iOS glass banners from the top; Material's snackbar.
 
 ```tsx
 <Dialog
@@ -121,63 +129,32 @@ const minimize = useTabBarMinimize()
 toast.success("Payment sent", { description: "$24.00 to Jane", action: { label: "Undo", onClick: undo } })
 ```
 
-### Content
-
-- `Avatar` (`name`, `imageUrl`, `Icon`, `overflowCount`, `color`, `variant`), `AvatarGroup`: an initial, a symbol or
-  `+N` on a soft or solid fill, a picture over it.
-- `Badge` (`color`, `variant` soft/solid/outline, `size`, `pill`, `onRemove`) and `Chip` (filter: `selected`,
-  `onSelectedChange`; action: `onPress`; input: `onRemove`): iOS capsules; Material 3 chips.
-- `Card` with `Card.Header`, `.Title`, `.Description`, `.Content`, `.Footer`, `.Action` and `Card.Media` (a picture
-  to the card's edges, with a `title` and `description` over it): a section of an iOS inset grouped list; Material's
-  outlined and filled cards.
-- `List` (`header`, `footer`) with `ListItem` (`label`, `description`, `leading`, `leadingColor`, `value`, `trailing`,
-  `onPress`): an iOS 26 inset grouped section (the Settings look); a Material 3 list.
-- `Skeleton`, `EmptyMessage` (also `EmptyState`) with `.Icon`, `.Title`, `.Description`, `.ActionRow`.
-- `Slider` (`label`, `value`, `onChange`, `min`, `max`, `step`, `unit`, `marks`, `resetValue`; `range` with a value
-  for each thumb; `orientation="vertical"`): the iOS 26 slider; Material 3's Slider, RangeSlider and VerticalSlider.
-- `PageControl` (`count`, `value`, `onChange`): the iOS page dots, tapped or scrubbed.
-- `Separator` (`orientation`, `decorative`) and `TextLink` (`href`, `primary`, `underline`, `onPress`), a link inside
-  a `Text`.
-
-### Progress
-
-- `Progress` (`value`, `max`, `segments`, `size`, `color`; `value={null}` sweeps): the iOS progress view; Material 3's
-  linear progress indicator.
-- `ProgressSteps` with `.Step` (`icon`), `.Title` (`visuallyHidden`), `.Description` (`current`, `orientation`, `size`,
-  `color`, `connectorStyle`; `variant="minimal"` with `total`): the steps of a flow, a check once completed.
-- `Stepper` (`value`, `onChange`, `min`, `max`, `step`, `wrap`, `autoRepeat`, `showValue`, `onRemove`): UIStepper's
-  two segments, or a cart's quantity with a trash can at one; adjustable for screen readers.
-- `LoadingIndicator` (`size`, `color`, `duration`), `CircularProgress` (`progress`, `done`, `maxDuration`),
-  `LoadingDots`: the iOS spinner and Material 3's circular indicator, a progress ring, three pulsing dots.
-- `ShimmerText` and `ShimmerableText` (`shimmer`): a highlight sweeping across a label; `RollingNumber` (`value`,
-  `format`, `locales`): each changed digit rolls to the new value. All of them stand still with reduced motion.
-
-### Messages
-
-- `Alert` (`color`, `variant`, `title`, `description`, `actions`, `mobileActions`, `indicator`, `onDismiss`, `banner`):
-  an inline message in the shape of an iOS tip, its actions as capsules.
-- `Tip` (`title`, `description`, `icon`, `actions`, `mobileActions`, `onClose`, `arrowEdge`) and `Tip.Popover`: TipKit's
-  inline and popover tips; on Android a card with Material 3's rich tooltip layout.
-- `Popover` with `Popover.Trigger`, `.Content` and `usePopoverController()`: the compact glass panel of an iPhone
-  popover; a popup on Android.
-- `Tooltip` (`content`, `compact`, `side`, `forceOpen`) with `Tooltip.TriggerDecorator`, and `CopyTooltip`
-  (`copyValue`): shown on a long press; Material 3's plain and rich tooltips on Android.
-
 ```tsx
 <List header="General" footer="Notifications show on the lock screen.">
   <ListItem label="Notifications" leading={<Bell />} leadingColor="#ff3b30" value="On" onPress={openNotifications} />
   <ListItem label="Dark mode" trailing={<Switch checked={dark} onCheckedChange={setDark} accessibilityLabel="Dark mode" />} />
 </List>
+```
 
-<Card onPress={openTrip}>
-  <Card.Media source={photo} aspectRatio={4 / 3} title="Sunset over the hills" description="Saved yesterday" />
-</Card>
+A chat: the sender's picture beside the last message of a run, the name on the first, the band where the unread
+messages start, and the composer under them.
+
+```tsx
+<ScrollView>
+  <Message author="Anna" avatar={<Avatar name="Anna" />} group="first" time="09:40">Who's up for the lake on Saturday?</Message>
+  <Message avatar={<Avatar name="Anna" />} group="last" time="09:40">I can bring the boat</Message>
+  <Message direction="outgoing" receipt="read" time="09:41">Count me in</Message>
+  <Message.Unread />
+  <Message author="Leo" avatar={<Avatar name="Leo" />} time="09:44">Leaving at 8 from the station</Message>
+</ScrollView>
+<Composer value={draft} onChangeText={setDraft} onSend={send} onVoice={record} />
 ```
 
 ## Peers
 
 `react`, `react-native`, `react-native-svg`, `react-native-safe-area-context`. Optional: `expo-glass-effect` (native
-Liquid Glass on iOS 26) and `expo-blur` (blur under the glass on earlier iOS).
+Liquid Glass on iOS 26 and later), `expo-blur` (blur under the glass on earlier iOS) and
+`@react-native-masked-view/masked-view` (what is under the tab bar's and the segmented control's lifted lens).
 
 ## Develop
 
