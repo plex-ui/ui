@@ -175,7 +175,9 @@ export function watchPress(event: WebPointer, view: WebWindow, axis: Axis, node:
     wait()
     const press = held
     held = null
-    if (!press) return
+    // What it pressed has gone from the page meanwhile (a row taken away): the press goes with it
+    const pressed = press?.down.target as { isConnected?: boolean } | undefined
+    if (!press || pressed?.isConnected === false || !inside(pressed)) return
     pressAt(press, press.path, press.down)
     shown = press
     seen = { clientX: press.down.clientX, clientY: press.down.clientY }
@@ -199,7 +201,12 @@ export function watchPress(event: WebPointer, view: WebWindow, axis: Axis, node:
     held = press
     timer = view.setTimeout(show, PRESS_DELAY)
   }
+  // A new press ends this watch: one whose release was lost (let go in another app) swallows no later click
+  const fresh = (next: WebPointer) => {
+    if (next !== event) stop()
+  }
   const stop = () => {
+    view.removeEventListener("pointerdown", fresh, true)
     root?.removeEventListener("mousedown", hold)
     view.removeEventListener("pointermove", move, true)
     view.removeEventListener("pointerup", up, true)
@@ -253,6 +260,7 @@ export function watchPress(event: WebPointer, view: WebWindow, axis: Axis, node:
     gone = true
   }
   if (mouse) root?.addEventListener("mousedown", hold)
+  view.addEventListener("pointerdown", fresh, true)
   view.addEventListener("pointermove", move, true)
   view.addEventListener("pointerup", up, true)
   view.addEventListener("pointercancel", cancel, true)
