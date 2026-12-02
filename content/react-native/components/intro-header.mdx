@@ -23,7 +23,8 @@ const [email, setEmail] = useState("")
     <Toolbar.Leading><NavigationButton action="back" onPress={back} /></Toolbar.Leading>
   </Toolbar>
   {/* The column 36 from the screen's edges, as the actions; the symbol's drawing about 24 under the bar's buttons, the field 24 under the header */}
-  <ScrollView contentContainerStyle={{ paddingHorizontal: 36, paddingTop: 8, gap: 24 }}>
+  {/* The end keeps the floating Continue's room (8 + 52 + 36, and 24), so the field scrolls clear of it */}
+  <ScrollView contentContainerStyle={{ paddingHorizontal: 36, paddingTop: 8, paddingBottom: 120, gap: 24 }}>
     <IntroHeader
       // The envelope is wide and low: 100 draws it 67 tall on iOS, as native's
       media={media ? <Email size={theme.isAndroid ? undefined : 100} /> : undefined}

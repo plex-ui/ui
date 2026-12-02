@@ -71,7 +71,9 @@ function AddEmail({ media, description, align }: { media: boolean; description: 
     <PhonePage
       top={(scrolled, canvas) => <SheetBar scrolled={scrolled} canvas={canvas} back close={false} />}
       bottom={() => (
-        <BottomActions floating>
+        // Floating over the page; in flow inside the page's bottom slot (which stands at the screen's foot itself), so
+        // the page measures the actions and keeps their room at its end: the field scrolls clear of Continue
+        <BottomActions floating style={{ position: 'relative' }}>
           <Button color="primary" variant="solid" disabled={!email.includes('@')}>
             Continue
           </Button>
@@ -143,7 +145,8 @@ function MedicationType() {
     <PhonePage
       top={(scrolled, canvas) => <SheetBar scrolled={scrolled} canvas={canvas} back title="Ibuprofen" />}
       bottom={() => (
-        <BottomActions floating>
+        // In flow inside the page's bottom slot, as Add Email's: the last row scrolls clear of Next
+        <BottomActions floating style={{ position: 'relative' }}>
           <Button color="primary" variant="solid" disabled={form === null}>
             Next
           </Button>
