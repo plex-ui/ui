@@ -3,7 +3,7 @@ import { Animated, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Vi
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -443,6 +443,13 @@ export function ProbesScreen() {
       <ListActionProbe />
       <PagerDragProbe />
       <PressCancelProbe />
+      {/* Glass buttons floating over a tab bar, 118 to their top: the bottom edge raised to 46 above them */}
+      <View style={{ height: 240, overflow: "hidden" }} testID="edge-reach-stage">
+        {Array.from({ length: 12 }, (_, line) => (
+          <Text key={line}>{`Line ${line + 1} under the floating buttons`}</Text>
+        ))}
+        <ScrollEdge edge="bottom" fadeEnd={164} testID="edge-reach" />
+      </View>
       <ElasticRowProbe />
       {/* A bar's two rows: the segments, and glass filters scrolling under them across the screen, as tall as they are */}
       <Toolbar safeArea={false} testID="rows-bar">

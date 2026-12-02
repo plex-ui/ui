@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { SoftBottomVeil, SoftTopEdge, SoftTopVeil, TOP_EDGE_TAIL, TOP_EDGE_WHOLE } from "../../internal/BarBackdrop"
+import { SoftBarBottomEdge, SoftBottomVeil, SoftTopEdge, SoftTopVeil, TOP_EDGE_TAIL, TOP_EDGE_WHOLE } from "../../internal/BarBackdrop"
 import { normalizeCssColor } from "../../theme/cssColor"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -18,6 +18,11 @@ export type ScrollEdgeProps = {
    * row is muted, the content below it stays sharp: pass the row's bottom. The edge is then iOS's soft edge 34pt short
    * of it. On Android, too, the edge then is the row's (iOS 27.2's), not the status bar's alone. A height in `style`
    * instead: the content is blurred in full down to that height, and eases out over the 48 below it.
+   *
+   * Bottom edge over buttons that float with no bar of their own (a bottom Toolbar's glass buttons over a tab bar or a
+   * sheet's content): how far the edge reaches up, from the screen's bottom. It is then the soft edge of iOS 27.2's
+   * bottom bar raised to there: the blur and the veil full up to 108pt under its end, half about 54 under it, nothing
+   * at it. iOS's bar puts its end 46 above its buttons' top: pass the buttons' top and 46. Android draws no bottom edge.
    */
   fadeEnd?: number
   /**
@@ -43,7 +48,8 @@ export type ScrollEdgeProps = {
  * top edge, measured): from the screen's edge to 34pt past the status bar, the content lightly softened under a haze
  * of it blurred wide (σ 30, about half of what shows at the edge) and a veil of the screen's color, 49% in light and
  * 59% in dark at the edge, all easing out over the same span; native draws the veil alone. The bottom edge
- * is the soft edge of a bottom bar: a 10pt blur under a veil that grows to 46% at the screen's edge. On Android the top
+ * is the soft edge of a bottom bar: a 10pt blur under a veil that grows to 46% at the screen's edge; with `fadeEnd`, the soft
+ * edge of iOS's bottom bar raised to that height, under buttons that float higher. On Android the top
  * edge is the soft edge of its top bar over the status bar alone, the bottom one draws nothing. Lay it over the
  * screen, after the scroll view.
  */
@@ -93,6 +99,14 @@ export function ScrollEdge({ edge = "top", scrolled: scrolledProp = false, canva
     return (
       <View pointerEvents="none" testID={testID} style={[{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top }, style]}>
         <SoftTopEdge fill={canvas} blur={Platform.OS === "web" ? 6 : 0} opacity={progress} />
+      </View>
+    )
+  }
+  // The bottom edge under floating buttons: iOS's bar edge, raised to reach the height given
+  if (!top && fadeEnd != null) {
+    return (
+      <View pointerEvents="none" testID={testID} style={[{ position: "absolute", left: 0, right: 0, bottom: 0, height: fadeEnd }, style, { height: fadeEnd }]}>
+        <SoftBarBottomEdge fill={canvas} reach={fadeEnd} opacity={progress} />
       </View>
     )
   }

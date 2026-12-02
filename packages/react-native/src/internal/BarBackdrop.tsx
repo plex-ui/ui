@@ -375,29 +375,36 @@ const BAR_EDGE_BLUR: readonly [number, number, number][] = [
   [6.5, 30, 22],
 ]
 
-export function SoftBarBottomEdge({ fill }: { fill: string }) {
+/**
+ * The bar's soft edge, reaching `reach` above the screen's edge (118 by default, iOS's over a bar on the home
+ * indicator): a higher reach raises the measured edge whole, the veil and the blur full below it, as buttons that float
+ * higher (over a tab bar) stand on it as a bar's do on iOS's; a lower one draws it shorter in proportion.
+ */
+export function SoftBarBottomEdge({ fill, reach = BAR_EDGE_REACH, opacity }: { fill: string; reach?: number; opacity?: EdgeOpacity }) {
   const theme = useTheme()
   const peak = BAR_EDGE_PEAK[theme.scheme === "dark" ? "dark" : "light"]
-  const place: ViewStyle = { position: "absolute", left: 0, right: 0, bottom: 0, height: BAR_EDGE_REACH }
+  const height = Math.max(1, reach)
+  const at = (px: number) => +(height >= BAR_EDGE_REACH ? px + height - BAR_EDGE_REACH : (px * height) / BAR_EDGE_REACH).toFixed(2)
+  const place: ViewStyle = { position: "absolute", left: 0, right: 0, bottom: 0, height }
   if (Platform.OS === "web") {
-    const veil = `linear-gradient(to top, ${BAR_EDGE_VEIL.map(([share, at]) => `${black(+(share * peak).toFixed(4))} ${at}px`).join(", ")})`
+    const veil = `linear-gradient(to top, ${BAR_EDGE_VEIL.map(([share, from]) => `${black(+(share * peak).toFixed(4))} ${at(from)}px`).join(", ")})`
     return (
       <View pointerEvents="none" style={place}>
         {BAR_EDGE_BLUR.map(([sigma, from, whole]) => {
-          const mask = `linear-gradient(to top, #000 ${whole}px, transparent ${from}px)`
+          const mask = `linear-gradient(to top, #000 ${at(whole)}px, transparent ${at(from)}px)`
           return (
-            <View
+            <Animated.View
               key={sigma}
-              style={[StyleSheet.absoluteFill, { backdropFilter: `blur(${sigma}px)`, WebkitBackdropFilter: `blur(${sigma}px)`, maskImage: mask, WebkitMaskImage: mask } as ViewStyle]}
+              style={[StyleSheet.absoluteFill, { backdropFilter: `blur(${sigma}px)`, WebkitBackdropFilter: `blur(${sigma}px)`, maskImage: mask, WebkitMaskImage: mask } as ViewStyle, { opacity }]}
             />
           )
         })}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: fill, maskImage: veil, WebkitMaskImage: veil } as ViewStyle]} />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fill, maskImage: veil, WebkitMaskImage: veil } as ViewStyle, { opacity }]} />
       </View>
     )
   }
-  const gradient = `linear-gradient(to top, ${BAR_EDGE_VEIL.map(([share, at]) => `${withAlpha(fill, +(share * peak).toFixed(4))} ${at}px`).join(", ")})`
-  return <View pointerEvents="none" style={[place, { backgroundImage: gradient } as ViewStyle]} />
+  const gradient = `linear-gradient(to top, ${BAR_EDGE_VEIL.map(([share, from]) => `${withAlpha(fill, +(share * peak).toFixed(4))} ${at(from)}px`).join(", ")})`
+  return <Animated.View pointerEvents="none" style={[place, { backgroundImage: gradient } as ViewStyle, { opacity }]} />
 }
 
 /**

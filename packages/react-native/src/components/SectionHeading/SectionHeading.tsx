@@ -1,5 +1,5 @@
 import type { ComponentRef, ReactNode } from "react"
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
+import { Platform, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import ArrowRightLg from "../../icons/plex/ArrowRightLg"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { mirrored, useRTL } from "../../internal/direction"
@@ -73,10 +73,12 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
   const fontSize = theme.length(token(theme, "--section-heading-font-size"), 22)
   const lineHeight = theme.length(token(theme, "--section-heading-line-height"), 28)
   const family = theme.token("--section-heading-font-family")
-  // The brand's weight for the heading (a display face of one weight is drawn in it, not in a synthesized bold), through
-  // the theme's faces, where each weight may be a family of its own
-  const weight = weightName(theme.token(token(theme, "--section-heading-font-weight"))) ?? (android ? "regular" : "bold")
-  const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: WEIGHT[weight] } : null
+  // The brand's weight for the heading (a display face of one weight is drawn in it, not in a synthesized bold): through
+  // the theme's faces, where each weight may be a family of its own, or in the brand's face as the token says (300, 800)
+  const brandWeight = theme.token(token(theme, "--section-heading-font-weight"))
+  const weight = weightName(brandWeight) ?? (android ? "regular" : "bold")
+  const numeric = brandWeight != null && /^[1-9]00$/.test(String(brandWeight).trim()) ? (String(brandWeight).trim() as TextStyle["fontWeight"]) : null
+  const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: numeric ?? WEIGHT[weight] } : null
   // The space runs to what the content shows: the room it keeps inside its frame is taken off
   const space = {
     marginTop: first ? 0 : Math.max(0, theme.length(token(theme, "--section-heading-space-before"), 32) - (contentInsets?.before ?? 0)),
