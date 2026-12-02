@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Button } from '@plexui/ui/components/Button';
-import { FieldGroup } from '@plexui/ui/components/FieldGroup';
 import { BarChart, Home, Mic, Music, Play, ShoppingBag, Skip, Sparkles, Stack } from '@plexui/ui/components/Icon';
 import { Page } from '@plexui/ui/components/Page';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
@@ -12,9 +11,8 @@ import { DemoControlBoolean, DemoControlRow, controlsTableStyle } from './Button
 import { DemoControlsBottom } from './PreviewEmbed';
 import { BarBackgroundRow } from './ToolbarDemos';
 import s from './PageDemos.module.css';
-import t from './ToolbarDemos.module.css';
 import b from './TabBarDemos.module.css';
-import { NOW_PLAYING, TAB_BAR_BADGES, TAB_BAR_PROMINENT, TAB_BAR_ROWS, TAB_BAR_TABS } from './tabBarData';
+import { NOW_PLAYING, TAB_BAR_BADGES, TAB_BAR_PROMINENT, TAB_BAR_ROWS, TAB_BAR_TABS, tabBarArtwork } from './tabBarData';
 
 /** The sections of a music app (tabBarData), each with its symbol */
 const ICONS: Record<string, ReactNode> = { home: <Home />, new: <Sparkles />, radio: <Mic />, library: <Stack />, charts: <BarChart /> };
@@ -24,17 +22,23 @@ function Frame({ children }: { children: ReactNode }) {
   return <div data-demo-stage className={s.Stage}><div className={s.Frame}>{children}</div></div>;
 }
 
-/** What the selected section lists: a title and, at the row's end, a detail */
-function Rows({ section }: { section: string }) {
+/** What the selected section lists: albums in two columns, each its artwork of two colors over its title and detail */
+function Albums({ section }: { section: string }) {
   return (
-    <FieldGroup>
-      {TAB_BAR_ROWS[section].map(([title, detail]) => (
-        <div key={title} data-row className={t.Row}>
-          <span>{title}</span>
-          {detail && <span className={t.Value}>{detail}</span>}
-        </div>
-      ))}
-    </FieldGroup>
+    <div className={b.Albums}>
+      {TAB_BAR_ROWS[section].map(([title, detail], index) => {
+        const [field, disc] = tabBarArtwork(index);
+        return (
+          <div key={title} className={b.Album}>
+            <span className={b.Cover} aria-hidden="true" style={{ '--field': field, '--disc': disc } as CSSProperties} />
+            <span>
+              <span className={b.AlbumTitle}>{title}</span>
+              {detail && <span className={b.AlbumDetail}>{detail}</span>}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -66,7 +70,7 @@ function Screen({ tabs, search, prominent, badges, accessory, minimizeBehavior, 
           <Toolbar.Title>{current.label}</Toolbar.Title>
         </Toolbar>
         <Page.Content>
-          <Rows section={current.value} />
+          <Albums section={current.value} />
         </Page.Content>
         <TabBar
           value={current.value}

@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react';
-import { List, ListItem, TabView, Toolbar, useTabViewScreen } from '@plexui/react-native';
+import { TabView, Toolbar, useTabViewScreen } from '@plexui/react-native';
 import { BarChart, Home, Mic, Sparkles, Stack } from '@plexui/react-native/icons';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
 import { StyleSheet, View } from 'react-native';
 import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
-import { TAB_BAR_BADGES, TAB_BAR_ROWS, TAB_BAR_TABS } from '../../tabBarData';
+import { TAB_BAR_BADGES, TAB_BAR_TABS } from '../../tabBarData';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { useNativePlatform } from '../platform';
+import { Albums } from '../TabBarAlbums';
 import { NowPlaying } from './TabBarDemos';
 import { PhonePage } from './ToolbarDemos';
 
@@ -26,7 +27,7 @@ const MINIMIZE = ['never', 'onScrollDown'] as const;
 type MinimizeBehavior = (typeof MINIMIZE)[number];
 
 /**
- * A tab's screen: a top bar named by its section over the section's rows, clear of the tab bar at the bottom (the room
+ * A tab's screen: a top bar named by its section over the section's albums, clear of the tab bar at the bottom (the room
  * the view says its bar takes); its scroll minimizes the bar with minimizeBehavior
  */
 function Section({ value, label }: { value: string; label: string }) {
@@ -41,11 +42,7 @@ function Section({ value, label }: { value: string; label: string }) {
       )}
       bottom={() => <View pointerEvents="none" style={{ height: bottom }} />}
     >
-      <List>
-        {TAB_BAR_ROWS[value].map(([title, detail]) => (
-          <ListItem key={title} label={title} value={detail} />
-        ))}
-      </List>
+      <Albums section={value} />
     </PhonePage>
   );
 }

@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Button, List, ListItem, TabBar, Text, Toolbar, useTabBarMinimize, useTheme, withAlpha } from '@plexui/react-native';
+import { Button, TabBar, Text, Toolbar, useTabBarMinimize, useTheme, withAlpha } from '@plexui/react-native';
 import { BarChart, Home, Mic, Music, Play, PlaySm, ShoppingBag, Skip, Sparkles, Stack } from '@plexui/react-native/icons';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
 import { View } from 'react-native';
 import { DemoControlBoolean, DemoControlRow, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
-import { NOW_PLAYING, TAB_BAR_BADGES, TAB_BAR_PROMINENT, TAB_BAR_ROWS, TAB_BAR_TABS } from '../../tabBarData';
+import { NOW_PLAYING, TAB_BAR_BADGES, TAB_BAR_PROMINENT, TAB_BAR_TABS } from '../../tabBarData';
+import { Albums } from '../TabBarAlbums';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { useNativePlatform } from '../platform';
 import { PhonePage } from './ToolbarDemos';
@@ -24,17 +25,6 @@ const ICONS: Record<string, ReactNode> = { home: <Home />, new: <Sparkles />, ra
 const TABS: Tab[] = TAB_BAR_TABS.map((tab) => ({ ...tab, icon: ICONS[tab.value] }));
 
 const STORE: Tab = { ...TAB_BAR_PROMINENT, icon: <ShoppingBag /> };
-
-/** What the selected section lists, as the React example: a title and, at the row's end, a detail */
-function Rows({ section }: { section: string }) {
-  return (
-    <List>
-      {TAB_BAR_ROWS[section].map(([title, detail]) => (
-        <ListItem key={title} label={title} value={detail} />
-      ))}
-    </List>
-  );
-}
 
 /**
  * The app's own content in the bottom accessory: a now playing row, the artwork 16 inside the capsule on iOS. On
@@ -127,7 +117,7 @@ function Screen({ tabs, labels, selectionColor, search, prominent, badges, badge
         </TabBar>
       )}
     >
-      <Rows section={current.value} />
+      <Albums section={current.value} />
     </PhonePage>
   );
 }

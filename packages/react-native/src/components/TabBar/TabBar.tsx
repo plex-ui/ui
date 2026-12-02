@@ -1229,35 +1229,44 @@ export function useTabBarMetrics({ safeArea = true, minimized = false, accessory
  */
 export function useTabBarMinimize() {
   const [minimized, setMinimizedState] = useState(false)
-  const state = useRef({ anchor: 0, minimized: false })
+  const minimizedNow = useRef(false)
+  const anchor = useRef(0)
   const setMinimized = useCallback((next: boolean) => {
-    state.current.minimized = next
+    minimizedNow.current = next
     setMinimizedState(next)
   }, [])
-  // As the web hook: the anchor follows the scroll while it runs the current way (down while minimized, up while
-  // expanded), so a turn back of MINIMIZE_AFTER points from its farthest point flips the bar; the top expands it
   const onScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const y = event.nativeEvent.contentOffset.y
-      const current = state.current
-      if (y <= 0) {
-        current.anchor = 0
-        if (current.minimized) setMinimized(false)
-        return
-      }
-      const delta = y - current.anchor
-      if (current.minimized ? delta < 0 : delta > 0) {
-        if (Math.abs(delta) >= MINIMIZE_AFTER) {
-          current.anchor = y
-          setMinimized(!current.minimized)
-        }
-        return
-      }
-      current.anchor = y
+      const next = minimizeStep(anchor, minimizedNow.current, event)
+      if (next != null) setMinimized(next)
     },
     [setMinimized],
   )
   return { minimized, onMinimizedChange: setMinimized, onScroll, scrollEventThrottle: 16 }
+}
+
+/**
+ * One scroll event's turn of the bar, as the web hook: the anchor follows the scroll while it runs the current way
+ * (down while minimized, up while expanded), so a turn back of MINIMIZE_AFTER points from its farthest point flips the
+ * bar; the top expands it. The offset is held within the content, so a bounce past its end is no turn (a list flung to
+ * its end keeps the bar minimized). The bar's next state, or null to keep it.
+ */
+export function minimizeStep(anchor: { current: number }, minimized: boolean, event: NativeSyntheticEvent<NativeScrollEvent>): boolean | null {
+  const { contentOffset, contentSize, layoutMeasurement, contentInset } = event.nativeEvent
+  const end = Math.max(0, contentSize.height + (contentInset?.bottom ?? 0) - layoutMeasurement.height)
+  const y = Math.min(contentOffset.y, end)
+  if (y <= 0) {
+    anchor.current = 0
+    return minimized ? false : null
+  }
+  const delta = y - anchor.current
+  if (minimized ? delta < 0 : delta > 0) {
+    if (Math.abs(delta) < MINIMIZE_AFTER) return null
+    anchor.current = y
+    return !minimized
+  }
+  anchor.current = y
+  return null
 }
 
 const styles = StyleSheet.create({

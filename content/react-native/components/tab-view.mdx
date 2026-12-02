@@ -120,7 +120,7 @@ In a browser the view draws the kit's Tab Bar over the screens, as on Android.
 
 <PropsTable data={[
   { prop: "scrollProps", type: "{ onScroll?, scrollEventThrottle? }", description: "For a screen's ScrollView: the kit's bar minimizes as it scrolls; empty under the system's bar, which watches the scroll itself" },
-  { prop: "bottom", type: "number", description: "The room the kit's bar takes under a screen, up to its highest capsule; 0 under the system's bar, whose room contentInsetAdjustmentBehavior=\"automatic\" takes" },
+  { prop: "bottom", type: "number", description: "The room the kit's bar takes under a screen, up to its highest capsule as it stands expanded (held while it minimizes, so a list scrolled to its end stays put); 0 under the system's bar, whose room contentInsetAdjustmentBehavior=\"automatic\" takes" },
 ]} />
 
 On iOS the bar is UIKit's, so VoiceOver reads it as a native tab bar: each tab by its label, its badge after it, the selected one as selected. The kit's Tab Bar is a tab list named Tabs, each tab a tab with its selected state.

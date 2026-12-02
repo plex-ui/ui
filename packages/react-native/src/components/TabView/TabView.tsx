@@ -7,7 +7,7 @@ import { nativeTabsModule, type NativeTabSelectedEvent, type NativeTabsModule } 
 import { useTheme } from "../../theme/ThemeProvider"
 import type { SelectionColor, Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { TabBar, useTabBarMetrics, useTabBarMinimize, type TabBarBadgeColor, type TabBarLabels } from "../TabBar/TabBar"
+import { minimizeStep, TabBar, useTabBarMetrics, type TabBarBadgeColor, type TabBarLabels } from "../TabBar/TabBar"
 
 export type TabViewProps = {
   /** The controlled value of the selected tab. Use with `onValueChange`. */
@@ -60,8 +60,9 @@ export type TabViewScreen = {
    */
   scrollProps: { onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void; scrollEventThrottle?: number }
   /**
-   * The room the kit's bar takes at the screen's bottom, up to its highest capsule (the accessory's with one); 0 under
-   * the system's bar, whose room a ScrollView with `contentInsetAdjustmentBehavior="automatic"` takes itself.
+   * The room the kit's bar takes at the screen's bottom, up to its highest capsule (the accessory's with one) as it
+   * stands expanded, held while it minimizes so a list scrolled to its end stays where it is; 0 under the system's bar,
+   * whose room a ScrollView with `contentInsetAdjustmentBehavior="automatic"` takes itself.
    */
   bottom: number
 }
@@ -157,6 +158,10 @@ function badgeText(badge: ReactNode): string | undefined {
 const accessoryAt = (accessory: TabViewProps["accessory"], placement: TabViewAccessoryPlacement) =>
   typeof accessory === "function" ? accessory(placement) : accessory
 
+/** Whether there is an accessory: a function may draw one; `false`, `true`, `null` and `""` draw nothing (`playing && <Player />`). */
+const hasAccessory = (accessory: TabViewProps["accessory"]) =>
+  typeof accessory === "function" || (accessory != null && typeof accessory !== "boolean" && accessory !== "")
+
 /** The selected tab's color, as the kit's bar takes it. */
 const selectedColor = (theme: Theme, tone: SelectionColor) => (tone === "accent" ? theme.colors.accent : theme.color("--tab-bar-item-color-selected"))
 
@@ -218,7 +223,7 @@ function SystemTabs({ module, tabs, current, select, props }: { module: NativeTa
           ios={{
             tabBarTintColor: selectedColor(theme, props.selectionColor ?? theme.selectionColor),
             tabBarMinimizeBehavior: props.minimizeBehavior ?? "never",
-            bottomAccessory: props.accessory != null ? (environment) => accessoryAt(props.accessory, environment) : undefined,
+            bottomAccessory: hasAccessory(props.accessory) ? (environment) => accessoryAt(props.accessory, environment) : undefined,
           }}
           style={styles.fill}
         >
@@ -253,38 +258,64 @@ function SystemTabs({ module, tabs, current, select, props }: { module: NativeTa
   )
 }
 
+/** Takes a screen's scroll event from its own anchor: the bar minimizes or expands at a turn. */
+type Minimizer = (anchor: { current: number }, event: NativeSyntheticEvent<NativeScrollEvent>) => void
+
+/**
+ * A tab's screen over the kit's bar, with its own scroll's anchor: a turn of one screen's scroll does not count for
+ * another's.
+ */
+function KitScreen({ minimizer, bottom, children }: { minimizer: Minimizer | null; bottom: number; children?: ReactNode }) {
+  const anchor = useRef(0)
+  const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => minimizer?.(anchor, event), [minimizer])
+  const screen = useMemo<TabViewScreen>(() => ({ scrollProps: minimizer ? { onScroll, scrollEventThrottle: 16 } : {}, bottom }), [minimizer, onScroll, bottom])
+  return <ScreenContext.Provider value={screen}>{children}</ScreenContext.Provider>
+}
+
 /** The kit's bar over the tabs' screens: each screen mounts when it is first shown and stays, as UIKit keeps it. */
 function KitTabs({ tabs, current, select, props }: { tabs: Tab[]; current: string; select: (value: string) => void; props: TabViewProps }) {
   const theme = useTheme()
   const [shown, setShown] = useState<string[]>([current])
   if (!shown.includes(current)) setShown([...shown, current])
   const search = tabs.find((tab) => tab.role === "search")
-  // iOS 26's bar minimizes as a screen scrolls down; Android's does not
-  const minimize = useTabBarMinimize()
+  // iOS 26's bar minimizes as a screen scrolls down (minimizeStep's turns, from each screen's own anchor);
+  // Android's does not
   const minimizes = theme.isIOS && props.minimizeBehavior === "onScrollDown"
-  const minimized = minimizes && minimize.minimized
-  const bottom = useTabBarMetrics({ accessory: props.accessory != null }).top
-  const screen = useMemo<TabViewScreen>(
-    () => ({ scrollProps: minimizes ? { onScroll: minimize.onScroll, scrollEventThrottle: minimize.scrollEventThrottle } : {}, bottom }),
-    [minimizes, minimize.onScroll, minimize.scrollEventThrottle, bottom],
+  const [minimizedState, setMinimizedState] = useState(false)
+  const minimizedNow = useRef(false)
+  const setMinimized = useCallback((next: boolean) => {
+    minimizedNow.current = next
+    setMinimizedState(next)
+  }, [])
+  const minimizer = useCallback<Minimizer>(
+    (anchor, event) => {
+      const next = minimizeStep(anchor, minimizedNow.current, event)
+      if (next != null) setMinimized(next)
+    },
+    [setMinimized],
   )
+  const minimized = minimizes && minimizedState
+  const accessory = hasAccessory(props.accessory)
+  // The room of the expanded bar, held while it minimizes: a screen's padding that shrank with it would pull a list
+  // scrolled to its end back up, and the bar would expand again
+  const bottom = useTabBarMetrics({ accessory }).top
   return (
     <View style={[styles.fill, { backgroundColor: theme.colors.background }, props.style]} testID={props.testID}>
-      <ScreenContext.Provider value={screen}>
-        {tabs.map((tab) =>
-          shown.includes(tab.value) ? (
-            <View key={tab.value} style={[StyleSheet.absoluteFill, tab.value === current ? null : styles.hidden]}>
+      {tabs.map((tab) =>
+        shown.includes(tab.value) ? (
+          <View key={tab.value} style={[StyleSheet.absoluteFill, tab.value === current ? null : styles.hidden]}>
+            <KitScreen minimizer={minimizes ? minimizer : null} bottom={bottom}>
               {tab.children}
-            </View>
-          ) : null,
-        )}
-      </ScreenContext.Provider>
+            </KitScreen>
+          </View>
+        ) : null,
+      )}
       <TabBar
         value={current}
         onValueChange={select}
         minimized={minimizes ? minimized : undefined}
-        onMinimizedChange={minimizes ? minimize.onMinimizedChange : undefined}
-        accessory={accessoryAt(props.accessory, minimized ? "inline" : "regular")}
+        onMinimizedChange={minimizes ? setMinimized : undefined}
+        accessory={accessory ? accessoryAt(props.accessory, minimized ? "inline" : "regular") : undefined}
         search={search ? { value: search.value, label: search.label, icon: search.symbol, disabled: search.disabled, onPress: search.onPress, testID: search.testID } : undefined}
         selectionColor={props.selectionColor}
         badgeColor={props.badgeColor}

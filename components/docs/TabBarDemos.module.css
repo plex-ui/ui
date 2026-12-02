@@ -26,3 +26,52 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* The example's albums, as Music's library shows them: two columns of square artwork 16px apart and 20px between the
+   rows, each a field and a disc of two colors (tabBarData) over its title and detail in the footnote face (13px).
+   Long and colorful, so the bars' glass has a page to bend. */
+.Albums {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 16px;
+}
+
+.Album {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.Cover {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: var(--field);
+}
+
+.Cover::after {
+  content: "";
+  position: absolute;
+  right: -20%;
+  bottom: -20%;
+  width: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--disc);
+}
+
+.AlbumTitle,
+.AlbumDetail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.AlbumDetail {
+  color: var(--mobile-label-secondary, var(--color-text-secondary));
+}

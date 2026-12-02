@@ -23,6 +23,26 @@ export const TAB_BAR_BADGES: Record<string, string | number> = { new: 3, radio: 
 /** The song in the bottom accessory */
 export const NOW_PLAYING = 'Blinding Lights · The Weeknd';
 
+/**
+ * Each album's artwork, a field of one color and a disc of another over its corner: saturated and unlike each other, so
+ * the bars' glass over the scrolled page shows what it bends and tints. An album takes the pair at its place in turn.
+ */
+export const TAB_BAR_ARTWORK: readonly (readonly [field: string, disc: string])[] = [
+  ['#FF2D55', '#FF9500'],
+  ['#5856D6', '#32ADE6'],
+  ['#34C759', '#FFCC00'],
+  ['#AF52DE', '#FF2D55'],
+  ['#007AFF', '#00C7BE'],
+  ['#FF9500', '#FF3B30'],
+  ['#30B0C7', '#5856D6'],
+  ['#FFCC00', '#FF2D55'],
+  ['#FF3B30', '#AF52DE'],
+  ['#00C7BE', '#34C759'],
+];
+
+/** The artwork of the album at `index` in its section */
+export const tabBarArtwork = (index: number) => TAB_BAR_ARTWORK[index % TAB_BAR_ARTWORK.length];
+
 /** What each section lists, the search tab and the prominent one included */
 export const TAB_BAR_ROWS: Record<string, readonly TabBarRow[]> = {
   home: [
