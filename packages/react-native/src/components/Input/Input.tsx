@@ -276,7 +276,10 @@ export function fieldLook(
     }
   }
   const row = IOS_FIELD[size] ?? IOS_FIELD.md
-  const height = fixedHeight ?? theme.length(`--control-size-${row.height}`, 44)
+  // The tallest capsule is iOS 26's own text field of a step (Health's name, Mail's Add Account, Apple Account's Add
+  // Email Address): 52, the height of the action under it (`--input-capsule-height`)
+  const capsule = pill && row.height === "3xl" ? theme.length("--input-capsule-height", 52) : null
+  const height = fixedHeight ?? capsule ?? theme.length(`--control-size-${row.height}`, 44)
   const radius = pill ? height / 2 : theme.length(`--control-radius-${row.radius}`, IOS_RADIUS[row.radius])
   // A tall capsule (50 and up) sets its text 20 in, as iOS 26's own (Mail's Add Account, Apple Account's Add Email
   // Address); a smaller field keeps 14

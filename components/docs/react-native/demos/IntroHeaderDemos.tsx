@@ -9,15 +9,30 @@ import { PhonePage } from './ToolbarDemos';
 const ALIGNS = ['cells', 'text'] as const;
 type Align = (typeof ALIGNS)[number];
 
-/** A sheet's bar: Back or Close at the start, as Apple's steps set it */
-function SheetBar({ scrolled, canvas, back, title }: { scrolled: boolean; canvas?: string; back?: boolean; title?: string }) {
+/**
+ * A sheet's bar: Back or Close at the start, as Apple's steps set it; after Back, Close at the end unless the step
+ * leaves it out (`close={false}`: Apple Account's Add Email Address has Back alone)
+ */
+function SheetBar({
+  scrolled,
+  canvas,
+  back,
+  close = true,
+  title,
+}: {
+  scrolled: boolean;
+  canvas?: string;
+  back?: boolean;
+  close?: boolean;
+  title?: string;
+}) {
   return (
     <Toolbar scrolled={scrolled} canvasColor={canvas}>
       <Toolbar.Leading>
         <NavigationButton action={back ? 'back' : 'close'} />
       </Toolbar.Leading>
       {title ? <Toolbar.Title>{title}</Toolbar.Title> : null}
-      {back ? (
+      {back && close ? (
         <Toolbar.Trailing>
           <NavigationButton action="close" />
         </Toolbar.Trailing>
@@ -54,9 +69,9 @@ function AddEmail({ media, description, align }: { media: boolean; description: 
   const [email, setEmail] = useState('');
   return (
     <PhonePage
-      top={(scrolled, canvas) => <SheetBar scrolled={scrolled} canvas={canvas} back />}
+      top={(scrolled, canvas) => <SheetBar scrolled={scrolled} canvas={canvas} back close={false} />}
       bottom={() => (
-        <BottomActions>
+        <BottomActions floating>
           <Button color="primary" variant="solid" disabled={!email.includes('@')}>
             Continue
           </Button>
@@ -64,10 +79,12 @@ function AddEmail({ media, description, align }: { media: boolean; description: 
       )}
     >
       {/* The column 36 from the screen's edges, as the actions under it: the page's 16 and 20 more. The page starts
-          16 under the bar's padding; -8 sets the symbol's box 18 under the bar's buttons, its drawing about 24-31 */}
+          16 under the bar's padding; -8 sets the symbol's box 18 under the bar's buttons, its drawing about 24-35.
+          The envelope is wide and low (16 of 24 tall): at 100 it draws 67 tall, as native's envelope, its drawing
+          about 40 over the title as there */}
       <View style={{ paddingHorizontal: 20, marginTop: -8, gap: 24 }}>
         <IntroHeader
-          media={media ? <Email /> : undefined}
+          media={media ? <Email size={theme.isAndroid ? undefined : 100} /> : undefined}
           title="Add Email Address"
           description={
             description

@@ -254,7 +254,7 @@ export const withButtonCode = `import { Button, Input, List, ListItem } from "@p
   { prop: "onClear", type: "() => void", description: "Shows a clear button while the field has a value: on iOS while it is edited, or while a search field has text, and never for a value at a row's end. A press clears the text (onChangeText receives an empty string), then calls it" },
   { prop: "startAdornment", type: "ReactNode", description: "An icon or element before the text" },
   { prop: "endAdornment", type: "ReactNode", description: "An icon or element after the text" },
-  { prop: "pill", type: "boolean", default: "false", description: "A capsule" },
+  { prop: "pill", type: "boolean", default: "false", description: "A capsule. On iOS a 3xl capsule is the text field of a step (Health, Mail, Apple Account): 52pt, the height of the action under it, its text 20 in" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the field's box" },
   { prop: "ref", type: "Ref<ComponentRef<typeof TextInput>>", description: "The text input itself, for focus(), blur() and clear()" },
   { prop: "testID", type: "string", description: "Test id" },

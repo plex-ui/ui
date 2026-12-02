@@ -343,6 +343,7 @@ function IOSAlert({ theme, title, description, actions, run, ids, layout, childr
   const radius = theme.length("--dialog-alert-radius", 34)
   const padding = theme.length("--dialog-alert-padding", 16)
   const gap = theme.length("--dialog-alert-action-gap", 8)
+  const alertField = `${theme.length("--dialog-alert-field-height", 48)}px`
   // Two actions stand side by side while each label fits its half on one line; iOS never wraps an alert button's
   // label, so a longer one stacks them at the full width (UIAlertController). Each label is measured on one line
   const [labels, setLabels] = useState<number[]>([])
@@ -402,8 +403,9 @@ function IOSAlert({ theme, title, description, actions, run, ids, layout, childr
         </View>
         {children != null ? (
           // A field fills the alert as its actions do: the largest control size is the alert's 48 there
-          // (Dialog.module.css sets --control-size-3xl to --dialog-alert-field-height in the alert's body)
-          <ThemeProvider brand={{ tokens: { "--control-size-3xl": `${theme.length("--dialog-alert-field-height", 48)}px` } }}>
+          // (Dialog.module.css sets --control-size-3xl to --dialog-alert-field-height in the alert's body), a capsule
+          // too (not a step's 52)
+          <ThemeProvider brand={{ tokens: { "--control-size-3xl": alertField, "--input-capsule-height": alertField } }}>
             <View style={{ paddingBottom: 10, marginHorizontal: -1 }}>{children}</View>
           </ThemeProvider>
         ) : null}

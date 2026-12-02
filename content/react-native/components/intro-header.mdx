@@ -19,13 +19,14 @@ const [email, setEmail] = useState("")
 
 <View style={{ flex: 1 }}>
   <Toolbar>
+    {/* Back alone, as Apple Account's step */}
     <Toolbar.Leading><NavigationButton action="back" onPress={back} /></Toolbar.Leading>
-    <Toolbar.Trailing><NavigationButton action="close" onPress={close} /></Toolbar.Trailing>
   </Toolbar>
   {/* The column 36 from the screen's edges, as the actions; the symbol's drawing about 24 under the bar's buttons, the field 24 under the header */}
   <ScrollView contentContainerStyle={{ paddingHorizontal: 36, paddingTop: 8, gap: 24 }}>
     <IntroHeader
-      media={media ? <Email /> : undefined}
+      // The envelope is wide and low: 100 draws it 67 tall on iOS, as native's
+      media={media ? <Email size={theme.isAndroid ? undefined : 100} /> : undefined}
       title="Add Email Address"
       description={description ? "A verification code will be sent to this address. Once you have added it, you can use it to sign in." : undefined}
       align={align}
@@ -33,7 +34,8 @@ const [email, setEmail] = useState("")
     {/* iOS's gray capsule, Android's outlined field */}
     <Input accessibilityLabel="Email address" placeholder="Email address" variant={theme.isAndroid ? "outline" : "soft"} size="3xl" pill={!theme.isAndroid} value={email} onChangeText={setEmail} />
   </ScrollView>
-  <BottomActions>
+  {/* Floating: disabled, iOS's gray glass over the page */}
+  <BottomActions floating>
     <Button color="primary" variant="solid" disabled={!email.includes("@")} onPress={next}>Continue</Button>
   </BottomActions>
 </View>`
@@ -58,7 +60,7 @@ import { ScrollView } from "react-native"
 
 <ComponentPreview details={<>
   <p>IntroHeader opens a step of a sheet or a setup flow: what the step is for, before the field, the rows or the choices it asks for. The example is a step after iOS 27's Add Email Address. Use it once at the top of a step; a screen people come back to takes a bar title instead (<a href="/react-native/components/toolbar">Toolbar</a>), and a screen with nothing to show an <a href="/react-native/components/empty-message">Empty Message</a>.</p>
-  <p>On iOS it is set as Apple's own steps set it (Apple Account, Add Email Address, Recovery Key, Pair Hearing Device, Set Up eSIM, Health's medication steps), measured on a 430pt phone: <code>media</code>, a symbol in the middle whose drawing is about 70pt (a kit icon takes 80pt and the accent), its bottom about 31pt over the title's line; the <code>title</code> in Title 2 bold (22/28); the <code>description</code>, optional, right under it in Title 2 in the secondary label. Both stand at the start of the column. On Android it is the setup wizard's header: a 40dp symbol in the primary at the start, 16 over a Headline Small title, the description in Body Large 16 under it.</p>
+  <p>On iOS it is set as Apple's own steps set it (Apple Account, Add Email Address, Recovery Key, Pair Hearing Device, Set Up eSIM, Health's medication steps), measured on a 430pt phone: <code>media</code>, a symbol in the middle whose drawing is about 70pt (a kit icon takes 80pt and the accent; a wide, low one sets its own size to draw as tall, as the envelope here at 100, 67pt tall as native's), its bottom about 31pt over the title's line; the <code>title</code> in Title 2 bold (22/28); the <code>description</code>, optional, right under it in Title 2 in the secondary label. Both stand at the start of the column. On Android it is the setup wizard's header: a 40dp symbol in the primary at the start, 16 over a Headline Small title, the description in Body Large 16 under it.</p>
   <p><code>align</code> sets what the text lines up with. <code>cells</code>, the default, keeps it on the column of the content under it, the edge of the fields, cards and buttons, as a step with a field or a few rows; <code>text</code> moves it in by the rows' inset (20pt, 21dp), onto the text inside the cells. The header keeps no space round it: set the symbol's drawing about 24 under the bar's buttons (the bar keeps 10 under them, a symbol's box about 7 round its drawing) and the content 24 under the header.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="intro-header/Overview" />
