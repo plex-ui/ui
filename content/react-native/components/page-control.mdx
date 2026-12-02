@@ -110,9 +110,12 @@ const pages = cards.slice(0, 5)
 
 ```tsx
 import { PageControl, pageControlMetrics, useTheme } from "@plexui/react-native"
+import { View } from "react-native"
 
 const theme = useTheme()
 const { inset } = pageControlMetrics(theme, "sm")
-// The dots 12 under the picture
-<PageControl count={5} value={page} size="sm" style={{ marginTop: 12 - inset }} />
+// The dots 12 under the picture: the room on a View round the control, whose own margins reach its target past it
+<View style={{ marginTop: 12 - inset }}>
+  <PageControl count={5} value={page} size="sm" />
+</View>
 ```

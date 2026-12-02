@@ -3,7 +3,7 @@
 // files. The root goes through react-native-web, so React Native styles and accessibility props work on it, as they
 // do in react-native-svg's own web build; the shapes are plain SVG elements.
 import { createElement } from 'react';
-import { unstable_createElement } from 'react-native';
+import { StyleSheet, unstable_createElement } from 'react-native';
 
 export default function Svg({
   children,
@@ -28,8 +28,10 @@ export default function Svg({
   });
 }
 
+// A shape takes a React Native style, an array as Animated gives an animated shape (a badge's glint): one object for
+// the DOM, which sets no style from an array
 const shape = (tag) => {
-  const Shape = (props) => createElement(tag, props);
+  const Shape = ({ style, ...props }) => createElement(tag, { ...props, style: Array.isArray(style) ? StyleSheet.flatten(style) : style });
   Shape.displayName = tag;
   return Shape;
 };

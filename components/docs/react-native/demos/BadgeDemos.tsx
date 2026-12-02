@@ -98,7 +98,7 @@ export const Overview = docsDemo(function Overview() {
 export function Glint() {
   return (
     <ImageBackground source={PHOTO} style={{ alignSelf: 'stretch', height: 180, borderRadius: 16, overflow: 'hidden', padding: 16, justifyContent: 'flex-end' }}>
-      <Badge variant="label" mobileMaterial="glass" glint>
+      <Badge variant="label" mobileMaterial="clear" glint>
         Verified
       </Badge>
     </ImageBackground>
