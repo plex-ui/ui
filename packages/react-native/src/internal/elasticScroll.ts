@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react"
 import { Platform } from "react-native"
 import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
+import { scrollInside } from "./scrollInside"
 import { wheelMomentum } from "./wheelMomentum"
 
 /**
@@ -246,7 +247,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const given = stops()
     const { low, high } = range()
     const end = high - low
-    const interval = given.interval ?? 0
+    const interval = given.offsets?.length ? 0 : (given.interval ?? 0)
     let to: number
     if (interval > 0) {
       const d = size()
@@ -367,12 +368,17 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
   let lastWheel = -Infinity
   let eaten = false
   const wheel = (event: WebWheel) => {
-    // A pinch or Ctrl and the wheel zoom the page: the browser's
-    if (event.ctrlKey) return
+    // A pinch or Ctrl and the wheel zoom the page: the browser's. A scroll inside took it first: its own
+    if (event.ctrlKey || event.defaultPrevented) return
     const raw = horizontal ? event.deltaX : event.deltaY
     const other = horizontal ? event.deltaY : event.deltaX
     if (raw === 0 || Math.abs(other) > Math.abs(raw)) return
     const delta = raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size() : 1)
+    // A scroll the same way inside this one takes the wheel while it can move, and holds it at its end; a swipe this
+    // one is making keeps it
+    const inside = swipe ? null : scrollInside(event.target, node, delta, horizontal)
+    if (inside === "scrolls") return
+    if (inside === "held") return event.preventDefault()
     const gliding = momentum(delta, event.timeStamp)
     const pace = Math.max(8, Math.min(50, event.timeStamp - lastWheel))
     lastWheel = event.timeStamp
@@ -506,7 +512,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
 }
 
 /** What the elastic scroll reads of a browser besides the drag's (the package builds without the DOM's types). */
-type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; timeStamp: number; preventDefault: () => void }
+type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; timeStamp: number; defaultPrevented?: boolean; target?: unknown; preventDefault: () => void }
 type Style = { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void }
 type StyledElement = { style: Style }
 type ScrollElement = WebTarget &

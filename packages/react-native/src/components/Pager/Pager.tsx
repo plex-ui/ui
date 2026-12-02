@@ -12,6 +12,7 @@ import {
 } from "react-native"
 import { useRTL } from "../../internal/direction"
 import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget } from "../../internal/mouseDrag"
+import { scrollInside } from "../../internal/scrollInside"
 import { wheelMomentum } from "../../internal/wheelMomentum"
 import { useTheme } from "../../theme/ThemeProvider"
 
@@ -57,31 +58,6 @@ type WebWheel = {
   defaultPrevented: boolean
   target: unknown
   preventDefault: () => void
-}
-
-/** An element on the way from a wheel's target up to the pages. */
-type WebBox = { scrollWidth: number; clientWidth: number; scrollLeft: number; parentElement: WebBox | null }
-const styleOf = (box: WebBox) =>
-  (globalThis as unknown as { getComputedStyle?: (element: WebBox) => { overflowX: string; direction: string } }).getComputedStyle?.(box) ?? null
-
-/**
- * A scroll across inside the pages (a row on a page) between the wheel's target and the pages: "scrolls" where it can
- * still move that way, "held" at its end, where the wheel moves nothing (as a scroll inside a page on a phone takes
- * its own touch, bouncing at its end), or none.
- */
-const scrollInside = (target: unknown, pages: unknown, across: number): "scrolls" | "held" | null => {
-  let box = target as WebBox | null
-  while (box && box !== pages) {
-    const style = box.scrollWidth > box.clientWidth + 1 ? styleOf(box) : null
-    if (style && /auto|scroll/.test(style.overflowX)) {
-      const length = box.scrollWidth - box.clientWidth
-      // Right to left a browser counts the scroll from 0 at the start down to minus its length
-      const [low, high] = style.direction === "rtl" ? [-length, 0] : [0, length]
-      return (across > 0 ? box.scrollLeft < high - 0.5 : box.scrollLeft > low + 0.5) ? "scrolls" : "held"
-    }
-    box = box.parentElement
-  }
-  return null
 }
 
 /**

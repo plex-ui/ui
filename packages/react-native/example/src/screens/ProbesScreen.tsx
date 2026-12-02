@@ -45,6 +45,7 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
+  const [heroSheet, setHeroSheet] = useState(false)
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
   const [paged, setPaged] = useState(false)
@@ -666,6 +667,23 @@ export function ProbesScreen() {
           <ListItem label="Recents" />
           <ListItem label="Favorites" />
         </List>
+      </BottomSheet>
+      {/* A hero's media at the sheet's top, under Close, fading into the sheet: a red band as the picture */}
+      <Button size="sm" onPress={() => setHeroSheet(true)} testID="open-hero-sheet">
+        {"What's New"}
+      </Button>
+      <BottomSheet
+        open={heroSheet}
+        onOpenChange={setHeroSheet}
+        hero={{
+          media: <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
+          mediaAspectRatio: 16 / 9,
+          title: "What's New",
+          description: "Replies now quote the message they answer.",
+        }}
+        testID="hero-sheet"
+      >
+        <Text>Threads count their answers under each message.</Text>
       </BottomSheet>
       <Button size="sm" onPress={() => setPaged(true)} testID="open-paged-sheet">
         Filters

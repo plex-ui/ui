@@ -1,5 +1,5 @@
 import { useCallback, useRef, type ComponentRef, type Ref } from "react"
-import { ScrollView, type ScrollViewProps } from "react-native"
+import { Platform, ScrollView, type ScrollViewProps } from "react-native"
 import { decelerationOf, useElasticScroll } from "../../internal/elasticScroll"
 
 export type ElasticScrollViewProps = ScrollViewProps & {
@@ -52,6 +52,8 @@ export function ElasticScrollView({ ref, horizontal, scrollEnabled, alwaysBounce
       alwaysBounceHorizontal={alwaysBounceHorizontal}
       alwaysBounceVertical={alwaysBounceVertical}
       {...rest}
+      // Stops of its own go before pages, as on a phone: in a browser react-native-web's snap for paging would fight them
+      pagingEnabled={Platform.OS === "web" && (snapToInterval != null || (snapToOffsets?.length ?? 0) > 0) ? false : pagingEnabled}
     />
   )
 }

@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.97.0 (2026-12-03)
+
+### Added
+
+- [`BottomSheet`](/react-native/components/bottom-sheet)'s `hero.media`: a picture or a video at the sheet's top, edge to edge from its top edge and under its bar, Close standing over it with the bar clear, on iOS and Android. It fills a box the sheet's width at `hero.mediaAspectRatio` (16 / 9 by default), and its lower 40% fades into the sheet's background, whole over its last 8%, so its foot is the sheet's own color in either scheme. The title and the description stand under it.
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser: a scroll the same way inside it (a row in a row, a list in a list) takes the wheel while it can move and holds it at its end, and a wheel a scroll inside already took moves nothing more, so a nested snapping scroll no longer moves its parent too. `snapToOffsets` goes before `snapToInterval`, as on a phone, and with either, `pagingEnabled` no longer brings the browser's page snap to fight them.
+
 ## @plexui/react-native 0.96.0 (2026-12-03)
 
 ### Added

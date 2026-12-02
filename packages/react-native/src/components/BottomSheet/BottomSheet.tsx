@@ -12,6 +12,7 @@ import { sameLook } from "../../internal/sameLook"
 import { StillCopyContext } from "../../internal/stillCopy"
 import { nativeDriver } from "../../internal/transition"
 import { BarBackdrop, SoftBarBottomEdge, SoftBottomEdge } from "../../internal/BarBackdrop"
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { withAlpha } from "../../theme/material"
 import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
@@ -24,6 +25,15 @@ import { Toolbar } from "../Toolbar/Toolbar"
 export type BottomSheetHeroTone = "accent" | "secondary" | "success" | "warning" | "danger"
 
 export type BottomSheetHero = {
+  /**
+   * A picture or a video at the sheet's top, edge to edge and under its bar (Close stands over it, the bar clear),
+   * fading into the sheet's background at its foot, in either scheme; the title stands under it. It fills a box the
+   * sheet's width at `mediaAspectRatio` (give it `width: "100%", height: "100%"`). With less motion asked for, the app
+   * gives a still frame.
+   */
+  media?: ReactNode
+  /** The media's width over its height. @default 16 / 9 */
+  mediaAspectRatio?: number
   /** A symbol (an icon of the set, sized and colored by the sheet) or a drawing of the app's own, at its own size. */
   icon?: ReactNode
   /** The sheet's title, large and centered under the symbol. */
@@ -663,6 +673,8 @@ type ScreenMotion = Animated.WithAnimatedValue<StyleProp<ViewStyle>>
 
 type SheetScreenProps = {
   frame: SheetFrame
+  /** The hero's media's test id. */
+  mediaTestID?: string
   /** The screen's key: the root's, or a page's. */
   screen: string
   title?: ReactNode
@@ -695,7 +707,7 @@ type SheetScreenProps = {
  * One screen of a sheet, its root or a page: the bar (iOS's over the content, Android's after it), the content that
  * scrolls, and a footer pinned under it. Each keeps its own scroll, its bar's measures and its footer's height.
  */
-function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
+function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
   const theme = useTheme()
   const m = theme.material
   const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight } = frame
@@ -846,6 +858,8 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   // The bar at the foot before it is laid out, as the bottom Toolbar sets it: its items 48 tall, 4 over them, and under
   // them 7 over the keyboard, else 28 over the screen's edge (16 at the least)
   const toolbarRoom = footToolbar && !android ? (toolbarHeight ?? 4 + 48 + (keyboard ? IOS_TOOLBAR_KEYBOARD.paddingBottom : Math.max(16, insetBottom - floatInset - 6))) : 0
+  // A hero's media starts at the sheet's top, under the bar, and across it: the content's own top and sides give way
+  const bleed = hero?.media != null && !drawer && !searching
   // The content starts where the bar's soft edge ends (--page-bar-soft-tail under the bar, Dialog.module.css), and
   // ends 16 over a footer, or over the home indicator
   // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric
@@ -857,7 +871,7 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
   const footerHeight = footerTop + footerPad
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
   const iosContent = {
-    paddingTop: drawer ? drawerBottom : searching ? IOS_SEARCH_TOP : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
+    paddingTop: drawer ? drawerBottom : searching ? IOS_SEARCH_TOP : bleed ? 0 : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
     // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
     // and its lists); the action at the foot stands further in, concentric with the screen's corners
     paddingHorizontal: IOS_BAR_INSET,
@@ -959,8 +973,8 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
                 styles.androidContent,
                 // A screen whose gutter is Material's compact 16 sets it with --bottom-sheet-android-padding-inline
                 { paddingHorizontal: androidInline },
-                // 2 under the bar: 71 under a one-line title
-                bar ? { paddingTop: androidBarHeight + 2 } : null,
+                // 2 under the bar: 71 under a one-line title; a hero's media from the sheet's top
+                bleed ? { paddingTop: 0 } : bar ? { paddingTop: androidBarHeight + 2 } : null,
                 // Over a footer: 8 above its height, which reaches over the sheet's bottom padding
                 footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
               ]
@@ -970,7 +984,7 @@ function SheetScreen({ frame, screen, title, hero, titleId: titleIdProp, leading
         keyboardShouldPersistTaps="handled"
         bounces={false}
       >
-        {hero ? <SheetHero hero={hero} id={titleId} /> : null}
+        {hero ? <SheetHero hero={hero} id={titleId} media={bleed} inline={android ? androidInline : IOS_BAR_INSET} background={background} mediaTestID={mediaTestID} /> : null}
         {/* Android: a search at the top of the content, under the sheet's title, as Material's */}
         {android && toolbar ? (
           <View testID={toolbar.props.testID} style={styles.androidToolbar}>
@@ -1517,6 +1531,7 @@ export function BottomSheetBase({
           >
             <SheetScreen
               frame={frame}
+              mediaTestID={testID ? `${testID}-hero-media` : undefined}
               screen={ROOT}
               title={title}
               hero={hero}
@@ -1649,7 +1664,23 @@ function zoomContent(progress: Animated.Value, { from, to }: ZoomPlace, swap: bo
   } as unknown as ViewStyle
 }
 
-function SheetHero({ hero, id }: { hero: BottomSheetHero; id: string }) {
+function SheetHero({
+  hero,
+  id,
+  media,
+  inline,
+  background,
+  mediaTestID,
+}: {
+  hero: BottomSheetHero
+  id: string
+  /** Whether its media shows (not under a search). */
+  media: boolean
+  /** The content's sides, which the media goes past. */
+  inline: number
+  background: string
+  mediaTestID?: string
+}) {
   const theme = useTheme()
   const android = theme.isAndroid
   const m = theme.material
@@ -1667,6 +1698,15 @@ function SheetHero({ hero, id }: { hero: BottomSheetHero; id: string }) {
   const size = android ? 24 : theme.length("--bottom-sheet-hero-icon-size", 56)
   return (
     <View style={[styles.hero, { paddingBottom: 24 }]}>
+      {media ? (
+        <View
+          testID={mediaTestID}
+          style={[styles.heroMedia, { marginHorizontal: -inline, marginBottom: android ? 16 : 12, aspectRatio: hero.mediaAspectRatio ?? 16 / 9 }]}
+        >
+          <View style={StyleSheet.absoluteFill}>{hero.media}</View>
+          <HeroFade fill={background} />
+        </View>
+      ) : null}
       {hero.icon != null ? (
         <View style={{ marginBottom: android ? 16 : 12 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <IconDefaultsProvider size={size} color={ink}>
@@ -1693,6 +1733,31 @@ function SheetHero({ hero, id }: { hero: BottomSheetHero; id: string }) {
           {hero.description}
         </Text>
       ) : null}
+    </View>
+  )
+}
+
+/**
+ * The fade of a hero's media into the sheet: over its lower 40%, the sheet's background from clear to whole on an
+ * eased curve (a quarter of the way in at the middle), whole over the last 8%, so the media's foot is the sheet's own
+ * color and its edge never shows.
+ */
+const HERO_FADE = { share: 0.4, stops: [[0, 0], [0.25, 0.06], [0.5, 0.25], [0.75, 0.6], [0.92, 1], [1, 1]] } as const
+
+function HeroFade({ fill }: { fill: string }) {
+  const id = `heroFade${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
+  return (
+    <View pointerEvents="none" style={[styles.heroFade, { height: `${HERO_FADE.share * 100}%` }]}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1 1">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            {HERO_FADE.stops.map(([offset, opacity]) => (
+              <Stop key={offset} offset={String(offset)} stopColor={fill} stopOpacity={opacity} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="1" height="1" fill={`url(#${id})`} />
+      </Svg>
     </View>
   )
 }
@@ -1802,6 +1867,8 @@ const styles = StyleSheet.create({
   androidHeading: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
   androidGrip: { height: 8 },
   hero: { alignItems: "center" },
+  heroMedia: { alignSelf: "stretch", overflow: "hidden" },
+  heroFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   // The content 12 from the sides (as a page's groups), 16 over the navigation bar; under a bar 13 under its circles
   // (71 from the sheet's top, 2 under the bar)
   androidContent: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },

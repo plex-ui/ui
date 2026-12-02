@@ -112,6 +112,50 @@ export const Overview = docsDemo(function Overview() {
  * Long content scrolls inside the sheet while its bar and its footer stay, as the React Dialog page's Scrolling
  * sheet: the terms of a service over Accept and Decline, pinned in `BottomSheet.Footer`.
  */
+/** A picture for the hero: two message bubbles over a violet ground, drawn so the docs need no image file. */
+function HeroPicture() {
+  const bubble = (side: 'left' | 'right', top: string, opacity: number, line: string) => (
+    <View style={{ position: 'absolute', top: top as `${number}%`, [side]: '14%', width: '50%', height: '19%', borderRadius: 22, backgroundColor: `rgba(255, 255, 255, ${opacity})`, justifyContent: 'center', paddingHorizontal: '6%' }}>
+      <View style={{ height: 8, width: '70%', borderRadius: 4, backgroundColor: line }} />
+    </View>
+  );
+  return (
+    <View style={{ width: '100%', height: '100%', backgroundColor: '#7D7BF2' }}>
+      {bubble('left', '22%', 0.92, 'rgba(91, 141, 239, 0.5)')}
+      {bubble('right', '46%', 0.72, 'rgba(166, 108, 255, 0.5)')}
+    </View>
+  );
+}
+
+/**
+ * A what's-new sheet whose hero opens on a picture: edge to edge at the sheet's top, under Close, fading into the
+ * sheet; the title and the description under it.
+ */
+export const HeroMedia = docsDemo(function HeroMedia() {
+  const { open, setOpen, hideTrigger } = useSheetState();
+  return (
+    <RNScreen screen minHeight={200}>
+      <Trigger label="What’s new" hidden={hideTrigger} onPress={() => setOpen(true)} />
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        hero={{
+          media: <HeroPicture />,
+          mediaAspectRatio: 4 / 3,
+          title: 'Replies',
+          description: 'A reply quotes the message it answers, and a thread counts its answers.',
+        }}
+      >
+        <BottomSheet.Footer>
+          <Button size="xl" block onPress={() => setOpen(false)}>
+            Continue
+          </Button>
+        </BottomSheet.Footer>
+      </BottomSheet>
+    </RNScreen>
+  );
+});
+
 export const Scrolling = docsDemo(function Scrolling() {
   const { open, setOpen, hideTrigger } = useSheetState();
   return (

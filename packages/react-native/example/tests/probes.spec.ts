@@ -1,6 +1,25 @@
 import { expect, test, type Locator, type Page } from "@playwright/test"
 import { openGallery } from "./gallery"
 
+/** The page's pixels at device pixels, read from one screenshot. */
+async function pixels(page: Page, points: [number, number][]) {
+  const png = (await page.screenshot()).toString("base64")
+  return page.evaluate(
+    async ({ png, points }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${png}`
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext("2d")!
+      context.drawImage(image, 0, 0)
+      return points.map(([x, y]) => Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3)))
+    },
+    { png, points },
+  )
+}
+
 const box = (page: Page, id: string) => page.getByTestId(id).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
 
 /**
@@ -110,6 +129,49 @@ for (const platform of ["ios", "android"] as const) {
     expect(sendBar.left).toBeCloseTo(send.left, 0)
     expect(sendBar.right).toBeCloseTo(send.right, 0)
   })
+
+  for (const scheme of ["light", "dark"] as const) {
+    /**
+     * A hero's media at the sheet's top: from its top edge and across it under the bar, Close standing over it and
+     * taking the press, its foot the sheet's own color (the fade into the sheet), the title under it.
+     */
+    test(`a sheet's hero media runs edge to edge under Close and fades into the sheet (${platform}, ${scheme})`, async ({ page }) => {
+      await openGallery(page, { platform, scheme, screen: "probes" })
+      await page.getByTestId("open-hero-sheet").click()
+      const sheet = page.getByTestId("hero-sheet")
+      const media = page.getByTestId("hero-sheet-hero-media")
+      await expect(media).toBeVisible()
+      await page.waitForTimeout(700)
+      const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+      const [frame, band] = await Promise.all([rect(sheet.getByRole("dialog")), rect(media)])
+      expect(band.top).toBeCloseTo(frame.top, 0)
+      expect(band.left).toBeCloseTo(frame.left, 0)
+      expect(band.width).toBeCloseTo(frame.width, 0)
+      expect(band.height).toBeCloseTo((frame.width * 9) / 16, 0)
+      // Close over the media takes the press
+      const close = sheet.getByRole("button", { name: "Close" })
+      const button = await rect(close)
+      const middle = { x: button.left + button.width / 2, y: button.top + button.height / 2 }
+      expect(middle.y).toBeGreaterThan(band.top)
+      expect(middle.y).toBeLessThan(band.bottom)
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Close"]') != null, middle)).toBe(true)
+      // The title under the media
+      const title = await rect(sheet.getByRole("heading", { name: "What's New" }))
+      expect(title.top).toBeGreaterThanOrEqual(band.bottom - 0.5)
+      // The media's foot is the sheet's color: its last row as the sheet beside the title; its top the picture's red
+      const scale = await page.evaluate(() => devicePixelRatio)
+      const [foot, ground, picture] = await pixels(page, [
+        [Math.round((band.left + band.width / 2) * scale), Math.round((band.bottom - 1) * scale)],
+        [Math.round((frame.left + 6) * scale), Math.round((title.top + title.height / 2) * scale)],
+        [Math.round((band.left + band.width / 2) * scale), Math.round((band.top + band.height * 0.3) * scale)],
+      ])
+      for (const [index, level] of foot.entries()) expect(Math.abs(level - ground[index])).toBeLessThanOrEqual(3)
+      expect(picture[0]).toBeGreaterThan(200)
+      expect(picture[1]).toBeLessThan(110)
+      await close.click()
+      await expect(media).toHaveCount(0)
+    })
+  }
 
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
