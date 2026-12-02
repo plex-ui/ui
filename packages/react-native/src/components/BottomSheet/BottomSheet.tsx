@@ -1,6 +1,6 @@
 import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react"
 import { InSheetContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
-import { Animated, Easing, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
+import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { childrenOfType, flattenChildren } from "../../internal/children"
@@ -1387,8 +1387,18 @@ export function BottomSheetBase({
           to: { x: (roomBox.width - restWidth) / 2, y: roomBox.height - floatInset - height, width: restWidth, height },
         }
       : null
+  // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
+  const swap = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const zoomed = (progress: Animated.Value, sheet: ReactElement) => {
-    if (!zoomPlace) return sheet
+    if (!zoom) return sheet
+    // Until the view is measured (a sheet that mounts open, a view that came after it) the frame is the room's own and
+    // the sheet slides in it: one frame throughout, so the sheet's content is not mounted again as the zoom comes in
+    if (!zoomPlace)
+      return (
+        <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.bottom]}>
+          {sheet}
+        </Animated.View>
+      )
     const { from, to } = zoomPlace
     const between = (a: number, b: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [a, b] })
     return (
@@ -1403,7 +1413,7 @@ export function BottomSheetBase({
           // one that clips it cannot be scrolled
           Platform.OS === "web" ? ({ overflow: "clip" } as unknown as ViewStyle) : null,
           {
-            left: between(from.x, to.x),
+            [swap ? "right" : "left"]: between(from.x, to.x),
             top: between(from.y, to.y),
             width: between(from.width, to.width),
             height: between(from.height, to.height),
@@ -1502,7 +1512,7 @@ export function BottomSheetBase({
                 opacity: reduced ? progress : undefined,
                 transform: reduced ? [{ translateY: drag }] : slide(progress),
               },
-              zoomPlace ? zoomContent(progress, zoomPlace) : null,
+              zoomPlace ? zoomContent(progress, zoomPlace, swap) : null,
             ]}
           >
             <SheetScreen
@@ -1623,12 +1633,13 @@ type ZoomPlace = { from: { width: number; height: number }; to: { width: number;
  * zoom shows the sheet filling the view across, cut to the view's shape), across the frame's middle and from its top,
  * so its bar and the start of its content ride in with the frame's top edge.
  */
-function zoomContent(progress: Animated.Value, { from, to }: ZoomPlace): ViewStyle {
+function zoomContent(progress: Animated.Value, { from, to }: ZoomPlace, swap: boolean): ViewStyle {
   const between = (a: number, b: number) => progress.interpolate({ inputRange: [0, 1], outputRange: [a, b] })
   const scale = to.width > 0 ? Math.max(from.width / to.width, to.height > 0 ? from.height / to.height : 0) : 1
   return {
     position: "absolute",
-    left: 0,
+    // The frame's left, which a phone swapping sides in a right-to-left layout calls its right
+    ...(swap ? { right: 0 } : { left: 0 }),
     top: 0,
     width: to.width,
     marginBottom: 0,

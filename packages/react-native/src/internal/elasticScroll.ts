@@ -1,6 +1,7 @@
 import { useEffect, type RefObject } from "react"
 import { Platform } from "react-native"
 import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
+import { wheelMomentum } from "./wheelMomentum"
 
 /**
  * A browser's scroll that moves as UIScrollView does, for the scrolls the kit draws (react-native-web leaves them the
@@ -57,9 +58,13 @@ const pullOf = (band: number, d: number) => {
 function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindow, horizontal: boolean, alwaysBounce: boolean) {
   const along = horizontal ? "scrollLeft" : "scrollTop"
   const now = () => view.performance?.now() ?? Date.now()
-  /** The ends of the scroll: right to left a browser counts the scroll from 0 at the start down to minus its length. */
+  /**
+   * The ends of the scroll: right to left a browser counts the scroll from 0 at the start down to minus its length. Its
+   * length is the content's at rest: a stretch moves the content, which a browser counts into the scroll's length
+   */
+  let length = 0
   const range = () => {
-    const length = Math.max(0, horizontal ? node.scrollWidth - node.clientWidth : node.scrollHeight - node.clientHeight)
+    if (band === 0) length = Math.max(0, horizontal ? node.scrollWidth - node.clientWidth : node.scrollHeight - node.clientHeight)
     const rtl = horizontal && view.getComputedStyle?.(node).direction === "rtl"
     return rtl ? { low: -length, high: 0 } : { low: 0, high: length }
   }
@@ -255,9 +260,15 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     else glide(speed)
   }
 
-  // A trackpad or a wheel pressing on an end stretches it, and it comes back once they go quiet
+  // A trackpad's fingers or a wheel pressing on an end stretch it, and it comes back once they go quiet. The inertia a
+  // trackpad goes on with once the fingers lift (told by its deltas, wheelMomentum) never presses: a stretch the fingers
+  // pulled goes back as it starts, a glide that runs into the end strikes it as a thrown scroll does (the end gives with
+  // the glide's speed and comes back), and the rest of that inertia is eaten, as UIScrollView's deceleration ends there
   let pressed = 0
   let quiet = 0
+  const momentum = wheelMomentum()
+  let lastWheel = -Infinity
+  let eaten = false
   const wheel = (event: WebWheel) => {
     // A pinch or Ctrl and the wheel zoom the page: the browser's
     if (event.ctrlKey) return
@@ -265,10 +276,18 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const other = horizontal ? event.deltaY : event.deltaX
     if (raw === 0 || Math.abs(other) > Math.abs(raw)) return
     const delta = raw * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size() : 1)
+    const gliding = momentum(delta, event.timeStamp)
+    const pace = Math.max(8, Math.min(50, event.timeStamp - lastWheel))
+    lastWheel = event.timeStamp
+    if (!gliding) eaten = false
     const { low, high } = range()
     // Content that fits does not move, as UIScrollView's: the wheel is the browser's, for a scroll around it (unless it
     // is to bounce always)
     if (high - low < 1 && !alwaysBounce && band === 0) return
+    if (gliding && eaten) {
+      event.preventDefault()
+      return
+    }
     const at = node[along]
     const outward = (at >= high - 0.5 && delta > 0) || (at <= low + 0.5 && delta < 0)
     // Within the ends the wheel scrolls as the browser's, and a glide under it stops
@@ -277,6 +296,15 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
       return
     }
     event.preventDefault()
+    if (gliding) {
+      eaten = true
+      if (quiet) view.clearTimeout(quiet)
+      quiet = 0
+      pressed = 0
+      if (band !== 0) springBack(band)
+      else rebound(delta / pace)
+      return
+    }
     halt()
     if (band === 0) pressed = 0
     pressed += delta
@@ -311,7 +339,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
 }
 
 /** What the elastic scroll reads of a browser besides the drag's (the package builds without the DOM's types). */
-type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; preventDefault: () => void }
+type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; timeStamp: number; preventDefault: () => void }
 type Style = { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void }
 type StyledElement = { style: Style }
 type ScrollElement = WebTarget &

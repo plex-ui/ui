@@ -12,6 +12,7 @@ import {
 } from "react-native"
 import { useRTL } from "../../internal/direction"
 import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget } from "../../internal/mouseDrag"
+import { wheelMomentum } from "../../internal/wheelMomentum"
 import { useTheme } from "../../theme/ThemeProvider"
 
 export type PagerProps = {
@@ -45,6 +46,33 @@ const DRAG_SLOP = 6
 
 /** A mouse let go faster than this (points a millisecond, its last tenth of a second) turns to the next page. */
 const FLICK = 0.3
+
+/** A wheel event, as the pager reads it across. */
+type WebWheel = {
+  deltaX: number
+  deltaY: number
+  deltaMode: number
+  ctrlKey?: boolean
+  timeStamp: number
+  defaultPrevented: boolean
+  target: unknown
+  preventDefault: () => void
+}
+
+/** An element on the way from a wheel's target up to the pages. */
+type WebBox = { scrollWidth: number; clientWidth: number; parentElement: WebBox | null }
+const overflowX = (box: WebBox) =>
+  (globalThis as unknown as { getComputedStyle?: (element: WebBox) => { overflowX: string } }).getComputedStyle?.(box).overflowX ?? "visible"
+
+/** Whether a scroll across inside the pages (a row on a page) stands between the wheel's target and the pages. */
+const scrollsInside = (target: unknown, pages: unknown) => {
+  let box = target as WebBox | null
+  while (box && box !== pages) {
+    if (box.scrollWidth > box.clientWidth + 1 && /auto|scroll/.test(overflowX(box))) return true
+    box = box.parentElement
+  }
+  return false
+}
 
 /**
  * The web's settle onto a page: the spring UIScrollView's paging lands on its page with, read off an iPhone frame by
@@ -117,6 +145,8 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
 
   // The web's settle under way: its frame, stopped by a finger, a wheel, a drag or a newer move
   const gliding = useRef<(() => void) | null>(null)
+  // A trackpad's swipe not yet settled: a page set from outside meanwhile takes over from it
+  const dropSwipe = useRef<(() => void) | null>(null)
   /** Moves the pages to `to`: the web on the paging spring (SETTLE) from `velocity` (points a second), a phone itself. */
   const moveTo = useCallback((to: number, animated: boolean, velocity = 0) => {
     gliding.current?.()
@@ -173,6 +203,7 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
   // The page set from outside (a segment pressed), or the first layout: the pager moves to it
   useEffect(() => {
     if (!width) return
+    dropSwipe.current?.()
     const at = Math.round(offset.current / stride)
     if (physical(page) === at && Math.abs(offset.current - at * stride) < ON_PAGE) {
       // A move toward another page started before any scroll (that page set and taken back at once) stops here
@@ -255,14 +286,6 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
           onTouchEnd: () => {
             touching.current = false
             restLater()
-          },
-          // A wheel or a trackpad takes over from a move the pager started, as a finger does; a pager that does not
-          // turn (its scroll view kept enabled on the web) leaves its moves to `page`
-          onWheel: () => {
-            if (!scrollEnabled || count < 2) return
-            heading.current = null
-            gliding.current?.()
-            gliding.current = null
           },
           onTouchCancel: () => {
             touching.current = false
@@ -367,13 +390,96 @@ export function Pager({ page, onPageChange, onPageScroll, scrollEnabled = true, 
       moveTo(place * stride, !theme.reducedMotion, held ? 0 : -speed * 1000)
       restRef.current()
     }
+    // A trackpad's swipe across turns one page, as a finger's: the pages follow its fingers, and once they lift (the
+    // inertia the system goes on with, told by its deltas: wheelMomentum) or go quiet, they settle as a drag let go,
+    // on the page after past a third of the way or a flick, at the swipe's speed; the rest of the inertia is eaten, as
+    // a phone's paging ends at its page and never carries a glide on to the next. A wheel's notch turns a page
+    const momentum = wheelMomentum()
+    let swipe: { from: number; moved: number; last: number; speed: number; done: boolean } | null = null
+    let quiet: ReturnType<typeof setTimeout> | null = null
+    const finish = () => {
+      if (quiet) clearTimeout(quiet)
+      quiet = null
+      if (!swipe || swipe.done) return
+      swipe.done = true
+      const start = Math.round(swipe.from / stride)
+      const way = Math.sign(swipe.moved)
+      const far = Math.abs(node.scrollLeft - start * stride) > stride / 3
+      const fast = Math.abs(swipe.speed) > FLICK && Math.sign(swipe.speed) === way
+      const place = Math.max(0, Math.min(count - 1, far || fast ? start + way : start))
+      touching.current = false
+      heading.current = place
+      moveTo(place * stride, !theme.reducedMotion, Math.sign(place - start) === Math.sign(swipe.speed) ? swipe.speed * 1000 : 0)
+      restRef.current()
+    }
+    const wheel = (event: WebWheel) => {
+      // A pager or a scroll inside the pages takes its own wheel first: a page's row scrolls, the pages stay
+      if (count < 2 || event.ctrlKey || event.defaultPrevented) return
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? width : 1
+      const across = event.deltaX * scale
+      const along = event.deltaY * scale
+      const taking = swipe != null && !swipe.done
+      // Up or down first, the wheel is the page's
+      if (across === 0 || (!taking && (Math.abs(along) >= Math.abs(across) || scrollsInside(event.target, node)))) return
+      event.preventDefault()
+      const glide = momentum(across, event.timeStamp)
+      if (glide) {
+        // The fingers lifted: the swipe settles, and the inertia after it is eaten
+        if (taking) finish()
+        return
+      }
+      if (!taking) {
+        // Fingers on the pad: a move the pager is making stops under them, and the pages follow them
+        gliding.current?.()
+        gliding.current = null
+        heading.current = null
+        touching.current = true
+        if (rest.current) clearTimeout(rest.current)
+        node.style.setProperty("scroll-snap-type", "none")
+        swipe = { from: node.scrollLeft, moved: 0, last: event.timeStamp, speed: 0, done: false }
+      }
+      const live = swipe!
+      // A swipe's first event has no pace yet: a wheel's notch alone is read as one over the longest frame
+      const pace = live.moved === 0 ? 50 : Math.max(8, Math.min(50, event.timeStamp - live.last))
+      live.speed = live.moved === 0 ? across / pace : (live.speed + across / pace) / 2
+      live.moved += across
+      live.last = event.timeStamp
+      // Between the pages either side of the one it started on, as a swipe turns one page at most
+      const start = Math.round(live.from / stride)
+      const low = Math.max(0, start - 1) * stride
+      const high = Math.min(count - 1, start + 1) * stride
+      node.scrollLeft = Math.max(low, Math.min(high, node.scrollLeft + across))
+      if (quiet) clearTimeout(quiet)
+      quiet = setTimeout(finish, WEB_REST)
+    }
     // A picture or a link dragged by the mouse turns the pages; the browser does not take it away
     const keep = (event: WebEvent) => event.preventDefault()
     node.addEventListener("pointerdown", down)
     node.addEventListener("dragstart", keep)
+    node.addEventListener("wheel", wheel, { passive: false })
+    dropSwipe.current = () => {
+      if (quiet) clearTimeout(quiet)
+      quiet = null
+      if (swipe && !swipe.done) {
+        // Done, so the rest of its inertia is still eaten
+        swipe.done = true
+        touching.current = false
+        node.style.removeProperty("scroll-snap-type")
+      }
+    }
     return () => {
       node.removeEventListener("pointerdown", down)
       node.removeEventListener("dragstart", keep)
+      node.removeEventListener("wheel", wheel)
+      dropSwipe.current = null
+      if (quiet) clearTimeout(quiet)
+      // A swipe cut off lets go of the pages as a drag does
+      if (swipe && !swipe.done) {
+        touching.current = false
+        node.style.removeProperty("scroll-snap-type")
+        if (alive.current) restRef.current()
+      }
+      swipe = null
       stop()
       // A drag cut off by a new layout or a pager turned off lets go of the pages: they snap and settle again
       if (drag?.moved) {

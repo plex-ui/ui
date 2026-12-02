@@ -2925,6 +2925,159 @@ test("an elastic scroll: a mouse drags it, a throw glides on, its ends stretch a
   await expect(state).toHaveText("Pressed 1")
 })
 
+/**
+ * A trackpad's swipe with the inertia the system goes on with once the fingers lift, as wheel events: the fingers
+ * at an even pace, then deltas falling a little each frame. Each about 16 ms apart, as a trackpad's frames.
+ */
+const trackpadSwipe = async (page: Page, across: number, fingers = 12, tail = 40) => {
+  const way = Math.sign(across)
+  for (let i = 0; i < fingers; i++) {
+    await page.mouse.wheel(across, 0)
+    await page.waitForTimeout(12)
+  }
+  for (let k = 1; k <= tail; k++) {
+    const delta = Math.abs(across) * 0.94 ** k
+    if (delta < 0.5) break
+    await page.mouse.wheel(way * delta, 0)
+    await page.waitForTimeout(12)
+  }
+}
+
+/** A value sampled at every frame until `stop` is called: what a page reads frame by frame. */
+const sampleFrames = (page: Page, testID: string, read: "scroll" | "stretch") =>
+  page.getByTestId(testID).evaluate((root, what) => {
+    const node = (what === "scroll" ? Array.from(root.querySelectorAll<HTMLElement>("*")).find((one) => /auto|scroll/.test(getComputedStyle(one).overflowX)) : root) ?? root
+    const values: number[] = []
+    const frame = () => {
+      values.push(what === "scroll" ? node.scrollLeft : new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e)
+      ;(window as unknown as { __frames?: number }).__frames = requestAnimationFrame(frame)
+    }
+    ;(window as unknown as { __values?: number[] }).__values = values
+    frame()
+  }, read)
+const stopFrames = (page: Page) =>
+  page.evaluate(() => {
+    const own = window as unknown as { __frames?: number; __values?: number[] }
+    cancelAnimationFrame(own.__frames!)
+    return own.__values!
+  })
+
+/**
+ * ElasticScrollView under a trackpad's swipe with its inertia, as UIScrollView under a finger's: the fingers pressing
+ * on the end stretch it, and the inertia after them never presses on: a stretch the fingers made goes back as they
+ * lift; a glide that runs into the end strikes it as a thrown scroll does, a small give that comes back. At rest half a
+ * second after the last event.
+ */
+test("an elastic scroll under a trackpad's swipe: its inertia bounces the end a little and never presses on it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("elastic-row")
+  await row.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-row")
+  const stretch = () => row.evaluate((node) => new DOMMatrix(getComputedStyle(node.firstElementChild!).transform).e)
+  const length = await row.evaluate((node) => node.scrollWidth - node.clientWidth)
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + frame.height / 2)
+  // The fingers lift short of the end, the inertia runs into it: a give of at most 40 that comes back
+  await row.evaluate((node, to) => (node.scrollLeft = to), Math.max(0, length - 420))
+  await page.waitForTimeout(100)
+  await sampleFrames(page, "elastic-row", "stretch")
+  await trackpadSwipe(page, 24)
+  const last = Date.now()
+  await expect.poll(stretch, { timeout: 2000, intervals: [16] }).toBeCloseTo(0, 0)
+  const settled = Date.now() - last
+  const values = await stopFrames(page)
+  expect(Math.min(...values)).toBeGreaterThan(-40)
+  expect(settled).toBeLessThan(500)
+  expect(await row.evaluate((node) => node.scrollLeft)).toBeGreaterThan(length - 2)
+  // The fingers press on the end and lift: the stretch they made goes back with the inertia, never growing under it
+  await row.evaluate((node, to) => (node.scrollLeft = to), length)
+  await page.waitForTimeout(100)
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.wheel(24, 0)
+    await page.waitForTimeout(12)
+  }
+  const lifted = await stretch()
+  expect(lifted).toBeLessThan(-5)
+  await sampleFrames(page, "elastic-row", "stretch")
+  for (let k = 1; k <= 40; k++) {
+    await page.mouse.wheel(24 * 0.94 ** k, 0)
+    await page.waitForTimeout(12)
+  }
+  // The first falling delta may still be the fingers' (slowing as they lift): one more frame's press at most
+  const tail = await stopFrames(page)
+  expect(Math.min(...tail)).toBeGreaterThan(lifted - 10)
+  await expect.poll(stretch, { timeout: 600 }).toBeCloseTo(0, 0)
+})
+
+/**
+ * Pager under a trackpad's swipe with its inertia, as a finger's swipe on a phone: one page a swipe, the pages
+ * following the fingers and settling on the next page as they lift, the inertia eaten (never a second page, never
+ * back), a swipe longer than a page held at the next; short of a third and slow, back on the page it left; a wheel's
+ * notch turns a page. A row scrolling across on a page takes the wheel over it, and a page set from outside while a
+ * swipe is settling is where the pages go.
+ */
+test("a pager under a trackpad's swipe turns one page, its inertia eaten, never moving back", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("pager-drag")
+  await pager.scrollIntoViewIfNeeded()
+  const frame = await box(page, "pager-drag")
+  const state = page.getByTestId("pager-drag-state")
+  const scrolled = () =>
+    pager.evaluate((root) => (Array.from(root.querySelectorAll<HTMLElement>("*")).find((node) => /auto|scroll/.test(getComputedStyle(node).overflowX)) ?? root).scrollLeft)
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  // A swipe longer than a page is held at the next, and never pulled back to it
+  await sampleFrames(page, "pager-drag", "scroll")
+  await trackpadSwipe(page, 24, 24)
+  await expect(state).toContainText("Page 1,")
+  await page.waitForTimeout(700)
+  const values = await stopFrames(page)
+  await expect(state).toContainText("Page 1,")
+  // Never back: each frame at or past the one before, and at rest on the page
+  const back = values.slice(1).map((value, i) => values[i] - value)
+  expect(Math.max(...back)).toBeLessThan(0.5)
+  const stride = values[values.length - 1]
+  expect(stride).toBeGreaterThan(frame.width * 0.8)
+  // Back the other way, a swipe's length
+  await sampleFrames(page, "pager-drag", "scroll")
+  await trackpadSwipe(page, -24)
+  await expect(state).toContainText("Page 0,")
+  await page.waitForTimeout(700)
+  const longer = await stopFrames(page)
+  const forth = longer.slice(1).map((value, i) => value - longer[i])
+  expect(Math.max(...forth)).toBeLessThan(0.5)
+  expect(Math.min(...longer)).toBeGreaterThan(-0.5)
+  // A short slow swipe goes back to its page
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(8, 0)
+    await page.waitForTimeout(40)
+  }
+  await page.waitForTimeout(700)
+  await expect(state).toContainText("Page 0,")
+  // A wheel's notch turns a page
+  await page.mouse.wheel(100, 0)
+  await expect(state).toContainText("Page 1,")
+  await page.waitForTimeout(500)
+  // A row across on the page scrolls under the wheel; the pages stay
+  const row = page.getByTestId("pager-drag-row")
+  const rowBox = (await row.boundingBox())!
+  await page.mouse.move(rowBox.x + rowBox.width / 2, rowBox.y + rowBox.height / 2)
+  const pagesAt = await scrolled()
+  for (let i = 0; i < 4; i++) {
+    await page.mouse.wheel(30, 0)
+    await page.waitForTimeout(16)
+  }
+  await expect.poll(() => row.evaluate((node) => node.scrollLeft)).toBeGreaterThan(20)
+  await page.waitForTimeout(500)
+  expect(await scrolled()).toBeCloseTo(pagesAt, 0)
+  await expect(state).toContainText("Page 1,")
+  // A page set from outside while a swipe is settling: the pages go there
+  await page.mouse.move(frame.left + frame.width / 2, frame.top + 8)
+  await page.mouse.wheel(-30, 0)
+  await page.getByTestId("pager-drag-last").evaluate((node) => (node as HTMLElement).click())
+  await page.waitForTimeout(900)
+  await expect(state).toContainText("Page 2,")
+  expect(await scrolled()).toBeCloseTo(stride * 2, 0)
+})
+
 /** A paging ElasticScrollView: the mouse drag follows the pointer and rests on a page; the caller's transform stays under a stretch. */
 test("a paging elastic scroll follows the mouse and rests on a page, its own transform kept", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
@@ -3912,6 +4065,107 @@ test("a wheel over a pager that does not turn leaves its move to the page asked 
  * circle 28 from the bar's start, the search circle shrinks from 62 to 48, the accessory comes down into the row
  * between them and its words cross-fade to the row's; an expand runs it back. Reduce Motion takes the bar there at once.
  */
+/**
+ * Minimized, the accessory stands in the row between the two circles: a press and a pointer over it reach it, not the
+ * row of the bar (as wide as the bar), and the circles stay theirs, expanded as well.
+ */
+test("a minimized tab bar's accessory and circles take the presses over them", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("morph-toggle").scrollIntoViewIfNeeded()
+  const hits = (testID: string) =>
+    page.evaluate((id) => {
+      const target = document.querySelector(`[data-testid="${id}"]`)!
+      const rect = target.getBoundingClientRect()
+      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return top != null && target.contains(top)
+    }, testID)
+  const circleHit = (name: string) =>
+    page.evaluate((label) => {
+      const bar = document.querySelector('[data-testid="morph-bar"]')!
+      const tab = [...bar.querySelectorAll('[role="tab"]')].find((each) => each.getAttribute("aria-label")?.startsWith(label))!
+      const rect = tab.getBoundingClientRect()
+      const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      return top != null && tab.contains(top)
+    }, name)
+  expect(await hits("morph-words")).toBe(true)
+  await page.getByTestId("morph-toggle").click()
+  await page.waitForTimeout(900)
+  expect(await hits("morph-words-inline")).toBe(true)
+  expect(await circleHit("Inbox")).toBe(true)
+  expect(await circleHit("Search")).toBe(true)
+})
+
+/**
+ * A tab's badge stands over the bar's glass, as UITabBar's: while the bar minimizes and expands, the selected tab's
+ * badge is drawn whole over the capsule closing in on it, not cut by its round edge, and so at rest.
+ */
+test("a tab bar's badge is drawn whole while the bar minimizes and expands, and at rest", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("morph-toggle").scrollIntoViewIfNeeded()
+  // On every frame: the badges seen (their own opacity and their layers') that a clipping box cuts, by four points on
+  // their edges against each clipping ancestor's rounded box
+  const watch = () =>
+    page.evaluate(() => {
+      const log: { seen: number; cut: number }[] = []
+      ;(window as unknown as { badges: unknown }).badges = log
+      const start = performance.now()
+      const opacity = (node: Element | null) => {
+        let all = 1
+        for (let at = node; at; at = at.parentElement) all *= Number(getComputedStyle(at).opacity)
+        return all
+      }
+      const inside = (x: number, y: number, box: DOMRect, radius: number) => {
+        if (x < box.left - 0.5 || x > box.right + 0.5 || y < box.top - 0.5 || y > box.bottom + 0.5) return false
+        const cx = Math.min(Math.max(x, box.left + radius), box.right - radius)
+        const cy = Math.min(Math.max(y, box.top + radius), box.bottom - radius)
+        return Math.hypot(x - cx, y - cy) <= radius + 0.5
+      }
+      const tick = () => {
+        const bar = document.querySelector('[data-testid="morph-bar"]')!
+        let seen = 0
+        let cut = 0
+        for (const text of bar.querySelectorAll("*")) {
+          if (text.children.length > 0 || text.textContent !== "2") continue
+          let badge = text.parentElement
+          while (badge && badge !== bar && getComputedStyle(badge).backgroundColor === "rgba(0, 0, 0, 0)") badge = badge.parentElement
+          if (!badge || badge === bar || opacity(badge) < 0.05) continue
+          seen++
+          const r = badge.getBoundingClientRect()
+          const points = [
+            [r.left + r.width / 2, r.top + 1],
+            [r.left + r.width / 2, r.bottom - 1],
+            [r.left + 1, r.top + r.height / 2],
+            [r.right - 1, r.top + r.height / 2],
+          ]
+          for (let at = badge.parentElement; at && at !== document.body; at = at.parentElement) {
+            const style = getComputedStyle(at)
+            if (style.overflowX === "visible" && style.overflowY === "visible") continue
+            const box = at.getBoundingClientRect()
+            const radius = Math.min(parseFloat(style.borderTopRightRadius) || 0, box.width / 2, box.height / 2)
+            if (points.some(([x, y]) => !inside(x, y, box, radius))) {
+              cut++
+              break
+            }
+          }
+        }
+        log.push({ seen, cut })
+        if (performance.now() - start < 900) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  const frames = async () => {
+    await page.waitForTimeout(1000)
+    return (await page.evaluate(() => (window as unknown as { badges: unknown }).badges)) as { seen: number; cut: number }[]
+  }
+  for (const label of ["minimize", "expand"]) {
+    await watch()
+    await page.getByTestId("morph-toggle").click()
+    const log = await frames()
+    expect(log.filter((frame) => frame.seen > 0).length, label).toBeGreaterThan(10)
+    expect(log.filter((frame) => frame.cut > 0), label).toEqual([])
+  }
+})
+
 test("a tab bar minimizes and expands on one spring with no bounce, its accessory's words cross-fading", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const bar = page.getByTestId("morph-bar")
@@ -3999,6 +4253,16 @@ test("a tab bar minimizes and expands on one spring with no bounce, its accessor
  * iOS 18's zoom transition, as Music opens its player from the mini player: the sheet grows out of the view it is
  * given, from its frame to the sheet's own, fading in over the first fifth, and shrinks back into it as it closes.
  */
+test("a sheet whose view comes as it opens keeps its content, and the focus in it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const opener = page.getByTestId("zoom-late")
+  await opener.scrollIntoViewIfNeeded()
+  await opener.click()
+  await page.waitForTimeout(1200)
+  await expect(opener).toContainText("mounted 1")
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null)).toBe(true)
+})
+
 test("a sheet zooms out of the view it comes from and back into it", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const sourceView = page.getByTestId("zoom-source")
@@ -4031,6 +4295,8 @@ test("a sheet zooms out of the view it comes from and back into it", async ({ pa
   expect(first.y).toBeGreaterThan(from.y - 60)
   expect(first.opacity).toBeLessThan(0.6)
   for (let at = 1; at < opening.length; at++) expect(opening[at].width).toBeGreaterThanOrEqual(opening[at - 1].width - 0.01)
+  // The sheet keeps its content as the view's frame comes in (no second mount), so the focus it takes stays in it
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') != null)).toBe(true)
   const rest = opening[opening.length - 1]
   const viewport = page.viewportSize()!
   expect(rest.width).toBeCloseTo(viewport.width, 0)

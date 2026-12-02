@@ -372,6 +372,10 @@ for (const platform of ["ios", "android"] as const) {
       })
     expect(await colors("reaction-brand-mine")).toEqual({ fill: "rgb(217, 220, 247)", ink: "rgb(27, 35, 102)" })
     expect(await colors("reaction-brand-other")).toEqual({ fill: "rgb(238, 240, 251)", ink: "rgb(57, 74, 203)" })
+    // In the reader's own bubble a brand colors (the brand's capsule its bubble's color), the reactions keep to the
+    // bubble: the reader's in its words' white, its count cut out to the bubble, the others' white at 10% over it
+    expect(await colors("reaction-own-mine")).toEqual({ fill: "rgb(255, 255, 255)", ink: "rgb(57, 74, 203)" })
+    expect(await colors("reaction-own-other")).toEqual({ fill: "rgb(77, 92, 208)", ink: "rgb(255, 255, 255)" })
     // Without the tokens, the accent's capsule as before
     const accent = await colors("reaction-default-mine")
     expect(accent.fill).not.toBe("rgb(217, 220, 247)")
