@@ -7,6 +7,32 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.65.1 (2026-12-02)
+
+### Changed
+
+- [`SectionHeading`](/react-native/components/section-heading): an element in the title is set in the heading's type again, as words are. In 0.65.0 it was drawn as it was, outside a Text, where a fragment or a translation that renders words breaks React Native's rule that words stand in a Text (Codex on 0.65.0). A React Native [`Text`](/react-native/components/text) in the title sets its own face or weight over the heading's (a system face where the brand's lacks a glyph) and keeps the heading's size and line.
+
+### Fixed
+
+- [`SectionHeading`](/react-native/components/section-heading) `--section-heading-font-weight` takes the theme's face for the weight: with a theme that gives each weight a family of its own (`interFonts`), 400 draws Inter Regular, not Inter Bold (Codex on 0.65.0).
+- [`Pager`](/react-native/components/pager) and [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser: a drag along a control that takes it (a small [`SegmentedControl`](/react-native/components/segmented-control)'s lens) stays the control's, its press kept, and the click it ends with presses nothing, a card around it neither (Codex on 0.65.0).
+
+## @plexui/react-native 0.65.0 (2026-12-02)
+
+### Added
+
+- [`SectionHeading`](/react-native/components/section-heading) `--section-heading-font-weight` (`-android` on Android): the brand's weight for the heading, so a display face of one weight is not drawn in a synthesized bold.
+
+### Changed
+
+- [`SectionHeading`](/react-native/components/section-heading): a title of the app's own, an element rather than words (a Text in its brand face, with its own fallback), is drawn as it is; the heading sets no face, weight, size or line on it, and it is still the heading.
+
+### Fixed
+
+- [`Pager`](/react-native/components/pager) and [`ElasticScrollView`](/react-native/components/elastic-scroll-view) in a browser (the elastic [`Toolbar`](/react-native/components/toolbar) row and [`AvatarStrip`](/react-native/components/conversation-list) too): a press on them is the scroll's once it moves, any way, as UIScrollView takes its content's touches. A card the scroll sits in lets go of its press, its highlight with it, and the click after presses nothing, the card's or a button's under the pointer, a drag up or down over a pager too; a touch the browser takes to scroll lets go the same way. A slider or a field keeps its own drag.
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view): a transform the caller sets on the content while it is stretched is the one left after the stretch.
+
 ## @plexui/react-native 0.64.0 (2026-12-02)
 
 ### Added

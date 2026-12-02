@@ -5,11 +5,14 @@ import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { mirrored, useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
-import type { Theme } from "../../theme/types"
+import type { FontWeightName, Theme } from "../../theme/types"
 import { Text } from "../Text/Text"
 
 export type SectionHeadingProps = {
-  /** The section's title. */
+  /**
+   * The section's title, set in the heading's type. React Native's Text in it sets its own face or weight over the
+   * heading's (a system face where the brand's lacks a glyph), keeping the heading's size and line.
+   */
   children: ReactNode
   /**
    * Opens the whole collection: the heading is a button, with a chevron after the title on iOS (Music's and the App
@@ -35,15 +38,29 @@ export type SectionHeadingProps = {
   style?: StyleProp<ViewStyle>
 }
 
+/** A brand face's weight, by the kit's name for it. */
+const WEIGHT = { regular: "400", medium: "500", semibold: "600", bold: "700" } as const
+
 /** How far the target reaches over and under the words' 28 line, to 44. */
 const REACH = 8
+
+/** A CSS weight (`400`, `700`) or a named one, as the kit names its weights; none for anything else. */
+function weightName(value: unknown): FontWeightName | null {
+  const text = value == null ? "" : String(value).trim().toLowerCase()
+  if (text === "regular" || text === "normal") return "regular"
+  if (text === "medium" || text === "semibold" || text === "bold") return text
+  const weight = Number(text)
+  if (!text || !Number.isFinite(weight)) return null
+  return weight < 450 ? "regular" : weight < 550 ? "medium" : weight < 650 ? "semibold" : "bold"
+}
 
 /** A token of the platform: Android's carries `-android`. */
 const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-android` : name)
 
 /**
  * The heading of a page's section, as iOS 26's Music and App Store set one over a row of cards: the title in Title 2
- * bold (22/28; Material's Title Large on Android), in the brand's display face where it sets `--section-heading-font-family`,
+ * bold (22/28; Material's Title Large on Android), in the brand's display face where it sets `--section-heading-font-family`
+ * (and its weight, where it sets `--section-heading-font-weight`: a face of one weight is not made bold),
  * 32 under the section before it and 12 over its content (`--section-heading-space-before`, `--section-heading-space-after`,
  * and `-android` on Android), to what the content shows when it says the room it keeps inside its frame (`contentInsets`). With `onPress` it opens the whole collection, a chevron after the title (an arrow at the
  * end on Android). Announced as a header, or as a button when it opens something.
@@ -56,7 +73,10 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
   const fontSize = theme.length(token(theme, "--section-heading-font-size"), 22)
   const lineHeight = theme.length(token(theme, "--section-heading-line-height"), 28)
   const family = theme.token("--section-heading-font-family")
-  const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: android ? ("400" as const) : ("700" as const) } : null
+  // The brand's weight for the heading (a display face of one weight is drawn in it, not in a synthesized bold), through
+  // the theme's faces, where each weight may be a family of its own
+  const weight = weightName(theme.token(token(theme, "--section-heading-font-weight"))) ?? (android ? "regular" : "bold")
+  const face = typeof family === "string" && family.trim() ? { fontFamily: family.trim().replace(/^["']|["']$/g, ""), fontWeight: WEIGHT[weight] } : null
   // The space runs to what the content shows: the room it keeps inside its frame is taken off
   const space = {
     marginTop: first ? 0 : Math.max(0, theme.length(token(theme, "--section-heading-space-before"), 32) - (contentInsets?.before ?? 0)),
@@ -65,7 +85,7 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
   const title = (
     <Text
       accessibilityRole={onPress ? undefined : "header"}
-      weight={android ? "regular" : "bold"}
+      weight={weight}
       numberOfLines={2}
       style={[{ fontSize, lineHeight, flexShrink: 1 }, face]}
     >

@@ -2967,3 +2967,63 @@ test("a paging elastic scroll follows the mouse and rests on a page, its own tra
   expect((await matrix()).d).toBe(1)
 })
 
+/** A pager in a card that presses: a mouse press on a page that moves, any way, lets the card go and presses nothing. */
+test("a press on a pager in a card is the pager's once it moves: the card lets go, the click presses nothing", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const pager = page.getByTestId("press-cancel-pager")
+  await pager.scrollIntoViewIfNeeded()
+  const state = page.getByTestId("press-cancel-state")
+  const frame = await box(page, "press-cancel-pager")
+  // The page's ground, off its button, near its end so the drag stays on the page
+  const x = frame.left + frame.width - 24
+  const y = frame.top + 12
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await expect(state).toHaveText(/^Held,/)
+  // Dragged across: the pages follow and the card lets go of its press (its highlight goes)
+  await page.mouse.move(x - 60, y, { steps: 8 })
+  await expect(state).toHaveText(/^Free,/)
+  // Held before the release: no flick, back to the first page
+  await page.waitForTimeout(200)
+  await page.mouse.up()
+  await expect(state).toHaveText("Free, card 0, button 0, page 0, day")
+  // The pages back in their place before the button is found
+  const scrolled = () => pager.evaluate((node) => [node, ...node.querySelectorAll("*")].find((element) => element.scrollWidth > element.clientWidth + 1)?.scrollLeft)
+  await expect.poll(scrolled).toBe(0)
+  // Up and down over the button: not the pager's drag, yet no press of the button's or the card's
+  const button = await box(page, "press-cancel-A")
+  const bx = button.left + button.width / 2
+  const by = button.top + button.height / 2
+  await page.mouse.move(bx, by)
+  await page.mouse.down()
+  await page.mouse.move(bx, by + 30, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+  await expect(state).toHaveText("Free, card 0, button 0, page 0, day")
+  // A click that does not move presses: the button, then the card
+  await page.mouse.click(bx, by)
+  await expect(state).toHaveText("Free, card 0, button 1, page 0, day")
+  await page.mouse.click(x, y)
+  await expect(state).toHaveText("Free, card 1, button 1, page 0, day")
+  // A drag along the segmented control on the page is the control's: its lens takes it to Night, the pages stay
+  const segments = await box(page, "press-cancel-segments")
+  const sy = segments.top + segments.height / 2
+  await page.mouse.move(segments.left + segments.width / 4, sy)
+  await page.mouse.down()
+  await page.mouse.move(segments.left + (segments.width * 3) / 4, sy, { steps: 10 })
+  await page.waitForTimeout(100)
+  await page.mouse.up()
+  await expect(state).toHaveText("Free, card 1, button 1, page 0, night")
+  expect(await scrolled()).toBe(0)
+})
+
+/** A brand's weight for the section heading: a face of one weight in its weight, not bold. */
+test("a section heading takes the brand's weight", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  // The example sets Inter a family a weight (interFonts): the weight is the face the theme gives it
+  const faceOf = (id: string) => page.getByTestId(id).getByRole("heading").evaluate((node) => getComputedStyle(node).fontFamily)
+  await page.getByTestId("heading-weight").scrollIntoViewIfNeeded()
+  expect(await faceOf("heading-plain")).toContain("Inter_700Bold")
+  expect(await faceOf("heading-weight")).toContain("Inter_400Regular")
+})
+
