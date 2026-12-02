@@ -256,22 +256,43 @@ function ComposerRoot({
         : m.bottom + (web && drawnKeyboard > 0 ? insets.bottom : 0)
   // Floating on iOS, it stands over the keyboard: the window does not resize for it (an Android window does, and a
   // docs stage ends its screen over the drawn one). In a phone's browser the page does not resize either: it stands
-  // over the visible window's foot
-  const lift = !floating ? 0 : Platform.OS === "ios" ? keyboardHeight : web ? browser.lift : 0
+  // over the visible window's foot, by as much as the keys reach over its own container (the whole page, or a box
+  // that ends above them, as a docs stage or a screen sized to the visible window)
+  const root = useRef<ComponentRef<typeof View>>(null)
+  const [over, setOver] = useState(0)
+  const lift = !floating ? 0 : Platform.OS === "ios" ? keyboardHeight : web && browser.height > 0 ? over : 0
   // A phone's browser pans the whole page up to the field as its keys come up, the screen's bar and the transcript's
   // top going off the screen. A floating composer stands over the keys itself, so the page goes back where it was, as
-  // a messenger's screen stays put over its keyboard; not a page that scrolls by itself
-  const root = useRef<ComponentRef<typeof View>>(null)
+  // a messenger's screen stays put over its keyboard; not a page that scrolls by itself. The keys' reach over the
+  // container is read again as the container resizes with them
   useEffect(() => {
     if (!web || !floating || browser.height === 0) return
     const page = globalThis as unknown as {
       scrollY: number
       scrollTo(x: number, y: number): void
+      visualViewport?: { offsetTop: number; height: number }
+      ResizeObserver?: new (callback: () => void) => { observe(target: unknown): void; disconnect(): void }
+      requestAnimationFrame(callback: () => void): number
+      cancelAnimationFrame(frame: number): void
       document: { activeElement: unknown; documentElement: { scrollHeight: number; clientHeight: number } }
     }
-    const node = root.current as unknown as { contains?: (other: unknown) => boolean } | null
+    const node = root.current as unknown as { contains?: (other: unknown) => boolean; parentElement?: { getBoundingClientRect(): { bottom: number } } | null } | null
     const { scrollHeight, clientHeight } = page.document.documentElement
     if (page.scrollY > 0 && scrollHeight <= clientHeight + 1 && node?.contains?.(page.document.activeElement)) page.scrollTo(0, 0)
+    const container = node?.parentElement
+    const measure = () => {
+      const view = page.visualViewport
+      const foot = container?.getBoundingClientRect().bottom
+      setOver(view && foot != null ? Math.max(0, Math.round(foot - view.offsetTop - view.height)) : browser.lift)
+    }
+    if (!container || !page.ResizeObserver) {
+      const frame = page.requestAnimationFrame(measure)
+      return () => page.cancelAnimationFrame(frame)
+    }
+    // Its first call comes as it starts watching
+    const watch = new page.ResizeObserver(measure)
+    watch.observe(container)
+    return () => watch.disconnect()
   }, [web, floating, browser])
   // Its room at the screen's end, for the transcript to end clear of it: its height and, raised, the keyboard under it
   const setInset = useToolbarInsetSetter()
@@ -576,10 +597,13 @@ function ScrollButton({
 }) {
   const theme = useTheme()
   const reduceMotion = theme.reducedMotion
-  const progress = useRef(new Animated.Value(shown ? 1 : 0)).current
+  const [progress] = useState(() => new Animated.Value(shown ? 1 : 0))
+  const [scale] = useState(() => progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }))
   const [present, setPresent] = useState(shown)
   const last = useRef(onPress)
-  if (onPress) last.current = onPress
+  useEffect(() => {
+    if (onPress) last.current = onPress
+  })
   if (shown && !present) setPresent(true)
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -601,7 +625,7 @@ function ScrollButton({
       style={[
         styles.scroll,
         style,
-        { opacity: progress, transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] },
+        { opacity: progress, transform: [{ scale }] },
       ]}
     >
       {theme.isAndroid ? (

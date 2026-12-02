@@ -18,6 +18,9 @@ export type Settings = {
 /** The settings of the last link, for a screen to open what it names (`open=`); a new link is a new object. */
 export const LinkContext = createContext<Settings | null>(null)
 
+/** Back from a screen that fills the window (no gallery header) to the gallery's screen it was opened from. */
+export const LeaveContext = createContext<() => void>(() => {})
+
 declare const location: { hash: string } | undefined
 
 /**

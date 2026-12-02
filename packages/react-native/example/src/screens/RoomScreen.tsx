@@ -1,7 +1,8 @@
 import { Avatar, Composer, Message, NavigationButton, Toolbar, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from "@plexui/react-native"
 import { Clip } from "@plexui/react-native/icons"
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native"
+import { LeaveContext } from "../settings"
 
 const WORDS = [
   "Who's up for the lake on Saturday?",
@@ -31,6 +32,7 @@ function Room() {
   const theme = useTheme()
   const canvas = messageCanvasColor(theme)
   const inset = useToolbarInset()
+  const leave = useContext(LeaveContext)
   const [draft, setDraft] = useState("")
   const [sent, setSent] = useState<string[]>([])
   const scroller = useRef<ScrollViewInstance>(null)
@@ -74,7 +76,7 @@ function Room() {
       </ScrollView>
       <Toolbar floating background={theme.isAndroid ? "hard" : undefined} canvasColor={canvas} testID="room-bar">
         <Toolbar.Leading>
-          <NavigationButton action="back" />
+          <NavigationButton action="back" onPress={leave} testID="room-back" />
         </Toolbar.Leading>
         <Toolbar.Title avatar={<Avatar name="Lake Saturday" variant="gradient" />} avatarPlacement={theme.isAndroid ? undefined : "end"} subtitle="12 members">
           Lake Saturday

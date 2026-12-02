@@ -4,7 +4,7 @@ import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from 
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Row } from "./demo"
 import { screens } from "./screens"
-import { LinkContext, type Settings } from "./settings"
+import { LeaveContext, LinkContext, type Settings } from "./settings"
 
 declare const history: { replaceState(data: unknown, unused: string, url: string): void } | undefined
 
@@ -39,6 +39,9 @@ export function Gallery({ settings, onChange }: { settings: Settings; onChange: 
   const screen = screens.find((item) => item.id === settings.screen) ?? screens[0]
   // A change made here leaves the offset and the overlay a link asked for
   const set = <K extends keyof Settings>(key: K) => (value: Settings[K]) => onChange({ ...settings, [key]: value, scroll: undefined, open: undefined })
+  // The last screen with the gallery's header, for a screen that fills the window to go back to
+  const [header, setHeader] = useState(screen.full ? screens[0].id : screen.id)
+  if (!screen.full && header !== screen.id) setHeader(screen.id)
   const scroller = useRef<ScrollViewInstance>(null)
   const [viewport, setViewport] = useState(0)
   const [content, setContent] = useState(0)
@@ -75,9 +78,11 @@ export function Gallery({ settings, onChange }: { settings: Settings; onChange: 
     return (
       <View style={[styles.page, { backgroundColor: Platform.OS === "web" ? theme.color("--gray-100") : canvas }]}>
         <View style={[styles.phone, { backgroundColor: canvas }]} testID={`screen-${screen.id}`}>
-          <LinkContext.Provider value={settings}>
-            <screen.Component />
-          </LinkContext.Provider>
+          <LeaveContext.Provider value={() => set("screen")(header)}>
+            <LinkContext.Provider value={settings}>
+              <screen.Component />
+            </LinkContext.Provider>
+          </LeaveContext.Provider>
         </View>
       </View>
     )

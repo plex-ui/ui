@@ -437,6 +437,9 @@ test("iOS in a phone's browser: the floating composer stands 8 over the keys, 8 
   await openGallery(page, { platform: "ios", scheme: "light", screen: "room" })
   const page_ = await page.evaluate(() => document.documentElement.clientHeight)
   const input = page.getByTestId("room-composer-input")
+  const resting = await roomField(page)
+  // Its gap over the screen's foot without the keys
+  const rest = page_ - Math.round(resting.y + resting.height)
   await input.focus()
   const visible = page_ - 330
   await page.evaluate((height) => (window as unknown as { keys: (height: number) => void }).keys(height), visible)
@@ -454,8 +457,30 @@ test("iOS in a phone's browser: the floating composer stands 8 over the keys, 8 
   })
   const canvas = await page.getByTestId("room").evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(under).toEqual({ top: visible, bottom: page_, color: canvas })
+  // A container that ends above the page's foot (a docs stage, a screen sized to the visible window): the keys reach
+  // over it by less, and the composer still stands 8 over them; one that ends over them leaves it where it is
+  const end = async (short: number) => {
+    await page.getByTestId("screen-room").evaluate((element, height) => {
+      ;(element as HTMLElement).style.flex = "none"
+      ;(element as HTMLElement).style.height = `${height}px`
+    }, page_ - short)
+    await page.evaluate((height) => (window as unknown as { keys: (height: number) => void }).keys(height), visible)
+  }
+  await end(200)
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(visible - 8)
+  await end(400)
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(page_ - 400 - 8)
   // The keys go: the composer goes back down with no lift
   await input.blur()
   await page.evaluate(() => (window as unknown as { keys: (height: number) => void }).keys(0))
-  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBeGreaterThan(visible + 100)
+  await expect.poll(async () => Math.round((await field()).y + (await field()).height), { timeout: 3000 }).toBe(page_ - 400 - rest)
+})
+
+test("the room fills the window, and its back button returns to the gallery's screen it came from", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  await page.getByTestId("screen-tab-room").click()
+  await expect(page.getByTestId("screen-room")).toBeVisible()
+  await expect(page.getByTestId("gallery")).toHaveCount(0)
+  await page.getByTestId("room-back").click()
+  await expect(page.getByTestId("screen-chat")).toBeVisible()
 })
