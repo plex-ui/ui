@@ -142,6 +142,10 @@
     flex: 0 1 auto;
     min-width: 0;
     padding: var(--tab-bar-capsule-padding-block) var(--tab-bar-capsule-padding-inline);
+    /* In Chromium the capsule's rim bends what is under it, as iOS 26's glass does: the bar sets the lens of its size
+       (@plexui/styles/glass watchGlassRefraction), none elsewhere */
+    -webkit-backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction,);
+    backdrop-filter: var(--mobile-glass-backdrop-filter) var(--tab-bar-refraction,);
   }
 
   .Item {

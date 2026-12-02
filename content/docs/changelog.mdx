@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.28 (2026-12-02)
+
+`@plexui/ui` 0.62.28, `@plexui/vue` 0.42.26 and `@plexui/styles` 0.17.25 (the glass is in styles 0.17.25; ui and vue take its lens and need it).
+
+### Changed
+
+- **On a phone the glass of the bars is iOS 27.2's regular glass as a browser can draw it** ([Tab Bar](/components/tab-bar), [Toolbar](/components/toolbar), [Segmented Control](/components/segmented-control), [Button](/components/button), [Button Group](/components/button-group); React, Vue), as `@plexui/react-native`'s web glass is: a white veil over a blur of 14 with a contrast, a brightness and a saturation, so over a color the glass takes that color (blue 0 136 255 reads 119 205 255 through it, native 80 208 255, where the flat gray of before read 134 195 248), and in dark a gray veil that draws what is under it toward a middle gray. The tokens are `--mobile-glass-web-background` (`-hover`, `-active`), `--mobile-glass-web-backdrop-filter`, `--segmented-control-mobile-web-background` and `--segmented-control-mobile-web-backdrop-filter`; in a browser the shared `--mobile-glass-background`, `--mobile-glass-backdrop-filter` and the large segmented control's fill point to them, and a brand's own `:root` value of a shared token still wins. The Android look keeps its glass.
+
+### Added
+
+- **In Chromium the tab bar's capsule bends what is under its rim** ([Tab Bar](/components/tab-bar), React, Vue), as iOS 26's Liquid Glass does and as `@plexui/react-native`'s capsule already did: a lens of the capsule's size, drawn once its size holds still (`@plexui/styles/glass`, `watchGlassRefraction`). Safari and Firefox keep the frost; `--mobile-glass-web-refraction: none` turns it off.
+
 ## @plexui/react-native 0.80.2 (2026-12-02)
 
 ### Fixed

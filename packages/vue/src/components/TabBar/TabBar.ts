@@ -13,6 +13,7 @@ import {
   type PropType,
 } from "vue"
 import s from "@plexui/styles/components/TabBar/TabBar.module.css"
+import { watchGlassRefraction } from "@plexui/styles/glass"
 import { Search as SearchIcon } from "../Icon/index.js"
 import { hasContent } from "../../lib/slotContent.js"
 import { barBackground, TOOLBAR_HOST, type BarBackground, type BarBackgroundAlias } from "../Toolbar/Toolbar.js"
@@ -205,6 +206,13 @@ const TabBarComponent = defineComponent({
 
     // Like a bottom Toolbar, the bar reserves its height on the Page; a desktop layout hides it.
     const element = ref<HTMLElement | null>(null)
+    // In Chromium the capsule's rim bends what is under it: its lens follows its size
+    const tabsElement = ref<HTMLElement | null>(null)
+    let stopRefraction: (() => void) | undefined
+    watch(tabsElement, (node) => {
+      stopRefraction?.()
+      stopRefraction = node ? watchGlassRefraction(node, "--tab-bar-refraction") : undefined
+    })
     let observer: ResizeObserver | undefined
     onMounted(() => {
       const bar = element.value
@@ -217,6 +225,7 @@ const TabBarComponent = defineComponent({
     })
     onBeforeUnmount(() => {
       unsubscribe?.()
+      stopRefraction?.()
       observer?.disconnect()
       host?.setHeight?.("bottom", undefined)
     })
@@ -238,7 +247,7 @@ const TabBarComponent = defineComponent({
       // An accessory slot that renders nothing (a `v-if` inside it) leaves no empty capsule, as React's `false`.
       const accessory = slots.accessory?.()
       const accessoryCapsule = hasContent(accessory) ? h("div", { key: "accessory", class: s.Accessory }, accessory) : null
-      const tabs = h("div", { key: "tabs", class: s.Tabs }, [
+      const tabs = h("div", { key: "tabs", ref: tabsElement, class: s.Tabs }, [
         slots.default?.(),
         props.search && props.prominent
           ? h(TabBarItem, { value: props.search.value, label: props.search.label ?? "Search" }, { icon: () => h(SearchIcon) })

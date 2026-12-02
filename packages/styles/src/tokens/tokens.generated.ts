@@ -1767,6 +1767,10 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--mobile-glass-shadow": "0 8px 15px light-dark(rgb(0 0 0 / 2%), transparent), var(--mobile-glass-outline), inset 0 0.67px 0 var(--mobile-glass-rim), inset 0 -0.67px 0 var(--mobile-glass-rim)",
       "--mobile-glass-shadow-raised": "0 8px 40px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 8%)), var(--mobile-glass-outline), inset 0 0.67px 0 var(--mobile-glass-rim), inset 0 -0.67px 0 var(--mobile-glass-rim)",
       "--mobile-glass-backdrop-filter": "blur(12px)",
+      "--mobile-glass-web-background": "light-dark(rgb(255 255 255 / 46.5%), rgb(190 190 190 / 9%))",
+      "--mobile-glass-web-background-hover": "light-dark(rgb(246 246 248 / 54%), rgb(190 190 190 / 15%))",
+      "--mobile-glass-web-background-active": "light-dark(rgb(238 238 242 / 62%), rgb(190 190 190 / 22%))",
+      "--segmented-control-mobile-web-background": "light-dark(rgb(255 255 255 / 46.5%), rgb(238 238 238 / 6%))",
       "--mobile-glass-clear-background": "rgb(153 153 153 / 17%)",
       "--mobile-glass-clear-background-active": "rgb(153 153 153 / 28%)",
       "--mobile-glass-clear-label": "#f5f5f5",
@@ -1797,10 +1801,12 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1570,
+    "order": 1574,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
-      "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)"
+      "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
+      "--mobile-glass-web-backdrop-filter": "blur(14px) contrast(0.806) brightness(1.091) saturate(190%)",
+      "--segmented-control-mobile-web-backdrop-filter": "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)"
     }
   },
   {
@@ -1812,13 +1818,15 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1572,
+    "order": 1578,
     "when": {
       "scheme": "dark"
     },
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
-      "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)"
+      "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.53) brightness(0.7) saturate(293%)",
+      "--mobile-glass-web-backdrop-filter": "blur(14px) contrast(0.75) brightness(0.84) saturate(230%)",
+      "--segmented-control-mobile-web-backdrop-filter": "blur(8px) contrast(0.823) brightness(0.879) saturate(140%)"
     }
   },
   {
@@ -1830,7 +1838,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1574,
+    "order": 1587,
     "when": {
       "maxWidth": 767
     },
@@ -1847,7 +1855,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1601,
+    "order": 1614,
     "when": {
       "maxWidth": 767
     },
@@ -2340,7 +2348,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2171,
+    "order": 2184,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2358,7 +2366,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2172,
+    "order": 2185,
     "when": {
       "maxWidth": 575
     },
@@ -2369,7 +2377,7 @@ export const tokenLayers: readonly TokenLayer[] = [
 ]
 
 /** Custom properties declared on other selectors, which are not tokens (a component's own context). */
-export const skippedDeclarations = 122
+export const skippedDeclarations = 127
 
 /**
  * Every token resolved for a phone (393px wide, high density, motion allowed), in light and dark.
@@ -3464,6 +3472,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--mobile-glass-shadow": "0 8px 15px rgba(0, 0, 0, 0.02), 1.25px 0 0 -0.75px rgba(0, 0, 0, 0.2), -1.25px 0 0 -0.75px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.09), inset 0 0.67px 0 #ffffff, inset 0 -0.67px 0 #ffffff",
     "--mobile-glass-shadow-raised": "0 8px 40px rgba(0, 0, 0, 0.12), 1.25px 0 0 -0.75px rgba(0, 0, 0, 0.2), -1.25px 0 0 -0.75px rgba(0, 0, 0, 0.2), 0 0 0 0.5px rgba(0, 0, 0, 0.09), inset 0 0.67px 0 #ffffff, inset 0 -0.67px 0 #ffffff",
     "--mobile-glass-sheen": "none",
+    "--mobile-glass-web-backdrop-filter": "blur(14px) contrast(0.806) brightness(1.091) saturate(190%)",
+    "--mobile-glass-web-background": "rgba(255, 255, 255, 0.465)",
+    "--mobile-glass-web-background-active": "rgba(238, 238, 242, 0.62)",
+    "--mobile-glass-web-background-hover": "rgba(246, 246, 248, 0.54)",
     "--mobile-knob-lens-background": "rgba(255, 255, 255, 0.09)",
     "--mobile-knob-lens-scale": "1.5263 1.5833",
     "--mobile-knob-lens-shadow": "0 4.5px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.33px rgba(0, 0, 0, 0.2), inset 0 0.5px 0 rgba(255, 255, 255, 0.16), inset 0 -0.5px 0 rgba(255, 255, 255, 0.16)",
@@ -3727,6 +3739,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--segmented-control-mobile-thumb-lens-background": "rgba(0, 0, 0, 0)",
     "--segmented-control-mobile-thumb-lens-outset": "36px 11px",
     "--segmented-control-mobile-thumb-lens-shadow": "0 0 0 0.5px rgba(0, 0, 0, 0.22), inset 0 0 0 0.5px rgba(255, 255, 255, 0.6), inset 0 3px 0 rgba(0, 0, 0, 0.11), inset 0 -3px 0 rgba(0, 0, 0, 0.09), inset 0 12px 12px -6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.06)",
+    "--segmented-control-mobile-web-backdrop-filter": "blur(8px) contrast(0.806) brightness(1.091) saturate(190%)",
+    "--segmented-control-mobile-web-background": "rgba(255, 255, 255, 0.465)",
     "--segmented-control-option-highlight-background-color": "#cdcdcd",
     "--segmented-control-option-highlight-gutter": 1,
     "--segmented-control-thumb-background": "#ffffff",
@@ -5270,6 +5284,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--mobile-glass-shadow": "0 8px 15px rgba(0, 0, 0, 0), 1.25px 0 0 -0.75px rgba(0, 0, 0, 0), -1.25px 0 0 -0.75px rgba(0, 0, 0, 0), 0 0 0 0.5px rgba(0, 0, 0, 0), inset 0 0.67px 0 rgba(255, 255, 255, 0.24), inset 0 -0.67px 0 rgba(255, 255, 255, 0.24)",
     "--mobile-glass-shadow-raised": "0 8px 40px rgba(0, 0, 0, 0.08), 1.25px 0 0 -0.75px rgba(0, 0, 0, 0), -1.25px 0 0 -0.75px rgba(0, 0, 0, 0), 0 0 0 0.5px rgba(0, 0, 0, 0), inset 0 0.67px 0 rgba(255, 255, 255, 0.24), inset 0 -0.67px 0 rgba(255, 255, 255, 0.24)",
     "--mobile-glass-sheen": "none",
+    "--mobile-glass-web-backdrop-filter": "blur(14px) contrast(0.75) brightness(0.84) saturate(230%)",
+    "--mobile-glass-web-background": "rgba(190, 190, 190, 0.09)",
+    "--mobile-glass-web-background-active": "rgba(190, 190, 190, 0.22)",
+    "--mobile-glass-web-background-hover": "rgba(190, 190, 190, 0.15)",
     "--mobile-knob-lens-background": "rgba(255, 255, 255, 0.09)",
     "--mobile-knob-lens-scale": "1.5263 1.5833",
     "--mobile-knob-lens-shadow": "0 4.5px 8px rgba(0, 0, 0, 0.12), 0 0 0 0.33px rgba(0, 0, 0, 0.2), inset 0 0.5px 0 rgba(255, 255, 255, 0.16), inset 0 -0.5px 0 rgba(255, 255, 255, 0.16)",
@@ -5533,6 +5551,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--segmented-control-mobile-thumb-lens-background": "rgba(0, 0, 0, 0.13)",
     "--segmented-control-mobile-thumb-lens-outset": "36px 11px",
     "--segmented-control-mobile-thumb-lens-shadow": "0 0 0 0.5px rgba(0, 0, 0, 0.6), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06), inset 0 3px 0 rgba(0, 0, 0, 0.2), inset 0 -3px 0 rgba(0, 0, 0, 0.2), inset 0 12px 12px -6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06)",
+    "--segmented-control-mobile-web-backdrop-filter": "blur(8px) contrast(0.823) brightness(0.879) saturate(140%)",
+    "--segmented-control-mobile-web-background": "rgba(238, 238, 238, 0.06)",
     "--segmented-control-option-highlight-background-color": "rgba(255, 255, 255, 0.08)",
     "--segmented-control-option-highlight-gutter": 1,
     "--segmented-control-thumb-background": "rgba(255, 255, 255, 0.12)",

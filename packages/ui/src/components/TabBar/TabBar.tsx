@@ -14,6 +14,7 @@ import {
   type Ref,
 } from "react"
 import s from "@plexui/styles/components/TabBar/TabBar.module.css"
+import { watchGlassRefraction } from "@plexui/styles/glass"
 import { useLatestValue } from "../../hooks/useLatestValue"
 import { Search as SearchIcon } from "../Icon"
 import { barBackground, ToolbarHostContext, type BarBackground, type BarBackgroundAlias } from "../Toolbar/Toolbar"
@@ -173,6 +174,13 @@ function TabBarRoot({
     if (ref) ref.current = node
   }, [ref])
 
+  // In Chromium the capsule's rim bends what is under it: its lens follows its size
+  const stopRefraction = useRef<(() => void) | null>(null)
+  const setTabs = useCallback((node: HTMLDivElement | null) => {
+    stopRefraction.current?.()
+    stopRefraction.current = node ? watchGlassRefraction(node, "--tab-bar-refraction") : null
+  }, [])
+
   // Like a bottom Toolbar, the bar reserves its height on the Page; a desktop layout hides it.
   const setHeight = host?.setHeight
   useLayoutEffect(() => {
@@ -190,7 +198,7 @@ function TabBarRoot({
   const hasAccessory = accessory != null && typeof accessory !== "boolean" && accessory !== ""
   const accessoryCapsule = hasAccessory && <div key="accessory" className={s.Accessory}>{accessory}</div>
   const tabs = (
-    <div key="tabs" className={s.Tabs}>
+    <div key="tabs" ref={setTabs} className={s.Tabs}>
       {children}
       {search && prominent && <TabBarItem value={search.value} label={search.label ?? "Search"} icon={<SearchIcon />} />}
     </div>

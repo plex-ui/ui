@@ -40,6 +40,19 @@
        black 17pt text under a bottom capsule comes to 228 to 237 on 245 to 250 (Mail IMG_5551, Phone
        IMG_5615), a smudge, where 6px left the letters legible through the capsule (plan 172). */
     --mobile-glass-backdrop-filter: blur(12px);
+    /* The same glass as a browser draws it, iOS 27.2's regular glass measured where nothing else lights it (ref-app
+       glass-bands, @3x; react-native's web glass, Glass.tsx WEB_GLASS): light lifts what is under it toward white,
+       black 133, gray 195, white 253, and makes a color more vivid, so over a color the glass takes it (blue 0 136 255
+       reads 80 208 255 native, 119 205 255 here, where the flat gray above read 134 195 248); dark draws it toward a
+       middle gray, black 41, gray 115, white 188. A white veil (light) or a gray one (dark) over the filters of the
+       scheme blocks below. Held, a step more opaque; under a pointer, between the two (no native reference). The
+       web's phone glass takes them (the browser block at the end); react-native's web glass reads them too. */
+    --mobile-glass-web-background: light-dark(rgb(255 255 255 / 46.5%), rgb(190 190 190 / 9%));
+    --mobile-glass-web-background-hover: light-dark(rgb(246 246 248 / 54%), rgb(190 190 190 / 15%));
+    --mobile-glass-web-background-active: light-dark(rgb(238 238 242 / 62%), rgb(190 190 190 / 22%));
+    /* The large segmented control's track (ref-app seg-ground, 30.11, @3x): the plain glass's veil in light, a
+       lighter gray one in dark, its own filter below. */
+    --segmented-control-mobile-web-background: light-dark(rgb(255 255 255 / 46.5%), rgb(238 238 238 / 6%));
     /* iOS 26's clear glass, for controls over a photo, a video or a color (kit iOS 27, Glass Effect Clear, over a
        dark background): gray 153 at 17%, a 0.5px rim of #a6a6a6 with lighter sides, a 4% shadow 8px down and a light
        frost, so what is under it still reads. One value in both themes: the backdrop, not the theme, sets its look;
@@ -125,9 +138,32 @@
 :where(:root, [data-theme="light"]):not(:where([data-platform="android"], [data-platform="android"] *)) {
   --menu-mobile-backdrop-filter: blur(12px) contrast(0.59) brightness(1.37) saturate(193%);
   --popover-mobile-backdrop-filter: blur(12px) contrast(0.59) brightness(1.37) saturate(193%);
+  /* The bars' glass in a browser (--mobile-glass-web-background): a blur of 14 (iOS 27.2's tab bar over red bars 9
+     wide leaves a haze, 8 left their shapes), then a contrast, a brightness and a saturation; the large segmented
+     control's a blur of 8 */
+  --mobile-glass-web-backdrop-filter: blur(14px) contrast(0.806) brightness(1.091) saturate(190%);
+  --segmented-control-mobile-web-backdrop-filter: blur(8px) contrast(0.806) brightness(1.091) saturate(190%);
 }
 
 :where([data-theme="dark"]):not(:where([data-platform="android"], [data-platform="android"] *)) {
   --menu-mobile-backdrop-filter: blur(12px) contrast(0.53) brightness(0.7) saturate(293%);
   --popover-mobile-backdrop-filter: blur(12px) contrast(0.53) brightness(0.7) saturate(293%);
+  --mobile-glass-web-backdrop-filter: blur(14px) contrast(0.75) brightness(0.84) saturate(230%);
+  --segmented-control-mobile-web-backdrop-filter: blur(8px) contrast(0.823) brightness(0.879) saturate(140%);
+}
+
+/* A browser's phone glass is the web glass above: the shared tokens, which react-native's own glass and its fallbacks
+   read on a phone, point to it here, in selectors React Native's token build does not read (tokens-layers.mjs). The
+   root's at the specificity of the phone block's :root, later, so it wins there and a brand's own :root value after
+   the kit still wins over it; a nested theme root takes its own scheme's filter. The Android look keeps its glass
+   (android.css, :root[data-platform="android"]). */
+@media (max-width: 767px) {
+  :root:where(html),
+  :where([data-theme]):not(:where([data-platform="android"], [data-platform="android"] *)) {
+    --mobile-glass-background: var(--mobile-glass-web-background);
+    --mobile-glass-background-hover: var(--mobile-glass-web-background-hover);
+    --mobile-glass-background-active: var(--mobile-glass-web-background-active);
+    --mobile-glass-backdrop-filter: var(--mobile-glass-web-backdrop-filter, blur(12px));
+    --segmented-control-mobile-glass-background: var(--segmented-control-mobile-web-background);
+  }
 }

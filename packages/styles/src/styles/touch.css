@@ -909,7 +909,8 @@
       --segmented-control-background: var(--segmented-control-mobile-glass-background);
       --segmented-control-sheen: none;
       --segmented-control-shadow: var(--mobile-glass-shadow);
-      --segmented-control-backdrop-filter: var(--mobile-glass-backdrop-filter);
+      /* In a browser its own filter (mobile-materials.css), else the bars' */
+      --segmented-control-backdrop-filter: var(--segmented-control-mobile-web-backdrop-filter, var(--mobile-glass-backdrop-filter));
       --segmented-control-thumb-background: var(--segmented-control-mobile-thumb-background);
       /* Held and released as native (variables-components): it grows and whitens, the held label fades, no capsule
          of its own under the finger, and the selection travels as a clear lens (Tabs playThumbLens). */

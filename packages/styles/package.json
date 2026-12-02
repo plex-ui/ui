@@ -1,6 +1,6 @@
 {
   "name": "@plexui/styles",
-  "version": "0.17.24",
+  "version": "0.17.25",
   "description": "Framework-agnostic CSS for Plex UI: design tokens, globals and component styles",
   "type": "module",
   "license": "MIT",
@@ -48,6 +48,10 @@
     "./tokens": {
       "types": "./dist/types/tokens/index.d.ts",
       "default": "./dist/es/tokens/index.js"
+    },
+    "./glass": {
+      "types": "./dist/types/glass/index.d.ts",
+      "default": "./dist/es/glass/index.js"
     },
     "./postcss": "./postcss.config.mjs"
   },
