@@ -373,8 +373,10 @@ const fromEnd = (page: Page) => page.getByTestId("room-transcript").evaluate((el
 
 /**
  * Scrolled back from its end, a conversation offers a way back down, as the messenger's: a glass circle of 40 with a
- * chevron down, its end in line with the microphone's and 12 over the composer's row, no count on it; a press takes
- * the transcript to its end and the button fades away. On Android a tonal circle of 40.
+ * chevron down, its end in line with the microphone's and 12 over the composer's row; a press takes the transcript to
+ * its end and the button fades away. On Android a tonal circle of 40. The messages come in meanwhile are counted on
+ * it, the messenger's unread badge centered over its top edge (Material's at its top end corner on Android), and read
+ * after its name.
  */
 for (const platform of ["ios", "android"] as const) {
   test(`${platform}: scrolled back, a round button over the composer takes the transcript to its end and goes`, async ({ page }) => {
@@ -392,8 +394,20 @@ for (const platform of ["ios", "android"] as const) {
     expect(Math.abs(box.x + box.width - (voice.x + voice.width))).toBeLessThan(1)
     if (platform === "ios") expect(Math.abs(row.y - (box.y + box.height) - 12)).toBeLessThan(1)
     else expect(row.y - (box.y + box.height)).toBeGreaterThan(0)
-    await expect(button).toHaveAccessibleName("Scroll to the End")
     expect(await button.evaluate((element) => element.textContent?.trim() ?? "")).toBe("")
+    // A message comes in every 2 seconds while scrolled back (the Room's)
+    const count = page.getByTestId("room-composer-scroll-count")
+    await expect(count).toHaveText("1", { timeout: 4000 })
+    await expect(button).toHaveAccessibleName("Scroll to the End, 1")
+    await expect(count).toHaveAttribute("aria-hidden", "true")
+    const badge = (await count.locator("div").first().boundingBox())!
+    if (platform === "ios") {
+      expect(Math.abs(badge.x + badge.width / 2 - (box.x + box.width / 2))).toBeLessThan(1)
+      expect(Math.abs(badge.y + badge.height / 2 - box.y)).toBeLessThan(1.5)
+    } else {
+      expect(Math.abs(badge.y - (box.y - 4))).toBeLessThan(1)
+      expect(Math.abs(badge.x + badge.width - (box.x + box.width + 4))).toBeLessThan(1)
+    }
     await button.click()
     await expect.poll(() => fromEnd(page), { timeout: 3000 }).toBeLessThan(2)
     await expect(button).toHaveCount(0, { timeout: 3000 })

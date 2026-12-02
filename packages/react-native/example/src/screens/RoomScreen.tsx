@@ -37,7 +37,20 @@ function Room() {
   const [sent, setSent] = useState<string[]>([])
   const scroller = useRef<ScrollViewInstance>(null)
   const [away, setAway] = useState(false)
-  const messages = [...Array.from({ length: 24 }, (_, index) => WORDS[index % WORDS.length]), ...sent]
+  // While the reader is scrolled back, the others write on: a message every 2 seconds, counted on the button down
+  const [unread, setUnread] = useState(0)
+  useEffect(() => {
+    if (!away) return
+    const timer = setInterval(() => setUnread((count) => Math.min(count + 1, 99)), 2000)
+    return () => clearInterval(timer)
+  }, [away])
+  const [arrived, setArrived] = useState(0)
+  if (!away && unread > 0) {
+    setArrived((count) => count + unread)
+    setUnread(0)
+  }
+  const later = Array.from({ length: arrived + unread }, (_, index) => WORDS[(index + 3) % WORDS.length])
+  const messages = [...Array.from({ length: 24 }, (_, index) => WORDS[index % WORDS.length]), ...later, ...sent]
   // The transcript stays at its end as the bars and the composer take their room (and the keys theirs), unless scrolled up
   const awayRef = useRef(away)
   awayRef.current = away
@@ -60,7 +73,7 @@ function Room() {
         testID="room-transcript"
       >
         {messages.map((text, index) => {
-          const outgoing = index % 3 === 2 || index >= 24
+          const outgoing = (index < 24 && index % 3 === 2) || index >= 24 + later.length
           return (
             <Message
               key={index}
@@ -97,7 +110,7 @@ function Room() {
         addLabel="Attach"
         onAdd={() => undefined}
         onVoice={() => undefined}
-        scrollButton={away ? { onPress: () => scroller.current?.scrollToEnd({ animated: true }) } : undefined}
+        scrollButton={away ? { onPress: () => scroller.current?.scrollToEnd({ animated: true }), count: unread } : undefined}
       />
     </View>
   )

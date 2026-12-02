@@ -25,6 +25,7 @@ import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { Badge } from "../Badge/Badge"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialSend } from "../Icon/material"
@@ -80,9 +81,11 @@ export type ComposerProps = {
    * The button that scrolls the transcript to its end, over the composer's end: on iOS the messenger's glass circle of
    * 40 with a chevron down, its end in line with the row's last button and 12 over the row; on Android a tonal icon
    * button of 40dp there. Pass it while the transcript is scrolled up from its end (it comes and goes with a fade), and
-   * scroll there in its `onPress`.
+   * scroll there in its `onPress`. `count`, the messages come in while scrolled up, stands on it as the messenger's
+   * unread badge: the kit's counter in the accent, centered over its top edge on iOS, at its top end corner on Android
+   * as Material's badge; a screen reader reads it after the label ("Scroll to the End, 3"), so the label leaves it out.
    */
-  scrollButton?: { onPress: () => void; accessibilityLabel?: string }
+  scrollButton?: { onPress: () => void; accessibilityLabel?: string; count?: number }
   /** The lines the field grows to before its text scrolls. @default 6 */
   maxLines?: number
   /**
@@ -578,6 +581,7 @@ function ComposerRoot({
         shown={scrollButton != null}
         onPress={scrollButton?.onPress}
         label={scrollButton?.accessibilityLabel ?? "Scroll to the End"}
+        count={scrollButton?.count}
         bar={barItem}
         style={{ end: side, marginBottom: SCROLL_BUTTON.over - (android ? 8 : 0) }}
         testID={testID ? `${testID}-scroll` : undefined}
@@ -599,6 +603,7 @@ function ScrollButton({
   shown,
   onPress,
   label,
+  count,
   bar,
   style,
   testID,
@@ -606,6 +611,7 @@ function ScrollButton({
   shown: boolean
   onPress?: () => void
   label: string
+  count?: number
   bar: BarItemStyle
   style: ViewStyle
   testID?: string
@@ -620,6 +626,10 @@ function ScrollButton({
     if (onPress) last.current = onPress
   })
   if (shown && !present) setPresent(true)
+  // Its count, kept through its fade out as its press is
+  const [kept, setKept] = useState(count)
+  if (shown && count !== kept) setKept(count)
+  const unread = kept != null && kept > 0 ? Math.round(kept) : 0
   useEffect(() => {
     const animation = Animated.timing(progress, {
       toValue: shown ? 1 : 0,
@@ -634,6 +644,7 @@ function ScrollButton({
   }, [shown, progress, reduceMotion])
   if (!present) return null
   const press = () => last.current?.()
+  const named = unread > 0 ? `${label}, ${unread}` : label
   return (
     <Animated.View
       pointerEvents={shown ? "box-none" : "none"}
@@ -644,14 +655,26 @@ function ScrollButton({
       ]}
     >
       {theme.isAndroid ? (
-        <Button uniform variant="soft" color="secondary" size="md" accessibilityLabel={label} onPress={press} testID={testID}>
+        <Button uniform variant="soft" color="secondary" size="md" accessibilityLabel={named} onPress={press} testID={testID}>
           <ChevronDownLg />
         </Button>
       ) : (
-        <ComposerButton bar={bar} uniform variant="ghost" accessibilityLabel={label} onPress={press} testID={testID}>
+        <ComposerButton bar={bar} uniform variant="ghost" accessibilityLabel={named} onPress={press} testID={testID}>
           <ChevronDownLg />
         </ComposerButton>
       )}
+      {unread > 0 ? (
+        <View
+          aria-hidden
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
+          style={[styles.scrollBadge, theme.isAndroid ? styles.scrollBadgeEnd : styles.scrollBadgeTop]}
+          testID={testID ? `${testID}-count` : undefined}
+        >
+          <Badge variant="counter">{String(unread)}</Badge>
+        </View>
+      ) : null}
     </Animated.View>
   )
 }
@@ -747,6 +770,11 @@ export const Composer = Object.assign(ComposerRoot, { Adornment: ComposerAdornme
 const styles = StyleSheet.create({
   root: { alignSelf: "stretch" },
   scroll: { position: "absolute", bottom: "100%" },
+  // The count over the button: centered on its top edge (a counter of 20.666), as the messenger's; on Android over its
+  // top end corner, as Material's badge on an icon
+  scrollBadge: { position: "absolute" },
+  scrollBadgeTop: { top: -10.333, left: 0, right: 0, flexDirection: "row", justifyContent: "center" },
+  scrollBadgeEnd: { top: -4, end: -4 },
   under: { position: "absolute", top: "100%", left: 0, right: 0 },
   floating: { position: "absolute", left: 0, right: 0 },
   disabled: { opacity: 0.5 },
