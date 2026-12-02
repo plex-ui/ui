@@ -167,9 +167,31 @@ const ROBOTO_METRICS: FaceMetrics = [1900 / 2048, 500 / 2048, 1456 / 2048]
 /** Inter's (Plex UI's face), from its tables. */
 const INTER_METRICS: FaceMetrics = [2728 / 2816, 680 / 2816, 2048 / 2816]
 
-/** The metrics of a face: a brand's (`--font-metrics-<family>`), a face the kit knows, or the platform's face. */
-function faceMetrics(family: string | undefined, token: (name: string) => unknown, android: boolean): FaceMetrics {
-  const name = family?.trim().replace(/^["']|["']$/g, "")
+/**
+ * The face a family draws in: the first of a stack, a CSS variable resolved first (the docs' `var(--font-sans)`), by
+ * the tokens or, in a browser, by the page's own.
+ */
+function faceName(family: string | undefined, resolve: (css: string) => unknown) {
+  let value = family?.trim() ?? ""
+  if (value.includes("var(")) {
+    const resolved = resolve(value)
+    if (typeof resolved === "string" && resolved.trim() && !resolved.includes("var(")) value = resolved
+    else {
+      const name = /var\(\s*(--[\w-]+)/.exec(value)?.[1]
+      const web = globalThis as unknown as { document?: { documentElement: object }; getComputedStyle?: (element: object) => { getPropertyValue: (name: string) => string } }
+      const css = name && web.document && web.getComputedStyle ? web.getComputedStyle(web.document.documentElement).getPropertyValue(name).trim() : ""
+      value = css || value
+    }
+  }
+  return value.split(",")[0].trim().replace(/^["']|["']$/g, "")
+}
+
+/**
+ * The metrics of a face: a brand's (`--font-metrics-<family>`), a face the kit knows, or the system face of where it
+ * runs (SF on iOS and in a browser, a Mac's, whatever the theme's look; Roboto on Android).
+ */
+function faceMetrics(family: string | undefined, token: (name: string) => unknown, resolve: (css: string) => unknown): FaceMetrics {
+  const name = faceName(family, resolve)
   if (name) {
     const own = token(`--font-metrics-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
     const values = Array.isArray(own) ? own.map(Number) : String(own ?? "").trim().split(/[\s,]+/).map(Number)
@@ -177,7 +199,7 @@ function faceMetrics(family: string | undefined, token: (name: string) => unknow
     if (/^inter\b|^inter_/i.test(name)) return INTER_METRICS
     if (/^roboto\b|^roboto_/i.test(name)) return ROBOTO_METRICS
   }
-  return android ? ROBOTO_METRICS : SF_METRICS
+  return Platform.OS === "android" ? ROBOTO_METRICS : SF_METRICS
 }
 
 function fontFor(fonts: FontFamilies | undefined, weight: FontWeightName) {
@@ -235,7 +257,10 @@ export function createTheme(options: {
     },
     capInset({ fontSize, lineHeight, fontFamily }) {
       const family = fontFamily ?? fontFor(fonts, "regular").fontFamily
-      const [ascent, descent, capHeight] = faceMetrics(typeof family === "string" ? family : undefined, token, platform === "android")
+      const [ascent, descent, capHeight] = faceMetrics(typeof family === "string" ? family : undefined, token, (css) => resolver.value(css, scheme))
+      // iOS sets a line shorter than its face at the line's foot, its baseline over the descent (React Native centers
+      // only a taller one)
+      if (Platform.OS === "ios" && lineHeight < (ascent + descent) * fontSize) return lineHeight - (descent + capHeight) * fontSize
       // A browser lays a line out by the face's ascent and descent in whole pixels
       const whole = Platform.OS === "web" ? Math.round : (value: number) => value
       const over = whole(ascent * fontSize)

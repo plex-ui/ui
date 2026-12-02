@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.69.1 (2026-12-02)
+
+### Fixed
+
+- `theme.capInset` (see [`Text`](/react-native/components/text), Codex on 0.69.0): a face given as a CSS variable or a stack (the docs' `var(--font-sans)`) is taken by the face it resolves to; the system face is the one where it runs, SF in a browser on a Mac under Android's look too; and on iOS a line shorter than its face (a 72/72 heading) has its capitals where React Native sets it, at the line's foot.
+
 ## @plexui/react-native 0.69.0 (2026-12-02)
 
 ### Added

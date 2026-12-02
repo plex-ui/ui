@@ -3157,6 +3157,8 @@ test("the theme's cap inset is where a line's capitals start, in the kit's face,
   const read = async (id: string) => JSON.parse((await page.getByTestId(id).textContent()) ?? "{}") as Record<string, number>
   const insets = await read("cap-inset")
   const brand = await read("cap-inset-brand")
+  const variable = await read("cap-inset-variable")
+  const android = await read("cap-inset-android")
   // The browser's: half the leading over the face's box, then the face's room over an H
   const measured = await page.evaluate(async () => {
     await document.fonts.ready
@@ -3166,11 +3168,15 @@ test("the theme's cap inset is where a line's capitals start, in the kit's face,
       const box = context.measureText("H")
       return (line - box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2 + box.fontBoundingBoxAscent - box.actualBoundingBoxAscent
     }
-    return { sans: inset("Inter_400Regular", 17, 22), system: inset("system-ui", 17, 22), title: inset("Inter_400Regular", 34, 41) }
+    return { sans: inset("Inter_400Regular", 17, 22), system: inset("system-ui", 17, 22), title: inset("Inter_400Regular", 34, 41), systemTitle: inset("system-ui", 34, 41) }
   })
   expect(Math.abs(insets.sans - measured.sans)).toBeLessThan(0.05)
   expect(Math.abs(insets.title - measured.title)).toBeLessThan(0.05)
   if (process.platform === "darwin") expect(Math.abs(insets.system - measured.system)).toBeLessThan(0.05)
+  // A face given as a CSS variable is the face it resolves to (the kit's Inter); the system face is the browser's (a
+  // Mac's SF) under Android's look as well
+  expect(Math.abs(variable.title - measured.title)).toBeLessThan(0.05)
+  if (process.platform === "darwin") expect(Math.abs(android.title - measured.systemTitle)).toBeLessThan(0.05)
   // A brand's face by its token, its ascent and descent in whole pixels as the browser lays a line out
   expect(brand.georgia).toBeCloseTo((22 - Math.round(0.917 * 17) - Math.round(0.219 * 17)) / 2 + Math.round(0.917 * 17) - 0.692 * 17, 2)
 })
