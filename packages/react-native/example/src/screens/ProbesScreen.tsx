@@ -185,6 +185,15 @@ export function ProbesScreen() {
         </View>
         {/* A glint hidden and shown again goes on */}
         <GlintHidden />
+        {/* A spectrum: the whole outline in colors flowing round it, as Spotify rings its Wrapped chip */}
+        <View style={{ backgroundColor: "#121212", padding: 12, borderRadius: 12, flexDirection: "row", gap: 12 }}>
+          <Badge variant="label" size="xl" weight="bold" glint={{ motion: "spectrum" }} testID="badge-glint-spectrum">
+            Wrapped
+          </Badge>
+          <Badge variant="label" size="xl" glint={{ motion: "spectrum", colors: ["#FF0000", "#0000FF"], width: 2, glow: true }} testID="badge-glint-spectrum-look">
+            Own
+          </Badge>
+        </View>
         {/* A glass capsule lifts under the finger, as Maps' filters */}
         <View style={{ flexDirection: "row", padding: 8, backgroundColor: "#ECECF1", borderRadius: 8 }}>
           <Chip appearance="glass" menu onPress={() => {}} testID="glass-lift">

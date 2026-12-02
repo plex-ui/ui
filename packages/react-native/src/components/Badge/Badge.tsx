@@ -21,9 +21,9 @@ export type BadgeVariant = "solid" | "soft" | "outline" | "counter" | "label"
 export type BadgeSize = "sm" | "md" | "lg" | "xl"
 
 /**
- * A badge's glint: how it moves (`sweep`, a short slanted light now and then, or `orbit`, a line going round), its
- * color, the line's width at its middle, how much it covers (0 to 1), one pass and the rest between sweeps in ms, and
- * the soft light inside the edge.
+ * A badge's glint: how it moves (`sweep`, a short slanted light now and then, `orbit`, a line going round, or
+ * `spectrum`, the whole outline in colors flowing round), its color (a spectrum's `colors`), the line's width at its
+ * middle, how much it covers (0 to 1), one pass and the rest between sweeps in ms, and the soft light inside the edge.
  */
 export type BadgeGlint = GlintOptions
 
@@ -74,10 +74,13 @@ export type BadgeProps = {
    * A light on the outline, as an app marks a verified photo's label. By default a sweep: a short light leaning
    * forward crosses the badge in a second, lighting its outline where it passes, and comes again after two seconds'
    * rest. `motion: "orbit"` runs a line round the outline instead, over half of it, once round in eight seconds (both
-   * still with reduced motion). White on a label in glass (`mobileMaterial` glass or clear, over a picture), in the
-   * label's ink on any other badge. `true`, or its look: `motion`, `color`, `width`, `length`, `duration`, `pause`,
-   * `glow`; a brand sets them with `--badge-glint-motion`, `--badge-glint-color`, `--badge-glint-width`,
-   * `--badge-glint-length`, `--badge-glint-duration` and `--badge-glint-pause` (ms). @default false
+   * still with reduced motion). `motion: "spectrum"` lights the whole outline in colors blending into each other that
+   * flow round it clockwise, once round in 7.5 seconds, as Spotify rings its Wrapped chip: peach, light blue,
+   * violet and green by default, or `colors`. White on a label in glass (`mobileMaterial` glass or clear, over a
+   * picture), in the label's ink on any other badge. `true`, or its look: `motion`, `color`, `colors`, `width`,
+   * `length`, `duration`, `pause`, `glow`; a brand sets them with `--badge-glint-motion`, `--badge-glint-color`,
+   * `--badge-glint-colors` (comma separated), `--badge-glint-width`, `--badge-glint-length`, `--badge-glint-duration`
+   * and `--badge-glint-pause` (ms). @default false
    */
   glint?: boolean | BadgeGlint
   /**
@@ -427,7 +430,13 @@ function BadgeView({
     const value = parseFloat(String(theme.token(name) ?? ""))
     return Number.isFinite(value) ? value : undefined
   }
-  const glintMotion = glintLook.motion ?? (String(theme.token("--badge-glint-motion") ?? "") === "orbit" ? "orbit" : "sweep")
+  const motionToken = String(theme.token("--badge-glint-motion") ?? "").trim()
+  const glintMotion = glintLook.motion ?? (motionToken === "orbit" || motionToken === "spectrum" ? motionToken : "sweep")
+  // A brand's spectrum: its colors in one token, split at the commas between them (not those inside rgb())
+  const colorsToken = String(theme.token("--badge-glint-colors") ?? "")
+    .split(/,(?![^(]*\))/)
+    .map((each) => each.trim())
+    .filter(Boolean)
   const light = glint ? (
     <Glint
       radius={radius}
@@ -438,6 +447,7 @@ function BadgeView({
       duration={glintLook.duration ?? glintNumber("--badge-glint-duration")}
       pause={glintLook.pause ?? glintNumber("--badge-glint-pause")}
       glow={glintLook.glow}
+      colors={glintLook.colors ?? (colorsToken.length > 0 ? colorsToken : undefined)}
     />
   ) : null
   const boxStyle = [

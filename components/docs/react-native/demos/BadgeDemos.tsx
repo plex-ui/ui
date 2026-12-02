@@ -103,8 +103,9 @@ export const Overview = docsDemo(function Overview() {
 // Over a picture a label stands in glass: the platform's glass, or iOS's clear glass (the flat label, and the soft and
 // outline fills, are for a plain screen: over a photo their words drown; a colored label in glass is tinted with its color)
 const MATERIALS_OVER = ['clear', 'glass'] as const;
-// How the glint moves: a short slanted light now and then (the default), or a line going round
-const GLINT_MOTIONS = ['sweep', 'orbit'] as const;
+// How the glint moves: a short slanted light now and then (the default), a line going round, or the whole outline in
+// colors flowing round it (a spectrum, in its own colors: the color control is for the other two)
+const GLINT_MOTIONS = ['sweep', 'orbit', 'spectrum'] as const;
 // The glint's color: the badge's own (white on a label in glass), or one of these
 const GLINT_COLORS = ['auto', 'white', 'gold', 'blue'] as const;
 const GLINT_INK = { auto: undefined, white: '#FFFFFF', gold: '#FFD37A', blue: '#9CC8FF' } as const;
@@ -112,8 +113,8 @@ const GLINT_INK = { auto: undefined, white: '#FFFFFF', gold: '#FFD37A', blue: '#
 /**
  * Labels over content: a label (`variant="label"`) over a picture, in glass, set as a verified photo's label (clear
  * glass with a glint) to start with: its color, size, material, a leading icon, its weight and case, and `glint`, a
- * light on its outline (a short slanted sweep now and then, or a line going round), in its own color or one of the
- * glint colors.
+ * light on its outline (a short slanted sweep now and then, a line going round, or a spectrum: the whole outline in
+ * colors flowing round it), in its own color or one of the glint colors.
  */
 export const OverContent = docsDemo(function OverContent() {
   const [color, setColor] = useState<(typeof COLORS)[number]>('secondary');
@@ -136,7 +137,9 @@ export const OverContent = docsDemo(function OverContent() {
         <Segments name="textCase" options={CASES} value={textCase} onChange={setTextCase} />
         <DemoControlBoolean name="glint" value={glint} onChange={setGlint} />
         {glint && <Segments name="glint motion" options={GLINT_MOTIONS} value={glintMotion} onChange={setGlintMotion} />}
-        {glint && <Segments name="glint color" options={GLINT_COLORS} value={glintColor} onChange={setGlintColor} />}
+        {glint && glintMotion !== 'spectrum' && (
+          <Segments name="glint color" options={GLINT_COLORS} value={glintColor} onChange={setGlintColor} />
+        )}
       </div>
       <RNScreen minHeight={220}>
         <ImageBackground

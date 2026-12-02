@@ -1,24 +1,34 @@
 import { useEffect, useId, useState } from "react"
 import { Animated, Easing, StyleSheet, View, type LayoutChangeEvent } from "react-native"
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg"
+import { mix } from "../theme/material"
 import { useTheme } from "../theme/ThemeProvider"
 import { curves } from "./motion"
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedRect = Animated.createAnimatedComponent(Rect)
 
-/** How a glint moves: a short slanted light across the outline now and then, or a line going round it. */
-export type GlintMotion = "sweep" | "orbit"
+/**
+ * How a glint moves: a short slanted light across the outline now and then, a line going round it, or the whole
+ * outline lit in colors that flow round it.
+ */
+export type GlintMotion = "sweep" | "orbit" | "spectrum"
 
 /** How a glint looks and moves. */
 export type GlintOptions = {
   /**
    * `sweep`: a short slanted light crosses the badge from its start to its end, lighting the outline where it passes,
-   * and again after a pause. `orbit`: a line runs round the outline without a stop. @default "sweep"
+   * and again after a pause. `orbit`: a line runs round the outline without a stop. `spectrum`: the whole outline is
+   * lit, in `colors` blending one into the next, and they flow round it clockwise without a stop. @default "sweep"
    */
   motion?: GlintMotion
-  /** The light's color. */
+  /** The light's color (a sweep's and an orbit's). */
   color?: string
+  /**
+   * A spectrum's colors, clockwise round the outline, each blending into the next and the last into the first.
+   * @default SPECTRUM_COLORS: peach, light blue, violet and green, as Spotify rings its Wrapped chip
+   */
+  colors?: readonly string[]
   /** The line's thickness at the light's middle, in points. @default 1 */
   width?: number
   /**
@@ -26,7 +36,7 @@ export type GlintOptions = {
    * of the badge's width (0.3), an orbit's share of the outline (0.5).
    */
   length?: number
-  /** One pass in ms: a sweep across the badge (1000) or an orbit's turn round the outline (8000). */
+  /** One pass in ms: a sweep across the badge (1000), an orbit's turn round the outline (8000), a spectrum's (7500). */
   duration?: number
   /** The rest between two sweeps, in ms. @default 2000 */
   pause?: number
@@ -38,6 +48,12 @@ export type GlintOptions = {
 const SWEEP = { length: 0.3, duration: 1000, pause: 2000, slant: 25 }
 /** An orbit's defaults. */
 const ORBIT = { length: 0.5, duration: 8000 }
+/**
+ * A spectrum's colors and its turn, as measured on Spotify's Wrapped chip (a screen recording at 3x): peach, light
+ * blue, violet and olive green round a 1pt line, once round in about 7.5 seconds, clockwise.
+ */
+export const SPECTRUM_COLORS = ["#ECB86E", "#8FBDEB", "#7869D2", "#5E7A3E", "#8FBDEB", "#7869D2", "#5E7A3E"] as const
+const SPECTRUM = { duration: 7500, step: 3, fewest: 24, most: 72, glow: 0.25 }
 
 /**
  * The line as layers, each a share of the lit length, all centred on the light's middle: the shortest the widest, so
@@ -52,8 +68,11 @@ const GLOW = [0.9, 0.82, 0.74, 0.66, 0.58].map((share) => ({ share, opacity: 0.0
 /** A sweep's glow: a band inside the line, twice its width, this opaque at the light's middle. */
 const SWEEP_GLOW = 0.3
 
-/** A rounded rectangle's outline, twice round, clockwise from the start of its top edge, and the length of one turn. */
-function outline(x: number, y: number, width: number, height: number, radius: number) {
+/**
+ * A rounded rectangle's outline, `turns` times round (twice by default), clockwise from the start of its top edge, and
+ * the length of one turn.
+ */
+function outline(x: number, y: number, width: number, height: number, radius: number, turns = 2) {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2))
   const right = x + width
   const bottom = y + height
@@ -70,7 +89,7 @@ function outline(x: number, y: number, width: number, height: number, radius: nu
   ].join(" ")
   const length = 2 * (width - 2 * r) + 2 * (height - 2 * r) + 2 * Math.PI * r
   // Twice round: a light that passes the start never crosses the path's own end, so it never breaks there
-  return { d: `M ${x + r} ${y} ${turn} ${turn}`, length, r }
+  return { d: `M ${x + r} ${y} ${Array.from({ length: turns }, () => turn).join(" ")}`, length, r }
 }
 
 /** A rounded rectangle `inset` in from a box's edges, once round and closed. */
@@ -93,7 +112,8 @@ function rounded(width: number, height: number, radius: number, inset: number) {
  * band the line's width at the edge, fading toward both sides of the light), then rests and comes again. `orbit`: a
  * line, full in its middle and fading and thinning toward both ends, goes round at an even pace along the edge (slow
  * round the ends of a capsule, quick along its sides). With `glow` a soft light just inside the edge under it. It
- * fills the box it is in, `radius` its corners. With reduced motion it stands still near the outline's start.
+ * fills the box it is in, `radius` its corners. `spectrum`: the whole outline lit in colors that blend into each other
+ * and flow round it clockwise. With reduced motion it stands still (a sweep and an orbit near the outline's start).
  */
 export function Glint({
   radius,
@@ -104,6 +124,7 @@ export function Glint({
   duration,
   pause = SWEEP.pause,
   glow = false,
+  colors = SPECTRUM_COLORS,
 }: GlintOptions & { radius: number; color?: string }) {
   const theme = useTheme()
   const [box, setBox] = useState<{ width: number; height: number } | null>(null)
@@ -111,8 +132,9 @@ export function Glint({
   // The clip and the light's fade are the box's own: two glints on a screen never share them
   const id = `glint${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const still = theme.reducedMotion
-  const sweep = motion !== "orbit"
-  const period = sweep ? Math.max(200, duration ?? SWEEP.duration) : Math.max(500, duration ?? ORBIT.duration)
+  const spectrum = motion === "spectrum"
+  const sweep = motion !== "orbit" && !spectrum
+  const period = sweep ? Math.max(200, duration ?? SWEEP.duration) : Math.max(500, duration ?? (spectrum ? SPECTRUM.duration : ORBIT.duration))
   const rest = sweep ? Math.max(0, pause) : 0
   // Drawn only while the box has a size: hidden (a screen pushed over it, `display: none`) it is 0 by 0 and its light
   // goes, and the value that drove it stops with it; shown again, the light starts again
@@ -131,7 +153,45 @@ export function Glint({
   }
   const lit = Math.max(0.05, Math.min(1, length ?? (sweep ? SWEEP.length : ORBIT.length)))
   let shape = null
-  if (box && drawn && sweep) {
+  if (box && drawn && spectrum) {
+    // The outline in short dashes, each a color between two of `colors`, end to end; all move on together, one turn
+    // round in `duration`. The path goes three times round, so a dash starting anywhere in the first turn travels a
+    // whole turn and never reaches the path's end, and the loop starts again where it left off
+    const palette = colors.length > 0 ? colors : SPECTRUM_COLORS
+    const ring = (inset: number, width: number, opacity: number, key: string) => {
+      const path = outline(inset, inset, box.width - 2 * inset, box.height - 2 * inset, radius - inset, 3)
+      const count = Math.max(SPECTRUM.fewest, Math.min(SPECTRUM.most, Math.round(path.length / SPECTRUM.step)))
+      const dash = path.length / count
+      return Array.from({ length: count }, (_, index) => {
+        // Its color: as far between two of the colors as the dash is between their places round the outline
+        const at = (index / count) * palette.length
+        const from = palette[Math.floor(at) % palette.length]
+        const to = palette[(Math.floor(at) + 1) % palette.length]
+        const start = index * dash
+        const offset = still ? -start : turn.interpolate({ inputRange: [0, 1], outputRange: [-start, -start - path.length] })
+        return (
+          <AnimatedPath
+            key={`${key}-${index}`}
+            d={path.d}
+            fill="none"
+            stroke={mix(to, from, at - Math.floor(at))}
+            strokeOpacity={opacity}
+            strokeWidth={width}
+            // A hair longer than its share, so two dashes meet without a seam
+            strokeDasharray={[dash + 0.5, 4 * path.length]}
+            strokeDashoffset={offset as unknown as number}
+          />
+        )
+      })
+    }
+    shape = (
+      <Svg width={box.width} height={box.height}>
+        {/* The glow: a wider, faint ring just inside the line, in the same colors */}
+        {glow ? ring(line + 0.75, 2 * line, SPECTRUM.glow, "glow") : null}
+        {ring(line / 2, line, 1, "line")}
+      </Svg>
+    )
+  } else if (box && drawn && sweep) {
     const { width, height } = box
     const lean = height * Math.tan((SWEEP.slant * Math.PI) / 180)
     const band = lit * width
