@@ -201,9 +201,10 @@ export function watchPress(event: WebPointer, view: WebWindow, axis: Axis, node:
     held = press
     timer = view.setTimeout(show, PRESS_DELAY)
   }
-  // A new press ends this watch: one whose release was lost (let go in another app) swallows no later click
+  // A new press of the same pointer ends this watch: one whose release was lost (let go in another app) swallows no
+  // later click. A touch elsewhere while the mouse drags leaves it
   const fresh = (next: WebPointer) => {
-    if (next !== event) stop()
+    if (next !== event && next.pointerId === event.pointerId) stop()
   }
   const stop = () => {
     view.removeEventListener("pointerdown", fresh, true)
