@@ -3151,3 +3151,27 @@ test("a press in a pager is held back: a drag at once lights nothing, a drag dow
   await expect(field).toBeFocused()
 })
 
+/** A line's capitals start where the face puts them: the theme's cap inset is the browser's own, face by face. */
+test("the theme's cap inset is where a line's capitals start, in the kit's face, the system's and a brand's", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const read = async (id: string) => JSON.parse((await page.getByTestId(id).textContent()) ?? "{}") as Record<string, number>
+  const insets = await read("cap-inset")
+  const brand = await read("cap-inset-brand")
+  // The browser's: half the leading over the face's box, then the face's room over an H
+  const measured = await page.evaluate(async () => {
+    await document.fonts.ready
+    const context = document.createElement("canvas").getContext("2d")!
+    const inset = (font: string, size: number, line: number) => {
+      context.font = `${size}px ${font}`
+      const box = context.measureText("H")
+      return (line - box.fontBoundingBoxAscent - box.fontBoundingBoxDescent) / 2 + box.fontBoundingBoxAscent - box.actualBoundingBoxAscent
+    }
+    return { sans: inset("Inter_400Regular", 17, 22), system: inset("system-ui", 17, 22), title: inset("Inter_400Regular", 34, 41) }
+  })
+  expect(Math.abs(insets.sans - measured.sans)).toBeLessThan(0.05)
+  expect(Math.abs(insets.title - measured.title)).toBeLessThan(0.05)
+  if (process.platform === "darwin") expect(Math.abs(insets.system - measured.system)).toBeLessThan(0.05)
+  // A brand's face by its token, its ascent and descent in whole pixels as the browser lays a line out
+  expect(brand.georgia).toBeCloseTo((22 - Math.round(0.917 * 17) - Math.round(0.219 * 17)) / 2 + Math.round(0.917 * 17) - 0.692 * 17, 2)
+})
+

@@ -131,6 +131,15 @@ export type Theme = {
   value(css: string): TokenValue | undefined
   /** The tracking of the sans face at a font size, the Plex kit's Inter tracking. */
   tracking(fontSize: number): number
+  /**
+   * How far under the top of its line box a line's capitals start: the half of the line's leading over the face, and
+   * the face's room over its capitals. Take it off a gap that is to run to the words' visible top, as a design measures
+   * to a heading's capitals (17/22 in SF Pro: about 5). The face is the theme's sans face, or `fontFamily`; a brand's
+   * own face says its metrics with `--font-metrics-<family>` (its family in lower case, a hyphen for anything but a
+   * letter or a figure): its ascent, descent and cap height in em, as `"0.93 0.24 0.7"`. In a browser the ascent and the
+   * descent count in whole pixels, as the browser lays a line out.
+   */
+  capInset(line: { fontSize: number; lineHeight: number; fontFamily?: string }): number
   /** The family and weight of the sans face for a weight. */
   font(weight: FontWeightName): Pick<TextStyle, "fontFamily" | "fontWeight">
   monoFont: Pick<TextStyle, "fontFamily">

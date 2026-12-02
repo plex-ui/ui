@@ -440,6 +440,11 @@ export function ProbesScreen() {
       <CardTitleProbe />
       <SkeletonStillProbe />
       <SectionHeadingProbe />
+      <CapInsetProbe />
+      {/* A brand's own face says its metrics */}
+      <ThemeProvider brand={{ tokens: { "--font-metrics-georgia": "0.917 0.219 0.692" } }}>
+        <CapInsetProbe brand />
+      </ThemeProvider>
       <ListActionProbe />
       <PagerDragProbe />
       <PressCancelProbe />
@@ -1349,6 +1354,18 @@ function SkeletonStillProbe() {
 }
 
 /** A page's section headings over their content: one that only names its section, one that opens the collection. */
+/** Where the capitals of a line start under its top, for a gap to run to them: the theme's face, the system's, a brand's. */
+function CapInsetProbe({ brand = false }: { brand?: boolean }) {
+  const theme = useTheme()
+  const at = (fontFamily?: string) => Math.round(theme.capInset({ fontSize: 17, lineHeight: 22, fontFamily }) * 1000) / 1000
+  const insets = brand ? { georgia: at("Georgia") } : { sans: at(), system: at("system-ui"), title: Math.round(theme.capInset({ fontSize: 34, lineHeight: 41 }) * 1000) / 1000 }
+  return (
+    <Text variant="caption2" color="tertiary" testID={brand ? "cap-inset-brand" : "cap-inset"}>
+      {JSON.stringify(insets)}
+    </Text>
+  )
+}
+
 function SectionHeadingProbe() {
   const [opened, setOpened] = useState(0)
   return (

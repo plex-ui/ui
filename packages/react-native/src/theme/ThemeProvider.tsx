@@ -155,6 +155,31 @@ function warnUnresolvedColors(brand: BrandTheme | undefined, resolver: TokenReso
   }
 }
 
+/** A face's ascent, descent and cap height, in em: the line box sets it by the first two, its capitals start under the top. */
+type FaceMetrics = readonly [ascent: number, descent: number, capHeight: number]
+/**
+ * SF Pro's, iOS's face, as UIKit sets it (17pt: ascender 16.18, descender 4.1, cap height 11.98); a browser on a Mac
+ * draws the system face by the Mac's own tables, a taller ascent and a shorter descent (as the browser measures it).
+ */
+const SF_METRICS: FaceMetrics = Platform.OS === "web" ? [1980 / 2048, 432 / 2048, 1443 / 2048] : [1950 / 2048, 494 / 2048, 1443 / 2048]
+/** Roboto's (Android's face), from its tables. */
+const ROBOTO_METRICS: FaceMetrics = [1900 / 2048, 500 / 2048, 1456 / 2048]
+/** Inter's (Plex UI's face), from its tables. */
+const INTER_METRICS: FaceMetrics = [2728 / 2816, 680 / 2816, 2048 / 2816]
+
+/** The metrics of a face: a brand's (`--font-metrics-<family>`), a face the kit knows, or the platform's face. */
+function faceMetrics(family: string | undefined, token: (name: string) => unknown, android: boolean): FaceMetrics {
+  const name = family?.trim().replace(/^["']|["']$/g, "")
+  if (name) {
+    const own = token(`--font-metrics-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`)
+    const values = Array.isArray(own) ? own.map(Number) : String(own ?? "").trim().split(/[\s,]+/).map(Number)
+    if (values.length === 3 && values.every((value) => Number.isFinite(value) && value >= 0)) return [values[0], values[1], values[2]]
+    if (/^inter\b|^inter_/i.test(name)) return INTER_METRICS
+    if (/^roboto\b|^roboto_/i.test(name)) return ROBOTO_METRICS
+  }
+  return android ? ROBOTO_METRICS : SF_METRICS
+}
+
 function fontFor(fonts: FontFamilies | undefined, weight: FontWeightName) {
   const sans = fonts?.sans
   if (typeof sans === "string") return { fontFamily: sans, fontWeight: (isSystemFamily(sans) ? SYSTEM_WEIGHTS : WEIGHTS)[weight] }
@@ -207,6 +232,14 @@ export function createTheme(options: {
         trackingCache.set(fontSize, value)
       }
       return value
+    },
+    capInset({ fontSize, lineHeight, fontFamily }) {
+      const family = fontFamily ?? fontFor(fonts, "regular").fontFamily
+      const [ascent, descent, capHeight] = faceMetrics(typeof family === "string" ? family : undefined, token, platform === "android")
+      // A browser lays a line out by the face's ascent and descent in whole pixels
+      const whole = Platform.OS === "web" ? Math.round : (value: number) => value
+      const over = whole(ascent * fontSize)
+      return (lineHeight - over - whole(descent * fontSize)) / 2 + over - capHeight * fontSize
     },
     font: (weight) => fontFor(fonts, weight),
     monoFont: fonts?.mono ? { fontFamily: fonts.mono } : { fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }) },
