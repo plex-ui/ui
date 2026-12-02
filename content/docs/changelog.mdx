@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.67.0 (2026-12-02)
+
+### Added
+
+- [`ScrollEdge`](/react-native/components/scroll-edge) `edge="bottom"` takes `fadeEnd` in the `soft` background: how far up from the screen's bottom the edge reaches, over buttons that float with no bar of their own (a bottom [Toolbar](/react-native/components/toolbar)'s glass buttons over a tab bar or over a sheet's content). It is the soft edge of iOS 27.2's bottom bar raised to there: the blur and the veil full below and easing out over its last 108pt, half about 54 under its end; iOS's bar ends it 46 above its buttons' top. Android draws no bottom edge, as before.
+
+### Fixed
+
+- [`SectionHeading`](/react-native/components/section-heading) `--section-heading-font-weight` with the brand's own face (`--section-heading-font-family`): a weight the token gives in numbers (300, 800, 900) reaches the face as it is, not rounded to the kit's four; the theme's faces still take it by their name for it (Codex on 0.65.1).
+
 ## @plexui/react-native 0.66.0 (2026-12-02)
 
 ### Added

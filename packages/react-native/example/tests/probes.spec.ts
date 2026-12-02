@@ -3027,3 +3027,29 @@ test("a section heading takes the brand's weight", async ({ page }) => {
   expect(await faceOf("heading-weight")).toContain("Inter_400Regular")
 })
 
+/** A bottom scroll edge under buttons that float higher: iOS's bar edge raised to the height given, full below. */
+test("a bottom scroll edge reaches the height it is given, as iOS's bar edge raised", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const edge = page.getByTestId("edge-reach")
+  await edge.scrollIntoViewIfNeeded()
+  const look = await edge.evaluate((node) => {
+    const layers = Array.from(node.querySelectorAll<HTMLElement>("*")).filter((layer) => getComputedStyle(layer).maskImage !== "none")
+    return {
+      height: node.getBoundingClientRect().height,
+      bottom: node.getBoundingClientRect().bottom - node.parentElement!.getBoundingClientRect().bottom,
+      masks: layers.map((layer) => getComputedStyle(layer).maskImage),
+      blurs: layers.map((layer) => getComputedStyle(layer).backdropFilter).filter((blur) => blur !== "none"),
+    }
+  })
+  expect(look.height).toBe(164)
+  expect(look.bottom).toBe(0)
+  // Five blurs over one another and the veil; the lightest blur starts 46 higher than iOS's 110, whole by 132
+  expect(look.blurs).toHaveLength(5)
+  expect(look.masks[0]).toContain("132px")
+  expect(look.masks[0]).toContain("156px")
+  // The veil full at the screen's edge up to 50, gone at 164
+  const veil = look.masks[look.masks.length - 1]
+  expect(veil).toContain("50px")
+  expect(veil).toMatch(/rgba\(0, 0, 0, 0\) 164px/)
+})
+
