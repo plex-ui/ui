@@ -138,7 +138,7 @@ describe("the lens of every glass of the bars", () => {
     vi.spyOn(HTMLCanvasElement.prototype, "toDataURL").mockReturnValue("data:image/png;base64,")
     vi.stubGlobal("getComputedStyle", (element: HTMLElement) => ({
       getPropertyValue: (name: string) => (name === LENS_MARK ? (element.dataset.mark ?? "") : ""),
-      borderTopLeftRadius: "22px",
+      borderTopLeftRadius: element.dataset.radius ?? "22px",
     }))
     const sized = (element: HTMLElement, width: number) => {
       Object.defineProperty(element, "offsetWidth", { configurable: true, get: () => width })
@@ -166,6 +166,16 @@ describe("the lens of every glass of the bars", () => {
     vi.advanceTimersByTime(130)
     expect(later.style.getPropertyValue(LENS_PROPERTY)).toBe("url(#plex-glass-lens-44x44r22)")
     expect(plain.style.getPropertyValue(LENS_PROPERTY)).toBe("url(#plex-glass-lens-44x44r22)")
+
+    // A button that turns round at the same size (pill) takes a lens of its new corners
+    plain.dataset.radius = "11px"
+    await Promise.resolve()
+    vi.advanceTimersByTime(130)
+    expect(plain.style.getPropertyValue(LENS_PROPERTY)).toBe("url(#plex-glass-lens-44x44r22)")
+    plain.setAttribute("data-pill", "")
+    await Promise.resolve()
+    vi.advanceTimersByTime(130)
+    expect(plain.style.getPropertyValue(LENS_PROPERTY)).toBe("url(#plex-glass-lens-44x44r11)")
 
     // One that goes is let go
     later.remove()

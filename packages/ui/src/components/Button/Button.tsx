@@ -244,6 +244,7 @@ export const ButtonLink = ((
     to,
     ...restProps
   } = props
+  useGlassLenses()
 
   const isExternal = external ?? /^https?:\/\//.test(href ?? to ?? "")
   const DefaultComponent = useLinkComponent()

@@ -3,6 +3,7 @@
 import clsx from "clsx"
 import { Slot } from "radix-ui"
 import { type ComponentProps, type HTMLAttributes, type Ref } from "react"
+import { useGlassLenses } from "../../lib/useGlassLenses"
 import { Separator } from "../Separator"
 import s from "@plexui/styles/components/ButtonGroup/ButtonGroup.module.css"
 
@@ -36,17 +37,21 @@ const ButtonGroupRoot = ({
   className,
   ref,
   ...restProps
-}: ButtonGroupProps) => (
-  <div
-    ref={ref}
-    role="group"
-    data-slot="button-group"
-    data-orientation={orientation}
-    data-mobile-material={mobileMaterial}
-    className={clsx(s.Root, className)}
-    {...restProps}
-  />
-)
+}: ButtonGroupProps) => {
+  // A group of links or fields alone is glass too: its lens needs the watcher a Button would start
+  useGlassLenses()
+  return (
+    <div
+      ref={ref}
+      role="group"
+      data-slot="button-group"
+      data-orientation={orientation}
+      data-mobile-material={mobileMaterial}
+      className={clsx(s.Root, className)}
+      {...restProps}
+    />
+  )
+}
 
 /* ------------------------------------------------------------------ */
 /*  Separator — thin divider between items                             */

@@ -4,6 +4,7 @@ import clsx from "clsx"
 import { useEffect, useId, useRef, useState } from "react"
 import { mergeRefs } from "react-merge-refs"
 import { useFieldRowPill } from "../../lib/fieldRow"
+import { useGlassLenses } from "../../lib/useGlassLenses"
 import { type ControlSize, type SemanticColor, type Sizes, type Variants } from "../../types"
 import { X, XCircleFilled } from "../Icon"
 import s from "@plexui/styles/components/Input/Input.module.css"
@@ -78,6 +79,8 @@ export type InputProps = {
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "disabled" | "size">
 
 const InputRoot = (props: InputProps) => {
+  // A phone's soft search field is glass with its lens
+  useGlassLenses()
   const inputRef = useRef<HTMLInputElement | null>(null)
   const inputIdSuffix = useId()
   // Prevent 1Password from appearing: 1Password won't display if it thinks this field is for searching

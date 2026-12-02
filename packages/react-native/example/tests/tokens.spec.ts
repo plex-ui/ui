@@ -4,6 +4,9 @@ import { join } from "node:path"
 import postcss from "postcss"
 // The functions of the Plex UI PostCSS pipeline (`alpha()`, `spacing()`): the browser has no such functions
 import functions from "../../../styles/postcss/functions.mjs"
+// Root rules a browser alone reads (on a phone the shared glass tokens point to the glass a browser draws): React
+// Native's token build leaves them out, and so does the page here
+import { BROWSER_SELECTORS } from "../../../styles/scripts/tokens-layers.mjs"
 // The compiled tokens module of @plexui/styles (npm run build:styles), as an app on a phone gets it
 import { createTokenResolver, resolvedTokens, skippedDeclarations, tokenLayers } from "../../../styles/dist/es/tokens/index.js"
 
@@ -29,7 +32,13 @@ async function tokenCss() {
     if (text.startsWith("@theme static {")) text = text.replace("@theme static {", "@layer theme { :root, :host {") + "\n}"
     return text
   }).join("\n")
-  return (await postcss([functions()]).process(css, { from: undefined })).css
+  const browserOnly = {
+    postcssPlugin: "browser-only-roots",
+    Rule(rule: postcss.Rule) {
+      if (BROWSER_SELECTORS.has(rule.selector.replace(/\s+/g, " ").trim())) rule.remove()
+    },
+  }
+  return (await postcss([functions(), browserOnly]).process(css, { from: undefined })).css
 }
 
 type Rgba = [number, number, number, number]

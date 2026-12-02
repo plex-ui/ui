@@ -1,4 +1,5 @@
 import { defineComponent, h, type HTMLAttributes, type PropType } from "vue"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { Separator } from "../Separator/index.js"
 import { firstElementChild, mergeSlotProps } from "../Tooltip/slot.js"
 import s from "@plexui/styles/components/ButtonGroup/ButtonGroup.module.css"
@@ -28,6 +29,8 @@ const ButtonGroupComponent = defineComponent({
     mobileMaterial: String as PropType<ButtonGroupMobileMaterial>,
   },
   setup(props, { slots }) {
+    // A group of links or fields alone is glass too: its lens needs the watcher a Button would start
+    useGlassLenses()
     return () =>
       h(
         "div",

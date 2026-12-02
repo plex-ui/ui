@@ -278,6 +278,8 @@ const LENS_ATTRIBUTES = [
   "data-size",
   "data-orientation",
   "data-placement",
+  // A uniform button turns round with it at the same size
+  "data-pill",
 ]
 
 // Draws or takes away the lens of an element: of its size and corner radius, and, `marked`, only while its CSS marks it

@@ -1,5 +1,6 @@
 import { defineComponent, h, mergeProps, type PropType } from "vue"
 import type { ControlSize, Sizes, Variants } from "@plexui/styles/types"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { handlePressableMouseEnter } from "../../lib/helpers.js"
 import { takesToProp, wrapTextNodeSiblings } from "../../lib/renderHelpers.js"
 import { useLinkComponent } from "../PlexUIProvider/internal.js"
@@ -47,6 +48,7 @@ export const ButtonLink = defineComponent({
     },
   },
   setup(props, { slots, attrs, emit }) {
+    useGlassLenses()
     const DefaultComponent = useLinkComponent()
 
     return () => {

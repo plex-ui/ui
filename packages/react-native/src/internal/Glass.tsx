@@ -667,10 +667,14 @@ export function Glass({
     // The light follows the corners the glass shows, a caller's own as well
     const lightRadius = typeof flatStyle.borderRadius === "number" ? flatStyle.borderRadius : radius
     // The lens bends the blurred backdrop at the rim (after the blur, so what it brings in from past the edge is as
-    // soft as the rest), once the glass's size has held still; while it changes, the frost alone
-    const bends = refract && liquid && blurred && corners == null && lensReady && theme.token(REFRACTION_TOKEN) !== "none"
-    const lens = bends && lensSize != null ? refractionFilter(lensSize.width, lensSize.height, lightRadius) : null
-    const glassFilter = lens != null && lensSize?.width === size?.width && lensSize?.height === size?.height ? `${filter} ${lens}` : filter
+    // soft as the rest), once the glass's size has held still; while it changes, the frost alone. Clear glass bends as
+    // the plain glass does (iOS 27.2's .clear): in its own blur layer, wider than it, at the glass's rim inside it
+    const bends =
+      refract && (liquid || clearLight) && (blurred || (layered && layerFilter.trim() !== "none")) && corners == null && lensReady && theme.token(REFRACTION_TOKEN) !== "none"
+    const settled = lensSize != null && lensSize.width === size?.width && lensSize.height === size?.height
+    const lens = bends && settled ? refractionFilter(lensSize.width, lensSize.height, lightRadius, {}, layered ? clearEdge : 0) : null
+    const glassFilter = lens != null && blurred ? `${filter} ${lens}` : filter
+    const clearFilter = lens != null && layered ? `${layerFilter} ${lens}` : layerFilter
     // An Animated.View, so a panel can move its own glass (a transform above the blur would stop it)
     return (
       <Animated.View
@@ -701,7 +705,7 @@ export function Glass({
             <View
               style={[
                 { position: "absolute", top: -clearEdge, left: -clearEdge, right: -clearEdge, bottom: -clearEdge },
-                { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter, ...WEBKIT_LAYER } as ViewStyle,
+                { backdropFilter: clearFilter, WebkitBackdropFilter: clearFilter, ...WEBKIT_LAYER } as ViewStyle,
                 cornerMask(cornersOf(shape, radiiOf(style)), clearEdge),
               ]}
             />

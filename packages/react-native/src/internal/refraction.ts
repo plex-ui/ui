@@ -140,8 +140,10 @@ const element = (document: NonNullable<Dom["document"]>, name: string, attribute
  * The `url(#…)` of a lens for a glass of this size and corner radius (a capsule's 999 is its height's half), its
  * filter made once for each size in a hidden SVG of the document's; none for a box with no size. `shape.magnify` over
  * 1 shows what is under the glass that much larger; its bezel and thickness, when given, replace the glass's own.
+ * `inset` is for a layer wider than its glass by that much on each side (the clear glass's blur): the lens bends at the
+ * glass's rim inside it, and the layer's ring past the glass is left as it is.
  */
-export function refractionFilter(width: number, height: number, radius: number, shape: LensShape = {}): string | null {
+export function refractionFilter(width: number, height: number, radius: number, shape: LensShape = {}, inset = 0): string | null {
   const w = Math.round(width)
   const h = Math.round(height)
   if (w <= 0 || h <= 0) return null
@@ -149,7 +151,8 @@ export function refractionFilter(width: number, height: number, radius: number, 
   const zoom = Math.round(Math.max(1, shape.magnify ?? 1) * 100) / 100
   const split = Math.round(Math.max(0, shape.dispersion ?? 0) * 100) / 100
   const own = zoom > 1 || split > 0 || shape.bezel != null || shape.thickness != null
-  const key = own ? `${w}x${h}r${r}m${Math.round(zoom * 100)}d${Math.round(split * 100)}b${shape.bezel ?? ""}t${shape.thickness ?? ""}` : `${w}x${h}r${r}`
+  const pad = Math.max(0, Math.round(inset))
+  const key = (own ? `${w}x${h}r${r}m${Math.round(zoom * 100)}d${Math.round(split * 100)}b${shape.bezel ?? ""}t${shape.thickness ?? ""}` : `${w}x${h}r${r}`) + (pad > 0 ? `i${pad}` : "")
   const known = lenses.get(key)
   if (known !== undefined) return known
   const document = dom.document
@@ -173,11 +176,17 @@ export function refractionFilter(width: number, height: number, radius: number, 
     host = made
   }
   const id = `plex-glass-lens-${key}`
-  const box = { x: 0, y: 0, width: w, height: h }
-  const filter = element(document, "filter", { id, ...box, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" })
+  const box = { x: pad, y: pad, width: w, height: h }
+  const filter = element(document, "filter", { id, x: 0, y: 0, width: w + 2 * pad, height: h + 2 * pad, filterUnits: "userSpaceOnUse", primitiveUnits: "userSpaceOnUse", "color-interpolation-filters": "sRGB" })
+  // A map inset in a wider layer: outside it nothing moves (128 is no push; an empty field would push the ring by half the scale)
+  if (pad > 0) filter.append(element(document, "feFlood", { "flood-color": "rgb(128, 128, 128)", result: "still" }))
+  const field = (href: string, name: string) =>
+    pad > 0
+      ? [element(document, "feImage", { href, ...box, preserveAspectRatio: "none", result: `${name}-map` }), element(document, "feComposite", { in: `${name}-map`, in2: "still", operator: "over", result: name })]
+      : [element(document, "feImage", { href, ...box, preserveAspectRatio: "none", result: name })]
   if (!dispersed) {
     filter.append(
-      element(document, "feImage", { href: map.href, ...box, preserveAspectRatio: "none", result: "field" }),
+      ...field(map.href, "field"),
       element(document, "feDisplacementMap", { in: "SourceGraphic", in2: "field", scale: +map.scale.toFixed(2), xChannelSelector: "R", yChannelSelector: "G" }),
     )
   } else {
@@ -186,7 +195,7 @@ export function refractionFilter(width: number, height: number, radius: number, 
     maps.forEach((each, index) => {
       const name = names[index]
       filter.append(
-        element(document, "feImage", { href: each!.href, ...box, preserveAspectRatio: "none", result: `${name}-field` }),
+        ...field(each!.href, `${name}-field`),
         element(document, "feDisplacementMap", { in: "SourceGraphic", in2: `${name}-field`, scale: +each!.scale.toFixed(2), xChannelSelector: "R", yChannelSelector: "G", result: `${name}-bent` }),
         element(document, "feColorMatrix", { in: `${name}-bent`, type: "matrix", values: keeps[index], result: name }),
       )

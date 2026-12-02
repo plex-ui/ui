@@ -55,6 +55,23 @@ test("Android's bars keep the frost alone; on iOS every glass of the bars bends 
   await expect.poll(lenses, { timeout: 3000 }).toBeGreaterThan(3)
 })
 
+test("iOS's clear glass bends at its rim as well, its lens inset in its wider blur", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const group = page.getByTestId("group-clear")
+  const lens = () =>
+    group.evaluate((root) => {
+      const bent = [root, ...Array.from(root.querySelectorAll("*"))].map((element) => getComputedStyle(element).backdropFilter).find((filter) => filter.includes("url("))
+      return bent == null ? null : /plex-glass-lens-(\d+)x(\d+)r[\d.]+i(\d+)/.exec(bent)?.slice(1).map(Number) ?? []
+    })
+  await expect.poll(lens, { timeout: 3000 }).not.toBeNull()
+  // The lens is of the glass's own size, inset in the layer three blur radii wider
+  const [width, height, inset] = (await lens())!
+  const box = (await group.boundingBox())!
+  expect(Math.abs(width - box.width)).toBeLessThanOrEqual(1)
+  expect(Math.abs(height - box.height)).toBeLessThanOrEqual(1)
+  expect(inset).toBeGreaterThan(0)
+})
+
 test("a minimized tab bar shows the selected tab alone and expands on a tap", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "tab-bar" })
   const bar = page.getByTestId("tab-bar-minimized")

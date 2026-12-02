@@ -3,6 +3,7 @@ import { defineComponent, h, mergeProps, nextTick, onMounted, ref, useId, watch,
 import type { ControlSize, SemanticColor, Sizes, Variants } from "@plexui/styles/types"
 import { X, XCircleFilled } from "../Icon/index.js"
 import { vDefaultValue } from "../../lib/defaultValue.js"
+import { useGlassLenses } from "../../composables/useGlassLenses.js"
 import { useFieldRowPill } from "../../lib/fieldRow.js"
 import { hasContent } from "../../lib/slotContent.js"
 import s from "@plexui/styles/components/Input/Input.module.css"
@@ -67,6 +68,8 @@ const InputComponent = defineComponent({
     "autofill": () => true,
   },
   setup(props, { attrs, slots, emit, expose }) {
+    // A phone's soft search field is glass with its lens
+    useGlassLenses()
     const inputRef = ref<HTMLInputElement | null>(null)
     // Prevent 1Password from appearing: 1Password won't display if it thinks this field is for searching
     // Allow user to override this for connecting to labels.
