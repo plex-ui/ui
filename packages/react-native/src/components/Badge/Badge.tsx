@@ -72,7 +72,7 @@ export type BadgeProps = {
   disclosure?: boolean
   /**
    * A light on the outline, as an app marks a verified photo's label. By default a sweep: a short light leaning
-   * forward crosses the badge in a second, lighting its outline where it passes, and comes again after two seconds'
+   * forward crosses the badge in a second, lighting its outline where it passes, and comes again after a second's
    * rest. `motion: "orbit"` runs a line round the outline instead, over half of it, once round in eight seconds (both
    * still with reduced motion). `motion: "spectrum"` lights the whole outline in colors blending into each other that
    * flow round it clockwise, once round in 7.5 seconds, as Spotify rings its Wrapped chip: peach, light blue,

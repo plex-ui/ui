@@ -3404,7 +3404,7 @@ test("a badge's glint sweeps across its outline now and then", async ({ page }) 
   expect((await badge.locator("stop").nth(2).getAttribute("stop-color"))?.toLowerCase()).toBe("#ffffff")
   // A third of the badge wide
   expect(Number(await band.getAttribute("width")) / frame.width).toBeCloseTo(0.3, 2)
-  // Its course over four seconds: across in a second, out of sight for two, and across again
+  // Its course over four seconds: across in a second, out of sight for one, and across again
   const lean = frame.height * Math.tan((25 * Math.PI) / 180)
   const width = Number(await band.getAttribute("width"))
   const samples = await band.evaluate(async (rect) => {
@@ -3418,7 +3418,7 @@ test("a badge's glint sweeps across its outline now and then", async ({ page }) 
   })
   const crossing = samples.filter((sample) => sample.x > -width + 0.5 && sample.x < frame.width + lean - 0.5)
   expect(crossing.length).toBeGreaterThan(10)
-  // The passes: runs of frames on the badge, each a second or less, two seconds' rest between them
+  // The passes: runs of frames on the badge, each a second or less, a second's rest between them
   const passes: { t: number; x: number }[][] = []
   for (const sample of crossing) {
     const last = passes[passes.length - 1]
@@ -3432,11 +3432,11 @@ test("a badge's glint sweeps across its outline now and then", async ({ page }) 
   }
   const whole = passes.filter((pass) => pass[pass.length - 1].t - pass[0].t > 700)
   expect(whole.length).toBeGreaterThan(0)
-  if (passes.length > 1) {
-    const rest = passes[1][0].t - passes[0][passes[0].length - 1].t
-    expect(rest).toBeGreaterThan(1800)
-    expect(rest).toBeLessThan(2700)
-  }
+  // Two passes in four seconds at least, a second's rest between them (and the light's way in and out off the badge)
+  expect(passes.length).toBeGreaterThan(1)
+  const rest = passes[1][0].t - passes[0][passes[0].length - 1].t
+  expect(rest).toBeGreaterThan(800)
+  expect(rest).toBeLessThan(1700)
   // Its look: a color, the line's ring as wide as asked and a glow's ring inside it
   const look = page.getByTestId("badge-glint-sweep-look")
   await expect(look.locator("rect")).toHaveCount(2)

@@ -60,14 +60,15 @@ export type GlintOptions = {
   length?: number
   /** One pass in ms: a sweep across the badge (1000), an orbit's turn round the outline (8000), a spectrum's (7500). */
   duration?: number
-  /** The rest between two sweeps, in ms. @default 2000 */
+  /** The rest between two sweeps, in ms. @default 1000 */
   pause?: number
   /** A soft light just inside the edge, under the line: off, on for a spectrum. */
   glow?: boolean
 }
 
 /** A sweep's defaults, and its slant: the light leans forward, its top ahead of its foot, by this many degrees. */
-const SWEEP = { length: 0.3, duration: 1000, pause: 2000, slant: 25 }
+// A second's rest between sweeps: over two seconds' rest the light went unseen
+const SWEEP = { length: 0.3, duration: 1000, pause: 1000, slant: 25 }
 /** An orbit's defaults. */
 const ORBIT = { length: 0.5, duration: 8000 }
 /**
