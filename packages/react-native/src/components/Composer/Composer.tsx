@@ -46,6 +46,13 @@ export type ComposerProps = {
    */
   onAdd?: () => void
   addMenu?: ReactNode
+  /**
+   * The "+"'s menu open, to set it from the app (controlled), with `onAddMenuOpenChange`: a screen restored with its
+   * menu open opens it, and one the app leaves closes it. Without it the menu opens and closes on its own.
+   */
+  addMenuOpen?: boolean
+  /** Called as the "+"'s menu opens or closes: a press on the "+", an item chosen, a press outside. */
+  onAddMenuOpenChange?: (open: boolean) => void
   /** The name of the "+" for assistive technologies. @default "Add" */
   addLabel?: string
   /**
@@ -168,6 +175,8 @@ function ComposerRoot({
   placeholder = "Message",
   onAdd,
   addMenu,
+  addMenuOpen,
+  onAddMenuOpenChange,
   addLabel = "Add",
   addIcon,
   onVoice,
@@ -292,6 +301,9 @@ function ComposerRoot({
   // does: iOS's tertiary label (the kit's disabled button label), Material's on-surface at 38%
   const dimmed = disabledInk(theme)
   const textColorValue = disabled ? dimmed : android ? theme.material.onSurface : theme.colors.text
+  // Android's field: Material's surface container, unless a brand sets the field's own fill (a screen of that gray,
+  // grouped, would hide it: the field takes its cards' color there)
+  const fieldFill = android ? theme.color("--composer-field-background", theme.material.surfaceContainer) : undefined
   const placeholderColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.color("--composer-placeholder-color", withAlpha(theme.colors.text, 0.4))
   const iconColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.colors.text
 
@@ -330,7 +342,7 @@ function ComposerRoot({
     )
     if (addMenu == null) return button
     return (
-      <Menu>
+      <Menu open={addMenuOpen} onOpenChange={onAddMenuOpenChange}>
         <Menu.Trigger>{button}</Menu.Trigger>
         <Menu.Content align="start">
           {addMenu}
@@ -473,7 +485,7 @@ function ComposerRoot({
   )
   const field = android ? (
     <View
-      style={[styles.field, { minHeight: fieldHeight, borderRadius: lines > 1 ? m.radius : fieldHeight / 2, backgroundColor: theme.material.surfaceContainer }]}
+      style={[styles.field, { minHeight: fieldHeight, borderRadius: lines > 1 ? m.radius : fieldHeight / 2, backgroundColor: fieldFill }]}
     >
       {fieldContent}
     </View>

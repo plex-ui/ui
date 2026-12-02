@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.83.0 (2026-12-02)
+
+### Added
+
+- [`Composer`](/react-native/components/message) `addMenuOpen` and `onAddMenuOpenChange`: the app holds the "+"'s menu, to open it on a screen restored with it open or close it as it leaves; without them the menu opens and closes on its own.
+- [`Composer`](/react-native/components/message) `--composer-field-background` on Android: the field's fill, Material's surface container by default. A brand sets the cards' color where the screen itself is that gray (a grouped screen), so the field shows on it.
+
+### Fixed
+
+- [`SystemKeyboard`](/react-native/components/system-keyboard) in a browser moves its keys in the same tick it publishes the keyboard's inset, so what rides on the keys (a Composer over `useKeyboardInset`) rises with them in the same frame, rather than a frame ahead of them on the way up.
+
 ## 0.62.29 (2026-12-02)
 
 `@plexui/ui` 0.62.29, `@plexui/vue` 0.42.27, `@plexui/styles` 0.17.27 and `@plexui/react-native` 0.82.2 (the lenses are in styles 0.17.27; ui and vue start them and need it).

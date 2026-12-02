@@ -3,6 +3,7 @@ import { BarsScreen } from "./BarsScreen"
 import { ButtonsScreen } from "./ButtonsScreen"
 import { CarouselScreen } from "./CarouselScreen"
 import { SpoilerScreen } from "./SpoilerScreen"
+import { ComposerScreen } from "./ComposerScreen"
 import { ChatScreen } from "./ChatScreen"
 import { ClearScreen } from "./ClearScreen"
 import { ContentScreen } from "./ContentScreen"
@@ -59,5 +60,6 @@ export const screens: Screen[] = [
   { id: "clear", title: "Clear glass", stage: 4, Component: ClearScreen },
   { id: "carousel", title: "Carousel", stage: 4, Component: CarouselScreen },
   { id: "spoiler", title: "Spoiler", stage: 4, Component: SpoilerScreen },
+  { id: "composer", title: "Composer", stage: 4, Component: ComposerScreen },
   { id: "room", title: "Room", stage: 4, full: true, Component: RoomScreen },
 ]
