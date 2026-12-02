@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.78.0 (2026-12-02)
+
+### Added
+
+- [`TabBar`](/react-native/components/tab-bar) `search` takes the search tab's `icon` (the kit's magnifier by default), `disabled`, `onPress` and `testID`, as the bar's other tabs do.
+
+### Fixed
+
+- [`TabView`](/react-native/components/tab-view) on iOS mounts a tab's screen when it is first shown and keeps it, as on Android and the web; every screen mounted at once with the system's bar.
+- A [`TabView`](/react-native/components/tab-view) search tab over the kit's bar (Android, the web, `system={false}`) keeps its `icon`, `disabled`, `onPress` and `testID`.
+
 ## @plexui/react-native 0.77.0 (2026-12-02)
 
 ### Added

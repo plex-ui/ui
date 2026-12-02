@@ -26,6 +26,13 @@ export type TabBarSearch = {
   value: string
   /** Accessible name of the search tab. @default "Search" */
   label?: string
+  /** The symbol, a Plex UI icon. @default the kit's magnifier */
+  icon?: ReactNode
+  /** When `true`, the search tab cannot be selected. */
+  disabled?: boolean
+  /** Called when the search tab is pressed, before it is selected. */
+  onPress?: () => void
+  testID?: string
 }
 
 export type TabBarProminent = {
@@ -901,7 +908,7 @@ function TabBarRoot({
     if (minimizedProp === undefined) setOwnMinimized(false)
     onMinimizedChange?.(false)
   }
-  const searchTab: TabBarItemProps | undefined = search ? { value: search.value, label: search.label ?? "Search", icon: <SearchLg /> } : undefined
+  const searchTab: TabBarItemProps | undefined = search ? { ...search, label: search.label ?? "Search", icon: search.icon ?? <SearchLg /> } : undefined
   const prominentTab: TabBarItemProps | undefined = prominent ? { value: prominent.value, label: prominent.label, icon: prominent.icon } : undefined
   // The prominent tab takes the circle of the search tab, and search joins the capsule as its last tab
   const circle = prominentTab ?? searchTab

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { List, ListItem, TabView, Toolbar, useTabBarMetrics, type TabBarLabels } from '@plexui/react-native';
+import { List, ListItem, TabView, Toolbar, useTabBarMetrics } from '@plexui/react-native';
 import { BarChart, Home, Mic, Sparkles, Stack } from '@plexui/react-native/icons';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
 import { StyleSheet, View } from 'react-native';
@@ -15,6 +15,8 @@ const ICONS: Record<string, ReactNode> = { home: <Home />, new: <Sparkles />, ra
 
 const COUNTS = ['2', '3', '4', '5'] as const;
 const LABELS = ['visible', 'hidden'] as const;
+// The docs take @plexui/react-native as an untyped module: its types are declared here
+type TabBarLabels = (typeof LABELS)[number];
 const SELECTION_COLORS = ['primary', 'accent'] as const;
 type SelectionColorPick = (typeof SELECTION_COLORS)[number];
 const BADGE_COLORS = ['default', 'danger', 'accent'] as const;

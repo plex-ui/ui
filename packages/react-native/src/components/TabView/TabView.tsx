@@ -135,6 +135,9 @@ function SystemTabs({ module, tabs, current, select, props }: { module: NativeTa
   // UIKit holds the selection: a request carries the provenance of the last one it reported, and a value the app keeps
   // (no change, or a refusal) sends the bar back to it
   const [provenance, setProvenance] = useState(0)
+  // The bar holds every tab, but a screen mounts when it is first shown and stays, as the kit's view does
+  const [shown, setShown] = useState<string[]>([current])
+  if (!shown.includes(current)) setShown([...shown, current])
   const request = useMemo(() => ({ selectedScreenKey: current, baseProvenance: provenance }), [current, provenance])
   const onTabSelected = (event: NativeTabSelectedEvent) => {
     const { selectedScreenKey, provenance: next, isRepeated, actionOrigin } = event.nativeEvent
@@ -196,7 +199,7 @@ function SystemTabs({ module, tabs, current, select, props }: { module: NativeTa
                   ...(tab.role === "search" ? { role: "search" as const, automaticallyActivatesSearch: true } : null),
                 }}
               >
-                {tab.children}
+                {shown.includes(tab.value) ? tab.children : null}
               </Screen>
             )
           })}
@@ -224,7 +227,7 @@ function KitTabs({ tabs, current, select, props }: { tabs: Tab[]; current: strin
       <TabBar
         value={current}
         onValueChange={select}
-        search={search ? { value: search.value, label: search.label } : undefined}
+        search={search ? { value: search.value, label: search.label, icon: search.symbol, disabled: search.disabled, onPress: search.onPress, testID: search.testID } : undefined}
         selectionColor={props.selectionColor}
         badgeColor={props.badgeColor}
         labels={props.labels}
