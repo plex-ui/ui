@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.110.2 (2026-12-03)
+
+### Fixed
+
+- With `--title-description-step-android` set:
+  - an Android [`List`](/react-native/components/list) with `surface="plain"` no longer moves its description when the band header's gap is already wider than the step, and `headerProminence` no longer affects it;
+  - an Android [`ConversationList`](/react-native/components/conversation-list) item with no message (only badges on its second line) keeps its title centred.
+- Without a step nothing moves.
+
+---
+
 ## @plexui/react-native 0.110.1 (2026-12-03)
 
 ### Fixed

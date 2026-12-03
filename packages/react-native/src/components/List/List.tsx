@@ -344,8 +344,9 @@ export function List({
               style={[
                 styles.androidDescriptionLine,
                 plain ? styles.androidDescriptionPlain : header == null ? styles.androidDescriptionAlone : null,
-                // 6 under the header (its padding), further only by a step a brand sets (titleDescriptionGap)
-                header != null ? { marginTop: titleDescriptionGap(theme, increased ? styles.androidHeaderIncreased : styles.androidHeaderTitleType, ANDROID_GROUP_DESCRIPTION, 6) - 6 } : null,
+                // Under the header by its padding (6; a plain list's band header 7 over its 32 band's foot and 10 more),
+                // further only by a step a brand sets (titleDescriptionGap)
+                header != null ? { marginTop: headerStep(theme, plain ? styles.androidBandText : increased ? styles.androidHeaderIncreased : styles.androidHeaderTitleType, plain ? (32 - 18) / 2 + 10 : 6) } : null,
               ]}
             >
               {description}
@@ -1878,6 +1879,9 @@ function AndroidContent({
 
 /** An Android section's description line under its header: 14 on an 18 line. */
 const ANDROID_GROUP_DESCRIPTION = { fontSize: 14, lineHeight: 18 }
+
+/** What an Android section's description adds to the gap its header already leaves (`kept`), for a brand's step. */
+const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number }, kept: number) => titleDescriptionGap(theme, header, ANDROID_GROUP_DESCRIPTION, kept) - kept
 
 const styles = StyleSheet.create({
   // Select's row chevrons (Select.tsx rowChevrons)

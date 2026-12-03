@@ -1866,6 +1866,12 @@ function TitleStepProbe() {
       <ConversationList testID={`${prefix}-conversation`}>
         <ConversationList.Item title="Typography gap" source={mia} message="On my way" time="8:13" />
       </ConversationList>
+      <List surface="plain" header="Plain band" description="Who can see your profile" testID={`${prefix}-plain`}>
+        <ListItem label="Everyone" />
+      </List>
+      <ConversationList>
+        <ConversationList.Item title="Title alone" source={mia} time="8:13" testID={`${prefix}-title-alone`} />
+      </ConversationList>
     </View>
   )
   if (!shown)

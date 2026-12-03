@@ -172,6 +172,8 @@ async function paintedGaps(page: Page, pair: Awaited<ReturnType<typeof pairIn>>)
 for (const platform of ["ios", "android"] as const) {
   for (const engine of ["chromium", "webkit"] as const) {
     test(`a brand's step keeps every pair's description further under its title's words than its own lines, painted too (${platform}, ${engine})`, async ({ page, playwright, baseURL }) => {
+      // Twenty-one pairs, each looked at and screenshot, in a browser of its own for WebKit
+      test.slow()
       const browser = engine === "webkit" ? await playwright.webkit.launch() : null
       const tab = browser ? await browser.newPage({ baseURL, viewport: page.viewportSize(), deviceScaleFactor: 2 }) : page
       try {
@@ -253,5 +255,25 @@ for (const platform of ["ios", "android"] as const) {
       // 10 past face to face: the words' content areas further apart than the kit's own gap leaves them
       expect(on - off, `${part}: ${off} → ${on}`).toBeGreaterThan(3)
     }
+    // A gap already wider than the step keeps it (a plain list's band header over its description); a chat with no
+    // message has no pair, so its title stays where it was
+    const plain = async (prefix: string) => {
+      await page.getByTestId(`${prefix}-plain`).scrollIntoViewIfNeeded()
+      return page.getByTestId(`${prefix}-plain`).evaluate((root) => {
+        const deepest = (text: string) => Array.from(root.querySelectorAll("*")).find((node) => node.textContent === text && !Array.from(node.children).some((child) => child.textContent === text))!
+        return deepest("Who can see your profile").getBoundingClientRect().top - deepest("Plain band").getBoundingClientRect().bottom
+      })
+    }
+    // (on iOS a plain list's header touches its description, and the step stands it further, as a grouped one's)
+    if (platform === "android") expect(await plain("reach-on")).toBeCloseTo(await plain("reach-off"), 1)
+    const alone = async (prefix: string) => {
+      const row = page.getByTestId(`${prefix}-title-alone`)
+      await row.scrollIntoViewIfNeeded()
+      return row.evaluate((root) => {
+        const title = Array.from(root.querySelectorAll("*")).find((node) => node.textContent === "Title alone" && node.children.length === 0)!
+        return title.getBoundingClientRect().top - root.getBoundingClientRect().top
+      })
+    }
+    expect(await alone("reach-on")).toBeCloseTo(await alone("reach-off"), 1)
   })
 }
