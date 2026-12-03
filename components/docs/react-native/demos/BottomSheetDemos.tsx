@@ -12,6 +12,7 @@ const FLOATING = ['false', 'true', 'auto'] as const;
 const HERO_ALIGN = ['center', 'leading'] as const;
 const MEDIA_EDGE = ['fade', 'edge'] as const;
 const TEXT_INSET = ['content', 'actions'] as const;
+const MEDIA_PLACEMENT = ['above', 'backdrop'] as const;
 
 /** The terms of the React Dialog page's Scrolling body, and more of them, so the sheet scrolls */
 const TERMS = [
@@ -133,7 +134,7 @@ function HeroPicture() {
 /**
  * A what's-new sheet whose hero opens on a picture: edge to edge at the sheet's top, under Close, fading into the
  * sheet; the title and the description under it. `mediaEdge="edge"` and `align="leading"` make it a page sheet led by
- * its media: a distinct edge, the words at the start.
+ * its media: a distinct edge, the words at the start; `mediaPlacement="backdrop"` lays the picture behind the words.
  */
 export const HeroMedia = docsDemo(function HeroMedia() {
   const { open, setOpen, hideTrigger } = useSheetState();
@@ -141,6 +142,7 @@ export const HeroMedia = docsDemo(function HeroMedia() {
   const [mediaEdge, setMediaEdge] = useState<(typeof MEDIA_EDGE)[number]>('fade');
   const [textInset, setTextInset] = useState<(typeof TEXT_INSET)[number]>('content');
   const [mediaIcon, setMediaIcon] = useState(false);
+  const [mediaPlacement, setMediaPlacement] = useState<(typeof MEDIA_PLACEMENT)[number]>('above');
   return (
     <>
     <RNScreen screen minHeight={200}>
@@ -152,8 +154,10 @@ export const HeroMedia = docsDemo(function HeroMedia() {
           media: <HeroPicture />,
           mediaAspectRatio: 4 / 3,
           mediaEdge,
+          mediaPlacement,
           align,
           textInset,
+          // Over a backdrop the mark stands in the symbol's place
           mediaIcon: mediaIcon ? <Sparkles /> : undefined,
           title: 'Replies',
           description: 'A reply quotes the message it answers, and a thread counts its answers.',
@@ -168,6 +172,7 @@ export const HeroMedia = docsDemo(function HeroMedia() {
     </RNScreen>
     <DemoControlsBottom style={controlsTableStyle}>
       <Segments name="align" options={HERO_ALIGN} value={align} onChange={setAlign} />
+      <Segments name="mediaPlacement" options={MEDIA_PLACEMENT} value={mediaPlacement} onChange={setMediaPlacement} />
       <Segments name="mediaEdge" options={MEDIA_EDGE} value={mediaEdge} onChange={setMediaEdge} />
       <Segments name="textInset" options={TEXT_INSET} value={textInset} onChange={setTextInset} />
       <DemoControlBoolean name="mediaIcon" value={mediaIcon} onChange={setMediaIcon} />

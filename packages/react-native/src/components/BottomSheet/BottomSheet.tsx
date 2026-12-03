@@ -41,6 +41,15 @@ export type BottomSheetHero = {
    * (20pt on iOS, 16dp on Android; `--bottom-sheet-hero-edge-gap`). @default "fade"
    */
   mediaEdge?: "fade" | "edge"
+  /**
+   * Where the media stands: `"above"`, a band over the title (its height its own); `"backdrop"`, behind the symbol,
+   * the title and the description, as a plan sheet's brand picture, from the sheet's top under Close and edge to edge
+   * down to the hero's foot, fading into the sheet's background over its whole height on an eased curve, its foot the
+   * sheet's own color. A backdrop takes no room: the sheet is laid out as a hero with only its symbol, the words in the
+   * sheet's own colors, the symbol in white (`--white`), and `mediaAspectRatio` and `mediaEdge` do not apply; give the
+   * media `width: "100%", height: "100%"` and a cover fit. @default "above"
+   */
+  mediaPlacement?: "above" | "backdrop"
   /** A symbol (an icon of the set, sized and colored by the sheet) or a drawing of the app's own, at its own size. */
   icon?: ReactNode
   /** The sheet's title, large and centered under the symbol (at the start with `align="leading"`). */
@@ -66,7 +75,8 @@ export type BottomSheetHero = {
    * A mark over the media's middle, above its fade (decorative, hidden from assistive technology), in a square of
    * `--bottom-sheet-hero-media-icon-size` (72pt on iOS, 64dp on Android): an icon of the set takes that size in white
    * (`--white`); a drawing of the app's own keeps its colors and its strokes, a thin-lined mark included, and fills
-   * the square with `absoluteFill` or a size of 100%.
+   * the square with `absoluteFill` or a size of 100%. Over a backdrop it stands in the symbol's place, when there is no
+   * `icon`.
    */
   mediaIcon?: ReactNode
 }
@@ -831,7 +841,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const drawer = !android && toolbar?.props.placement === "top"
   const searching = !android && toolbar?.props.active === true
   // A hero's media starts at the sheet's top, under the bar, and across it: the content's own top and sides give way
-  const bleed = hero?.media != null && !drawer && !searching
+  const bleed = hero?.media != null && hero.mediaPlacement !== "backdrop" && !drawer && !searching
+  // A backdrop lies behind the hero from the sheet's top and takes no room: the content keeps a symbol hero's top
+  const backdrop = hero?.media != null && hero.mediaPlacement === "backdrop" && !drawer && !searching
   // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
   // the sheet's rounded corners, and paints a rectangle over them
   const topCorners = { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }
@@ -1043,6 +1055,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
             hero={hero}
             id={titleId}
             media={bleed}
+            backdrop={backdrop ? contentTop(contentStyle, android ? (bar ? androidBarHeight + 2 : styles.androidContent.paddingTop) : iosContent.paddingTop) : null}
             inline={android ? androidInline : IOS_BAR_INSET}
             actionsInline={android ? androidInline : IOS_ACTION_SIDE - floatInset}
             background={background}
@@ -1741,6 +1754,7 @@ function SheetHero({
   hero,
   id,
   media,
+  backdrop,
   inline,
   actionsInline,
   background,
@@ -1748,8 +1762,10 @@ function SheetHero({
 }: {
   hero: BottomSheetHero
   id: string
-  /** Whether its media shows (not under a search). */
+  /** Whether its media shows over the title (not under a search). */
   media: boolean
+  /** With the media behind it: how far under the sheet's top the hero stands (the content's top), else null. */
+  backdrop: number | null
   /** The content's sides, which the media goes past. */
   inline: number
   /** The Footer actions' sides, for `textInset="actions"`. */
@@ -1781,8 +1797,28 @@ function SheetHero({
   const edge = hero.mediaEdge === "edge"
   // A distinct edge stands further from the title than a fade, whose lower part already reads as the sheet
   const mediaGap = android ? 16 : edge ? theme.length("--bottom-sheet-hero-edge-gap", 20) : 12
+  // Behind the hero: from the sheet's top (the content's top over it), edge to edge (the hero's box spans the content,
+  // its sides `inline` in from the sheet's)
+  const behind = backdrop != null
+  const top = backdrop ?? 0
+  const white = theme.color("--white", "#FFFFFF")
+  // Over a backdrop the symbol is white, or the media's mark stands in its place
+  const symbol = behind ? (hero.icon ?? hero.mediaIcon) : hero.icon
+  const symbolSize = behind && hero.icon == null ? mark : size
   return (
     <View style={[styles.hero, leading && styles.heroLeading, { paddingBottom: 24, paddingHorizontal: textInset }]}>
+      {behind ? (
+        <View
+          testID={mediaTestID}
+          pointerEvents="none"
+          style={[styles.heroBackdrop, { top: -top, left: -inline, right: -inline }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <View style={StyleSheet.absoluteFill}>{hero.media}</View>
+          <HeroFade fill={background} fade={BACKDROP_FADE} />
+        </View>
+      ) : null}
       {media ? (
         <View
           testID={mediaTestID}
@@ -1803,11 +1839,15 @@ function SheetHero({
           ) : null}
         </View>
       ) : null}
-      {hero.icon != null ? (
+      {symbol != null ? (
         <View style={{ marginBottom: android ? 16 : 12 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <IconDefaultsProvider size={size} color={ink}>
-            {hero.icon}
-          </IconDefaultsProvider>
+          {behind && !isIconElement(symbol) && hero.icon == null ? (
+            <View style={[styles.heroMarkOwn, { width: mark, height: mark }]}>{symbol}</View>
+          ) : (
+            <IconDefaultsProvider size={symbolSize} color={behind ? white : ink}>
+              {symbol}
+            </IconDefaultsProvider>
+          )}
         </View>
       ) : null}
       <Text
@@ -1838,16 +1878,24 @@ function SheetHero({
  * eased curve (a quarter of the way in at the middle), whole over the last 8%, so the media's foot is the sheet's own
  * color and its edge never shows.
  */
-const HERO_FADE = { share: 0.4, stops: [[0, 0], [0.25, 0.06], [0.5, 0.25], [0.75, 0.6], [0.92, 1], [1, 1]] } as const
+const HERO_FADE: Fade = { share: 0.4, stops: [[0, 0], [0.25, 0.06], [0.5, 0.25], [0.75, 0.6], [0.92, 1], [1, 1]] }
 
-function HeroFade({ fill }: { fill: string }) {
+/**
+ * A backdrop's fade: over its whole height, the sheet's background a little over the top third, half way in a little
+ * past the middle, whole at its foot, so the words over its lower half stand on the sheet's color more than the picture.
+ */
+const BACKDROP_FADE: Fade = { share: 1, stops: [[0, 0], [0.3, 0.06], [0.55, 0.3], [0.78, 0.7], [0.92, 0.94], [1, 1]] }
+
+type Fade = { share: number; stops: readonly (readonly [number, number])[] }
+
+function HeroFade({ fill, fade = HERO_FADE }: { fill: string; fade?: Fade }) {
   const id = `heroFade${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   return (
-    <View pointerEvents="none" style={[styles.heroFade, { height: `${HERO_FADE.share * 100}%` }]}>
+    <View pointerEvents="none" style={[styles.heroFade, { height: `${fade.share * 100}%` }]}>
       <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 1 1">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            {HERO_FADE.stops.map(([offset, opacity]) => (
+            {fade.stops.map(([offset, opacity]) => (
               <Stop key={offset} offset={String(offset)} stopColor={fill} stopOpacity={opacity} />
             ))}
           </LinearGradient>
@@ -1856,6 +1904,13 @@ function HeroFade({ fill }: { fill: string }) {
       </Svg>
     </View>
   )
+}
+
+/** How far under the sheet's top its content starts: the sheet's own top, or the one an app's `contentStyle` sets. */
+function contentTop(style: StyleProp<ViewStyle>, own: number) {
+  const flat = StyleSheet.flatten(style) as ViewStyle | undefined
+  const set = flat?.paddingTop ?? flat?.paddingVertical ?? flat?.padding
+  return typeof set === "number" ? set : own
 }
 
 /** The least room of a sheet's title between its bar's places, before the leading one stops mirroring the trailing. */
@@ -2007,6 +2062,7 @@ const styles = StyleSheet.create({
   heroMark: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
   heroMarkOwn: { alignItems: "center", justifyContent: "center" },
   heroMedia: { alignSelf: "stretch", overflow: "hidden" },
+  heroBackdrop: { position: "absolute", bottom: 0, overflow: "hidden" },
   // A point past the media's foot, which clips it: a box ending inside a pixel leaves no row of the picture under it
   heroFade: { position: "absolute", left: 0, right: 0, bottom: -1 },
   // The content 12 from the sides (as a page's groups), 16 over the navigation bar; under a bar 13 under its circles

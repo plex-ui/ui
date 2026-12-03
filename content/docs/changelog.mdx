@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.111.0 (2026-12-04)
+
+### Added
+
+- [`BottomSheet`](/react-native/components/bottom-sheet): `hero.mediaPlacement="backdrop"` lays the hero's media behind its symbol, title and description, as a plan sheet's brand picture.
+  - The media runs from the sheet's top under Close, edge to edge, down to the hero's foot.
+  - It fades into the sheet's background over its whole height, on an eased curve, so its foot is the sheet's own color.
+  - It takes no room: the sheet is laid out exactly as a hero with only its symbol, so a small phone scrolls no more than with the symbol alone.
+  - The symbol is drawn in white, or `mediaIcon` stands in its place when there is no `icon`. The words keep the sheet's colors.
+  - The default, `"above"`, is today's band over the title.
+
+---
+
 ## @plexui/react-native 0.110.3 (2026-12-03)
 
 ### Fixed

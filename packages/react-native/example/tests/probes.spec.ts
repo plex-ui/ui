@@ -257,6 +257,72 @@ for (const platform of ["ios", "android"] as const) {
     })
   }
 
+  /**
+   * A hero's media as its backdrop, as a plan sheet's brand picture: from the sheet's top under Close and edge to edge,
+   * down to the hero's foot, behind the symbol (white) and the words, fading into the sheet over its whole height; it
+   * takes no room, the sheet laid out as the symbol's hero.
+   */
+  test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const sheet = page.getByTestId("hero-sheet")
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const place = async () => {
+      await page.waitForTimeout(700)
+      const [frame, title, symbol, body, done] = await Promise.all([
+        rect(sheet.getByRole("dialog")),
+        rect(sheet.getByRole("heading", { name: "What's New" })),
+        rect(page.getByTestId("hero-symbol")),
+        rect(page.getByTestId("hero-sheet-body")),
+        rect(page.getByTestId("hero-sheet-done")),
+      ])
+      return { frame, title, symbol, body, done }
+    }
+    await page.getByTestId("open-symbol-hero-sheet").click()
+    await expect(page.getByTestId("hero-symbol")).toBeVisible()
+    const alone = await place()
+    await expect(page.getByTestId("hero-sheet-hero-media")).toHaveCount(0)
+    await page.getByTestId("hero-sheet-done").click()
+    await expect(sheet.getByRole("dialog")).toHaveCount(0)
+    await page.getByTestId("open-backdrop-hero-sheet").click()
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeAttached()
+    const behind = await place()
+    // No room of its own: everything where the symbol's hero has it
+    for (const part of ["frame", "title", "symbol", "body", "done"] as const) {
+      expect(behind[part].top, part).toBeCloseTo(alone[part].top, 0)
+      expect(behind[part].height, part).toBeCloseTo(alone[part].height, 0)
+    }
+    // From the sheet's top, edge to edge, to the hero's foot (24 under the description), over the words
+    const band = await rect(media)
+    expect(band.top).toBeCloseTo(behind.frame.top, 0)
+    expect(band.left).toBeCloseTo(behind.frame.left, 0)
+    expect(band.width).toBeCloseTo(behind.frame.width, 0)
+    expect(band.bottom).toBeGreaterThan(behind.title.bottom)
+    expect(band.bottom).toBeLessThanOrEqual(behind.body.top + 0.5)
+    // Close over it takes the press
+    const close = await rect(sheet.getByRole("button", { name: "Close" }))
+    const middle = { x: close.left + close.width / 2, y: close.top + close.height / 2 }
+    expect(middle.y).toBeGreaterThan(band.top)
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Close"]') != null, middle)).toBe(true)
+    // The picture's red at its top, the sheet's color at its foot, the symbol in white
+    const scale = await page.evaluate(() => devicePixelRatio)
+    const x = Math.round((behind.frame.left + behind.frame.width / 2) * scale)
+    const [top, foot, ground] = await pixels(page, [
+      [x, Math.round((band.top + band.height * 0.15) * scale)],
+      [x, Math.ceil(band.bottom * scale) - 1],
+      [x, Math.round((behind.body.top + behind.body.height / 2) * scale)],
+    ])
+    expect(top[0]).toBeGreaterThan(200)
+    expect(top[1]).toBeLessThan(110)
+    for (const [index, level] of foot.entries()) expect(Math.abs(level - ground[index])).toBeLessThanOrEqual(3)
+    const ink = await page.getByTestId("hero-symbol").evaluate((node) => {
+      const path = node.querySelector("path") ?? node
+      const style = getComputedStyle(path)
+      return [style.fill, style.stroke]
+    })
+    expect(ink.some((paint) => paint === "rgb(255, 255, 255)")).toBe(true)
+  })
+
   test(`a sheet's hero media starts at its top edge with no Close over it (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-fixed-hero-sheet").click()
