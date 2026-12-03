@@ -262,7 +262,9 @@ for (const platform of ["ios", "android"] as const) {
    * down to the hero's foot, behind the symbol (white) and the words, fading into the sheet over its whole height; it
    * takes no room, the sheet laid out as the symbol's hero.
    */
-  test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform})`, async ({ page }) => {
+  for (const kept of [false, true]) {
+  test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
+    const suffix = kept ? "-kept" : ""
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const sheet = page.getByTestId("hero-sheet")
     const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
@@ -277,13 +279,13 @@ for (const platform of ["ios", "android"] as const) {
       ])
       return { frame, title, symbol, body, done }
     }
-    await page.getByTestId("open-symbol-hero-sheet").click()
+    await page.getByTestId(`open-symbol${suffix}-hero-sheet`).click()
     await expect(page.getByTestId("hero-symbol")).toBeVisible()
     const alone = await place()
     await expect(page.getByTestId("hero-sheet-hero-media")).toHaveCount(0)
     await page.getByTestId("hero-sheet-done").click()
     await expect(sheet.getByRole("dialog")).toHaveCount(0)
-    await page.getByTestId("open-backdrop-hero-sheet").click()
+    await page.getByTestId(`open-backdrop${suffix}-hero-sheet`).click()
     const media = page.getByTestId("hero-sheet-hero-media")
     await expect(media).toBeAttached()
     const behind = await place()
@@ -300,10 +302,12 @@ for (const platform of ["ios", "android"] as const) {
     expect(band.bottom).toBeGreaterThan(behind.title.bottom)
     expect(band.bottom).toBeLessThanOrEqual(behind.body.top + 0.5)
     // Close over it takes the press
-    const close = await rect(sheet.getByRole("button", { name: "Close" }))
-    const middle = { x: close.left + close.width / 2, y: close.top + close.height / 2 }
-    expect(middle.y).toBeGreaterThan(band.top)
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Close"]') != null, middle)).toBe(true)
+    if (!kept) {
+      const close = await rect(sheet.getByRole("button", { name: "Close" }))
+      const middle = { x: close.left + close.width / 2, y: close.top + close.height / 2 }
+      expect(middle.y).toBeGreaterThan(band.top)
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Close"]') != null, middle)).toBe(true)
+    }
     // The picture's red at its top, the sheet's color at its foot, the symbol in white
     const scale = await page.evaluate(() => devicePixelRatio)
     const x = Math.round((behind.frame.left + behind.frame.width / 2) * scale)
@@ -322,6 +326,7 @@ for (const platform of ["ios", "android"] as const) {
     })
     expect(ink.some((paint) => paint === "rgb(255, 255, 255)")).toBe(true)
   })
+  }
 
   test(`a sheet's hero media starts at its top edge with no Close over it (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })

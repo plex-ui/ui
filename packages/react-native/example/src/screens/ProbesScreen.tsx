@@ -45,7 +45,9 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol">(false)
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept">(false)
+  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept"
+  const heroSymbol = heroSheet === "symbol" || heroSheet === "symbol-kept"
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
   const [paged, setPaged] = useState(false)
@@ -749,14 +751,21 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setHeroSheet("symbol")} testID="open-symbol-hero-sheet">
         {"What's New, a symbol"}
       </Button>
+      {/* Not dismissible: on Android no bar, the grip's room over the picture */}
+      <Button size="sm" onPress={() => setHeroSheet("backdrop-kept")} testID="open-backdrop-kept-hero-sheet">
+        {"What's New, on its picture, kept"}
+      </Button>
+      <Button size="sm" onPress={() => setHeroSheet("symbol-kept")} testID="open-symbol-kept-hero-sheet">
+        {"What's New, a symbol, kept"}
+      </Button>
       <BottomSheet
         open={heroSheet !== false}
         onOpenChange={(open) => setHeroSheet(open ? "closable" : false)}
-        dismissible={heroSheet !== "fixed"}
+        dismissible={heroSheet !== "fixed" && heroSheet !== "backdrop-kept" && heroSheet !== "symbol-kept"}
         hero={{
-          media: heroSheet === "symbol" ? undefined : <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
-          mediaPlacement: heroSheet === "backdrop" ? "backdrop" : undefined,
-          icon: heroSheet === "backdrop" || heroSheet === "symbol" ? <Heart testID="hero-symbol" /> : undefined,
+          media: heroSymbol ? undefined : <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
+          mediaPlacement: heroBehind ? "backdrop" : undefined,
+          icon: heroBehind || heroSymbol ? <Heart testID="hero-symbol" /> : undefined,
           // 4:3 on a 393 phone ends the media inside a pixel (294.75)
           mediaAspectRatio: 4 / 3,
           mediaEdge: heroSheet === "page" || heroSheet === "actions" ? "edge" : undefined,

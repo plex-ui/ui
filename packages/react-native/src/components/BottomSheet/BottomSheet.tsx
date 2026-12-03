@@ -844,6 +844,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const bleed = hero?.media != null && hero.mediaPlacement !== "backdrop" && !drawer && !searching
   // A backdrop lies behind the hero from the sheet's top and takes no room: the content keeps a symbol hero's top
   const backdrop = hero?.media != null && hero.mediaPlacement === "backdrop" && !drawer && !searching
+  // Where the content's top stands, when the app's contentStyle sets it; Android's grip, over a backdrop, in the content
+  const appTop = ownPaddingTop(contentStyle)
+  const gripInContent = backdrop && android && !bar
   // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
   // the sheet's rounded corners, and paints a rectangle over them
   const topCorners = { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }
@@ -870,7 +873,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
         {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle */}
         <Animated.View onLayout={onTrailingLayout} style={[styles.androidTrailing, items?.trailing]}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</Animated.View>
       </Animated.View>
-    ) : bleed ? null : (
+    ) : bleed || backdrop ? null : (
       <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidGrip} />
     )
   ) : bar ? (
@@ -1046,6 +1049,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
               ]
             : iosContent,
           contentStyle,
+          // A backdrop from the sheet's top with no bar on Android: the grip's room taken into the content, so the media
+          // reaches over it and everything else stands where it does with the grip
+          gripInContent ? { paddingTop: (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height } : null,
         ]}
         keyboardShouldPersistTaps="handled"
         bounces={false}
@@ -1055,7 +1061,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
             hero={hero}
             id={titleId}
             media={bleed}
-            backdrop={backdrop ? contentTop(contentStyle, android ? (bar ? androidBarHeight + 2 : styles.androidContent.paddingTop) : iosContent.paddingTop) : null}
+            backdrop={backdrop ? (gripInContent ? (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height : (appTop ?? (android ? androidBarHeight + 2 : iosContent.paddingTop))) : null}
             inline={android ? androidInline : IOS_BAR_INSET}
             actionsInline={android ? androidInline : IOS_ACTION_SIDE - floatInset}
             background={background}
@@ -1906,11 +1912,10 @@ function HeroFade({ fill, fade = HERO_FADE }: { fill: string; fade?: Fade }) {
   )
 }
 
-/** How far under the sheet's top its content starts: the sheet's own top, or the one an app's `contentStyle` sets. */
-function contentTop(style: StyleProp<ViewStyle>, own: number) {
-  const flat = StyleSheet.flatten(style) as ViewStyle | undefined
-  const set = flat?.paddingTop ?? flat?.paddingVertical ?? flat?.padding
-  return typeof set === "number" ? set : own
+/** A `paddingTop` an app's `contentStyle` sets (a shorthand there gives way to the sheet's own, a `paddingTop`). */
+function ownPaddingTop(style: StyleProp<ViewStyle>) {
+  const set = (StyleSheet.flatten(style) as ViewStyle | undefined)?.paddingTop
+  return typeof set === "number" ? set : undefined
 }
 
 /** The least room of a sheet's title between its bar's places, before the leading one stops mirroring the trailing. */

@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.111.1 (2026-12-04)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: the media now starts at the sheet's top in two cases where 0.111.0 left a strip above it:
+  - a sheet that is not dismissible on Android, which has no bar: the backdrop now covers the grip's room;
+  - a sheet whose `contentStyle` sets only a padding shorthand: the sheet's own top padding still applies.
+
+  The layout stays the symbol hero's.
+
+---
+
 ## @plexui/react-native 0.111.0 (2026-12-04)
 
 ### Added
