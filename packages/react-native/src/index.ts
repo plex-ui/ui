@@ -93,7 +93,7 @@ export {
   type SystemKeyboardProps,
 } from "./components/SystemKeyboard/SystemKeyboard"
 export { useKeyboardInset } from "./internal/keyboard"
-export { titleDescriptionGap, titleGapToken, type TextLine } from "./internal/titleGap"
+export { rowGapToken, titleDescriptionGap, titleGapToken, titleStepToken, type TextLine } from "./internal/titleGap"
 export { SignInButton, type SignInAction, type SignInButtonProps, type SignInProvider } from "./components/SignInButton/SignInButton"
 export { Checkbox, type CheckboxProps } from "./components/Checkbox/Checkbox"
 export { RadioGroup, type RadioGroupItemProps, type RadioGroupProps } from "./components/RadioGroup/RadioGroup"

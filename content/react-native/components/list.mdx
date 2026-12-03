@@ -258,7 +258,7 @@ Returns `{ rowInset, radius }`: where a row's text starts and the section's corn
 
 <PropsTable data={[
   { prop: "label", type: "ReactNode", description: "The row's text" },
-  { prop: "description", type: "ReactNode", description: "Secondary text under the label" },
+  { prop: "description", type: "ReactNode", description: "Secondary text under the label: touching it on iOS, as Settings, 4 under it on Android; a brand sets that gap with --list-row-description-gap and --list-row-description-gap-android, and the row grows by it, keeping its padding" },
   { prop: "leading", type: "ReactNode", description: "A symbol at the start" },
   { prop: "leadingColor", type: "string", description: "The fill of the leading tile, where the symbol turns white" },
   { prop: "leadingSize", type: "number", description: "The leading picture's size when it is not a symbol (a 40 photo): the row takes its height from the first frame. Without it the row reads the picture before its first frame where it can (the web, the new architecture), else on layout" },

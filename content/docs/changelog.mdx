@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.110.0 (2026-12-03)
+
+### Added
+
+- Titles over descriptions: a brand can now keep a description further from its title than its own lines stand apart. `--title-description-step` (iOS) and `--title-description-step-android` (Android), 0 by default, add that many points to the face-to-face least of every pair that goes through `titleDescriptionGap`:
+  - [`List`](/react-native/components/list) rows and section headers;
+  - the labels of [`Checkbox`](/react-native/components/checkbox), [`RadioGroup`](/react-native/components/radio-group) and [`Switch`](/react-native/components/switch);
+  - [`Card`](/react-native/components/card), [`Tip`](/react-native/components/tip), [`Alert`](/react-native/components/alert), [`Toast`](/react-native/components/toast), [`EmptyMessage`](/react-native/components/empty-message) and [`ConversationList`](/react-native/components/conversation-list);
+  - [`Message`](/react-native/components/message): the `author` over the message's first line. Without a step it keeps the messenger's measured baselines;
+  - an app's own pairs that call `titleDescriptionGap`.
+
+  With a step of 2, the painted gap under the title is larger than any gap between the description's lines in all of them, in Inter and in a fallback face. `titleStepToken(theme)` names the token for the platform.
+- [`List`](/react-native/components/list): a row's gap between its label and its description is now a token, `--list-row-description-gap` (iOS, 0) and `--list-row-description-gap-android` (Android, 4). Android rows now also go through `titleDescriptionGap`. A larger gap makes the row taller and keeps its padding. `rowGapToken(theme)` names the token for the platform.
+
+Nothing moves unless a brand sets one of these tokens.
+
+---
+
 ## @plexui/react-native 0.109.4 (2026-12-03)
 
 ### Fixed

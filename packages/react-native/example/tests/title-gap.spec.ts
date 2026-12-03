@@ -77,3 +77,157 @@ for (const engine of ["chromium", "webkit"] as const) {
     }
   }
 }
+
+/** The probe's pairs: a list row, a checkbox's and a switch's label, a card's header, a tip, an alert and a message's author. */
+const STEP_KINDS = ["list", "checkbox", "switch", "card", "tip", "alert", "message"] as const
+const STEP_WORDS = "Replies, likes and new matches show up here right away, with a sound and a badge on the app's icon."
+
+/** A pair in a probe's part: the title's and the description's boxes, and the face to face gaps (`measure`'s). */
+async function pairIn(page: Page, testID: string) {
+  return page.evaluate(
+    ({ testID, words }) => {
+      const root = document.querySelector(`[data-testid="${testID}"]`)!
+      // The deepest element that holds the words (a message's keeps the time's room after them)
+      const deepest = (words: string) => {
+        const holds = (node: Element) => node.textContent?.startsWith(words) === true
+        return Array.from(root.querySelectorAll("*")).find((node) => holds(node) && !Array.from(node.children).some(holds))!
+      }
+      const description = deepest(words)
+      const title = deepest("Typography gap")
+      const lines = (element: Element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        const byLine = new Map<number, { top: number; bottom: number }>()
+        for (const rect of Array.from(range.getClientRects()).filter((each) => each.width > 0)) {
+          const key = Math.round(rect.top)
+          const line = byLine.get(key)
+          byLine.set(key, line ? { top: Math.min(line.top, rect.top), bottom: Math.max(line.bottom, rect.bottom) } : { top: rect.top, bottom: rect.bottom })
+        }
+        return [...byLine.values()].sort((a, b) => a.top - b.top)
+      }
+      const titleLines = lines(title)
+      const descriptionLines = lines(description)
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect()
+        return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }
+      }
+      return {
+        title: box(title),
+        description: box(description),
+        lines: descriptionLines.length,
+        // The title's last line box and the description's, top to bottom, where their ink is looked for
+        boxes: [titleLines[titleLines.length - 1], ...descriptionLines],
+        apart: descriptionLines[0].top - titleLines[titleLines.length - 1].bottom,
+        lineGap: descriptionLines[1].top - descriptionLines[0].bottom,
+      }
+    },
+    { testID, words: STEP_WORDS },
+  )
+}
+
+/**
+ * The painted gaps of a pair, in device pixels: in each line box (the title's last, the description's), the rows of a
+ * screenshot where any pixel stands off the background; the title's ink to the description's first line's, and the
+ * widest gap between the description's own lines' ink.
+ */
+async function paintedGaps(page: Page, pair: Awaited<ReturnType<typeof pairIn>>) {
+  const left = Math.floor(Math.min(pair.title.left, pair.description.left))
+  const top = Math.floor(pair.boxes[0].top)
+  const clip = { x: left, y: top, width: Math.ceil(Math.max(pair.title.right, pair.description.right)) - left, height: Math.ceil(pair.description.bottom) - top }
+  const shot = (await page.screenshot({ clip })).toString("base64")
+  const scale = 2
+  const lines = pair.boxes.map((line) => ({ from: Math.round((line.top - top) * scale), to: Math.round((line.bottom - top) * scale) }))
+  return page.evaluate(
+    async ({ shot, lines }) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${shot}`
+      await image.decode()
+      const canvas = document.createElement("canvas")
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext("2d")!
+      context.drawImage(image, 0, 0)
+      const { data, width, height } = context.getImageData(0, 0, image.width, image.height)
+      // The background: the clip's top left pixel, over the title's words in its line box
+      const background = [data[0], data[1], data[2]]
+      const inked = (row: number) => {
+        for (let x = 0; x < width; x += 1) {
+          const at = (row * width + x) * 4
+          if (Math.max(...background.map((value, channel) => Math.abs(data[at + channel] - value))) > 40) return true
+        }
+        return false
+      }
+      const ink = lines.map(({ from, to }) => {
+        const rows = []
+        for (let row = Math.max(0, from); row < Math.min(height, to); row += 1) if (inked(row)) rows.push(row)
+        return { top: rows[0], bottom: rows[rows.length - 1] + 1 }
+      })
+      const gaps = ink.slice(1).map((line, index) => line.top - ink[index].bottom)
+      return { lines: ink.length, apart: gaps[0], inside: Math.max(...gaps.slice(1)) }
+    },
+    { shot, lines },
+  )
+}
+
+for (const platform of ["ios", "android"] as const) {
+  for (const engine of ["chromium", "webkit"] as const) {
+    test(`a brand's step keeps every pair's description further under its title's words than its own lines, painted too (${platform}, ${engine})`, async ({ page, playwright, baseURL }) => {
+      const browser = engine === "webkit" ? await playwright.webkit.launch() : null
+      const tab = browser ? await browser.newPage({ baseURL, viewport: page.viewportSize(), deviceScaleFactor: 2 }) : page
+      try {
+        await openGallery(tab, { platform, scheme: "light", screen: "probes" })
+        await tab.getByTestId("open-title-step").click()
+        for (const kind of STEP_KINDS) {
+          const look = async (testID: string) => {
+            await tab.getByTestId(testID).scrollIntoViewIfNeeded()
+            const pair = await pairIn(tab, testID)
+            return { ...pair, painted: await paintedGaps(tab, pair) }
+          }
+          const off = await look(`step-off-${kind}`)
+          const on = await look(`step-on-${kind}`)
+          const face = await look(`step-face-${kind}`)
+          expect(on.lines, kind).toBeGreaterThan(1)
+          // Never closer than the kit's own gap
+          expect(on.apart, kind).toBeGreaterThanOrEqual(off.apart - 0.01)
+          // Face to face 2 further than the description's lines, as an iPhone sets a face's ascent and descent
+          // (Chromium rounds them to whole pixels)
+          if (engine === "webkit") expect(on.apart, kind).toBeGreaterThanOrEqual(on.lineGap + 2 - 0.01)
+          // Painted, in Inter and in Arial: the title's words to the description's first line further than any of its
+          // lines to the next
+          for (const [name, pair] of [["inter", on], ["arial", face]] as const) {
+            expect(pair.painted.lines, `${kind} ${name}`).toBe(pair.lines + 1)
+            expect(pair.painted.apart, `${kind} ${name}: ${pair.painted.apart} over ${pair.painted.inside}`).toBeGreaterThan(pair.painted.inside)
+          }
+        }
+      } finally {
+        await browser?.close()
+      }
+    })
+  }
+
+  test(`a brand's row gap stands a list row's description under its label, the row taller by it (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-title-step").click()
+    await page.getByTestId("row-gap-on-row").scrollIntoViewIfNeeded()
+    const measureRow = (testID: string) =>
+      page.getByTestId(testID).evaluate((row) => {
+        const texts = Array.from(row.querySelectorAll("*")).filter((node) => node.children.length === 0 && (node.textContent === "Row gap" || node.textContent === "One line"))
+        const label = texts.find((node) => node.textContent === "Row gap")!.getBoundingClientRect()
+        const description = texts.find((node) => node.textContent === "One line")!.getBoundingClientRect()
+        const box = row.getBoundingClientRect()
+        return { height: box.height, above: label.top - box.top, below: box.bottom - description.bottom, gap: description.top - label.bottom }
+      })
+    // The kit's own: 1/3 on iOS (17/22 over 15/20, face to face), 4 on Android
+    const settled = platform === "ios" ? 1 / 3 : 4
+    for (const row of ["row", "row-switch"]) {
+      const off = await measureRow(`row-gap-off-${row}`)
+      const on = await measureRow(`row-gap-on-${row}`)
+      expect(off.gap, row).toBeCloseTo(settled, 1)
+      expect(on.gap, row).toBeCloseTo(6, 1)
+      // The text keeps its padding: the row grows by what the gap adds
+      expect(on.above, row).toBeCloseTo(off.above, 1)
+      expect(on.below, row).toBeCloseTo(off.below, 1)
+      expect(on.height - off.height, row).toBeCloseTo(6 - settled, 1)
+    }
+  })
+}

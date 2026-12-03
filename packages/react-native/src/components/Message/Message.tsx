@@ -21,6 +21,7 @@ import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-nati
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
 import { flattenChildren, textOf } from "../../internal/children"
 import { useRTL } from "../../internal/direction"
+import { titleDescriptionGap, titleStepToken } from "../../internal/titleGap"
 import { NO_HOLD } from "../../internal/noSelect"
 import { Pressable } from "../../internal/Pressable"
 import { nativeDriver } from "../../internal/transition"
@@ -229,6 +230,9 @@ function metrics(theme: Theme): Metrics {
   const authorSize = theme.length("--message-author-font-size", 14)
   const authorLineHeight = theme.length("--message-author-line-height", 17)
   const authorBaseline = theme.length("--message-author-baseline", 19)
+  // The words' first baseline 40.67 under the bubble's top, the name's 19; under a brand's step (titleStepToken) the
+  // name and the words stand as a title and its description, that much further than face to face
+  const authorGap = theme.length("--message-author-text-baseline", 122 / 3) - authorBaseline - (authorLineHeight - baselineIn(authorLineHeight, authorSize)) - baseline
   return {
     gutter,
     far: ios ? theme.length("--message-gutter-far", 41) : gutter,
@@ -259,7 +263,7 @@ function metrics(theme: Theme): Metrics {
     authorLineHeight,
     // The name's line set by its baseline, the words' first by theirs: the name's box from its top, the words' after it
     authorTop: authorBaseline - baselineIn(authorLineHeight, authorSize),
-    authorGap: theme.length("--message-author-text-baseline", 122 / 3) - authorBaseline - (authorLineHeight - baselineIn(authorLineHeight, authorSize)) - baseline,
+    authorGap: theme.length(titleStepToken(theme), 0) > 0 ? titleDescriptionGap(theme, { fontSize: authorSize, lineHeight: authorLineHeight }, { fontSize, lineHeight }, authorGap) : authorGap,
   }
 }
 

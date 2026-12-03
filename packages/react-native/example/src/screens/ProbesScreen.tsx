@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -1097,6 +1097,8 @@ export function ProbesScreen() {
           testID="lead-tip-image"
         />
       </View>
+      {/* Last, so its heights move nothing above it */}
+      <TitleStepProbe />
     </View>
   )
 }
@@ -1803,6 +1805,74 @@ function CardTitleProbe() {
         </Card.Content>
       </Card>
       <Text variant="footnote" color="secondary" testID="card-opens-state">{`Opened ${opened}, saved ${saved}`}</Text>
+    </View>
+  )
+}
+
+/** Words long enough to wrap: lines with ascenders and descenders, under a title with descenders. */
+const STEP_WORDS = "Replies, likes and new matches show up here right away, with a sound and a badge on the app's icon."
+/** A brand's step (2 on each platform): each pair's description further under its title's words than its own lines apart. */
+const STEP_TOKENS = { "--title-description-step": "2px", "--title-description-step-android": "2px" }
+/** A brand's row gap (6 on each platform): a list row's label 6 over its description's line box. */
+const ROW_GAP_TOKENS = { "--list-row-description-gap": "6px", "--list-row-description-gap-android": "6px" }
+
+/**
+ * Titles over descriptions, as the kit sets them and under a brand's step (in Inter and in a fallback face), and list
+ * rows under a brand's own gap.
+ */
+function TitleStepProbe() {
+  // Drawn on a press, so the screen's other probes keep their frames
+  const [shown, setShown] = useState(false)
+  const pairs = (prefix: string) => (
+    <View style={{ gap: 8 }}>
+      <List testID={`${prefix}-list`}>
+        <ListItem label="Typography gap" description={STEP_WORDS} />
+      </List>
+      <View testID={`${prefix}-checkbox`}>
+        <Checkbox label="Typography gap" description={STEP_WORDS} />
+      </View>
+      <View testID={`${prefix}-switch`}>
+        <Switch label="Typography gap" description={STEP_WORDS} labelPosition="start" />
+      </View>
+      <Card testID={`${prefix}-card`}>
+        <Card.Header>
+          <Card.Title>Typography gap</Card.Title>
+          <Card.Description>{STEP_WORDS}</Card.Description>
+        </Card.Header>
+      </Card>
+      <View testID={`${prefix}-tip`}>
+        <Tip title="Typography gap" description={STEP_WORDS} />
+      </View>
+      <View testID={`${prefix}-alert`}>
+        <Alert title="Typography gap" description={STEP_WORDS} />
+      </View>
+      <View testID={`${prefix}-message`}>
+        <Message author="Typography gap">{STEP_WORDS}</Message>
+      </View>
+    </View>
+  )
+  const rows = (prefix: string) => (
+    <List testID={`${prefix}-rows`}>
+      <ListItem label="Row gap" description="One line" testID={`${prefix}-row`} />
+      <ListItem label="Row gap" description="One line" trailing={<Switch accessibilityLabel="Row gap" />} testID={`${prefix}-row-switch`} />
+    </List>
+  )
+  if (!shown)
+    return (
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="open-title-step">
+        Show title steps
+      </Button>
+    )
+  return (
+    <View style={{ gap: 8 }}>
+      {pairs("step-off")}
+      <ThemeProvider brand={{ tokens: STEP_TOKENS }}>{pairs("step-on")}</ThemeProvider>
+      {/* A fallback face, shorter than Inter over and under its words */}
+      <ThemeProvider brand={{ tokens: STEP_TOKENS }} fonts={{ sans: "Arial" }}>
+        {pairs("step-face")}
+      </ThemeProvider>
+      {rows("row-gap-off")}
+      <ThemeProvider brand={{ tokens: ROW_GAP_TOKENS }}>{rows("row-gap-on")}</ThemeProvider>
     </View>
   )
 }
