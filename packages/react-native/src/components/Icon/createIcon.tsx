@@ -9,6 +9,12 @@ export type IconProps = {
   size?: number
   /** Defaults to the color of the surrounding control's label, else the primary text color. */
   color?: string
+  /** Stroke width in the icon's viewBox units. Lucide uses its original stroke geometry when set; filled shapes keep their fill. */
+  strokeWidth?: number
+  /** Lucide's original strokes: thin (1), regular (2), or semibold (2.5), scaled with the icon. Explicit strokeWidth wins. */
+  weight?: "thin" | "regular" | "semibold"
+  /** Keep the stroke width in display points as size changes. Lucide uses its original default width (2) when strokeWidth and weight are omitted. */
+  absoluteStrokeWidth?: boolean
   style?: StyleProp<ViewStyle>
   /** Names the icon for assistive technologies; without it the icon is decorative and hidden from them. */
   accessibilityLabel?: string
@@ -49,7 +55,7 @@ const ELEMENTS: Record<string, ComponentType<never>> = {
   polygon: Polygon as unknown as ComponentType<never>,
 }
 
-function renderNodes(nodes: IconNode[], color: string, accent: string, keyPrefix = "", strokeScale = 1): ReactNode[] {
+function renderNodes(nodes: IconNode[], color: string, accent: string, keyPrefix = "", strokeScale = 1, strokeWidth?: number): ReactNode[] {
   return nodes.map(([tag, props, children], index) => {
     const resolved: Record<string, string | number> = {}
     for (const [name, value] of Object.entries(props)) {
@@ -58,14 +64,17 @@ function renderNodes(nodes: IconNode[], color: string, accent: string, keyPrefix
           ? value === 0
             ? color
             : accent
-          : name === "strokeWidth" && strokeScale !== 1
-            ? Number(value) * strokeScale
+          : name === "strokeWidth" && (strokeWidth != null || strokeScale !== 1)
+            ? strokeWidth != null ? strokeWidth * strokeScale : Number.isFinite(Number(value)) ? Number(value) * strokeScale : value
             : value
     }
+    if (strokeWidth != null && resolved.stroke != null && resolved.stroke !== "none") resolved.strokeWidth = strokeWidth * strokeScale
+    // A zero-width stroke must disappear on Core Graphics too, where a zero line width can draw a hairline.
+    if (resolved.strokeWidth === 0 && resolved.stroke != null) resolved.stroke = "none"
     const element = ELEMENTS[tag]
     if (!element) return null
     const key = `${keyPrefix}${index}`
-    return createElement(element, { key, ...resolved } as never, children ? renderNodes(children, color, accent, `${key}.`, strokeScale) : undefined)
+    return createElement(element, { key, ...resolved } as never, children ? renderNodes(children, color, accent, `${key}.`, strokeScale, strokeWidth) : undefined)
   })
 }
 
@@ -84,12 +93,21 @@ const webA11y = (label: string | undefined) =>
   (label ? { role: "img", "aria-label": label } : { "aria-hidden": true, focusable: "false" }) as Record<string, unknown>
 
 /** Makes an icon component from its SVG data (scripts/build-icons.mjs writes one per icon of the shared sets). */
-export function createIcon(name: string, viewBox: string, nodes: IconNode[]): IconComponent {
-  const Icon = memo(function Icon({ size, color, style, accessibilityLabel, testID }: IconProps) {
+export function createIcon(name: string, viewBox: string, nodes: IconNode[], strokeNodes?: IconNode[]): IconComponent {
+  const viewWidth = Number(viewBox.trim().split(/[\s,]+/)[2])
+  const Icon = memo(function Icon({ size, color, strokeWidth, weight, absoluteStrokeWidth = false, style, accessibilityLabel, testID }: IconProps) {
     const theme = useTheme()
     const defaults = useContext(IconContext)
     const px = size ?? defaults.size ?? 24
     const fill = color ?? defaults.color ?? theme.colors.text
+    const width = typeof strokeWidth === "number" && Number.isFinite(strokeWidth) && strokeWidth >= 0 ? strokeWidth : undefined
+    const ownWeight = weight === "thin" || weight === "regular" || weight === "semibold" ? weight : undefined
+    const customStroke = width != null || absoluteStrokeWidth || ownWeight != null
+    const drawing = customStroke && strokeNodes ? strokeNodes : nodes
+    // Match Lucide's absoluteStrokeWidth without relying on SVG vector-effect support on native platforms.
+    const chosenWeight = ownWeight ?? (absoluteStrokeWidth ? "regular" : defaults.weight)
+    const weightScale = width != null ? 1 : chosenWeight === "thin" ? 0.5 : chosenWeight === "semibold" ? 1.25 : 1
+    const strokeScale = weightScale * (absoluteStrokeWidth && px > 0 && Number.isFinite(px) && viewWidth > 0 && Number.isFinite(viewWidth) ? viewWidth / px : 1)
     return (
       <Svg
         width={px}
@@ -101,7 +119,7 @@ export function createIcon(name: string, viewBox: string, nodes: IconNode[]): Ic
         testID={testID}
         {...(Platform.OS === "web" ? webA11y(accessibilityLabel) : nativeA11y(accessibilityLabel))}
       >
-        {renderNodes(nodes, fill, theme.colors.accent, "", defaults.weight === "semibold" ? 1.25 : 1)}
+        {renderNodes(drawing, fill, theme.colors.accent, "", strokeScale, width)}
       </Svg>
     )
   }) as unknown as IconComponent

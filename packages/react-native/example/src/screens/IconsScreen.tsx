@@ -6,7 +6,10 @@ import LucideCamera from "@plexui/react-native/icons/lucide/Camera"
 import LucideHeart from "@plexui/react-native/icons/lucide/Heart"
 import TablerBell from "@plexui/react-native/icons/tabler/Bell"
 import TablerStar from "@plexui/react-native/icons/tabler/Star"
+import { useContext } from "react"
 import { Labeled, Row, Section } from "../demo"
+import { LinkContext } from "../settings"
+import { IconStrokeSample } from "./IconStrokeSample"
 
 const SAMPLE = [
   "Search", "Plus", "CheckMd", "Bell", "Heart", "Home", "SettingsCog", "Share", "Copy", "Download",
@@ -16,11 +19,13 @@ const SAMPLE = [
 
 export function IconsScreen() {
   const theme = useTheme()
+  const link = useContext(LinkContext)
   const set = Plex as Record<string, IconComponent | undefined>
   const icons = SAMPLE.flatMap((name) => {
     const Icon = set[name]
     return Icon ? [[name, Icon] as const] : []
   })
+  if (link?.open === "icon-strokes") return <IconStrokeSample />
   return (
     <>
       <Section title="Plex UI set" note={`${Object.keys(Plex).length} icons from @plexui/react-native/icons`}>

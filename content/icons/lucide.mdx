@@ -1,6 +1,6 @@
 ---
 title: Lucide
-description: Lucide React icon library — 1,910 clean line icons plus a 373-icon experimental Lab set, ISC-licensed, used across Plex UI projects
+description: Lucide icons for React and React Native, with adjustable strokes and a filled-outline option.
 ---
 
 import { IconVariantTabs, IconVariant } from '@/components/docs/IconVariantTabs';
@@ -14,3 +14,18 @@ import { IconBrowser } from '@/components/docs/IconBrowser/IconBrowser';
     <IconBrowser library="lucide-lab" />
   </IconVariant>
 </IconVariantTabs>
+
+## React Native
+
+The same Lucide symbols are available from `@plexui/react-native/icons/lucide`. Set `weight="thin"` (or `strokeWidth={1}`) to use the
+original strokes, as with Outlined off in this catalog. Add `absoluteStrokeWidth` to keep that width when the icon
+grows. Without stroke or weight props, the existing filled-outline drawing stays unchanged.
+
+```tsx
+import { Sun, Sparkle } from "@plexui/react-native/icons/lucide"
+
+<Sun strokeWidth={1} />
+<Sparkle strokeWidth={1} absoluteStrokeWidth />
+```
+
+Size and color follow the surrounding Plex component. See the [React Native icon API](/react-native/components#icons).

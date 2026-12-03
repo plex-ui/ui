@@ -79,6 +79,33 @@ UI's own colors and radii (a stand-in for a system prompt, which is in the syste
 `useTheme()` gives any token resolved for the current scheme: `theme.color("--color-text")`,
 `theme.length("--button-size-md")`, and Material 3 roles on `theme.material`.
 
+## Icons
+
+Import Lucide icons from `@plexui/react-native/icons/lucide`, or use a deep import such as
+`@plexui/react-native/icons/lucide/Sun`. The existing filled-outline drawing remains the default.
+Set `weight="thin"` for a thin contour, or `strokeWidth` to use the original Lucide stroke geometry, matching the catalog with Outlined off:
+
+```tsx
+import { Sun, Sparkle } from "@plexui/react-native/icons/lucide"
+
+<Sun strokeWidth={1} />
+<Sparkle strokeWidth={1} absoluteStrokeWidth />
+```
+
+`strokeWidth` is in the 24-unit Lucide viewBox, so its visible thickness normally scales with `size`.
+`absoluteStrokeWidth` keeps it in display points instead, using the explicit size or the surrounding control's
+icon size. With neither `strokeWidth` nor an explicit `weight`, `absoluteStrokeWidth` uses Lucide's default of 2. A supplied width wins over the
+surrounding control's weight. A width of 0 hides the strokes; negative and non-finite widths are ignored. Filled
+parts of a source icon keep their fill.
+
+Use semantic `weight="thin"`, `"regular"` or `"semibold"` for the original Lucide strokes at 1, 2 or 2.5 units.
+An explicit `strokeWidth` takes priority. With neither stroke nor weight props, existing filled outlines stay unchanged.
+
+For a large, thin sheet mark, pass `<Sun weight="thin" />` as `hero.mediaIcon`.
+The thin stroke scales with the sheet's public media-icon size (1 unit at 24, 3 points at 72).
+The sheet supplies that size and white color, so the mark needs no copied dimensions or paths.
+The same props work on iOS, Android and the web through `react-native-svg`; no DOM icon package is required.
+
 ## Components
 
 One name on every platform, as in `@plexui/ui`, in the groups of the docs' sidebar. Each has a page with its API and
