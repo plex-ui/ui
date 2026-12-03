@@ -108,12 +108,25 @@ test("a tab bar with an accessory keeps its height when it minimizes", async ({ 
 /**
  * Minimized, the accessory stands in the row beside the circles while the bar keeps its height: the fade of the
  * screen's color starts at the row's top, as an expanded bar's at its highest capsule's, and the metrics tell that top.
+ * Its curve is whole by the row's foot (over the row's 48, not 12 under it), and expanded comes in over its 60 again.
  */
-test("a minimized tab bar with an accessory fades in from its row's top, and its metrics tell that top", async ({ page }) => {
+test("a minimized tab bar with an accessory fades in from its row's top, whole by its foot, and its metrics tell that top", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "tab-bar" })
   await expect(page.getByTestId("tab-bar-accessory-metrics-minimized")).toHaveText("Capsule 48 at 28, accessory 0 0 over it, top 76")
-  const [fade, bottom] = await page.getByTestId("tab-bar-fade-minimized").evaluate((bar) => [bar.firstElementChild!.getBoundingClientRect().top, bar.getBoundingClientRect().bottom])
-  expect(bottom - fade).toBeCloseTo(76, 0)
+  const bar = page.getByTestId("tab-bar-fade-minimized")
+  // From the bar's bottom: where the fade starts and where its curve is whole
+  const fade = () =>
+    bar.evaluate((element) => {
+      const bottom = element.getBoundingClientRect().bottom
+      const veil = element.firstElementChild!
+      return { top: bottom - veil.getBoundingClientRect().top, whole: bottom - veil.firstElementChild!.getBoundingClientRect().bottom }
+    })
+  const minimized = await fade()
+  expect(minimized.top).toBeCloseTo(76, 0)
+  expect(minimized.whole).toBeCloseTo(28, 0)
+  await bar.getByRole("tab").first().click()
+  await expect(bar.getByRole("tab")).toHaveCount(5)
+  await expect.poll(async () => Math.round((await fade()).top - (await fade()).whole)).toBe(60)
 })
 
 /** useTabBarMetrics with an accessory tells where the bar's highest capsule stands: its tokens, the drawn bar's. */

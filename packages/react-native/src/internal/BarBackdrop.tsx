@@ -516,7 +516,8 @@ export function SoftTopVeil({ fill, edge, opacity }: { fill: string; edge: numbe
  * The fade under a tab bar's capsule, as apps that mute the content under their tab bar draw it (measured on one at
  * 3x): nothing above the capsule, so the rows over it stay clear; from the capsule's top the screen's color comes in
  * over 60pt (6% 5 in, 25% 21 in, 37% 32 in, 56% 42 in, 69% 51 in, 85% from 60 in) and holds to the screen's edge,
- * with no blur: the text under it stays sharp, only faint.
+ * with no blur: the text under it stays sharp, only faint. A shorter glass (a minimized bar's row of 48) takes the
+ * same curve over its own height, so the veil is whole by its foot.
  */
 const TAB_FADE: readonly [number, number][] = [
   [0, 0],
@@ -528,12 +529,24 @@ const TAB_FADE: readonly [number, number][] = [
   [0.85, 60],
 ]
 
-export function TabBarFade({ fill, top }: { fill: string; top: number | Animated.AnimatedInterpolation<number> }) {
+/** How far the tab bar's fade comes in at most: whole 60 under the glass's top. */
+export const TAB_FADE_REACH = TAB_FADE[TAB_FADE.length - 1][1]
+
+export function TabBarFade({
+  fill,
+  top,
+  reach = TAB_FADE_REACH,
+}: {
+  fill: string
+  top: number | Animated.AnimatedInterpolation<number>
+  /** How far under `top` the veil is whole: the curve's stops scale to it. */
+  reach?: number | Animated.AnimatedInterpolation<number>
+}) {
   const last = TAB_FADE[TAB_FADE.length - 1]
-  const gradient = `linear-gradient(to bottom, ${TAB_FADE.map(([alpha, at]) => `${withAlpha(fill, alpha)} ${at}px`).join(", ")})`
+  const gradient = `linear-gradient(to bottom, ${TAB_FADE.map(([alpha, at]) => `${withAlpha(fill, alpha)} ${(at / last[1]) * 100}%`).join(", ")})`
   return (
     <Animated.View pointerEvents="none" style={{ position: "absolute", top, left: 0, right: 0, bottom: 0 }}>
-      <View style={{ height: last[1], backgroundImage: gradient } as ViewStyle} />
+      <Animated.View style={[{ height: reach }, { backgroundImage: gradient } as ViewStyle]} />
       <View style={{ flex: 1, backgroundColor: withAlpha(fill, last[0]) }} />
     </Animated.View>
   )

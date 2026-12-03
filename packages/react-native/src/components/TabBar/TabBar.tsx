@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEven
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import SearchLg from "../../icons/plex/SearchLg"
-import { BarBackdrop, SoftBottomEdge, TabBarFade, ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, glassBarBlur, useAndroidGlass } from "../../internal/BarBackdrop"
+import { BarBackdrop, SoftBottomEdge, TabBarFade, TAB_FADE_REACH, ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, glassBarBlur, useAndroidGlass } from "../../internal/BarBackdrop"
 import { childrenOfType, textOf } from "../../internal/children"
 import { isRTL, physicalPadding } from "../../internal/direction"
 import { Glass } from "../../internal/Glass"
@@ -74,7 +74,7 @@ export type TabBarProps = Omit<ViewProps, "children"> & {
    * How the bar meets content under it: `soft` and `none` let content run under the capsule (on Android `soft` fades
    * the screen's color in under it, as the Android bar does), as native iOS 26 tab bars do; `fade` mutes it, as many
    * apps do on iOS: the rows over the capsule stay clear, and from its top the screen's color comes in over 60pt to
-   * 85%, held to the screen's edge, with no blur (on Android as `soft`); `hard` an opaque bar, `glass` a translucent
+   * 85% (minimized, over the row's 48, whole by its foot), held to the screen's edge, with no blur (on Android as `soft`); `hard` an opaque bar, `glass` a translucent
    * blurred one. The lines and the glass show once `scrolled` says content is under it; the fade stays drawn.
    * @default "soft"
    */
@@ -1210,6 +1210,8 @@ function TabBarRoot({
   const capsuleHeight = (min: boolean) => (min ? looks.minimized.circleSize : theme.length("--tab-bar-item-height", 54) + 2 * capsulePadding)
   const rowHeight = (min: boolean) => Math.max(capsuleHeight(min), circle ? looks[min ? "minimized" : "expanded"].circleSize : 0)
   const rowTop = (min: boolean) => looks[min ? "minimized" : "expanded"].padTop + accessoryRoom
+  // The fade whole by the glass's foot: its 60 under an expanded capsule (62), the row's 48 minimized
+  const fadeReach = (min: boolean) => Math.min(TAB_FADE_REACH, rowTop(min) + rowHeight(min) - fadeTop(min))
   // The accessory keeps one place in the tree, so its state lives through a minimize: above the capsule, or between
   // the two circles as tall as they are. The bar keeps its height either way, as TabBar.module.css
   const accessoryAt = (min: boolean) => {
@@ -1243,8 +1245,13 @@ function TabBarRoot({
       <BarBackdrop fill={veil} blur={glassBarBlur(theme)} line={theme.color("--page-bar-line")} edge="top" />
     ) : background === "fade" ? (
       // The screen's color coming in from the top of the highest capsule down: the accessory's over the tabs, and
-      // minimized the row's, the accessory beside the circles (the bar keeps the height of the accessory over them)
-      <TabBarFade fill={canvas} top={morph ? between(fadeTop(false), fadeTop(true)) : fadeTop(minimized)} />
+      // minimized the row's, the accessory beside the circles (the bar keeps the height of the accessory over them),
+      // whole by the row's foot
+      <TabBarFade
+        fill={canvas}
+        top={morph ? between(fadeTop(false), fadeTop(true)) : fadeTop(minimized)}
+        reach={morph ? between(fadeReach(false), fadeReach(true)) : fadeReach(minimized)}
+      />
     ) : null
   return (
     <TabBarContext.Provider value={context}>
