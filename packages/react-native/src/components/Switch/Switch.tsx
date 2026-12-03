@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ReactNode } from "react"
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { spaceToggles, useDescription } from "../../internal/a11y"
@@ -66,13 +66,21 @@ export const ANDROID_ROW_END = 21
 /** A switch row: the switch's 37dp view stands 22dp in from the row's end. */
 const ANDROID_SWITCH_END = 22
 
-/** The switch's place along its track, 0 off to 1 on: Android's 200ms ease-in-out, iOS's 200ms ease-out. */
+/**
+ * The switch's place along its track, 0 off to 1 on: Android's 200ms ease-in-out, iOS's 200ms ease-out. It moves only
+ * when `checked` changes: on mount and on a render with the same state nothing runs (a screen of switches pushed on a
+ * stack would otherwise time each one to where it stands, on the web every frame of its first 200ms).
+ */
 function useSwitchProgress(theme: Theme, checked: boolean) {
   const [progress] = useState(() => new Animated.Value(checked ? 1 : 0))
+  const target = useRef(checked ? 1 : 0)
   const android = theme.isAndroid
   useEffect(() => {
+    const to = checked ? 1 : 0
+    if (target.current === to) return
+    target.current = to
     const easing = android ? androidEaseInOut : Easing.out(Easing.cubic)
-    Animated.timing(progress, { toValue: checked ? 1 : 0, duration: theme.reducedMotion ? 0 : 200, easing, useNativeDriver: false }).start()
+    Animated.timing(progress, { toValue: to, duration: theme.reducedMotion ? 0 : 200, easing, useNativeDriver: false }).start()
   }, [checked, progress, android, theme.reducedMotion])
   return progress
 }
@@ -191,12 +199,17 @@ function IOSTrack({ theme, checked, disabled, color, progress, held = false }: T
   const on = (color ?? theme.selectionColor) === "accent" ? theme.color("--switch-accent-color", theme.scheme === "dark" ? "#30D158" : "#34C759") : theme.color("--switch-track-color-checked")
   const off = theme.color("--switch-track-color")
   const [lens] = useState(() => new Animated.Value(held ? 1 : 0))
+  // As the knob's place: the lens moves only when the press changes, never on mount
+  const lensTarget = useRef(held ? 1 : 0)
   useEffect(() => {
+    const to = held ? 1 : 0
+    if (lensTarget.current === to) return
+    lensTarget.current = to
     if (theme.reducedMotion) {
-      lens.setValue(held ? 1 : 0)
+      lens.setValue(to)
       return
     }
-    const animation = Animated.timing(lens, { toValue: held ? 1 : 0, duration: 200, easing: Easing.bezier(0.19, 1, 0.22, 1), useNativeDriver: false })
+    const animation = Animated.timing(lens, { toValue: to, duration: 200, easing: Easing.bezier(0.19, 1, 0.22, 1), useNativeDriver: false })
     animation.start()
     return () => animation.stop()
   }, [held, lens, theme.reducedMotion])

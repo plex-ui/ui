@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import CheckMd from "../../icons/plex/CheckMd"
@@ -96,12 +96,17 @@ function RadioGroupItem({ value, children, description, disabled: itemDisabled =
   // disabled option snaps. Android only: iOS shows a list row's checkmark, which does not animate
   const [progress] = useState(() => new Animated.Value(selected ? 1 : 0))
   const animate = theme.isAndroid && !disabled
+  // The state it last went to: it moves only when that changes, never on mount
+  const target = useRef(selected)
   useEffect(() => {
     if (theme.reducedMotion || !animate) {
+      target.current = selected
       progress.stopAnimation()
       progress.setValue(selected ? 1 : 0)
       return
     }
+    if (target.current === selected) return
+    target.current = selected
     const animation = Animated.timing(progress, { toValue: selected ? 1 : 0, duration: 200, easing: androidEaseInOut, useNativeDriver: false })
     animation.start()
     return () => animation.stop()

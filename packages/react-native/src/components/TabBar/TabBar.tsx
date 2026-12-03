@@ -599,7 +599,11 @@ function AndroidTabIcon({ icon, shown, selected, from, to }: { icon: ReactNode; 
     return () => shown.removeListener(id)
   }, [shown])
   const [filled] = useState(() => new Animated.Value(selected ? 1 : 0))
+  // It fills only when the choice changes: never on mount, where it starts at its state
+  const filledTarget = useRef(selected)
   useEffect(() => {
+    if (filledTarget.current === selected) return
+    filledTarget.current = selected
     const animation = Animated.timing(filled, { toValue: selected ? 1 : 0, duration: theme.reducedMotion ? 0 : ICON_FILL_MS, easing: Easing.linear, useNativeDriver: false })
     animation.start()
     return () => animation.stop()
@@ -642,7 +646,11 @@ function AndroidTab({
   const m = theme.material
   const selected = context.value === value
   const [shown] = useState(() => new Animated.Value(selected ? 1 : 0))
+  // It moves only when the choice changes: never on mount, where it starts at its state
+  const shownTarget = useRef(selected)
   useEffect(() => {
+    if (shownTarget.current === selected) return
+    shownTarget.current = selected
     Animated.timing(shown, { toValue: selected ? 1 : 0, duration: theme.reducedMotion ? 0 : 320, easing: DECELERATE, useNativeDriver: false }).start()
   }, [selected, shown, theme.reducedMotion])
   // The selected label is a little darker than its symbol in light (#0D7FCF under #1A91E6), the same in dark mode; a

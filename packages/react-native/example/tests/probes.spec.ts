@@ -475,6 +475,73 @@ test("a tip at a button by the screen's side points at its middle, the corner be
   expect(shape.arcs[2]).toBe(26)
 })
 
+test("a tip that keeps its corners holds its arrow clear of them, the corner beside it whole (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-tip-send-round").click()
+  const shape = await tipShape(page)
+  // Its point at least the corner's 26 and half the 47 arrow in: off the button's middle, every corner whole
+  expect(shape.point.x - shape.left).toBeCloseTo(26 + 47 / 2, 0)
+  expect(shape.arcs).toEqual([26, 26, 26, 26])
+})
+
+/** An inline tip's outline (its shape's path): its arrow's point, pointing up, and its corners' radii. */
+async function inlineTipShape(page: Page, testID: string) {
+  const outline = page.getByTestId(testID).getByTestId("tip-shape").locator("path").first()
+  await expect(outline).toBeAttached()
+  return outline.evaluate((element) => {
+    const tip = element.closest("[data-testid^='tip-corner']")!.getBoundingClientRect()
+    const svg = element.ownerSVGElement!.getBoundingClientRect()
+    const tokens = (element.getAttribute("d") ?? "").match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []
+    const counts: Record<string, number> = { M: 2, L: 2, C: 6, A: 7, Z: 0 }
+    const points: [number, number][] = []
+    const arcs: number[] = []
+    let command = ""
+    for (let index = 0; index < tokens.length; ) {
+      if (/[A-Za-z]/.test(tokens[index])) command = tokens[index++]
+      const args = tokens.slice(index, index + counts[command]).map(Number)
+      index += counts[command]
+      if (command === "Z") continue
+      if (command === "A") arcs.push(args[0])
+      points.push([args[args.length - 2], args[args.length - 1]])
+    }
+    const point = points.reduce((high, next) => (next[1] < high[1] ? next : high))
+    return { at: svg.left + point[0] - tip.left, arcs }
+  })
+}
+
+test("an inline tip's arrow by its start: TipKit's corner gives way, keepCorners holds it round and the arrow clear (ios)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("tip-corner-keep").scrollIntoViewIfNeeded()
+  const [yielding, keeping] = [await inlineTipShape(page, "tip-corner-yield"), await inlineTipShape(page, "tip-corner-keep")]
+  // TipKit's: the point as near as 19 to the side, the corner square there
+  expect(yielding.at).toBeCloseTo(47 * 0.4, 0)
+  expect(Math.min(...yielding.arcs)).toBeLessThan(1)
+  // Kept: the point 26 + 23.5 in, every corner whole
+  expect(keeping.at).toBeCloseTo(26 + 47 / 2, 0)
+  expect(Math.min(...keeping.arcs)).toBe(26)
+})
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a tip's action keeps its Button's own size, and its own width with block={false} (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("tip-compact-own").scrollIntoViewIfNeeded()
+    const [tipKit, compact, own, tip, compactTip] = await Promise.all([
+      box(page, "inline-on"),
+      box(page, "compact-upgrade"),
+      box(page, "compact-upgrade-own"),
+      box(page, "tip-compact-own"),
+      box(page, "tip-compact"),
+    ])
+    // The tip's own capsule (TipKit's 48, Material's 40) and the compact one: shorter, across its share
+    expect(tipKit.height).toBeCloseTo(platform === "ios" ? 48 : 40, 0)
+    expect(compact.height).toBeLessThanOrEqual(tipKit.height - 8)
+    expect(compact.width).toBeGreaterThan(compactTip.width / 2)
+    // Its own width: at the start, the height the same
+    expect(own.height).toBeCloseTo(compact.height, 0)
+    expect(own.width).toBeLessThan(tip.width / 2)
+  })
+}
+
 test("a tip's shadow is cast from its glass's own mask, so its rim stays even at a fractional scale (ios)", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("open-tip-send").click()
@@ -5155,5 +5222,39 @@ for (const platform of ["ios", "android"] as const) {
     // --alert-indicator-symbol-size, --alert-indicator-image-size, --tip-icon-symbol-size, --tip-icon-image-gap
     await expect(page.getByTestId("leading-tokens")).toHaveText(platform === "ios" ? "34 64 34 12" : "40 56 40 16")
     await expect(page.getByTestId("leading-tokens-brand")).toHaveText(platform === "ios" ? "30 64 34 12" : "30 56 40 16")
+  })
+}
+
+/**
+ * A control moves only when its state changes: none times its knob, its fill or its tint to where it already stands as
+ * it mounts (each would run Animated for 200 to 320ms, on the web a frame's work each, as a pushed screen draws its
+ * first frames): the switches, checkboxes and radio buttons of Controls, the tab bar's tabs, Android's segments, and
+ * the gallery's own buttons over them. A press still moves a switch.
+ */
+for (const [platform, screen] of [
+  ["ios", "controls"],
+  ["android", "controls"],
+  ["ios", "tab-bar"],
+  ["android", "tab-bar"],
+  ["android", "segmented"],
+] as const) {
+  test(`controls move nothing as they mount, only when they change (${platform}, ${screen})`, async ({ page }) => {
+    // Animated's timings and springs ask for each frame by their own onUpdate
+    await page.addInitScript(() => {
+      const counts = { frames: 0 }
+      ;(window as unknown as { animatedFrames: typeof counts }).animatedFrames = counts
+      const request = window.requestAnimationFrame.bind(window)
+      window.requestAnimationFrame = (callback) => {
+        if (callback.name === "bound onUpdate") counts.frames++
+        return request(callback)
+      }
+    })
+    await openGallery(page, { platform, scheme: "light", screen })
+    const frames = () => page.evaluate(() => (window as unknown as { animatedFrames: { frames: number } }).animatedFrames.frames)
+    await page.waitForTimeout(600)
+    expect(await frames()).toBe(0)
+    if (screen !== "controls") return
+    await page.getByRole("switch").first().click()
+    await expect.poll(frames).toBeGreaterThan(3)
   })
 }

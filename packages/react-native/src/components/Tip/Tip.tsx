@@ -55,7 +55,8 @@ type TipContentProps = {
   /**
    * `rows`: each action a row of text under a separator, in the tint (red for a danger action), as iOS tips show
    * them (text buttons in the accent on Android); `buttons`: each Button as given, in its own color and variant: on iOS capsules side by side under the
-   * message, as TipKit's actions (a gray one takes the alert's fill on a popover's glass), across the tip on Android.
+   * message, as TipKit's actions (a gray one takes the alert's fill on a popover's glass), across the tip on Android;
+   * a Button's own `size` (a compact action) and `block={false}` (its own width, at the start) win over the capsules'.
    * @default "rows"
    */
   mobileActions?: TipMobileActions
@@ -74,6 +75,13 @@ export type TipProps = TipContentProps & {
    * TipKit's does; on Android Material's caret keeps 12 from the corners. @default the edge's middle
    */
   arrowOffset?: number
+  /**
+   * Keeps the corners beside the arrow wholly round: the arrow's point stands at least the corner's radius and half
+   * the arrow from the tip's side (26 + 23.5 on iOS, 16 + 8 on Android), its foot clear of the corner, so an arrow at
+   * a control near the side stands a little off the control's middle. By default TipKit's corner gives way to it.
+   * @default false
+   */
+  keepCorners?: boolean
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -136,21 +144,23 @@ type TipArrowMetrics = ReturnType<typeof metricsOf>["arrow"]
  * tenths of the 47 arrow: its flat foot runs on past the side), the corner then square, 13 round with the point 44
  * in, the full 26 from 57 in. Material's caret keeps 12 from the corners, which stay round.
  */
-function arrowNearest(theme: Theme, arrow: TipArrowMetrics) {
+function arrowNearest(theme: Theme, arrow: TipArrowMetrics, keep?: number) {
+  // A tip that keeps its corners (`keep`, their radius) holds the arrow's foot clear of them
+  if (keep != null) return keep + arrow.width / 2
   return theme.isAndroid ? 12 + arrow.width / 2 : arrow.width * 0.4
 }
 
-function cornerBeside(theme: Theme, radius: number, at: number, arrow: TipArrowMetrics) {
-  if (theme.isAndroid) return radius
+function cornerBeside(theme: Theme, radius: number, at: number, arrow: TipArrowMetrics, keep = false) {
+  if (theme.isAndroid || keep) return radius
   const nearest = arrowNearest(theme, arrow)
   const room = Math.min(1, Math.max(0, (at - nearest) / (radius * 1.46)))
   return radius * Math.pow(room, 1.4)
 }
 
 /** The corners of a tip whose arrow stands `at` along `edge` (of a side `length` long): the two beside it give way. */
-function tipCorners(theme: Theme, edge: TipArrowEdge, at: number, length: number | null, radius: number, arrow: TipArrowMetrics): Required<GlassCorners> {
-  const near = cornerBeside(theme, radius, at, arrow)
-  const far = length == null ? radius : cornerBeside(theme, radius, length - at, arrow)
+function tipCorners(theme: Theme, edge: TipArrowEdge, at: number, length: number | null, radius: number, arrow: TipArrowMetrics, keep = false): Required<GlassCorners> {
+  const near = cornerBeside(theme, radius, at, arrow, keep)
+  const far = length == null ? radius : cornerBeside(theme, radius, length - at, arrow, keep)
   const corners = { topLeft: radius, topRight: radius, bottomRight: radius, bottomLeft: radius }
   if (edge === "bottom") Object.assign(corners, { bottomLeft: near, bottomRight: far })
   else if (edge === "top") Object.assign(corners, { topLeft: near, topRight: far })
@@ -623,14 +633,19 @@ function TipBody({ title, description, icon, iconSize = "small", actions, mobile
  * measured on the simulator): capsules side by side, 8 apart, 48 tall with a 17/22 label, two lines at most; TipKit's
  * own look is an accent one (`color="accent"`) beside iOS's Gray (`variant="outline"`, or `color="secondary"
  * variant="soft"` with the words in the text color). On a popover's glass a gray one takes the alert's fill. On Android
- * a 40dp capsule across the tip.
+ * a 40dp capsule across the tip. A Button that sets its own `size` keeps it (a compact action), and one with
+ * `block={false}` its own width.
  */
 function ActionButton({ item }: { item: ReactNode }) {
   const theme = useTheme()
   if (!isValidElement(item) || item.type !== Button) return <>{item}</>
   const button = item as ReactElement<ButtonProps>
-  if (theme.isAndroid) return cloneElement(button, { size: "lg", pill: true, block: true })
-  return cloneElement(button, { size: "xl", pill: true, block: true, labelLines: button.props.labelLines ?? 2, style: [styles.tipKitAction, button.props.style] })
+  // A Button's own size wins (a compact action, TipKit's 48 capsule's height not held), and `block={false}` keeps
+  // it its own width at the start
+  const { size, block = true } = button.props
+  const share = !block ? styles.ownWidth : size != null ? styles.tipKitActionSized : styles.tipKitAction
+  if (theme.isAndroid) return cloneElement(button, { size: size ?? "lg", pill: true, block, style: [block ? null : styles.ownWidth, button.props.style] })
+  return cloneElement(button, { size: size ?? "xl", pill: true, block, labelLines: button.props.labelLines ?? 2, style: [share, button.props.style] })
 }
 
 /**
@@ -762,7 +777,7 @@ const TipGroupContext = createContext(false)
  * symbol, actions and Close, on the card of a grouped list; `arrowEdge` adds TipKit's annotation arrow. On Android the
  * same card in the Plex Android look, laid out as Material 3's rich tooltip.
  */
-export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset, testID, style, ...content }: TipProps) {
+export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset, keepCorners = false, testID, style, ...content }: TipProps) {
   const theme = useTheme()
   const m = metricsOf(theme)
   const { arrow } = m
@@ -777,19 +792,19 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
   const room: ViewStyle | null = arrowEdge
     ? physical({ [arrowEdge === "top" ? "marginTop" : arrowEdge === "bottom" ? "marginBottom" : arrowEdge === "left" ? "marginLeft" : "marginRight"]: arrow.height })
     : null
-  const nearest = arrowNearest(theme, arrow)
+  const nearest = arrowNearest(theme, arrow, keepCorners ? m.radius : undefined)
   const at =
     arrowEdge && arrowOffset != null
       ? length != null && length > nearest * 2
         ? Math.max(nearest, Math.min(arrowOffset, length - nearest))
         : Math.max(nearest, arrowOffset)
       : undefined
-  const corners = arrowEdge && at != null ? cornerStyle(physicalCorners(tipCorners(theme, arrowEdge, at, length, m.radius, arrow))) : null
+  const corners = arrowEdge && at != null ? cornerStyle(physicalCorners(tipCorners(theme, arrowEdge, at, length, m.radius, arrow, keepCorners))) : null
   // iOS draws a tip with an arrow as one shape once it is measured (till then its card and arrow, without the rim);
   // one without an arrow keeps its card's rim
   const shape =
     !theme.isAndroid && arrowEdge && size != null && length != null ? (
-      <TipShape size={size} edge={arrowEdge} at={at ?? length / 2} corners={tipCorners(theme, arrowEdge, at ?? length / 2, length, m.radius, arrow)} arrow={arrow} fill={fill} rim={rimColor} />
+      <TipShape size={size} edge={arrowEdge} at={at ?? length / 2} corners={tipCorners(theme, arrowEdge, at ?? length / 2, length, m.radius, arrow, keepCorners)} arrow={arrow} fill={fill} rim={rimColor} />
     ) : null
   const rim = arrowEdge || groupCard ? null : cardRim
   return (
@@ -837,6 +852,8 @@ export type TipPopoverProps = TipContentProps & {
    * Android's tip is always Material's solid surface. @default "glass"
    */
   material?: "glass" | "solid"
+  /** Keeps the corners beside the arrow wholly round, the arrow clear of them, as `Tip`'s. @default false */
+  keepCorners?: boolean
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -857,6 +874,7 @@ function TipPopover({
   closeButton = true,
   closeLabel = "Close tip",
   material = "glass",
+  keepCorners = false,
   testID,
   style,
   ...content
@@ -900,7 +918,7 @@ function TipPopover({
         // Radix adds the arrow's height to the offset: the distance is to the arrow's point
         sideOffset={sideOffset + arrow.height}
         collisionPadding={padding}
-        arrow={{ width: arrow.width, padding: arrowNearest(theme, arrow) - arrow.width / 2 }}
+        arrow={{ width: arrow.width, padding: arrowNearest(theme, arrow, keepCorners ? metricsOf(theme).radius : undefined) - arrow.width / 2 }}
         glass={!android && !solid}
         autoFocus={false}
         role="dialog"
@@ -912,7 +930,7 @@ function TipPopover({
           const edge = opposite[placement.side]
           const { radius } = metricsOf(theme)
           const length = placement.size ? (edge === "top" || edge === "bottom" ? placement.size.width : placement.size.height) : null
-          const corners = placement.size && length != null ? tipCorners(theme, edge, placement.arrow, length, radius, arrow) : undefined
+          const corners = placement.size && length != null ? tipCorners(theme, edge, placement.arrow, length, radius, arrow, keepCorners) : undefined
           if (android) {
             return (
               <>
@@ -1245,6 +1263,8 @@ const styles = StyleSheet.create({
   buttons: { gap: 10 },
   tipKitButtons: { flexDirection: "row", gap: 8 },
   tipKitAction: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 48 },
+  tipKitActionSized: { flex: 1, flexBasis: 0, minWidth: 0 },
+  ownWidth: { alignSelf: "flex-start" },
   androidActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { minHeight: 46, paddingVertical: 12, borderTopWidth: 1, justifyContent: "center" },
   androidRow: { alignSelf: "flex-start", minHeight: 40, paddingHorizontal: 12, borderRadius: 20, justifyContent: "center" },

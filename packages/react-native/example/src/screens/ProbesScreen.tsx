@@ -55,7 +55,7 @@ export function ProbesScreen() {
   const [sort, setSort] = useState("Distance")
   const [on, setOn] = useState(false)
   const [sync, setSync] = useState(false)
-  const [tip, setTip] = useState<"send" | "rate" | "ask" | "solid" | null>(null)
+  const [tip, setTip] = useState<"send" | "send-round" | "rate" | "ask" | "solid" | null>(null)
   // Inline tips one after another in one place, as a tour: the welcome, the next, then none
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
@@ -270,6 +270,10 @@ export function ProbesScreen() {
         <Button size="sm" onPress={() => setTip("rate")} testID="open-tip-rate">
           Rate tip
         </Button>
+        {/* The send tip with its corners kept round, its arrow clear of them */}
+        <Button size="sm" onPress={() => setTip("send-round")} testID="open-tip-send-round">
+          Round tip
+        </Button>
         {/* A popover tip with buttons: a soft secondary one on its glass takes the alert's fill */}
         <Tip.Popover
           open={tip === "ask"}
@@ -296,7 +300,15 @@ export function ProbesScreen() {
       </View>
       <View style={{ height: 220, justifyContent: "flex-end", backgroundColor: "#C8966E" }} testID="tip-stage">
         <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", paddingBottom: 8, paddingHorizontal: 16 }}>
-          <Tip.Popover open={tip === "send"} onOpenChange={(open) => setTip(open ? "send" : null)} side="top" title="Send a copy" description="Share it with a friend." testID="tip-send">
+          <Tip.Popover
+            open={tip === "send" || tip === "send-round"}
+            onOpenChange={(open) => setTip(open ? "send" : null)}
+            side="top"
+            keepCorners={tip === "send-round"}
+            title="Send a copy"
+            description="Share it with a friend."
+            testID="tip-send"
+          >
             <View testID="send-box">
               <Toolbar placement="bottom" background="none" safeArea={false} style={bare} testID="send-bar">
                 <Toolbar.Leading>
@@ -339,6 +351,33 @@ export function ProbesScreen() {
           </>
         }
         testID="tip-inline"
+      />
+      {/* An arrow near the tip's start: TipKit's corner gives way to it; keepCorners keeps the corner round, the arrow
+          clear of it */}
+      <Tip arrowEdge="top" arrowOffset={12} title="Filter" description="Show only what you want to see." testID="tip-corner-yield" />
+      <Tip arrowEdge="top" arrowOffset={12} keepCorners title="Filter" description="Show only what you want to see." testID="tip-corner-keep" />
+      {/* Compact actions: a Button's own size, across its share or at its own width */}
+      <Tip
+        title="Go further"
+        description="See who liked you first."
+        mobileActions="buttons"
+        actions={
+          <Button size="sm" color="accent" testID="compact-upgrade">
+            Upgrade
+          </Button>
+        }
+        testID="tip-compact"
+      />
+      <Tip
+        title="Go further"
+        description="See who liked you first."
+        mobileActions="buttons"
+        actions={
+          <Button size="sm" block={false} color="accent" testID="compact-upgrade-own">
+            Upgrade
+          </Button>
+        }
+        testID="tip-compact-own"
       />
       {/* A stack's bar over a move from Mail to Inbox: the back stays, the trailing button crossfades, the titles move */}
       <View style={{ flexDirection: "row", gap: 8 }}>

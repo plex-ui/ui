@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.107.0 (2026-12-03)
+
+### Added
+
+- [`Tip`](/react-native/components/tip) and `Tip.Popover` `keepCorners`: the corners beside the arrow stay fully round, and the arrow's point stays the corner's radius plus half the arrow from the side (26 + 23.5pt on iOS, 16 + 8dp on Android). TipKit's corner that gives way stays the default.
+
+### Changed
+
+- [`Tip`](/react-native/components/tip) actions with `mobileActions="buttons"`: a [Button](/react-native/components/button)'s own `size` now wins over the tip's capsule size (iOS `xl` at 48pt, Android `lg`), for a compact action, and `block={false}` keeps its own width at the start.
+
+### Fixed
+
+- [`Switch`](/react-native/components/switch), [`Checkbox`](/react-native/components/checkbox), [`RadioGroup`](/react-native/components/radio-group), [`Button`](/react-native/components/button)'s loading swap, [`TabBar`](/react-native/components/tab-bar)'s tabs and [`SegmentedControl`](/react-native/components/segmented-control)'s Android segments no longer run an animation to where they already stand when they mount or re-render with the same state. Each such run worked every frame for 200 to 320ms, so a screen of controls pushed onto a stack ran many of them during its first frames: about 700 animation frames on every Android gallery screen, now none. A change still animates as before.
+
+---
+
 ## @plexui/react-native 0.106.0 (2026-12-03)
 
 ### Added

@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ReactNode } from "react"
+import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Path } from "react-native-svg"
@@ -80,16 +80,21 @@ export function Checkbox({
   const [draw] = useState(() => new Animated.Value(on ? 1 : 0))
   const [markIn] = useState(() => new Animated.Value(on ? 1 : 0))
   const animate = theme.isAndroid && !disabled
+  // The state the values last went to: they move only when it changes, never on mount
+  const target = useRef(on)
   useEffect(() => {
     const values = [fillIn, draw, markIn]
     // A disabled box snaps: no motion between enabled and disabled
     if (theme.reducedMotion || !animate) {
+      target.current = on
       values.forEach((value) => {
         value.stopAnimation()
         value.setValue(on ? 1 : 0)
       })
       return
     }
+    if (target.current === on) return
+    target.current = on
     const timing = (value: Animated.Value, toValue: number, delay = 0) =>
       Animated.timing(value, { toValue, duration: 150, delay, easing: androidCheckEase, useNativeDriver: false })
     const animation = on

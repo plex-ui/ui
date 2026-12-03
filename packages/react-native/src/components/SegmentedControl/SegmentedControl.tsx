@@ -840,12 +840,17 @@ function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor,
   const theme = useTheme()
   const m = theme.material
   const [tint] = useState(() => new Animated.Value(selected ? 1 : 0))
+  // It turns only when the choice changes: never on mount, where it starts at its state
+  const tintTarget = useRef(selected)
   useEffect(() => {
     if (theme.reducedMotion) {
+      tintTarget.current = selected
       tint.stopAnimation()
       tint.setValue(selected ? 1 : 0)
       return
     }
+    if (tintTarget.current === selected) return
+    tintTarget.current = selected
     const animation = Animated.timing(tint, { toValue: selected ? 1 : 0, ...ANDROID_MOVE, useNativeDriver: false })
     animation.start()
     return () => animation.stop()

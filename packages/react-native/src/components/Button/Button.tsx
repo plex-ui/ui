@@ -1,4 +1,4 @@
-import { createContext, Fragment, isValidElement, useContext, useEffect, useState, type ComponentRef, type ReactNode, type Ref } from "react"
+import { createContext, Fragment, isValidElement, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react"
 import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Circle } from "react-native-svg"
@@ -923,13 +923,18 @@ function ButtonBody({
     setWasLoading(loading)
     setLeaving(!loading && android && !still)
   }
+  // Where it last went: it moves only when `loading` changes, never on mount (each of a screen's buttons would run 320ms)
+  const swapTarget = useRef(loading ? 1 : 0)
   useEffect(() => {
     const to = loading ? 1 : 0
     if (!android || still) {
+      swapTarget.current = to
       swap.stopAnimation()
       swap.setValue(to)
       return
     }
+    if (swapTarget.current === to) return
+    swapTarget.current = to
     const animation = Animated.timing(swap, { toValue: to, duration: 320, easing: curves.easeOutQuint, useNativeDriver: false })
     animation.start(({ finished }) => {
       if (finished && !loading) setLeaving(false)
