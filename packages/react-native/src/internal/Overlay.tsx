@@ -514,8 +514,9 @@ function useKeptTyping(open: boolean, root: { current: unknown }) {
       }
       // Only an element's focus: the window's own (the page coming back to the front) is not one
       if (target?.nodeType !== 1 || kept.isConnected === false) return
-      // A field of the menu's own takes the focus, and the menu keeps it from there
-      if (isTypingElement(target)) return release()
+      // A field of the menu's own takes the focus, and the menu keeps it from there; so does a part that takes the
+      // keys' place (an accessory's sheet of emoji): the field lets the focus go and its keys go down
+      if (isTypingElement(target) || (target as { closest?: (selector: string) => unknown }).closest?.("[data-plex-keys-place]")) return release()
       event.stopImmediatePropagation()
       kept.focus({ preventScroll: true })
     }

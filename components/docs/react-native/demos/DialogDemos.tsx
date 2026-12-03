@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button, Dialog, Input } from '@plexui/react-native';
+import { Lightbulb } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { usePreviewEmbed } from '../../PreviewEmbed';
@@ -35,6 +36,7 @@ export const Overview = docsDemo(function Overview() {
   const [titled, setTitled] = useState(true);
   const [fieldValue, setField] = useState(false);
   const [stackedValue, setStacked] = useState(false);
+  const [imageValue, setImage] = useState(false);
   const [name, setName] = useState('Untitled');
   // A setting shows only where it acts: a destructive action and a field stand with two actions, apart; a preferred
   // action is not destructive, and only iOS draws it apart (Android's alert has text buttons alone, the positive last);
@@ -64,6 +66,7 @@ export const Overview = docsDemo(function Overview() {
         {titled && <DemoControlBoolean name="message" value={message} onChange={setMessage} />}
         {actions === '2' && !destructive && <DemoControlBoolean name="field" value={fieldValue} onChange={setField} />}
         {ios && actions === '2' && <DemoControlBoolean name="stacked" value={stackedValue} onChange={setStacked} />}
+        <DemoControlBoolean name="image" value={imageValue} onChange={setImage} />
       </div>
       <RNScreen screen minHeight={200}>
         {/* The trigger does not show through the open alert's dim in the phone, as the React phone hides it */}
@@ -86,6 +89,7 @@ export const Overview = docsDemo(function Overview() {
           onOpenChange={setOpen}
           title={titled ? text.title : undefined}
           description={message || !titled ? text.message : undefined}
+          image={imageValue ? <AppIcon /> : undefined}
           actions={list}
           mobileLayout={stacked ? 'stacked' : undefined}
         >
@@ -98,3 +102,12 @@ export const Overview = docsDemo(function Overview() {
     </>
   );
 });
+
+/** An app's icon for the `image`, as iOS's alert shows when an app changes its icon: a square the alert rounds. */
+function AppIcon() {
+  return (
+    <View style={{ width: 60, height: 60, backgroundColor: '#ff9500', alignItems: 'center', justifyContent: 'center' }}>
+      <Lightbulb size={36} color="#ffffff" />
+    </View>
+  );
+}

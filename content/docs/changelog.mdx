@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.102.0 (2026-12-03)
+
+### Added
+
+- [`Dialog`](/react-native/components/dialog): `image` leads the text with a picture, as iOS 26's alert when an app changes its icon: on iOS the app's icon at the start, 60pt across in its rounded square, the title and the message in a column 12 beside it and the actions under both (`--dialog-alert-image-size`, `--dialog-alert-image-radius`, `--dialog-alert-image-gap`); a picture of your own keeps its size. Android has no such dialog: the picture stands over the text. The Overview example's `image` shows it.
+- [`ContextMenu`](/react-native/components/context-menu): over the keyboard [`SystemKeyboard`](/react-native/components/system-keyboard) draws on the web, the emoji sheet opens where it will stand once its search brings the keys up, its search, the first heading and a row and a half of emoji over them (`--context-menu-sheet-over-keys`, 175pt on iOS, 219dp on Android).
+
+### Fixed
+
+- [`ContextMenu`](/react-native/components/context-menu) held while a field under it has the keyboard up (a chat's composer): the bar's plus brings the emoji sheet up in the keys' place, as iOS's emoji keys take the text keys'; the field lets the focus go and the keys go down, where they stood over the sheet's foot. On a phone the keyboard goes down as the sheet comes.
+- [`ContextMenu`](/react-native/components/context-menu)'s emoji sheet stands still as its search brings the drawn keys up, the bar and the element with it: the menu kept its place over the keys, so they moved it up by their height's change (about 35 points on a 402 phone).
+
+---
+
 ## @plexui/react-native 0.101.0 (2026-12-03)
 
 ### Changed

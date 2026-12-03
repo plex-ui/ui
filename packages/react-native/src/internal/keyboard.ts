@@ -29,6 +29,26 @@ export function clearDrawnKeyboard(by: symbol) {
   setDrawnKeyboard(by, 0)
   drawnBy = null
 }
+// What the drawn keys take for a search field (no suggestions over them) from the screen's bottom edge, up or down: 0
+// while none is drawn on the page. A sheet with a search stands where it will stand over them before they come
+let drawnSearch = 0
+let drawnSearchBy: symbol | null = null
+export function setDrawnSearchKeys(by: symbol, height: number) {
+  drawnSearchBy = by
+  if (height === drawnSearch) return
+  drawnSearch = height
+  drawnListeners.forEach((listener) => listener())
+}
+export function clearDrawnSearchKeys(by: symbol) {
+  if (drawnSearchBy !== by) return
+  setDrawnSearchKeys(by, 0)
+  drawnSearchBy = null
+}
+/** The height the keyboard drawn on the web takes for a search field, whether it is up or not; 0 with none drawn and off the web. */
+export function useDrawnSearchKeys() {
+  return useSyncExternalStore(subscribeDrawn, () => (Platform.OS === "web" ? drawnSearch : 0), () => 0)
+}
+
 function subscribeDrawn(listener: () => void) {
   drawnListeners.add(listener)
   return () => {

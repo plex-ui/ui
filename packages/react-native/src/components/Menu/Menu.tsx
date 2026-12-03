@@ -1,7 +1,7 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, Easing, I18nManager, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
+import { Animated, Easing, I18nManager, Keyboard, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
-import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
+import { useDrawnSearchKeys, useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { keyboardTiming } from "../SystemKeyboard/SystemKeyboard"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import Svg, { Path } from "react-native-svg"
@@ -65,10 +65,13 @@ export const ACCESSORY_TAIL = { large: 16, small: 8, gap: 2, inset: 3, off: 8, p
  * on the dimming closes the menu. The menu fades out as it comes. iOS: up on a spring with no bounce to speak of (ζ 0.86
  * at ω 20 rad/s, 420ms). Android: Material's bottom sheet, its top corners 28, its handle 32×4 22 under its top in
  * onSurfaceVariant at 40%, on the low surface container, up on the emphasized decelerate curve over 400ms.
+ * Over the keyboard drawn on the web it opens where it will stand once its search brings the keys up, `overKeys` of it
+ * over them (--context-menu-sheet-over-keys): its search and the first group's heading and a row and a half of emoji
+ * (iOS: 26 + 44 + 5.5 + 26 + 1.5 × 49; Android: 48 + 56 + 8 + 32 + 1.5 × 50).
  */
 export const ACCESSORY_PANEL = {
-  ios: { radius: 38, grabber: { width: 40, height: 5, top: 5 }, room: 20, minShare: 0.5, dim: 0.3 },
-  android: { radius: 28, grabber: { width: 32, height: 4, top: 22 }, room: 48, minShare: 0.5, dim: 0.32 },
+  ios: { radius: 38, grabber: { width: 40, height: 5, top: 5 }, room: 20, minShare: 0.5, dim: 0.3, overKeys: 175 },
+  android: { radius: 28, grabber: { width: 32, height: 4, top: 22 }, room: 48, minShare: 0.5, dim: 0.32, overKeys: 219 },
 } as const
 const ACCESSORY_PANEL_MOTION = {
   ios: { duration: 420, easing: springEasing({ zeta: 0.86, omega: 20 }, 420) },
@@ -98,10 +101,24 @@ function isAccessoryPanel(node: ReactNode): node is ReactElement {
 /** Where an accessory's sheet stands: its top and height on the screen, edge to edge. */
 type PanelFrame = { y: number; height: number }
 
-/** The sheet's frame: its top at the bar's foot, no lower than leaves it `minShare` of the screen, no higher than the top edge. */
-function accessoryPanelFrame({ bar, screen, topEdge, look }: { bar: { top: number; height: number }; screen: { height: number }; topEdge: number; look: AccessoryPanelLook }): PanelFrame {
-  const y = Math.max(topEdge, Math.min(bar.top + bar.height, screen.height * (1 - look.minShare)))
+/**
+ * The sheet's frame: its top at the bar's foot, no lower than leaves it `minShare` of the screen, nor than leaves it
+ * `overKeys` over the keys its search brings up (`keys`, their height, the web's drawn ones), no higher than the top edge.
+ */
+function accessoryPanelFrame({ bar, screen, topEdge, look, keys = 0, overKeys = 0 }: { bar: { top: number; height: number }; screen: { height: number }; topEdge: number; look: AccessoryPanelLook; keys?: number; overKeys?: number }): PanelFrame {
+  const y = Math.max(topEdge, Math.min(bar.top + bar.height, screen.height * (1 - look.minShare), keys > 0 ? screen.height - keys - overKeys : Infinity))
   return { y, height: screen.height - y }
+}
+
+/**
+ * A value held as it was while `held`: the menu's keyboard while its sheet is open, so the keys a field outside lets go
+ * (the sheet takes their place) and the keys its search brings up move nothing over them.
+ */
+function useHeldWhile<T>(held: boolean, value: T): T {
+  const [kept, setKept] = useState<{ value: T } | null>(null)
+  if (held && kept == null) setKept({ value })
+  if (!held && kept != null) setKept(null)
+  return held && kept != null ? kept.value : value
 }
 
 /**
@@ -121,6 +138,9 @@ function useAccessoryExpansion(open: boolean, motion: { duration: number; easing
     }
   }
   const expand = useCallback(() => {
+    // The sheet takes the keys' place, as iOS's emoji keys take the text keys': a field outside lets them go (on the
+    // web the focus coming into the sheet does it)
+    if (Platform.OS !== "web") Keyboard.dismiss()
     setExpanded(true)
     grow.stopAnimation()
     if (reducedMotion) return grow.setValue(1)
@@ -599,6 +619,10 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   const [barSize, setBarSize] = useState<Size | null>(null)
   const { expanded, grow, expand, menuFade } = useAccessoryExpansion(open, ACCESSORY_PANEL_MOTION.ios, theme.reducedMotion)
+  // While its sheet is open the menu stands where it stood, whatever the keys do under it
+  const keysUnder = useHeldWhile(expanded, keyboardTop)
+  const searchKeys = useDrawnSearchKeys()
+  const overKeys = theme.length("--context-menu-sheet-over-keys", ACCESSORY_PANEL.ios.overKeys)
   const [sub, setSub] = useState<OpenSub | null>(null)
   // The submenu's height, measured off the screen before it shows; the menu's step (0 to 1) back behind it
   const [subHeight, setSubHeight] = useState<number | null>(null)
@@ -646,7 +670,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const margin = 12
   const topEdge = Math.max(insets.top + 8, 30)
   // A keyboard up under the menu (one opened over a field, a chat composer's add) ends the room as the screen's edge
-  const bottomEdge = Math.max(insets.bottom + 8, 30, keyboardTop > 0 ? keyboardTop + 8 : 0)
+  const bottomEdge = Math.max(insets.bottom + 8, 30, keysUnder > 0 ? keysUnder + 8 : 0)
   const rtl = isRTL()
   // UIKit lines a button's menu up by where the button stands, as it places a context menu (ref-app menus-context):
   // in the left third at the button's left edge, in the right third at its right edge, else centred on it; `align`
@@ -667,7 +691,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const fitsBelow = below + height <= window.height - bottomEdge
   // Opened up over its trigger, its foot on the trigger's but no lower than the safe area's: a bottom bar's button
   // reaches 6 under it, the menu's foot at the safe area's (iOS 27.2, menus-bar4: 840 over a button down to 846)
-  const above = over ? Math.min(box.y + box.height, window.height - Math.max(insets.bottom, keyboardTop)) - height : box.y - gap - height
+  const above = over ? Math.min(box.y + box.height, window.height - Math.max(insets.bottom, keysUnder)) - height : box.y - gap - height
   let top = size == null ? -window.height - 1000 : fitsBelow ? below : Math.max(topEdge, above)
   // It grows from the middle of the edge it is tied to: its top as it opens down, its bottom as it opens up
   let opensUp = size != null && !fitsBelow
@@ -743,7 +767,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
       }
     : undefined
   // The sheet the bar opens, once the bar is placed
-  const barPanel = accessory && size != null && barSize != null ? accessoryPanelFrame({ bar: { top: barTop, height: barHeight }, screen: window, topEdge, look: ACCESSORY_PANEL.ios }) : null
+  const barPanel = accessory && size != null && barSize != null ? accessoryPanelFrame({ bar: { top: barTop, height: barHeight }, screen: window, topEdge, look: ACCESSORY_PANEL.ios, keys: searchKeys, overKeys }) : null
   // A bar lower than the sheet's top goes up onto it with the element as it comes, as WhatsApp's
   const barLift = barPanel != null ? Math.min(0, barPanel.y - (barTop + barHeight)) : 0
   // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
@@ -1467,6 +1491,10 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const [subSize, setSubSize] = useState<Size | null>(null)
   const [barSize, setBarSize] = useState<Size | null>(null)
   const { expanded, grow, expand, menuFade } = useAccessoryExpansion(open, ACCESSORY_PANEL_MOTION.android, reduced)
+  // While its sheet is open the menu stands where it stood, whatever the drawn keys do under it
+  const keysUnder = useHeldWhile(expanded, drawnKeyboard)
+  const searchKeys = useDrawnSearchKeys()
+  const overKeys = theme.length("--context-menu-sheet-over-keys", ACCESSORY_PANEL.android.overKeys)
   // The panel's search brings the keyboard up: on a phone the panel stands over it, as the overlay's Modal does not
   // resize around it (Android reports its height over the navigation bar); the web's drawn one is in bottomEdge
   const keyboard = useKeyboardHeight(open && accessory != null && Platform.OS !== "web")
@@ -1512,7 +1540,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const margin = 8
   const topEdge = insets.top + margin
   // The keyboard drawn on the web stays up under a menu opened over a field: the room ends over it
-  const bottomEdge = Math.max(insets.bottom + margin, web && drawnKeyboard > 0 ? drawnKeyboard + margin : 0)
+  const bottomEdge = Math.max(insets.bottom + margin, web && keysUnder > 0 ? keysUnder + margin : 0)
   // The start edges line up (Compose's MenuPosition follows the layout direction)
   const alignsLeft = (align === "start") !== rtl
   // A context menu's accessory bar: 8 over the element when it fits there, else 8 under it; by the third of the
@@ -1542,7 +1570,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const barStart = !bar ? 0 : barCentre < window.width / 3 ? row.box.x : barCentre > (window.width * 2) / 3 ? row.box.x + row.box.width - barWidth : barCentre - barWidth / 2
   const barLeft = Math.max(margin, Math.min(barStart, window.width - margin - barWidth))
   // The sheet the bar opens, once the bar is placed
-  const barPanel = bar && row && barSize != null ? accessoryPanelFrame({ bar: { top: barTopAt, height: barHeight }, screen: window, topEdge, look: ACCESSORY_PANEL.android }) : null
+  const barPanel = bar && row && barSize != null ? accessoryPanelFrame({ bar: { top: barTopAt, height: barHeight }, screen: window, topEdge, look: ACCESSORY_PANEL.android, keys: searchKeys, overKeys }) : null
   // A bar lower than the sheet's top goes up onto it as it comes (the row stays in its list)
   const barLift = barPanel != null ? Math.min(0, barPanel.y - (barTopAt + barHeight)) : 0
   const placeFor = (panel: Size) => {
@@ -2426,6 +2454,8 @@ function AccessoryBar({
 }
 
 const SHEET_STILL_MS = 100
+/** The mark of a part that takes the keyboard's place, on the web: a field under the menu lets the focus go to it. */
+const KEYS_PLACE = Platform.OS === "web" ? ({ dataSet: { plexKeysPlace: "" } } as object) : null
 const always = () => true
 const endTouch = (event: { cancelable?: boolean; preventDefault?: () => void; nativeEvent?: { cancelable?: boolean } }) => {
   if (event.cancelable !== false && event.nativeEvent?.cancelable !== false) event.preventDefault?.()
@@ -2546,6 +2576,8 @@ function AccessorySheet({
       <Animated.View
         style={[styles.sheet, { top, height: room, borderTopLeftRadius: look.radius, borderTopRightRadius: look.radius, backgroundColor: background, transform: [{ translateY: moved }] }]}
         testID={testID ? `${testID}-sheet` : undefined}
+        // It takes the keys' place: the focus coming into it lets a field outside go (Overlay's kept typing)
+        {...KEYS_PLACE}
       >
         <AccessoryPanelContext.Provider value={value}>{children}</AccessoryPanelContext.Provider>
         <View {...responder.panHandlers} style={[styles.sheetTop, { height: look.room }]} testID={testID ? `${testID}-sheet-grabber` : undefined}>

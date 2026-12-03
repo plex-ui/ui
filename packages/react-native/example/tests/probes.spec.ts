@@ -4933,3 +4933,39 @@ test("a snapping elastic scroll rests on a card under the trackpad and the mouse
   await flick(120, 3, 8)
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
 })
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a dialog led by an app's icon: on iOS the message beside it and OK under both, on Android the icon over the text (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("icon-dialog-open").scrollIntoViewIfNeeded()
+    await page.getByTestId("icon-dialog-open").click()
+    const picture = page.getByTestId("icon-dialog-picture")
+    await expect(picture).toBeVisible()
+    await page.waitForTimeout(500)
+    const icon = await box(page, "icon-dialog-picture")
+    const words = await page.getByText("You have changed the icon for the app.", { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+    const ok = await box(page, "icon-dialog-ok")
+    // A picture of its own keeps its size and color
+    expect(icon.width).toBeCloseTo(60, 1)
+    expect(await picture.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(255, 149, 0)")
+    if (platform === "ios") {
+      // In its rounded square 31 from the alert's side (its padding and the text's inset), the message 12 beside it in
+      // its middle, OK across the alert under both
+      const square = await picture.evaluate((element) => {
+        const parent = element.parentElement!
+        return { radius: getComputedStyle(parent).borderTopLeftRadius, overflow: getComputedStyle(parent).overflow }
+      })
+      expect(square).toEqual({ radius: "13.5px", overflow: "hidden" })
+      expect(icon.x - ok.x).toBeCloseTo(15, 0)
+      expect(words.x - (icon.x + icon.width)).toBeCloseTo(12, 0)
+      expect(words.y + words.height / 2).toBeCloseTo(icon.y + icon.height / 2, 0)
+      expect(ok.y).toBeGreaterThan(icon.y + icon.height)
+    } else {
+      // Over the text, at its start, 16 above it
+      expect(icon.x).toBeCloseTo(words.x, 0)
+      expect(words.y - (icon.y + icon.height)).toBeCloseTo(16, 0)
+    }
+    await page.getByTestId("icon-dialog-ok").click()
+    await expect(picture).toHaveCount(0)
+  })
+}

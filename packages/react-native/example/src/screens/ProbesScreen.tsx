@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Alert, cardMetrics, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -967,6 +967,7 @@ export function ProbesScreen() {
         <ConversationList.Item title="Mia Chen" source={mia} media={lake} time="8:11" testID="probe-photo-only" />
         <ConversationList.Item title="Book club" source={lake} author="Bartholomew Montgomery-Wellington" media={lake} message="Photo" time="8:10" unreadCount={4} unreadTestID="probe-photo-author-count" testID="probe-photo-author" />
       </ConversationList>
+      <IconDialogProbe />
       {/* Larger leading pictures beside the text: a symbol of the kit's, and pictures of an app's own (one narrower
           than the image's size, one as wide) */}
       <View style={{ gap: 8 }}>
@@ -1302,6 +1303,23 @@ function ComposerKeysProbe() {
             <Button color="secondary" variant="soft" onPress={() => setShown(false)} testID="composer-keys-close">Close</Button>
             <Text testID="composer-keys-said">{`Chose: ${said}`}</Text>
           </View>
+          {/* A message held while the field types: its bar's plus opens every emoji in a sheet, in the keys' place */}
+          <Message
+            direction="incoming"
+            testID="composer-keys-message"
+            reactions={
+              <>
+                <ContextMenu.AccessoryItem accessibilityLabel="Heart" onPress={() => setSaid("Heart")}>
+                  ❤️
+                </ContextMenu.AccessoryItem>
+                <ContextMenu.AccessoryItem more accessibilityLabel="More Reactions" testID="composer-keys-more" />
+                <ContextMenu.AccessoryEmojiPanel emojis={EMOJIS} groups={EMOJI_GROUPS} recents={["😂", "❤️"]} onSelect={(emoji) => setSaid(emoji.name)} testID="composer-keys-emoji" />
+              </>
+            }
+            menu={<ContextMenu.Item onSelect={() => setSaid("Reply")}>Reply</ContextMenu.Item>}
+          >
+            Hold me while typing
+          </Message>
           <Composer
             value={draft}
             onChangeText={setDraft}
@@ -1396,6 +1414,24 @@ function RestoreProbe() {
         </BottomSheet>
       </View>
     </OverlayRestore>
+  )
+}
+
+/** An alert led by an app's icon, as iOS's when an app changes its icon: the message beside it, OK under both. */
+function IconDialogProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="icon-dialog-open">Icon dialog</Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        image={<View style={{ width: 60, height: 60, backgroundColor: "#ff9500" }} testID="icon-dialog-picture" />}
+        description="You have changed the icon for the app."
+        actions={[{ label: "OK", testID: "icon-dialog-ok" }]}
+        testID="icon-dialog"
+      />
+    </>
   )
 }
 

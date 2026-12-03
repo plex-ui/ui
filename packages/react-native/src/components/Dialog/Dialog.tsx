@@ -35,6 +35,14 @@ export type DialogProps = {
   title?: ReactNode
   /** The message under the title, or the whole text of a dialog without one. */
   description?: ReactNode
+  /**
+   * A picture that leads the text, as iOS 26's alert when an app changes its icon: on iOS the app's icon at the start,
+   * 60 across in its rounded square (`--dialog-alert-image-size`, `--dialog-alert-image-radius` 13.5), the title and
+   * the message in a column 12 beside it (`--dialog-alert-image-gap`), the actions under both. A picture of your own
+   * (an Image, a View) at its own size, in the middle of the square. Android has no such dialog: it stands over the
+   * text, at the start, 16 above it.
+   */
+  image?: ReactNode
   /** The actions; two stand side by side on iOS, three or more stack. */
   actions?: DialogAction[]
   /** Content between the text and the actions, as a text field. */
@@ -75,7 +83,7 @@ export function Dialog({ actionColor = "accent", ...props }: DialogProps) {
   )
 }
 
-function DialogView({ open, onOpenChange, title, description, actions = [], children, mobileLayout, dismissible, testID }: Omit<DialogProps, "actionColor">) {
+function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, testID }: Omit<DialogProps, "actionColor">) {
   const theme = useTheme()
   const close = () => onOpenChange(false)
   const run = (action: DialogAction) => {
@@ -107,7 +115,7 @@ function DialogView({ open, onOpenChange, title, description, actions = [], chil
   if (theme.isAndroid) {
     return (
       <AndroidFrame open={open} onClose={close} dismissible={dismissible ?? true} a11y={a11y} testID={testID}>
-        <AndroidDialog theme={theme} title={title} description={description} actions={actions} run={run} ids={ids} layout={mobileLayout}>
+        <AndroidDialog theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids} layout={mobileLayout}>
           {children}
         </AndroidDialog>
       </AndroidFrame>
@@ -138,7 +146,7 @@ function DialogView({ open, onOpenChange, title, description, actions = [], chil
               focus.style,
             ]}
           >
-            <IOSAlert theme={theme} title={title} description={description} actions={actions} run={run} ids={ids} layout={mobileLayout}>
+            <IOSAlert theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids} layout={mobileLayout}>
               {children}
             </IOSAlert>
           </Animated.View>
@@ -323,6 +331,8 @@ type PanelProps = {
   theme: Theme
   title?: ReactNode
   description?: ReactNode
+  /** A picture that leads the text (Dialog's `image`). */
+  image?: ReactNode
   actions: DialogAction[]
   run: (action: DialogAction) => void
   /** The ids of the title and the message, which the web's dialog points at. */
@@ -340,7 +350,7 @@ type AndroidPanelProps = PanelProps & {
 /** An iOS alert action's label inset from its capsule's ends. */
 const IOS_ACTION_INSET = 16
 
-function IOSAlert({ theme, title, description, actions, run, ids, layout, children }: PanelProps & { layout?: "inline" | "stacked" }) {
+function IOSAlert({ theme, title, description, image, actions, run, ids, layout, children }: PanelProps & { layout?: "inline" | "stacked" }) {
   const { width: screen } = useWindowDimensions()
   const width = Math.min(theme.length("--dialog-alert-width", 320), screen - 32)
   const radius = theme.length("--dialog-alert-radius", 34)
@@ -364,6 +374,10 @@ function IOSAlert({ theme, title, description, actions, run, ids, layout, childr
   // Until both labels are measured the alert is unseen: its first frame shows the actions as they stay
   const ready = !(layout == null && actions.length === 2) || actions.every((_, index) => labels[index] != null)
   const type = { fontSize: theme.length("--dialog-mobile-type-size", 17), lineHeight: theme.length("--dialog-mobile-type-leading", 22) }
+  // A leading picture: an app's icon in its rounded square
+  const imageSize = theme.length("--dialog-alert-image-size", 60)
+  const imageRadius = theme.length("--dialog-alert-image-radius", 13.5)
+  const imageGap = theme.length("--dialog-alert-image-gap", 12)
   return (
     <Glass radius={radius} elevation="raised" fillToken="--dialog-alert-background" style={{ width, flexShrink: 1, padding, gap: 10, opacity: ready ? 1 : 0 }}>
       {layout == null && actions.length === 2 ? (
@@ -386,10 +400,17 @@ function IOSAlert({ theme, title, description, actions, run, ids, layout, childr
         </View>
       ) : null}
       <ScrollView style={styles.scroll} contentContainerStyle={{ gap: 10 }} bounces={false}>
-        {/* The text 31 from the sides: 16 of padding and 15 of the header's own */}
-        <View style={{ paddingTop: 5, paddingHorizontal: 15, paddingBottom: 5.5, gap: 5.67 }}>
+        {/* The text 31 from the sides: 16 of padding and 15 of the header's own; a picture at its start, the text in a
+            column beside it, in the picture's middle */}
+        <View style={[{ paddingTop: 5, paddingHorizontal: 15, paddingBottom: 5.5 }, image != null ? [styles.row, { alignItems: "center", columnGap: imageGap }] : null]}>
+          {image != null ? (
+            <View style={[styles.alertImage, { width: imageSize, height: imageSize, borderRadius: imageRadius }]}>
+              {image}
+            </View>
+          ) : null}
+          <View style={[{ gap: 5.67 }, image != null ? styles.alertImageText : null]}>
           {title != null ? (
-            <Text nativeID={ids.title} weight="semibold" style={[type, { textAlign: description == null ? "center" : "auto" }]} accessibilityRole="header">
+            <Text nativeID={ids.title} weight="semibold" style={[type, { textAlign: description == null && image == null ? "center" : "auto" }]} accessibilityRole="header">
               {title}
             </Text>
           ) : null}
@@ -403,6 +424,7 @@ function IOSAlert({ theme, title, description, actions, run, ids, layout, childr
               {description}
             </Text>
           ) : null}
+          </View>
         </View>
         {children != null ? (
           // A field fills the alert as its actions do: the largest control size is the alert's 48 there
@@ -473,7 +495,7 @@ function IOSAction({ theme, action, run, type, grow }: { theme: Theme; action: D
   )
 }
 
-function AndroidDialog({ theme, title, description, actions, run, ids, children, list, layout }: AndroidPanelProps) {
+function AndroidDialog({ theme, title, description, image, actions, run, ids, children, list, layout }: AndroidPanelProps) {
   const m = theme.material
   const { width: screen } = useWindowDimensions()
   // Android's alert: 48 from the screen's sides, at most 356 wide
@@ -526,6 +548,12 @@ function AndroidDialog({ theme, title, description, actions, run, ids, children,
         </>
       ) : (
         <ScrollView style={styles.scroll} contentContainerStyle={styles.androidText} bounces={false}>
+          {/* Android has no dialog with a leading picture: it stands over the text, at the start */}
+          {image != null ? (
+            <View style={styles.androidImage}>
+              {image}
+            </View>
+          ) : null}
           {title != null ? (
             <Text nativeID={ids.title} color={m.onSurface} accessibilityRole="header" style={[styles.androidTitle, theme.font("medium")]}>
               {title}
@@ -602,6 +630,9 @@ const styles = StyleSheet.create({
   // over the buttons' (Roboto's font padding sets these 2 to 3 lower than the layout's 19, 10 and 20 would)
   android: { flexShrink: 1, borderRadius: 21, overflow: "hidden" },
   androidText: { paddingHorizontal: 24, paddingTop: 21, paddingBottom: 21, gap: 13 },
+  androidImage: { alignSelf: "flex-start", marginBottom: 3 },
+  alertImage: { flexShrink: 0, overflow: "hidden", borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
+  alertImageText: { flex: 1, minWidth: 0 },
   androidTitle: { fontSize: 20, lineHeight: 24 },
   // Over a list the title keeps its 24 at the sides, its line 21 under the panel's top (its capitals 25 under it and
   // its baseline 40, as the reference's) and 11 over the rows, which start 56 under the top (the first radio at 71), as

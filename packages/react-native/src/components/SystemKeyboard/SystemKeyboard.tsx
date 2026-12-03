@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from "react-native"
 import { type IconComponent } from "../Icon/createIcon"
 import { useTheme } from "../../theme/ThemeProvider"
-import { clearDrawnKeyboard, keyboardPanelState, setDrawnKeyboard, useKeyboardPanelInPlace } from "../../internal/keyboard"
+import { clearDrawnKeyboard, clearDrawnSearchKeys, keyboardPanelState, setDrawnKeyboard, setDrawnSearchKeys, useKeyboardPanelInPlace } from "../../internal/keyboard"
 import { criticalSpringEasing } from "../../internal/motion"
 import ChevronDownMd from "../../icons/plex/ChevronDownMd"
 import Gif from "../../icons/tabler/Gif"
@@ -586,6 +586,14 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own }: S
     return () => progress.removeListener(listener)
   }, [owning, id, inset, full, progress])
   useEffect(() => (owning ? () => clearDrawnKeyboard(id) : undefined), [owning, id])
+  // The keys a search field brings up, told while they are down too: a sheet with a search (a context menu's emoji
+  // sheet) stands from the start where it will stand over them
+  const searchKeys = enabled && owning && !local && window > 0 ? keyboardLayout({ platform: theme.isAndroid ? "android" : "ios", width: window, language, kind: "text", returnKey: "search", caps: false, autocorrect: false }).height : 0
+  useEffect(() => {
+    if (searchKeys <= 0) return
+    setDrawnSearchKeys(id, searchKeys)
+    return () => clearDrawnSearchKeys(id)
+  }, [id, searchKeys])
   // A press on the keyboard keeps the field's focus, as a key of the real one does
   const box = useRef<ComponentRef<typeof View>>(null)
   // The keys' place, written on their box in the same tick that publishes the inset: what rides on the keyboard

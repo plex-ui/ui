@@ -667,3 +667,59 @@ test("the room fills the window, and its back button returns to the gallery's sc
   await page.getByTestId("room-back").click()
   await expect(page.getByTestId("screen-chat")).toBeVisible()
 })
+
+/**
+ * A message held while the field types (or with no field taking the keys): the menu leaves the keys up; its bar's plus
+ * brings the sheet of every emoji up in the keys' place (the field lets the focus go and the keys go down, as iOS's
+ * emoji keys take the text keys' place), and the sheet stands where it will stand over the keys its search brings up:
+ * they rise under it, the sheet and the bar staying, the search and the first rows over them.
+ */
+for (const platform of ["ios", "android"] as const) {
+  for (const typing of [true, false]) {
+    test(`a held message's sheet of emoji takes the keys' place, and stands still as its search brings them up (${platform}${typing ? ", typing" : ""})`, async ({ page }) => {
+      await openGallery(page, { platform, scheme: "light", screen: "probes" })
+      await page.getByTestId("composer-keys-open").click()
+      const input = page.getByTestId("composer-keys-input")
+      if (typing) {
+        await input.click()
+        await expect(page.getByTestId("keyboard")).toBeVisible()
+        await page.waitForTimeout(600)
+      }
+      await page.getByTestId("composer-keys-message-bubble").click({ button: "right" })
+      const bar = page.getByTestId("composer-keys-message-reactions")
+      await expect(bar).toBeVisible()
+      await page.waitForTimeout(500)
+      // The keys stay up under the menu, the field keeping its focus
+      if (typing) {
+        await expect(page.getByTestId("keyboard")).toBeVisible()
+        await expect(input).toBeFocused()
+      }
+      await page.getByTestId("composer-keys-more").click()
+      const sheet = page.getByTestId("composer-keys-message-reactions-sheet")
+      await expect(sheet).toBeVisible()
+      // The field lets the focus go: the keys go down
+      await expect(input).not.toBeFocused()
+      await expect(page.getByTestId("keyboard")).toBeHidden()
+      await page.waitForTimeout(800)
+      const before = { sheet: (await sheet.boundingBox())!, bar: (await bar.boundingBox())! }
+      // Its search brings the keys up under it: the sheet and the bar stay where they stood
+      const search = page.getByTestId("composer-keys-emoji-field")
+      await search.click()
+      await expect(page.getByTestId("keyboard")).toBeVisible()
+      await page.waitForTimeout(800)
+      const after = { sheet: (await sheet.boundingBox())!, bar: (await bar.boundingBox())! }
+      expect(after.sheet.y).toBeCloseTo(before.sheet.y, 0)
+      expect(after.bar.y).toBeCloseTo(before.bar.y, 0)
+      // The keys cover the grid's foot alone: the search and a heading and its first row over them
+      const keys = (await page.getByTestId("keyboard").boundingBox())!
+      const field = (await search.boundingBox())!
+      const first = (await page.getByTestId("composer-keys-emoji-grid").getByRole("button").first().boundingBox())!
+      expect(keys.y).toBeGreaterThan(field.y + field.height)
+      expect(keys.y).toBeGreaterThan(first.y + first.height)
+      // A pick reacts and closes, the keys going with the sheet
+      await page.getByTestId("composer-keys-emoji-grid").getByRole("button").first().click()
+      await expect(page.getByTestId("composer-keys-said")).not.toHaveText("Chose: None")
+      await expect(sheet).toHaveCount(0)
+    })
+  }
+}
