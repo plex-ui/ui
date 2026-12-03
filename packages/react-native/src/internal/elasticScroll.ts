@@ -497,25 +497,27 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
 
   // A finger or a pen scrolls as the browser does, which comes to none of the stops (react-native-web leaves them out):
   // once the fingers are off and the scroll rests, the browser's glide done, it comes to the nearest stop
-  let fingers = 0
+  // The fingers that came down in this scroll, by their ids: a finger elsewhere on the screen is not one of them
+  const fingers = new Set<number>()
   let lifted = false
   let resting = 0
   const restLater = () => {
     if (resting) view.clearTimeout(resting)
     resting = view.setTimeout(() => {
       resting = 0
-      if (!lifted || fingers > 0 || drag || swipe) return
+      if (!lifted || fingers.size > 0 || drag || swipe) return
       lifted = false
-      settleStop(node[along], 0)
+      // Stops taken away while it glided: it rests where it is
+      if (stopping()) settleStop(node[along], 0)
     }, TOUCH_REST)
   }
   const touchStart = (event: WebTouch) => {
-    fingers = event.touches.length
+    for (let at = 0; at < event.changedTouches.length; at++) fingers.add(event.changedTouches[at].identifier)
     lifted = false
   }
   const touchEnd = (event: WebTouch) => {
-    fingers = event.touches.length
-    if (fingers > 0 || !stopping()) return
+    for (let at = 0; at < event.changedTouches.length; at++) fingers.delete(event.changedTouches[at].identifier)
+    if (fingers.size > 0 || !stopping()) return
     lifted = true
     restLater()
   }
@@ -552,7 +554,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
 
 /** What the elastic scroll reads of a browser besides the drag's (the package builds without the DOM's types). */
 type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; timeStamp: number; defaultPrevented?: boolean; target?: unknown; preventDefault: () => void }
-type WebTouch = { touches: { length: number } }
+type WebTouch = { changedTouches: { length: number; [at: number]: { identifier: number } } }
 type Style = { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void }
 type StyledElement = { style: Style }
 type ScrollElement = WebTarget &

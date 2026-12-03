@@ -3500,7 +3500,9 @@ test("a badge's glint sweeps across its outline now and then", async ({ page }) 
     const out: { t: number; x: number }[] = []
     const start = performance.now()
     while (performance.now() - start < 4000) {
-      out.push({ t: performance.now() - start, x: Number(rect.getAttribute("x")) })
+      // Its x, and the browser's animation of it along (a CSS transform)
+      const moved = getComputedStyle(rect).transform
+      out.push({ t: performance.now() - start, x: (rect as SVGRectElement).x.baseVal.value + (moved === "none" ? 0 : new DOMMatrixReadOnly(moved).e) })
       await new Promise((resolve) => requestAnimationFrame(resolve))
     }
     return out
@@ -3540,8 +3542,8 @@ test("a badge's glint goes on after the badge was hidden and shown again", async
   await toggle.scrollIntoViewIfNeeded()
   const read = () =>
     page.evaluate(() => ({
-      x: Number(document.querySelector('[data-testid="badge-glint-hidden"] rect')?.getAttribute("x")),
-      offset: Number(document.querySelector('[data-testid="badge-glint-hidden-orbit"] path[stroke-dasharray]')?.getAttribute("stroke-dashoffset")),
+      x: ((rect: SVGRectElement | null) => (rect ? rect.x.baseVal.value + (getComputedStyle(rect).transform === "none" ? 0 : new DOMMatrixReadOnly(getComputedStyle(rect).transform).e) : NaN))(document.querySelector('[data-testid="badge-glint-hidden"] rect')),
+      offset: parseFloat(getComputedStyle(document.querySelector('[data-testid="badge-glint-hidden-orbit"] path[stroke-dasharray]')!).strokeDashoffset),
     }))
   await toggle.click()
   await expect(page.getByTestId("badge-glint-hidden")).toBeHidden()
@@ -3576,7 +3578,7 @@ test("a badge's spectrum glint lights its whole outline in colors that flow roun
           // The path goes three times round
           turn: total / 3,
           dash: Number(path.getAttribute("stroke-dasharray")!.split(/[ ,]+/)[0]),
-          offset: Number(path.getAttribute("stroke-dashoffset")),
+          offset: parseFloat(getComputedStyle(path).strokeDashoffset),
           stroke: (path.getAttribute("stroke") ?? "").toLowerCase(),
           width: Number(path.getAttribute("stroke-width")),
           // The glow's dashes are in a group faint as a whole
@@ -3666,7 +3668,7 @@ test("a badge's glint goes round its outline", async ({ page }) => {
       paths.map((path) => {
         const total = (path as SVGPathElement).getTotalLength()
         const dash = Number(path.getAttribute("stroke-dasharray")!.split(/[ ,]+/)[0])
-        const from = -Number(path.getAttribute("stroke-dashoffset"))
+        const from = -parseFloat(getComputedStyle(path).strokeDashoffset)
         return { total, dash, from, to: from + dash, color: path.getAttribute("stroke"), width: Number(path.getAttribute("stroke-width")) }
       }),
     )

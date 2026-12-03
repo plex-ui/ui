@@ -18,7 +18,7 @@ import { useRipple } from "../../internal/ripple"
 import { RowFrameContext, type RowFrame } from "../../internal/row"
 import { useStillCopy } from "../../internal/stillCopy"
 import { Glass } from "../../internal/Glass"
-import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, Overlay, useRestored } from "../../internal/Overlay"
+import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, OpenedOnce, Overlay, useRestored } from "../../internal/Overlay"
 import { androidGray, androidSelector, barSurface, withAlpha, dangerText } from "../../theme/material"
 import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { BarItemContext } from "../Button/Button"
@@ -983,191 +983,193 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
     ? subBack.interpolate({ inputRange: SUB.close.turn, outputRange: [`${turned * leaving.turn}deg`, "0deg"], extrapolate: "clamp" })
     : subClock.interpolate({ inputRange: [0, SUB.open.turn], outputRange: ["0deg", `${turned}deg`], extrapolate: "clamp" })
   return (
-    <Overlay open={open} onDismiss={onClose} motion="menu" enter={morph ? MORPH.open.duration : undefined} exit={morph ? MORPH.close.duration + 30 : undefined} onExited={() => onCover?.(false)} testID={testID}>
-      {(progress, opening) => (
-        <>
-          {context ? (
-            <>
-              {/* The page dims (black at 20%, 50% at night) over a 30px blur on the web; the element stays clear */}
+    <OpenedOnce open={open}>
+      <Overlay open={open} onDismiss={onClose} motion="menu" enter={morph ? MORPH.open.duration : undefined} exit={morph ? MORPH.close.duration + 30 : undefined} onExited={() => onCover?.(false)} testID={testID}>
+        {(progress, opening) => (
+          <>
+            {context ? (
+              <>
+                {/* The page dims (black at 20%, 50% at night) over a 30px blur on the web; the element stays clear */}
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    StyleSheet.absoluteFill,
+                    { backgroundColor: theme.color("--context-menu-dimming-background", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.5)" : "rgba(0, 0, 0, 0.2)"), opacity: progress },
+                    web ? ({ backdropFilter: "blur(30px)", WebkitBackdropFilter: "blur(30px)" } as ViewStyle) : null,
+                  ]}
+                />
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.preview,
+                    // Drawn at its own size and scaled about its middle onto where it is seen
+                    swap ? { right: seen.x + (seen.width - box.width) / 2 } : { left: seen.x + (seen.width - box.width) / 2 },
+                    {
+                      top:
+                        expanded && barLift < 0
+                          ? grow.interpolate({ inputRange: [0, 1], outputRange: [previewTop + (seen.height - box.height) / 2, previewTop + (seen.height - box.height) / 2 + barLift] })
+                          : previewTop + (seen.height - box.height) / 2,
+                      width: box.width,
+                      height: box.height,
+                      transform: fitScale < 1 ? [{ scale: fitScale }] : undefined,
+                      borderRadius: context.radius,
+                      // An element that draws its own shape lifts as it is, as the messenger lifts a message: no card behind
+                      // it, no clip and no shadow of its box (its box is not its shape: a photo's reactions under it leave
+                      // room at their side, which a shadow drew as a plate)
+                      ...(context.bare
+                        ? { overflow: "visible" as const }
+                        : {
+                            backgroundColor: theme.colors.groupedSurface,
+                            boxShadow: String(theme.token("--context-menu-preview-shadow") ?? "0 0 32px rgba(0, 0, 0, 0.2)"),
+                          }),
+                    },
+                  ]}
+                >
+                  {context.preview}
+                </Animated.View>
+                {accessory ? (
+                  <AccessoryBar
+                    // Opened again while it still leaves, the bar measures anew, as the panel does
+                    key={openings}
+                    accessory={accessory}
+                    look={ACCESSORY.ios}
+                    glass={glass}
+                    progress={progress}
+                    side={swap ? "right" : "left"}
+                    at={{ x: barLeft, y: barTop }}
+                    tail={barTail}
+                    sheet={ACCESSORY_PANEL.ios}
+                    panel={barPanel}
+                    lift={barLift}
+                    top={topEdge}
+                    keyboard={Platform.OS === "web" ? 0 : keyboardHeight}
+                    expanded={expanded}
+                    grow={grow}
+                    onExpand={expand}
+                    onSize={(next) => setBarSize(sameSize(next))}
+                    close={onClose}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            <AccessoryMenuShade on={accessory != null} expanded={expanded} fade={menuFade}>
+            {morph ? (
+              // The glass grows from the drop to the panel, its rows in its middle, clipped to it
+              <Animated.View key={openings} style={[styles.surface, morphFrame, scale ? stepBack : null]}>
+                {web ? (
+                  // On the web the glass and the clip step back by themselves: a transform above the glass would stop its blur
+                  <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: glassFade, borderRadius: radius } as unknown as ViewStyle, !scale ? (stepBack as ViewStyle) : null]} />
+                ) : (
+                  <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glassFade }]}>
+                    <Glass {...glass} style={[StyleSheet.absoluteFill, { borderRadius: radius } as unknown as ViewStyle]} />
+                  </Animated.View>
+                )}
+                <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: radius }, web && !scale ? stepBack : null]}>
+                  <Animated.View
+                    ref={panel as never}
+                    {...(web ? { tabIndex: -1 as const } : null)}
+                    {...shownMark(web && !subShown)}
+                    accessibilityRole="menu"
+                    aria-label={ariaLabel}
+                    {...keysOf(panel)}
+                    // The rows move as the glass grows, which a phone reports as layouts: only a new size measures again
+                    onLayout={(event) => setSize(sameSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height }))}
+                    style={[styles.surface, morphRows, { width: panelWidth, maxHeight, padding: gutter }]}
+                  >
+                    <MenuScroll fromFoot={fromFoot}>
+                      <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
+                        {content}
+                      </Animated.View>
+                    </MenuScroll>
+                  </Animated.View>
+                </Animated.View>
+                {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
+              </Animated.View>
+            ) : (
               <Animated.View
-                pointerEvents="none"
+                key={openings}
+                ref={panel as never}
+                // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
+                {...(web ? { tabIndex: -1 as const } : null)}
+                {...shownMark(web && !subShown)}
+                accessibilityRole="menu"
+                aria-label={ariaLabel}
+                {...keysOf(panel)}
+                onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
                 style={[
-                  StyleSheet.absoluteFill,
-                  { backgroundColor: theme.color("--context-menu-dimming-background", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.5)" : "rgba(0, 0, 0, 0.2)"), opacity: progress },
-                  web ? ({ backdropFilter: "blur(30px)", WebkitBackdropFilter: "blur(30px)" } as ViewStyle) : null,
-                ]}
-              />
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.preview,
-                  // Drawn at its own size and scaled about its middle onto where it is seen
-                  swap ? { right: seen.x + (seen.width - box.width) / 2 } : { left: seen.x + (seen.width - box.width) / 2 },
+                  styles.surface,
+                  horizontal,
                   {
-                    top:
-                      expanded && barLift < 0
-                        ? grow.interpolate({ inputRange: [0, 1], outputRange: [previewTop + (seen.height - box.height) / 2, previewTop + (seen.height - box.height) / 2 + barLift] })
-                        : previewTop + (seen.height - box.height) / 2,
-                    width: box.width,
-                    height: box.height,
-                    transform: fitScale < 1 ? [{ scale: fitScale }] : undefined,
-                    borderRadius: context.radius,
-                    // An element that draws its own shape lifts as it is, as the messenger lifts a message: no card behind
-                    // it, no clip and no shadow of its box (its box is not its shape: a photo's reactions under it leave
-                    // room at their side, which a shadow drew as a plate)
-                    ...(context.bare
-                      ? { overflow: "visible" as const }
-                      : {
-                          backgroundColor: theme.colors.groupedSurface,
-                          boxShadow: String(theme.token("--context-menu-preview-shadow") ?? "0 0 32px rgba(0, 0, 0, 0.2)"),
-                        }),
+                    top,
+                    width: panelWidth,
+                    maxHeight,
+                    opacity: glassOpacity(progress, opening),
+                    // With reduced motion it fades in place
+                    transformOrigin: opensUp ? "50% 100%" : "50% 0",
+                    transform: scale ? [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] : undefined,
                   },
                 ]}
               >
-                {context.preview}
-              </Animated.View>
-              {accessory ? (
-                <AccessoryBar
-                  // Opened again while it still leaves, the bar measures anew, as the panel does
-                  key={openings}
-                  accessory={accessory}
-                  look={ACCESSORY.ios}
-                  glass={glass}
-                  progress={progress}
-                  side={swap ? "right" : "left"}
-                  at={{ x: barLeft, y: barTop }}
-                  tail={barTail}
-                  sheet={ACCESSORY_PANEL.ios}
-                  panel={barPanel}
-                  lift={barLift}
-                  top={topEdge}
-                  keyboard={Platform.OS === "web" ? 0 : keyboardHeight}
-                  expanded={expanded}
-                  grow={grow}
-                  onExpand={expand}
-                  onSize={(next) => setBarSize(sameSize(next))}
-                  close={onClose}
-                />
-              ) : null}
-            </>
-          ) : null}
-          <AccessoryMenuShade on={accessory != null} expanded={expanded} fade={menuFade}>
-          {morph ? (
-            // The glass grows from the drop to the panel, its rows in its middle, clipped to it
-            <Animated.View key={openings} style={[styles.surface, morphFrame, scale ? stepBack : null]}>
-              {web ? (
-                // On the web the glass and the clip step back by themselves: a transform above the glass would stop its blur
-                <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: glassFade, borderRadius: radius } as unknown as ViewStyle, !scale ? (stepBack as ViewStyle) : null]} />
-              ) : (
-                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: glassFade }]}>
-                  <Glass {...glass} style={[StyleSheet.absoluteFill, { borderRadius: radius } as unknown as ViewStyle]} />
+                {/* While a submenu stands over it the menu steps back from its top: 0.968 of its size, its rows at half
+                    strength, and a press on it goes back */}
+                <Animated.View style={[styles.shrink, scale ? stepBack : null]}>
+                  {/* On the web the glass scales itself: a transform above it would stop its blur */}
+                  <Glass {...glass} style={[styles.shrink, { padding: gutter }, !scale && web && !theme.reducedMotion ? (stepBack as ViewStyle) : null]}>
+                    {/* A long menu scrolls inside the screen */}
+                    <MenuScroll fromFoot={fromFoot}>
+                      <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
+                        {content}
+                      </Animated.View>
+                    </MenuScroll>
+                  </Glass>
+                  {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
                 </Animated.View>
-              )}
-              <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: radius }, web && !scale ? stepBack : null]}>
+              </Animated.View>
+            )}
+            {sub ? (
+              // The submenu's glass unrolls from its row over its rows, which stand at their places under a clip
+              <Animated.View pointerEvents="box-none" style={[styles.surface, subFrameView]}>
+                {web ? (
+                  // On the web the glass fades itself: Chromium kept the blur of a panel faded from above unblurred
+                  <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) } as unknown as ViewStyle]} />
+                ) : (
+                  <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) }]}>
+                    <Glass {...glass} style={StyleSheet.absoluteFill} />
+                  </Animated.View>
+                )}
                 <Animated.View
-                  ref={panel as never}
-                  {...(web ? { tabIndex: -1 as const } : null)}
-                  {...shownMark(web && !subShown)}
-                  accessibilityRole="menu"
-                  aria-label={ariaLabel}
-                  {...keysOf(panel)}
-                  // The rows move as the glass grows, which a phone reports as layouts: only a new size measures again
-                  onLayout={(event) => setSize(sameSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height }))}
-                  style={[styles.surface, morphRows, { width: panelWidth, maxHeight, padding: gutter }]}
+                  pointerEvents={leaving ? "none" : "box-none"}
+                  style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: glass.radius, opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) }]}
                 >
-                  <MenuScroll fromFoot={fromFoot}>
-                    <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
-                      {content}
-                    </Animated.View>
-                  </MenuScroll>
+                  <Animated.View
+                    ref={subPanel as never}
+                    {...(web ? { tabIndex: -1 as const } : null)}
+                    {...shownMark(web && subShown)}
+                    accessibilityRole="menu"
+                    aria-label={textOf(sub.label) || undefined}
+                    {...keysOf(subPanel)}
+                    onLayout={(event) => setSubHeight(event.nativeEvent.layout.height)}
+                    style={[styles.surface, subRows, { width: panelWidth, maxHeight, padding: gutter }]}
+                  >
+                    <SurfaceContext.Provider value={{ close: onClose, check: false }}>
+                      <MenuRow heading turn={subTurn} stay={collapse}>
+                        {sub.label}
+                      </MenuRow>
+                      <MenuSeparator />
+                    </SurfaceContext.Provider>
+                    {/* The heading stays in reach and the items scroll under it */}
+                    <ScrollView style={styles.scroll} bounces={false}>
+                      {subItems}
+                    </ScrollView>
+                  </Animated.View>
                 </Animated.View>
               </Animated.View>
-              {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
-            </Animated.View>
-          ) : (
-            <Animated.View
-              key={openings}
-              ref={panel as never}
-              // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
-              {...(web ? { tabIndex: -1 as const } : null)}
-              {...shownMark(web && !subShown)}
-              accessibilityRole="menu"
-              aria-label={ariaLabel}
-              {...keysOf(panel)}
-              onLayout={(event) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
-              style={[
-                styles.surface,
-                horizontal,
-                {
-                  top,
-                  width: panelWidth,
-                  maxHeight,
-                  opacity: glassOpacity(progress, opening),
-                  // With reduced motion it fades in place
-                  transformOrigin: opensUp ? "50% 100%" : "50% 0",
-                  transform: scale ? [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] : undefined,
-                },
-              ]}
-            >
-              {/* While a submenu stands over it the menu steps back from its top: 0.968 of its size, its rows at half
-                  strength, and a press on it goes back */}
-              <Animated.View style={[styles.shrink, scale ? stepBack : null]}>
-                {/* On the web the glass scales itself: a transform above it would stop its blur */}
-                <Glass {...glass} style={[styles.shrink, { padding: gutter }, !scale && web && !theme.reducedMotion ? (stepBack as ViewStyle) : null]}>
-                  {/* A long menu scrolls inside the screen */}
-                  <MenuScroll fromFoot={fromFoot}>
-                    <Animated.View pointerEvents={sub ? "none" : "auto"} style={{ opacity: step.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) }}>
-                      {content}
-                    </Animated.View>
-                  </MenuScroll>
-                </Glass>
-                {sub ? <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} onResponderRelease={collapse} /> : null}
-              </Animated.View>
-            </Animated.View>
-          )}
-          {sub ? (
-            // The submenu's glass unrolls from its row over its rows, which stand at their places under a clip
-            <Animated.View pointerEvents="box-none" style={[styles.surface, subFrameView]}>
-              {web ? (
-                // On the web the glass fades itself: Chromium kept the blur of a panel faded from above unblurred
-                <Glass {...glass} style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) } as unknown as ViewStyle]} />
-              ) : (
-                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) }]}>
-                  <Glass {...glass} style={StyleSheet.absoluteFill} />
-                </Animated.View>
-              )}
-              <Animated.View
-                pointerEvents={leaving ? "none" : "box-none"}
-                style={[StyleSheet.absoluteFill, styles.clip, { borderRadius: glass.radius, opacity: Animated.multiply(glassOpacity(progress, opening), subGlass) }]}
-              >
-                <Animated.View
-                  ref={subPanel as never}
-                  {...(web ? { tabIndex: -1 as const } : null)}
-                  {...shownMark(web && subShown)}
-                  accessibilityRole="menu"
-                  aria-label={textOf(sub.label) || undefined}
-                  {...keysOf(subPanel)}
-                  onLayout={(event) => setSubHeight(event.nativeEvent.layout.height)}
-                  style={[styles.surface, subRows, { width: panelWidth, maxHeight, padding: gutter }]}
-                >
-                  <SurfaceContext.Provider value={{ close: onClose, check: false }}>
-                    <MenuRow heading turn={subTurn} stay={collapse}>
-                      {sub.label}
-                    </MenuRow>
-                    <MenuSeparator />
-                  </SurfaceContext.Provider>
-                  {/* The heading stays in reach and the items scroll under it */}
-                  <ScrollView style={styles.scroll} bounces={false}>
-                    {subItems}
-                  </ScrollView>
-                </Animated.View>
-              </Animated.View>
-            </Animated.View>
-          ) : null}
-          </AccessoryMenuShade>
-        </>
-      )}
-    </Overlay>
+            ) : null}
+            </AccessoryMenuShade>
+          </>
+        )}
+      </Overlay>
+    </OpenedOnce>
   )
 }
 
@@ -1736,110 +1738,112 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const popFade = clock.interpolate({ inputRange: [0, ROW_POP.fade / ROW_POP.scale], outputRange: [0, 1], easing: ACCELERATE_DECELERATE, extrapolate: "clamp" })
   const popScale = clock.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1], easing: ROW_POP.easing })
   return (
-    <Overlay open={open} onDismiss={onClose} motion="menu" testID={testID}>
-      {(progress, opening) => {
-        // It leaves fading as it lifts 5dp, towards the side it unrolled from; with reduced motion it only fades
-        const lift = progress.interpolate({ inputRange: [0, 1], outputRange: [fromBottom ? 5 : -5, 0] })
-        const shift = reduced ? null : opening ? drop : drop ? Animated.add(drop, lift) : lift
-        const popIn = popping && opening && !reduced
-        const opacity = reduced || !opening ? progress : popping ? popFade : 1
-        return (
-          <>
-            {row ? (
-              <RowDim row={row} fade={popIn ? popFade : progress} alpha={dimAlpha} width={window.width} height={window.height} />
-            ) : (
-              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0, 0, 0, ${dimAlpha})`, opacity: progress }]} />
-            )}
-            {bar ? (
-              <AccessoryBar
-                key={openings}
-                accessory={accessory}
-                look={ACCESSORY.android}
-                card={card}
-                progress={popIn ? popFade : progress}
-                side={swapped ? "right" : "left"}
-                at={{ x: barLeft, y: barSize == null || !placed ? -window.height - 1000 : barTopAt }}
-                sheet={ACCESSORY_PANEL.android}
-                panel={placed ? barPanel : null}
-                lift={barLift}
-                top={topEdge}
-                // Measured over the navigation bar
-                keyboard={keyboard > 0 ? keyboard + insets.bottom : 0}
-                expanded={expanded}
-                grow={grow}
-                onExpand={expand}
-                onSize={(next) => setBarSize(sameSize(next))}
-                close={onClose}
-              />
-            ) : null}
-            <AccessoryMenuShade on={bar} expanded={expanded} fade={menuFade}>
-            <Animated.View
-              ref={panel as never}
-              // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
-              {...(web ? { tabIndex: -1 as const, onKeyDown: (raw: unknown) => menuKeyDown(raw, sub ? subPage.current : mainPage.current) } : null)}
-              accessibilityRole="menu"
-              aria-label={ariaLabel}
-              style={[
-                styles.surface,
-                horizontal,
-                {
-                  top,
-                  opacity,
-                  // From a row it grows from its bottom end corner
-                  transformOrigin: popIn ? (rtl ? "0% 100%" : "100% 100%") : undefined,
-                  transform: popIn ? [{ scale: popScale }] : shift ? [{ translateY: shift }] : undefined,
-                },
-              ]}
-            >
-              {/* The panel's fill and shadow, which fade in as it unrolls; the rows fade in on their own */}
-              <Animated.View pointerEvents="none" style={[styles.androidFill, fillLook, { opacity: unrolling ? reveal([0, 1]) : 1 }]} />
-              <Animated.View pointerEvents={moving ? "none" : "auto"} style={[styles.android, header ? styles.androidHeaderPanel : null, { width: panelWidth, height: panelHeight }]}>
-                <Animated.View
-                  ref={mainPage as never}
-                  {...hidden}
-                  pointerEvents={sub ? "none" : "auto"}
-                  style={[
-                    styles.androidPageBox,
-                    behind ? null : styles.gone,
-                    {
-                      transformOrigin: rtl ? "100% 0" : "0 0",
-                      transform:
-                        sub != null
-                          ? [{ translateX: swipe.interpolate({ inputRange: [0, 1], outputRange: [0, -span / 2] }) }, { scale: swipe.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] }) }]
-                          : drop
-                            ? [{ translateY: Animated.multiply(drop, -1) }]
-                            : undefined,
-                    },
-                  ]}
-                >
-                  <CascadeContext.Provider value={cascade}>
-                    <AndroidPage key={openings} width={morphing ? size.width : width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={(measured) => setSize(sameSize(measured))} style={header ? styles.androidHeaderPage : undefined}>
-                      <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>
-                    </AndroidPage>
-                  </CascadeContext.Provider>
-                  {/* The menu darkens behind the submenu, up to 25% black */}
-                  {sub ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#000000", opacity: swipe.interpolate({ inputRange: [0, 1], outputRange: [0, 0.25] }) }]} /> : null}
-                </Animated.View>
-                {sub ? (
-                  // As wide as the widest page may be, so the submenu takes its own width, not the menu's
+    <OpenedOnce open={open}>
+      <Overlay open={open} onDismiss={onClose} motion="menu" testID={testID}>
+        {(progress, opening) => {
+          // It leaves fading as it lifts 5dp, towards the side it unrolled from; with reduced motion it only fades
+          const lift = progress.interpolate({ inputRange: [0, 1], outputRange: [fromBottom ? 5 : -5, 0] })
+          const shift = reduced ? null : opening ? drop : drop ? Animated.add(drop, lift) : lift
+          const popIn = popping && opening && !reduced
+          const opacity = reduced || !opening ? progress : popping ? popFade : 1
+          return (
+            <>
+              {row ? (
+                <RowDim row={row} fade={popIn ? popFade : progress} alpha={dimAlpha} width={window.width} height={window.height} />
+              ) : (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0, 0, 0, ${dimAlpha})`, opacity: progress }]} />
+              )}
+              {bar ? (
+                <AccessoryBar
+                  key={openings}
+                  accessory={accessory}
+                  look={ACCESSORY.android}
+                  card={card}
+                  progress={popIn ? popFade : progress}
+                  side={swapped ? "right" : "left"}
+                  at={{ x: barLeft, y: barSize == null || !placed ? -window.height - 1000 : barTopAt }}
+                  sheet={ACCESSORY_PANEL.android}
+                  panel={placed ? barPanel : null}
+                  lift={barLift}
+                  top={topEdge}
+                  // Measured over the navigation bar
+                  keyboard={keyboard > 0 ? keyboard + insets.bottom : 0}
+                  expanded={expanded}
+                  grow={grow}
+                  onExpand={expand}
+                  onSize={(next) => setBarSize(sameSize(next))}
+                  close={onClose}
+                />
+              ) : null}
+              <AccessoryMenuShade on={bar} expanded={expanded} fade={menuFade}>
+              <Animated.View
+                ref={panel as never}
+                // The panel takes the focus of a menu opened by a pointer (the web), with no ring of its own
+                {...(web ? { tabIndex: -1 as const, onKeyDown: (raw: unknown) => menuKeyDown(raw, sub ? subPage.current : mainPage.current) } : null)}
+                accessibilityRole="menu"
+                aria-label={ariaLabel}
+                style={[
+                  styles.surface,
+                  horizontal,
+                  {
+                    top,
+                    opacity,
+                    // From a row it grows from its bottom end corner
+                    transformOrigin: popIn ? (rtl ? "0% 100%" : "100% 100%") : undefined,
+                    transform: popIn ? [{ scale: popScale }] : shift ? [{ translateY: shift }] : undefined,
+                  },
+                ]}
+              >
+                {/* The panel's fill and shadow, which fade in as it unrolls; the rows fade in on their own */}
+                <Animated.View pointerEvents="none" style={[styles.androidFill, fillLook, { opacity: unrolling ? reveal([0, 1]) : 1 }]} />
+                <Animated.View pointerEvents={moving ? "none" : "auto"} style={[styles.android, header ? styles.androidHeaderPanel : null, { width: panelWidth, height: panelHeight }]}>
                   <Animated.View
-                    ref={subPage as never}
-                    {...swipeBack.responder.panHandlers}
-                    pointerEvents="box-none"
-                    style={[styles.androidSubPage, startEdge, { width: maxWidth, transform: [{ translateX: swipe.interpolate({ inputRange: [0, 1], outputRange: [span || window.width, 0] }) }] }]}
+                    ref={mainPage as never}
+                    {...hidden}
+                    pointerEvents={sub ? "none" : "auto"}
+                    style={[
+                      styles.androidPageBox,
+                      behind ? null : styles.gone,
+                      {
+                        transformOrigin: rtl ? "100% 0" : "0 0",
+                        transform:
+                          sub != null
+                            ? [{ translateX: swipe.interpolate({ inputRange: [0, 1], outputRange: [0, -span / 2] }) }, { scale: swipe.interpolate({ inputRange: [0, 1], outputRange: [1, 0.95] }) }]
+                            : drop
+                              ? [{ translateY: Animated.multiply(drop, -1) }]
+                              : undefined,
+                      },
+                    ]}
                   >
-                    <AndroidPage width={width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={onSubSize} style={[{ backgroundColor: background }, header ? styles.androidHeaderPage : null]}>
-                      {subItems}
-                    </AndroidPage>
+                    <CascadeContext.Provider value={cascade}>
+                      <AndroidPage key={openings} width={morphing ? size.width : width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={(measured) => setSize(sameSize(measured))} style={header ? styles.androidHeaderPage : undefined}>
+                        <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>
+                      </AndroidPage>
+                    </CascadeContext.Provider>
+                    {/* The menu darkens behind the submenu, up to 25% black */}
+                    {sub ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: "#000000", opacity: swipe.interpolate({ inputRange: [0, 1], outputRange: [0, 0.25] }) }]} /> : null}
                   </Animated.View>
-                ) : null}
+                  {sub ? (
+                    // As wide as the widest page may be, so the submenu takes its own width, not the menu's
+                    <Animated.View
+                      ref={subPage as never}
+                      {...swipeBack.responder.panHandlers}
+                      pointerEvents="box-none"
+                      style={[styles.androidSubPage, startEdge, { width: maxWidth, transform: [{ translateX: swipe.interpolate({ inputRange: [0, 1], outputRange: [span || window.width, 0] }) }] }]}
+                    >
+                      <AndroidPage width={width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={onSubSize} style={[{ backgroundColor: background }, header ? styles.androidHeaderPage : null]}>
+                        {subItems}
+                      </AndroidPage>
+                    </Animated.View>
+                  ) : null}
+                </Animated.View>
               </Animated.View>
-            </Animated.View>
-            </AccessoryMenuShade>
-          </>
-        )
-      }}
-    </Overlay>
+              </AccessoryMenuShade>
+            </>
+          )
+        }}
+      </Overlay>
+    </OpenedOnce>
   )
 }
 

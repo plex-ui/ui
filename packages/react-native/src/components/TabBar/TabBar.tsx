@@ -1,4 +1,4 @@
-import { cloneElement, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -13,7 +13,11 @@ import { sameLook } from "../../internal/sameLook"
 import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../internal/refraction"
 import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox } from "../../internal/selectionLens"
 import { curves, stiffSpring } from "../../internal/motion"
-import { useTabKeys } from "../../internal/tabKeys"
+import { sameProps } from "../../internal/sameNode"
+import { tabStop, useTabKeys, type TabKeyEvent, type TabNode } from "../../internal/tabKeys"
+
+/** What useTabKeys gives a tab on the web (nothing on a phone). */
+type TabKeyProps = { ref?: (node: TabNode | null) => void; onKeyDown?: (event: TabKeyEvent) => void }
 import { barSurface, mix, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides, ZoomedTheme } from "../../theme/ThemeProvider"
 import type { SelectionColor, Theme } from "../../theme/types"
@@ -172,19 +176,15 @@ const hasBadge = (badge: ReactNode) => badge != null && badge !== false && badge
 /** The accessible name of a tab: "Inbox, 3". */
 const tabName = (label: string, badge: ReactNode) => (hasBadge(badge) && (typeof badge === "string" || typeof badge === "number") ? `${label}, ${badge}` : label)
 
-/** One destination of the bar. */
-function TabBarItem(props: TabBarItemProps): ReactElement | null {
+/** One destination of the bar: the bar draws its tabs from these items' props, an item is not drawn on its own. */
+function TabBarItem(_props: TabBarItemProps): ReactElement | null {
   const context = useContext(TabBarContext)
   if (!context) throw new Error("TabBar.Item must be inside a TabBar")
-  return <Tab {...props} context={context} />
+  return null
 }
 TabBarItem.displayName = "TabBar.Item"
 
 type TabProps = TabBarItemProps & { context: TabBarContextValue; kind?: "tab" | "circle"; hideLabel?: boolean }
-
-function Tab(props: TabProps) {
-  return <IOSTab {...props} />
-}
 
 function press(context: TabBarContextValue, { value, disabled, onPress }: TabBarItemProps, collapsed: boolean) {
   if (disabled) return
@@ -291,41 +291,65 @@ function tabSize(theme: Theme, { circle, collapsed, showLabel }: { circle: boole
           { width: tabWidth, height: tabHeight, justifyContent: "center", paddingVertical: 0 }
 }
 
-function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPress, testID, context, kind = "tab", hideLabel = false }: TabProps) {
+/** What the iOS bar's tabs do: the same functions for the bar's life, each reading the bar as it last drew. */
+type TabActions = {
+  press: (value: string, collapsed: boolean) => void
+  pressIn: (value: string, event: GestureResponderEvent) => void
+  pressOut: (value: string) => void
+  layout: (value: string, frame: TabFrame) => void
+  register: (value: string, node: TabNode | null) => void
+  keyDown: (value: string, disabled: boolean, event: TabKeyEvent) => void
+}
+
+/**
+ * An iOS tab as the bar draws it: its item and how it stands now, all a tab shows, so a tab whose look holds is not
+ * drawn again however often the bar is (`Tab`): the lens's lift and let go and a new selection draw the two tabs they
+ * touch, an app's tabs given again with equal icons and badges none.
+ */
+type IOSTabProps = {
+  value: string
+  label: string
+  icon: ReactNode
+  badge?: ReactNode
+  badgeColor?: TabBarBadgeColor
+  disabled: boolean
+  testID?: string
+  circle: boolean
+  selected: boolean
+  collapsed: boolean
+  color: string
+  showLabel: boolean
+  /** It draws its own pill: selected before the capsule's sliding pill reaches it, or the circle selected. */
+  ownPill: boolean
+  /** A finger on it lifts the selection (useSelectionLens). */
+  lifts: boolean
+  /** The web: the tab in the Tab order. */
+  tabStop: boolean
+  actions: TabActions
+}
+
+function IOSTab({ value, label, icon, badge, badgeColor, disabled, testID, circle, selected, collapsed, color, showLabel, ownPill, lifts, tabStop, actions }: IOSTabProps) {
   const theme = useTheme()
-  const selected = context.value === value
-  const circle = kind === "circle"
-  const collapsed = context.minimized && !circle
   const capsulePadding = theme.length("--tab-bar-capsule-padding-block", 4)
-  // While the selection is lifted or on its way, the selected tab draws in the others' color and the lens's copy of
-  // the tabs tints what it covers
-  const color = disabled
-    ? theme.colors.textDisabled
-    : collapsed
-      ? context.minimizedColor
-      : selected && (circle || !context.engaged)
-        ? context.selectedColor
-        : theme.color("--tab-bar-item-color")
-  const showLabel = !hideLabel && !collapsed && !circle && !context.labelsHidden
   const pillOutset = theme.length("--tab-bar-pill-outset", 6)
   // The pill reaches 6 past a tab and stands 4 inside a circle; a minimized tab has none
   const pill: ViewStyle = circle ? { top: capsulePadding, bottom: capsulePadding, left: capsulePadding, right: capsulePadding } : { top: 0, bottom: 0, left: -pillOutset, right: -pillOutset }
-  // A finger on a tab of the capsule lifts the selection (useSelectionLens); a minimized tab and the circle's do not
-  const lifts = !circle && !collapsed && !disabled && context.pressIn != null
+  // The web's keyboard (useTabKeys): a minimized tab is out of it
+  const keys: object | null =
+    Platform.OS === "web" && !collapsed
+      ? { ref: (node: TabNode | null) => actions.register(value, node), tabIndex: tabStop ? 0 : -1, onKeyDown: (event: TabKeyEvent) => actions.keyDown(value, disabled, event) }
+      : null
   return (
     <Pressable
-      {...(collapsed ? null : context.keys({ value, disabled }))}
+      {...keys}
       accessibilityRole="tab"
       accessibilityLabel={tabName(label, badge)}
       accessibilityState={{ selected, disabled }}
       aria-selected={selected}
       disabled={disabled}
-      onPress={() => {
-        // A browser clicks where a drag of the lens began, after the drag has chosen its tab
-        if (!context.dragged?.()) press(context, { value, label, icon, disabled, onPress }, collapsed)
-      }}
-      onPressIn={lifts ? (event) => context.pressIn?.(value, event) : undefined}
-      onPressOut={lifts ? () => context.pressOut?.(value) : undefined}
+      onPress={() => actions.press(value, collapsed)}
+      onPressIn={lifts ? (event) => actions.pressIn(value, event) : undefined}
+      onPressOut={lifts ? () => actions.pressOut(value) : undefined}
       testID={testID}
       // A minimized tab takes the touches of its whole 48pt circle, not only its 40pt face
       hitSlop={collapsed ? capsulePadding : undefined}
@@ -334,20 +358,22 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled = false, onPre
       accessibilityLargeContentTitle={textOf(label) || undefined}
       onLayout={
         // An expanded tab only: a minimized one's 40pt face is not where the pill goes when the bar expands
-        !circle && !collapsed && context.onTabLayout
+        !circle && !collapsed
           ? (event: LayoutChangeEvent) => {
               const { y, width, height } = event.nativeEvent.layout
-              context.onTabLayout?.(value, { y, width, height })
+              actions.layout(value, { y, width, height })
             }
           : undefined
       }
       style={[styles.iosItem, tabSize(theme, { circle, collapsed, showLabel }), circle ? null : { flexShrink: 1, minWidth: 0 }]}
     >
-      {selected && !collapsed && (circle || context.slidingPill !== value) ? <View pointerEvents="none" style={[styles.pill, pill, { backgroundColor: theme.color("--tab-bar-item-background-selected") }]} /> : null}
-      <IOSTabFace icon={icon} label={label} badge={badge} badgeColor={badgeColor ?? context.badgeColor} color={color} showLabel={showLabel} collapsed={collapsed} circle={circle} />
+      {ownPill ? <View pointerEvents="none" style={[styles.pill, pill, { backgroundColor: theme.color("--tab-bar-item-background-selected") }]} /> : null}
+      <TabFace icon={icon} label={label} badge={badge} badgeColor={badgeColor} color={color} showLabel={showLabel} collapsed={collapsed} circle={circle} />
     </Pressable>
   )
 }
+IOSTab.displayName = "TabBar.Tab"
+const Tab = memo(IOSTab, sameProps)
 
 type TabFaceProps = Pick<TabBarItemProps, "icon" | "label" | "badge" | "badgeColor"> & {
   color: string
@@ -405,6 +431,10 @@ function IOSTabFace({ icon, label, badge, badgeColor, color, showLabel, collapse
     </>
   )
 }
+
+IOSTabFace.displayName = "TabBar.TabFace"
+/** A tab's face is drawn again only when what it shows changes, its icon and badge read by value. */
+const TabFace = memo(IOSTabFace, sameProps)
 
 const iosBadgeStyle = (theme: Theme, color: TabBarBadgeColor | undefined): ViewStyle => {
   const size = theme.length("--tab-bar-badge-size", 18)
@@ -1013,6 +1043,62 @@ function TabBarRoot({
     pressOut: boxes ? lens.pressOut : undefined,
     dragged: boxes ? lens.dragged : undefined,
   }
+  // The iOS tabs' actions, the same for the bar's life: each reads the bar as it last drew, so a tab not drawn again
+  // still presses, lifts the lens and moves the keyboard as the bar now stands
+  const latest = useRef({ context, tabs: reachable })
+  useLayoutEffect(() => {
+    latest.current = { context, tabs: reachable }
+  })
+  const [actions] = useState<TabActions>(() => ({
+    press: (tab, collapsed) => {
+      const now = latest.current
+      // A browser clicks where a drag of the lens began, after the drag has chosen its tab
+      if (now.context.dragged?.()) return
+      const item = now.tabs.find((each) => each.value === tab)
+      if (item) press(now.context, item, collapsed)
+    },
+    pressIn: (tab, event) => latest.current.context.pressIn?.(tab, event),
+    pressOut: (tab) => latest.current.context.pressOut?.(tab),
+    layout: (tab, frame) => latest.current.context.onTabLayout?.(tab, frame),
+    // The keyboard's nodes are kept by useTabKeys across renders: any render's keys register them
+    register: (tab, node) => (latest.current.context.keys({ value: tab }) as TabKeyProps).ref?.(node),
+    keyDown: (tab, disabled, event) => (latest.current.context.keys({ value: tab, disabled }) as TabKeyProps).onKeyDown?.(event),
+  }))
+  const stop = tabStop(reachable, value)
+  /** A tab of the capsule, or the circle (`round`), as it stands now. */
+  const iosTab = (tab: TabBarItemProps, round: boolean): IOSTabProps => {
+    const selected = value === tab.value
+    const collapsed = minimized && !round
+    const disabled = tab.disabled ?? false
+    return {
+      value: tab.value,
+      label: tab.label,
+      icon: tab.icon,
+      badge: tab.badge,
+      badgeColor: tab.badgeColor ?? badgeColor,
+      disabled,
+      testID: tab.testID,
+      circle: round,
+      selected,
+      collapsed,
+      // While the selection is lifted or on its way, the selected tab draws in the others' color and the lens's copy of
+      // the tabs tints what it covers
+      color: disabled
+        ? theme.colors.textDisabled
+        : collapsed
+          ? minimizedColor
+          : selected && (round || !lens.engaged)
+            ? selectedColor
+            : theme.color("--tab-bar-item-color"),
+      showLabel: !round && !collapsed && labels !== "hidden",
+      // The capsule's one pill slides under the selected tab once its frame is known
+      ownPill: selected && !collapsed && (round || pillBox == null),
+      // A finger on a tab of the capsule lifts the selection; a minimized tab and the circle's do not
+      lifts: !round && !collapsed && !disabled && boxes != null,
+      tabStop: !collapsed && tab.value === stop,
+      actions,
+    }
+  }
   // The web's selected pill in the dark is a shade of the glass, deeper at its top and lifting toward its bottom, as
   // iOS 26 draws it; a brand that sets the pill's token keeps its color
   const overrides = useThemeOverrides()
@@ -1049,7 +1135,7 @@ function TabBarRoot({
                 { gap: zoom, start: box.x * zoom, top: box.y * zoom, width: box.width * zoom, height: box.height * zoom },
               ]}
             >
-              <IOSTabFace
+              <TabFace
                 icon={zoomedIcon(tab.icon, zoom)}
                 label={tab.label}
                 badge={masking ? tab.badge : undefined}
@@ -1198,11 +1284,11 @@ function TabBarRoot({
               // tabs at rest would cost each frame the screen moves
               <View style={[styles.capsuleRow, boxes && lens.engaged ? styles.hidden : null]}>
                 {visible.map((tab) => (
-                  <Tab key={tab.value} {...tab} context={context} />
+                  <Tab key={tab.value} {...iosTab(tab, false)} />
                 ))}
               </View>
             ) : (
-              visible.map((tab) => <Tab key={tab.value} {...tab} context={context} />)
+              visible.map((tab) => <Tab key={tab.value} {...iosTab(tab, false)} />)
             )}
           </Glass>
           {masking && boxes && lens.engaged ? (
@@ -1236,7 +1322,7 @@ function TabBarRoot({
           </Animated.View>
           {circle ? (
             <Glass radius={circleSize / 2} elevation="raised" refract style={{ width: circleSize, height: circleSize }}>
-              <Tab {...circle} context={{ ...context, minimized: false }} kind="circle" hideLabel />
+              <Tab {...iosTab(circle, true)} />
             </Glass>
           ) : null}
         </View>
@@ -1371,7 +1457,7 @@ function BarMorph({
           <View key={tab.value}>
             {selected && part === "face" ? <View style={[styles.pill, pill, { start: x - outset, width: tabWidth + 2 * outset, top: capsulePadding, height: tabHeight }]} /> : null}
             <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: false, showLabel: labels }), styles.tintTab, { start: x, top: capsulePadding, width: tabWidth }]}>
-              <IOSTabFace
+              <TabFace
                 icon={tab.icon}
                 label={tab.label}
                 badge={tab.badge}
@@ -1392,7 +1478,7 @@ function BarMorph({
   const collapsedFace = (part: "face" | "badge") => (
     <Animated.View style={[StyleSheet.absoluteFill, styles.center, { opacity: fade([0.4, 1], 0, 1) }]}>
       <View style={[styles.iosItem, tabSize(theme, { circle: false, collapsed: true, showLabel: false })]}>
-        <IOSTabFace
+        <TabFace
           icon={kept.icon}
           label={kept.label}
           badge={kept.badge}
@@ -1432,7 +1518,7 @@ function BarMorph({
                 ]}
               />
             ) : null}
-            <IOSTabFace
+            <TabFace
               icon={circle.icon}
               label={circle.label}
               badge={circle.badge}

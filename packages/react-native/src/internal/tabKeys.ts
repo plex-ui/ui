@@ -5,6 +5,15 @@ import { isRTL, previousKey } from "./direction"
 type Entry = { value: string; disabled?: boolean }
 type Focusable = { focus?: () => void }
 type KeyEvent = { key: string; preventDefault: () => void; currentTarget?: unknown }
+/** A tab's node, which the arrows focus, and a key on it. */
+export type TabNode = Focusable
+export type TabKeyEvent = KeyEvent
+
+/** The tab in the Tab order: the selected one, or the first enabled where it is not among them. */
+export function tabStop(entries: Entry[], value: string | undefined) {
+  const enabled = entries.filter((entry) => !entry.disabled)
+  return enabled.some((entry) => entry.value === value) ? value : enabled[0]?.value
+}
 
 /**
  * The keyboard of a tab list on the web, as the WAI-ARIA tabs pattern and Radix: one tab in the Tab order (the
@@ -16,7 +25,7 @@ export function useTabKeys(entries: Entry[], value: string | undefined, select: 
   const nodes = useRef(new Map<string, Focusable>())
   if (Platform.OS !== "web") return (_entry: Entry) => ({})
   const enabled = entries.filter((entry) => !entry.disabled)
-  const current = enabled.some((entry) => entry.value === value) ? value : enabled[0]?.value
+  const current = tabStop(entries, value)
   const move = (from: string, key: string, rtl: boolean) => {
     const index = enabled.findIndex((entry) => entry.value === from)
     const next =

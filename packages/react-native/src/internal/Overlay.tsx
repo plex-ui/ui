@@ -271,7 +271,25 @@ export type OverlayFocus = { tabIndex?: -1; onBlur?: (event: BlurEvent) => void;
  * a Modal would stand outside the copy, in reach and read.
  */
 export function Overlay(props: OverlayProps) {
-  return useStillCopy() ? null : <OverlayLayer {...props} />
+  return useStillCopy() ? null : (
+    <OpenedOnce open={props.open}>
+      <OverlayLayer {...props} />
+    </OpenedOnce>
+  )
+}
+Overlay.displayName = "Overlay"
+
+/**
+ * An overlay's parts left unmounted until it first opens: a screen holding dialogs and sheets never shown renders none
+ * of them. Once opened they stay, for the way out and the next opening. One opened after it was mounted comes in as
+ * one opened later does, though an `OverlayRestore` around it is active: only one mounted open stands in place.
+ */
+export function OpenedOnce({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mountedOpen] = useState(open)
+  const [opened, setOpened] = useState(open)
+  if (open && !opened) setOpened(true)
+  if (!opened) return null
+  return mountedOpen ? children : <RestoreContext.Provider value={false}>{children}</RestoreContext.Provider>
 }
 
 function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = true, onBack, motion, enter, exit, exitEasing, onExited, scrimOpacity, restored: restoredProp, testID, children }: OverlayProps) {
@@ -418,6 +436,8 @@ const DISMISS_TIMEOUT = 1000
 let leavingCount = 0
 const leavingListeners = new Set<() => void>()
 const noneLeaving = () => leavingCount === 0
+OverlayLayer.displayName = "OverlayLayer"
+
 function subscribeLeaving(listener: () => void) {
   leavingListeners.add(listener)
   return () => {

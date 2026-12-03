@@ -6,7 +6,7 @@ import { Glass } from "../../internal/Glass"
 import { useRipple } from "../../internal/ripple"
 import { buttonColors } from "../Button/Button"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
-import { androidDialogMotion, canTransformGlass, glassOpacity, iosDim, Overlay, ANDROID_DIALOG, ANDROID_DIM } from "../../internal/Overlay"
+import { androidDialogMotion, canTransformGlass, glassOpacity, iosDim, OpenedOnce, Overlay, ANDROID_DIALOG, ANDROID_DIM } from "../../internal/Overlay"
 import { withAlpha, dangerText } from "../../theme/material"
 import { ThemeProvider, useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -65,10 +65,13 @@ const ActionColorContext = createContext<"accent" | "primary">("accent")
  * web Dialog's `mobileVariant="alert"` as one call; a sheet is `BottomSheet`.
  */
 export function Dialog({ actionColor = "accent", ...props }: DialogProps) {
+  // A dialog never opened renders nothing of its own: a screen holding several costs none of them until one opens
   return (
-    <ActionColorContext.Provider value={actionColor}>
-      <DialogView {...props} />
-    </ActionColorContext.Provider>
+    <OpenedOnce open={props.open}>
+      <ActionColorContext.Provider value={actionColor}>
+        <DialogView {...props} />
+      </ActionColorContext.Provider>
+    </OpenedOnce>
   )
 }
 

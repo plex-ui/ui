@@ -4,7 +4,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { Glass } from "../../internal/Glass"
-import { glassOpacity, iosDim, Overlay, useRestored } from "../../internal/Overlay"
+import { glassOpacity, iosDim, OpenedOnce, Overlay, useRestored } from "../../internal/Overlay"
 import { dangerText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { BottomSheetBase } from "../BottomSheet/BottomSheet"
@@ -47,7 +47,16 @@ export type ActionSheetProps = {
  * stacked footer). Android a menu sheet (its items: 48dp rows of Regular 16, the icon in a 56dp slot in the ink, gray
  * at night, the text 16 in with no icons, a gray title of 16 over them).
  */
-export function ActionSheet({ open, onOpenChange, title, message, actions, cancelLabel = "Cancel", source, testID }: ActionSheetProps) {
+export function ActionSheet(props: ActionSheetProps) {
+  // An action sheet never opened renders nothing of its own: a screen holding several costs none of them until one opens
+  return (
+    <OpenedOnce open={props.open}>
+      <ActionSheetView {...props} />
+    </OpenedOnce>
+  )
+}
+
+function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLabel = "Cancel", source, testID }: ActionSheetProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const { height: screen } = useWindowDimensions()

@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.98.0 (2026-12-03)
+
+### Changed
+
+- [`TabBar`](/react-native/components/tab-bar) on iOS draws again only the tabs a change touches: a tap draws the tab it leaves and the one it selects, however often the bar renders on the way (the lens's lift and let go, the new selection, the app's tabs given again with new icon elements and badges of the same value). A tab's icon and badge are compared by value, so an app that builds them anew each render costs nothing; its press, the lens and the keyboard read the bar as it last drew.
+- [`Dialog`](/react-native/components/dialog), [`BottomSheet`](/react-native/components/bottom-sheet), [`ActionSheet`](/react-native/components/action-sheet), [`Menu`](/react-native/components/menu) and [`PhoneInput`](/react-native/components/phone-input)'s picker mount nothing of their overlay until they first open: a screen holding dialogs and sheets never shown renders none of them. Once opened they stay mounted, for the way out and the next opening; one opened after it was mounted comes in as one opened later does, inside an [`OverlayRestore`](/react-native/components/dialog) too.
+- [`Badge`](/react-native/components/badge)'s glint in a browser moves as CSS animations of its drawing: no React render or script each frame (it was a render of the drawing every frame), and nothing drawn while the badge is hidden. A phone's Animated still moves it.
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) under a finger: a finger elsewhere on the screen no longer keeps the scroll from coming to its stop, and stops taken away while it glides leave it where it rests.
+
 ## @plexui/react-native 0.97.1 (2026-12-03)
 
 ### Fixed

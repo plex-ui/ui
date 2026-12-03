@@ -1,11 +1,28 @@
-import { useEffect, useId, useState } from "react"
-import { Animated, Easing, StyleSheet, View, processColor, type LayoutChangeEvent } from "react-native"
+import { useEffect, useId, useState, type ComponentType } from "react"
+import { Animated, Easing, Platform, StyleSheet, View, processColor, type LayoutChangeEvent } from "react-native"
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg"
 import { useTheme } from "../theme/ThemeProvider"
 import { curves } from "./motion"
 
 const AnimatedPath = Animated.createAnimatedComponent(Path)
 const AnimatedRect = Animated.createAnimatedComponent(Rect)
+
+/**
+ * A browser moves the light with CSS animations of the drawing's own elements, drawn as plain SVG (react-native-svg's
+ * web shapes pass a style through react-native-web's): no frame of it goes through React or a script, and nothing of
+ * it is drawn where the badge is hidden. A phone's Animated moves it. (SMIL's own animation was tried: a few hundred
+ * dashes of a spectrum took a browser down to 10 frames a second.)
+ */
+const WEB = Platform.OS === "web"
+type Part = ComponentType<Record<string, unknown>>
+const PARTS = (
+  WEB
+    ? { Svg: "svg", G: "g", Defs: "defs", ClipPath: "clipPath", LinearGradient: "linearGradient", Stop: "stop", Path: "path", Rect: "rect", LitPath: "path", LitRect: "rect" }
+    : { Svg, G, Defs, ClipPath, LinearGradient, Stop, Path, Rect, LitPath: AnimatedPath, LitRect: AnimatedRect }
+) as unknown as Record<"Svg" | "G" | "Defs" | "ClipPath" | "LinearGradient" | "Stop" | "Path" | "Rect" | "LitPath" | "LitRect", Part>
+/** UIKit's ease in and out (curves.easeInOut) as CSS's. */
+const EASE_IN_OUT = "cubic-bezier(0.42, 0, 0.58, 1)"
+const px = (value: number) => `${Number(value.toFixed(3))}px`
 
 /** A color's channels, the alpha 0–1, in any form React Native reads (a name, hex, rgb(a), hsl(a)); undefined otherwise. */
 function channelsOf(color: string): [number, number, number, number] | undefined {
@@ -169,7 +186,7 @@ export function Glint({
   const drawn = box != null && box.width > line && box.height > line
   useEffect(() => {
     turn.setValue(0)
-    if (still || !drawn) return
+    if (still || !drawn || WEB) return
     const pass = Animated.timing(turn, { toValue: 1, duration: period, easing: sweep ? curves.easeInOut : Easing.linear, useNativeDriver: false })
     const loop = Animated.loop(rest > 0 ? Animated.sequence([pass, Animated.delay(rest)]) : pass)
     loop.start()
@@ -184,7 +201,14 @@ export function Glint({
   // The drawing fills the box as it stands: a browser gives the box's size in whole pixels, so a badge 29.34 wide
   // measures 29, and a drawing 29 wide would stop short of its right edge. The drawing keeps the size it was
   // measured at and stretches to the box (a third of a point at most)
-  const fit = box ? { width: "100%", height: "100%", viewBox: `0 0 ${box.width} ${box.height}`, preserveAspectRatio: "none" } : {}
+  const fit = box ? { width: "100%", height: "100%", viewBox: `0 0 ${box.width} ${box.height}`, preserveAspectRatio: "none", ...(WEB ? { style: { display: "block" } } : null) } : {}
+  // The browser's keyframes for this glint, and each moving part's animation of them
+  const frames: string[] = []
+  const animate = (name: string, keyframes: string, total: number, delay = 0) => {
+    frames.push(`@keyframes ${id}-${name} { ${keyframes} }`)
+    return { style: { animation: `${id}-${name} ${Math.round(total)}ms linear ${Math.round(delay)}ms infinite` } }
+  }
+  const moves = WEB && !still
   if (box && drawn && spectrum) {
     // The outline in short dashes, each a color between two of `colors`, end to end; all move on together, one turn
     // round in `duration`. The path goes three times round, so a dash starting anywhere in the first turn travels a
@@ -194,15 +218,19 @@ export function Glint({
       const path = outline(inset, inset, box.width - 2 * inset, box.height - 2 * inset, radius - inset, 3)
       const count = Math.max(SPECTRUM.fewest, Math.min(SPECTRUM.most, Math.round(path.length / step)))
       const dash = path.length / count
+      // The browser: every dash on one keyframes, a turn round, each started as far into it as the dash is along
+      const turnRound = moves ? `from { stroke-dashoffset: 0px } to { stroke-dashoffset: ${px(-path.length)} }` : ""
+      if (moves) frames.push(`@keyframes ${id}-${key} { ${turnRound} }`)
       return Array.from({ length: count }, (_, index) => {
         // Its color: as far between two of the colors as the dash is between their places round the outline
         const at = (index / count) * palette.length
         const from = palette[Math.floor(at) % palette.length]
         const to = palette[(Math.floor(at) + 1) % palette.length]
         const start = index * dash
-        const offset = still ? -start : turn.interpolate({ inputRange: [0, 1], outputRange: [-start, -start - path.length] })
+        const offset = still || WEB ? -start : turn.interpolate({ inputRange: [0, 1], outputRange: [-start, -start - path.length] })
         return (
-          <AnimatedPath
+          <PARTS.LitPath
+            {...(moves ? { style: { animation: `${id}-${key} ${period}ms linear ${-Math.round((start / path.length) * period)}ms infinite` } } : null)}
             key={`${key}-${index}`}
             d={path.d}
             fill="none"
@@ -216,12 +244,13 @@ export function Glint({
       })
     }
     shape = (
-      <Svg {...fit}>
+      <PARTS.Svg {...fit}>
         {/* The glow: a wider ring just inside the line, in the same colors, faint as a whole (its dashes overlap a hair
             to meet without a seam; faint each, the overlaps would show) */}
-        {glowing ? <G opacity={SPECTRUM.glow}>{ring(line + 0.75, 2 * line, SPECTRUM.glowStep, "glow")}</G> : null}
+        {glowing ? <PARTS.G opacity={SPECTRUM.glow}>{ring(line + 0.75, 2 * line, SPECTRUM.glowStep, "glow")}</PARTS.G> : null}
         {ring(line / 2, line, SPECTRUM.step, "line")}
-      </Svg>
+        {moves ? <style>{frames.join("\n")}</style> : null}
+      </PARTS.Svg>
     )
   } else if (box && drawn && sweep) {
     const { width, height } = box
@@ -231,37 +260,51 @@ export function Glint({
     // end (its foot as well). Still, it stands a fifth of the way in
     const x = still
       ? 0.2 * width - band / 2 + lean / 2
-      : turn.interpolate({ inputRange: [0, 1], outputRange: [-band, width + lean] })
+      : WEB
+        ? -band
+        : turn.interpolate({ inputRange: [0, 1], outputRange: [-band, width + lean] })
+    // The browser's pass and its pause, as Animated's loop of the two: the light moved along, not its x
+    const across = width + lean + band
+    const shift = moves
+      ? animate(
+          "sweep",
+          rest > 0
+            ? `0% { transform: translateX(0px); animation-timing-function: ${EASE_IN_OUT} } ${Number(((100 * period) / (period + rest)).toFixed(4))}% { transform: translateX(${px(across)}) } 100% { transform: translateX(${px(across)}) }`
+            : `0% { transform: translateX(0px); animation-timing-function: ${EASE_IN_OUT} } 100% { transform: translateX(${px(across)}) }`,
+          period + rest,
+        )
+      : null
     // The light within a ring of the outline: from `outer` in to `inner` in from the edge
     const light = (key: string, outer: number, inner: number, opacity: number) => (
-      <G key={key}>
-        <Defs>
-          <ClipPath id={`${id}-${key}`}>
-            <Path d={`${rounded(width, height, radius, outer)} ${rounded(width, height, radius, inner)}`} clipRule="evenodd" />
-          </ClipPath>
-        </Defs>
-        <G clipPath={`url(#${id}-${key})`}>
-          <G transform={`skewX(${-SWEEP.slant})`}>
-            <AnimatedRect x={x as unknown as number} y={-1} width={band} height={height + 2} fill={`url(#${id}-fade)`} opacity={opacity} />
-          </G>
-        </G>
-      </G>
+      <PARTS.G key={key}>
+        <PARTS.Defs>
+          <PARTS.ClipPath id={`${id}-${key}`}>
+            <PARTS.Path d={`${rounded(width, height, radius, outer)} ${rounded(width, height, radius, inner)}`} clipRule="evenodd" />
+          </PARTS.ClipPath>
+        </PARTS.Defs>
+        <PARTS.G clipPath={`url(#${id}-${key})`}>
+          <PARTS.G transform={`skewX(${-SWEEP.slant})`}>
+            <PARTS.LitRect {...shift} x={x as unknown as number} y={-1} width={band} height={height + 2} fill={`url(#${id}-fade)`} opacity={opacity} />
+          </PARTS.G>
+        </PARTS.G>
+      </PARTS.G>
     )
     shape = (
-      <Svg {...fit}>
-        <Defs>
+      <PARTS.Svg {...fit}>
+        <PARTS.Defs>
           {/* Full in the light's middle, fading toward both sides, quicker near it: a bright glint, not a wash */}
-          <LinearGradient id={`${id}-fade`} x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={color} stopOpacity={0} />
-            <Stop offset="0.25" stopColor={color} stopOpacity={0.3} />
-            <Stop offset="0.5" stopColor={color} stopOpacity={1} />
-            <Stop offset="0.75" stopColor={color} stopOpacity={0.3} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
+          <PARTS.LinearGradient id={`${id}-fade`} x1="0" y1="0" x2="1" y2="0">
+            <PARTS.Stop offset="0" stopColor={color} stopOpacity={0} />
+            <PARTS.Stop offset="0.25" stopColor={color} stopOpacity={0.3} />
+            <PARTS.Stop offset="0.5" stopColor={color} stopOpacity={1} />
+            <PARTS.Stop offset="0.75" stopColor={color} stopOpacity={0.3} />
+            <PARTS.Stop offset="1" stopColor={color} stopOpacity={0} />
+          </PARTS.LinearGradient>
+        </PARTS.Defs>
         {glowing ? light("glow", line, 3 * line, SWEEP_GLOW) : null}
         {light("edge", 0, line, 1)}
-      </Svg>
+        {moves ? <style>{frames.join("\n")}</style> : null}
+      </PARTS.Svg>
     )
   } else if (box && drawn) {
     // A path a little inside the edge (`inset`) and the light's layers on it: each a share of the lit length, at an
@@ -280,12 +323,19 @@ export function Glint({
         const at = (middle: number) => dash / 2 - longest / 2 - middle
         const offset = still
           ? at(begin)
-          : turn.interpolate({
-              inputRange: wrap > 0 && wrap < 1 ? [0, wrap, wrap + 1e-6, 1] : [0, 1],
-              outputRange: wrap > 0 && wrap < 1 ? [at(begin), at(path.length), at(0), at(begin)] : [at(0), at(path.length)],
-            })
+          : WEB
+            ? at(begin)
+            : turn.interpolate({
+                inputRange: wrap > 0 && wrap < 1 ? [0, wrap, wrap + 1e-6, 1] : [0, 1],
+                outputRange: wrap > 0 && wrap < 1 ? [at(begin), at(path.length), at(0), at(begin)] : [at(0), at(path.length)],
+              })
+        // The browser: the middle a whole turn from the outline's start, started as far into it as `begin` is
+        const run = moves
+          ? animate(`${Math.round(inset * 100)}-${index}`, `from { stroke-dashoffset: ${px(at(0))} } to { stroke-dashoffset: ${px(at(path.length))} }`, period, -(begin / path.length) * period)
+          : null
         return (
-          <AnimatedPath
+          <PARTS.LitPath
+            {...run}
             key={`${inset}-${index}`}
             d={path.d}
             fill="none"
@@ -305,11 +355,12 @@ export function Glint({
       width: line * (0.5 + (0.5 * (index + 1)) / LAYERS),
     }))
     shape = (
-      <Svg {...fit}>
+      <PARTS.Svg {...fit}>
         {/* The glow: a wider, faint line just inside the edge, in layers as the line is, so it too fades smoothly */}
         {glowing ? layers(line + 0.75, GLOW.map((part) => ({ ...part, width: part.width * line }))) : null}
         {layers(line / 2, core)}
-      </Svg>
+        {moves ? <style>{frames.join("\n")}</style> : null}
+      </PARTS.Svg>
     )
   }
   return (

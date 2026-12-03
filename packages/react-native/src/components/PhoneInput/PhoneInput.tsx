@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import CheckMd from "../../icons/plex/CheckMd"
 import Search from "../../icons/plex/Search"
 import { Pressable } from "../../internal/Pressable"
-import { ANDROID_DIM, iosDim, Overlay } from "../../internal/Overlay"
+import { ANDROID_DIM, iosDim, OpenedOnce, Overlay } from "../../internal/Overlay"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { useTheme } from "../../theme/ThemeProvider"
 import { Field } from "../Field/Field"
@@ -389,106 +389,108 @@ function CountryPicker({ open, onClose, value, onSelect, countries, locale, flag
     )
   }
   return (
-    <Overlay open={open} onDismiss={onClose} scrim={android ? ANDROID_DIM.dialog : iosDim(theme)} motion={android ? "dialog" : "sheet"}>
-      {(progress) => (
-        <View pointerEvents="box-none" style={styles.bottom}>
-          <Animated.View
-            accessibilityViewIsModal
-            aria-label={title}
-            style={[
-              styles.sheet,
-              {
-                height,
-                backgroundColor: background,
-                paddingTop: android ? insets.top : 0,
-                paddingBottom: keyboard,
-                borderTopLeftRadius: android ? 0 : radius,
-                borderTopRightRadius: android ? 0 : radius,
-                opacity: android || theme.reducedMotion ? progress : undefined,
-                transform: android || theme.reducedMotion ? undefined : [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
-              },
-            ]}
-          >
-            {android ? (
-              // Material's full-screen dialog: Close at the start of a 64dp bar, the title 22sp after it
-              <View style={styles.androidBar}>
-                <NavigationButton action="close" onPress={onClose} />
-                <Text accessibilityRole="header" numberOfLines={1} color={m.onSurface} style={styles.androidTitle}>
-                  {title}
-                </Text>
-              </View>
-            ) : (
-              // The sheet bar: Close at the leading edge, the title centered, 16 under the sheet's top
-              <View style={[styles.iosBar, { paddingTop: theme.length("--dialog-sheet-action-inset-block", 16), paddingBottom: theme.length("--toolbar-padding-bottom", 10), paddingHorizontal: margin }]}>
-                <View style={{ width: closeSize, height: closeSize }}>
+    <OpenedOnce open={open}>
+      <Overlay open={open} onDismiss={onClose} scrim={android ? ANDROID_DIM.dialog : iosDim(theme)} motion={android ? "dialog" : "sheet"}>
+        {(progress) => (
+          <View pointerEvents="box-none" style={styles.bottom}>
+            <Animated.View
+              accessibilityViewIsModal
+              aria-label={title}
+              style={[
+                styles.sheet,
+                {
+                  height,
+                  backgroundColor: background,
+                  paddingTop: android ? insets.top : 0,
+                  paddingBottom: keyboard,
+                  borderTopLeftRadius: android ? 0 : radius,
+                  borderTopRightRadius: android ? 0 : radius,
+                  opacity: android || theme.reducedMotion ? progress : undefined,
+                  transform: android || theme.reducedMotion ? undefined : [{ translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }],
+                },
+              ]}
+            >
+              {android ? (
+                // Material's full-screen dialog: Close at the start of a 64dp bar, the title 22sp after it
+                <View style={styles.androidBar}>
                   <NavigationButton action="close" onPress={onClose} />
-                </View>
-                <View style={[styles.iosHeading, { minHeight: closeSize }]}>
-                  <Text accessibilityRole="header" weight="semibold" align="center" numberOfLines={1} style={{ fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }}>
+                  <Text accessibilityRole="header" numberOfLines={1} color={m.onSurface} style={styles.androidTitle}>
                     {title}
                   </Text>
                 </View>
-                <View style={{ width: closeSize }} />
-              </View>
-            )}
-            <View style={{ paddingHorizontal: android ? 16 : margin, paddingBottom: 8 }}>
-              <Input
-                variant="soft"
-                pill={!android}
-                value={query}
-                onChangeText={setQuery}
-                onClear={() => setQuery("")}
-                placeholder={searchPlaceholder}
-                inputMode="search"
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                accessibilityLabel={searchPlaceholder}
-                startAdornment={<Search />}
-              />
-            </View>
-            <View style={styles.grow}>
-              <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: android ? 0 : margin, gap: android ? 0 : 8, paddingBottom: Math.max(16, insets.bottom + 16 - keyboard) }}>
-                {sections.map((section) =>
-                  section.items.length ? (
-                    <View key={section.key} onLayout={(event: LayoutChangeEvent) => (offsets.current[section.key] = event.nativeEvent.layout.y)}>
-                      <List surface={android ? "plain" : "grouped"} header={section.title}>
-                        {section.items.map(row)}
-                      </List>
-                    </View>
-                  ) : null,
-                )}
-                {sections.every((section) => !section.items.length) ? (
-                  <Text color="secondary" align="center" style={styles.none}>
-                    No results
-                  </Text>
-                ) : null}
-              </ScrollView>
-              {/* UIKit's section index: the letters 11pt semibold in the accent, 13.787 apart, centered 7.5 from the edge; a
-                  touch or a drag on it jumps to the letter's section. Android has none */}
-              {!android && !query.trim() ? (
-                <View
-                  style={[styles.index, { marginTop: -indexHeight / 2 }]}
-                  onLayout={(event: LayoutChangeEvent) => setIndexHeight(event.nativeEvent.layout.height)}
-                  onStartShouldSetResponder={() => true}
-                  onMoveShouldSetResponder={() => true}
-                  onResponderGrant={jump}
-                  onResponderMove={jump}
-                  accessible={false}
-                  importantForAccessibility="no-hide-descendants"
-                >
-                  {index.map((section) => (
-                    <Text key={section.key} pointerEvents="none" weight="semibold" color={theme.colors.accent} align="center" style={styles.indexLetter}>
-                      {section.title}
+              ) : (
+                // The sheet bar: Close at the leading edge, the title centered, 16 under the sheet's top
+                <View style={[styles.iosBar, { paddingTop: theme.length("--dialog-sheet-action-inset-block", 16), paddingBottom: theme.length("--toolbar-padding-bottom", 10), paddingHorizontal: margin }]}>
+                  <View style={{ width: closeSize, height: closeSize }}>
+                    <NavigationButton action="close" onPress={onClose} />
+                  </View>
+                  <View style={[styles.iosHeading, { minHeight: closeSize }]}>
+                    <Text accessibilityRole="header" weight="semibold" align="center" numberOfLines={1} style={{ fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }}>
+                      {title}
                     </Text>
-                  ))}
+                  </View>
+                  <View style={{ width: closeSize }} />
                 </View>
-              ) : null}
-            </View>
-          </Animated.View>
-        </View>
-      )}
-    </Overlay>
+              )}
+              <View style={{ paddingHorizontal: android ? 16 : margin, paddingBottom: 8 }}>
+                <Input
+                  variant="soft"
+                  pill={!android}
+                  value={query}
+                  onChangeText={setQuery}
+                  onClear={() => setQuery("")}
+                  placeholder={searchPlaceholder}
+                  inputMode="search"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  returnKeyType="search"
+                  accessibilityLabel={searchPlaceholder}
+                  startAdornment={<Search />}
+                />
+              </View>
+              <View style={styles.grow}>
+                <ScrollView ref={scroller} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{ paddingHorizontal: android ? 0 : margin, gap: android ? 0 : 8, paddingBottom: Math.max(16, insets.bottom + 16 - keyboard) }}>
+                  {sections.map((section) =>
+                    section.items.length ? (
+                      <View key={section.key} onLayout={(event: LayoutChangeEvent) => (offsets.current[section.key] = event.nativeEvent.layout.y)}>
+                        <List surface={android ? "plain" : "grouped"} header={section.title}>
+                          {section.items.map(row)}
+                        </List>
+                      </View>
+                    ) : null,
+                  )}
+                  {sections.every((section) => !section.items.length) ? (
+                    <Text color="secondary" align="center" style={styles.none}>
+                      No results
+                    </Text>
+                  ) : null}
+                </ScrollView>
+                {/* UIKit's section index: the letters 11pt semibold in the accent, 13.787 apart, centered 7.5 from the edge; a
+                    touch or a drag on it jumps to the letter's section. Android has none */}
+                {!android && !query.trim() ? (
+                  <View
+                    style={[styles.index, { marginTop: -indexHeight / 2 }]}
+                    onLayout={(event: LayoutChangeEvent) => setIndexHeight(event.nativeEvent.layout.height)}
+                    onStartShouldSetResponder={() => true}
+                    onMoveShouldSetResponder={() => true}
+                    onResponderGrant={jump}
+                    onResponderMove={jump}
+                    accessible={false}
+                    importantForAccessibility="no-hide-descendants"
+                  >
+                    {index.map((section) => (
+                      <Text key={section.key} pointerEvents="none" weight="semibold" color={theme.colors.accent} align="center" style={styles.indexLetter}>
+                        {section.title}
+                      </Text>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            </Animated.View>
+          </View>
+        )}
+      </Overlay>
+    </OpenedOnce>
   )
 }
 

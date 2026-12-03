@@ -5,7 +5,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { childrenOfType, flattenChildren } from "../../internal/children"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
-import { iosDim, Overlay, ANDROID_DIM, IOS_SHEET } from "../../internal/Overlay"
+import { iosDim, OpenedOnce, Overlay, ANDROID_DIM, IOS_SHEET } from "../../internal/Overlay"
 import { isRTL } from "../../internal/direction"
 import { criticalSpringEasing } from "../../internal/motion"
 import { sameLook } from "../../internal/sameLook"
@@ -465,7 +465,12 @@ type SheetExit = {
 }
 
 function BottomSheetRoot(props: BottomSheetProps) {
-  return <BottomSheetBase {...props} />
+  // A sheet never opened renders nothing of its own: a screen holding several costs none of them until one opens
+  return (
+    <OpenedOnce open={props.open}>
+      <BottomSheetBase {...props} />
+    </OpenedOnce>
+  )
 }
 
 /** The root among a sheet's screens: the content of BottomSheet itself. */
