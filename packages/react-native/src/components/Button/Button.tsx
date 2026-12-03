@@ -264,6 +264,29 @@ function shadowParts(shadow: string, inset: boolean) {
   return parts.length ? parts.join(",") : undefined
 }
 
+/** The browser's prominent material. Theme tokens can replace each part without changing a button's layout. */
+const PROMINENT_GLASS = {
+  detailFilter: "blur(1px)",
+  backdropFilter: "blur(20px)",
+  light: { backdropOpacity: 0.88, opacity: 0.9, toolbarOpacity: 0.75 },
+  dark: { backdropOpacity: 0.71, opacity: 0.97, toolbarOpacity: 0.97 },
+} as const
+
+const unitOpacity = (value: number) => Math.max(0, Math.min(1, value))
+
+function prominentMaterial(theme: Theme, inBar: boolean) {
+  const defaults = PROMINENT_GLASS[theme.scheme]
+  return {
+    detailFilter: theme.token("--button-prominent-glass-detail-filter") ?? PROMINENT_GLASS.detailFilter,
+    backdropFilter: theme.token("--button-prominent-glass-backdrop-filter") ?? PROMINENT_GLASS.backdropFilter,
+    backdropOpacity: unitOpacity(theme.length("--button-prominent-glass-backdrop-opacity", defaults.backdropOpacity)),
+    tintOpacity: unitOpacity(inBar
+      ? theme.length("--toolbar-prominent-glass-opacity", theme.length("--button-prominent-glass-opacity", defaults.toolbarOpacity))
+      : theme.length("--button-prominent-glass-opacity", defaults.opacity)),
+    sheen: inBar ? theme.token("--toolbar-prominent-sheen") : (theme.token("--button-prominent-glass-sheen") ?? theme.token("--toolbar-prominent-sheen")),
+  }
+}
+
 /** iOS: a disabled button's label, the tertiary label unless a brand sets its own (`--button-mobile-disabled-color`). */
 function disabledLabel(theme: Theme) {
   return theme.color("--button-mobile-disabled-color", theme.colors.labelTertiary)
@@ -769,6 +792,7 @@ function ButtonBody({
   // color faintly, as a disabled `.glassProminent` does
   // A bar's prominent action is the same glass in the bar's color (`--toolbar-prominent-background`); disabled, it keeps
   // the bar's own gray
+  const barProminentGlass = prominent && !disabled && !bar?.inGroup && mobileMaterial !== "flat"
   const nativeProminent = (prominentGlass || (prominent && !disabled && !bar?.inGroup)) && liquidGlassModule() != null
   // A disabled `.glassProminent` on iOS 27.2 (read beside SwiftUI's own on the simulator, over white, black and a
   // rainbow): its color at 45% in light and 33% in dark, its label black at 50% or white at 34%
@@ -864,7 +888,12 @@ function ButtonBody({
   // the same blurs under the color at 90% (97% in dark); elsewhere the color stays solid.
   // With Reduce Transparency on, both are opaque, as the Glass is: the color solid, the gray near opaque.
   const grayGlass = prominentGlass && disabled
-  const glassLayers = prominentGlass && Platform.OS === "web" && !reduceTransparency
+  const ownStyle = StyleSheet.flatten(style)
+  // A toolbar action uses the same material as a standalone prominent button. Its lighter tint lets content show
+  // through the capsule; an opaque fill here used to hide the backdrop and the toolbar's sheen entirely. An explicit
+  // background in style remains the caller's surface, as before: no tinted child may cover that override.
+  const glassLayers = (prominentGlass || barProminentGlass) && Platform.OS === "web" && !reduceTransparency && ownStyle?.backgroundColor == null
+  const material = glassLayers ? prominentMaterial(theme, barProminentGlass) : null
   const background = prominentGlass
     ? disabled
       ? disabledGlass(theme)
@@ -947,13 +976,20 @@ function ButtonBody({
   }
   // Each layer takes the button's corners: a parent's rounded clip does not reach a child's backdrop blur, which would
   // stand square past the corners
-  const layerShape: ViewStyle = { borderRadius: StyleSheet.flatten(style)?.borderRadius ?? corners, borderCurve: "continuous", overflow: "hidden" }
-  const glassBody = glassLayers ? (
+  const layerShape: ViewStyle | undefined = material ? {
+    borderRadius: corners,
+    borderCurve: ownStyle?.borderCurve ?? "continuous",
+    overflow: "hidden",
+    // Include physical and logical corner overrides, not just the common radius. Toolbar buttons let their shadows
+    // overflow, so each filtering layer must clip itself to the same shape as its pressable.
+    ...Object.fromEntries(Object.entries(ownStyle ?? {}).filter(([key, value]) => /^border.*Radius$/.test(key) && value != null)),
+  } : undefined
+  const glassBody = material ? (
     <>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: "blur(1px)", WebkitBackdropFilter: "blur(1px)" } as ViewStyle]} />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: material.detailFilter, WebkitBackdropFilter: material.detailFilter } as ViewStyle]} />
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)", opacity: theme.scheme === "dark" ? 0.71 : 0.88 } as ViewStyle]}
+        style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: material.backdropFilter, WebkitBackdropFilter: material.backdropFilter, opacity: material.backdropOpacity } as ViewStyle]}
       />
       <View
         pointerEvents="none"
@@ -961,9 +997,10 @@ function ButtonBody({
           StyleSheet.absoluteFill,
           layerShape,
           {
-            backgroundColor: grayGlass ? background : withAlpha(background, theme.scheme === "dark" ? 0.97 : 0.9),
+            backgroundColor: grayGlass ? background : withAlpha(background, material.tintOpacity),
+            backgroundImage: typeof material.sheen === "string" && !grayGlass ? material.sheen : undefined,
             boxShadow: typeof shadow === "string" ? shadowParts(shadow, true) : undefined,
-          },
+          } as ViewStyle,
         ]}
       />
     </>

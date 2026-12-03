@@ -1,4 +1,4 @@
-import { createElement, isValidElement, type ReactNode } from "react"
+import { cloneElement, createElement, isValidElement, type ReactNode } from "react"
 import { Platform } from "react-native"
 
 /** What a copy's elements leave off: a field taking the focus, a menu or a popover open over the screen. */
@@ -11,7 +11,20 @@ const QUIET: Record<string, false> = { autoFocus: false, open: false, defaultOpe
  * the copy, over the screen).
  */
 export function copied(node: ReactNode): ReactNode {
-  if (Array.isArray(node)) return node.map(copied)
+  if (Array.isArray(node)) {
+    // Recreating static JSX siblings loses React's validation that they need no keys. The copy's array supplies
+    // positional keys only where the caller supplied none; explicit keys and ordinary data arrays stay intact.
+    const keys = new Set<string>()
+    for (const child of node) if (isValidElement(child) && child.key != null) keys.add(child.key)
+    return node.map((child, index) => {
+      const copy = copied(child)
+      if (!isValidElement(copy) || copy.key != null) return copy
+      let key = `__plex_copy_${index}`
+      while (keys.has(key)) key = `_${key}`
+      keys.add(key)
+      return cloneElement(copy, { key })
+    })
+  }
   if (!isValidElement(node)) return node
   const { ref: _ref, ...props } = node.props as Record<string, unknown>
   for (const [key, value] of Object.entries(props)) {

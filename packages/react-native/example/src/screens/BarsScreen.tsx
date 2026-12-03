@@ -1,7 +1,9 @@
 import { Button, IconButton, NavigationButton, SegmentedControl, Text, Toolbar, useTheme, type ToolbarBackground } from "@plexui/react-native"
 import { ChatCompose, EditPencil, Filter, PlusLg, SearchLg, Share } from "@plexui/react-native/icons"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { Frame, MoreIcon, Section } from "../demo"
+import { LinkContext } from "../settings"
+import { GlassButtonsSample } from "./GlassButtonsSample"
 
 /** The backgrounds of a scrolled bar, each over a page of its own. */
 const BACKGROUNDS: { background: ToolbarBackground; title: string }[] = [
@@ -12,8 +14,10 @@ const BACKGROUNDS: { background: ToolbarBackground; title: string }[] = [
 
 export function BarsScreen() {
   const theme = useTheme()
+  const link = useContext(LinkContext)
   const [filter, setFilter] = useState("all")
   const [period, setPeriod] = useState("week")
+  if (link?.open === "glass-buttons") return <GlassButtonsSample />
   return (
     <>
       <Section

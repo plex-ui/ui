@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.105.2 (2026-12-03)
+
+### Fixed
+
+- [`Button`](/react-native/components/button) in an iOS [`Toolbar`](/react-native/components/toolbar) now renders its prominent glass over a blurred backdrop in a browser. Content shows through the tint and the shared sheen token draws the highlight. Standalone prominent glass also respects the sheen, and theme tokens control the material without per-button styles. Native iOS glass and Android surfaces keep their existing rendering.
+
+- Copies of [`TabBar`](/react-native/components/tab-bar) accessories and [`Toolbar`](/react-native/components/toolbar) content keep stable keys for static children, avoiding a React missing-key warning during transitions. Explicit keys, refs on the original content and overlay suppression are preserved.
+
+---
+
 ## @plexui/react-native 0.105.1 (2026-12-03)
 
 ### Changed

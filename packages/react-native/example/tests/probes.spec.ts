@@ -1696,7 +1696,7 @@ for (const platform of ["ios", "android"] as const) {
       const ink = [...button.querySelectorAll("svg *")].map((node) => getComputedStyle(node).stroke + " " + getComputedStyle(node).fill + " " + getComputedStyle(node).color)
       return { fills, ink: ink.join(" ") }
     })
-    expect(look.fills).toContain("rgb(18, 52, 86)")
+    expect(look.fills).toContain(platform === "ios" ? "rgba(18, 52, 86, 0.75)" : "rgb(18, 52, 86)")
     expect(look.ink).toContain("rgb(254, 220, 186)")
   })
 }
