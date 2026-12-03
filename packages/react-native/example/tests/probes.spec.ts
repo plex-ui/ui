@@ -55,19 +55,33 @@ for (const platform of ["ios", "android"] as const) {
       expect(words.y - card.y).toBeCloseTo(id.startsWith("lead-alert") ? want.alertTop : want.tipTop, 0)
       expect(symbol.y - words.y).toBeCloseTo(want.symbolOffset, 0)
     }
-    // A picture of its own keeps its size and color, the text moving over by its width (one narrower than the image's
-    // size, one as wide as iOS's); its top on the title line's
+    // A picture of its own keeps its size and color in the middle of the image's square, the text after the square (one
+    // narrower than the image's size, one as wide as iOS's); the square's top on the title line's
     for (const [id, picture, title, width] of [["lead-alert-image", "lead-alert-picture", "Back up this phone", 48], ["lead-tip-image", "lead-tip-picture", "Try the app", 64]] as const) {
       await page.getByTestId(id).scrollIntoViewIfNeeded()
       const card = await box(page, id)
       const own = await box(page, picture)
       const words = await rect(id, title)
+      const inset = (want.image - width) / 2
       expect(own.width).toBeCloseTo(width, 1)
       expect(own.height).toBeCloseTo(width, 1)
-      expect(own.x - card.x).toBeCloseTo(16, 0)
-      expect(words.x - own.x).toBeCloseTo(width + want.imageGap, 0)
-      expect(own.y).toBeCloseTo(words.y, 0)
+      expect(own.x - card.x).toBeCloseTo(16 + inset, 0)
+      expect(words.x - card.x).toBeCloseTo(16 + want.image + want.imageGap, 0)
+      expect(own.y - words.y).toBeCloseTo(inset, 0)
       expect(await page.getByTestId(picture).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(id === "lead-alert-image" ? "rgb(255, 149, 0)" : "rgb(255, 59, 48)")
+    }
+    // A round mark that sets absoluteFill or a size of 100% fills the symbol's square: the theme's size, where a symbol
+    // of the kit's stands
+    for (const [id, mark, title] of [["lead-alert-filled", "lead-alert-mark", "Anna joined"], ["lead-tip-filled", "lead-tip-mark", "Meet Ben"]] as const) {
+      await page.getByTestId(id).scrollIntoViewIfNeeded()
+      const card = await box(page, id)
+      const filled = await box(page, mark)
+      const words = await rect(id, title)
+      expect(filled.width).toBeCloseTo(want.symbol, 1)
+      expect(filled.height).toBeCloseTo(want.symbol, 1)
+      expect(filled.x - card.x).toBeCloseTo(16, 0)
+      expect(words.x - filled.x).toBeCloseTo(want.symbol + want.symbolGap, 0)
+      expect(filled.y - words.y).toBeCloseTo(want.symbolOffset, 0)
     }
   })
 }

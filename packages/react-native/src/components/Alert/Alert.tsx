@@ -40,7 +40,9 @@ export type AlertProps = {
   mobileActions?: AlertMobileActions
   /**
    * An icon in place of the one of the color, or a picture of your own (an app's icon, a round mark): an icon takes the
-   * alert's color and size, a picture keeps its own, the text moving over by its width. `false` shows none.
+   * alert's color and size, a picture keeps its own. With a larger `indicatorSize` it stands in the middle of that
+   * size's square, the text after it: a picture that sets `absoluteFill` or a size of 100% fills the square. `false`
+   * shows none.
    */
   indicator?: ReactNode | false
   /**

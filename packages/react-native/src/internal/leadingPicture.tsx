@@ -39,12 +39,13 @@ export function leadingMetrics(theme: Theme, size: Exclude<LeadingSize, "small">
 }
 
 /**
- * A larger leading picture: one of the kit's icons drawn in `color` so its circle fills `size` (a Plex icon draws its
- * circle 20 of its 24, the box overhanging by the rest); a picture of its own (an app's icon, a round mark) keeps its
- * size and colors, and the text moves over by its width.
+ * A larger leading picture in a square of `size`, the text after it: one of the kit's icons drawn in `color` so its
+ * circle fills the square (a Plex icon draws its circle 20 of its 24, the box overhanging by the rest); a picture of
+ * its own (an app's icon, a round mark) keeps its colors and its size, in the square's middle, and one that sets
+ * `absoluteFill` or a size of 100% fills the square, so it takes the size the theme sets.
  */
 export function LeadingPicture({ children, size, color }: { children: ReactNode; size: number; color: string }) {
-  if (!isIconElement(children)) return <View style={styles.own}>{children}</View>
+  if (!isIconElement(children)) return <View style={[styles.own, { width: size, height: size }]}>{children}</View>
   const box = (size * 24) / 20
   return (
     <IconDefaultsProvider size={box} color={color}>
@@ -56,6 +57,6 @@ export function LeadingPicture({ children, size, color }: { children: ReactNode;
 }
 
 const styles = StyleSheet.create({
-  own: { flexShrink: 0, alignItems: "flex-start", justifyContent: "flex-start" },
+  own: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   icon: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
 })

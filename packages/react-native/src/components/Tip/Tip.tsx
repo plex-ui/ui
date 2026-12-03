@@ -37,7 +37,8 @@ type TipContentProps = {
   description?: ReactNode
   /**
    * A symbol that leads the message, as a TipKit tip's image, or a picture of your own (an app's icon, a round mark):
-   * an icon takes the tip's color and size, a picture keeps its own, the text moving over by its width.
+   * an icon takes the tip's color and size, a picture keeps its own. With a larger `iconSize` it stands in the middle of
+   * that size's square, the text after it: a picture that sets `absoluteFill` or a size of 100% fills the square.
    */
   icon?: ReactNode
   /**

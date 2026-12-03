@@ -969,9 +969,28 @@ export function ProbesScreen() {
       </ConversationList>
       <IconDialogProbe />
       {/* Larger leading pictures beside the text: a symbol of the kit's, and pictures of an app's own (one narrower
-          than the image's size, one as wide) */}
+          than the image's size, one as wide; round marks that fill the symbol's square, by absoluteFill and by 100%) */}
       <View style={{ gap: 8 }}>
         <Alert color="info" variant="soft" indicatorSize="symbol" title="Family Sharing" description="Share your subscriptions with up to five people." onDismiss={() => {}} testID="lead-alert-symbol" />
+        <Alert
+          variant="soft"
+          indicatorSize="symbol"
+          indicator={
+            <View style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, borderRadius: 999, backgroundColor: "#34c759", alignItems: "center", justifyContent: "center" }} testID="lead-alert-mark">
+              <Text style={{ color: "#ffffff" }}>A</Text>
+            </View>
+          }
+          title="Anna joined"
+          description="Say hello."
+          testID="lead-alert-filled"
+        />
+        <Tip
+          iconSize="symbol"
+          icon={<View style={{ width: "100%", height: "100%", borderRadius: 999, backgroundColor: "#5856d6" }} testID="lead-tip-mark" />}
+          title="Meet Ben"
+          description="He is new here."
+          testID="lead-tip-filled"
+        />
         <Alert
           variant="soft"
           indicatorSize="image"
