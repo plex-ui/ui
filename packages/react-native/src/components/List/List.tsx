@@ -1413,12 +1413,17 @@ function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): Vi
 export function RowHighlight({ on, last, color }: { on: boolean; last: boolean; color?: string }) {
   const theme = useTheme()
   const [opacity] = useState(() => new Animated.Value(0))
+  // Whether the light was last put on: a row that mounts unlit has nothing to fade
+  const lit = useRef(false)
   useEffect(() => {
     if (on || theme.reducedMotion) {
+      lit.current = on
       opacity.stopAnimation()
       opacity.setValue(on ? 1 : 0)
       return
     }
+    if (!lit.current) return
+    lit.current = false
     const fade = Animated.timing(opacity, { toValue: 0, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== "web" })
     fade.start()
     return () => fade.stop()

@@ -671,20 +671,31 @@ function GlideScope({ centers, length, still, glide, children }: { centers: numb
   // A new length places the thumbs at once: only a new value glides
   const laidOut = useRef(length)
   const targets = centers.join(" ")
+  // Where the thumbs were last sent, and their glide there: thumbs that mount where they stand have nothing to move,
+  // and a glide under way goes on to the same place
+  const sent = useRef(targets)
+  const gliding = useRef<Animated.CompositeAnimation | null>(null)
+  useEffect(() => () => gliding.current?.stop(), [])
   useEffect(() => {
     const to = targets.split(" ").map(Number)
     const jump = still || laidOut.current !== length
     laidOut.current = length
     if (jump) {
+      sent.current = targets
+      gliding.current?.stop()
+      gliding.current = null
       glides.forEach((value, index) => {
         value.stopAnimation()
         value.setValue(to[index])
       })
       return
     }
+    if (sent.current === targets) return
+    sent.current = targets
+    gliding.current?.stop()
     const animation = Animated.parallel(glides.map((value, index) => Animated.timing(value, { toValue: to[index], ...glide, useNativeDriver: false })))
+    gliding.current = animation
     animation.start()
-    return () => animation.stop()
   }, [targets, length, still, glide, glides])
   return <GlideContext.Provider value={glides}>{children}</GlideContext.Provider>
 }

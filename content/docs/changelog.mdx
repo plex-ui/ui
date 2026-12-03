@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.109.3 (2026-12-03)
+
+### Fixed
+
+- Fewer animations run when a screen opens. Without a change of state, nothing animates in the first frames of a pushed screen:
+  - [`List`](/react-native/components/list) on iOS: a row that mounts unpressed no longer fades out a light it never showed.
+  - [`Input`](/react-native/components/input) on Android: the search field's clear button no longer animates to where it already stands.
+  - [`Slider`](/react-native/components/slider) on Android: thumbs no longer glide to where they already stand.
+  - [`SegmentedControl`](/react-native/components/segmented-control) and [`TabBar`](/react-native/components/tab-bar) on iOS: the thumb moves to its new place at once when a layout moves the same segment, such as a label's font loading or the control resizing. It no longer springs there. A tap or a drag still slides it, and the thumb still glides back after a hold.
+
+---
+
 ## @plexui/react-native 0.109.2 (2026-12-03)
 
 ### Fixed

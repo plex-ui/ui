@@ -220,6 +220,9 @@ export function useSelectionLens<B extends LensBox>({
   }
   const pillLeft = pill?.left
   const pillRight = pill?.right
+  const pillValue = pill?.value
+  // The segment the thumb was last placed on or sent to, and the holds let go by then
+  const placedOn = useRef<{ value?: string; settled: number } | null>(null)
   // The lens's height and top are the segments' (the circle's selection leaves the control no thumb, and a press lifts one)
   const row = pill ?? boxes?.[0]
   const pillTop = row?.y
@@ -235,7 +238,11 @@ export function useSelectionLens<B extends LensBox>({
       return
     }
     if (hold.current) return
-    if (!shown.current) {
+    // The same segment, moved by a layout (its label's font come in, the control resized) with the thumb at rest
+    const laidOut = !sliding.current && placedOn.current?.value === pillValue && placedOn.current?.settled === settled
+    placedOn.current = { value: pillValue, settled }
+    // In place the first time, and as a layout moves it, as UIKit lays its thumb out
+    if (!shown.current || laidOut) {
       left.setValue(pillLeft)
       right.setValue(pillRight)
       aim.current = (pillLeft + pillRight) / 2

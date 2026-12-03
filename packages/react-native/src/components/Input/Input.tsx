@@ -408,7 +408,18 @@ function AndroidClear({
 }) {
   const theme = useTheme()
   const [shown] = useState(() => new Animated.Value(visible ? 1 : 0))
+  // Where it was last sent: a button that mounts as it stands has nothing to move
+  const sent = useRef(visible ? 1 : 0)
   useEffect(() => {
+    const to = visible ? 1 : 0
+    if (theme.reducedMotion) {
+      sent.current = to
+      shown.stopAnimation()
+      shown.setValue(to)
+      return
+    }
+    if (sent.current === to) return
+    sent.current = to
     const bar = kind === "bar"
     Animated.timing(shown, {
       toValue: visible ? 1 : 0,

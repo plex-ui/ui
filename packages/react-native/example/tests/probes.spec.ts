@@ -5294,15 +5294,22 @@ for (const platform of ["ios", "android"] as const) {
 /**
  * A control moves only when its state changes: none times its knob, its fill or its tint to where it already stands as
  * it mounts (each would run Animated for 200 to 320ms, on the web a frame's work each, as a pushed screen draws its
- * first frames): the switches, checkboxes and radio buttons of Controls, the tab bar's tabs, Android's segments, and
- * the gallery's own buttons over them. A press still moves a switch.
+ * first frames): the switches, checkboxes and radio buttons of Controls, the tab bar's tabs, the segments (a thumb a
+ * layout moves stands there at once), a row's press light, a field's clear button, and the gallery's own buttons over
+ * them. A press still moves a switch.
  */
 for (const [platform, screen] of [
   ["ios", "controls"],
   ["android", "controls"],
   ["ios", "tab-bar"],
   ["android", "tab-bar"],
+  ["ios", "segmented"],
   ["android", "segmented"],
+  ["ios", "bars"],
+  ["ios", "lists"],
+  ["android", "lists"],
+  ["ios", "fields-more"],
+  ["android", "fields"],
 ] as const) {
   test(`controls move nothing as they mount, only when they change (${platform}, ${screen})`, async ({ page }) => {
     // Animated's timings and springs ask for each frame by their own onUpdate
