@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.108.0 (2026-12-03)
+
+### Added
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) hero `textInset="actions"`: the symbol, the title and the description stand on the footer actions' line (36pt from the screen's sides on iOS, the footer's inset on Android), and the media stays edge to edge. The default `"content"` is unchanged.
+- [`BottomSheet`](/react-native/components/bottom-sheet) hero `mediaIcon`: a decorative mark over the middle of the media, above its fade, in a square of `--bottom-sheet-hero-media-icon-size` (72pt on iOS, 64dp on Android). An icon of the set takes that size in white; your own drawing keeps its colors and strokes.
+- `theme.length("--bottom-sheet-hero-icon-size")` (56pt on iOS, 24dp on Android) and `theme.length("--bottom-sheet-hero-media-icon-size")` now return the kit's values with no fallback. A brand token now overrides the hero icon's size on Android too.
+
+---
+
 ## @plexui/react-native 0.107.1 (2026-12-03)
 
 ### Fixed

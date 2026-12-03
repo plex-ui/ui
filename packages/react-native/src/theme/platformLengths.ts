@@ -22,7 +22,16 @@ function leading(platform: PlatformStyle) {
   return table
 }
 
+/**
+ * A sheet's hero: its symbol (iOS 26's 56pt hero symbol, Material's 24dp hero icon) and a mark over its media, a
+ * little larger than a message's leading image (64, 56).
+ */
+const HERO = {
+  ios: { "--bottom-sheet-hero-icon-size": 56, "--bottom-sheet-hero-media-icon-size": 72 },
+  android: { "--bottom-sheet-hero-icon-size": 24, "--bottom-sheet-hero-media-icon-size": 64 },
+} as const
+
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: leading("ios"),
-  android: leading("android"),
+  ios: { ...leading("ios"), ...HERO.ios },
+  android: { ...leading("android"), ...HERO.android },
 }

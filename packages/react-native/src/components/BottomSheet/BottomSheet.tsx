@@ -18,6 +18,7 @@ import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { NavigationButton } from "../NavigationButton/NavigationButton"
 import { IconDefaultsProvider } from "../Icon/createIcon"
+import { isIconElement } from "../../internal/leadingPicture"
 import { Text } from "../Text/Text"
 import { Toolbar } from "../Toolbar/Toolbar"
 
@@ -54,6 +55,20 @@ export type BottomSheetHero = {
    * starting there, as a page sheet led by its media. The type and the spacing stay the sheet's. @default "center"
    */
   align?: "center" | "leading"
+  /**
+   * The sides the symbol, the title and the description keep: `"content"`, the content's (20pt on iOS, in line with
+   * Close); `"actions"`, the line of the Footer's actions (36pt from the screen's sides on iOS, concentric with its
+   * corners; the same as the content's on Android), as a page whose words stand over its action. The media stays edge
+   * to edge. @default "content"
+   */
+  textInset?: "content" | "actions"
+  /**
+   * A mark over the media's middle, above its fade (decorative, hidden from assistive technology), in a square of
+   * `--bottom-sheet-hero-media-icon-size` (72pt on iOS, 64dp on Android): an icon of the set takes that size in white
+   * (`--white`); a drawing of the app's own keeps its colors and its strokes, a thin-lined mark included, and fills
+   * the square with `absoluteFill` or a size of 100%.
+   */
+  mediaIcon?: ReactNode
 }
 
 export type BottomSheetProps = {
@@ -1023,7 +1038,17 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
         keyboardShouldPersistTaps="handled"
         bounces={false}
       >
-        {hero ? <SheetHero hero={hero} id={titleId} media={bleed} inline={android ? androidInline : IOS_BAR_INSET} background={background} mediaTestID={mediaTestID} /> : null}
+        {hero ? (
+          <SheetHero
+            hero={hero}
+            id={titleId}
+            media={bleed}
+            inline={android ? androidInline : IOS_BAR_INSET}
+            actionsInline={android ? androidInline : IOS_ACTION_SIDE - floatInset}
+            background={background}
+            mediaTestID={mediaTestID}
+          />
+        ) : null}
         {/* Android: a search at the top of the content, under the sheet's title, as Material's */}
         {android && toolbar ? (
           <View testID={toolbar.props.testID} style={styles.androidToolbar}>
@@ -1717,6 +1742,7 @@ function SheetHero({
   id,
   media,
   inline,
+  actionsInline,
   background,
   mediaTestID,
 }: {
@@ -1726,6 +1752,8 @@ function SheetHero({
   media: boolean
   /** The content's sides, which the media goes past. */
   inline: number
+  /** The Footer actions' sides, for `textInset="actions"`. */
+  actionsInline: number
   background: string
   mediaTestID?: string
 }) {
@@ -1743,7 +1771,10 @@ function SheetHero({
           ? m.onSurfaceVariant
           : theme.colors.labelSecondary
         : theme.color(`--color-text-${tone}-ghost`, theme.colors.accent)
-  const size = android ? 24 : theme.length("--bottom-sheet-hero-icon-size", 56)
+  const size = theme.length("--bottom-sheet-hero-icon-size")
+  // On the actions' line: further in than the content by the difference, the media still past both
+  const textInset = hero.textInset === "actions" ? Math.max(0, actionsInline - inline) : 0
+  const mark = theme.length("--bottom-sheet-hero-media-icon-size")
   const leading = hero.align === "leading"
   // The text's own alignment follows the writing direction at the start; centered, it is the platforms' hero's
   const align = leading ? undefined : "center"
@@ -1751,14 +1782,25 @@ function SheetHero({
   // A distinct edge stands further from the title than a fade, whose lower part already reads as the sheet
   const mediaGap = android ? 16 : edge ? theme.length("--bottom-sheet-hero-edge-gap", 20) : 12
   return (
-    <View style={[styles.hero, leading && styles.heroLeading, { paddingBottom: 24 }]}>
+    <View style={[styles.hero, leading && styles.heroLeading, { paddingBottom: 24, paddingHorizontal: textInset }]}>
       {media ? (
         <View
           testID={mediaTestID}
-          style={[styles.heroMedia, { marginHorizontal: -inline, marginBottom: mediaGap, aspectRatio: hero.mediaAspectRatio ?? 16 / 9 }]}
+          style={[styles.heroMedia, { marginHorizontal: -(inline + textInset), marginBottom: mediaGap, aspectRatio: hero.mediaAspectRatio ?? 16 / 9 }]}
         >
           <View style={StyleSheet.absoluteFill}>{hero.media}</View>
           {edge ? null : <HeroFade fill={background} />}
+          {hero.mediaIcon != null ? (
+            <View pointerEvents="none" style={styles.heroMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
+              {isIconElement(hero.mediaIcon) ? (
+                <IconDefaultsProvider size={mark} color={theme.color("--white", "#FFFFFF")}>
+                  {hero.mediaIcon}
+                </IconDefaultsProvider>
+              ) : (
+                <View style={[styles.heroMarkOwn, { width: mark, height: mark }]}>{hero.mediaIcon}</View>
+              )}
+            </View>
+          ) : null}
         </View>
       ) : null}
       {hero.icon != null ? (
@@ -1961,6 +2003,9 @@ const styles = StyleSheet.create({
   hero: { alignItems: "center" },
   // At the start: the text across the content, so its lines start there in either direction
   heroLeading: { alignItems: "stretch" },
+  // A mark over the media's middle; one of the app's own centered in its square
+  heroMark: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
+  heroMarkOwn: { alignItems: "center", justifyContent: "center" },
   heroMedia: { alignSelf: "stretch", overflow: "hidden" },
   // A point past the media's foot, which clips it: a box ending inside a pixel leaves no row of the picture under it
   heroFade: { position: "absolute", left: 0, right: 0, bottom: -1 },

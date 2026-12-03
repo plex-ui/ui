@@ -45,7 +45,7 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page">(false)
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions">(false)
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
   const [paged, setPaged] = useState(false)
@@ -738,6 +738,10 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setHeroSheet("page")} testID="open-page-hero-sheet">
         {"What's New, a page"}
       </Button>
+      {/* The page's words on its action's line, a mark of the set over the media */}
+      <Button size="sm" onPress={() => setHeroSheet("actions")} testID="open-actions-hero-sheet">
+        {"What's New, by its action"}
+      </Button>
       <BottomSheet
         open={heroSheet !== false}
         onOpenChange={(open) => setHeroSheet(open ? "closable" : false)}
@@ -746,8 +750,10 @@ export function ProbesScreen() {
           media: <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
           // 4:3 on a 393 phone ends the media inside a pixel (294.75)
           mediaAspectRatio: 4 / 3,
-          mediaEdge: heroSheet === "page" ? "edge" : undefined,
-          align: heroSheet === "page" ? "leading" : undefined,
+          mediaEdge: heroSheet === "page" || heroSheet === "actions" ? "edge" : undefined,
+          align: heroSheet === "page" || heroSheet === "actions" ? "leading" : undefined,
+          textInset: heroSheet === "actions" ? "actions" : undefined,
+          mediaIcon: heroSheet === "actions" ? <Heart testID="hero-mark" /> : undefined,
           title: "What's New",
           description: "Replies now quote the message they answer.",
         }}
@@ -1039,6 +1045,7 @@ export function ProbesScreen() {
         </ConversationList>
       </ThemeProvider>
       <LeadingTokensLine testID="leading-tokens" />
+      <HeroTokensLine testID="hero-tokens" />
       <ThemeProvider brand={{ tokens: { "--alert-indicator-symbol-size": "30px" } }}>
         <LeadingTokensLine testID="leading-tokens-brand" />
       </ThemeProvider>
@@ -1555,6 +1562,12 @@ function LeadingTokensLine({ testID }: { testID: string }) {
   const theme = useTheme()
   const names = ["--alert-indicator-symbol-size", "--alert-indicator-image-size", "--tip-icon-symbol-size", "--tip-icon-image-gap"]
   return <Text testID={testID}>{names.map((name) => theme.length(name)).join(" ")}</Text>
+}
+
+/** A sheet hero's lengths as a screen of an app's own reads them from the theme, with no fallback. */
+function HeroTokensLine({ testID }: { testID: string }) {
+  const theme = useTheme()
+  return <Text testID={testID}>{["--bottom-sheet-hero-icon-size", "--bottom-sheet-hero-media-icon-size"].map((name) => theme.length(name)).join(" ")}</Text>
 }
 
 /** The sheet's bounds as useSheetBounds reads them. */

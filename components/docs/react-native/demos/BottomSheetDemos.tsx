@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { BottomSheet, Button, Card, Chip, Input, List, ListItem, NavigationButton, Text, Toolbar } from '@plexui/react-native';
 import { View } from 'react-native';
-import { Email, SearchSm } from '@plexui/react-native/icons';
+import { Email, SearchSm, Sparkles } from '@plexui/react-native/icons';
 import { DemoControlBoolean, controlsTableStyle, Segments } from '../../ButtonDemos';
 import { DemoControlsBottom, usePreviewEmbed } from '../../PreviewEmbed';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -11,6 +11,7 @@ import { useNativePlatform } from '../platform';
 const FLOATING = ['false', 'true', 'auto'] as const;
 const HERO_ALIGN = ['center', 'leading'] as const;
 const MEDIA_EDGE = ['fade', 'edge'] as const;
+const TEXT_INSET = ['content', 'actions'] as const;
 
 /** The terms of the React Dialog page's Scrolling body, and more of them, so the sheet scrolls */
 const TERMS = [
@@ -138,6 +139,8 @@ export const HeroMedia = docsDemo(function HeroMedia() {
   const { open, setOpen, hideTrigger } = useSheetState();
   const [align, setAlign] = useState<(typeof HERO_ALIGN)[number]>('center');
   const [mediaEdge, setMediaEdge] = useState<(typeof MEDIA_EDGE)[number]>('fade');
+  const [textInset, setTextInset] = useState<(typeof TEXT_INSET)[number]>('content');
+  const [mediaIcon, setMediaIcon] = useState(false);
   return (
     <>
     <RNScreen screen minHeight={200}>
@@ -150,6 +153,8 @@ export const HeroMedia = docsDemo(function HeroMedia() {
           mediaAspectRatio: 4 / 3,
           mediaEdge,
           align,
+          textInset,
+          mediaIcon: mediaIcon ? <Sparkles /> : undefined,
           title: 'Replies',
           description: 'A reply quotes the message it answers, and a thread counts its answers.',
         }}
@@ -164,6 +169,8 @@ export const HeroMedia = docsDemo(function HeroMedia() {
     <DemoControlsBottom style={controlsTableStyle}>
       <Segments name="align" options={HERO_ALIGN} value={align} onChange={setAlign} />
       <Segments name="mediaEdge" options={MEDIA_EDGE} value={mediaEdge} onChange={setMediaEdge} />
+      <Segments name="textInset" options={TEXT_INSET} value={textInset} onChange={setTextInset} />
+      <DemoControlBoolean name="mediaIcon" value={mediaIcon} onChange={setMediaIcon} />
     </DemoControlsBottom>
     </>
   );

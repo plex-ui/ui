@@ -327,6 +327,44 @@ for (const platform of ["ios", "android"] as const) {
     })
   }
 
+  /**
+   * `textInset="actions"`: the hero's words on the Footer actions' line (iOS 36 from the sides, concentric with the
+   * screen's corners; Android the footer's inset), the media still edge to edge; `mediaIcon`, a mark of the set in
+   * the middle of the media at the theme's size, in white.
+   */
+  test(`a sheet's hero words can stand on its actions' line, a mark over its media (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await expect(page.getByTestId("hero-tokens")).toHaveText(platform === "ios" ? "56 72" : "24 64")
+    await page.getByTestId("open-actions-hero-sheet").click()
+    const sheet = page.getByTestId("hero-sheet")
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeVisible()
+    await page.waitForTimeout(700)
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const [frame, band, title, done, mark] = await Promise.all([
+      rect(sheet.getByRole("dialog")),
+      rect(media),
+      rect(sheet.getByRole("heading", { name: "What's New" })),
+      rect(page.getByTestId("hero-sheet-done")),
+      rect(page.getByTestId("hero-mark")),
+    ])
+    expect(band.left).toBeCloseTo(frame.left, 0)
+    expect(band.width).toBeCloseTo(frame.width, 0)
+    expect(title.left).toBeCloseTo(done.left, 0)
+    expect(title.right).toBeCloseTo(done.right, 0)
+    if (platform === "ios") expect(title.left - frame.left).toBeCloseTo(36, 0)
+    // The mark: the theme's size, in the media's middle, white
+    expect(mark.width).toBeCloseTo(platform === "ios" ? 72 : 64, 0)
+    expect(mark.left + mark.width / 2).toBeCloseTo(band.left + band.width / 2, 0)
+    expect(mark.top + mark.height / 2).toBeCloseTo(band.top + band.height / 2, 0)
+    const paint = await page.getByTestId("hero-mark").evaluate((node) => {
+      const shape = node.querySelector("path")!
+      const style = getComputedStyle(shape)
+      return style.fill !== "none" ? style.fill : style.stroke
+    })
+    expect(paint).toBe("rgb(255, 255, 255)")
+  })
+
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-select-sheet").click()
