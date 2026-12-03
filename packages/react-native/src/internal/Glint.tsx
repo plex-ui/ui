@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type ComponentType } from "react"
-import { Animated, Easing, Platform, StyleSheet, View, processColor, type LayoutChangeEvent } from "react-native"
+import { Animated, Easing, Platform, StyleSheet, View, processColor, type LayoutChangeEvent, type ViewStyle } from "react-native"
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg"
 import { useTheme } from "../theme/ThemeProvider"
 import { curves } from "./motion"
@@ -14,6 +14,9 @@ const AnimatedRect = Animated.createAnimatedComponent(Rect)
  * dashes of a spectrum took a browser down to 10 frames a second.)
  */
 const WEB = Platform.OS === "web"
+// Keep the moving SVG's paint damage in its own layer. Otherwise its repeated small repaints can leave a stale
+// strip in an unrelated backdrop-filter surface, such as a menu above a verified photo label.
+const WEB_PAINT_LAYER = WEB ? ({ contain: "paint", transform: [{ translateZ: 0 }] } as unknown as ViewStyle) : null
 type Part = ComponentType<Record<string, unknown>>
 const PARTS = (
   WEB
@@ -364,7 +367,7 @@ export function Glint({
     )
   }
   return (
-    <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} onLayout={measure}>
+    <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, WEB_PAINT_LAYER]} onLayout={measure}>
       {shape}
     </View>
   )
