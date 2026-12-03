@@ -3,6 +3,8 @@ import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from "reac
 import { dangerText } from "../theme/material"
 import { useTheme } from "../theme/ThemeProvider"
 import { Text } from "../components/Text/Text"
+import { isFieldSuccess } from "../components/Field/FieldSuccess"
+import { FieldDescription } from "./fieldDescription"
 import { stiffSpring } from "./motion"
 import { useDescription } from "./a11y"
 
@@ -72,7 +74,7 @@ export function FieldStack({
   const theme = useTheme()
   const error = errorMessage != null && errorMessage !== false && errorMessage !== ""
   const bad = invalid || error
-  const help = error ? errorMessage : description
+  const help = error ? errorMessage : bad && isFieldSuccess(description) ? undefined : description
   // The help or the error describes the field: read after its label (a hint on a phone, `aria-describedby` on the
   // web). A caller's own hint wins; its described-by ids are kept with this one.
   const description_ = useDescription(help)
@@ -116,14 +118,15 @@ export function FieldStack({
             {help != null ? (
               // Android's help under a field: 14 in the gray of secondary text, or in the error color, at the text's 14
               // (dimmed with a disabled field)
-              <Text
+              <FieldDescription
                 nativeID={description_.id}
                 color={bad ? dangerText(theme) : theme.colors.textSecondary}
                 accessibilityLiveRegion={error ? "polite" : undefined}
                 style={[styles.androidHelp, { opacity: disabled ? 0.5 : 1 }]}
+                containerStyle={[styles.androidHelpLayout, { opacity: disabled ? 0.5 : 1 }]}
               >
                 {help}
-              </Text>
+              </FieldDescription>
             ) : (
               <View style={styles.grow} />
             )}
@@ -151,10 +154,11 @@ export function FieldStack({
       )}
       {control(false)}
       {help != null ? (
-        <Text
+        <FieldDescription
           nativeID={description_.id}
           color={bad ? theme.color("--color-text-danger") : "secondary"}
           accessibilityLiveRegion={error ? "polite" : undefined}
+          containerStyle={{ marginTop: theme.length("--mobile-field-error-offset", 4) - 8, opacity: disabled ? 0.5 : 1 }}
           style={{
             fontSize: theme.length("--mobile-field-error-font-size", 15),
             lineHeight: theme.length("--mobile-field-error-line-height", 20),
@@ -162,7 +166,7 @@ export function FieldStack({
           }}
         >
           {help}
-        </Text>
+        </FieldDescription>
       ) : null}
     </View>
   )
@@ -176,4 +180,5 @@ const styles = StyleSheet.create({
   androidLabel: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 18, paddingHorizontal: 14, paddingBottom: 6 },
   helpRow: { flexDirection: "row", alignItems: "flex-start" },
   androidHelp: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 18, paddingHorizontal: 14, paddingTop: 6 },
+  androidHelpLayout: { flex: 1, minWidth: 0, paddingHorizontal: 14, paddingTop: 6 },
 })

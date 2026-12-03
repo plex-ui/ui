@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.105.0 (2026-12-03)
+
+### Added
+
+- [`FieldSuccess`](/react-native/components/field): a compact success message with a decorative circled check on iOS and Android. Use it in the description of [`Field`](/react-native/components/field) or [`TextField`](/react-native/components/input); the library owns its typography and spacing through `--field-success-*` tokens. An error or an explicitly invalid control hides the success message. A direct status in [`List`](/react-native/components/list) `footer` keeps the footer spacing and can be linked to a control through `nativeID`.
+
+### Fixed
+
+- [`Field`](/react-native/components/field): row layouts now link the control to its description or error for assistive technology. Stacked and row fields preserve a control's existing description IDs and accessibility hint.
+
+- [`Tip`](/react-native/components/tip): the small icon now respects `--tip-icon-size`, `--tip-icon-frame-width` and `--tip-icon-frame-height` from the theme, keeping the default frame height of 22pt on iOS and 24dp on Android. Android also respects `--tip-description-color` for the description and icon.
+- [`ConversationList`](/react-native/components/conversation-list): the failed-message indicator now uses `--color-text-danger-solid` for its exclamation mark, so it follows the theme's danger colors.
+
+---
+
 ## @plexui/react-native 0.104.0 (2026-12-03)
 
 ### Added

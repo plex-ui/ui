@@ -200,6 +200,7 @@ function rowColors(theme: Theme) {
     read: theme.color("--conversation-check-read-color", theme.color("--conversation-check-color", theme.colors.accent)),
     clock: theme.color("--conversation-clock-color", secondary),
     failed: theme.color("--conversation-failed-background", theme.colors.danger),
+    failedText: theme.color("--color-text-danger-solid", "#FFFFFF"),
     counter: theme.color("--conversation-counter-background", theme.color("--color-background-accent-solid")),
     counterText: theme.color("--conversation-counter-color", theme.color("--color-text-accent-solid", "#FFFFFF")),
     counterMuted: theme.color("--conversation-counter-muted-background", gray(250, 500)),
@@ -639,7 +640,7 @@ function StatusMark({ status, colors, size, style }: { status: ConversationStatu
     return (
       <View style={[box, styles.counter, style]}>
         <View style={[styles.counter, { width: 14 * scale, height: 14 * scale, borderRadius: 7 * scale, backgroundColor: colors.failed }]}>
-          <Text weight="medium" style={{ fontSize: 12 * scale, lineHeight: 14 * scale, color: "#FFFFFF", textAlign: "center" }}>
+          <Text weight="medium" color={colors.failedText} style={{ fontSize: 12 * scale, lineHeight: 14 * scale, textAlign: "center" }}>
             !
           </Text>
         </View>

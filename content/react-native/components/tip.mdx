@@ -154,7 +154,7 @@ const next = () => setStep((now) => now + 1)
 <PropsTable data={[
   { prop: "title", type: "ReactNode", description: "The tip's title: what the feature is" },
   { prop: "description", type: "ReactNode", description: "One or two sentences on how to use it" },
-  { prop: "icon", type: "ReactNode", description: "A symbol that leads the message, or a picture of your own, which keeps its colors; with a larger iconSize it stands in the middle of that size's square, and one with absoluteFill or a size of 100% fills it" },
+  { prop: "icon", type: "ReactNode", description: "A symbol that leads the message, or a picture of your own, which keeps its colors; with a larger iconSize it stands in the middle of that size's square, and one with absoluteFill or a size of 100% fills it. The small symbol reads --tip-icon-size, --tip-icon-frame-width and --tip-icon-frame-height from the theme; an explicit icon size takes precedence" },
   { prop: "iconSize", type: '"small" | "symbol" | "image"', default: '"small"', description: "A small symbol on the title's line; a symbol of 34 (40dp on Android) or an image of 64 (56dp) at the start, the text and the actions in a column beside it" },
   { prop: "actions", type: "ReactNode", description: "Buttons for the tip's actions, below the message" },
   { prop: "mobileActions", type: '"rows" | "buttons"', default: '"rows"', description: "Rows of text under a separator in the tint (text buttons on Android), or the buttons as given, in their own color and variant: side by side on iOS, as TipKit's, across the tip on Android" },

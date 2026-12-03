@@ -47,6 +47,12 @@ export const groupCode = `import { Button, Field, Input, List, Text } from "@ple
   </Field>
 </List>`
 
+export const successCode = `import { Field, FieldSuccess, Input } from "@plexui/react-native"
+
+<Field label="Email" description={<FieldSuccess>Email verified</FieldSuccess>}>
+  <Input value="ada@plexui.com" readOnly inputMode="email" />
+</Field>`
+
 export const actionRowsCode = `import { Button, List } from "@plexui/react-native"
 import { ArrowTopRightSm } from "@plexui/react-native/icons"
 
@@ -95,7 +101,7 @@ const [accepted, setAccepted] = useState(true)
 
 <Checkbox checked={accepted} onCheckedChange={(next) => setAccepted(next === true)} label="Accept terms and conditions" />`
 
-<UsageBlock>{`import { Field, FieldError, List } from "@plexui/react-native"`}</UsageBlock>
+<UsageBlock>{`import { Field, FieldError, FieldSuccess, List } from "@plexui/react-native"`}</UsageBlock>
 
 ## Examples
 
@@ -111,6 +117,15 @@ const [accepted, setAccepted] = useState(true)
   <p>On Android the same rows are the Plex Android list rows: the label 16sp beside its field, or 13sp in the secondary gray over a bare 17sp value, 20 in. <code>labelAction</code> holds a link that acts on the field, at the end of the label's line; a row has no label line to hold it, so the link stands under the group in the rows' text. On its own, with no <code>row</code>, the label stands over the control as TextField's (iOS 15/20 Medium, the help 4pt under it); on Android an Input or a Textarea floats it in its outlined field and the help is 14sp under it. The web's <code>size</code>, <code>pill</code> and <code>opticallyAlign</code> stay on the desktop: a row sets the field's height, insets and type.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="field/Overview" />
+</ComponentPreview>
+
+### Success message
+
+<ComponentPreview details={<>
+  <p>Use <code>FieldSuccess</code> in a Field's <code>description</code> after a value has been verified. It provides the success color, supporting text and a circled checkmark on both platforms; <code>icon={false}</code> leaves the message alone. The field links the message to its control as its description.</p>
+  <p>An <code>errorMessage</code> or a control with <code>invalid={true}</code> hides the success message. Toggle either setting to inspect this priority. Success does not announce itself as a live region; the control's description remains available to a screen reader.</p>
+</>} code={successCode} previewMinHeight={168}>
+  <RNExample demo="field/Success" />
 </ComponentPreview>
 
 ### Group
@@ -160,13 +175,16 @@ const [accepted, setAccepted] = useState(true)
 | Native component | Form cell (a text field in a grouped list) | None: the Plex Android list rows and the outlined text field |
 | On its own | The label over the control, the help 4pt under it | The label floating in an Input's outlined field, the help 14sp under it |
 | As a row | The label at the start and the value at the end; or the label above the bare value | The 16sp label beside the field; or the 13sp label above the bare 17sp value |
+| Success message | 15/20 supporting text with a checkmark | 14/18 supporting text with a checkmark |
 
 ## API
+
+### Field
 
 <PropsTable data={[
   { prop: "label", type: "ReactNode", description: "Label text for the field; it names the control" },
   { prop: "hideLabel", type: "boolean", default: "false", description: "Hides the label from view; it still names the control. On a row the value or placeholder starts at the row's edge" },
-  { prop: "description", type: "ReactNode", description: "Helper text under the control (on a row under its label); it describes the control" },
+  { prop: "description", type: "ReactNode", description: "Helper text under the control (on a row under its label); it describes the control. Pass FieldSuccess for a verified value; errors or an explicitly invalid control hide it" },
   { prop: "errorMessage", type: "ReactNode", description: "Error message under the control; marks the control invalid" },
   { prop: "labelAction", type: "ReactNode", description: "Content at the end of the label's line, such as a link that acts on the field" },
   { prop: "required", type: "boolean", default: "false", description: "Shows a required asterisk after the label (visual only)" },
@@ -201,3 +219,52 @@ const [accepted, setAccepted] = useState(true)
   { prop: "nativeID", type: "string", description: "Id that a control's description can point at" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the root" },
 ]} />
+
+### FieldSuccess
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The success message; it does not announce itself as a live region" },
+  { prop: "icon", type: "boolean", default: "true", description: "Shows a circled checkmark before the message on iOS and Android" },
+  { prop: "nativeID", type: "string", description: "Id that a control's description can point at" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the root" },
+  { prop: "testID", type: "string", description: "Test id of the root" },
+]} />
+
+A success message can also stand under the rows in a `List`'s `footer`. Pass `FieldSuccess` directly: the List keeps its footer spacing and FieldSuccess provides the message's type and icon on both platforms. A footer is not linked to an individual field automatically. Give the status a stable `nativeID` from React's `useId`, then pass that id as the Input's `aria-describedby` and the status text as its `accessibilityHint`.
+
+When an error appears or the control becomes invalid, hide the success footer and clear its id and hint together. The Field then links its own error message to the control:
+
+```tsx
+import { useId } from "react"
+import { Field, FieldSuccess, Input, List } from "@plexui/react-native"
+
+function VerifiedEmail({ errorMessage, invalid = false }: { errorMessage?: string; invalid?: boolean }) {
+  const statusId = useId()
+  const status = !errorMessage && !invalid ? "Email verified" : undefined
+
+  return (
+    <List footer={status ? <FieldSuccess nativeID={statusId}>{status}</FieldSuccess> : undefined}>
+      <Field row hideLabel label="Email" errorMessage={errorMessage}>
+        <Input
+          value="ada@plexui.com"
+          readOnly
+          inputMode="email"
+          invalid={invalid}
+          aria-describedby={status ? statusId : undefined}
+          accessibilityHint={status}
+        />
+      </Field>
+    </List>
+  )
+}
+```
+
+Set these tokens through `ThemeProvider brand.tokens` to customize the success message:
+
+| Token | Default | Purpose |
+| --- | --- | --- |
+| `--field-success-color` | `--color-text-success` | Text and checkmark color |
+| `--field-success-font-size` | 15 on iOS, 14 on Android | Supporting text size |
+| `--field-success-line-height` | 20 on iOS, 18 on Android | Supporting text line height |
+| `--field-success-icon-size` | 16 | Checkmark size |
+| `--field-success-icon-gap` | 4 | Space between the checkmark and message |

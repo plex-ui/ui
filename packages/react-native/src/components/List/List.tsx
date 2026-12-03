@@ -9,6 +9,7 @@ import DotsHorizontal from "../../icons/plex/DotsHorizontal"
 import DotsVertical from "../../icons/plex/DotsVertical"
 import ChevronUpDown from "../../icons/plex/ChevronUpDown"
 import { describedBy, spaceToggles, useDescription, useHint } from "../../internal/a11y"
+import { FieldDescription, FieldRowDescriptionContext } from "../../internal/fieldDescription"
 import { useRipple } from "../../internal/ripple"
 import { flattenChildren, textOf } from "../../internal/children"
 import { Slider, SliderCellContext } from "../Slider/Slider"
@@ -350,13 +351,17 @@ export function List({
           </View>
         </View>
         {error != null ? (
-          <Text color={dangerText(theme)} accessibilityLiveRegion="polite" style={[styles.androidFooter, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}>
+          <Text color={dangerText(theme)} accessibilityLiveRegion="polite" style={[styles.androidFooterType, styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}>
             {error}
           </Text>
         ) : footer != null ? (
-          <Text color={theme.colors.labelSecondary} style={[styles.androidFooter, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}>
+          <FieldDescription
+            color={theme.colors.labelSecondary}
+            style={[styles.androidFooterType, styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}
+            containerStyle={[styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}
+          >
             {footer}
-          </Text>
+          </FieldDescription>
         ) : null}
       </View>
       </IndentContext.Provider>
@@ -431,9 +436,10 @@ export function List({
       </View>
       {error != null || footer != null ? (
         // An error takes the footer's place and type (13/16, 8 under the section), only in the danger color
-        <Text
+        <FieldDescription
           color={error != null ? errorColor(theme) : theme.colors.labelSecondary}
           accessibilityLiveRegion={error != null ? "polite" : undefined}
+          containerStyle={{ paddingTop: footerBox.top, paddingEnd: footerBox.right, paddingBottom: footerBox.bottom, paddingStart: footerBox.left }}
           style={{
             fontSize: theme.length("--field-group-footer-font-size", 13),
             lineHeight: theme.length("--field-group-footer-line-height", 16),
@@ -444,7 +450,7 @@ export function List({
           }}
         >
           {error ?? footer}
-        </Text>
+        </FieldDescription>
       ) : null}
     </View>
     </IndentContext.Provider>
@@ -1266,6 +1272,7 @@ export type StackedRowProps = {
  */
 export function ListStackedRow({ label, description, error, disabled = false, action, children, testID }: StackedRowProps) {
   const theme = useTheme()
+  const fieldDescription = useContext(FieldRowDescriptionContext)
   const { last } = useContext(PlaceContext)
   const rowEnd = useMemo<RowEnd>(() => ({ fill: () => {}, stacked: true }), [])
   const android = theme.isAndroid
@@ -1308,19 +1315,21 @@ export function ListStackedRow({ label, description, error, disabled = false, ac
         )}
         <RowEndContext.Provider value={rowEnd}>{children}</RowEndContext.Provider>
         {description != null ? (
-          <Text
+          <FieldDescription
+            nativeID={fieldDescription?.descriptionId}
             color={secondary}
             style={android ? styles.androidDescription : { fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: theme.length("--field-row-description-line-height", 20) }}
+            containerStyle={disabled ? { opacity: 0.5 } : undefined}
           >
             {description}
-          </Text>
+          </FieldDescription>
         ) : null}
         {error == null ? null : android ? (
-          <Text color={dangerText(theme)} accessibilityLiveRegion="polite" style={styles.androidDescription}>
+          <Text nativeID={fieldDescription?.errorId} color={dangerText(theme)} accessibilityLiveRegion="polite" style={styles.androidDescription}>
             {error}
           </Text>
         ) : (
-          <View accessibilityLiveRegion="polite" style={[styles.iosError, { marginTop: errorOffset, gap: theme.length("--mobile-field-error-icon-gap", 4) }]}>
+          <View nativeID={fieldDescription?.errorId} accessibilityLiveRegion="polite" style={[styles.iosError, { marginTop: errorOffset, gap: theme.length("--mobile-field-error-icon-gap", 4) }]}>
             <ExclamationMarkCircle size={iconSize} color={errorColor(theme)} style={{ marginTop: (errorLine - iconSize) / 2 }} />
             <Text color={errorColor(theme)} style={[styles.shrink, { fontSize: theme.length("--mobile-field-error-font-size", 15), lineHeight: errorLine }]}>
               {error}
@@ -1497,6 +1506,7 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
 }
 
 function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+  const fieldDescription = useContext(FieldRowDescriptionContext)
   const chevron = drillIn || turn != null
   const inset = theme.length("--list-row-inset", 20)
   const tile = theme.length("--field-row-icon-size", 28)
@@ -1621,9 +1631,14 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
             </Text>
           ) : null}
           {description != null ? (
-            <Text nativeID={descriptionId} color={secondary} style={[descriptionType, { marginTop: descriptionGap }]}>
+            <FieldDescription
+              nativeID={fieldDescription?.descriptionId ?? descriptionId}
+              color={secondary}
+              style={[descriptionType, { marginTop: descriptionGap }]}
+              containerStyle={{ marginTop: descriptionGap, opacity: disabled ? 0.5 : 1 }}
+            >
               {description}
-            </Text>
+            </FieldDescription>
           ) : null}
         </View>
         {(value != null && !below) || trailing != null || chevron ? (
@@ -1670,7 +1685,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
           </>,
         )}
         {error != null ? (
-          <View accessibilityLiveRegion="polite" style={[styles.iosError, { marginTop: errorOffset, gap: theme.length("--mobile-field-error-icon-gap", 4) }]}>
+          <View nativeID={fieldDescription?.errorId} accessibilityLiveRegion="polite" style={[styles.iosError, { marginTop: errorOffset, gap: theme.length("--mobile-field-error-icon-gap", 4) }]}>
             <ExclamationMarkCircle
               size={theme.length("--mobile-field-error-icon-size", 16)}
               color={errorColor(theme)}
@@ -1714,6 +1729,7 @@ function AndroidContent({
   destructive,
   last,
 }: ContentProps & { leadingColor?: string; leadingMark?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+  const fieldDescription = useContext(FieldRowDescriptionContext)
   // A disabled row fades to half, as Android's rows do
   const dim = (color: string) => (disabled ? withAlpha(color, 0.5) : color)
   const danger = dangerText(theme)
@@ -1796,9 +1812,14 @@ function AndroidContent({
           </Text>
         ) : null}
         {description != null ? (
-          <Text nativeID={descriptionId} color={dim(theme.colors.labelSecondary)} style={styles.androidDescription}>
+          <FieldDescription
+            nativeID={fieldDescription?.descriptionId ?? descriptionId}
+            color={dim(theme.colors.labelSecondary)}
+            style={styles.androidDescription}
+            containerStyle={disabled ? { opacity: 0.5 } : undefined}
+          >
             {description}
-          </Text>
+          </FieldDescription>
         ) : null}
       </View>
       {value != null && !below ? (
@@ -1827,7 +1848,7 @@ function AndroidContent({
         // The error a 13sp line of its own across the row, under the label and the field
         <View style={styles.androidColumn}>
           <View style={styles.androidLine}>{parts}</View>
-          <Text color={danger} accessibilityLiveRegion="polite" style={[styles.androidDescription, { marginTop: 4 }]}>
+          <Text nativeID={fieldDescription?.errorId} color={danger} accessibilityLiveRegion="polite" style={[styles.androidDescription, { marginTop: 4 }]}>
             {error}
           </Text>
         </View>
@@ -1865,7 +1886,8 @@ const styles = StyleSheet.create({
   androidHeader: { minHeight: 40, paddingHorizontal: ANDROID_INSET, paddingTop: 14, paddingBottom: 6, fontSize: 15, lineHeight: 20 },
   androidDescriptionLine: { paddingHorizontal: ANDROID_INSET, paddingBottom: 6, fontSize: 14, lineHeight: 18 },
   androidDescriptionAlone: { paddingTop: 14 },
-  androidFooter: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 17, fontSize: 14, lineHeight: 18 },
+  androidFooterType: { fontSize: 14, lineHeight: 18 },
+  androidFooterLayout: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 17 },
   // A plain list's header band (32dp, its text 16 in), its description and its footer 20 in as the rows' text, the
   // footer on the band's gray as the space between sections
   androidBand: { height: 32, justifyContent: "center", paddingHorizontal: 16 },

@@ -38,6 +38,34 @@ const LEADING = {
 }
 
 for (const platform of ["ios", "android"] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`a tip's small icon, frame and description and a conversation's failure mark take brand tokens (${platform}, ${scheme})`, async ({ page }) => {
+      await openGallery(page, { platform, scheme, screen: "probes" })
+      for (const [id, width, height, size] of [
+        ["lead-tip-small", 24, platform === "ios" ? 22 : 24, 24],
+        ["lead-tip-small-own", 24, platform === "ios" ? 22 : 24, 18],
+        ["lead-tip-small-brand", 48, 50, 40],
+        ["lead-tip-small-brand-own", 48, 50, 18],
+      ] as const) {
+        await page.getByTestId(id).scrollIntoViewIfNeeded()
+        const { icon, frame } = await page.getByTestId(`${id}-icon`).evaluate((element) => ({
+          icon: element.getBoundingClientRect().toJSON() as DOMRect,
+          frame: element.parentElement!.getBoundingClientRect().toJSON() as DOMRect,
+        }))
+        expect(icon.width, `${id}: icon width`).toBeCloseTo(size, 1)
+        expect(icon.height, `${id}: icon height`).toBeCloseTo(size, 1)
+        expect(frame.width, `${id}: frame width`).toBeCloseTo(width, 1)
+        expect(frame.height, `${id}: frame height`).toBeCloseTo(height, 1)
+        expect(icon.x + icon.width / 2, `${id}: centered across the frame`).toBeCloseTo(frame.x + frame.width / 2, 1)
+        expect(icon.y + icon.height / 2, `${id}: centered down the frame`).toBeCloseTo(frame.y + frame.height / 2, 1)
+      }
+      for (const id of ["lead-tip-small-brand", "lead-tip-small-brand-own"]) {
+        await expect(page.getByTestId(id).getByText("Get updates", { exact: true })).toHaveCSS("color", "rgb(113, 63, 167)")
+      }
+      await expect(page.getByTestId("probe-conversation-failed-brand").getByText("!", { exact: true })).toHaveCSS("color", "rgb(18, 52, 86)")
+    })
+  }
+
   test(`an alert's and a tip's larger picture stands at the start, the text and its top by the title, a picture of its own kept (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const want = LEADING[platform]

@@ -969,9 +969,21 @@ export function ProbesScreen() {
       </ConversationList>
       <IconDialogProbe />
       <NestedSheetProbe />
+      <ThemeProvider brand={{ tokens: { "--color-text-danger-solid": "#123456" } }}>
+        <ConversationList>
+          <ConversationList.Item title="Mia Chen" source={mia} message="On my way" time="8:13" status="failed" testID="probe-conversation-failed-brand" />
+        </ConversationList>
+      </ThemeProvider>
       {/* Larger leading pictures beside the text: a symbol of the kit's, and pictures of an app's own (one narrower
           than the image's size, one as wide; round marks that fill the symbol's square, by absoluteFill and by 100%) */}
       <View style={{ gap: 8 }}>
+        {/* Small symbols keep each platform's frame, unless the brand sets its size or frame; an icon's own size wins. */}
+        <Tip icon={<Bell testID="lead-tip-small-icon" />} title="Notifications" testID="lead-tip-small" />
+        <Tip iconSize="small" icon={<Bell size={18} testID="lead-tip-small-own-icon" />} title="Notifications" testID="lead-tip-small-own" />
+        <ThemeProvider brand={{ tokens: { "--tip-icon-size": "40px", "--tip-icon-frame-width": "48px", "--tip-icon-frame-height": "50px", "--tip-description-color": "#713fa7" } }}>
+          <Tip icon={<Bell testID="lead-tip-small-brand-icon" />} title="Notifications" description="Get updates" testID="lead-tip-small-brand" />
+          <Tip iconSize="small" icon={<Bell size={18} testID="lead-tip-small-brand-own-icon" />} title="Notifications" description="Get updates" testID="lead-tip-small-brand-own" />
+        </ThemeProvider>
         <Alert color="info" variant="soft" indicatorSize="symbol" title="Family Sharing" description="Share your subscriptions with up to five people." onDismiss={() => {}} testID="lead-alert-symbol" />
         <Alert
           variant="soft"

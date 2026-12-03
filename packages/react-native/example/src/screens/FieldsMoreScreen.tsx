@@ -1,7 +1,9 @@
 import { Button, Field, FieldError, FloatingLabelInput, Input, InputGroup, List, Select, Switch, TagInput, Text, Textarea, useTheme, type Tag } from "@plexui/react-native"
 import { ArrowTopRightSm, Copy } from "@plexui/react-native/icons"
-import { useState } from "react"
+import { useContext, useState } from "react"
 import { Section } from "../demo"
+import { LinkContext } from "../settings"
+import { FieldStatusSample } from "./FieldStatusSample"
 
 const ROLES = [
   { label: "Admin", value: "admin" },
@@ -12,12 +14,14 @@ const ROLES = [
 /** Field rows, a List's header action and columns, action rows, Textarea, FloatingLabelInput, InputGroup and TagInput. */
 export function FieldsMoreScreen() {
   const theme = useTheme()
+  const link = useContext(LinkContext)
   const [role, setRole] = useState("editor")
   const [tags, setTags] = useState<Tag[]>([
     { value: "React", valid: true },
     { value: "TypeScript", valid: true },
   ])
   const [pressed, setPressed] = useState("none")
+  if (link?.open === "field-status") return <FieldStatusSample />
   return (
     <>
       <Section title="Field" note={theme.isAndroid ? "Plex Android rows: the label 13sp over the bare value, 20 in" : "Form cells: the label 15/20 above the value, 13 above and below"}>

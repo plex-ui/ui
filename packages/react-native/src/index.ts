@@ -99,6 +99,7 @@ export { Checkbox, type CheckboxProps } from "./components/Checkbox/Checkbox"
 export { RadioGroup, type RadioGroupItemProps, type RadioGroupProps } from "./components/RadioGroup/RadioGroup"
 export { Input, InputAdornmentButton, TextField, type InputAdornmentButtonProps, type InputProps, type InputVariant, type TextFieldProps } from "./components/Input/Input"
 export { Field, FieldError, type FieldControlProps, type FieldErrorProps, type FieldProps } from "./components/Field/Field"
+export { FieldSuccess, type FieldSuccessProps } from "./components/Field/FieldSuccess"
 export { Textarea, type TextareaProps } from "./components/Textarea/Textarea"
 export { FloatingLabelInput, type FloatingLabelInputProps } from "./components/FloatingLabelInput/FloatingLabelInput"
 export {

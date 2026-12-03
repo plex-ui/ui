@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Button, Checkbox, Field, Input, List, Select, Switch, Text, Textarea, useTheme } from '@plexui/react-native';
+import { Button, Checkbox, Field, FieldSuccess, Input, List, Select, Switch, Text, Textarea, useTheme } from '@plexui/react-native';
 import { ArrowTopRightSm } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -64,6 +64,31 @@ export const Overview = docsDemo(function Overview() {
             </View>
           ) : null}
         </Groups>
+      </RNScreen>
+    </>
+  );
+});
+
+/** A success message in the description slot; the field hides it when the control is invalid. */
+export const Success = docsDemo(function Success() {
+  const [icon, setIcon] = useState(true);
+  const [error, setError] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <>
+      <div data-demo-controls style={controlsTableStyle}>
+        <DemoControlBoolean name="icon" value={icon} onChange={setIcon} />
+        <DemoControlBoolean name="errorMessage" value={error} onChange={setError} />
+        <DemoControlBoolean name="invalid" value={invalid} onChange={setInvalid} />
+      </div>
+      <RNScreen>
+        <Field
+          label="Email"
+          description={<FieldSuccess icon={icon}>Email verified</FieldSuccess>}
+          errorMessage={error ? 'Verify this email address again.' : undefined}
+        >
+          <Input value="ada@plexui.com" readOnly invalid={invalid} inputMode="email" autoCapitalize="none" autoComplete="email" />
+        </Field>
       </RNScreen>
     </>
   );

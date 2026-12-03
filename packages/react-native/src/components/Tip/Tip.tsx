@@ -9,7 +9,7 @@ import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
 import { accentText, barSurface, controlHighlight, dangerText, elevationShadow } from "../../theme/material"
-import { useTheme } from "../../theme/ThemeProvider"
+import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -92,9 +92,13 @@ const CARET_PATH = "M0 0L8 8L16 0Z"
  * 48 10 apart). Android: a card of the Plex Android look with Material 3's rich tooltip inside (16dp corners, 16dp
  * padding, a 24dp symbol, Title M over Body M, Close 24dp in a 48dp target, text buttons, 40dp capsules).
  */
-function metricsOf(theme: Theme) {
+function metricsOf(theme: Theme, overrides?: Readonly<Record<string, string>>) {
+  const iconFrame = theme.length("--tip-icon-frame-width", 24)
+  const icon = theme.length("--tip-icon-size", 24)
+  // Android's frame is square unless a brand sets its height; the shared token follows iOS's 22pt title line.
+  const iconHeight = theme.isAndroid && overrides?.["--tip-icon-frame-height"] == null ? 24 : theme.length("--tip-icon-frame-height", theme.isAndroid ? 24 : 22)
   if (theme.isAndroid) {
-    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame: 24, iconHeight: 24, icon: 24, iconGap: 16, closeTarget: 48, closeIcon: 24, closeTop: 4, closeEnd: 4, messageEnd: 28, arrow: { width: 16, height: 8, path: CARET_PATH } }
+    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame, iconHeight, icon, iconGap: 16, closeTarget: 48, closeIcon: 24, closeTop: 4, closeEnd: 4, messageEnd: 28, arrow: { width: 16, height: 8, path: CARET_PATH } }
   }
   const inline = theme.length("--mobile-layout-margin", 16)
   const closeSize = 22
@@ -110,9 +114,9 @@ function metricsOf(theme: Theme) {
     gapButtons: 16,
     // The symbol as small as in Apple's own tips (owner 01.12: Mail's tip, a glyph of 19 at 24 from the card's side,
     // its text 55 in): 24 across, as tall as the title's line, so it stands on the title's middle
-    iconFrame: 24,
-    iconHeight: 22,
-    icon: 24,
+    iconFrame,
+    iconHeight,
+    icon,
     iconGap: 12,
     closeTarget: 44,
     closeIcon: 22,
@@ -499,14 +503,15 @@ type TipBodyProps = TipContentProps & {
 
 function TipBody({ title, description, icon, iconSize = "small", actions, mobileActions = "rows", onClose, closeLabel, background, glass = false, role, testID, style, onLayout, children }: TipBodyProps) {
   const theme = useTheme()
+  const overrides = useThemeOverrides()
   const android = theme.isAndroid
-  const m = metricsOf(theme)
+  const m = metricsOf(theme, overrides)
   const items = flattenChildren(actions).filter(isRenderable)
   const hasActions = items.length > 0
   const buttons = mobileActions === "buttons"
   const hasIcon = isRenderable(icon)
   const closable = onClose != null
-  const descriptionColor = android ? theme.colors.textSecondary : theme.color("--tip-description-color", theme.colors.textSecondary)
+  const descriptionColor = theme.color("--tip-description-color", theme.colors.textSecondary)
   const paddingBottom = !hasActions ? m.bottomNone : buttons ? m.bottomButtons : m.bottomRows
   // iOS's tip with button actions is TipKit's mini tip (its kit's Hint View): 22 over the title, 4 between the title
   // and the message, 22 from the words to the action and 16 under it

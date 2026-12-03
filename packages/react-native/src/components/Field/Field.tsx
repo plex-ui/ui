@@ -2,6 +2,8 @@ import { cloneElement, isValidElement, useContext, useEffect, type ReactElement,
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import ExclamationMarkCircle from "../../icons/plex/ExclamationMarkCircle"
 import { textOf } from "../../internal/children"
+import { describedBy, useDescription } from "../../internal/a11y"
+import { FieldRowDescriptionContext } from "../../internal/fieldDescription"
 import { FieldStack, FloatLabelContext } from "../../internal/fieldStack"
 import { RowEndContext } from "../../internal/row"
 import { dangerText } from "../../theme/material"
@@ -10,6 +12,7 @@ import { Input } from "../Input/Input"
 import { ListItem, ListStackedRow } from "../List/List"
 import { Text } from "../Text/Text"
 import { Textarea } from "../Textarea/Textarea"
+import { isFieldSuccess } from "./FieldSuccess"
 
 /** What a Field hands its control: its name, the description's link and the invalid state. */
 export type FieldControlProps = {
@@ -54,7 +57,7 @@ export type FieldProps = {
   testID?: string
 }
 
-type ChildProps = { accessibilityLabel?: string; "aria-label"?: string; invalid?: boolean; disabled?: boolean }
+type ChildProps = { accessibilityLabel?: string; "aria-label"?: string; accessibilityHint?: string; "aria-describedby"?: string; invalid?: boolean; disabled?: boolean }
 
 /** A control a Field floats its label in on Android: the outlined field of an Input or a Textarea. */
 const floats = (child: ReactNode) => isValidElement(child) && (child.type === Input || child.type === Textarea)
@@ -88,6 +91,13 @@ export function Field({
   const error = errorMessage != null && errorMessage !== false && errorMessage !== ""
   const element = typeof children === "function" ? null : (children as ReactElement<ChildProps>)
   const own = element?.props ?? {}
+  const shownDescription = (error || own.invalid) && isFieldSuccess(description) ? undefined : description
+  const rowHelp = useDescription(row ? (error ? errorMessage : shownDescription) : undefined)
+  const rowDescribed = {
+    ...rowHelp.props,
+    "aria-describedby": describedBy(own["aria-describedby"], (rowHelp.props as { "aria-describedby"?: string })["aria-describedby"]),
+    ...(own.accessibilityHint != null ? { accessibilityHint: own.accessibilityHint } : null),
+  }
   // The child's own name wins, as the web's
   const control = (extra: Record<string, unknown>, bad: boolean): ReactNode => {
     const props: FieldControlProps = { accessibilityLabel: own.accessibilityLabel ?? own["aria-label"] ?? name, invalid: bad || own.invalid === true, ...extra }
@@ -101,31 +111,35 @@ export function Field({
     const vertical = hideLabel || (orientation ?? "horizontal") === "vertical"
     if (vertical) {
       return (
-        <ListStackedRow
-          label={hideLabel ? undefined : <>{label}{asterisk}</>}
-          description={description}
-          error={errorMessage}
-          disabled={disabled}
-          action={action ?? labelAction}
-          testID={testID}
-        >
-          {control({}, error)}
-        </ListStackedRow>
+        <FieldRowDescriptionContext.Provider value={{ descriptionId: error ? undefined : rowHelp.id, errorId: error ? rowHelp.id : undefined }}>
+          <ListStackedRow
+            label={hideLabel ? undefined : <>{label}{asterisk}</>}
+            description={shownDescription}
+            error={error ? errorMessage : undefined}
+            disabled={disabled}
+            action={action ?? labelAction}
+            testID={testID}
+          >
+            {control(rowDescribed, error)}
+          </ListStackedRow>
+        </FieldRowDescriptionContext.Provider>
       )
     }
-    const end = control({}, error)
+    const end = control(rowDescribed, error)
     const ends = fill ? <FillEnd>{end}</FillEnd> : end
     return (
-      <ListItem
-        label={<>{label}{asterisk}</>}
-        description={description}
-        error={errorMessage}
-        leading={icon}
-        disabled={disabled}
-        accessibilityLabel={name}
-        testID={testID}
-        trailing={action != null ? <View style={styles.ends}>{ends}{action}</View> : ends}
-      />
+      <FieldRowDescriptionContext.Provider value={{ descriptionId: error ? undefined : rowHelp.id, errorId: error ? rowHelp.id : undefined }}>
+        <ListItem
+          label={<>{label}{asterisk}</>}
+          description={shownDescription}
+          error={error ? errorMessage : undefined}
+          leading={icon}
+          disabled={disabled}
+          accessibilityLabel={name}
+          testID={testID}
+          trailing={action != null ? <View style={styles.ends}>{ends}{action}</View> : ends}
+        />
+      </FieldRowDescriptionContext.Provider>
     )
   }
   const dimmed = disabled ?? own.disabled === true
@@ -137,6 +151,9 @@ export function Field({
       required={required}
       description={description}
       errorMessage={errorMessage}
+      invalid={own.invalid}
+      describedBy={own["aria-describedby"]}
+      hint={own.accessibilityHint}
       labelAction={orientation === "horizontal" ? undefined : labelAction}
       disabled={dimmed}
       floating={floating}

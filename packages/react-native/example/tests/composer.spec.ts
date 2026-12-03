@@ -219,6 +219,8 @@ test("iOS: over the drawn keyboard a press keeps the keys up, the menu opens ove
   await expect(page.getByTestId("composer-keys-said")).toHaveText("Chose: Photos")
   await expect(input).toBeFocused()
   await expect(page.getByTestId("keyboard")).toBeVisible()
+  // The closing menu keeps its modal until its exit ends; the next gesture belongs to the composer underneath.
+  await expect(menu).toHaveCount(0)
   // The microphone too
   await press((await page.getByTestId("composer-keys-voice").boundingBox())!)
   await expect(page.getByTestId("composer-keys-said")).toHaveText("Chose: Voice")
