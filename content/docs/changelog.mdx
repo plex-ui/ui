@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.100.0 (2026-12-03)
+
+### Changed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view), and the kit's own scrolls ([`Toolbar`](/react-native/components/toolbar)'s row, [`AvatarStrip`](/react-native/components/conversation-list#avatar-strip)), under a wheel and a trackpad: a pull past an end pulls the rubber band at half its length. A trackpad's deltas run ahead of the fingers, so the whole of them stretched an end as far as a finger pulled across a phone's screen (about 150 of a view 402 long); now an end stretches as a finger's flick at an end does on a phone, 60 to 100 points of a view 430 long (Maps' filters, measured), and a long pull about 115. A mouse's drag and a finger's keep the phone's rubber band as it was.
+
+### Added
+
+- [`Message`](/react-native/components/message): `--message-outgoing-check-read-color` colors the two read checks alone, as a messenger turns them blue once a message is read (the checks' color by default, so nothing changes until an app sets it); `--message-outgoing-check-color` still colors them all. The Overview example's `readCheckColor` shows it.
+- [`ConversationList`](/react-native/components/conversation-list): `--conversation-check-read-color` colors a row's read checks alone, the checks' color by default.
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) under a finger or a pen: only the drag's own click is swallowed, a pointer's where it let go; a key's activation (Enter on a focused link) and a click elsewhere in the second after a drag go on, and a drag the browser took (a pinch) swallows nothing.
+
 ## @plexui/react-native 0.99.1 (2026-12-03)
 
 ### Fixed

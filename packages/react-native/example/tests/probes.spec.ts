@@ -3085,6 +3085,19 @@ test("an elastic scroll under a trackpad's swipe: its inertia bounces the end a 
   const tail = await stopFrames(page)
   expect(Math.min(...tail)).toBeGreaterThan(lifted - 10)
   await expect.poll(stretch, { timeout: 600 }).toBeCloseTo(0, 0)
+  // A long pull, 600 points of the fingers at the end, pulls the rubber band at half its length: a stretch of
+  // (1 - 1 / (300 × 0.55 / d + 1)) × d, a quarter of the row or so, where the whole pull stretched it past a third
+  await page.waitForTimeout(300)
+  await row.evaluate((node, to) => (node.scrollLeft = to), length)
+  await page.waitForTimeout(100)
+  for (let i = 0; i < 25; i++) {
+    await page.mouse.wheel(48, 0)
+    await page.waitForTimeout(12)
+  }
+  const d = frame.width
+  const half = (1 - 1 / ((300 * 0.55) / d + 1)) * d
+  expect(Math.abs(-(await stretch()) - half)).toBeLessThan(6)
+  await expect.poll(stretch, { timeout: 1200 }).toBeCloseTo(0, 0)
 })
 
 /**
@@ -3787,11 +3800,12 @@ test("an elastic scroll whose content fits stays still under a wheel, unless it 
   await page.mouse.move(frame.x + 20, frame.y + 16, { steps: 6 })
   expect(await shift("elastic-fit-row", "e")).toBe(0)
   await page.mouse.up()
-  // Bouncing always: it stretches on the rubber band, less than the pull (450 in a view 120 wide: about 81), and comes back
+  // Bouncing always: it stretches on the rubber band, less than the pull (450 in a view 120 wide, at half its length
+  // and no faster than a hand: about 50), and comes back
   await press("elastic-fit-bounce", 30, 0)
   const stretched = -(await shift("elastic-fit-bounce", "e"))
-  expect(stretched).toBeGreaterThan(60)
-  expect(stretched).toBeLessThan(100)
+  expect(stretched).toBeGreaterThan(35)
+  expect(stretched).toBeLessThan(65)
   await expect.poll(() => shift("elastic-fit-bounce", "e"), { timeout: 2500 }).toBeCloseTo(0, 0)
 })
 
@@ -4762,8 +4776,11 @@ test("a snapping elastic scroll rests on a card and a page under a finger", asyn
   const field = (await page.getByTestId("elastic-cards-field").boundingBox())!
   await fingerDrag(page, { x: Math.round(field.x + field.width / 2), y: Math.round(field.y + field.height / 2) }, { x: 180 }, 9, 16, 250)
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
-  // No momentum: a fast fling goes on to the next card from where it is let go, not past it
-  await page.getByTestId("elastic-cards-momentum").click()
+  // No momentum: a fast fling goes on to the next card from where it is let go, not past it. The switch is pressed
+  // from the keyboard at once: the drag swallows its own click alone, never a key's
+  await page.getByTestId("elastic-cards-momentum").focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByTestId("elastic-cards-momentum")).toContainText("Next")
   await cards.scrollIntoViewIfNeeded()
   const again = await box(page, "elastic-cards")
   const from = { x: Math.round(again.left + again.width / 2), y: Math.round(again.top + again.height / 2) }

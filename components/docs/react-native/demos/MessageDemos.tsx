@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Image, ScrollView, View } from 'react-native';
-import { Avatar, Composer, Message, Text, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
+import { Avatar, Composer, Message, Text, ThemeProvider, ToolbarInsetProvider, messageCanvasColor, useTheme, useToolbarInset } from '@plexui/react-native';
 import { Clip } from '@plexui/react-native/icons';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
 import { DemoControlsBottom } from '../../PreviewEmbed';
@@ -24,6 +24,9 @@ import {
 /** What the composer's "+" does: nothing, a press, or a menu of what to attach; its icon a plus or a paperclip. */
 const ADDS = ['none', 'press', 'menu'] as const;
 const ADD_ICONS = ['plus', 'paperclip'] as const;
+/** The read checks' color: the outgoing bubble's own, or a messenger's blue set by the app (`--message-outgoing-check-read-color`). */
+const READ_CHECK_COLORS = ['default', 'blue'] as const;
+const READ_BLUE = { tokens: { '--message-outgoing-check-read-color': '#34B7F1' } };
 
 /**
  * A messenger's group chat with its bar and composer on the screen's edges, every message holding for its menu; the
@@ -44,6 +47,7 @@ export const Overview = docsDemo(function Overview() {
   // The checks after an outgoing message's time, the messenger's word on what became of it: Messages' words under
   // the bubble (status) tell the same, so picking one puts the other away
   const [receipt, setReceipt] = useState<MessageReceipt>('read');
+  const [readCheckColor, setReadCheckColor] = useState<(typeof READ_CHECK_COLORS)[number]>('default');
   const [media, setMedia] = useState(false);
   const [menu, setMenu] = useState(true);
   const [reactions, setReactions] = useState(true);
@@ -63,14 +67,16 @@ export const Overview = docsDemo(function Overview() {
   return (
     <>
       <RNScreen screen fixed minHeight={720}>
-        <ToolbarInsetProvider>
-          <GroupChat
-            settings={{ direction, group, status, failed, author, role, avatar, receipt, media, menu, reactions, reacted, time, reply, edited, replies }}
-            typing={TYPING_TEXT[typing]}
-            composer={{ add, addIcon, voice, emoji, disabled }}
-            onRetry={() => setFailed(false)}
-          />
-        </ToolbarInsetProvider>
+        <ThemeProvider brand={readCheckColor === 'blue' ? READ_BLUE : undefined}>
+          <ToolbarInsetProvider>
+            <GroupChat
+              settings={{ direction, group, status, failed, author, role, avatar, receipt, media, menu, reactions, reacted, time, reply, edited, replies }}
+              typing={TYPING_TEXT[typing]}
+              composer={{ add, addIcon, voice, emoji, disabled }}
+              onRetry={() => setFailed(false)}
+            />
+          </ToolbarInsetProvider>
+        </ThemeProvider>
       </RNScreen>
       <DemoControlsBottom style={controlsTableStyle}>
         <Segments name="direction" options={DIRECTIONS} value={direction} onChange={setDirection} />
@@ -97,6 +103,7 @@ export const Overview = docsDemo(function Overview() {
             if (next !== 'none') setStatus('none');
           }}
         />
+        {receipt === 'read' && <Segments name="readCheckColor" options={READ_CHECK_COLORS} value={readCheckColor} onChange={setReadCheckColor} />}
         <DemoControlBoolean name="media" value={media} onChange={setMedia} />
         <DemoControlBoolean name="menu" value={menu} onChange={setMenu} />
         <DemoControlBoolean name="reactions" value={reactions} onChange={setReactions} />

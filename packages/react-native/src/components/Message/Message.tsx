@@ -130,7 +130,8 @@ export type MessageProps = {
   /**
    * The messenger's mark after the time in an outgoing bubble, its only word on what became of the message: a clock
    * while sending (its hands turning), one check when sent, two when read (11 by 9 each, the second 6 after the first,
-   * their foot on the time's baseline). Drawn with `time`. With it, no `status`.
+   * their foot on the time's baseline). Drawn with `time`. With it, no `status`. Their color is the bubble's own
+   * (`--message-outgoing-check-color`); the read ones take `--message-outgoing-check-read-color`, as a messenger's blue.
    */
   receipt?: MessageReceipt
   /** The receipt's words for assistive technologies, read after the time. @default "Sending", "Sent" or "Read" */
@@ -296,21 +297,26 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
  * in it (its reactions). On iOS by day the messenger's own green bubble; on Android Material's primary container with
  * the primary; a bubble in the accent (iOS at night) or one a brand sets (`--message-outgoing-background`) takes its
  * words' color for all of them, the time at 65%, as the messenger's bubbles in an accent do. Each has its token:
- * `--message-outgoing-secondary-color`, `--message-outgoing-check-color`, `--message-outgoing-accent-color`.
+ * `--message-outgoing-secondary-color`, `--message-outgoing-check-color`, `--message-outgoing-accent-color`; the read
+ * checks take `--message-outgoing-check-read-color` (a messenger's blue), the others' color by default.
  */
-type OutgoingColors = { background: string; color: string; secondary: string; check: string; accent: string; accentText: string; wash: number }
+type OutgoingColors = { background: string; color: string; secondary: string; check: string; read: string; accent: string; accentText: string; wash: number }
 function outgoingColors(theme: Theme): OutgoingColors {
   const own = theme.color("--message-outgoing-background", "")
   const accentSet = theme.color("--message-outgoing-accent-color", "")
-  const tokens = (base: OutgoingColors): OutgoingColors => ({
-    background: base.background,
-    color: base.color,
-    secondary: theme.color("--message-outgoing-secondary-color", base.secondary),
-    check: theme.color("--message-outgoing-check-color", base.check),
-    accent: accentSet || base.accent,
-    accentText: accentSet || base.accentText,
-    wash: base.wash,
-  })
+  const tokens = (base: Omit<OutgoingColors, "read">): OutgoingColors => {
+    const check = theme.color("--message-outgoing-check-color", base.check)
+    return {
+      background: base.background,
+      color: base.color,
+      secondary: theme.color("--message-outgoing-secondary-color", base.secondary),
+      check,
+      read: theme.color("--message-outgoing-check-read-color", check),
+      accent: accentSet || base.accent,
+      accentText: accentSet || base.accentText,
+      wash: base.wash,
+    }
+  }
   if (!own && theme.isAndroid) {
     const variant = theme.material.onSurfaceVariant
     const color = theme.color("--message-outgoing-color", theme.material.onSurface)
@@ -597,7 +603,8 @@ function Bubble({
     )
   // The checks are the outgoing bubble's own (its green by day on iOS, opaque in its ink in the accent), the time's
   // ink on Android
-  const checksInk = direction === "outgoing" ? outgoingColors(theme).check : theme.isAndroid ? timeInk : colors.color
+  const ownColors = direction === "outgoing" ? outgoingColors(theme) : null
+  const checksInk = ownColors ? (checks === "read" ? ownColors.read : ownColors.check) : theme.isAndroid ? timeInk : colors.color
   // The tail stands at the sender's side: the start of the line when incoming, which is the right in a right-to-left
   // layout (a phone's, or the web's CSS direction), so the hook is drawn the other way round there. It reaches up into
   // the body's corner, so it is drawn first, under the words

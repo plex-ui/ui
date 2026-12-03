@@ -197,6 +197,7 @@ function rowColors(theme: Theme) {
     author: theme.color("--conversation-author-color", android ? theme.material.onSurface : theme.colors.text),
     time: theme.color("--conversation-time-color", secondary),
     check: theme.color("--conversation-check-color", theme.colors.accent),
+    read: theme.color("--conversation-check-read-color", theme.color("--conversation-check-color", theme.colors.accent)),
     clock: theme.color("--conversation-clock-color", secondary),
     failed: theme.color("--conversation-failed-background", theme.colors.danger),
     counter: theme.color("--conversation-counter-background", theme.color("--color-background-accent-solid")),
@@ -645,7 +646,7 @@ function StatusMark({ status, colors, size, style }: { status: ConversationStatu
       </View>
     )
   }
-  const stroke = { stroke: colors.check, strokeWidth: 4 / 3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" }
+  const stroke = { stroke: status === "read" ? colors.read : colors.check, strokeWidth: 4 / 3, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" }
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" style={style} pointerEvents="none">
       {status === "read" ? (

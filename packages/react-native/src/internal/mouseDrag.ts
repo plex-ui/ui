@@ -62,6 +62,8 @@ function takesDrag(event: WebPointer, axis: "x" | "y", own = OWN_DRAG) {
   return true
 }
 
+/** How far from where a finger's drag let go its late click may land and still be the drag's. */
+const LATE_CLICK_SLOP = 24
 /** How far a mouse press inside a scroll moves, any way, before it is a drag and no press. */
 const PRESS_SLOP = 6
 /**
@@ -286,16 +288,19 @@ export function watchPress(event: WebPointer, view: WebWindow, axis: Axis, node:
 
 /**
  * The click a finger's or a pen's drag ends with presses nothing under it: it may come a moment after the release (a
- * touch's), so it is waited for until the next press, or a second.
+ * touch's), so it is waited for until the next press, or a second. Only the gesture's own is taken: a pointer's click
+ * where the drag let go; a key's or an assistive technology's activation (no pointer's count, `detail` 0) and a click
+ * elsewhere go on.
  */
-export function swallowLateClick(view: WebWindow) {
+export function swallowLateClick(view: WebWindow, at: { clientX: number; clientY: number }) {
   let timer = 0
   const done = () => {
     view.clearTimeout(timer)
     view.removeEventListener("click", swallow, true)
     view.removeEventListener("pointerdown", done, true)
   }
-  const swallow = (click: WebEvent) => {
+  const swallow = (click: WebEvent & { detail?: number; clientX?: number; clientY?: number }) => {
+    if (!click.detail || Math.hypot((click.clientX ?? Infinity) - at.clientX, (click.clientY ?? Infinity) - at.clientY) > LATE_CLICK_SLOP) return
     click.stopPropagation()
     click.preventDefault()
     done()
