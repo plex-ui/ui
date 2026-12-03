@@ -151,7 +151,9 @@ function arrowNearest(theme: Theme, arrow: TipArrowMetrics, keep?: number) {
 }
 
 function cornerBeside(theme: Theme, radius: number, at: number, arrow: TipArrowMetrics, keep = false) {
-  if (theme.isAndroid || keep) return radius
+  if (theme.isAndroid) return radius
+  // Kept whole while the arrow's foot leaves it room; on an edge too short for both, only as round as the foot allows
+  if (keep) return Math.max(0, Math.min(radius, at - arrow.width / 2))
   const nearest = arrowNearest(theme, arrow)
   const room = Math.min(1, Math.max(0, (at - nearest) / (radius * 1.46)))
   return radius * Math.pow(room, 1.4)
@@ -793,10 +795,13 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
     ? physical({ [arrowEdge === "top" ? "marginTop" : arrowEdge === "bottom" ? "marginBottom" : arrowEdge === "left" ? "marginLeft" : "marginRight"]: arrow.height })
     : null
   const nearest = arrowNearest(theme, arrow, keepCorners ? m.radius : undefined)
+  // An edge too short to hold the point that far from both ends takes it in its middle
   const at =
     arrowEdge && arrowOffset != null
-      ? length != null && length > nearest * 2
-        ? Math.max(nearest, Math.min(arrowOffset, length - nearest))
+      ? length != null
+        ? length > nearest * 2
+          ? Math.max(nearest, Math.min(arrowOffset, length - nearest))
+          : length / 2
         : Math.max(nearest, arrowOffset)
       : undefined
   const corners = arrowEdge && at != null ? cornerStyle(physicalCorners(tipCorners(theme, arrowEdge, at, length, m.radius, arrow, keepCorners))) : null
@@ -1263,7 +1268,8 @@ const styles = StyleSheet.create({
   buttons: { gap: 10 },
   tipKitButtons: { flexDirection: "row", gap: 8 },
   tipKitAction: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 48 },
-  tipKitActionSized: { flex: 1, flexBasis: 0, minWidth: 0 },
+  // Its own height beside a taller action: a Button across its share stretches across the row's height otherwise
+  tipKitActionSized: { flex: 1, flexBasis: 0, minWidth: 0, alignSelf: "center" },
   ownWidth: { alignSelf: "flex-start" },
   androidActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { minHeight: 46, paddingVertical: 12, borderTopWidth: 1, justifyContent: "center" },

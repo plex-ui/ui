@@ -519,6 +519,30 @@ test("an inline tip's arrow by its start: TipKit's corner gives way, keepCorners
   // Kept: the point 26 + 23.5 in, every corner whole
   expect(keeping.at).toBeCloseTo(26 + 47 / 2, 0)
   expect(Math.min(...keeping.arcs)).toBe(26)
+  // A side arrow on a title-only tip, its edge too short for both corners whole: the arrow keeps its shape, its foot
+  // across the edge's height, the corners only as round as it leaves room for
+  const side = page.getByTestId("tip-corner-side")
+  await side.scrollIntoViewIfNeeded()
+  const arrow = await side.getByTestId("tip-shape").locator("path").first().evaluate((element) => {
+    const card = element.closest("[data-testid='tip-corner-side']")!.getBoundingClientRect()
+    const svg = element.ownerSVGElement!.getBoundingClientRect()
+    const tokens = (element.getAttribute("d") ?? "").match(/[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) ?? []
+    const counts: Record<string, number> = { M: 2, L: 2, C: 6, A: 7, Z: 0 }
+    const out: number[] = []
+    let command = ""
+    for (let index = 0; index < tokens.length; ) {
+      if (/[A-Za-z]/.test(tokens[index])) command = tokens[index++]
+      const args = tokens.slice(index, index + counts[command]).map(Number)
+      index += counts[command]
+      if (command === "Z") continue
+      const [x, y] = args.slice(-2)
+      if (svg.left + x < card.left - 1) out.push(svg.top + y)
+    }
+    return { span: out.length ? Math.max(...out) - Math.min(...out) : 0, height: card.height }
+  })
+  // The arrow's points more than 1 out from its foot span 18.6 of its 47 (14.2 to 32.8); collapsed, none
+  expect(arrow.height).toBeLessThan(26 * 2 + 47)
+  expect(arrow.span).toBeGreaterThan(15)
 })
 
 for (const platform of ["ios", "android"] as const) {
@@ -539,6 +563,10 @@ for (const platform of ["ios", "android"] as const) {
     // Its own width: at the start, the height the same
     expect(own.height).toBeCloseTo(compact.height, 0)
     expect(own.width).toBeLessThan(tip.width / 2)
+    // Beside the tip's own capsule it keeps its own height
+    const [later, upgrade] = await Promise.all([box(page, "mixed-later"), box(page, "mixed-upgrade")])
+    expect(upgrade.height).toBeCloseTo(compact.height, 0)
+    expect(later.height).toBeCloseTo(tipKit.height, 0)
   })
 }
 

@@ -203,12 +203,15 @@ function IOSTrack({ theme, checked, disabled, color, progress, held = false }: T
   const lensTarget = useRef(held ? 1 : 0)
   useEffect(() => {
     const to = held ? 1 : 0
-    if (lensTarget.current === to) return
-    lensTarget.current = to
+    // Less motion asked for snaps it first, a lens it stopped midway included
     if (theme.reducedMotion) {
+      lensTarget.current = to
+      lens.stopAnimation()
       lens.setValue(to)
       return
     }
+    if (lensTarget.current === to) return
+    lensTarget.current = to
     const animation = Animated.timing(lens, { toValue: to, duration: 200, easing: Easing.bezier(0.19, 1, 0.22, 1), useNativeDriver: false })
     animation.start()
     return () => animation.stop()

@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.107.1 (2026-12-03)
+
+### Fixed
+
+- [`Tip`](/react-native/components/tip) `keepCorners` on an edge too short for both whole corners and the arrow's foot, such as a side arrow on a title-only tip: the corners round only as far as the foot leaves room, and the arrow keeps its shape. Before, the arrow collapsed. An `arrowOffset` on such a short edge now puts the point in the edge's middle.
+- [`Tip`](/react-native/components/tip): a compact action (its [Button](/react-native/components/button)'s own `size`) beside a default one keeps its own height instead of stretching to the row's.
+- [`TabBar`](/react-native/components/tab-bar)'s icon fill and [`Switch`](/react-native/components/switch)'s press lens finish where they belong when less motion is asked for while they move. Before, 0.107.0 could leave them midway.
+
+---
+
 ## @plexui/react-native 0.107.0 (2026-12-03)
 
 ### Added

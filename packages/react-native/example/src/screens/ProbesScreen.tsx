@@ -356,6 +356,8 @@ export function ProbesScreen() {
           clear of it */}
       <Tip arrowEdge="top" arrowOffset={12} title="Filter" description="Show only what you want to see." testID="tip-corner-yield" />
       <Tip arrowEdge="top" arrowOffset={12} keepCorners title="Filter" description="Show only what you want to see." testID="tip-corner-keep" />
+      {/* A side arrow on a title-only tip: an edge too short for both corners whole and the arrow's foot */}
+      <Tip arrowEdge="left" keepCorners title="Filter" testID="tip-corner-side" />
       {/* Compact actions: a Button's own size, across its share or at its own width */}
       <Tip
         title="Go further"
@@ -378,6 +380,23 @@ export function ProbesScreen() {
           </Button>
         }
         testID="tip-compact-own"
+      />
+      {/* A compact action beside TipKit's capsule: each its own height */}
+      <Tip
+        title="Go further"
+        description="See who liked you first."
+        mobileActions="buttons"
+        actions={
+          <>
+            <Button color="secondary" variant="soft" testID="mixed-later">
+              Not now
+            </Button>
+            <Button size="sm" color="accent" testID="mixed-upgrade">
+              Upgrade
+            </Button>
+          </>
+        }
+        testID="tip-compact-mixed"
       />
       {/* A stack's bar over a move from Mail to Inbox: the back stays, the trailing button crossfades, the titles move */}
       <View style={{ flexDirection: "row", gap: 8 }}>

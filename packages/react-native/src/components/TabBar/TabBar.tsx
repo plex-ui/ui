@@ -602,9 +602,16 @@ function AndroidTabIcon({ icon, shown, selected, from, to }: { icon: ReactNode; 
   // It fills only when the choice changes: never on mount, where it starts at its state
   const filledTarget = useRef(selected)
   useEffect(() => {
+    // Less motion asked for snaps it first, a fill it stopped midway included
+    if (theme.reducedMotion) {
+      filledTarget.current = selected
+      filled.stopAnimation()
+      filled.setValue(selected ? 1 : 0)
+      return
+    }
     if (filledTarget.current === selected) return
     filledTarget.current = selected
-    const animation = Animated.timing(filled, { toValue: selected ? 1 : 0, duration: theme.reducedMotion ? 0 : ICON_FILL_MS, easing: Easing.linear, useNativeDriver: false })
+    const animation = Animated.timing(filled, { toValue: selected ? 1 : 0, duration: ICON_FILL_MS, easing: Easing.linear, useNativeDriver: false })
     animation.start()
     return () => animation.stop()
   }, [selected, theme.reducedMotion, filled])
