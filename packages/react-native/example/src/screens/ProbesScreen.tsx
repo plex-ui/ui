@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
-import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from "react-native"
+import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
@@ -1769,6 +1769,8 @@ function ElasticRowProbe() {
       >
         {[1, 2, 3, 4, 5].map((card) => (
           <View key={card} style={{ width: 260, height: 56, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(120, 120, 128, 0.16)" }}>
+            {/* A field on the first card: a finger's drag that starts on it drags the cards all the same */}
+            {card === 1 ? <TextInput placeholder="Field" testID="elastic-cards-field" style={{ position: "absolute", start: 8, top: 12, width: 64, height: 32 }} /> : null}
             <Text>{`Card ${card}`}</Text>
           </View>
         ))}

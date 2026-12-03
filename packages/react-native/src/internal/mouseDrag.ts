@@ -28,6 +28,8 @@ export const webWindow = () => (globalThis as unknown as { window?: WebWindow })
  * that takes a drag of its own (`role="slider"`, `role="scrollbar"`, or `data-own-drag` on an element of the app's).
  */
 const OWN_DRAG = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="scrollbar"], [data-own-drag]'
+/** A press a finger's or a pen's drag leaves to its control: a field's text is not selected by a drag of a finger. */
+const OWN_FINGER_DRAG = 'input[type="range"], [role="slider"], [role="scrollbar"], [data-own-drag]'
 
 /** A drag a scroll nearer the pointer took, by its axis: the scroll around it along the same axis leaves it. */
 const claimed = new WeakMap<object, Set<"x" | "y">>()
@@ -41,13 +43,18 @@ export function takesMouseDrag(event: WebPointer, axis: "x" | "y") {
   return takesDrag(event, axis)
 }
 
+/** Whether a finger's or a pen's press may start this scroll's drag along `axis`: as `takesDrag`, a field's too. */
+export function takesFingerDrag(event: WebPointer, axis: "x" | "y") {
+  return takesDrag(event, axis, OWN_FINGER_DRAG)
+}
+
 /**
- * Whether a press of any pointer (a finger's on a scroll that drags it) may start this scroll's drag along `axis`: not
- * on a control that drags itself, and not taken by a scroll inside this one along the same axis. A scroll that may takes it.
+ * Whether a press may start this scroll's drag along `axis`: not on a control that drags itself (`own`), and not taken
+ * by a scroll inside this one along the same axis. A scroll that may takes it.
  */
-export function takesDrag(event: WebPointer, axis: "x" | "y") {
+function takesDrag(event: WebPointer, axis: "x" | "y", own = OWN_DRAG) {
   const target = event.target as { closest?: (selector: string) => unknown } | undefined
-  if (target?.closest?.(OWN_DRAG)) return false
+  if (target?.closest?.(own)) return false
   const axes = claimed.get(event as object)
   if (axes?.has(axis)) return false
   if (axes) axes.add(axis)
@@ -275,6 +282,27 @@ export function watchPress(event: WebPointer, view: WebWindow, axis: Axis, node:
   view.addEventListener("pointercancel", cancel, true)
   view.addEventListener("blur", lost)
   endWatch = stop
+}
+
+/**
+ * The click a finger's or a pen's drag ends with presses nothing under it: it may come a moment after the release (a
+ * touch's), so it is waited for until the next press, or a second.
+ */
+export function swallowLateClick(view: WebWindow) {
+  let timer = 0
+  const done = () => {
+    view.clearTimeout(timer)
+    view.removeEventListener("click", swallow, true)
+    view.removeEventListener("pointerdown", done, true)
+  }
+  const swallow = (click: WebEvent) => {
+    click.stopPropagation()
+    click.preventDefault()
+    done()
+  }
+  view.addEventListener("click", swallow, { capture: true })
+  view.addEventListener("pointerdown", done, { capture: true })
+  timer = view.setTimeout(done, 1000)
 }
 
 /** The click a drag ends with presses nothing under it (a card, a chip, a row). */

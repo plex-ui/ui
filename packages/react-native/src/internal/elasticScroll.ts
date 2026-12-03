@@ -1,6 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react"
 import { Platform } from "react-native"
-import { takesDrag, takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
+import { swallowLateClick, takesFingerDrag, takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
 import { hasScrollInside, scrollInside } from "./scrollInside"
 import { wheelMomentum } from "./wheelMomentum"
 
@@ -278,7 +278,8 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
    * Whether a finger and a pen drag the content as the mouse does: on a scroll with stops or pages, which the browser's
    * own scroll comes to none of (it would glide past them, as react-native-web's snap lets a fling pass pages). The
    * browser keeps the pan across the scroll and the pinch (`touch-action`), and where it does not keep to that, a
-   * finger dragging the content keeps it from scrolling the content too.
+   * finger dragging the content keeps it from scrolling the content too. A second finger lets the drag go to the
+   * browser's pinch.
    */
   const takesFinger = () => stops().paging === true || stopping()
   const touchMove = (event: WebCancelable) => {
@@ -319,8 +320,10 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     // A press in a scroll that can move is the scroll's once it moves, any way
     watchPress(event, view, horizontal ? "x" : "y", node)
     const finger = event.pointerType !== "mouse"
-    // A second finger leaves the drag to the first; a finger on a scroll inside along the same way is that scroll's
-    if (finger ? !takesFinger() || drag != null || hasScrollInside(event.target, node, horizontal) || !takesDrag(event, horizontal ? "x" : "y") : !takesMouseDrag(event, horizontal ? "x" : "y")) return
+    // A second finger is a pinch: the drag lets go, held still, and the browser has the fingers
+    if (finger && drag?.finger) return release(drag.id, event.timeStamp, true)
+    // A finger on a scroll inside along the same way is that scroll's; on a field it drags as anywhere
+    if (finger ? !takesFinger() || drag != null || hasScrollInside(event.target, node, horizontal) || !takesFingerDrag(event, horizontal ? "x" : "y") : !takesMouseDrag(event, horizontal ? "x" : "y")) return
     drag = {
       id: event.pointerId,
       finger,
@@ -371,19 +374,21 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     while (drag.trail.length > 2 && event.timeStamp - drag.trail[0].t > 100) drag.trail.shift()
   }
   // Let go; or taken by the browser (a pinch), as let go held still
-  const up = (event: WebPointer) => release(event, false)
-  const cancel = (event: WebPointer) => release(event, true)
-  const release = (event: WebPointer, cancelled: boolean) => {
-    if (!drag || event.pointerId !== drag.id) return
+  const up = (event: WebPointer) => release(event.pointerId, event.timeStamp, false)
+  const cancel = (event: WebPointer) => release(event.pointerId, event.timeStamp, true)
+  const release = (id: number, time: number, cancelled: boolean) => {
+    if (!drag || id !== drag.id) return
     const was = drag
     drag = null
     stop()
-    // The click it ends with presses nothing: the press watch (watchPress) swallows it
     if (!was.moved) return
+    // The click it ends with presses nothing: the mouse's the press watch (watchPress) swallows, a finger's and a
+    // pen's come later
+    if (was.finger) swallowLateClick(view)
     const first = was.trail[0]
     const last = was.trail[was.trail.length - 1]
     // Held still before the release, it does not glide
-    const held = cancelled || event.timeStamp - last.t > 100
+    const held = cancelled || time - last.t > 100
     const speed = held || last.t <= first.t ? 0 : -(last.at - first.at) / (last.t - first.t)
     if (was.paging) settlePage(speed, was.start)
     else if (band !== 0) springBack(band)

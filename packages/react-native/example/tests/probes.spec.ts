@@ -4693,11 +4693,26 @@ const fingerFling = async (page: Page, at: { x: number; y: number }, by: number)
   await cdp.detach()
 }
 
+/** A pen's drag through the browser's input: `by` along x in `steps` moves `pause` ms apart, held `hold` before the lift. */
+const penDrag = async (page: Page, at: { x: number; y: number }, by: number, steps: number, pause: number, hold = 0) => {
+  const cdp = await page.context().newCDPSession(page)
+  const pen = (type: string, x: number) => cdp.send("Input.dispatchMouseEvent", { type, x, y: at.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen" })
+  await pen("mousePressed", at.x)
+  for (let i = 1; i <= steps; i++) {
+    await pen("mouseMoved", at.x - (by * i) / steps)
+    await page.waitForTimeout(pause)
+  }
+  if (hold) await page.waitForTimeout(hold)
+  await pen("mouseReleased", at.x - by)
+  await cdp.detach()
+}
+
 /**
  * The same cards and pages under a finger, as on a phone: the finger drags them as the mouse does (the browser's own
  * scroll would glide past the stops), so a slow drag rests on the nearest card, a flick on the next, with no momentum
- * a fling on the next only, and a fling on pages turns one page. A finger across them is the page's, and a drag
- * presses nothing.
+ * a fling on the next only, and a fling on pages turns one page. A finger across them is the page's, one on a field
+ * drags them as anywhere, a drag of a finger or a pen presses nothing however short, and a second finger lets the
+ * drag go to the browser's pinch.
  */
 test("a snapping elastic scroll rests on a card and a page under a finger", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
@@ -4709,10 +4724,15 @@ test("a snapping elastic scroll rests on a card and a page under a finger", asyn
   const at = { x: Math.round(frame.left + frame.width / 2), y: Math.round(frame.top + frame.height / 2) }
   const scrolled = () => cards.evaluate((node) => node.scrollLeft)
   await page.evaluate(() => {
-    const own = window as unknown as { __clicks: number }
+    const own = window as unknown as { __clicks: number; __pinch: boolean[] }
     own.__clicks = 0
+    own.__pinch = []
     document.addEventListener("click", () => (own.__clicks += 1), true)
+    window.addEventListener("touchmove", (event) => {
+      if (event.touches.length > 1) own.__pinch.push(event.defaultPrevented)
+    })
   })
+  const clicks = () => page.evaluate(() => (window as unknown as { __clicks: number }).__clicks)
   // 180 on, held still: the nearest card is the second
   await fingerDrag(page, at, { x: 180 }, 9, 16, 250)
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
@@ -4726,6 +4746,22 @@ test("a snapping elastic scroll rests on a card and a page under a finger", asyn
   await fingerDrag(page, at, { y: 60 }, 5, 16)
   await page.waitForTimeout(300)
   expect(await scrolled()).toBeCloseTo(544, 0)
+  // A short swipe (12, inside a tap's slop) and a pen's drag move the cards and press nothing (the page has moved)
+  await cards.scrollIntoViewIfNeeded()
+  const moved = await box(page, "elastic-cards")
+  const on = { x: Math.round(moved.left + moved.width / 2), y: Math.round(moved.top + moved.height / 2) }
+  await fingerDrag(page, on, { x: 12 }, 4, 16)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(816, 0)
+  await penDrag(page, on, 80, 5, 16, 250)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(816, 0)
+  await page.waitForTimeout(300)
+  expect(await clicks()).toBe(0)
+  // A finger on the first card's field drags the cards as anywhere
+  await cards.evaluate((node) => (node.scrollLeft = 0))
+  await page.waitForTimeout(300)
+  const field = (await page.getByTestId("elastic-cards-field").boundingBox())!
+  await fingerDrag(page, { x: Math.round(field.x + field.width / 2), y: Math.round(field.y + field.height / 2) }, { x: 180 }, 9, 16, 250)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
   // No momentum: a fast fling goes on to the next card from where it is let go, not past it
   await page.getByTestId("elastic-cards-momentum").click()
   await cards.scrollIntoViewIfNeeded()
@@ -4737,8 +4773,8 @@ test("a snapping elastic scroll rests on a card and a page under a finger", asyn
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
   await page.waitForTimeout(300)
   expect(await scrolled()).toBeCloseTo(272, 0)
-  // The drags pressed nothing
-  expect(await page.evaluate(() => (window as unknown as { __clicks: number }).__clicks)).toBe(1)
+  // The drags pressed nothing: the one click is the switch's
+  expect(await clicks()).toBe(1)
   // Pages: a fling turns one page, never two
   const pages = page.getByTestId("elastic-pages")
   await pages.scrollIntoViewIfNeeded()
@@ -4756,6 +4792,29 @@ test("a snapping elastic scroll rests on a card and a page under a finger", asyn
   await fingerDrag(page, middle, { x: -50 }, 5, 16, 250)
   await page.waitForTimeout(700)
   expect(await paged()).toBeCloseTo(400, 0)
+  // A second finger joins a drag: the drag lets go, held still, on the nearest card, and the fingers' moves are the
+  // browser's to pinch with
+  await cards.scrollIntoViewIfNeeded()
+  const last = await box(page, "elastic-cards")
+  const x = Math.round(last.left + last.width / 2)
+  const y = Math.round(last.top + last.height / 2)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 0 }] })
+  for (const by of [10, 20, 30, 40]) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - by, y, id: 0 }] })
+    await page.waitForTimeout(16)
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x - 40, y, id: 0 }, { x: x + 40, y, id: 1 }] })
+  for (const by of [10, 20, 30]) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - 40 - by, y, id: 0 }, { x: x + 40 + by, y, id: 1 }] })
+    await page.waitForTimeout(16)
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await cdp.detach()
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
+  const pinch = await page.evaluate(() => (window as unknown as { __pinch: boolean[] }).__pinch)
+  expect(pinch.length).toBeGreaterThan(0)
+  expect(pinch.every((prevented) => !prevented)).toBe(true)
 })
 
 /**
