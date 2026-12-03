@@ -221,8 +221,8 @@ export function useSelectionLens<B extends LensBox>({
   const pillLeft = pill?.left
   const pillRight = pill?.right
   const pillValue = pill?.value
-  // The segment the thumb was last placed on or sent to, and the holds let go by then
-  const placedOn = useRef<{ value?: string; settled: number } | null>(null)
+  // The segment the thumb was last placed on or sent to, where, and the holds let go by then
+  const placedOn = useRef<{ value?: string; left: number; right: number; settled: number } | null>(null)
   // The lens's height and top are the segments' (the circle's selection leaves the control no thumb, and a press lifts one)
   const row = pill ?? boxes?.[0]
   const pillTop = row?.y
@@ -238,9 +238,12 @@ export function useSelectionLens<B extends LensBox>({
       return
     }
     if (hold.current) return
-    // The same segment, moved by a layout (its label's font come in, the control resized) with the thumb at rest
-    const laidOut = !sliding.current && placedOn.current?.value === pillValue && placedOn.current?.settled === settled
-    placedOn.current = { value: pillValue, settled }
+    // The same segment, moved by a layout (its label's font come in, the control resized), or another segment where
+    // the thumb already stands (segments reordered under it), with the thumb at rest
+    const last = placedOn.current
+    const stays = last != null && last.left === pillLeft && last.right === pillRight
+    const laidOut = !sliding.current && last?.settled === settled && (last.value === pillValue || stays)
+    placedOn.current = { value: pillValue, left: pillLeft, right: pillRight, settled }
     // In place the first time, and as a layout moves it, as UIKit lays its thumb out
     if (!shown.current || laidOut) {
       left.setValue(pillLeft)
@@ -255,9 +258,9 @@ export function useSelectionLens<B extends LensBox>({
       sliding.current = false
       if (!hold.current) setEngaged(false)
     })
-    // `go` reads the latest refs; the effect runs when the place changes or a hold lets go
+    // `go` reads the latest refs; the effect runs when the place or the segment changes, or a hold lets go
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pillLeft, pillRight, settled])
+  }, [pillLeft, pillRight, pillValue, settled])
   useEffect(() => () => clearTimeout(hold.current?.still), [])
   const letGo = () => {
     clearTimeout(hold.current?.still)

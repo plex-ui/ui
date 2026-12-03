@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.109.4 (2026-12-03)
+
+### Fixed
+
+- [`SegmentedControl`](/react-native/components/segmented-control) and [`TabBar`](/react-native/components/tab-bar) on iOS: a selection change now slides the thumb even after the segments were reordered under it. Since 0.109.3, a new segment that took the selected one's place could leave the thumb's record of its segment stale, and the next selection then jumped instead of sliding.
+
+---
+
 ## @plexui/react-native 0.109.3 (2026-12-03)
 
 ### Fixed
