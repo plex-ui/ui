@@ -3,6 +3,7 @@ import type { TOCItemType } from 'fumadocs-core/toc';
 import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
 import { FrameworkSwitch } from '@/components/docs/FrameworkSwitch';
+import { COMPONENTS_INDEX } from '@/lib/framework-urls';
 import { PageNav } from '@/components/docs/PageNav';
 import { RelatedComponents } from '@/components/docs/RelatedComponents';
 import { DocsViewportState } from '@/components/layout/DocsViewportState';
@@ -117,7 +118,9 @@ export default async function Page(props: {
         <DocsTitle className="plex-docs-title">{page.data.title}</DocsTitle>
         {showPageNav && <PageNav compact className="plex-docs-nav plex-docs-nav-top" />}
       </div>
-      {/* The switch above the description, so it stays in place when you change framework */}
+      {/* The switch above the description, so it stays in place when you change framework; on the index the three
+          frameworks' lists */}
+      {!params.slug && <FrameworkSwitch framework="vue" hrefs={COMPONENTS_INDEX} />}
       {params.slug && (
         <FrameworkSwitch
           framework="vue"

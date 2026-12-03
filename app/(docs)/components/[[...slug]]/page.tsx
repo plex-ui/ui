@@ -3,6 +3,7 @@ import type { TOCItemType } from 'fumadocs-core/toc';
 import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
 import { FrameworkSwitch } from '@/components/docs/FrameworkSwitch';
+import { COMPONENTS_INDEX } from '@/lib/framework-urls';
 import { PageNav } from '@/components/docs/PageNav';
 import { RelatedComponents } from '@/components/docs/RelatedComponents';
 import { DocsViewportState } from '@/components/layout/DocsViewportState';
@@ -138,6 +139,8 @@ export default async function Page(props: {
       {/* The switch under the title, above the description: the title is the same in every framework, so the switch
           stays in place when you change framework, whatever each description's length */}
       {frameworkSlug && <FrameworkSwitch framework="react" slug={frameworkSlug} available={['react', ...otherFrameworks]} />}
+      {/* The index: the three frameworks' lists, React Native's being a set of its own */}
+      {!params.slug && <FrameworkSwitch framework="react" hrefs={COMPONENTS_INDEX} />}
       <DocsDescription className="plex-docs-description">
         {page.data.description}
       </DocsDescription>

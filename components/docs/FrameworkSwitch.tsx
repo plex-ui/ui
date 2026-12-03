@@ -1,15 +1,16 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import type { SVGProps } from 'react';
 import { NativePlatformControl, PreviewViewportControl } from './PreviewViewport';
 import { SegmentedControl } from '@plexui/ui/components/SegmentedControl';
 import styles from './FrameworkSwitch.module.css';
 
 /** The official marks, as the frameworks draw them, in their colors; on a desktop the switch greys the one not chosen.
  * The atom is react.dev's, its orbits 1.5 instead of 1 so that at 16-20px they weigh as the kit's icons beside it. */
-function ReactMark() {
+export function ReactMark({ className, ...props }: SVGProps<SVGSVGElement>) {
   return (
-    <svg className={styles.ReactMark} viewBox="-10.5 -9.45 21 18.9" aria-hidden="true">
+    <svg {...props} className={className ? `${styles.ReactMark} ${className}` : styles.ReactMark} viewBox="-10.5 -9.45 21 18.9" aria-hidden="true">
       <circle r="2" fill="currentColor" />
       <g fill="none" stroke="currentColor" strokeWidth="1.5">
         <ellipse rx="10" ry="4.5" />
@@ -20,9 +21,9 @@ function ReactMark() {
   );
 }
 
-function VueMark() {
+export function VueMark({ className, ...props }: SVGProps<SVGSVGElement>) {
   return (
-    <svg className={styles.VueMark} viewBox="0 0 261.76 226.69" aria-hidden="true">
+    <svg {...props} className={className ? `${styles.VueMark} ${className}` : styles.VueMark} viewBox="0 0 261.76 226.69" aria-hidden="true">
       <path d="M161.096.001l-30.225 52.351L100.647.001H-.005l130.877 226.688L261.749.001z" fill="#41b883" />
       <path d="M161.096.001l-30.225 52.351L100.647.001H52.346l78.526 136.01L209.398.001z" fill="#34495e" />
     </svg>

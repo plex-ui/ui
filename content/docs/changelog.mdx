@@ -603,7 +603,7 @@ This changelog documents significant updates, bug fixes, and improvements to com
 ### Changed
 
 - [`Button`](/react-native/components/button) `variant="solid"` with `mobileMaterial="glass"` on iOS 26 is the system's own Liquid Glass tinted with the button's color, as SwiftUI's `.glassProminent` draws it (read beside SwiftUI's own on the simulator): what is under it shows through the color, with iOS's rim, light and give under a finger, the kit's label and symbols in it. Disabled, the same glass holds the color at 45% in light and 33% in dark, its label black at 50% or white at 34% (`--button-prominent-glass-disabled-color`), as a disabled `.glassProminent` does. It was an opaque fill with a drawn rim; the web and iOS before 26 keep that.
-- A [`Toolbar`](/react-native/components/toolbar)'s prominent action (a solid primary button, a confirming [`NavigationButton`](/react-native/components/navigation-button)) on iOS 26 is the same tinted Liquid Glass in `--toolbar-prominent-background`; disabled, it keeps the bar's gray.
+- A [`Toolbar`](/react-native/components/toolbar)'s prominent action (a solid primary button, a confirming [`NavigationButton`](/react-native/components/button)) on iOS 26 is the same tinted Liquid Glass in `--toolbar-prominent-background`; disabled, it keeps the bar's gray.
 
 ## @plexui/react-native 0.74.0 (2026-12-02)
 
@@ -2353,7 +2353,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 ### Added
 
 - **[ProgressScale](/react-native/components/progress-scale).** A value set on a row of labelled bands, iOS's tinted capsules or Material's segmented track: `bands`, `value`, `max`, a knob, handle or drop marker, the lit band in the accent, `animated`, `getValueLabel` for a screen reader. Tokens `--scale-*` for a brand.
-- **Reveal.** Children shown one after another, each fading and rising into place: `play`, `order`, `stagger`, `delay`, `duration`, `easing`, `rise`, `onDone`. With reduced motion everything is shown at once.
+- **[Reveal](/react-native/components/reveal).** Children shown one after another, each fading and rising into place: `play`, `order`, `stagger`, `delay`, `duration`, `easing`, `rise`, `onDone`. With reduced motion everything is shown at once.
 - **[Card.Value](/react-native/components/card) and Card.Group.** A figure beside a card's title (Title 2 in the accent on iOS, headlineSmall in primary on Android), and cards joined into one section with separators, or apart with `--card-group-gap`.
 - **[Card.Media](/react-native/components/card) `size="lg"`, `fill`, `meta` and `action`.** A tall suggestion card with the title over a scrim; a color or a gradient in place of an image.
 - **[Toolbar](/react-native/components/toolbar) `floating`, `ToolbarInsetProvider` and `useToolbarInset()`.** Content runs under the bar, each scroll starting below it.
@@ -2370,7 +2370,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 
 ### Added
 
-- **Pager.** Pages side by side that a swipe turns one at a time, as iOS's page view controller and Material's horizontal pager: `page` and `onPageChange` (controlled), `onPageScroll` with a fractional page on every frame, `scrollEnabled`. A swipe comes to rest on the nearest page, finishing a move a phone's browser leaves a few points off a page (not while a finger is still down); a page the owner does not take goes back. Right to left the pages run from the right. Only the page shown is read by a screen reader and reached by Tab on the web.
+- **[Pager](/react-native/components/pager).** Pages side by side that a swipe turns one at a time, as iOS's page view controller and Material's horizontal pager: `page` and `onPageChange` (controlled), `onPageScroll` with a fractional page on every frame, `scrollEnabled`. A swipe comes to rest on the nearest page, finishing a move a phone's browser leaves a few points off a page (not while a finger is still down); a page the owner does not take goes back. Right to left the pages run from the right. Only the page shown is read by a screen reader and reached by Tab on the web.
 - **[SegmentedControl](/react-native/components/segmented-control) `position`.** A fractional index the thumb follows while something else moves the selection, such as a Pager's `onPageScroll`, taking each width between, as Material's tab indicator follows a pager.
 
 ### Fixed
@@ -2432,7 +2432,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 - **[Button](/components/button): `mobileMaterial="clear"`, iOS 26's clear glass,** for a neutral soft or ghost button over a photo, a video or a color. It is gray 153 at 17% over a light frost, with a 0.5px rim, a faint shadow and the kit's #f5f5f5 label, the same in light and dark (`--mobile-glass-clear-*`).
   - It works in React, Vue and React Native. On iOS 26 React Native draws native `.clear` glass; on Android, which has no glass, the button is the gray at 17% with the same label.
   - Disabled keeps the glass and dims the label to 40%. With Reduce Transparency it stands on a dark gray, so the label still reads.
-- **`@plexui/react-native`: BottomSheet `hero`.** `hero={{ icon, title, description, tone }}` puts a hero header at the top of the content in place of a title in the bar, as a setup or what's-new sheet does.
+- **`@plexui/react-native`: [BottomSheet](/react-native/components/bottom-sheet) `hero`.** `hero={{ icon, title, description, tone }}` puts a hero header at the top of the content in place of a title in the bar, as a setup or what's-new sheet does.
   - On iOS: a 56pt symbol over a centered Title 1 bold (28/34) and a 17/22 description; the bar keeps only Close.
   - On Android: Material's hero icon (24dp, secondary) over a centered 24/32 headline and 14/20 supporting text, with Close in the bar's circle.
   - `tone` colors the symbol; `icon` also takes a drawing of the app's own. The hero names the sheet.
@@ -2441,7 +2441,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 
 - **Phone [Button](/components/button) type:** a bordered medium or large button (`md`, `lg`) takes the iOS 27 kit's Subheadline, 15/20, with 14 a side (it was 17/22 with 12). The weight stays 510. A glass button keeps 17/22 with 12 a side (`--button-glass-gutter`), except where `gutterSize` is set or the button is an icon alone.
 - **[Tip](/components/tip) on a phone, `mobileActions="buttons"`:** on iOS the action is TipKit's: a 50pt capsule with a 17 Semibold label in the action's color, on that color at 8% over the gray at 8%. The tip has 22 above, 22 from the words to the action and 4 between the title and the message. A disabled action keeps the [Button](/components/button)'s disabled look; in React Native a loading action shows its spinner and takes no presses.
-- **`@plexui/react-native`: an Android BottomSheet without a title shows Close in its circle** while it is `dismissible`, as iOS does. ActionSheet keeps its plain list.
+- **`@plexui/react-native`: an Android [BottomSheet](/react-native/components/bottom-sheet) without a title shows Close in its circle** while it is `dismissible`, as iOS does. [ActionSheet](/react-native/components/action-sheet) keeps its plain list.
 - **`@plexui/react-native`: [ContextMenu](/components/context-menu)'s lifted preview stays 16 from the screen's sides.** One wider than that is scaled down about its middle, as iOS 27.2 does, and the menu stands 16 from what is seen.
 - **`@plexui/react-native`: a List row with a picture taller than its symbol** (a 40pt photo or avatar) keeps the cell's margins over and under it: 10 on iOS (a 60 row) and 8 on Android (a 56 row).
 
@@ -2457,7 +2457,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
   - `AppleLogo` is the filled Apple mark of Sign in with Apple, in the icon's color. The outlined `Apple` icon stays a different drawing.
   - `GoogleLogo` is the standard four-color G and `MicrosoftLogo` the four-square logo; both keep their brand colors whatever color they are given.
 - **Forms: Auth, Log in or sign up (OAuth): a `providers` control.** The provider buttons are `outline` (secondary, as before) or `primary` (filled: black in light mode, white in dark), in React and Vue. The example now takes its logos from the Icon set.
-- **`@plexui/react-native`: `SignInButton`, the sign-in buttons of Apple and Google drawn to the providers' brand rules.**
+- **`@plexui/react-native`: [`SignInButton`](/react-native/components/sign-in-button), the sign-in buttons of Apple and Google drawn to the providers' brand rules.**
   - `provider="apple"` (an iOS app's button) is black with a white logo and title in a light scheme, and white with black ones in a dark scheme or over a photo or video (`overMedia`). The title is in the system font.
   - `provider="google"` (iOS and Android) is light (white, a 1px #747775 outline inside), dark (#131314, a #8E918F outline) or `neutral` (#F2F2F2). It has the four-color G and a 14/20 Medium title, with 16 · 12 · 16 spacing on iOS and 12 · 10 · 12 on Android.
   - `action` picks Continue with, Sign in with or Sign up with. `scheme` sets the look; without it the button follows the theme.
@@ -2475,7 +2475,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 - **A bar search field's magnifier is the text color again; a sheet's search field draws it gray.** 0.62.11 made every bar's magnifier gray. iOS 26 does that only in a sheet's own search field.
   - A bar's magnifier is the text color and its hint the lighter gray, as in Contacts' bottom search: `--toolbar-search-icon-color` now defaults to `--color-text`.
   - An iOS sheet's search field draws the magnifier and the hint in one darker gray, typed in or not, as a system sheet's bottom search: the new `--toolbar-search-sheet-color` token, black at 49% (rgb 134 on the capsule's 249).
-  - In the web kit it applies in a phone [Dialog](/components/dialog) sheet. In `@plexui/react-native` it applies to a bar's search field inside a BottomSheet. Android keeps its own.
+  - In the web kit it applies in a phone [Dialog](/components/dialog) sheet. In `@plexui/react-native` it applies to a bar's search field inside a [BottomSheet](/react-native/components/bottom-sheet). Android keeps its own.
 
 ## 0.62.11 (2026-11-27)
 
@@ -2769,7 +2769,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 
 ### Added
 
-- **PhoneInput (React Native).** A phone number field: the region and the number, with the value in E.164 and the ISO region. On iOS it is Settings' Add Phone Number (the region's row over the number), with a sheet of regions: search by name, ISO or calling code, the picked and device regions first, A to Z with the section index. On Android it is Material's region dropdown over an outlined field, with a full-screen list. A pasted or autofilled international number picks its region (shared codes such as +1, +7 and +44 keep the picked one when the number fits it), the national trunk prefix is dropped from the value, and the field takes no more digits than the region's longest number. Built on `libphonenumber-js` (its compact metadata).
+- **[PhoneInput](/react-native/components/phone-input) (React Native).** A phone number field: the region and the number, with the value in E.164 and the ISO region. On iOS it is Settings' Add Phone Number (the region's row over the number), with a sheet of regions: search by name, ISO or calling code, the picked and device regions first, A to Z with the section index. On Android it is Material's region dropdown over an outlined field, with a full-screen list. A pasted or autofilled international number picks its region (shared codes such as +1, +7 and +44 keep the picked one when the number fits it), the national trunk prefix is dropped from the value, and the field takes no more digits than the region's longest number. Built on `libphonenumber-js` (its compact metadata).
 - **[Sidebar](/components/sidebar) tree.** `SidebarMenuSub tree` lays out a tree of any depth: rows start 12px in, each `indent` level adds a whole 24px cell, and icons stand in 24px cells with a 16px glyph. `SidebarMenuChevron placement="start"` puts the chevron first in the row, in a 24px cell, turned by the row's own `aria-expanded`; `blank` keeps an empty cell on a leaf. The chevron goes before a group's icon, or instead of it, where groups show the chevron and leaves their icon in the same cell. In React and Vue.
 
 - **[Sidebar](/components/sidebar) `pill`.** Rows as capsules, their ends 16px in (from 12) so text and icons keep clear of the round ends; a tree moves every level by the same 4px, so a nested row stays under its parent's text. In React and Vue.
@@ -2796,7 +2796,7 @@ Did not reach npm: the release check stopped on the MCP manifests of 0.56.0; 0.5
 
 ### Added
 
-- **IntroHeader (React Native).** The header of a step in a sheet or a setup flow: an optional symbol, the step's title and what it asks, as iOS 27's own steps set them (a symbol in the middle, a Title 2 bold title, a Title 2 description in the secondary label); `align` puts the text on the column of the content under it (`cells`) or on the text inside its cells (`text`). Android: the setup wizard's header.
+- **[IntroHeader](/react-native/components/intro-header) (React Native).** The header of a step in a sheet or a setup flow: an optional symbol, the step's title and what it asks, as iOS 27's own steps set them (a symbol in the middle, a Title 2 bold title, a Title 2 description in the secondary label); `align` puts the text on the column of the content under it (`cells`) or on the text inside its cells (`text`). Android: the setup wizard's header.
 
 ### Changed
 

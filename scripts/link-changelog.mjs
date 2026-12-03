@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Links the components the changelog names to their pages: in each bullet, the first mention of each component
 // becomes a link to its page — a React Native release's to /react-native/components/<slug>, any other's to
-// /components/<slug>. A component is a page's title run together (Context Menu → ContextMenu) or a name its API
+// /components/<slug>, a bullet of another release that says it is about React Native to that page too (a name only
+// React Native has, IntroHeader, always). A component is a page's title run together (Context Menu → ContextMenu) or a name its API
 // section documents (### AvatarGroup on the Avatar page), with its parts (Message.Reaction → Message). Linked:
 // a name in code (`Message.Reaction` → [`Message.Reaction`](…)), a run-together or dotted name in text, a page's
-// title in "the <title> page", and a plain name in text unless it is an English word as well (Text, List, Card …).
+// title in "the <title> page", a name a bullet opens with in bold (**Reveal.**, a new component's), and a plain name
+// in text unless it is an English word as well (Text, List, Card …).
 // Code fences, headings, frontmatter and existing links are left alone. Run again on a linked changelog: it adds
-// only what is missing. `--check` exits 1 when a link would be added.
+// only what is missing. `--check` exits 1 when a link would be added. Either way a link to a component page that
+// does not exist fails.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -48,10 +51,20 @@ function pages(dir, base) {
     const own = title.replace(/[^A-Za-z0-9]/g, '');
     if (/^[A-Z]/.test(own)) names.set(own, url);
   }
+  return { names, titles, spaced: spacedOf(titles) };
+}
+
+/** The titles of more than one word, longest first, as one pattern. */
+function spacedOf(titles) {
   const many = [...titles.keys()].filter((title) => / /.test(title) && /^[A-Z][A-Za-z]*( [A-Z][A-Za-z]*)+$/.test(title));
   many.sort((a, b) => b.length - a.length);
-  const spaced = many.length ? new RegExp(`\\b(?:${many.join('|')})\\b`, 'g') : null;
-  return { names, titles, spaced };
+  return many.length ? new RegExp(`\\b(?:${many.join('|')})\\b`, 'g') : null;
+}
+
+/** Both sets of pages, the first's winning a name the two share. */
+function over(first, second) {
+  const titles = new Map([...second.titles, ...first.titles]);
+  return { names: new Map([...second.names, ...first.names]), titles, spaced: spacedOf(titles) };
 }
 
 const native = pages('content/react-native/components', '/react-native/components');
@@ -64,12 +77,32 @@ const vue = {
   titles: new Map([...web.titles].map(([title, url]) => [title, toVue(url)])),
   spaced: web.spaced,
 };
+// A bullet of another release about React Native alone links its pages, a name only the web has still the web's;
+// one about React Native and the web links the web's pages, a name only React Native has (IntroHeader) its page
+const nativeFirst = over(native, web);
+const webFirst = over(web, native);
+
+/** The pages a bullet links: its release's, or by what the bullet says it is about. */
+function mapOf(line, release) {
+  if (release === native) return native;
+  const rn = /\bReact Native\b|@plexui\/react-native\b/.test(line);
+  const vueToo = /\bVue\b/.test(line);
+  if (rn) return vueToo ? webFirst : nativeFirst;
+  return vueToo && !/\bReact\b/.test(line) ? vue : web;
+}
 
 const IDENT = /\b([A-Z][A-Za-z0-9]*)((?:\.[A-Z][A-Za-z0-9]*)*)\b/g;
 
 /** One bullet's text, its links added: code spans, existing links and plain text each handled as they are. */
 function linkBullet(line, map) {
   const done = new Set();
+  // The name a bullet opens with in bold, as a new component's is (**Reveal.**, **PhoneInput (React Native).**), is
+  // that component even where it is an English word too
+  const lead = line.match(/^(\s*- \*\*)(`?)([A-Z][A-Za-z0-9]*)\2((?: \([A-Za-z ,]+\))?[.:]?\*\*)/);
+  if (lead && map.names.has(lead[3])) {
+    const name = `${lead[2]}${lead[3]}${lead[2]}`;
+    line = `${lead[1]}[${name}](${map.names.get(lead[3])})${lead[4]}${line.slice(lead[0].length)}`;
+  }
   // Split into existing links, code spans and text
   const parts = line.split(/(\[[^\]]*\]\([^)]*\)|`[^`]*`)/);
   return parts
@@ -138,7 +171,7 @@ function linkBullet(line, map) {
 }
 
 const lines = readFileSync(file, 'utf8').split('\n');
-let map = web;
+let release = web;
 let fence = false;
 let front = 0;
 let added = 0;
@@ -151,14 +184,31 @@ const out = lines.map((line) => {
   if (/^\s*```/.test(line)) fence = !fence;
   if (fence) return line;
   if (/^## /.test(line)) {
-    map = /^## @plexui\/react-native\b/.test(line) ? native : web;
+    release = /^## @plexui\/react-native\b/.test(line) ? native : web;
     return line;
   }
   if (!/^\s*- /.test(line)) return line;
-  const linked = linkBullet(line, map === web && /\bVue\b/.test(line) && !/\bReact\b/.test(line) ? vue : map);
+  const linked = linkBullet(line, mapOf(line, release));
   if (linked !== line) added += (linked.match(/\]\(\//g)?.length ?? 0) - (line.match(/\]\(\//g)?.length ?? 0);
   return linked;
 });
+
+// A link to a component page that is not there
+const exists = (dir) => new Set(readdirSync(join(root, dir)).filter((entry) => entry.endsWith('.mdx')).map((entry) => entry.slice(0, -4)));
+const bases = [
+  ['/react-native/components/', exists('content/react-native/components')],
+  ['/vue/components/', exists('content/vue/components')],
+  ['/components/', exists('content/components')],
+];
+const missing = [];
+for (const [, url] of out.join('\n').matchAll(/\]\((\/[^)#\s]+)/g)) {
+  const base = bases.find(([prefix]) => url.startsWith(prefix));
+  if (base && !base[1].has(url.slice(base[0].length).replace(/\/$/, ''))) missing.push(url);
+}
+if (missing.length) {
+  console.error(`changelog: links to pages that do not exist: ${[...new Set(missing)].join(', ')}`);
+  process.exit(1);
+}
 
 if (check) {
   if (added > 0) {

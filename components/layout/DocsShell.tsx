@@ -6,6 +6,7 @@ import { source, iconsSource } from '@/lib/source';
 import { DocsGlobalNav } from '@/components/layout/DocsGlobalNav';
 import { SidebarItemWithBadge } from '@/components/layout/SidebarItemWithBadge';
 import { SidebarNav } from '@/components/layout/SidebarNav';
+import { SidebarFrameworkSwitch } from '@/components/layout/SidebarFrameworkSwitch';
 import { KeepLinkedSectionInView } from '@/components/layout/KeepLinkedSectionInView';
 import { buildDocsTreeNavigation, type DocsSection } from '@/lib/docs-navigation';
 
@@ -47,7 +48,13 @@ export function DocsShell({
         tabs: false,
         className: 'plex-docs-sidebar',
         components: { Item: SidebarItemWithBadge },
-        banner: <SidebarNav sections={docsNavigation.sections} />,
+        // On the component pages the framework whose components the sidebar lists, React Native's being a set of its own
+        banner: (
+          <>
+            <SidebarNav sections={docsNavigation.sections} />
+            {section === 'components' ? <SidebarFrameworkSwitch /> : null}
+          </>
+        ),
       }}
       containerProps={{
         className: 'plex-docs-shell',

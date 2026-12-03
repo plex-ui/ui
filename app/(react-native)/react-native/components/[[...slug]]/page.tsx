@@ -3,6 +3,7 @@ import type { TOCItemType } from 'fumadocs-core/toc';
 import { notFound } from 'next/navigation';
 import { getMDXComponents } from '@/mdx-components';
 import { FrameworkSwitch, type Framework } from '@/components/docs/FrameworkSwitch';
+import { COMPONENTS_INDEX } from '@/lib/framework-urls';
 import { PageNav } from '@/components/docs/PageNav';
 import { DocsViewportState } from '@/components/layout/DocsViewportState';
 import {
@@ -68,7 +69,12 @@ export default async function Page(props: {
         {showPageNav && <PageNav compact className="plex-docs-nav plex-docs-nav-top" />}
       </div>
       {/* The switch above the description, so it stays in place when you change framework */}
-      <FrameworkSwitch framework="react-native" slug={params.slug?.join('/') ?? ''} available={available} />
+      {/* On the index the three frameworks' lists */}
+      {params.slug ? (
+        <FrameworkSwitch framework="react-native" slug={params.slug.join('/')} available={available} />
+      ) : (
+        <FrameworkSwitch framework="react-native" hrefs={COMPONENTS_INDEX} />
+      )}
       <DocsDescription className="plex-docs-description">{page.data.description}</DocsDescription>
       <DocsBody className="plex-docs-body">
         <MDX components={getMDXComponents()} />
@@ -91,7 +97,8 @@ export async function generateMetadata(props: {
   const slug = params.slug;
   const canonicalPath = slug ? `/react-native/components/${slug.join('/')}` : '/react-native/components';
   return {
-    title: `${page.data.title} (React Native)`,
+    // The index's title is React Native already
+    title: slug ? `${page.data.title} (React Native)` : page.data.title,
     description: page.data.metaDescription ?? page.data.description,
     alternates: { canonical: `https://plexui.com${canonicalPath}` },
     // Unreleased: kept out of search engines until @plexui/react-native ships
