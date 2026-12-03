@@ -4,6 +4,7 @@ import { Pressable } from "../../internal/Pressable"
 import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
 import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable, textOf } from "../../internal/children"
+import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal/leadingPicture"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
@@ -26,14 +27,28 @@ export type TipArrowEdge = "top" | "bottom" | "left" | "right"
 
 /** How a tip's actions show on a phone. */
 export type TipMobileActions = "rows" | "buttons"
+/** How large a tip's icon stands: a small symbol on the title's line, a larger symbol or an image beside the text. */
+export type TipIconSize = LeadingSize
 
 type TipContentProps = {
   /** The tip's title: what the feature is. */
   title: ReactNode
   /** One or two sentences on how to use it. */
   description?: ReactNode
-  /** A symbol that leads the message, as a TipKit tip's image. */
+  /**
+   * A symbol that leads the message, as a TipKit tip's image, or a picture of your own (an app's icon, a round mark):
+   * an icon takes the tip's color and size, a picture keeps its own, the text moving over by its width.
+   */
   icon?: ReactNode
+  /**
+   * How large the icon stands, as TipKit's mini tip sets a picture: `small` on the title's line (a tip's symbol);
+   * `symbol`, 34 at the start, 18 from the text, its top 10 under the title line's; `image` (an app's icon, a photo),
+   * 64 at the start, 12 from the text, its top on the title line's. With a larger one the text and the actions stand
+   * in a column beside it. On Android Material's leading avatar and image, 40 and 56, 16 from the text. Tokens:
+   * `--tip-icon-symbol-size`, `-symbol-gap`, `-symbol-offset`, `--tip-icon-image-size`, `-image-gap`, `-image-offset`.
+   * @default "small"
+   */
+  iconSize?: TipIconSize
   /** Buttons for the tip's actions, below the message. */
   actions?: ReactNode
   /**
@@ -481,7 +496,7 @@ type TipBodyProps = TipContentProps & {
   children?: ReactNode
 }
 
-function TipBody({ title, description, icon, actions, mobileActions = "rows", onClose, closeLabel, background, glass = false, role, testID, style, onLayout, children }: TipBodyProps) {
+function TipBody({ title, description, icon, iconSize = "small", actions, mobileActions = "rows", onClose, closeLabel, background, glass = false, role, testID, style, onLayout, children }: TipBodyProps) {
   const theme = useTheme()
   const android = theme.isAndroid
   const m = metricsOf(theme)
@@ -497,7 +512,42 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
   const miniTip = !android && hasActions && buttons
   // The description under the title by the pair's gap (--title-description-gap), 4 in a mini tip
   const descriptionGap = titleDescriptionGap(theme, typeStyle(theme.platform, "headline"), typeStyle(theme.platform, "subheadline"), miniTip ? 4 : undefined)
-  const textStart = hasIcon ? m.iconFrame + m.iconGap : 0
+  // A larger picture, a symbol or an image, puts the text and the actions in a column beside it
+  const lead = hasIcon && iconSize !== "small" ? leadingMetrics(theme, iconSize, "--tip-icon") : null
+  const textStart = lead ? 0 : hasIcon ? m.iconFrame + m.iconGap : 0
+  const message = (
+    <View style={[styles.message, closable ? { paddingEnd: m.messageEnd } : null]}>
+      <Text variant="headline">{title}</Text>
+      {isRenderable(description) ? (
+        <TextColorProvider value={descriptionColor}>
+          <Text variant="subheadline" color={descriptionColor} style={{ marginTop: descriptionGap }}>
+            {description}
+          </Text>
+        </TextColorProvider>
+      ) : null}
+    </View>
+  )
+  const actionsRow = (style?: StyleProp<ViewStyle>) =>
+    hasActions ? (
+      <View
+        style={[
+          styles.actions,
+          buttons ? (android ? styles.buttons : styles.tipKitButtons) : android ? [styles.androidActions, { marginStart: textStart - ANDROID_TEXT_BUTTON_INSET }] : { paddingStart: textStart },
+          style,
+        ]}
+      >
+        {/* A tip opened from a toolbar's slot or a list header's action keeps its actions out of the bar's and the
+            header's look, on the tip's glass or card */}
+        <BarItemContext.Provider value={null}>
+          <ListActionContext.Provider value={null}>
+            <GlassSurfaceContext.Provider value={glass}>
+              {items.map((item, index) => (buttons ? <ActionButton key={index} item={item} /> : <ActionRow key={index} item={item} />))}
+            </GlassSurfaceContext.Provider>
+          </ListActionContext.Provider>
+        </BarItemContext.Provider>
+      </View>
+    ) : null
+  const rowGap = miniTip ? 22 : hasActions && buttons ? m.gapButtons : m.gap
   return (
     <View
       role={role}
@@ -512,48 +562,38 @@ function TipBody({ title, description, icon, actions, mobileActions = "rows", on
           paddingHorizontal: m.inline,
           paddingBottom,
           columnGap: m.iconGap,
-          rowGap: miniTip ? 22 : hasActions && buttons ? m.gapButtons : m.gap,
+          rowGap,
           backgroundColor: background ?? theme.colors.groupedSurface,
         },
         style,
       ]}
     >
       {children}
-      {hasIcon ? (
-        <View style={[styles.icon, { width: m.iconFrame, height: m.iconHeight }]}>
-          <IconDefaultsProvider size={m.icon} color={descriptionColor}>
-            {icon}
-          </IconDefaultsProvider>
+      {lead ? (
+        <View style={[styles.lead, { columnGap: lead.gap }]}>
+          <View style={{ marginTop: lead.offset }}>
+            <LeadingPicture size={lead.size} color={descriptionColor}>
+              {icon}
+            </LeadingPicture>
+          </View>
+          <View style={styles.column}>
+            {message}
+            {actionsRow({ marginTop: rowGap })}
+          </View>
         </View>
-      ) : null}
-      <View style={[styles.message, closable ? { paddingEnd: m.messageEnd } : null]}>
-        <Text variant="headline">{title}</Text>
-        {isRenderable(description) ? (
-          <TextColorProvider value={descriptionColor}>
-            <Text variant="subheadline" color={descriptionColor} style={{ marginTop: descriptionGap }}>
-              {description}
-            </Text>
-          </TextColorProvider>
-        ) : null}
-      </View>
-      {hasActions ? (
-        <View
-          style={[
-            styles.actions,
-            buttons ? (android ? styles.buttons : styles.tipKitButtons) : android ? [styles.androidActions, { marginStart: textStart - ANDROID_TEXT_BUTTON_INSET }] : { paddingStart: textStart },
-          ]}
-        >
-          {/* A tip opened from a toolbar's slot or a list header's action keeps its actions out of the bar's and the
-              header's look, on the tip's glass or card */}
-          <BarItemContext.Provider value={null}>
-            <ListActionContext.Provider value={null}>
-              <GlassSurfaceContext.Provider value={glass}>
-                {items.map((item, index) => (buttons ? <ActionButton key={index} item={item} /> : <ActionRow key={index} item={item} />))}
-              </GlassSurfaceContext.Provider>
-            </ListActionContext.Provider>
-          </BarItemContext.Provider>
-        </View>
-      ) : null}
+      ) : (
+        <>
+          {hasIcon ? (
+            <View style={[styles.icon, { width: m.iconFrame, height: m.iconHeight }]}>
+              <IconDefaultsProvider size={m.icon} color={descriptionColor}>
+                {icon}
+              </IconDefaultsProvider>
+            </View>
+          ) : null}
+          {message}
+          {actionsRow()}
+        </>
+      )}
       {closable ? (
         <Pressable
           accessibilityRole="button"
@@ -1192,6 +1232,9 @@ const styles = StyleSheet.create({
   tip: { position: "relative", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", alignSelf: "stretch", borderCurve: "continuous" },
   icon: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   message: { flex: 1, minWidth: 0 },
+  // A larger picture's row: the picture and the column of the text and the actions beside it
+  lead: { flexBasis: "100%", flexGrow: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start" },
+  column: { flex: 1, minWidth: 0 },
   actions: { flexBasis: "100%", flexGrow: 1, flexDirection: "column" },
   buttons: { gap: 10 },
   tipKitButtons: { flexDirection: "row", gap: 8 },

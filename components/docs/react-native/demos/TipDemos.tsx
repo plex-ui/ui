@@ -11,6 +11,17 @@ const ACTIONS = ['none', 'one', 'two'] as const;
 const MOBILE_ACTIONS = ['rows', 'buttons'] as const;
 // A phone offers no sideways arrow, as the React page's Phone preview: a tip stands over or under its control
 const ARROW_EDGES = ['none', 'top', 'bottom'] as const;
+// The icon's size: a small symbol on the title's line, a larger symbol, or an image (here an app's icon) beside the text
+const ICON_SIZES = ['small', 'symbol', 'image'] as const;
+
+/** A picture of the app's own for the `image` size: its icon, a rounded square in its own colors, 64 across. */
+function AppIcon() {
+  return (
+    <View style={{ width: 64, height: 64, borderRadius: 14.4, borderCurve: 'continuous', backgroundColor: '#ff3b30', alignItems: 'center', justifyContent: 'center' }}>
+      <Bell size={38} color="#ffffff" />
+    </View>
+  );
+}
 
 /**
  * The React page's Overview: the kit's notifications tip with every setting, on the grouped background. With an arrow,
@@ -20,6 +31,7 @@ const ARROW_EDGES = ['none', 'top', 'bottom'] as const;
  */
 export const Overview = docsDemo(function Overview() {
   const [icon, setIcon] = useState(true);
+  const [iconSize, setIconSize] = useState<(typeof ICON_SIZES)[number]>('small');
   const [onClose, setOnClose] = useState(true);
   const [actions, setActions] = useState<(typeof ACTIONS)[number]>('none');
   const [mobileActions, setMobileActions] = useState<(typeof MOBILE_ACTIONS)[number]>('rows');
@@ -36,7 +48,8 @@ export const Overview = docsDemo(function Overview() {
       }}
     >
       <Tip
-        icon={icon ? <Bell /> : undefined}
+        icon={icon ? iconSize === 'image' ? <AppIcon /> : <Bell /> : undefined}
+        iconSize={icon ? iconSize : undefined}
         title="Turn on notifications"
         description="Get a message when someone replies to your post or mentions you."
         onClose={onClose ? () => setShown(false) : undefined}
@@ -70,6 +83,7 @@ export const Overview = docsDemo(function Overview() {
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <DemoControlBoolean name="icon" value={icon} onChange={setIcon} />
+        {icon && <Segments name="iconSize" options={ICON_SIZES} value={iconSize} onChange={setIconSize} />}
         <DemoControlBoolean name="onClose" value={onClose} onChange={setOnClose} />
         <Segments name="actions" options={ACTIONS} value={actions} onChange={setActions} />
         {actions !== 'none' && <Segments name="mobileActions" options={MOBILE_ACTIONS} value={mobileActions} onChange={setMobileActions} />}

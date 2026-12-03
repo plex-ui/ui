@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, cardMetrics, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Alert, cardMetrics, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -967,6 +967,28 @@ export function ProbesScreen() {
         <ConversationList.Item title="Mia Chen" source={mia} media={lake} time="8:11" testID="probe-photo-only" />
         <ConversationList.Item title="Book club" source={lake} author="Bartholomew Montgomery-Wellington" media={lake} message="Photo" time="8:10" unreadCount={4} unreadTestID="probe-photo-author-count" testID="probe-photo-author" />
       </ConversationList>
+      {/* Larger leading pictures beside the text: a symbol of the kit's, and pictures of an app's own (one narrower
+          than the image's size, one as wide) */}
+      <View style={{ gap: 8 }}>
+        <Alert color="info" variant="soft" indicatorSize="symbol" title="Family Sharing" description="Share your subscriptions with up to five people." onDismiss={() => {}} testID="lead-alert-symbol" />
+        <Alert
+          variant="soft"
+          indicatorSize="image"
+          indicator={<View style={{ width: 48, height: 48, borderRadius: 11, backgroundColor: "#ff9500" }} testID="lead-alert-picture" />}
+          title="Back up this phone"
+          description="Keep your photos safe."
+          testID="lead-alert-image"
+        />
+        <Tip iconSize="symbol" icon={<Bell />} title="Turn on notifications" description="Get a message when someone replies." testID="lead-tip-symbol" />
+        <Tip
+          iconSize="image"
+          icon={<View style={{ width: 64, height: 64, borderRadius: 14, backgroundColor: "#ff3b30" }} testID="lead-tip-picture" />}
+          title="Try the app"
+          description="Open it from your home screen."
+          onClose={() => {}}
+          testID="lead-tip-image"
+        />
+      </View>
     </View>
   )
 }

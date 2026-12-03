@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.101.0 (2026-12-03)
+
+### Changed
+
+- [`Message`](/react-native/components/message): on iOS by day the reader's own bubble is the messenger's light green again, 217, 253, 211, made from its green 29, 170, 97 (the time a dark green, the checks, the reactions and a quote's stripe in the green), as the kit's blue made a light blue that hardly stood out on the conversation's gray. `--message-outgoing-tint` makes the bubble the same way from another color, so an app's accent still gives its own tint.
+
+### Added
+
+- [`Alert`](/react-native/components/alert): `indicatorSize` sets the indicator larger, as TipKit's mini tip sets a picture: `symbol`, 34pt at the start 18 from the text, its top 10 under the title line's; `image`, a picture of 64pt (an app's icon, a photo) 12 from the text, its top on the title line's; the text and the actions then stand in a column beside it (`small`, the symbol on the first line, by default). An icon of the kit takes the alert's color and fills the size; a picture of your own keeps its size and colors, the text moving over by its width. On Android Material's leading avatar and image, 40dp and 56dp, 16dp from the text. Each size, gap and offset is a token (`--alert-indicator-symbol-size`, `-gap`, `-offset`, and the same for `image`). The Overview example's `indicatorSize` shows them.
+- [`Tip`](/react-native/components/tip): `iconSize`, the same sizes for a tip's icon, with the tokens `--tip-icon-symbol-size`, `-gap`, `-offset` and the same for `image`; a popover tip takes it too.
+
+---
+
 ## @plexui/react-native 0.100.0 (2026-12-03)
 
 ### Changed

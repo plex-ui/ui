@@ -54,11 +54,11 @@ test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the las
   expect(text.baseline - out1.y).toBeCloseTo(65 / 3, 0)
   expect(text.size).toBe(17)
   expect(parseFloat(text.line)).toBeCloseTo(68 / 3, 1)
-  // Others' white (a grouped list's cell on the conversation's gray canvas), the reader's by day a light tint of the
-  // accent under black words (the kit's blue accent here)
+  // Others' white (a grouped list's cell on the conversation's gray canvas), the reader's by day the messenger's light
+  // green under black words
   expect(await fill(page, "chat-in-1")).toBe("rgb(255, 255, 255)")
   expect(await page.getByTestId("chat").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(243, 243, 243)")
-  expect(await fill(page, "chat-out-1")).toBe("rgb(229, 243, 255)")
+  expect(await fill(page, "chat-out-1")).toBe("rgb(217, 253, 211)")
   const words = await page.getByTestId("chat-out-1-bubble").getByText(/Is the lake/).evaluate((element) => getComputedStyle(element).color)
   expect(words).toBe("rgb(0, 0, 0)")
   // The tail at the body's bottom corner, its foot the bubble's, its tip 4.75 out in a drawing 5 out (whole points, so
@@ -68,7 +68,7 @@ test("iOS: the messenger's bubble, radius 16 and 8 in a run, its tail on the las
   expect(tail.y + tail.height).toBeCloseTo(last.y + last.height, 1)
   expect(tail.height).toBeCloseTo(17, 1)
   expect(tail.x + tail.width - (last.x + last.width)).toBeCloseTo(5, 1)
-  expect(await page.getByTestId("chat-out-3-bubble").locator("svg path").evaluate((element) => getComputedStyle(element).fill)).toBe("rgb(229, 243, 255)")
+  expect(await page.getByTestId("chat-out-3-bubble").locator("svg path").evaluate((element) => getComputedStyle(element).fill)).toBe("rgb(217, 253, 211)")
   const in2 = await box(page, "chat-in-2")
   const inTail = (await page.getByTestId("chat-in-2-bubble").locator("svg").boundingBox())!
   expect(in2.x - inTail.x).toBeCloseTo(5, 1)
@@ -739,8 +739,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(two.chip.x + two.chip.width - (two.pictures[1].x + 24)).toBeCloseTo(9, 1)
     expect(two.chip.width).toBeCloseTo(82, 1)
     if (platform === "ios") {
-      expect(two.fill).toBe("rgb(2, 133, 255)")
-      expect(count.fill).toBe(over("rgb(2, 133, 255)", await fill(page, "chat-reacted-out"), 0.12))
+      expect(two.fill).toBe("rgb(29, 170, 97)")
+      expect(count.fill).toBe(over("rgb(29, 170, 97)", await fill(page, "chat-reacted-out"), 0.12))
     }
     const digits = count.words.find((word) => word.size === "11px")!
     expect(digits).toBeTruthy()
@@ -864,9 +864,9 @@ for (const platform of ["ios", "android"] as const) {
     expect(mine.y + mine.height - row.timeBaseline).toBeCloseTo(3, 0)
     expect(row.timeHidden).toBe(false)
     expect(row.room).toBeNull()
-    // The outgoing bubble's time: iOS draws it in a dark ink of the accent
+    // The outgoing bubble's time: iOS draws it in a dark ink of the bubble's green
     const out = await timeIn(page, "chat-reacted-out", "09:42")
-    if (platform === "ios") expect(out.timeColor).toBe("rgb(4, 71, 110)")
+    if (platform === "ios") expect(out.timeColor).toBe("rgb(46, 76, 41)")
     expect(out.bubble.x + out.bubble.width - (out.time.x + out.time.width)).toBeCloseTo(padX, 0)
     // Over a photo: white in a capsule of black at 30%, 18 tall, 6 from the photo's end and foot (on iOS the photo 1
     // inside the bubble's edge); the photo's name carries the time, so the drawn one is not read again
@@ -1187,13 +1187,13 @@ test("iOS group chat: the name in the bubble in its color, the picture by the la
   expect(Math.abs(avatar.y + avatar.height - (last.y + last.height))).toBeLessThan(0.5)
   // The checks: read, the second 6 after the first; the time 23 from the bubble's end (its 10 and the checks' 13),
   // the sent check's box 11 from it and the read one's 5 (its ink 7.5); their box 8.47 over the time's baseline; the
-  // accent by day, read as "Read"
+  // bubble's green by day, read as "Read"
   const out = await checksOf(page, "group-out-1")
   expect(out.checks.map((check) => Math.round(check.fromEnd * 100) / 100)).toEqual([11, 5])
   const outBox = await box(page, "group-out-1")
   const time = await textBaseline(page, "group-out-1-bubble", /^09:14$/)
   expect(time.baseline - outBox.y - out.checks[0].top).toBeCloseTo(8.47, 1)
-  expect(out.stroke).toBe("rgb(2, 133, 255)")
+  expect(out.stroke).toBe("rgb(29, 170, 97)")
   expect(out.label).toBe("Read")
   const sent = await checksOf(page, "group-out-run-0")
   expect(sent.checks).toHaveLength(2)
@@ -1581,9 +1581,9 @@ test("iOS: a reply's quote over the words, a role by the name, an edited mark an
   await page.keyboard.press("Escape")
   await expect(page.getByRole("menu")).toHaveCount(0)
   await expect(page.getByText(/Quote pressed: 1/)).toBeVisible()
-  // In the reader's own bubble the quote is the accent, darkened to read on its tint
+  // In the reader's own bubble the quote is its green, darkened to read on its tint
   const own = await page.getByTestId("chat-reply-out-reply").evaluate((element) => getComputedStyle(element.firstElementChild!).backgroundColor)
-  expect(own).toBe("rgb(0, 120, 231)")
+  expect(own).toBe("rgb(0, 146, 80)")
   // A bubble with a name of its own reads them all in it, in order; 1,200 shortened to 1K
   await expect(page.getByTestId("chat-reply-named-bubble")).toHaveAttribute("aria-label", "Leo, owner, Leo's plan, 1200 replies, 09:47")
   await expect(page.getByTestId("chat-reply-named").getByText("1K", { exact: true })).toBeVisible()

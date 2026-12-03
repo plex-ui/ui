@@ -31,6 +31,47 @@ const STACK = {
   android: { beside: 12, blocks: 10, beforeHeader: 12, endAfterFooter: 16, room: 16 },
 }
 
+/** A larger leading picture's numbers: TipKit's mini tip on iOS, Material's leading avatar and image on Android. */
+const LEADING = {
+  ios: { symbol: 34, symbolGap: 18, symbolOffset: 10, image: 64, imageGap: 12, alertTop: 17, tipTop: 14 },
+  android: { symbol: 40, symbolGap: 16, symbolOffset: 0, image: 56, imageGap: 16, alertTop: 16, tipTop: 16 },
+}
+
+for (const platform of ["ios", "android"] as const) {
+  test(`an alert's and a tip's larger picture stands at the start, the text and its top by the title, a picture of its own kept (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const want = LEADING[platform]
+    const rect = (testID: string, text: string) => page.getByTestId(testID).getByText(text, { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+    for (const [id, title] of [["lead-alert-symbol", "Family Sharing"], ["lead-tip-symbol", "Turn on notifications"]] as const) {
+      await page.getByTestId(id).scrollIntoViewIfNeeded()
+      const card = await box(page, id)
+      const words = await rect(id, title)
+      // A kit's symbol: its circle fills the size (the icon's box 24 of its 20), the text 18 (16) from it
+      const svg = await page.getByTestId(id).locator("svg").first().evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+      expect(svg.width).toBeCloseTo((want.symbol * 24) / 20, 1)
+      const symbol = { x: svg.x + (svg.width - want.symbol) / 2, y: svg.y + (svg.height - want.symbol) / 2 }
+      expect(symbol.x - card.x).toBeCloseTo(16, 0)
+      expect(words.x - symbol.x).toBeCloseTo(want.symbol + want.symbolGap, 0)
+      expect(words.y - card.y).toBeCloseTo(id.startsWith("lead-alert") ? want.alertTop : want.tipTop, 0)
+      expect(symbol.y - words.y).toBeCloseTo(want.symbolOffset, 0)
+    }
+    // A picture of its own keeps its size and color, the text moving over by its width (one narrower than the image's
+    // size, one as wide as iOS's); its top on the title line's
+    for (const [id, picture, title, width] of [["lead-alert-image", "lead-alert-picture", "Back up this phone", 48], ["lead-tip-image", "lead-tip-picture", "Try the app", 64]] as const) {
+      await page.getByTestId(id).scrollIntoViewIfNeeded()
+      const card = await box(page, id)
+      const own = await box(page, picture)
+      const words = await rect(id, title)
+      expect(own.width).toBeCloseTo(width, 1)
+      expect(own.height).toBeCloseTo(width, 1)
+      expect(own.x - card.x).toBeCloseTo(16, 0)
+      expect(words.x - own.x).toBeCloseTo(width + want.imageGap, 0)
+      expect(own.y).toBeCloseTo(words.y, 0)
+      expect(await page.getByTestId(picture).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(id === "lead-alert-image" ? "rgb(255, 149, 0)" : "rgb(255, 59, 48)")
+    }
+  })
+}
+
 for (const platform of ["ios", "android"] as const) {
   test(`a ListStack spaces a block beside a section as a section, and ends as a Form (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })

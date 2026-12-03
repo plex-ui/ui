@@ -32,7 +32,7 @@ import { ContextMenu } from "../ContextMenu/ContextMenu"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { baselineIn } from "./baseline"
 import { MessagePinned } from "./MessagePinned"
-import { ownBubble } from "./ownBubble"
+import { MESSENGER_GREEN, ownBubble } from "./ownBubble"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
 import { SERVICE_SHAPE, serviceShapePath, webLineWidths, type ServiceShapeLine } from "./serviceShape"
 
@@ -264,7 +264,8 @@ function metrics(theme: Theme): Metrics {
 }
 
 /**
- * The bubble's colors: outgoing on iOS by day a light tint of the accent under black words (`ownBubble`), at night
+ * The bubble's colors: outgoing on iOS by day the messenger's light green under black words (`ownBubble` of its
+ * green, or of the color `--message-outgoing-tint` names: an app's accent gives its own tint), at night
  * in the accent with its on color, Material's primary container under the body text on Android (a brand sets
  * `--message-outgoing-background` and `--message-outgoing-color`); incoming on iOS a grouped list's cell, white on
  * the gray of `messageCanvasColor` in the light theme (as messengers keep others' bubbles white over a tinted
@@ -294,7 +295,8 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
 
 /**
  * An outgoing bubble's colors: its fill and words, its time (`secondary`), its checks and the accent of what is drawn
- * in it (its reactions). On iOS by day the messenger's own green bubble; on Android Material's primary container with
+ * in it (its reactions). On iOS by day the messenger's own green bubble (made from `--message-outgoing-tint`, its
+ * green by default); on Android Material's primary container with
  * the primary; a bubble in the accent (iOS at night) or one a brand sets (`--message-outgoing-background`) takes its
  * words' color for all of them, the time at 65%, as the messenger's bubbles in an accent do. Each has its token:
  * `--message-outgoing-secondary-color`, `--message-outgoing-check-color`, `--message-outgoing-accent-color`; the read
@@ -324,7 +326,8 @@ function outgoingColors(theme: Theme): OutgoingColors {
     return tokens({ background: theme.material.primaryContainer, color, secondary: variant, check: variant, accent: primary, accentText: primary, wash: 0.1 })
   }
   if (!own && theme.scheme !== "dark") {
-    const made = ownBubble(theme.colors.accent)
+    // The messenger's green by default: the kit's blue made a tint that hardly stood out on the canvas's gray
+    const made = ownBubble(theme.color("--message-outgoing-tint", MESSENGER_GREEN))
     return tokens({ ...made, color: theme.color("--message-outgoing-color", made.color) })
   }
   const color = theme.color("--message-outgoing-color", theme.isAndroid ? theme.material.onSurface : theme.color("--color-text-accent-solid", "#ffffff"))

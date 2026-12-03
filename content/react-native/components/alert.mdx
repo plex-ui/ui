@@ -8,23 +8,32 @@ import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { Alert, Button } from "@plexui/react-native"
 import { Lightbulb } from "@plexui/react-native/icons"
+import { View } from "react-native"
 
 const [color, setColor] = useState("primary")
 const [variant, setVariant] = useState("outline")
 const [title, setTitle] = useState(true)
 const [description, setDescription] = useState(true) // an alert needs a title or a description
 const [indicator, setIndicator] = useState(undefined) // or <Lightbulb />, false
+const [indicatorSize, setIndicatorSize] = useState("small") // or "symbol", "image"
 const [actions, setActions] = useState(false) // not on a solid alert, whose color buttons do not read on
 const [mobileActions, setMobileActions] = useState("capsules") // or "own"
 const [onDismiss, setOnDismiss] = useState(false) // not on a solid alert either
 const [banner, setBanner] = useState(false)
+// An image is a picture of the app's own, its icon here: a rounded square of 64 in its own colors
+const appIcon = (
+  <View style={{ width: 64, height: 64, borderRadius: 14.4, borderCurve: "continuous", backgroundColor: "#ff9500", alignItems: "center", justifyContent: "center" }}>
+    <Lightbulb size={38} color="#ffffff" />
+  </View>
+)
 
 <Alert
   color={color}
   variant={variant}
   title={title ? "Scheduled maintenance" : undefined}
   description={description ? "We'll be offline 2 - 4 AM UTC on July 14 while we upgrade our database." : undefined}
-  indicator={indicator}
+  indicator={indicator !== false && indicatorSize === "image" ? appIcon : indicator}
+  indicatorSize={indicatorSize}
   actions={actions ? (
     <>
       <Button color="primary" variant="soft" pill>Set reminder</Button>
@@ -51,7 +60,7 @@ const [banner, setBanner] = useState(false)
 ### Overview
 
 <ComponentPreview details={<>
-  <p><code>color</code> and <code>variant</code> style the alert. It shows a <code>title</code>, a <code>description</code> or both; each takes text or nodes. It has an indicator icon by default, chosen from its color (a warning for warning, caution and danger, a check for success, an info circle otherwise): an icon in <code>indicator</code> replaces it, and <code>indicator={'{false}'}</code> hides it. A danger alert is announced as an <code>alert</code>.</p>
+  <p><code>color</code> and <code>variant</code> style the alert. It shows a <code>title</code>, a <code>description</code> or both; each takes text or nodes. It has an indicator icon by default, chosen from its color (a warning for warning, caution and danger, a check for success, an info circle otherwise): an icon in <code>indicator</code> replaces it, and <code>indicator={'{false}'}</code> hides it. <code>indicatorSize</code> sets it larger, as TipKit&apos;s mini tip sets a picture: <code>symbol</code>, 34pt at the start 18 from the text, its top 10 under the title line&apos;s; <code>image</code>, a picture of 64pt (an app&apos;s icon, a photo) 12 from the text, its top on the title line&apos;s; the text and the actions then stand in a column beside it. An icon of the kit takes the alert&apos;s color and fills the size; a picture of your own keeps its size and colors, the text moving over by its width. On Android they are Material&apos;s leading avatar and image, 40dp and 56dp, 16dp from the text. Each size, gap and offset is a token: <code>--alert-indicator-symbol-size</code>, <code>--alert-indicator-symbol-gap</code>, <code>--alert-indicator-symbol-offset</code> and the same for <code>image</code>. A danger alert is announced as an <code>alert</code>.</p>
   <p>On iOS an alert takes the shape and text of an iOS tip (TipKit), as the web draws it on a phone: 26pt corners (a banner stays square), 17pt above the text and 16 at the sides, the icon 22pt with the text at 56, the title at 17/22 semibold and the description at 15/20. A soft or outline alert turns gray, the secondary fill with no border, and only its icon keeps the alert's color (a neutral alert's icon is the secondary label); a solid alert keeps its color. On Android it is a card of the Plex Android look with the same parts: 16dp corners and padding, a 24dp icon, the title in Title Medium and the description in Body Medium.</p>
   <p><code>actions</code> stand under the message as capsules side by side, each at least half the alert wide (50pt on iOS, 40dp on Android); with <code>mobileActions="own"</code> they keep the size you give the buttons and start where the text starts, for an alert inside a block of its own buttons. A solid alert is for a message alone, so the preview offers actions and Close on soft and outline alerts. <code>onDismiss</code> puts a close button in the corner: a 26pt soft circle in a 44pt target on iOS, the bare cross in a 48dp target on Android. <code>banner</code> is a full-width strip across the top or bottom of a screen, with square corners.</p>
 </>} code={overviewCode} previewMinHeight={240}>
@@ -76,7 +85,8 @@ Neither platform has an inline alert: iOS's Alert is the modal [Dialog](/react-n
   { prop: "mobileActions", type: '"capsules" | "own"', default: '"capsules"', description: "Capsules side by side, each at least half the alert wide, or the buttons at their own size, starting under the text" },
   { prop: "color", type: '"primary" | "danger" | "success" | "info" | "discovery" | "caution" | "warning"', default: '"primary"', description: "Color scheme" },
   { prop: "variant", type: '"solid" | "soft" | "outline"', default: '"outline"', description: "Style variant: a soft or outline alert is gray, its icon in the color" },
-  { prop: "indicator", type: "ReactNode | false", description: "Custom indicator or false to hide" },
+  { prop: "indicator", type: "ReactNode | false", description: "Custom indicator or false to hide: an icon takes the alert's color and size, a picture of your own keeps its own" },
+  { prop: "indicatorSize", type: '"small" | "symbol" | "image"', default: '"small"', description: "A small symbol on the first line; a symbol of 34 (40dp on Android) or an image of 64 (56dp) at the start, the text and the actions in a column beside it" },
   { prop: "onDismiss", type: "() => void", description: "Shows the close button when set" },
   { prop: "dismissLabel", type: "string", default: '"Dismiss"', description: "Accessible name of the close button" },
   { prop: "banner", type: "boolean", default: "false", description: "Full-width strip: square corners" },

@@ -6,6 +6,7 @@ import InfoCircle from "../../icons/plex/InfoCircle"
 import Warning from "../../icons/plex/Warning"
 import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable } from "../../internal/children"
+import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal/leadingPicture"
 import { titleDescriptionGap } from "../../internal/titleGap"
 import { typeStyle } from "../../theme/typography"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -17,6 +18,8 @@ import { Text, TextColorProvider } from "../Text/Text"
 export type AlertColor = "primary" | "danger" | "success" | "info" | "discovery" | "caution" | "warning"
 export type AlertVariant = "solid" | "soft" | "outline"
 export type AlertMobileActions = "capsules" | "own"
+/** How large an alert's indicator stands: a small symbol on the first line, a larger symbol or an image beside the text. */
+export type AlertIndicatorSize = LeadingSize
 
 export type AlertProps = {
   /** @default "primary" */
@@ -35,8 +38,20 @@ export type AlertProps = {
    * @default "capsules"
    */
   mobileActions?: AlertMobileActions
-  /** An icon in place of the one of the color; `false` shows none. */
+  /**
+   * An icon in place of the one of the color, or a picture of your own (an app's icon, a round mark): an icon takes the
+   * alert's color and size, a picture keeps its own, the text moving over by its width. `false` shows none.
+   */
   indicator?: ReactNode | false
+  /**
+   * How large the indicator stands, as TipKit's mini tip sets a picture: `small` on the first line (a tip's symbol);
+   * `symbol`, 34 at the start, 18 from the text, its top 10 under the title line's; `image` (an app's icon, a photo),
+   * 64 at the start, 12 from the text, its top on the title line's. With a larger one the text and the actions stand
+   * in a column beside it. On Android Material's leading avatar and image, 40 and 56, 16 from the text. Tokens:
+   * `--alert-indicator-symbol-size`, `-symbol-gap`, `-symbol-offset`, `--alert-indicator-image-size`, `-image-gap`,
+   * `-image-offset`. @default "small"
+   */
+  indicatorSize?: AlertIndicatorSize
   /** Shows a close button in the alert's corner, which calls this. */
   onDismiss?: () => void
   /** @default "Dismiss" */
@@ -49,8 +64,11 @@ export type AlertProps = {
   actionsStyle?: StyleProp<ViewStyle>
 }
 
-/** The icon of a color, as the web chooses it: a warning for warning, caution and danger, a check for success. */
-function DefaultIndicator({ color }: { color: AlertColor }) {
+/**
+ * The icon of a color, as the web chooses it: a warning for warning, caution and danger, a check for success. The
+ * icon's own element, so a larger indicator knows it for one of the kit's icons.
+ */
+function defaultIndicator(color: AlertColor) {
   if (color === "warning" || color === "caution" || color === "danger") return <Warning />
   if (color === "success") return <CheckCircle />
   return <InfoCircle />
@@ -133,6 +151,7 @@ export function Alert({
   actions,
   mobileActions = "capsules",
   indicator,
+  indicatorSize = "small",
   onDismiss,
   dismissLabel = "Dismiss",
   banner = false,
@@ -178,6 +197,60 @@ export function Alert({
     })
   })
   const textStart = hasIndicator ? m.iconStart + m.glyph + m.iconEnd + m.gap : android ? 0 : 6
+  // A larger picture, a symbol or an image: the text and the actions in a column beside it, the picture's top on the
+  // title line's (a symbol's a little under it)
+  if (hasIndicator && indicatorSize !== "small") {
+    const lead = leadingMetrics(theme, indicatorSize, "--alert-indicator")
+    return (
+      <View
+        testID={testID}
+        role={color === "danger" ? "alert" : undefined}
+        style={[
+          styles.alert,
+          {
+            paddingTop: m.paddingTop,
+            paddingBottom: hasActions ? m.paddingBottomActions : m.paddingBottom,
+            paddingHorizontal: m.paddingX,
+            borderRadius: banner ? 0 : m.radius,
+            backgroundColor: colors.background,
+          },
+          style,
+        ]}
+      >
+        <View style={[styles.lead, { columnGap: lead.gap }]}>
+          <View style={{ marginTop: lead.offset }}>
+            <LeadingPicture size={lead.size} color={colors.icon}>
+              {indicator ?? defaultIndicator(color)}
+            </LeadingPicture>
+          </View>
+          <View style={styles.message}>
+            {hasTitle ? (
+              <Text variant="headline" color={colors.title} style={closeRoom}>
+                {title}
+              </Text>
+            ) : null}
+            {hasDescription ? (
+              <TextColorProvider value={colors.description}>
+                <Text
+                  variant="subheadline"
+                  color={colors.description}
+                  style={[hasTitle ? [{ marginTop: titleDescriptionGap(theme, typeStyle(theme.platform, "headline"), typeStyle(theme.platform, "subheadline")) }, android ? null : styles.description] : closeRoom]}
+                >
+                  {description}
+                </Text>
+              </TextColorProvider>
+            ) : null}
+            {hasActions ? (
+              <View onLayout={(event) => setActionsWidth(event.nativeEvent.layout.width)} style={[styles.actions, { marginTop: m.rowGap }, actionsStyle]}>
+                {actionItems}
+              </View>
+            ) : null}
+          </View>
+        </View>
+        {dismissible ? <CloseButton onPress={onDismiss} label={dismissLabel} close={m.close} /> : null}
+      </View>
+    )
+  }
   return (
     <View
       testID={testID}
@@ -206,7 +279,7 @@ export function Alert({
           <IconDefaultsProvider size={m.iconBox} color={colors.icon}>
             {/* The icon overhangs its place by its inset on each side, so the text stays at its column */}
             <View style={{ width: m.glyph, height: m.glyph, alignItems: "center", justifyContent: "center" }}>
-              <View style={{ margin: (m.glyph - m.iconBox) / 2 }}>{indicator ?? <DefaultIndicator color={color} />}</View>
+              <View style={{ margin: (m.glyph - m.iconBox) / 2 }}>{indicator ?? defaultIndicator(color)}</View>
             </View>
           </IconDefaultsProvider>
         </View>
@@ -273,6 +346,8 @@ const styles = StyleSheet.create({
   alert: { position: "relative", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", alignSelf: "stretch", borderCurve: "continuous" },
   indicator: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   message: { flex: 1, minWidth: 0 },
+  // A larger picture's row: the picture and the column of the text and the actions beside it
+  lead: { flexBasis: "100%", flexGrow: 1, minWidth: 0, flexDirection: "row", alignItems: "flex-start" },
   description: { marginBottom: 4 },
   actions: { flexBasis: "100%", flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   capsule: { flexGrow: 1, flexShrink: 0, flexBasis: "auto", maxWidth: "100%" },
