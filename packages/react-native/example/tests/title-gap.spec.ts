@@ -231,3 +231,27 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 }
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a brand's step reaches a section's header and a chat's name too (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-title-step").click()
+    const gap = (testID: string, words: string) =>
+      page.getByTestId(testID).evaluate((root, words) => {
+        const deepest = (text: string) => Array.from(root.querySelectorAll("*")).find((node) => node.textContent === text && !Array.from(node.children).some((child) => child.textContent === text))!
+        const range = (element: Element) => {
+          const each = document.createRange()
+          each.selectNodeContents(element)
+          return each.getBoundingClientRect()
+        }
+        return range(deepest(words)).top - range(deepest("Typography gap")).bottom
+      }, words)
+    for (const [part, words] of [["section", "Who can see your profile"], ["conversation", "On my way"]] as const) {
+      await page.getByTestId(`reach-on-${part}`).scrollIntoViewIfNeeded()
+      const off = await gap(`reach-off-${part}`, words)
+      const on = await gap(`reach-on-${part}`, words)
+      // 10 past face to face: the words' content areas further apart than the kit's own gap leaves them
+      expect(on - off, `${part}: ${off} → ${on}`).toBeGreaterThan(3)
+    }
+  })
+}

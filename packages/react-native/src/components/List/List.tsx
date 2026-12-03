@@ -341,7 +341,12 @@ export function List({
           {description != null ? (
             <Text
               color={theme.colors.labelSecondary}
-              style={[styles.androidDescriptionLine, plain ? styles.androidDescriptionPlain : header == null ? styles.androidDescriptionAlone : null]}
+              style={[
+                styles.androidDescriptionLine,
+                plain ? styles.androidDescriptionPlain : header == null ? styles.androidDescriptionAlone : null,
+                // 6 under the header (its padding), further only by a step a brand sets (titleDescriptionGap)
+                header != null ? { marginTop: titleDescriptionGap(theme, increased ? styles.androidHeaderIncreased : styles.androidHeaderTitleType, ANDROID_GROUP_DESCRIPTION, 6) - 6 } : null,
+              ]}
             >
               {description}
             </Text>
@@ -1871,6 +1876,9 @@ function AndroidContent({
   )
 }
 
+/** An Android section's description line under its header: 14 on an 18 line. */
+const ANDROID_GROUP_DESCRIPTION = { fontSize: 14, lineHeight: 18 }
+
 const styles = StyleSheet.create({
   // Select's row chevrons (Select.tsx rowChevrons)
   pickerChevrons: { width: 8.5, height: 22, marginStart: -2, marginEnd: 2, alignItems: "center", justifyContent: "center", overflow: "visible" },
@@ -1894,7 +1902,7 @@ const styles = StyleSheet.create({
   androidCard: { borderRadius: ANDROID_CARD_RADIUS, overflow: "hidden" },
   // The header: 15/20 Medium 14 under the card's top and 21 in, 6 under it to close its 40dp line
   androidHeader: { minHeight: 40, paddingHorizontal: ANDROID_INSET, paddingTop: 14, paddingBottom: 6, fontSize: 15, lineHeight: 20 },
-  androidDescriptionLine: { paddingHorizontal: ANDROID_INSET, paddingBottom: 6, fontSize: 14, lineHeight: 18 },
+  androidDescriptionLine: { paddingHorizontal: ANDROID_INSET, paddingBottom: 6, ...ANDROID_GROUP_DESCRIPTION },
   androidDescriptionAlone: { paddingTop: 14 },
   androidFooterType: { fontSize: 14, lineHeight: 18 },
   androidFooterLayout: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 17 },

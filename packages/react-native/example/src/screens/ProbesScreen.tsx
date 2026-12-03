@@ -1857,6 +1857,17 @@ function TitleStepProbe() {
       <ListItem label="Row gap" description="One line" trailing={<Switch accessibilityLabel="Row gap" />} testID={`${prefix}-row-switch`} />
     </List>
   )
+  // A section's header over its description and a chat's name over its message, under a step of 10
+  const reach = (prefix: string) => (
+    <View style={{ gap: 8 }}>
+      <List header="Typography gap" description="Who can see your profile" testID={`${prefix}-section`}>
+        <ListItem label="Everyone" />
+      </List>
+      <ConversationList testID={`${prefix}-conversation`}>
+        <ConversationList.Item title="Typography gap" source={mia} message="On my way" time="8:13" />
+      </ConversationList>
+    </View>
+  )
   if (!shown)
     return (
       <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="open-title-step">
@@ -1873,6 +1884,8 @@ function TitleStepProbe() {
       </ThemeProvider>
       {rows("row-gap-off")}
       <ThemeProvider brand={{ tokens: ROW_GAP_TOKENS }}>{rows("row-gap-on")}</ThemeProvider>
+      {reach("reach-off")}
+      <ThemeProvider brand={{ tokens: { "--title-description-step": "10px", "--title-description-step-android": "10px" } }}>{reach("reach-on")}</ThemeProvider>
     </View>
   )
 }

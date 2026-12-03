@@ -471,7 +471,8 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
             </Text>
           ) : null}
         </View>
-        <View style={[styles.line, styles.centered]}>
+        {/* The message's line touching the title's, further only by a step a brand sets (titleDescriptionGap) */}
+        <View style={[styles.line, styles.centered, { marginTop: titleDescriptionGap(theme, { fontSize: m.title.size, lineHeight: m.title.lineHeight }, { fontSize: m.message.size, lineHeight: m.message.lineHeight }, 0) }]}>
           <View style={styles.grow}>
             {typing != null ? (
               <Typing theme={theme} words={typing} color={colors.message} type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight }} />
