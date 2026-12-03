@@ -113,6 +113,27 @@ const voiceField = async (page: Page) => {
   return (await handle.asElement()!.boundingBox())!
 }
 
+/** Read the painted send capsule beside its arrow, leaving the glyph and every material layer intact. */
+async function paintedSend(page: Page) {
+  const png = (await page.getByTestId("chat-voice-send").screenshot({ scale: "css", animations: "disabled" })).toString("base64")
+  return page.evaluate(async (png) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${png}`
+    await image.decode()
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext("2d")!
+    context.drawImage(image, 0, 0)
+    const values = context.getImageData(Math.floor(image.width / 5) - 1, Math.floor(image.height / 2) - 1, 3, 3).data
+    return [0, 1, 2].map((channel) => {
+      let total = 0
+      for (let index = channel; index < values.length; index += 4) total += values[index]
+      return total / (values.length / 4)
+    })
+  }, png)
+}
+
 /**
  * A messenger's composer on iOS: a paperclip in the glass circle of the "+", a glass microphone circle of 40 after the
  * field while it is empty; with text the microphone goes and the field reaches the end, the send button in it, as the
@@ -146,7 +167,10 @@ test("iOS: a paperclip and a microphone circle of 40 after the field; with text 
   const typed = await voiceField(page)
   expect([Math.round(send.width), Math.round(send.height)]).toEqual([40, 34])
   expect(Math.abs(typed.x + typed.width - (send.x + send.width) - 3)).toBeLessThan(0.6)
-  expect(await page.getByTestId("chat-voice-send").evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(2, 133, 255)")
+  const painted = await paintedSend(page)
+  // The visible accent may be painted by the button or its glass layers. A missing tint leaves the neutral field here.
+  expect(painted[2] - painted[0], `send RGB ${painted}`).toBeGreaterThan(100)
+  expect(painted[1] - painted[0], `send RGB ${painted}`).toBeGreaterThan(30)
   expect(await page.getByTestId("chat-voice-send").locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(20)
   await page.getByTestId("chat-voice-send").click()
   await expect(page.getByText(/Sent: On my way\./)).toBeVisible()
