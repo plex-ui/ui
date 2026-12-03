@@ -1,4 +1,4 @@
-import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
+import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
 import { InSheetContext, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
 import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
@@ -1195,7 +1195,7 @@ export function BottomSheetBase({
   }
   // iOS 26's sheet at its fullest stands right under the status bar (the safe area's top), and one opened over another
   // sheet 10 lower each (--bottom-sheet-top-gap, --bottom-sheet-stack-offset); Android's under the status bar
-  const depth = useSheetDepth(open, !android)
+  const { id: sheetId, depth } = useSheetDepth(open, !android)
   const topGap = android ? 0 : theme.length("--bottom-sheet-top-gap", 0) + depth * theme.length("--bottom-sheet-stack-offset", 10)
   const floatingMax = screen - insets.top - topGap - inset
   const reachesTop = detent === "content" && (reachedTop || height >= floatingMax - 0.5)
@@ -1502,6 +1502,7 @@ export function BottomSheetBase({
         {/* A floating sheet stands 8 over the screen's bottom: a bottom Toolbar in it takes the safe area less those 8 */}
         <SheetFloatInsetContext.Provider value={floatInset}>
         <SheetBoundsContext.Provider value={bounds}>
+        <SheetIdContext.Provider value={sheetId}>
         <View
           pointerEvents="box-none"
           ref={roomRef}
@@ -1659,6 +1660,7 @@ export function BottomSheetBase({
             />
           ) : null}
         </View>
+        </SheetIdContext.Provider>
         </SheetBoundsContext.Provider>
         </SheetFloatInsetContext.Provider>
         </InSheetContext.Provider>
@@ -1808,8 +1810,14 @@ const IOS_TOOLBAR_CLEAR = 3
 /** Over the keyboard the search capsule stands 8 from the sheet's sides and 7 over the keyboard (iOS 27.2). */
 const IOS_TOOLBAR_KEYBOARD = { paddingLeft: 8, paddingRight: 8, paddingBottom: 7 }
 
-/** The iOS sheets open now, in the order they opened: each one opened over another stands lower by the stack's offset. */
-const openSheets: symbol[] = []
+/**
+ * The iOS sheets open now, in the order they stand: each one opened over another stands lower by the stack's offset.
+ * A sheet inside another's content stands over it whatever order their effects run in (a child's runs first when both
+ * mount open): one registering after a sheet inside it takes its place before it.
+ */
+const openSheets: { id: symbol; parent: symbol | null }[] = []
+/** The sheet whose content the caller stands in, for one nested in it. */
+const SheetIdContext = createContext<symbol | null>(null)
 const openSheetsListeners = new Set<() => void>()
 function subscribeOpenSheets(listener: () => void) {
   openSheetsListeners.add(listener)
@@ -1819,21 +1827,25 @@ function subscribeOpenSheets(listener: () => void) {
 /** How many iOS sheets stand under this one while it is open (0 for the first). */
 function useSheetDepth(open: boolean, stacks: boolean) {
   const [id] = useState(() => Symbol("sheet"))
+  const parent = useContext(SheetIdContext)
   useLayoutEffect(() => {
     if (!open || !stacks) return
-    openSheets.push(id)
+    // Under a sheet of its own content already open (its effect ran first), else on top
+    const child = openSheets.findIndex((entry) => entry.parent === id)
+    openSheets.splice(child >= 0 ? child : openSheets.length, 0, { id, parent })
     openSheetsListeners.forEach((listener) => listener())
     return () => {
-      const index = openSheets.indexOf(id)
+      const index = openSheets.findIndex((entry) => entry.id === id)
       if (index >= 0) openSheets.splice(index, 1)
       openSheetsListeners.forEach((listener) => listener())
     }
-  }, [open, stacks, id])
-  return useSyncExternalStore(
+  }, [open, stacks, id, parent])
+  const depth = useSyncExternalStore(
     subscribeOpenSheets,
-    () => Math.max(0, openSheets.indexOf(id)),
+    () => Math.max(0, openSheets.findIndex((entry) => entry.id === id)),
     () => 0,
   )
+  return { id, depth }
 }
 /** While the search is active the sheet's bar has gone: its first rows stand 50 under the sheet's top (iOS 27.2). */
 const IOS_SEARCH_TOP = 50

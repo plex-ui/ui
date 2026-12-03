@@ -5085,4 +5085,21 @@ test(`a large sheet stands right under the status bar, and one opened over it 10
   const height = page.viewportSize()!.height
   await expect(page.getByTestId("nested-sheet-first-bounds")).toHaveText(`top 0 max ${height}`)
   await expect(page.getByTestId("nested-sheet-second-bounds")).toHaveText(`top 10 max ${height - 10}`)
+  // Both mounted open at once (a restored state, the inner sheet's effects first): the same stack
+  await page.goto("about:blank")
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("nested-sheet-both-open").scrollIntoViewIfNeeded()
+  await page.getByTestId("nested-sheet-both-open").click()
+  await expect.poll(() => panelTop("nested-sheet-second")).toBeCloseTo(10, 0)
+  await expect.poll(() => panelTop("nested-sheet-first")).toBeCloseTo(0, 0)
+  await expect(page.getByTestId("nested-sheet-second-bounds")).toHaveText(`top 10 max ${height - 10}`)
 })
+
+for (const platform of ["ios", "android"] as const) {
+  test(`the theme gives the leading pictures' lengths with no fallback, a brand's own winning (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    // --alert-indicator-symbol-size, --alert-indicator-image-size, --tip-icon-symbol-size, --tip-icon-image-gap
+    await expect(page.getByTestId("leading-tokens")).toHaveText(platform === "ios" ? "34 64 34 12" : "40 56 40 16")
+    await expect(page.getByTestId("leading-tokens-brand")).toHaveText(platform === "ios" ? "30 64 34 12" : "30 56 40 16")
+  })
+}

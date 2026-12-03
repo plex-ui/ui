@@ -17,25 +17,19 @@ export function isIconElement(node: ReactNode) {
 }
 
 /**
- * A larger leading picture's size, its gap to the text and how far under the title line's top it stands. iOS: TipKit's
- * mini tip (its Figma kit), a symbol of 34 18 from the text, its top 6 under the title's capitals (10 under its 17/22
- * line), and an image of 64 12 from the text, its top on the line's. Android: Material's list item, a leading avatar of
- * 40 and an image of 56, 16 from the text, on the first line's top. `prefix` names the tokens (`--alert-indicator`,
- * `--tip-icon`): `-symbol-size`, `-symbol-gap`, `-symbol-offset`, `-image-size`, `-image-gap`, `-image-offset`.
+ * A larger leading picture's size, its gap to the text and how far under the title line's top it stands: the theme's
+ * lengths for the platform (theme/platformLengths: TipKit's mini tip on iOS, a symbol of 34 18 from the text, its top 6
+ * under the title's capitals, 10 under its 17/22 line, and an image of 64 12 from it, its top on the line's; Material's
+ * list item on Android, an avatar of 40 and an image of 56, 16 from the text). `prefix` names the tokens
+ * (`--alert-indicator`, `--tip-icon`): `-symbol-size`, `-symbol-gap`, `-symbol-offset`, `-image-size`, `-image-gap`,
+ * `-image-offset`, which a screen of an app's own reads too.
  */
 export function leadingMetrics(theme: Theme, size: Exclude<LeadingSize, "small">, prefix: string) {
-  const android = theme.isAndroid
-  return size === "symbol"
-    ? {
-        size: theme.length(`${prefix}-symbol-size`, android ? 40 : 34),
-        gap: theme.length(`${prefix}-symbol-gap`, android ? 16 : 18),
-        offset: theme.length(`${prefix}-symbol-offset`, android ? 0 : 10),
-      }
-    : {
-        size: theme.length(`${prefix}-image-size`, android ? 56 : 64),
-        gap: theme.length(`${prefix}-image-gap`, android ? 16 : 12),
-        offset: theme.length(`${prefix}-image-offset`, 0),
-      }
+  return {
+    size: theme.length(`${prefix}-${size}-size`),
+    gap: theme.length(`${prefix}-${size}-gap`),
+    offset: theme.length(`${prefix}-${size}-offset`),
+  }
 }
 
 /**

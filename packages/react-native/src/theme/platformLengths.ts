@@ -1,0 +1,28 @@
+import type { PlatformStyle } from "./types"
+
+/**
+ * Lengths the kit sets per platform, which the CSS tokens cannot (they draw one look per name): `theme.length` returns
+ * them with no fallback, and a brand's own token still wins. A screen of an app's own reads them to match the kit, as a
+ * card's leading mark at an Alert's symbol size.
+ *
+ * The larger leading pictures of an Alert (`--alert-indicator-*`) and a Tip (`--tip-icon-*`), as TipKit's mini tip
+ * sets them on iOS (a symbol of 34 18 from the text, its top 10 under the title line's; an image of 64 12 from it) and
+ * Material's list item on Android (a leading avatar of 40 and an image of 56, 16 from the text).
+ */
+const LEADING = {
+  ios: { "symbol-size": 34, "symbol-gap": 18, "symbol-offset": 10, "image-size": 64, "image-gap": 12, "image-offset": 0 },
+  android: { "symbol-size": 40, "symbol-gap": 16, "symbol-offset": 0, "image-size": 56, "image-gap": 16, "image-offset": 0 },
+} as const
+
+function leading(platform: PlatformStyle) {
+  const table: Record<string, number> = {}
+  for (const prefix of ["--alert-indicator", "--tip-icon"]) {
+    for (const [key, value] of Object.entries(LEADING[platform])) table[`${prefix}-${key}`] = value
+  }
+  return table
+}
+
+export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
+  ios: leading("ios"),
+  android: leading("android"),
+}

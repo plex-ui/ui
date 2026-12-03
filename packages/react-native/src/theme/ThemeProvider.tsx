@@ -1,4 +1,5 @@
 import { createTokenResolver, tokenLayers, type TokenResolver, type TokenContext } from "@plexui/styles/tokens"
+import { PLATFORM_LENGTHS } from "./platformLengths"
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { AccessibilityInfo, PixelRatio, Platform, type TextStyle, useColorScheme, useWindowDimensions } from "react-native"
 import { normalizeCssColor } from "./cssColor"
@@ -360,9 +361,11 @@ export function createTheme(options: {
     const value = token(name)
     return typeof value === "string" && (value.startsWith("#") || value.startsWith("rgba")) ? value : fallback
   }
+  // A length the CSS does not set takes the kit's own for the platform (PLATFORM_LENGTHS), then the caller's fallback
+  const platformLengths = PLATFORM_LENGTHS[platform]
   const length = (name: string, fallback = 0) => {
     const value = token(name)
-    return typeof value === "number" ? value : fallback
+    return typeof value === "number" ? value : (platformLengths[name] ?? fallback)
   }
   const trackingCache = new Map<number, number>()
   const theme: Theme = {

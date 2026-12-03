@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.105.1 (2026-12-03)
+
+### Changed
+
+- [`Alert`](/react-native/components/alert) and [`Tip`](/react-native/components/tip): the larger leading pictures' lengths are the theme's own per platform. `theme.length("--alert-indicator-symbol-size")` gives 34 on iOS and 40 on Android with no fallback, and so do the image size, the gaps and the offsets, and `--tip-icon-*`. A screen of your own sizes its mark as an alert's from them, and a brand's token still overrides them.
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet)s mounted open at once, one inside the other's content (a restored state), stack as they stand: the outer one under the status bar, the inner one 10pt lower. Before, the inner one's effects ran first and it took the outer one's place.
+
+---
+
 ## @plexui/react-native 0.105.0 (2026-12-03)
 
 ### Added

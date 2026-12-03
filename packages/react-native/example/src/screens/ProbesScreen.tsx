@@ -974,6 +974,10 @@ export function ProbesScreen() {
           <ConversationList.Item title="Mia Chen" source={mia} message="On my way" time="8:13" status="failed" testID="probe-conversation-failed-brand" />
         </ConversationList>
       </ThemeProvider>
+      <LeadingTokensLine testID="leading-tokens" />
+      <ThemeProvider brand={{ tokens: { "--alert-indicator-symbol-size": "30px" } }}>
+        <LeadingTokensLine testID="leading-tokens-brand" />
+      </ThemeProvider>
       {/* Larger leading pictures beside the text: a symbol of the kit's, and pictures of an app's own (one narrower
           than the image's size, one as wide; round marks that fill the symbol's square, by absoluteFill and by 100%) */}
       <View style={{ gap: 8 }}>
@@ -1459,6 +1463,18 @@ function NestedSheetProbe() {
   return (
     <>
       <Button color="secondary" variant="soft" onPress={() => setFirst(true)} testID="nested-sheet-open">Nested sheets</Button>
+      {/* Both at once, as a restored state mounts them: the inner one's effects run first */}
+      <Button
+        color="secondary"
+        variant="soft"
+        onPress={() => {
+          setFirst(true)
+          setSecond(true)
+        }}
+        testID="nested-sheet-both-open"
+      >
+        Both sheets
+      </Button>
       <BottomSheet open={first} onOpenChange={setFirst} title="Settings" detent="large" testID="nested-sheet-first">
         <Button onPress={() => setSecond(true)} testID="nested-sheet-more">More</Button>
         <SheetBoundsLine testID="nested-sheet-first-bounds" />
@@ -1468,6 +1484,13 @@ function NestedSheetProbe() {
       </BottomSheet>
     </>
   )
+}
+
+/** The leading pictures' lengths as a screen of an app's own reads them from the theme, with no fallback. */
+function LeadingTokensLine({ testID }: { testID: string }) {
+  const theme = useTheme()
+  const names = ["--alert-indicator-symbol-size", "--alert-indicator-image-size", "--tip-icon-symbol-size", "--tip-icon-image-gap"]
+  return <Text testID={testID}>{names.map((name) => theme.length(name)).join(" ")}</Text>
 }
 
 /** The sheet's bounds as useSheetBounds reads them. */
