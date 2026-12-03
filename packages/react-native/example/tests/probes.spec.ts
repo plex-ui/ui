@@ -173,6 +173,22 @@ for (const platform of ["ios", "android"] as const) {
     })
   }
 
+  test(`a sheet's hero media starts at its top edge with no Close over it (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-fixed-hero-sheet").click()
+    const sheet = page.getByTestId("hero-sheet")
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeVisible()
+    await page.waitForTimeout(700)
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const [frame, band] = await Promise.all([rect(sheet.getByRole("dialog")), rect(media)])
+    expect(band.top).toBeCloseTo(frame.top, 0)
+    expect(band.width).toBeCloseTo(frame.width, 0)
+    await expect(sheet.getByRole("button", { name: "Close" })).toHaveCount(0)
+    await page.getByTestId("hero-sheet-done").click()
+    await expect(media).toHaveCount(0)
+  })
+
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-select-sheet").click()
@@ -4652,6 +4668,35 @@ test("a paging elastic scroll turns one page a trackpad swipe, its inertia eaten
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(200, 0)
   await page.waitForTimeout(700)
   expect(await scrolled()).toBeCloseTo(200, 0)
+})
+
+/**
+ * The same cards under a finger: the browser scrolls them (react-native-web snaps to no interval), and once the finger
+ * is off and the scroll rests they come to the nearest card, as they would on a phone.
+ */
+test("a snapping elastic scroll rests on a card under a finger", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const cards = page.getByTestId("elastic-cards")
+  await cards.scrollIntoViewIfNeeded()
+  const frame = await box(page, "elastic-cards")
+  const scrolled = () => cards.evaluate((node) => node.scrollLeft)
+  const cdp = await page.context().newCDPSession(page)
+  const swipe = (by: number) =>
+    cdp.send("Input.synthesizeScrollGesture", {
+      x: Math.round(frame.left + frame.width / 2),
+      y: Math.round(frame.top + frame.height / 2),
+      xDistance: -by,
+      yDistance: 0,
+      gestureSourceType: "touch",
+      speed: 400,
+      preventFling: true,
+    })
+  // 180 on: past the middle of the second card's way, so the nearest is the second
+  await swipe(180)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
+  // 100 on from 272: the nearest is still the second
+  await swipe(100)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
 })
 
 /**

@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.97.1 (2026-12-03)
+
+### Fixed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) with `snapToInterval` or `snapToOffsets` under a finger in a browser: the browser scrolls it, and once the finger is off and the scroll rests it comes to the nearest stop. react-native-web snaps to neither, and 0.97.0 took away its page snap, which had been a finger's only snap, from a paging scroll with stops of its own.
+- [`BottomSheet`](/react-native/components/bottom-sheet)'s `hero.media` on Android in a sheet with no bar (not dismissible, with no action): the picture starts at the sheet's top edge, with no strip of the sheet over it.
+
 ## @plexui/react-native 0.97.0 (2026-12-03)
 
 ### Added

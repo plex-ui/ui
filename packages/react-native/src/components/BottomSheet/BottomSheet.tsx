@@ -785,6 +785,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   )
   // A search under the bar (iOS): the bar and its drawer share one edge over scrolled content
   const drawer = !android && toolbar?.props.placement === "top"
+  const searching = !android && toolbar?.props.active === true
+  // A hero's media starts at the sheet's top, under the bar, and across it: the content's own top and sides give way
+  const bleed = hero?.media != null && !drawer && !searching
   const barBackdrop = <BarBackdrop fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)} blur={theme.length("--page-bar-soft-blur", 10)} edge="bottom" />
   const header = android ? (
     bar ? (
@@ -801,7 +804,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
         {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle */}
         <Animated.View onLayout={onTrailingLayout} style={[styles.androidTrailing, items?.trailing]}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</Animated.View>
       </Animated.View>
-    ) : (
+    ) : bleed ? null : (
       <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidGrip} />
     )
   ) : bar ? (
@@ -847,7 +850,6 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
     </Animated.View>
   ) : null
   // iOS 27.2's searchable sheet: while its search is active the sheet's bar goes and the content rises into its room
-  const searching = !android && toolbar?.props.active === true
   // The bar at the foot (iOS): a search there, not in the bar's drawer
   const footToolbar = drawer ? undefined : toolbar
   // The drawer stands under the bar, at the bar's top inset where there is no bar or the search took it; the content
@@ -858,8 +860,6 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // The bar at the foot before it is laid out, as the bottom Toolbar sets it: its items 48 tall, 4 over them, and under
   // them 7 over the keyboard, else 28 over the screen's edge (16 at the least)
   const toolbarRoom = footToolbar && !android ? (toolbarHeight ?? 4 + 48 + (keyboard ? IOS_TOOLBAR_KEYBOARD.paddingBottom : Math.max(16, insetBottom - floatInset - 6))) : 0
-  // A hero's media starts at the sheet's top, under the bar, and across it: the content's own top and sides give way
-  const bleed = hero?.media != null && !drawer && !searching
   // The content starts where the bar's soft edge ends (--page-bar-soft-tail under the bar, Dialog.module.css), and
   // ends 16 over a footer, or over the home indicator
   // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric

@@ -45,7 +45,7 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState(false)
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed">(false)
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
   const [paged, setPaged] = useState(false)
@@ -669,12 +669,17 @@ export function ProbesScreen() {
         </List>
       </BottomSheet>
       {/* A hero's media at the sheet's top, under Close, fading into the sheet: a red band as the picture */}
-      <Button size="sm" onPress={() => setHeroSheet(true)} testID="open-hero-sheet">
+      <Button size="sm" onPress={() => setHeroSheet("closable")} testID="open-hero-sheet">
         {"What's New"}
       </Button>
+      {/* Not dismissible: no Close, and on Android no bar at all over the media */}
+      <Button size="sm" onPress={() => setHeroSheet("fixed")} testID="open-fixed-hero-sheet">
+        {"What's New, kept"}
+      </Button>
       <BottomSheet
-        open={heroSheet}
-        onOpenChange={setHeroSheet}
+        open={heroSheet !== false}
+        onOpenChange={(open) => setHeroSheet(open ? "closable" : false)}
+        dismissible={heroSheet !== "fixed"}
         hero={{
           media: <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
           mediaAspectRatio: 16 / 9,
@@ -684,6 +689,11 @@ export function ProbesScreen() {
         testID="hero-sheet"
       >
         <Text>Threads count their answers under each message.</Text>
+        <BottomSheet.Footer>
+          <Button block onPress={() => setHeroSheet(false)} testID="hero-sheet-done">
+            Done
+          </Button>
+        </BottomSheet.Footer>
       </BottomSheet>
       <Button size="sm" onPress={() => setPaged(true)} testID="open-paged-sheet">
         Filters
