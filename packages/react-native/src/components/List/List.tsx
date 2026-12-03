@@ -1,5 +1,5 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type RefObject } from "react"
-import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Pressable } from "../../internal/Pressable"
 import CheckMd from "../../icons/plex/CheckMd"
@@ -261,6 +261,9 @@ export function List({
   style,
 }: ListProps) {
   const theme = useTheme()
+  // Native text grows with the system's font size (the web's does not): an Android header's step reads its lines as drawn
+  const { fontScale } = useWindowDimensions()
+  const textScale = Platform.OS === "web" ? 1 : fontScale
   // In a ListStack the section tells its place its shape, so a List inside a component of the app's own is spaced too
   const shape = shapeOf({ header, description, action, footer, error, headerProminence })
   const host = useRef<ComponentRef<typeof View>>(null)
@@ -344,9 +347,15 @@ export function List({
               style={[
                 styles.androidDescriptionLine,
                 plain ? styles.androidDescriptionPlain : header == null ? styles.androidDescriptionAlone : null,
-                // Under the header by its padding (6; a plain list's band header 7 over its 32 band's foot and 10 more),
-                // further only by a step a brand sets (titleDescriptionGap)
-                header != null ? { marginTop: headerStep(theme, plain ? styles.androidBandText : increased ? styles.androidHeaderIncreased : styles.androidHeaderTitleType, plain ? (32 - 18) / 2 + 10 : 6) } : null,
+                // Under the header by its padding (6; a plain list's band header centred in its 32 band, 10 more), further
+                // only by a step a brand sets (titleDescriptionGap), the lines as large as the system's text draws them
+                header != null
+                  ? {
+                      marginTop: plain
+                        ? headerStep(theme, styles.androidBandText, (32 - styles.androidBandText.lineHeight * textScale) / 2 + 10, textScale)
+                        : headerStep(theme, increased ? styles.androidHeaderIncreased : styles.androidHeaderTitleType, 6, textScale),
+                    }
+                  : null,
               ]}
             >
               {description}
@@ -1880,8 +1889,14 @@ function AndroidContent({
 /** An Android section's description line under its header: 14 on an 18 line. */
 const ANDROID_GROUP_DESCRIPTION = { fontSize: 14, lineHeight: 18 }
 
-/** What an Android section's description adds to the gap its header already leaves (`kept`), for a brand's step. */
-const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number }, kept: number) => titleDescriptionGap(theme, header, ANDROID_GROUP_DESCRIPTION, kept) - kept
+/**
+ * What an Android section's description adds to the gap its header already leaves (`kept`), for a brand's step: the
+ * lines `scale` times their size, as the system's font size draws them.
+ */
+const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number }, kept: number, scale: number) => {
+  const grown = (line: { fontSize: number; lineHeight: number }) => ({ fontSize: line.fontSize * scale, lineHeight: line.lineHeight * scale })
+  return Math.max(0, titleDescriptionGap(theme, grown(header), grown(ANDROID_GROUP_DESCRIPTION), kept) - kept)
+}
 
 const styles = StyleSheet.create({
   // Select's row chevrons (Select.tsx rowChevrons)

@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.110.3 (2026-12-03)
+
+### Fixed
+
+- [`List`](/react-native/components/list) on native Android, with `--title-description-step-android` set and the system's font size enlarged: a section's description now keeps the step under its header. The step is measured on the lines as the system draws them. A plain list's band header has less room in its 32dp band when its text is larger, and 0.110.2 assumed the unscaled gap there. Without a step nothing moves.
+
+---
+
 ## @plexui/react-native 0.110.2 (2026-12-03)
 
 ### Fixed
