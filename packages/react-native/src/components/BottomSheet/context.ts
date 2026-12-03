@@ -22,6 +22,26 @@ export function useSheetFloatInset() {
   return useContext(SheetFloatInsetContext)
 }
 
+/** The bounds of the sheet around the caller: where its top stands at most, and the most it is tall. */
+export type SheetBounds = {
+  /** How far under the screen's top the sheet stands at its fullest: the safe area's top, the top gap and the stack's offset. */
+  top: number
+  /** The most the sheet is tall: the screen less `top` (and a floating sheet's inset). */
+  maxHeight: number
+}
+
+export const SheetBoundsContext = createContext<SheetBounds | null>(null)
+
+/**
+ * The bounds of the sheet around the caller, as the sheet sets them: where its top stands at its fullest (right under
+ * the status bar on iOS, `--bottom-sheet-top-gap`, and lower by `--bottom-sheet-stack-offset` for each open sheet under
+ * it) and the most it is tall. Content of an app's own that sizes itself to the sheet reads these instead of its own
+ * numbers. `null` outside a sheet.
+ */
+export function useSheetBounds() {
+  return useContext(SheetBoundsContext)
+}
+
 /**
  * Whether the caller stands in a BottomSheet. Chrome of an app's own takes the sheet's look there as the kit's does: a
  * search field drawn by hand puts its magnifier in its hint's gray (`--toolbar-search-sheet-color`), as Toolbar's

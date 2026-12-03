@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -968,6 +968,7 @@ export function ProbesScreen() {
         <ConversationList.Item title="Book club" source={lake} author="Bartholomew Montgomery-Wellington" media={lake} message="Photo" time="8:10" unreadCount={4} unreadTestID="probe-photo-author-count" testID="probe-photo-author" />
       </ConversationList>
       <IconDialogProbe />
+      <NestedSheetProbe />
       {/* Larger leading pictures beside the text: a symbol of the kit's, and pictures of an app's own (one narrower
           than the image's size, one as wide; round marks that fill the symbol's square, by absoluteFill and by 100%) */}
       <View style={{ gap: 8 }}>
@@ -1199,7 +1200,7 @@ const CITIES = ["Amsterdam", "Athens", "Barcelona", "Berlin", "Brussels", "Budap
  * holding a query) an X after the field ends it.
  */
 function SheetSearchProbe() {
-  const [open, setOpen] = useState<"large" | "content" | "footer" | null>(null)
+  const [open, setOpen] = useState<"large" | "content" | "footer" | "sharp" | null>(null)
   const [query, setQuery] = useState("")
   const [focused, setFocused] = useState(false)
   const field = useRef<ComponentRef<typeof Input>>(null)
@@ -1221,6 +1222,9 @@ function SheetSearchProbe() {
       <Button size="sm" onPress={() => setOpen("footer")} testID="sheet-search-footer-open">
         Search and apply
       </Button>
+      <Button size="sm" onPress={() => setOpen("sharp")} testID="sheet-search-sharp-open">
+        Sharp search
+      </Button>
       <BottomSheet
         open={open != null}
         onOpenChange={(next) => {
@@ -1237,7 +1241,7 @@ function SheetSearchProbe() {
             <ListItem key={city} label={city} testID={`sheet-search-row-${city}`} />
           ))}
         </List>
-        <BottomSheet.Toolbar active={active} testID="sheet-search-bar">
+        <BottomSheet.Toolbar active={active} edge={open === "sharp" ? "none" : undefined} testID="sheet-search-bar">
           <Toolbar.Content fill>
             <Input
               ref={field}
@@ -1434,6 +1438,30 @@ function RestoreProbe() {
       </View>
     </OverlayRestore>
   )
+}
+
+/** A large sheet and one opened over it: the first right under the status bar, the second 10 lower. */
+function NestedSheetProbe() {
+  const [first, setFirst] = useState(false)
+  const [second, setSecond] = useState(false)
+  return (
+    <>
+      <Button color="secondary" variant="soft" onPress={() => setFirst(true)} testID="nested-sheet-open">Nested sheets</Button>
+      <BottomSheet open={first} onOpenChange={setFirst} title="Settings" detent="large" testID="nested-sheet-first">
+        <Button onPress={() => setSecond(true)} testID="nested-sheet-more">More</Button>
+        <SheetBoundsLine testID="nested-sheet-first-bounds" />
+        <BottomSheet open={second} onOpenChange={setSecond} title="More" detent="large" testID="nested-sheet-second">
+          <SheetBoundsLine testID="nested-sheet-second-bounds" />
+        </BottomSheet>
+      </BottomSheet>
+    </>
+  )
+}
+
+/** The sheet's bounds as useSheetBounds reads them. */
+function SheetBoundsLine({ testID }: { testID: string }) {
+  const bounds = useSheetBounds()
+  return <Text testID={testID}>{bounds ? `top ${bounds.top} max ${bounds.maxHeight}` : "none"}</Text>
 }
 
 /** An alert led by an app's icon, as iOS's when an app changes its icon: the message beside it, OK under both. */

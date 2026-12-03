@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.104.0 (2026-12-03)
+
+### Added
+
+- [`BottomSheet`](/react-native/components/bottom-sheet): `BottomSheet.Toolbar` `edge="none"` drops the soft edge across the sheet under a bar at its foot. The rows stay sharp up to the controls, which keep their own glass, and the content still ends over the field.
+- [`BottomSheet`](/react-native/components/bottom-sheet): a sheet opened over another open sheet stands 10pt lower on iOS for each sheet under it, as iOS stacks them (`--bottom-sheet-stack-offset`); the first stays where it stood.
+- [`BottomSheet`](/react-native/components/bottom-sheet): `useSheetBounds()` gives the sheet around the caller's `top` at its fullest and its `maxHeight`, so content of an app's own sizes itself to the sheet without numbers of its own.
+
+### Changed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) at its fullest stands right under the status bar on iOS, as iOS 26's sheet does, instead of 16pt under it; `--bottom-sheet-top-gap` (0) sets the room. [`PhoneInput`](/react-native/components/phone-input)'s country picker takes the same top.
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet)'s bar over scrolled content no longer paints its blur as a rectangle over the sheet's rounded top corners in a browser that does not clip a backdrop filter to an ancestor's rounded corners: the blur at the sheet's top (the iOS bar, its search drawer's edge, a page's bar, Android's bar fade) takes the sheet's top corners itself.
+
+---
+
 ## @plexui/react-native 0.103.0 (2026-12-03)
 
 ### Changed

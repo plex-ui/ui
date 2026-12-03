@@ -4983,3 +4983,78 @@ for (const platform of ["ios", "android"] as const) {
     await expect(picture).toHaveCount(0)
   })
 }
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a sheet's blur at its top rounds its own top corners as the sheet's, so a browser paints no rectangle over them (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("sheet-search-open").click()
+    await settledBox(page, "sheet-search-field")
+    await page.getByTestId("sheet-search-row-Zurich").evaluate((row) => {
+      let node: HTMLElement | null = row
+      while (node && !(node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== "visible")) node = node.parentElement
+      if (node) node.scrollTop = 400
+    })
+    await page.waitForTimeout(600)
+    // Every blur standing at the sheet's top across its width takes the sheet's top corners
+    const corners = await page.getByTestId("sheet-search").evaluate((root) => {
+      const panel = Array.from(root.ownerDocument.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) => getComputedStyle(element).borderTopLeftRadius !== "0px")!
+      const sheet = panel.getBoundingClientRect()
+      const radius = getComputedStyle(panel).borderTopLeftRadius
+      const tops = Array.from(panel.querySelectorAll<HTMLElement>("div")).filter((element) => {
+        const box = element.getBoundingClientRect()
+        return /blur\(/.test(getComputedStyle(element).backdropFilter) && Math.abs(box.top - sheet.top) < 1 && Math.abs(box.width - sheet.width) < 1
+      })
+      return { radius, found: tops.length, corners: tops.map((element) => [getComputedStyle(element).borderTopLeftRadius, getComputedStyle(element).borderTopRightRadius]) }
+    })
+    expect(corners.found).toBeGreaterThan(0)
+    for (const pair of corners.corners) expect(pair).toEqual([corners.radius, corners.radius])
+  })
+}
+
+test(`a sheet's search with edge="none" keeps the rows sharp under it, the field's glass and the room over the last row (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("sheet-search-sharp-open").click()
+  const field = await settledBox(page, "sheet-search-field")
+  // Rows run on under the field, and no edge stands under it
+  expect((await box(page, "sheet-search-row-Zurich")).top).toBeGreaterThan(field.bottom)
+  await page.waitForTimeout(400)
+  expect(await softEdgeLayers(page)).toBe(0)
+  // The field keeps its own glass (an unmasked blur)
+  const glass = await page.getByTestId("sheet-search-bar").evaluate(
+    (bar) =>
+      Array.from(bar.querySelectorAll("div")).filter((element) => {
+        const style = getComputedStyle(element)
+        const mask = style.maskImage || style.getPropertyValue("-webkit-mask-image")
+        return /blur\(/.test(style.backdropFilter) && (mask === "" || mask === "none")
+      }).length,
+  )
+  expect(glass).toBeGreaterThan(0)
+  // Scrolled to its end, the last row ends 7 over the field
+  await page.getByTestId("sheet-search-row-Zurich").evaluate((row) => {
+    let node: HTMLElement | null = row
+    while (node && !(node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== "visible")) node = node.parentElement
+    if (node) node.scrollTop = node.scrollHeight
+  })
+  await expect.poll(async () => field.top - (await box(page, "sheet-search-row-Zurich")).bottom).toBeCloseTo(7, 0)
+})
+
+test(`a large sheet stands right under the status bar, and one opened over it 10 lower (ios)`, async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const panelTop = (id: string) =>
+    page.evaluate((id) => {
+      const root = document.querySelector(`[data-testid="${id}"]`)
+      const panel = root && Array.from(root.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) => getComputedStyle(element).borderTopLeftRadius !== "0px")
+      return panel ? panel.getBoundingClientRect().top : null
+    }, id)
+  await page.getByTestId("nested-sheet-open").scrollIntoViewIfNeeded()
+  await page.getByTestId("nested-sheet-open").click()
+  await expect.poll(() => panelTop("nested-sheet-first")).toBeCloseTo(0, 0)
+  await page.getByTestId("nested-sheet-more").click()
+  await expect.poll(() => panelTop("nested-sheet-second")).toBeCloseTo(10, 0)
+  // The first stays where it stood
+  expect(await panelTop("nested-sheet-first")).toBeCloseTo(0, 0)
+  // useSheetBounds reads each sheet's top and the most it is tall
+  const height = page.viewportSize()!.height
+  await expect(page.getByTestId("nested-sheet-first-bounds")).toHaveText(`top 0 max ${height}`)
+  await expect(page.getByTestId("nested-sheet-second-bounds")).toHaveText(`top 10 max ${height - 10}`)
+})

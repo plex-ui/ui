@@ -1,5 +1,5 @@
-import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode, type RefObject } from "react"
-import { InSheetContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
+import { Children, cloneElement, Fragment, isValidElement, useCallback, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
+import { InSheetContext, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
 import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -151,6 +151,13 @@ export type BottomSheetToolbarProps = {
    * content either way. @default "bottom"
    */
   placement?: "bottom" | "top"
+  /**
+   * The edge across the sheet under a bar at its foot while rows run on under it (iOS). `"soft"`: iOS 26's soft edge,
+   * the rows blurred and faded into the sheet's color behind the controls. `"none"`: no edge; the rows stay sharp up to
+   * the controls, which keep their own glass, and the content still ends over the field, its last row whole above it.
+   * A bar at the top keeps the bar's edge. @default "soft"
+   */
+  edge?: "soft" | "none"
   testID?: string
 }
 
@@ -664,6 +671,11 @@ type SheetFrame = {
   androidBottom: number
   insetBottom: number
   fixedHeight: number | undefined
+  /**
+   * The sheet's top corners. A blur at its top (a bar's backdrop over scrolled content) takes them itself: a browser
+   * draws a backdrop filter past an ancestor's rounded clip, a rectangle over the corners.
+   */
+  topRadius: number
   /** The iOS bar's drag of the sheet. */
   dragHandlers: GestureResponderHandlers
   /** A touch starts on a title or a footer (Android). */
@@ -715,7 +727,7 @@ type SheetScreenProps = {
 function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
   const theme = useTheme()
   const m = theme.material
-  const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight } = frame
+  const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight, topRadius } = frame
   const { background, cards } = sheetColors(theme, grouped)
   const ownId = useId()
   const titleId = titleIdProp ?? ownId
@@ -793,11 +805,21 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const searching = !android && toolbar?.props.active === true
   // A hero's media starts at the sheet's top, under the bar, and across it: the content's own top and sides give way
   const bleed = hero?.media != null && !drawer && !searching
-  const barBackdrop = <BarBackdrop fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)} blur={theme.length("--page-bar-soft-blur", 10)} edge="bottom" />
+  // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
+  // the sheet's rounded corners, and paints a rectangle over them
+  const topCorners = { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }
+  const barBackdrop = (
+    <BarBackdrop
+      fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)}
+      blur={theme.length("--page-bar-soft-blur", 10)}
+      edge="bottom"
+      style={topCorners}
+    />
+  )
   const header = android ? (
     bar ? (
       <Animated.View {...reach} onStartShouldSetResponderCapture={frame.chrome} onLayout={(event) => (setBarWidth(event.nativeEvent.layout.width), setAndroidBarHeight(Math.max(ANDROID_BAR_HEIGHT, event.nativeEvent.layout.height)))} style={[styles.androidBar, { paddingHorizontal: androidInline }, motion]}>
-        <SheetBarFade fill={background} shown={scrolled} />
+        <SheetBarFade fill={background} shown={scrolled} corners={topCorners} />
         <Animated.View style={[styles.androidCircle, { width: leadingWidth(46, androidInline, 6) }, items?.leading]}>
           {leading ? <BarItemContext.Provider value={barItem}>{leading}</BarItemContext.Provider> : null}
         </Animated.View>
@@ -1019,7 +1041,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
         >
           {/* iOS's soft edge under the bar only while rows run on under it: a sheet whose rows end over the field
               (as tall as its content, or scrolled to its end) shows them whole, as iOS 27.2's searchable sheet */}
-          {underToolbar ? <SoftBarBottomEdge fill={background} /> : null}
+          {underToolbar && footToolbar.props.edge !== "none" ? <SoftBarBottomEdge fill={background} /> : null}
           <Toolbar
             placement="bottom"
             background="none"
@@ -1171,14 +1193,18 @@ export function BottomSheetBase({
     setWasOpen(open)
     if (!open) setReachedTop(false)
   }
-  const floatingMax = screen - insets.top - 16 - inset
+  // iOS 26's sheet at its fullest stands right under the status bar (the safe area's top), and one opened over another
+  // sheet 10 lower each (--bottom-sheet-top-gap, --bottom-sheet-stack-offset); Android's under the status bar
+  const depth = useSheetDepth(open, !android)
+  const topGap = android ? 0 : theme.length("--bottom-sheet-top-gap", 0) + depth * theme.length("--bottom-sheet-stack-offset", 10)
+  const floatingMax = screen - insets.top - topGap - inset
   const reachesTop = detent === "content" && (reachedTop || height >= floatingMax - 0.5)
   const floating = !android && (floatingProp === "auto" ? detent !== "large" && !reachesTop : floatingProp === true)
   const floatInset = floating ? inset : 0
   const floatRadiusTop = theme.length("--bottom-sheet-floating-radius-top", 36)
   const floatRadius = theme.length("--bottom-sheet-floating-radius", 44)
-  // Android's sheet stands under the status bar at most; the phone layer's 16 under the top inset
-  const maxHeight = screen - insets.top - (android ? 0 : 16) - floatInset
+  const maxHeight = screen - insets.top - topGap - floatInset
+  const bounds = useMemo(() => ({ top: insets.top + topGap, maxHeight }), [insets.top, topGap, maxHeight])
   // A detent holds the sheet's height whatever its content: half the screen, the most it takes, or a height
   const fixedHeight =
     detent === "large" ? maxHeight : detent === "medium" ? Math.min(Math.round(screen / 2), maxHeight) : typeof detent === "number" ? Math.min(detent, maxHeight) : undefined
@@ -1218,6 +1244,7 @@ export function BottomSheetBase({
     androidBottom,
     insetBottom: insets.bottom,
     fixedHeight,
+    topRadius: floating ? floatRadiusTop : radius,
     dragHandlers: responder.panHandlers,
     chrome: gesture.chrome,
     content: gesture.content,
@@ -1474,6 +1501,7 @@ export function BottomSheetBase({
         <InSheetContext.Provider value>
         {/* A floating sheet stands 8 over the screen's bottom: a bottom Toolbar in it takes the safe area less those 8 */}
         <SheetFloatInsetContext.Provider value={floatInset}>
+        <SheetBoundsContext.Provider value={bounds}>
         <View
           pointerEvents="box-none"
           ref={roomRef}
@@ -1631,6 +1659,7 @@ export function BottomSheetBase({
             />
           ) : null}
         </View>
+        </SheetBoundsContext.Provider>
         </SheetFloatInsetContext.Provider>
         </InSheetContext.Provider>
       )}
@@ -1778,6 +1807,34 @@ const IOS_BAR_INSET = 20
 const IOS_TOOLBAR_CLEAR = 3
 /** Over the keyboard the search capsule stands 8 from the sheet's sides and 7 over the keyboard (iOS 27.2). */
 const IOS_TOOLBAR_KEYBOARD = { paddingLeft: 8, paddingRight: 8, paddingBottom: 7 }
+
+/** The iOS sheets open now, in the order they opened: each one opened over another stands lower by the stack's offset. */
+const openSheets: symbol[] = []
+const openSheetsListeners = new Set<() => void>()
+function subscribeOpenSheets(listener: () => void) {
+  openSheetsListeners.add(listener)
+  return () => openSheetsListeners.delete(listener)
+}
+
+/** How many iOS sheets stand under this one while it is open (0 for the first). */
+function useSheetDepth(open: boolean, stacks: boolean) {
+  const [id] = useState(() => Symbol("sheet"))
+  useLayoutEffect(() => {
+    if (!open || !stacks) return
+    openSheets.push(id)
+    openSheetsListeners.forEach((listener) => listener())
+    return () => {
+      const index = openSheets.indexOf(id)
+      if (index >= 0) openSheets.splice(index, 1)
+      openSheetsListeners.forEach((listener) => listener())
+    }
+  }, [open, stacks, id])
+  return useSyncExternalStore(
+    subscribeOpenSheets,
+    () => Math.max(0, openSheets.indexOf(id)),
+    () => 0,
+  )
+}
 /** While the search is active the sheet's bar has gone: its first rows stand 50 under the sheet's top (iOS 27.2). */
 const IOS_SEARCH_TOP = 50
 /** iOS 27.2's search in the bar's drawer: its field 44 tall, 10 over the content (the bar's own padding under its row). */
@@ -1818,7 +1875,7 @@ function useMemoBarItem(canvas: string): BarItemStyle {
  * reaching 12 past the bar and let go over its last 32 (a mask on the web; a gradient of the color where there is no
  * mask or blur).
  */
-function SheetBarFade({ fill, shown }: { fill: string; shown: boolean }) {
+function SheetBarFade({ fill, shown, corners }: { fill: string; shown: boolean; corners: ViewStyle }) {
   const veil = withAlpha(fill, 0.63)
   const style: ViewStyle =
     Platform.OS === "web"
@@ -1830,7 +1887,7 @@ function SheetBarFade({ fill, shown }: { fill: string; shown: boolean }) {
           WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 32px), transparent)",
         } as ViewStyle)
       : ({ backgroundImage: `linear-gradient(to bottom, ${veil} calc(100% - 32px), ${withAlpha(fill, 0)})` } as ViewStyle)
-  return <View pointerEvents="none" style={[styles.androidBarFade, style, { opacity: shown ? 1 : 0 }]} />
+  return <View pointerEvents="none" style={[styles.androidBarFade, style, corners, { opacity: shown ? 1 : 0 }]} />
 }
 
 /**

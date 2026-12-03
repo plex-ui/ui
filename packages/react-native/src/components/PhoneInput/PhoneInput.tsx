@@ -360,7 +360,8 @@ function CountryPicker({ open, onClose, value, onSelect, countries, locale, flag
   const radius = theme.length("--dialog-sheet-radius", 38)
   const margin = theme.length("--mobile-layout-margin", 16)
   const closeSize = theme.length("--dialog-sheet-close-size", 44)
-  const height = android ? screen : screen - insets.top - 16
+  // At its fullest as BottomSheet's: right under the status bar (--bottom-sheet-top-gap)
+  const height = android ? screen : screen - insets.top - theme.length("--bottom-sheet-top-gap", 0)
   const row = (item: { country: CountryCode; name: string }) => {
     const code = dialCode(item.country)
     const picked = item.country === value
