@@ -10,7 +10,7 @@ import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { curves } from "../../internal/motion"
 import { accentText, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
-import { useTheme } from "../../theme/ThemeProvider"
+import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, TextColorProvider } from "../Text/Text"
@@ -267,8 +267,9 @@ function shadowParts(shadow: string, inset: boolean) {
 /** The browser's prominent material. Theme tokens can replace each part without changing a button's layout. */
 const PROMINENT_GLASS = {
   detailFilter: "blur(1px)",
-  backdropFilter: "blur(20px)",
-  light: { backdropOpacity: 0.88, opacity: 0.9, toolbarOpacity: 0.75 },
+  backdropBlur: 20,
+  light: { backdropOpacity: 0.88, opacity: 0.9, toolbarOpacity: 0.9 },
+  lightToolbar: { backdropBlur: 12, backdropOpacity: 0.6 },
   dark: { backdropOpacity: 0.71, opacity: 0.97, toolbarOpacity: 0.97 },
 } as const
 
@@ -276,10 +277,14 @@ const unitOpacity = (value: number) => Math.max(0, Math.min(1, value))
 
 function prominentMaterial(theme: Theme, inBar: boolean) {
   const defaults = PROMINENT_GLASS[theme.scheme]
+  const backdropDefaults = inBar && theme.scheme === "light" ? PROMINENT_GLASS.lightToolbar : { backdropBlur: PROMINENT_GLASS.backdropBlur, backdropOpacity: defaults.backdropOpacity }
+  const backdropFilter = theme.token("--button-prominent-glass-backdrop-filter")
   return {
     detailFilter: theme.token("--button-prominent-glass-detail-filter") ?? PROMINENT_GLASS.detailFilter,
-    backdropFilter: theme.token("--button-prominent-glass-backdrop-filter") ?? PROMINENT_GLASS.backdropFilter,
-    backdropOpacity: unitOpacity(theme.length("--button-prominent-glass-backdrop-opacity", defaults.backdropOpacity)),
+    // Glass's blur prop wins over its filter token, so only supply the fallback when the token is absent.
+    backdropBlur: backdropFilter == null ? backdropDefaults.backdropBlur : undefined,
+    backdropFilter: backdropFilter ?? `blur(${backdropDefaults.backdropBlur}px)`,
+    backdropOpacity: unitOpacity(theme.length("--button-prominent-glass-backdrop-opacity", backdropDefaults.backdropOpacity)),
     tintOpacity: unitOpacity(inBar
       ? theme.length("--toolbar-prominent-glass-opacity", theme.length("--button-prominent-glass-opacity", defaults.toolbarOpacity))
       : theme.length("--button-prominent-glass-opacity", defaults.opacity)),
@@ -669,6 +674,7 @@ function ButtonBody({
   ...rest
 }: ButtonProps) {
   const theme = useTheme()
+  const overrides = useThemeOverrides()
   const bar = useContext(BarItemContext)
   const onGlass = useContext(GlassSurfaceContext)
   const sized = buttonMetrics(theme, size, shape, uniform)
@@ -889,11 +895,19 @@ function ButtonBody({
   // With Reduce Transparency on, both are opaque, as the Glass is: the color solid, the gray near opaque.
   const grayGlass = prominentGlass && disabled
   const ownStyle = StyleSheet.flatten(style)
-  // A toolbar action uses the same material as a standalone prominent button. Its lighter tint lets content show
-  // through the capsule; an opaque fill here used to hide the backdrop and the toolbar's sheen entirely. An explicit
-  // background in style remains the caller's surface, as before: no tinted child may cover that override.
+  // Toolbar actions and standalone prominent buttons share the tint/filter tokens. The light toolbar keeps a
+  // denser accent and the clear glass's colored edge. An explicit background in style remains the caller's surface:
+  // no tinted child may cover that override.
   const glassLayers = (prominentGlass || barProminentGlass) && Platform.OS === "web" && !reduceTransparency && ownStyle?.backgroundColor == null
   const material = glassLayers ? prominentMaterial(theme, barProminentGlass) : null
+  const materialRadius = ownStyle?.borderRadius ?? corners
+  // Clear glass's colored edge needs one numeric radius. A caller's optics keep the existing renderer.
+  const clearProminent = material && barProminentGlass && theme.scheme === "light" && typeof materialRadius === "number"
+    && typeof material.detailFilter === "string" && material.detailFilter.trim().toLowerCase() !== "none"
+    && typeof material.backdropFilter === "string" && material.backdropFilter.trim().toLowerCase() !== "none"
+    && overrides?.["--toolbar-prominent-shadow"] == null && overrides?.["--toolbar-prominent-sheen"] == null
+    && ownStyle?.boxShadow == null
+    && !Object.entries(ownStyle ?? {}).some(([key, value]) => key !== "borderRadius" && /^border.*Radius$/.test(key) && value != null)
   const background = prominentGlass
     ? disabled
       ? disabledGlass(theme)
@@ -942,7 +956,9 @@ function ButtonBody({
     return () => animation.stop()
   }, [android, loading, still, swap])
   const shadow =
-    prominent && !disabled
+    clearProminent
+      ? undefined
+      : prominent && !disabled
       ? theme.token("--toolbar-prominent-shadow")
       : prominentGlass
         ? (theme.token("--button-prominent-glass-shadow") ?? theme.token("--toolbar-prominent-shadow"))
@@ -992,22 +1008,38 @@ function ButtonBody({
   const glassBody = material ? (
     <>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: material.detailFilter, WebkitBackdropFilter: material.detailFilter } as ViewStyle]} />
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: material.backdropFilter, WebkitBackdropFilter: material.backdropFilter, opacity: material.backdropOpacity } as ViewStyle]}
-      />
-      <View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          layerShape,
-          {
-            backgroundColor: grayGlass ? background : withAlpha(background, material.tintOpacity),
-            backgroundImage: typeof material.sheen === "string" && !grayGlass ? material.sheen : undefined,
-            boxShadow: typeof shadow === "string" ? shadowParts(shadow, true) : undefined,
-          } as ViewStyle,
-        ]}
-      />
+      {clearProminent ? (
+        <Glass
+          pointerEvents="none"
+          aria-hidden
+          clear
+          tint={withAlpha(background, material.tintOpacity)}
+          filterToken="--button-prominent-glass-backdrop-filter"
+          blur={material.backdropBlur}
+          filterOpacity={material.backdropOpacity}
+          radius={typeof materialRadius === "number" ? materialRadius : corners}
+          style={[StyleSheet.absoluteFill, layerShape]}
+        />
+      ) : (
+        <>
+          <View
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, layerShape, { backdropFilter: material.backdropFilter, WebkitBackdropFilter: material.backdropFilter, opacity: material.backdropOpacity } as ViewStyle]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              layerShape,
+              {
+                backgroundColor: grayGlass ? background : withAlpha(background, material.tintOpacity),
+                backgroundImage: typeof material.sheen === "string" && !grayGlass ? material.sheen : undefined,
+                boxShadow: typeof shadow === "string" ? shadowParts(shadow, true) : undefined,
+              } as ViewStyle,
+            ]}
+          />
+        </>
+      )}
     </>
   ) : null
   // The label scales from the button's top edge: on Android its row spans the button's height

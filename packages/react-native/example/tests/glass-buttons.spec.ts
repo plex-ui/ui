@@ -34,8 +34,8 @@ const alpha = (color: string) => {
   return channels[3] ?? 1
 }
 
-/** Read the rendered button, with only its label and icon hidden. Its material and ancestors stay intact. */
-async function paintedCenter(page: Page, ground: "black" | "white") {
+/** Read the rendered surface, with only its label and icon hidden. Its material and ancestors stay intact. */
+async function paintedSurface(page: Page, ground: "black" | "white") {
   const button = toolbarButton(page)
   await page.getByTestId("glass-buttons-plain-stage").evaluate((stage, color) => {
     const element = stage as HTMLElement
@@ -59,16 +59,40 @@ async function paintedCenter(page: Page, ground: "black" | "white") {
     canvas.height = image.height
     const context = canvas.getContext("2d")!
     context.drawImage(image, 0, 0)
-    const values = context.getImageData(Math.floor(image.width / 2) - 2, Math.floor(image.height / 2) - 2, 5, 5).data
-    return [0, 1, 2].map((channel) => {
-      let total = 0
-      for (let index = channel; index < values.length; index += 4) total += values[index]
-      return total / (values.length / 4)
-    })
+    const sample = (x: number, y: number, width: number, height: number) => {
+      const values = context.getImageData(x, y, width, height).data
+      return [0, 1, 2].map((channel) => {
+        let total = 0
+        for (let index = channel; index < values.length; index += 4) total += values[index]
+        return total / (values.length / 4)
+      })
+    }
+    const middle = Math.floor(image.width / 2)
+    return {
+      center: sample(middle - 2, Math.floor(image.height / 2) - 2, 5, 5),
+      topRim: sample(middle - 3, 1, 7, 2),
+      bottomRim: sample(middle - 3, image.height - 3, 7, 2),
+      topInset: sample(middle - 3, 4, 7, 2),
+      bottomInset: sample(middle - 3, image.height - 6, 7, 2),
+      corner: sample(0, 0, 2, 2),
+    }
   }, png)
 }
 
+async function paintedCenter(page: Page, ground: "black" | "white") {
+  return (await paintedSurface(page, ground)).center
+}
+
 const difference = (first: number[], second: number[]) => Math.max(...first.map((channel, index) => Math.abs(channel - second[index])))
+
+function colorIdentity(rgb: number[]) {
+  const [red, green, blue] = rgb
+  const high = Math.max(...rgb)
+  const low = Math.min(...rgb)
+  const chroma = high - low
+  const sector = chroma === 0 ? 0 : high === red ? (green - blue) / chroma : high === green ? (blue - red) / chroma + 2 : (red - green) / chroma + 4
+  return { hue: (sector * 60 + 360) % 360, saturation: high === 0 ? 0 : chroma / high }
+}
 
 for (const scheme of ["light", "dark"] as const) {
   for (const platform of ["ios", "android"] as const) {
@@ -146,7 +170,8 @@ for (const scheme of ["light", "dark"] as const) {
     await openGlassButtons(page, "ios", scheme)
     const initialToolbar = await material(toolbarButton(page))
     const initialStandalone = await material(standaloneButton(page))
-    expect(initialToolbar.images.length).toBeGreaterThan(0)
+    // The light toolbar's rim is painted by the shared glass. Only the legacy dark material needs a gradient.
+    if (scheme === "dark") expect(initialToolbar.images.length).toBeGreaterThan(0)
     expect(initialStandalone.images.length).toBeGreaterThan(0)
     expect(initialStandalone.fills.some((fill) => alpha(fill) === (scheme === "dark" ? 0.97 : 0.9))).toBe(true)
 
@@ -159,12 +184,26 @@ for (const scheme of ["light", "dark"] as const) {
     for (const look of [customToolbar, customStandalone]) {
       expect(look.filters).toContainEqual({ filter: "blur(2px)", opacity: 1 })
       expect(look.filters).toContainEqual({ filter: "blur(8px)", opacity: 0.6 })
+      // An explicit no-sheen profile must not acquire the default glass's extra optical highlights.
+      expect(look.filters).toHaveLength(2)
       expect(look.images).toEqual([])
     }
 
     await page.getByTestId("glass-buttons-material-default").click()
     await expect.poll(() => material(toolbarButton(page))).toEqual(initialToolbar)
     await expect.poll(() => material(standaloneButton(page))).toEqual(initialStandalone)
+  })
+
+  test(`a brand's violet prominent action retains its hue and saturation over white (${scheme})`, async ({ page }) => {
+    await openGlassButtons(page, "ios", scheme)
+    await page.getByTestId("glass-buttons-material-brand").click()
+    const painted = await paintedCenter(page, "white")
+    const brand = colorIdentity([84, 94, 201]) // The sample's #545ec9 brand, without material overrides.
+    const actual = colorIdentity(painted)
+    const hueDistance = Math.abs(actual.hue - brand.hue)
+    expect(Math.min(hueDistance, 360 - hueDistance), `painted ${painted}`).toBeLessThan(10)
+    // Keep the color recognizable on a bright page. The old washed-out tint retained only about 70%.
+    expect(actual.saturation, `painted ${painted}`).toBeGreaterThanOrEqual(brand.saturation * 0.8)
   })
 
   test(`an explicit semantic background keeps its opaque fill instead of the prominent material (${scheme})`, async ({ page }) => {
@@ -211,3 +250,18 @@ for (const scheme of ["light", "dark"] as const) {
     expect(difference(await paintedCenter(page, "black"), await paintedCenter(page, "white"))).toBeLessThanOrEqual(1)
   })
 }
+
+test("the light brand glass paints a narrow colored rim and keeps the capsule's corners clear", async ({ page }) => {
+  await openGlassButtons(page, "ios", "light")
+  await page.getByTestId("glass-buttons-material-brand").click()
+  const painted = await paintedSurface(page, "white")
+  for (const rim of [painted.topRim, painted.bottomRim]) {
+    expect(difference(rim, painted.center), `rim ${rim}, center ${painted.center}`).toBeGreaterThan(8)
+    expect(rim.reduce((sum, channel) => sum + channel, 0), `rim should brighten the tint: ${rim}`).toBeGreaterThan(painted.center.reduce((sum, channel) => sum + channel, 0))
+    expect(rim[2] - rim[0], `rim must keep the violet tint: ${rim}`).toBeGreaterThan(60)
+  }
+  for (const inset of [painted.topInset, painted.bottomInset]) {
+    expect(difference(inset, painted.center), `light should stay near the edge: ${inset}, center ${painted.center}`).toBeLessThan(7)
+  }
+  expect(difference(painted.corner, [255, 255, 255]), `outside the capsule: ${painted.corner}`).toBeLessThanOrEqual(2)
+})

@@ -30,6 +30,8 @@ export type GlassProps = ViewProps & {
    * tokens bring theirs (`--menu-mobile-backdrop-filter` and so on), other glass `--mobile-glass-backdrop-filter`.
    */
   filterToken?: string
+  /** Opacity of clear glass's separate web blur, including when a scroller clips it. Does not fade its fill or edge light. */
+  filterOpacity?: number
   /**
    * A box-shadow token instead of the surface's own: `--menu-shadow`, `--toast-mobile-shadow` and
    * `--dialog-alert-shadow` with their fill tokens, otherwise the glass shadow of `elevation`.
@@ -524,6 +526,7 @@ export function Glass({
   clear = false,
   fillToken,
   filterToken,
+  filterOpacity,
   shadowToken,
   blur,
   refract = false,
@@ -650,6 +653,8 @@ export function Glass({
     const flatStyle = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
     const layered = clearLight && !backdropClipped && !("opacity" in flatStyle)
     const blurred = !backdropClipped && !layered
+    // Fade the filtering element itself: opacity on its parent would stop it reading the backdrop.
+    const filterFade = filterOpacity == null ? null : { opacity: Math.max(0, Math.min(1, filterOpacity)) }
     // A caller's own filter (none among them) is the blur layer's, as EdgeGlass takes it
     const layerFilter = (flatStyle.backdropFilter as string | undefined) ?? (flatStyle.WebkitBackdropFilter as string | undefined) ?? filter
     const clearEdge = Math.ceil(3 * Number(/blur\(\s*([\d.]+)px\s*\)/.exec(layerFilter)?.[1] ?? 4))
@@ -707,6 +712,7 @@ export function Glass({
                 { position: "absolute", top: -clearEdge, left: -clearEdge, right: -clearEdge, bottom: -clearEdge },
                 { backdropFilter: clearFilter, WebkitBackdropFilter: clearFilter, ...WEBKIT_LAYER } as ViewStyle,
                 cornerMask(cornersOf(shape, radiiOf(style)), clearEdge),
+                filterFade,
               ]}
             />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
@@ -715,7 +721,7 @@ export function Glass({
         {backdropClipped ? (
           <>
             {/* Cut off by a scroller: the blur over the part that shows, the fill over the whole glass */}
-            <View ref={setBackdropLayer as never} pointerEvents="none" aria-hidden style={{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter, ...WEBKIT_LAYER } as ViewStyle} />
+            <View ref={setBackdropLayer as never} pointerEvents="none" aria-hidden style={[{ position: "absolute", backdropFilter: filter, WebkitBackdropFilter: filter, ...WEBKIT_LAYER } as ViewStyle, filterFade]} />
             <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, { backgroundColor: fill, backgroundImage: sheen } as ViewStyle]} />
           </>
         ) : null}

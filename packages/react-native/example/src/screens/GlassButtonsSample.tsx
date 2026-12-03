@@ -6,11 +6,12 @@ import { Backdrop, Row, Section } from "../demo"
 
 // An explicit empty font map resets the gallery's Inter faces to the platform's system font in this sample alone.
 const SYSTEM_FONTS = {}
-type MaterialProfile = "default" | "custom" | "opaque"
+type MaterialProfile = "default" | "custom" | "opaque" | "brand"
 const MATERIAL_OPTIONS: { value: MaterialProfile; label: string }[] = [
   { value: "default", label: "Default" },
   { value: "custom", label: "Custom" },
   { value: "opaque", label: "Opaque" },
+  { value: "brand", label: "Brand" },
 ]
 const MATERIAL_PROFILES: Record<MaterialProfile, BrandTheme | undefined> = {
   default: undefined,
@@ -28,6 +29,7 @@ const MATERIAL_PROFILES: Record<MaterialProfile, BrandTheme | undefined> = {
     },
   },
   opaque: { tokens: { "--button-prominent-glass-opacity": "1", "--toolbar-prominent-glass-opacity": "1" } },
+  brand: { tokens: { "--toolbar-prominent-background": "#545ec9", "--button-prominent-glass-background": "#545ec9" } },
 }
 const CONVERSATIONS = [
   "Project notes",
