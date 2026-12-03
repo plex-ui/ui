@@ -9,6 +9,8 @@ import { useNativePlatform } from '../platform';
 
 /** The sheet at the screen's edges (the default), floating, or floating while short of the screen */
 const FLOATING = ['false', 'true', 'auto'] as const;
+const HERO_ALIGN = ['center', 'leading'] as const;
+const MEDIA_EDGE = ['fade', 'edge'] as const;
 
 /** The terms of the React Dialog page's Scrolling body, and more of them, so the sheet scrolls */
 const TERMS = [
@@ -129,11 +131,15 @@ function HeroPicture() {
 
 /**
  * A what's-new sheet whose hero opens on a picture: edge to edge at the sheet's top, under Close, fading into the
- * sheet; the title and the description under it.
+ * sheet; the title and the description under it. `mediaEdge="edge"` and `align="leading"` make it a page sheet led by
+ * its media: a distinct edge, the words at the start.
  */
 export const HeroMedia = docsDemo(function HeroMedia() {
   const { open, setOpen, hideTrigger } = useSheetState();
+  const [align, setAlign] = useState<(typeof HERO_ALIGN)[number]>('center');
+  const [mediaEdge, setMediaEdge] = useState<(typeof MEDIA_EDGE)[number]>('fade');
   return (
+    <>
     <RNScreen screen minHeight={200}>
       <Trigger label="What’s new" hidden={hideTrigger} onPress={() => setOpen(true)} />
       <BottomSheet
@@ -142,6 +148,8 @@ export const HeroMedia = docsDemo(function HeroMedia() {
         hero={{
           media: <HeroPicture />,
           mediaAspectRatio: 4 / 3,
+          mediaEdge,
+          align,
           title: 'Replies',
           description: 'A reply quotes the message it answers, and a thread counts its answers.',
         }}
@@ -153,6 +161,11 @@ export const HeroMedia = docsDemo(function HeroMedia() {
         </BottomSheet.Footer>
       </BottomSheet>
     </RNScreen>
+    <DemoControlsBottom style={controlsTableStyle}>
+      <Segments name="align" options={HERO_ALIGN} value={align} onChange={setAlign} />
+      <Segments name="mediaEdge" options={MEDIA_EDGE} value={mediaEdge} onChange={setMediaEdge} />
+    </DemoControlsBottom>
+    </>
   );
 });
 

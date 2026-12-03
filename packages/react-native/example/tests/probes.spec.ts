@@ -273,6 +273,60 @@ for (const platform of ["ios", "android"] as const) {
     await expect(media).toHaveCount(0)
   })
 
+  for (const rtl of [false, true]) {
+    /**
+     * A page sheet led by its media (`mediaEdge="edge"`, `align="leading"`): the picture whole to its last row, a
+     * distinct edge, the title the sheet's gap under it; the title and the description at the content's start, as its
+     * body text, in either layout direction.
+     */
+    test(`a sheet's hero media can end on an edge, its words at the start (${platform}${rtl ? ", right to left" : ""})`, async ({ page }) => {
+      if (rtl) await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.dir = "rtl")))
+      await openGallery(page, { platform, scheme: "light", screen: "probes" })
+      await page.getByTestId("open-page-hero-sheet").click()
+      const sheet = page.getByTestId("hero-sheet")
+      const media = page.getByTestId("hero-sheet-hero-media")
+      await expect(media).toBeVisible()
+      await page.waitForTimeout(700)
+      const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+      // The words' own extent: the text's ranges, not their boxes across the content
+      const words = (element: Locator) =>
+        element.evaluate((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          return range.getBoundingClientRect().toJSON() as DOMRect
+        })
+      const heading = sheet.getByRole("heading", { name: "What's New" })
+      const description = sheet.getByText("Replies now quote the message they answer.")
+      const [frame, band, title, line, body] = await Promise.all([
+        rect(sheet.getByRole("dialog")),
+        rect(media),
+        words(heading),
+        words(description),
+        words(page.getByTestId("hero-sheet-body")),
+      ])
+      expect(band.top).toBeCloseTo(frame.top, 0)
+      expect(band.width).toBeCloseTo(frame.width, 0)
+      expect((await rect(heading)).top - band.bottom).toBeCloseTo(platform === "ios" ? 20 : 16, 0)
+      // At the start, as the body's text: boxes across the content, their text aligned as the body's, by its own
+      // direction (the web's dir="auto": these English lines on the left in a right-to-left layout too, a Hebrew one
+      // on the right; a phone's natural alignment follows the layout)
+      const bodyText = page.getByTestId("hero-sheet-body")
+      const [titleBox, bodyBox] = await Promise.all([rect(heading), rect(bodyText)])
+      expect(titleBox.left).toBeCloseTo(bodyBox.left, 0)
+      expect(titleBox.right).toBeCloseTo(bodyBox.right, 0)
+      const textAlign = (element: Locator) => element.evaluate((node) => getComputedStyle(node).textAlign)
+      for (const element of [heading, description]) expect(await textAlign(element)).toBe(await textAlign(bodyText))
+      expect(title.left).toBeCloseTo(body.left, 0)
+      expect(line.left).toBeCloseTo(body.left, 0)
+      expect(Math.abs(title.left + title.width / 2 - (frame.left + frame.width / 2))).toBeGreaterThan(40)
+      // The media's foot is the picture's: its last whole row of device pixels still the red, no fade
+      const scale = await page.evaluate(() => devicePixelRatio)
+      const [foot] = await pixels(page, [[Math.round((band.left + band.width / 2) * scale), Math.floor(band.bottom * scale) - 1]])
+      expect(foot[0]).toBeGreaterThan(200)
+      expect(foot[1]).toBeLessThan(110)
+    })
+  }
+
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-select-sheet").click()

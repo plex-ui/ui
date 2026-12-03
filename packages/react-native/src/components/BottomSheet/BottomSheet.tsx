@@ -34,14 +34,26 @@ export type BottomSheetHero = {
   media?: ReactNode
   /** The media's width over its height. @default 16 / 9 */
   mediaAspectRatio?: number
+  /**
+   * How the media ends at its foot: `"fade"` into the sheet's background, its edge never showing; `"edge"` on a
+   * distinct edge, the picture whole to its last row, as an iOS page sheet led by its media, the title further under it
+   * (20pt on iOS, 16dp on Android; `--bottom-sheet-hero-edge-gap`). @default "fade"
+   */
+  mediaEdge?: "fade" | "edge"
   /** A symbol (an icon of the set, sized and colored by the sheet) or a drawing of the app's own, at its own size. */
   icon?: ReactNode
-  /** The sheet's title, large and centered under the symbol. */
+  /** The sheet's title, large and centered under the symbol (at the start with `align="leading"`). */
   title: ReactNode
   /** A line or two under the title. */
   description?: ReactNode
   /** The symbol's color. @default "accent" */
   tone?: BottomSheetHeroTone
+  /**
+   * Where the symbol, the title and the description stand: `"center"`, the platforms' hero; `"leading"`, on the
+   * content's leading side (its inset from the sheet's edge, the right one in a right-to-left layout), the text
+   * starting there, as a page sheet led by its media. The type and the spacing stay the sheet's. @default "center"
+   */
+  align?: "center" | "leading"
 }
 
 export type BottomSheetProps = {
@@ -1732,15 +1744,21 @@ function SheetHero({
           : theme.colors.labelSecondary
         : theme.color(`--color-text-${tone}-ghost`, theme.colors.accent)
   const size = android ? 24 : theme.length("--bottom-sheet-hero-icon-size", 56)
+  const leading = hero.align === "leading"
+  // The text's own alignment follows the writing direction at the start; centered, it is the platforms' hero's
+  const align = leading ? undefined : "center"
+  const edge = hero.mediaEdge === "edge"
+  // A distinct edge stands further from the title than a fade, whose lower part already reads as the sheet
+  const mediaGap = android ? 16 : edge ? theme.length("--bottom-sheet-hero-edge-gap", 20) : 12
   return (
-    <View style={[styles.hero, { paddingBottom: 24 }]}>
+    <View style={[styles.hero, leading && styles.heroLeading, { paddingBottom: 24 }]}>
       {media ? (
         <View
           testID={mediaTestID}
-          style={[styles.heroMedia, { marginHorizontal: -inline, marginBottom: android ? 16 : 12, aspectRatio: hero.mediaAspectRatio ?? 16 / 9 }]}
+          style={[styles.heroMedia, { marginHorizontal: -inline, marginBottom: mediaGap, aspectRatio: hero.mediaAspectRatio ?? 16 / 9 }]}
         >
           <View style={StyleSheet.absoluteFill}>{hero.media}</View>
-          <HeroFade fill={background} />
+          {edge ? null : <HeroFade fill={background} />}
         </View>
       ) : null}
       {hero.icon != null ? (
@@ -1753,7 +1771,7 @@ function SheetHero({
       <Text
         nativeID={id}
         accessibilityRole="header"
-        align="center"
+        align={align}
         weight={android ? "regular" : "bold"}
         color={android ? m.onSurface : undefined}
         style={android ? { fontSize: 24, lineHeight: 32 } : { fontSize: theme.length("--bottom-sheet-hero-title-font-size", 28), lineHeight: theme.length("--bottom-sheet-hero-title-line-height", 34) }}
@@ -1762,7 +1780,7 @@ function SheetHero({
       </Text>
       {hero.description != null ? (
         <Text
-          align="center"
+          align={align}
           color={android ? m.onSurfaceVariant : theme.colors.labelSecondary}
           style={android ? { fontSize: 14, lineHeight: 20, marginTop: 16 } : { fontSize: 17, lineHeight: 22, marginTop: 4 }}
         >
@@ -1941,6 +1959,8 @@ const styles = StyleSheet.create({
   androidHeading: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
   androidGrip: { height: 8 },
   hero: { alignItems: "center" },
+  // At the start: the text across the content, so its lines start there in either direction
+  heroLeading: { alignItems: "stretch" },
   heroMedia: { alignSelf: "stretch", overflow: "hidden" },
   // A point past the media's foot, which clips it: a box ending inside a pixel leaves no row of the picture under it
   heroFade: { position: "absolute", left: 0, right: 0, bottom: -1 },
