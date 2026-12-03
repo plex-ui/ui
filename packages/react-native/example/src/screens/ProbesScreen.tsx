@@ -682,7 +682,8 @@ export function ProbesScreen() {
         dismissible={heroSheet !== "fixed"}
         hero={{
           media: <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
-          mediaAspectRatio: 16 / 9,
+          // 4:3 on a 393 phone ends the media inside a pixel (294.75)
+          mediaAspectRatio: 4 / 3,
           title: "What's New",
           description: "Replies now quote the message they answer.",
         }}

@@ -1873,7 +1873,8 @@ const styles = StyleSheet.create({
   androidGrip: { height: 8 },
   hero: { alignItems: "center" },
   heroMedia: { alignSelf: "stretch", overflow: "hidden" },
-  heroFade: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  // A point past the media's foot, which clips it: a box ending inside a pixel leaves no row of the picture under it
+  heroFade: { position: "absolute", left: 0, right: 0, bottom: -1 },
   // The content 12 from the sides (as a page's groups), 16 over the navigation bar; under a bar 13 under its circles
   // (71 from the sheet's top, 2 under the bar)
   androidContent: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },

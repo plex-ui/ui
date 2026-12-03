@@ -147,7 +147,7 @@ for (const platform of ["ios", "android"] as const) {
       expect(band.top).toBeCloseTo(frame.top, 0)
       expect(band.left).toBeCloseTo(frame.left, 0)
       expect(band.width).toBeCloseTo(frame.width, 0)
-      expect(band.height).toBeCloseTo((frame.width * 9) / 16, 0)
+      expect(band.height).toBeCloseTo((frame.width * 3) / 4, 0)
       // Close over the media takes the press
       const close = sheet.getByRole("button", { name: "Close" })
       const button = await rect(close)
@@ -161,7 +161,8 @@ for (const platform of ["ios", "android"] as const) {
       // The media's foot is the sheet's color: its last row as the sheet beside the title; its top the picture's red
       const scale = await page.evaluate(() => devicePixelRatio)
       const [foot, ground, picture] = await pixels(page, [
-        [Math.round((band.left + band.width / 2) * scale), Math.round((band.bottom - 1) * scale)],
+        // The last row of device pixels the media reaches into, though only in part
+        [Math.round((band.left + band.width / 2) * scale), Math.ceil(band.bottom * scale) - 1],
         [Math.round((frame.left + 6) * scale), Math.round((title.top + title.height / 2) * scale)],
         [Math.round((band.left + band.width / 2) * scale), Math.round((band.top + band.height * 0.3) * scale)],
       ])
