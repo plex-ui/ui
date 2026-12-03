@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.99.0 (2026-12-03)
+
+### Changed
+
+- [`ElasticScrollView`](/react-native/components/elastic-scroll-view) with stops or pages under a finger in a phone's browser (a web app on its home screen too): the finger drags it as the mouse does, so it rests where it would on a phone, `pagingEnabled` on one page a swipe, `snapToInterval` and `snapToOffsets` on the stop its glide picks, with `disableIntervalMomentum` the next one. The browser's own scroll glided past the stops, several cards at a fling, and came back to the nearest once it rested. A finger across the scroll still scrolls the page, two still pinch, and a scroll inside it the same way keeps its own touch; a scroll with no stops moves under a finger as the browser's, as before.
+
+### Added
+
+- [`TabBar`](/react-native/components/tab-bar) on iOS: the selection pill carries `data-plex-tab-pill` in a browser, for a page's tests to find it by.
+
 ## @plexui/react-native 0.98.1 (2026-12-03)
 
 ### Fixed

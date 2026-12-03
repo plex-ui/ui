@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react"
 import { Platform } from "react-native"
-import { takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
-import { scrollInside } from "./scrollInside"
+import { takesDrag, takesMouseDrag, watchPress, webWindow, type WebEvent, type WebPointer, type WebTarget, type WebWindow } from "./mouseDrag"
+import { hasScrollInside, scrollInside } from "./scrollInside"
 import { wheelMomentum } from "./wheelMomentum"
 
 /**
@@ -11,7 +11,8 @@ import { wheelMomentum } from "./wheelMomentum"
  * pull x across a view d long, and comes back on a spring with no overshoot in about half a second, whether a drag pulls
  * it there, a glide runs into the end or a trackpad or a wheel presses on it. The click a drag ends with presses
  * nothing, and the scroll keeps its pressure at an end to itself (`overscroll-behavior: contain`), so the page does not
- * scroll on and the browser does not go back.
+ * scroll on and the browser does not go back. A finger and a pen scroll it as the browser does, unless it has stops or
+ * pages (which the browser's own scroll comes to none of): then they drag it as the mouse does, to its stops.
  */
 /**
  * `alwaysBounce`: content that fits along the scroll still stretches when a drag or a wheel pulls it, as
@@ -21,10 +22,13 @@ export function useElasticScroll(
   scroller: RefObject<unknown>,
   { horizontal = false, enabled = true, alwaysBounce = false, stops }: { horizontal?: boolean; enabled?: boolean; alwaysBounce?: boolean; stops?: ElasticStops } = {},
 ) {
-  // Read as each motion starts: a new array of offsets each render does not start the scroll over
+  // Read as each motion starts: a new array of offsets each render does not start the scroll over. Stops given or
+  // taken away say again whose a finger's drag is
   const kept = useRef<ElasticStops>({})
+  const restyle = useRef<(() => void) | null>(null)
   useEffect(() => {
     kept.current = stops ?? {}
+    restyle.current?.()
   })
   useEffect(() => {
     if (Platform.OS !== "web" || !enabled) return
@@ -33,7 +37,12 @@ export function useElasticScroll(
     const content = host?.getInnerViewNode?.() ?? null
     const view = webWindow() as ElasticWindow | undefined
     if (!node || !content || !view) return
-    return elastic(node, content, view, horizontal, alwaysBounce, () => kept.current)
+    const motion = elastic(node, content, view, horizontal, alwaysBounce, () => kept.current)
+    restyle.current = motion.restyle
+    return () => {
+      restyle.current = null
+      motion.end()
+    }
   }, [scroller, horizontal, enabled, alwaysBounce])
 }
 
@@ -83,8 +92,6 @@ const MAX_PULL = 3
 const FLICK = 0.3
 /** How long a paging scroll's smooth move to its page takes, before it snaps again. */
 const RESNAP = 600
-/** How long a scroll a finger let go rests, its glide done, before it comes to its stop (ms). */
-const TOUCH_REST = 150
 
 /** The stretch shown for a pull `x` past an end, in a view `d` long (UIScrollView's rubber band). */
 export const rubberBand = (x: number, d: number) => Math.sign(x) * (1 - 1 / ((Math.abs(x) * 0.55) / d + 1)) * d
@@ -267,6 +274,29 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     }
     return Math.max(0, Math.min(end, to))
   }
+  /**
+   * Whether a finger and a pen drag the content as the mouse does: on a scroll with stops or pages, which the browser's
+   * own scroll comes to none of (it would glide past them, as react-native-web's snap lets a fling pass pages). The
+   * browser keeps the pan across the scroll and the pinch (`touch-action`), and where it does not keep to that, a
+   * finger dragging the content keeps it from scrolling the content too.
+   */
+  const takesFinger = () => stops().paging === true || stopping()
+  const touchMove = (event: WebCancelable) => {
+    if (drag?.finger && drag.moved && event.cancelable) event.preventDefault()
+  }
+  let fingerStyled = false
+  const restyle = () => {
+    const takes = takesFinger()
+    if (takes === fingerStyled) return
+    fingerStyled = takes
+    if (takes) {
+      node.style.setProperty("touch-action", horizontal ? "pan-y pinch-zoom" : "pan-x pinch-zoom")
+      node.addEventListener("touchmove", touchMove, { passive: false })
+    } else {
+      node.style.removeProperty("touch-action")
+      node.removeEventListener("touchmove", touchMove)
+    }
+  }
   /** Comes to the stop from `aim` going `way` (the browser's count): a stretched end first comes back. */
   const settleStop = (aim: number, way: number) => {
     if (band !== 0) return springBack(band)
@@ -274,13 +304,13 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     moveTo(flip * stopFrom(flip * aim, flip * way))
   }
 
-  // The mouse drags the content; a finger and a pen scroll it as the browser does
-  let drag: { id: number; at: number; across: number; from: number; start: number; paging: boolean; moved: boolean; trail: { at: number; t: number }[] } | null = null
+  // The mouse drags the content; a finger and a pen scroll it as the browser does, or on stops drag it as the mouse
+  let drag: { id: number; finger: boolean; at: number; across: number; from: number; start: number; paging: boolean; moved: boolean; trail: { at: number; t: number }[] } | null = null
   const pointer = (event: WebPointer) => (horizontal ? event.clientX : event.clientY)
   const stop = () => {
     view.removeEventListener("pointermove", move, true)
     view.removeEventListener("pointerup", up, true)
-    view.removeEventListener("pointercancel", up, true)
+    view.removeEventListener("pointercancel", cancel, true)
   }
   const down = (event: WebPointer) => {
     // A scroll with nowhere to go leaves the press to a scroll around it, unless it is to bounce always
@@ -288,9 +318,12 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     if (high - low < 1 && !alwaysBounce) return
     // A press in a scroll that can move is the scroll's once it moves, any way
     watchPress(event, view, horizontal ? "x" : "y", node)
-    if (!takesMouseDrag(event, horizontal ? "x" : "y")) return
+    const finger = event.pointerType !== "mouse"
+    // A second finger leaves the drag to the first; a finger on a scroll inside along the same way is that scroll's
+    if (finger ? !takesFinger() || drag != null || hasScrollInside(event.target, node, horizontal) || !takesDrag(event, horizontal ? "x" : "y") : !takesMouseDrag(event, horizontal ? "x" : "y")) return
     drag = {
       id: event.pointerId,
+      finger,
       at: pointer(event),
       across: horizontal ? event.clientY : event.clientX,
       from: virtual(),
@@ -301,7 +334,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     }
     view.addEventListener("pointermove", move, true)
     view.addEventListener("pointerup", up, true)
-    view.addEventListener("pointercancel", up, true)
+    view.addEventListener("pointercancel", cancel, true)
   }
   const move = (event: WebPointer) => {
     if (!drag || event.pointerId !== drag.id) return
@@ -337,7 +370,10 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     drag.trail.push({ at: pointer(event), t: event.timeStamp })
     while (drag.trail.length > 2 && event.timeStamp - drag.trail[0].t > 100) drag.trail.shift()
   }
-  const up = (event: WebPointer) => {
+  // Let go; or taken by the browser (a pinch), as let go held still
+  const up = (event: WebPointer) => release(event, false)
+  const cancel = (event: WebPointer) => release(event, true)
+  const release = (event: WebPointer, cancelled: boolean) => {
     if (!drag || event.pointerId !== drag.id) return
     const was = drag
     drag = null
@@ -347,7 +383,7 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
     const first = was.trail[0]
     const last = was.trail[was.trail.length - 1]
     // Held still before the release, it does not glide
-    const held = event.timeStamp - last.t > 100
+    const held = cancelled || event.timeStamp - last.t > 100
     const speed = held || last.t <= first.t ? 0 : -(last.at - first.at) / (last.t - first.t)
     if (was.paging) settlePage(speed, was.start)
     else if (band !== 0) springBack(band)
@@ -495,66 +531,31 @@ function elastic(node: ScrollElement, content: StyledElement, view: ElasticWindo
   // A picture or a link dragged by the mouse drags the content; the browser does not take it away
   const keep = (event: WebEvent) => event.preventDefault()
 
-  // A finger or a pen scrolls as the browser does, which comes to none of the stops (react-native-web leaves them out):
-  // once the fingers are off and the scroll rests, the browser's glide done, it comes to the nearest stop
-  // The fingers that came down in this scroll, by their ids: a finger elsewhere on the screen is not one of them
-  const fingers = new Set<number>()
-  let lifted = false
-  let resting = 0
-  const restLater = () => {
-    if (resting) view.clearTimeout(resting)
-    resting = view.setTimeout(() => {
-      resting = 0
-      if (!lifted || fingers.size > 0 || drag || swipe) return
-      lifted = false
-      // Stops taken away while it glided: it rests where it is
-      if (stopping()) settleStop(node[along], 0)
-    }, TOUCH_REST)
-  }
-  const touchStart = (event: WebTouch) => {
-    for (let at = 0; at < event.changedTouches.length; at++) fingers.add(event.changedTouches[at].identifier)
-    lifted = false
-  }
-  const touchEnd = (event: WebTouch) => {
-    for (let at = 0; at < event.changedTouches.length; at++) fingers.delete(event.changedTouches[at].identifier)
-    if (fingers.size > 0 || !stopping()) return
-    lifted = true
-    restLater()
-  }
-  const scrolled = () => {
-    if (lifted) restLater()
-  }
-
   node.style.setProperty(horizontal ? "overscroll-behavior-x" : "overscroll-behavior-y", "contain")
   node.addEventListener("pointerdown", down)
   node.addEventListener("dragstart", keep)
   node.addEventListener("wheel", wheel, { passive: false })
-  node.addEventListener("touchstart", touchStart, { passive: true })
-  node.addEventListener("touchend", touchEnd)
-  node.addEventListener("touchcancel", touchEnd)
-  node.addEventListener("scroll", scrolled, { passive: true })
-  return () => {
+  restyle()
+  const end = () => {
     stop()
     halt()
     if (quiet) view.clearTimeout(quiet)
     if (swipeQuiet) view.clearTimeout(swipeQuiet)
     if (resnapping) view.clearTimeout(resnapping)
-    if (resting) view.clearTimeout(resting)
     resnap()
+    if (fingerStyled) node.style.removeProperty("touch-action")
+    node.removeEventListener("touchmove", touchMove)
     node.removeEventListener("pointerdown", down)
     node.removeEventListener("dragstart", keep)
     node.removeEventListener("wheel", wheel)
-    node.removeEventListener("touchstart", touchStart)
-    node.removeEventListener("touchend", touchEnd)
-    node.removeEventListener("touchcancel", touchEnd)
-    node.removeEventListener("scroll", scrolled)
     show(0)
   }
+  return { end, restyle }
 }
 
 /** What the elastic scroll reads of a browser besides the drag's (the package builds without the DOM's types). */
 type WebWheel = { deltaX: number; deltaY: number; deltaMode: number; ctrlKey?: boolean; timeStamp: number; defaultPrevented?: boolean; target?: unknown; preventDefault: () => void }
-type WebTouch = { changedTouches: { length: number; [at: number]: { identifier: number } } }
+type WebCancelable = { cancelable: boolean; preventDefault: () => void }
 type Style = { setProperty: (name: string, value: string) => void; getPropertyValue: (name: string) => string; removeProperty: (name: string) => void }
 type StyledElement = { style: Style }
 type ScrollElement = WebTarget &

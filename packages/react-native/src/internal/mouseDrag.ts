@@ -38,6 +38,14 @@ const claimed = new WeakMap<object, Set<"x" | "y">>()
  */
 export function takesMouseDrag(event: WebPointer, axis: "x" | "y") {
   if (event.pointerType !== "mouse" || event.button !== 0) return false
+  return takesDrag(event, axis)
+}
+
+/**
+ * Whether a press of any pointer (a finger's on a scroll that drags it) may start this scroll's drag along `axis`: not
+ * on a control that drags itself, and not taken by a scroll inside this one along the same axis. A scroll that may takes it.
+ */
+export function takesDrag(event: WebPointer, axis: "x" | "y") {
   const target = event.target as { closest?: (selector: string) => unknown } | undefined
   if (target?.closest?.(OWN_DRAG)) return false
   const axes = claimed.get(event as object)

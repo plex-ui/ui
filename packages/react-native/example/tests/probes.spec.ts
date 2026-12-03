@@ -4673,33 +4673,89 @@ test("a paging elastic scroll turns one page a trackpad swipe, its inertia eaten
   expect(await scrolled()).toBeCloseTo(200, 0)
 })
 
+/** A finger's drag through the browser's input: `by` along x in `steps` moves `pause` ms apart, held `hold` before the lift. */
+const fingerDrag = async (page: Page, at: { x: number; y: number }, by: { x?: number; y?: number }, steps: number, pause: number, hold = 0) => {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }] })
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: at.x - ((by.x ?? 0) * i) / steps, y: at.y - ((by.y ?? 0) * i) / steps }] })
+    await page.waitForTimeout(pause)
+  }
+  if (hold) await page.waitForTimeout(hold)
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+  await cdp.detach()
+}
+
+/** A finger's fast fling, as the browser's own input makes it: let go moving, so a browser's scroll would glide on. */
+const fingerFling = async (page: Page, at: { x: number; y: number }, by: number) => {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Input.synthesizeScrollGesture", { x: at.x, y: at.y, xDistance: -by, yDistance: 0, gestureSourceType: "touch", speed: 2400, preventFling: false })
+  await cdp.detach()
+}
+
 /**
- * The same cards under a finger: the browser scrolls them (react-native-web snaps to no interval), and once the finger
- * is off and the scroll rests they come to the nearest card, as they would on a phone.
+ * The same cards and pages under a finger, as on a phone: the finger drags them as the mouse does (the browser's own
+ * scroll would glide past the stops), so a slow drag rests on the nearest card, a flick on the next, with no momentum
+ * a fling on the next only, and a fling on pages turns one page. A finger across them is the page's, and a drag
+ * presses nothing.
  */
-test("a snapping elastic scroll rests on a card under a finger", async ({ page }) => {
+test("a snapping elastic scroll rests on a card and a page under a finger", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   const cards = page.getByTestId("elastic-cards")
   await cards.scrollIntoViewIfNeeded()
+  expect(await cards.evaluate((node) => getComputedStyle(node).touchAction)).toBe("pan-y pinch-zoom")
   const frame = await box(page, "elastic-cards")
+  const at = { x: Math.round(frame.left + frame.width / 2), y: Math.round(frame.top + frame.height / 2) }
   const scrolled = () => cards.evaluate((node) => node.scrollLeft)
-  const cdp = await page.context().newCDPSession(page)
-  const swipe = (by: number) =>
-    cdp.send("Input.synthesizeScrollGesture", {
-      x: Math.round(frame.left + frame.width / 2),
-      y: Math.round(frame.top + frame.height / 2),
-      xDistance: -by,
-      yDistance: 0,
-      gestureSourceType: "touch",
-      speed: 400,
-      preventFling: true,
-    })
-  // 180 on: past the middle of the second card's way, so the nearest is the second
-  await swipe(180)
+  await page.evaluate(() => {
+    const own = window as unknown as { __clicks: number }
+    own.__clicks = 0
+    document.addEventListener("click", () => (own.__clicks += 1), true)
+  })
+  // 180 on, held still: the nearest card is the second
+  await fingerDrag(page, at, { x: 180 }, 9, 16, 250)
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
-  // 100 on from 272: the nearest is still the second
-  await swipe(100)
+  // 100 on, held still: back to the second
+  await fingerDrag(page, at, { x: 100 }, 5, 16, 250)
   await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
+  // A gentle flick (about 1.2 points a millisecond): the next
+  await fingerDrag(page, at, { x: 100 }, 5, 16)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(544, 0)
+  // Across the cards the finger is the page's: they stay
+  await fingerDrag(page, at, { y: 60 }, 5, 16)
+  await page.waitForTimeout(300)
+  expect(await scrolled()).toBeCloseTo(544, 0)
+  // No momentum: a fast fling goes on to the next card from where it is let go, not past it
+  await page.getByTestId("elastic-cards-momentum").click()
+  await cards.scrollIntoViewIfNeeded()
+  const again = await box(page, "elastic-cards")
+  const from = { x: Math.round(again.left + again.width / 2), y: Math.round(again.top + again.height / 2) }
+  await cards.evaluate((node) => (node.scrollLeft = 0))
+  await page.waitForTimeout(300)
+  await fingerFling(page, from, 160)
+  await expect.poll(scrolled, { timeout: 2500 }).toBeCloseTo(272, 0)
+  await page.waitForTimeout(300)
+  expect(await scrolled()).toBeCloseTo(272, 0)
+  // The drags pressed nothing
+  expect(await page.evaluate(() => (window as unknown as { __clicks: number }).__clicks)).toBe(1)
+  // Pages: a fling turns one page, never two
+  const pages = page.getByTestId("elastic-pages")
+  await pages.scrollIntoViewIfNeeded()
+  const sheet = await box(page, "elastic-pages")
+  const middle = { x: Math.round(sheet.left + sheet.width / 2), y: Math.round(sheet.top + sheet.height / 2) }
+  const paged = () => pages.evaluate((node) => node.scrollLeft)
+  await fingerFling(page, middle, 120)
+  await expect.poll(paged, { timeout: 2500 }).toBeCloseTo(200, 0)
+  await page.waitForTimeout(700)
+  expect(await paged()).toBeCloseTo(200, 0)
+  await fingerDrag(page, middle, { x: 90 }, 3, 8)
+  await expect.poll(paged, { timeout: 2500 }).toBeCloseTo(400, 0)
+  // Short and slow, back
+  await page.waitForTimeout(700)
+  await fingerDrag(page, middle, { x: -50 }, 5, 16, 250)
+  await page.waitForTimeout(700)
+  expect(await paged()).toBeCloseTo(400, 0)
 })
 
 /**

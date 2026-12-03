@@ -367,7 +367,7 @@ function IOSTab({ value, label, icon, badge, badgeColor, disabled, testID, circl
       }
       style={[styles.iosItem, tabSize(theme, { circle, collapsed, showLabel }), circle ? null : { flexShrink: 1, minWidth: 0 }]}
     >
-      {ownPill ? <View pointerEvents="none" style={[styles.pill, pill, { backgroundColor: theme.color("--tab-bar-item-background-selected") }]} /> : null}
+      {ownPill ? <View pointerEvents="none" {...PILL_MARK} style={[styles.pill, pill, { backgroundColor: theme.color("--tab-bar-item-background-selected") }]} /> : null}
       <TabFace icon={icon} label={label} badge={badge} badgeColor={badgeColor} color={color} showLabel={showLabel} collapsed={collapsed} circle={circle} />
     </Pressable>
   )
@@ -1277,7 +1277,7 @@ function TabBarRoot({
           >
             {pillBox ? (
               // The pill at rest; lifted, it gives way to the lens
-              <Animated.View pointerEvents="none" style={[styles.pill, place, webPill, { opacity: restOpacity }]} />
+              <Animated.View pointerEvents="none" {...PILL_MARK} style={[styles.pill, place, webPill, { opacity: restOpacity }]} />
             ) : null}
             {masking ? (
               // The tabs, hidden while a lens is up (they still take the touches), which draws them again: a mask over the
@@ -1641,6 +1641,9 @@ export function minimizeStep(anchor: { current: number }, minimized: boolean, ev
   anchor.current = y
   return null
 }
+
+/** The selection pill's mark in a browser (data-plex-tab-pill), the one a page's tests find it by. */
+const PILL_MARK = Platform.OS === "web" ? ({ dataSet: { plexTabPill: "" } } as object) : null
 
 const styles = StyleSheet.create({
   iosRow: { flexDirection: "row", alignItems: "flex-end" },

@@ -14,8 +14,8 @@ export type ElasticScrollViewProps = ScrollViewProps & {
  * nothing, and pressure at an end stays with the scroll (no page scroll, no browser back). Inside its ends a wheel and
  * a trackpad scroll it as the browser does, their own momentum kept. Content that fits along the scroll does not
  * move, by the mouse, a wheel or a finger, as UIScrollView's: `alwaysBounceHorizontal` or `alwaysBounceVertical`
- * (false here, on every platform) lets it stretch. It rests where ScrollView's props say, under the mouse, a wheel and
- * a trackpad alike: `pagingEnabled` on the next page past a third of one or a flick (one page a swipe, the inertia
+ * (false here, on every platform) lets it stretch. It rests where ScrollView's props say, under the mouse, a wheel, a
+ * trackpad and a finger alike (a finger drags a scroll with stops or pages as the mouse does): `pagingEnabled` on the next page past a third of one or a flick (one page a swipe, the inertia
  * eaten), `snapToInterval` (with `snapToAlignment`) and `snapToOffsets` on the stop nearest where the glide would end at
  * `decelerationRate`, or the next past a flick (`disableIntervalMomentum`: the next from where it is let go). On a phone
  * it is React Native's ScrollView, which moves so already. Takes every ScrollView prop and ref.

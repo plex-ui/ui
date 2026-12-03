@@ -67,6 +67,11 @@ test("a tap on a tab draws again only the tab it leaves and the one it selects (
   // Each of the two draws again as it changes: the lift, the new selection, the let go
   expect(tabs.length).toBeLessThanOrEqual(8)
   expect(faces.length).toBeLessThanOrEqual(tabs.length)
+  // The selection pill carries its mark (data-plex-tab-pill), and it has come under the selected tab
+  const pill = bar.locator("[data-plex-tab-pill]")
+  await expect(pill).toHaveCount(1)
+  const [under, tab] = [(await pill.boundingBox())!, (await radio.boundingBox())!]
+  expect(Math.abs(under.x + under.width / 2 - (tab.x + tab.width / 2))).toBeLessThan(2)
 })
 
 /**
