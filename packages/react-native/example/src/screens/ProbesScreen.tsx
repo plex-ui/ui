@@ -3,7 +3,8 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -1155,6 +1156,25 @@ export function ProbesScreen() {
       <ThemeProvider brand={{ tokens: { "--card-radius": "20px" } }}>
         <CardMetricsLine testID="card-metrics-brand" />
       </ThemeProvider>
+      <PageMetricsLine testID="page-metrics" />
+      {/* An app's own numbers through its brand: 8 under a bar, 24 at the end, 12 over the tab bar */}
+      <ThemeProvider
+        brand={{
+          tokens: {
+            "--page-content-padding-top": "8px",
+            "--page-content-padding-bottom": "24px",
+            "--tab-bar-float-gap": "12px",
+            "--page-gutter-android": "12px",
+            "--tab-bar-float-gap-android": "20px",
+          },
+        }}
+      >
+        <PageMetricsLine testID="page-metrics-brand" />
+      </ThemeProvider>
+      {/* Tabler's filled flame, in the danger color */}
+      <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
+        <TablerFlameFilled size={48} color="#ff0000" />
+      </View>
     </View>
   )
 }
@@ -1957,6 +1977,27 @@ function CardMetricsLine({ testID }: { testID: string }) {
           <Card.Title>Card</Card.Title>
         </Card.Header>
       </Card>
+    </View>
+  )
+}
+
+/**
+ * A page's metrics as a screen of an app's own reads them: alone, over a tab bar, over two floating actions; with the
+ * tab bar's and the actions' own metrics beside them to add up
+ */
+function PageMetricsLine({ testID }: { testID: string }) {
+  const alone = usePageMetrics()
+  const tab = usePageMetrics({ tabBar: true })
+  const actions = usePageMetrics({ actions: 2 })
+  const bar = useTabBarMetrics()
+  const two = useBottomActionsMetrics({ count: 2 })
+  const line = (m: ReturnType<typeof usePageMetrics>) => `${m.gutter} ${m.contentTop} ${m.contentEnd} ${m.bottom} ${m.floatGap} ${m.floatBottom}`
+  return (
+    <View>
+      <Text testID={testID}>{line(alone)}</Text>
+      <Text testID={`${testID}-tab`}>{line(tab)}</Text>
+      <Text testID={`${testID}-actions`}>{line(actions)}</Text>
+      <Text testID={`${testID}-under`}>{`${bar.top} ${bar.floatGap} ${two.top}`}</Text>
     </View>
   )
 }

@@ -1574,7 +1574,15 @@ export type TabBarMetrics = {
   accessoryGap: number
   /** From the screen's bottom edge to the top of the bar's highest capsule: the accessory's, or the tabs'. */
   top: number
+  /**
+   * Between `top` and a control floating over the bar: iOS `--tab-bar-float-gap` (the accessory's gap, 8, as iOS 26
+   * stacks its capsules), Android `--tab-bar-float-gap-android` (16, Material's margin for a floating action button).
+   */
+  floatGap: number
 }
+
+/** What `useTabBarMetrics` takes: the bar's `safeArea`, `minimized` and whether it shows an `accessory`. */
+export type TabBarMetricsOptions = { safeArea?: boolean; minimized?: boolean; accessory?: boolean }
 
 /**
  * Where the tab bar's capsules stand, for what floats over them (a screen's floating buttons a set gap above, a
@@ -1583,9 +1591,10 @@ export type TabBarMetrics = {
  * from the screen's bottom. iOS 26: the 54pt tabs in a capsule 4 above and below (62), 21 over the screen's bottom (or
  * over the home indicator), an accessory 48 high 8 over them (beside the minimized tabs, between the two circles);
  * Android: 56dp, 8 over the gesture bar, an accessory 56 high 8 over them. Each length is the bar's token. The bar
- * itself (its soft edge) reaches higher. Pass the bar's `safeArea`, `minimized` and whether it shows an `accessory`.
+ * itself (its soft edge) reaches higher. `floatGap` stands a floating control over `top`. Pass the bar's `safeArea`,
+ * `minimized` and whether it shows an `accessory`.
  */
-export function useTabBarMetrics({ safeArea = true, minimized = false, accessory = false }: { safeArea?: boolean; minimized?: boolean; accessory?: boolean } = {}): TabBarMetrics {
+export function useTabBarMetrics({ safeArea = true, minimized = false, accessory = false }: TabBarMetricsOptions = {}): TabBarMetrics {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const above = (capsuleHeight: number, bottom: number, accessoryHeight: number, accessoryGap: number) => ({
@@ -1594,6 +1603,7 @@ export function useTabBarMetrics({ safeArea = true, minimized = false, accessory
     accessoryHeight,
     accessoryGap,
     top: bottom + capsuleHeight + (accessoryHeight > 0 ? accessoryGap + accessoryHeight : 0),
+    floatGap: theme.isAndroid ? theme.length("--tab-bar-float-gap-android", 16) : theme.length("--tab-bar-float-gap", theme.length("--tab-bar-accessory-gap", 8)),
   })
   // Android's bar does not minimize: its accessory stands over the tabs
   if (theme.isAndroid) {

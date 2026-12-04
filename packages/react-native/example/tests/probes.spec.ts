@@ -526,6 +526,35 @@ for (const platform of ["ios", "android"] as const) {
     expect(await corner("card-metrics-brand-card")).toBeCloseTo(20, 1)
   })
 
+  test(`a page's metrics are the kit's page tokens, a brand's when it sets them (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("page-metrics-brand").scrollIntoViewIfNeeded()
+    const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
+    const [alone, tab, actions, [barTop, barGap, actionsTop], brand, brandTab] = await Promise.all(
+      ["page-metrics", "page-metrics-tab", "page-metrics-actions", "page-metrics-under", "page-metrics-brand", "page-metrics-brand-tab"].map(read),
+    )
+    // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom
+    const [gap, end] = platform === "ios" ? [8, 34] : [16, 16]
+    expect(alone).toEqual([16, 16, 48, 48, gap, gap])
+    expect(barGap).toBe(gap)
+    expect(tab).toEqual([16, 16, end, barTop + end, gap, barTop + gap])
+    // Two floating actions win over nothing: the content ends over their top
+    expect(actions.slice(2, 4)).toEqual([end, actionsTop + end])
+    // An app's own numbers through its brand tokens
+    expect(brand).toEqual(platform === "ios" ? [16, 8, 24, 24, 12, 12] : [12, 8, 24, 24, 20, 20])
+    expect(brandTab[5]).toBe(barTop + (platform === "ios" ? 12 : 20))
+  })
+
+  test(`Tabler's filled icons draw filled on a phone (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("tabler-filled").scrollIntoViewIfNeeded()
+    const frame = await box(page, "tabler-filled")
+    const scale = await page.evaluate(() => window.devicePixelRatio)
+    // The flame's body, 12 of 24 across and 16 down, in its color
+    const [body] = await pixels(page, [[Math.round((frame.left + frame.width / 2) * scale), Math.round((frame.top + (frame.height * 16) / 24) * scale)]])
+    expect(body).toEqual([255, 0, 0])
+  })
+
   test(`a bar's title takes an action after its words, and a bar's metrics are the bar's own (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-title-action").scrollIntoViewIfNeeded()

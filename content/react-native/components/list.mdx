@@ -254,6 +254,21 @@ Sections one under another, spaced as SwiftUI's Form and the web's stacked Field
 
 Returns `{ rowInset, radius }`: where a row's text starts and the section's corner radius on this platform, for a block that lines up with a section.
 
+### usePageMetrics
+
+`usePageMetrics({ tabBar, actions })` returns `{ gutter, contentTop, contentEnd, bottom, floatGap, floatBottom }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
+
+- `gutter`: from the screen's sides to the blocks. On iOS it is `--page-gutter`: 16, or 20 from 414pt wide, iOS's layout margin. On Android it is `--page-gutter-android`: 16, Material's compact margin.
+- `contentTop`: from a bar's bottom to the first block, `--page-content-padding-top` (16).
+- `contentEnd`: the room after the last block.
+  - Over nothing at the screen's bottom: `--page-content-padding-bottom` (48).
+  - Over a tab bar (`tabBar`, `true` or the bar's own `safeArea`, `minimized` and `accessory`) or floating BottomActions (`actions`, how many): `--page-bar-soft-bottom-reach` on iOS (34, where a bottom bar's soft edge starts), `--page-content-end-android` on Android (16). Actions win over a tab bar.
+- `bottom`: what stands at the screen's bottom (or the safe area) plus `contentEnd`, a scroll's `paddingBottom` when it runs under it.
+- `floatGap`: the tab bar's, from `useTabBarMetrics`.
+- `floatBottom`: the tab bar's top (or the safe area) plus `floatGap`, a floating control's `bottom`.
+
+An app's own numbers go in its brand's tokens, for example `--page-content-padding-top: 8px` and `--page-content-padding-bottom: 24px`.
+
 ### ListItem
 
 <PropsTable data={[

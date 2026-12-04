@@ -4,7 +4,8 @@
  *
  *   src/icons/plex       the Plex UI set (packages/ui/src/components/Icon/svg/*.tsx), `@plexui/react-native/icons`
  *   src/icons/lucide     filled outlines plus lucide-static's original strokes, `@plexui/react-native/icons/lucide`
- *   src/icons/tabler     packages/icons-tabler-outlined/icons/*.svg,     `@plexui/react-native/icons/tabler`
+ *   src/icons/tabler     packages/icons-tabler-outlined/icons/*.svg,     `@plexui/react-native/icons/tabler`, and
+ *                        Tabler's filled icons (@tabler/icons/icons/filled), each as the web names it (`FlameFilled`)
  *   src/icons/hugeicons  packages/icons-hugeicons-outlined/icons/*.svg,  `@plexui/react-native/icons/hugeicons`
  *
  * One module per icon (a deep import keeps a bundle small) and an index of named exports, as the web Icon has. The
@@ -200,6 +201,22 @@ function plexSet() {
     })
 }
 
+/**
+ * Tabler's filled icons, named as the web's (`IconFlameFilled` there, `FlameFilled` here): the drawing alone, without
+ * the empty square each file starts with (`stroke="none"` and `fill="none"`).
+ */
+function tablerFilledSet() {
+  const dir = tablerFilled
+  const drawn = (node) => !(node.attrs.fill === "none" && node.attrs.stroke === "none")
+  return readdirSync(dir)
+    .filter((file) => file.endsWith(".svg"))
+    .sort()
+    .map((file) => {
+      const svg = parseMarkup(readFileSync(join(dir, file), "utf8"), file)
+      return { name: `${pascal(file.replace(/\.svg$/, ""))}Filled`, svg: { ...svg, children: svg.children.filter(drawn) } }
+    })
+}
+
 function svgSet(folder, strokeDir) {
   const dir = join(packages, folder, "icons")
   return readdirSync(dir)
@@ -214,12 +231,15 @@ function svgSet(folder, strokeDir) {
 }
 
 const lucideRoot = dirname(require.resolve("lucide-static/package.json"))
+// @tabler/icons exports its icons folder alone (`./*`): its filled icons by one of them, the license two folders up
+const tablerFilled = dirname(require.resolve("@tabler/icons/filled/flame.svg"))
 mkdirSync(join(pkg, "licenses"), { recursive: true })
 writeFileSync(join(pkg, "licenses/lucide.txt"), readFileSync(join(lucideRoot, "LICENSE")))
+writeFileSync(join(pkg, "licenses/tabler.txt"), readFileSync(join(tablerFilled, "../../LICENSE")))
 const counts = {
   plex: writeSet("plex", plexSet()),
   lucide: writeSet("lucide", svgSet("icons-lucide-outlined", join(lucideRoot, "icons"))),
-  tabler: writeSet("tabler", svgSet("icons-tabler-outlined")),
+  tabler: writeSet("tabler", [...svgSet("icons-tabler-outlined"), ...tablerFilledSet()]),
   hugeicons: writeSet("hugeicons", svgSet("icons-hugeicons-outlined")),
 }
 console.log(`Icons: ${Object.entries(counts).map(([set, n]) => `${set} ${n}`).join(", ")}`)

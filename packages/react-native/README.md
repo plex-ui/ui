@@ -131,8 +131,8 @@ live examples at https://plexui.com/react-native/components.
 - **Content**: `Text` and `Heading`, `Avatar` and `AvatarGroup`, `Badge`, `Card`, `List` with `ListItem` (iOS's inset
   grouped list; Material's), `Carousel`, `Message` with `Message.Time`, `.System`, `.Unread`, `.Reaction` and
   `Composer`, `ConversationList` with `AvatarStrip`, `IntroHeader`, `MediaMark`, `RollingNumber`, `SectionHeading`,
-  `Separator`, `Spoiler`; icons from `@plexui/react-native/icons` (also `/icons/lucide`, `/icons/tabler`,
-  `/icons/hugeicons`).
+  `Separator`, `Spoiler`; icons from `@plexui/react-native/icons` (also `/icons/lucide`, `/icons/tabler` with Tabler's
+  filled icons as `…Filled`, `/icons/hugeicons`).
 
 ```tsx
 const [tab, setTab] = useState("home")

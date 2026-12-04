@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.119.0 (2026-12-04)
+
+### Added
+
+- [`List`](/react-native/components/list): `usePageMetrics({ tabBar, actions })` returns where a screen of an app's own stands its blocks, from the kit's page tokens. It gives `gutter`, `contentTop`, `contentEnd`, `bottom`, `floatGap` and `floatBottom`:
+  - `gutter`: `--page-gutter` on iOS (16, 20 from 414pt); `--page-gutter-android` on Android (16).
+  - `contentTop`: `--page-content-padding-top` (16).
+  - `contentEnd`: `--page-content-padding-bottom` (48) over nothing. Over a tab bar or floating actions: `--page-bar-soft-bottom-reach` on iOS (34) and `--page-content-end-android` on Android (16).
+
+  A brand sets its own through these tokens. Asked by a teammate.
+- [`TabBar`](/react-native/components/tab-bar): `useTabBarMetrics` returns `floatGap`, the room between the bar and a control floating over it. On iOS it is `--tab-bar-float-gap` (the accessory's 8); on Android it is `--tab-bar-float-gap-android` (16).
+- Icons: Tabler's 1,053 filled icons in `@plexui/react-native/icons/tabler`, named as the web's with `Filled` after the name (`FlameFilled`, deep import `@plexui/react-native/icons/tabler/FlameFilled`). The package carries Tabler's license. Asked by a teammate.
+
+---
+
 ## @plexui/react-native 0.118.1 (2026-12-04)
 
 ### Fixed
