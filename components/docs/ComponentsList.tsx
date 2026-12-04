@@ -1,5 +1,4 @@
 import Link from '@/components/layout/HoverPrefetchLink';
-import { Badge } from '@plexui/ui/components/Badge';
 import componentsMeta from '@/content/components/meta.json';
 import reactNativeComponentsMeta from '@/content/react-native/components/meta.json';
 import vueComponentsMeta from '@/content/vue/components/meta.json';
@@ -29,7 +28,8 @@ function slugToTitle(slug: string): string {
  *
  * The pages come from `content/components/meta.json` (React) or `content/vue/components/meta.json` (Vue, generated
  * by `scripts/sync-vue-meta.mjs`), so a framework lists the pages it has; and the React Native components without a
- * React page, marked, as the sidebar lists them (owner 04.12: Message was nowhere in the menu the top nav opens).
+ * React page, linking to their pages, as the sidebar lists them (owner 04.12: Message was nowhere in the menu the top
+ * nav opens; no mark, owner: «эти бейджи нужны?», the page and the select over the sidebar say React Native).
  */
 export function ComponentsList({ framework = 'react' }: { framework?: 'react' | 'vue' }) {
   const meta = framework === 'vue' ? vueComponentsMeta : componentsMeta;
@@ -57,20 +57,16 @@ export function ComponentsList({ framework = 'react' }: { framework?: 'react' | 
             {group.label}
           </h2>
           <ul className="m-0 grid list-none grid-cols-1 gap-x-12 gap-y-4 p-0 text-base sm:grid-cols-2 lg:grid-cols-3">
-            {group.slugs.map((slug) => {
-              const nativeOnly = !pages.has(slug);
-              return (
-                <li key={slug} className="m-0 flex items-center gap-2 p-0">
-                  <Link
-                    href={nativeOnly ? `/react-native/components/${slug}` : `${base}/${slug}`}
-                    className="text-fd-foreground transition-colors hover:text-fd-muted-foreground"
-                  >
-                    {slugToTitle(slug)}
-                  </Link>
-                  {nativeOnly && <Badge size="sm">React Native</Badge>}
-                </li>
-              );
-            })}
+            {group.slugs.map((slug) => (
+              <li key={slug} className="m-0 p-0">
+                <Link
+                  href={pages.has(slug) ? `${base}/${slug}` : `/react-native/components/${slug}`}
+                  className="text-fd-foreground transition-colors hover:text-fd-muted-foreground"
+                >
+                  {slugToTitle(slug)}
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       ))}
