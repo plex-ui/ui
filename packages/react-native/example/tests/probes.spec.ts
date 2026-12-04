@@ -257,6 +257,429 @@ for (const platform of ["ios", "android"] as const) {
     })
   }
 
+  /**
+   * A hero's media as its backdrop, as a plan sheet's brand picture: from the sheet's top under Close and edge to edge,
+   * down to the hero's foot, behind the symbol (white) and the words, fading into the sheet over its whole height; it
+   * takes no room, the sheet laid out as the symbol's hero.
+   */
+  // A padding shorthand in the app's contentStyle: the sheet's own top stands (React Native's paddingTop wins over it),
+  // set last so the web reads it alike, and the backdrop reaches from the sheet's top over it
+  test(`a sheet's backdrop starts at its top under a contentStyle padding shorthand (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const sheet = page.getByTestId("hero-sheet")
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    await page.getByTestId("open-backdrop-padded-hero-sheet").click()
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeAttached()
+    await page.waitForTimeout(700)
+    const [frame, band, title, body] = await Promise.all([
+      rect(sheet.getByRole("dialog")),
+      rect(media),
+      rect(sheet.getByRole("heading", { name: "What's New" })),
+      rect(page.getByTestId("hero-sheet-body")),
+    ])
+    expect(band.top).toBeCloseTo(frame.top, 0)
+    expect(band.left).toBeCloseTo(frame.left, 0)
+    expect(band.width).toBeCloseTo(frame.width, 0)
+    expect(band.bottom).toBeGreaterThan(title.bottom)
+    expect(band.bottom).toBeLessThanOrEqual(body.top + 0.5)
+    // Close stands over the picture, the symbol under it
+    const close = await rect(sheet.getByRole("button", { name: "Close" }))
+    expect(title.top).toBeGreaterThan(close.bottom)
+  })
+
+  // A percentage top in the app's contentStyle (of the content's width) stands as it does under the symbol alone
+  test(`a sheet's backdrop keeps a contentStyle percentage top (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const sheet = page.getByTestId("hero-sheet")
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const place = async () => {
+      await page.waitForTimeout(700)
+      const [frame, title, body] = await Promise.all([
+        rect(sheet.getByRole("dialog")),
+        rect(sheet.getByRole("heading", { name: "What's New" })),
+        rect(page.getByTestId("hero-sheet-body")),
+      ])
+      return { frame, title, body }
+    }
+    await page.getByTestId("open-symbol-percent-hero-sheet").click()
+    await expect(page.getByTestId("hero-symbol")).toBeVisible()
+    const alone = await place()
+    await page.getByTestId("hero-sheet-done").click()
+    await expect(sheet.getByRole("dialog")).toHaveCount(0)
+    await page.getByTestId("open-backdrop-percent-hero-sheet").click()
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeAttached()
+    const behind = await place()
+    // 30% of the content's width under the sheet's top, as with the symbol alone
+    expect(behind.title.top - behind.frame.top).toBeCloseTo(alone.title.top - alone.frame.top, 0)
+    expect(behind.body.top - behind.frame.top).toBeCloseTo(alone.body.top - alone.frame.top, 0)
+    const band = await rect(media)
+    expect(band.top).toBeCloseTo(behind.frame.top, 0)
+    expect(band.bottom).toBeGreaterThan(behind.title.bottom)
+  })
+
+  // A share that comes once the sheet is open, in a sheet narrower than the screen (Android's in landscape): read of
+  // the content's width, measured before
+  if (platform === "android")
+    test(`a sheet's backdrop reads a later contentStyle percentage of its own width (${platform})`, async ({ page }) => {
+      await page.setViewportSize({ width: 852, height: 393 })
+      await openGallery(page, { platform, scheme: "light", screen: "probes" })
+      const sheet = page.getByTestId("hero-sheet")
+      const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+      const place = async () => {
+        await page.waitForTimeout(900)
+        const [frame, title] = await Promise.all([rect(sheet.getByRole("dialog")), rect(sheet.getByRole("heading", { name: "What's New" }))])
+        return { frame, title }
+      }
+      await page.getByTestId("open-symbol-percent-hero-sheet").click()
+      const alone = await place()
+      expect(alone.frame.width).toBeLessThan(800)
+      await page.getByTestId("hero-sheet-done").click()
+      await expect(sheet.getByRole("dialog")).toHaveCount(0)
+      await page.getByTestId("open-backdrop-late-hero-sheet").click()
+      const behind = await place()
+      expect(behind.title.top - behind.frame.top).toBeCloseTo(alone.title.top - alone.frame.top, 0)
+    })
+
+  /**
+   * A profile's actions: round buttons with their labels under them, together in the middle a pitch apart on iOS (closer
+   * when more would not fit), sharing the row on Android; a counter at the button's top-trailing edge; the button alone
+   * read, as "label, count", the label taking a press too; a brand's own button in the same place; right to left.
+   */
+  test(`action tiles stand a pitch apart, their labels and counters in place (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-action-tiles").click()
+    await page.getByTestId("tiles-pressed").scrollIntoViewIfNeeded()
+    const box = (id: string) => page.getByTestId(id).first().evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const android = platform === "android"
+    const size = android ? 48 : 50
+    const gap = android ? 8 : 6
+    const [row, message, call, label, count] = await Promise.all(["tiles-two", "tile-message", "tile-call", "tile-message-label", "tile-message-count"].map(box))
+    expect(message.width).toBeCloseTo(size, 0)
+    expect(message.height).toBeCloseTo(size, 0)
+    const middle = (r: DOMRect) => r.left + r.width / 2
+    if (android) {
+      // The row's width shared: each a half
+      expect(middle(message)).toBeCloseTo(row.left + row.width / 4, 0)
+      expect(middle(call)).toBeCloseTo(row.left + (row.width * 3) / 4, 0)
+    } else {
+      // Together in the middle, 100 apart
+      expect(middle(call) - middle(message)).toBeCloseTo(100, 0)
+      expect((middle(message) + middle(call)) / 2).toBeCloseTo(row.left + row.width / 2, 0)
+    }
+    // The label under the button, the counter over its top-trailing edge
+    expect(label.top - message.bottom).toBeCloseTo(gap, 0)
+    expect(count.top).toBeCloseTo(message.top - (android ? 2 : 4), 0)
+    expect(count.right).toBeCloseTo(message.right + (android ? 4 : 8), 0)
+    // Read as one: the button, "label, count"; the label and the counter hidden, the label taking a press
+    await expect(page.getByTestId("tile-message").first()).toHaveAttribute("aria-label", "Message, 3")
+    expect(await page.getByTestId("tile-message-label").evaluate((node) => node.closest('[aria-hidden="true"]') != null)).toBe(true)
+    expect(await page.getByTestId("tile-message-count").evaluate((node) => node.closest('[aria-hidden="true"]') != null)).toBe(true)
+    await page.getByTestId("tile-message-label").click()
+    await page.getByTestId("tile-message").first().click()
+    await expect(page.getByTestId("tiles-pressed")).toHaveText("message message")
+    // More than fit come closer, all in the row, each as wide
+    const [many, first, last] = await Promise.all(["tiles-many", "tile-many-message", "tile-many-like"].map(box))
+    const tiles = await page.getByTestId("tiles-many").evaluate((node) => [...node.children].map((child) => child.getBoundingClientRect().width))
+    expect(tiles.length).toBe(5)
+    for (const width of tiles) expect(width).toBeCloseTo(tiles[0], 0)
+    expect(first.left).toBeGreaterThanOrEqual(many.left - 0.5)
+    expect(last.right).toBeLessThanOrEqual(many.right + 0.5)
+    // A brand's own button at the same size and line, read the same way
+    const [plain, uplift] = await Promise.all(["tile-plain", "tile-uplift"].map(box))
+    expect(uplift.width).toBeCloseTo(plain.width, 0)
+    expect(uplift.top).toBeCloseTo(plain.top, 0)
+    await expect(page.getByTestId("tile-uplift").first()).toHaveAttribute("aria-label", "Uplift, 2")
+    // An app's button that keeps the given look draws as the tile's own (Android's tonal colors too)
+    const spread = await box("tile-spread")
+    const scale = await page.evaluate(() => devicePixelRatio)
+    const inside = (r: DOMRect): [number, number] => [Math.round((r.left + 6) * scale), Math.round((r.top + r.height / 2) * scale)]
+    const [plainFill, spreadFill] = await pixels(page, [inside(plain), inside(spread)])
+    for (const [index, level] of plainFill.entries()) expect(Math.abs(level - spreadFill[index])).toBeLessThanOrEqual(2)
+    // The labels out of the tab order: the buttons alone take the focus
+    const stops = await page.getByTestId("tiles-brand").evaluate((node) => [...node.querySelectorAll('[tabindex="0"]')].map((element) => element.getAttribute("data-testid")))
+    expect(stops).toEqual(["tile-plain", "tile-uplift", "tile-spread"])
+    await page.getByTestId("tile-uplift-label").click()
+    await expect(page.getByTestId("tiles-pressed")).toHaveText("message message uplift")
+    // A long label in two lines, not cut, the row as tall as it
+    const words = await page.getByTestId("tile-long-label").evaluate((node) => {
+      const text = node.querySelector("div, span") as HTMLElement
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, cut: text.scrollHeight > text.clientHeight + 1, bottom: node.getBoundingClientRect().bottom }
+    })
+    expect(words.lines).toBe(2)
+    expect(words.cut).toBe(false)
+    expect((await box("tiles-long")).bottom).toBeGreaterThanOrEqual(words.bottom - 0.5)
+    // Right to left: the first at the right, its counter over the button's left edge
+    const [rtlMessage, rtlCall, rtlCount] = await Promise.all(["tile-rtl-message", "tile-rtl-call", "tile-rtl-message-count"].map(box))
+    expect(rtlMessage.left).toBeGreaterThan(rtlCall.left)
+    expect(rtlCount.left).toBeCloseTo(rtlMessage.left - (android ? 4 : 8), 0)
+  })
+
+  /**
+   * A strip's label may take two lines (labelLines 2): a count and its noun wraps onto the second line instead of
+   * ending in an ellipsis; the strip as tall as one with a sublabel.
+   */
+  test(`a strip's label wraps onto the second line when it may (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-strip-lines").click()
+    const box = (id: string) => page.getByTestId(id).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const label = (id: string) =>
+      page.getByTestId(id).evaluate((node) => {
+        const text = [...node.querySelectorAll("div, span")].find((element) => element.textContent === "7 mentions J'aime" && element.children.length === 0) as HTMLElement
+        const rects = [...text.getClientRects()]
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+        return { lines: lines.size, cut: text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1, top: rects[0].top }
+      })
+    await page.getByTestId("strip-two").scrollIntoViewIfNeeded()
+    const [oneSub, twoSub, one, two] = await Promise.all(["strip-one-sub", "strip-two-sub", "strip-one", "strip-two"].map(box))
+    // A strip with a sublabel keeps its height; one without takes the second line, as tall as one with a sublabel
+    expect(twoSub.height).toBeCloseTo(oneSub.height, 1)
+    expect(two.height).toBeCloseTo(oneSub.height, 1)
+    expect(one.height).toBeLessThan(oneSub.height - 10)
+    // Two lines, not cut, the first where the one-line label stands
+    const [kept, wrapped, wrappedSub] = await Promise.all([label("strip-one-likes"), label("strip-two-likes"), label("strip-two-sub-likes")])
+    expect(kept.lines).toBe(1)
+    expect(kept.cut).toBe(true)
+    for (const item of [wrapped, wrappedSub]) {
+      expect(item.lines).toBe(2)
+      expect(item.cut).toBe(false)
+    }
+    expect(wrapped.top - two.top).toBeCloseTo(kept.top - one.top, 1)
+  })
+
+  test(`an empty message's description stands under a title of the app's own as under its own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-empty-title").click()
+    await page.getByTestId("empty-kit-line-sm").scrollIntoViewIfNeeded()
+    const pair = (id: string) =>
+      page.getByTestId(id).evaluate((node) => {
+        const leaf = (words: string) => [...node.querySelectorAll("*")].find((element) => element.textContent === words && element.children.length === 0)!
+        const title = leaf("No matches").getBoundingClientRect()
+        const description = leaf("Try another word.").getBoundingClientRect()
+        return { height: title.height, gap: description.top - title.bottom }
+      })
+    const [kit, own, ownLine, kitLine] = await Promise.all(["empty-kit", "empty-own", "empty-own-line", "empty-kit-line"].map(pair))
+    // titleDescriptionGap on Inter's content area (1.2109375 of the size), up to a third: the description's words as far
+    // under a 40/34 title's as its own lines are apart, past the platform's own gap (iOS 1 under 20/25, Android 8)
+    const description = platform === "ios" ? { fontSize: 17, lineHeight: 25 } : { fontSize: 14, lineHeight: 20 }
+    const half = (line: { fontSize: number; lineHeight: number }) => (line.lineHeight - 1.2109375 * line.fontSize) / 2
+    const third = (value: number) => Math.ceil(value * 3 - 1e-6) / 3
+    const gap = (title: { fontSize: number; lineHeight: number }) => Math.max(platform === "ios" ? 1 : 8, third(half(description) - half(title)))
+    const display = gap({ fontSize: 40, lineHeight: 34 })
+    expect(display).toBeGreaterThan(gap(platform === "ios" ? { fontSize: 20, lineHeight: 25 } : { fontSize: 20, lineHeight: 24 }))
+    // Unset, nothing moves: the app's own title keeps the gap measured for the message's
+    expect(kit.gap).toBeCloseTo(gap(platform === "ios" ? { fontSize: 20, lineHeight: 25 } : { fontSize: 20, lineHeight: 24 }), 1)
+    expect(own.gap).toBeCloseTo(kit.gap, 1)
+    // Set, the gap is the display title's, and the message's own title takes its size and line
+    expect(ownLine.gap).toBeCloseTo(display, 1)
+    expect(kitLine.height).toBeCloseTo(34, 1)
+    expect(kitLine.gap).toBeCloseTo(display, 1)
+    // The compact message: the same, its Title's spacing(1) under it counted once, and none taken from an app's own title
+    const [kitSm, ownSm, ownLineSm, kitLineSm] = await Promise.all(["empty-kit-sm", "empty-own-sm", "empty-own-line-sm", "empty-kit-line-sm"].map(pair))
+    const compact = platform === "ios" ? { fontSize: 15, lineHeight: 20 } : { fontSize: 14, lineHeight: 20 }
+    const gapSm = (title: { fontSize: number; lineHeight: number }) => Math.max(4, third(half(compact) - half(title)))
+    expect(kitSm.gap).toBeCloseTo(gapSm(platform === "ios" ? { fontSize: 14, lineHeight: 20 } : { fontSize: 16, lineHeight: 20 }), 1)
+    // Unset, an app's own title keeps what it had (the Title's spacing(1) taken off as before)
+    expect(ownSm.gap).toBeCloseTo(kitSm.gap - 4, 1)
+    expect(ownLineSm.gap).toBeCloseTo(gapSm({ fontSize: 40, lineHeight: 34 }), 1)
+    expect(kitLineSm.height).toBeCloseTo(34, 1)
+    expect(kitLineSm.gap).toBeCloseTo(gapSm({ fontSize: 40, lineHeight: 34 }), 1)
+  })
+
+  test(`a sheet hero's description stands under its title by titleDescriptionGap, a brand's step past the platform's own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const gap = async (which: string, opener: string) => {
+      await page.getByTestId(opener).scrollIntoViewIfNeeded()
+      await page.getByTestId(opener).click()
+      const sheet = page.getByTestId(which)
+      const title = sheet.getByRole("heading", { name: "What's New" })
+      const description = sheet.getByText("Replies now quote the message they answer.")
+      await expect(description).toBeVisible()
+      await page.waitForTimeout(700)
+      const [a, b] = await Promise.all([title, description].map((element) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)))
+      await page.keyboard.press("Escape")
+      await expect(description).toBeHidden()
+      return b.top - a.bottom
+    }
+    // The platform's own: iOS 4 under 28/34, Android 16 under 24/32 (the faces' room under the title less than that)
+    expect(await gap("hero-step-plain", "open-hero-step-plain")).toBeCloseTo(platform === "ios" ? 4 : 16, 1)
+    // A brand's step of 20: titleDescriptionGap on Inter's content area (1.2109375 of the size), up to a third
+    const half = (line: { fontSize: number; lineHeight: number }) => (line.lineHeight - 1.2109375 * line.fontSize) / 2
+    const third = (value: number) => Math.ceil(value * 3 - 1e-6) / 3
+    const [title, description] = platform === "ios" ? [{ fontSize: 28, lineHeight: 34 }, { fontSize: 17, lineHeight: 22 }] : [{ fontSize: 24, lineHeight: 32 }, { fontSize: 14, lineHeight: 20 }]
+    expect(await gap("hero-step-step", "open-hero-step")).toBeCloseTo(third(half(description) - half(title) + 20), 1)
+  })
+
+  test(`a card's metrics give a screen the card's corner on the platform, a brand's when it sets one (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("card-metrics-brand").scrollIntoViewIfNeeded()
+    await expect(page.getByTestId("card-metrics")).toHaveText(platform === "ios" ? "16 16 26" : "16 12 16")
+    await expect(page.getByTestId("card-metrics-brand")).toHaveText(platform === "ios" ? "16 16 20" : "16 12 20")
+    // The card standing alone rounds as the metrics say
+    const corner = (id: string) => page.getByTestId(id).evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius))
+    expect(await corner("card-metrics-card")).toBeCloseTo(platform === "ios" ? 26 : 16, 1)
+    expect(await corner("card-metrics-brand-card")).toBeCloseTo(20, 1)
+  })
+
+  test(`a bar's title takes an action after its words, and a bar's metrics are the bar's own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-title-action").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-title-action").click()
+    await page.getByTestId("title-action-pressed").scrollIntoViewIfNeeded()
+    const rect = (locator: Locator) => locator.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    // The metrics as the bars draw them: Android's opaque bar 4 + 48 + 4, 4 from the sides
+    const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
+    const [hard, soft] = await Promise.all([read("toolbar-metrics-hard"), read("toolbar-metrics-soft")])
+    if (platform === "android") expect(hard).toEqual([56, 48, 4, 4, 4])
+    expect(hard[0]).toBe(hard[1] + hard[2] + hard[3])
+    expect((await box(page, "title-action-short")).height).toBeCloseTo(hard[0], 1)
+    expect((await box(page, "metrics-soft-bar")).height).toBeCloseTo(soft[0], 1)
+    // The action right after the words: 6 on Android, 10 on iOS
+    const gap = platform === "ios" ? 10 : 6
+    const short = page.getByTestId("title-action-short")
+    const [words, action] = await Promise.all([rect(short.getByRole("heading", { name: "Matches" })), box(page, "title-action-short-action")])
+    expect(action.left - words.right).toBeCloseTo(gap, 0)
+    expect(action.top + action.height / 2).toBeCloseTo(words.top + words.height / 2, 0)
+    // Android's opaque bar: the words 20 after the back button's target, as the title alone stands
+    if (platform === "android") expect(words.left - (await box(page, "title-action-short")).left).toBeCloseTo(4 + 48 + 20, 0)
+    // A long title is cut short before its action, which keeps its place before the trailing items
+    const long = page.getByTestId("title-action-long")
+    const heading = long.getByRole("heading")
+    const [longWords, longAction, search] = await Promise.all([rect(heading), box(page, "title-action-long-action"), box(page, "title-action-long-search")])
+    expect(await heading.evaluate((node) => node.scrollWidth > node.clientWidth + 1)).toBe(true)
+    expect(longAction.left - longWords.right).toBeCloseTo(gap, 0)
+    expect(longAction.right).toBeLessThanOrEqual(search.left + 0.5)
+    // The action is a control of its own, read after the header, and pressed
+    await expect(long.getByRole("button", { name: "Filter title-action-long" })).toBeVisible()
+    await page.getByTestId("title-action-long-action").click()
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("title-action-long")
+    // titleShown={false}: the title and its action unseen, unread and untouched, their room kept
+    const hidden = page.getByTestId("title-action-hidden")
+    await expect(hidden.getByRole("heading")).toHaveCount(0)
+    await expect(hidden.getByRole("button", { name: "Filter title-action-hidden" })).toHaveCount(0)
+    await page.getByTestId("title-action-hidden-action").click({ force: true })
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("title-action-long")
+
+    // Over a subtitle the action keeps to the title's line, after the title's words, and the bar keeps its height
+    const sub = page.getByTestId("title-action-sub")
+    const [subWords, subAction, subBar] = await Promise.all([rect(sub.getByRole("heading", { name: "Likes" })), box(page, "title-action-sub-action"), box(page, "title-action-sub")])
+    expect(subAction.left - subWords.right).toBeCloseTo(gap, 0)
+    expect(subAction.top + subAction.height / 2).toBeCloseTo(subWords.top + subWords.height / 2, 0)
+    expect(subBar.height).toBeCloseTo((await box(page, "title-action-short")).height, 0)
+    if (platform !== "ios") return
+    // iOS's large title riding the scroll: the large copy's action takes the press, the inline copy's none until it shows
+    const large = page.getByTestId("title-action-large")
+    const copies = large.getByTestId("title-action-large-action")
+    await expect(copies).toHaveCount(2)
+    const hiddenCopy = async () => {
+      const places = await copies.evaluateAll((nodes) => nodes.map((node) => ({ hidden: node.closest("[aria-hidden='true']") != null, ...node.getBoundingClientRect().toJSON() })))
+      return places.find((place) => place.hidden)!
+    }
+    await expect(large.getByRole("button", { name: "Filter large" })).toHaveCount(1)
+    await large.getByRole("button", { name: "Filter large" }).click()
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("large-0")
+    const inline = await hiddenCopy()
+    await page.getByTestId("title-action-large-down").click()
+    await page.waitForTimeout(500)
+    await page.getByTestId("title-action-large-top").click()
+    await page.waitForTimeout(500)
+    await page.mouse.click(inline.x + inline.width / 2, inline.y + inline.height / 2)
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("large-0")
+    // Scrolled under the bar: the inline copy is the one read and pressed
+    await page.getByTestId("title-action-large-down").click()
+    await expect(large.getByRole("button", { name: "Filter large" })).toHaveCount(1)
+    await page.waitForTimeout(500)
+    await large.getByRole("button", { name: "Filter large" }).click()
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("large-200")
+  })
+
+  test(`a screen's bottom actions' metrics are where BottomActions stands them (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("actions-metrics-box").scrollIntoViewIfNeeded()
+    const [side, height, gap, paddingTop, bottom, top] = (await page.getByTestId("actions-metrics").textContent())!.split(" ").map(Number)
+    // The platform's: iOS 36 from the sides, 52 tall; Android 16 and 48; 8 apart, 8 over the first
+    expect([side, height, gap, paddingTop]).toEqual(platform === "ios" ? [36, 52, 8, 8] : [16, 48, 8, 8])
+    const [frame, first, second] = await Promise.all(["actions-metrics-box", "actions-metrics-first", "actions-metrics-second"].map((id) => box(page, id)))
+    expect(first.left - frame.left).toBeCloseTo(side, 1)
+    expect(frame.right - first.right).toBeCloseTo(side, 1)
+    expect(first.height).toBeCloseTo(height, 1)
+    expect(second.top - first.bottom).toBeCloseTo(gap, 1)
+    expect(first.top - frame.top).toBeCloseTo(paddingTop, 1)
+    expect(frame.bottom - second.bottom).toBeCloseTo(bottom, 1)
+    expect(frame.height).toBeCloseTo(top, 1)
+  })
+
+  for (const kept of [false, true]) {
+  test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
+    const suffix = kept ? "-kept" : ""
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const sheet = page.getByTestId("hero-sheet")
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const place = async () => {
+      await page.waitForTimeout(700)
+      const [frame, title, symbol, body, done] = await Promise.all([
+        rect(sheet.getByRole("dialog")),
+        rect(sheet.getByRole("heading", { name: "What's New" })),
+        rect(page.getByTestId("hero-symbol")),
+        rect(page.getByTestId("hero-sheet-body")),
+        rect(page.getByTestId("hero-sheet-done")),
+      ])
+      return { frame, title, symbol, body, done }
+    }
+    await page.getByTestId(`open-symbol${suffix}-hero-sheet`).click()
+    await expect(page.getByTestId("hero-symbol")).toBeVisible()
+    const alone = await place()
+    await expect(page.getByTestId("hero-sheet-hero-media")).toHaveCount(0)
+    await page.getByTestId("hero-sheet-done").click()
+    await expect(sheet.getByRole("dialog")).toHaveCount(0)
+    await page.getByTestId(`open-backdrop${suffix}-hero-sheet`).click()
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeAttached()
+    const behind = await place()
+    // No room of its own: everything where the symbol's hero has it
+    for (const part of ["frame", "title", "symbol", "body", "done"] as const) {
+      expect(behind[part].top, part).toBeCloseTo(alone[part].top, 0)
+      expect(behind[part].height, part).toBeCloseTo(alone[part].height, 0)
+    }
+    // From the sheet's top, edge to edge, to the hero's foot (24 under the description), over the words
+    const band = await rect(media)
+    expect(band.top).toBeCloseTo(behind.frame.top, 0)
+    expect(band.left).toBeCloseTo(behind.frame.left, 0)
+    expect(band.width).toBeCloseTo(behind.frame.width, 0)
+    expect(band.bottom).toBeGreaterThan(behind.title.bottom)
+    expect(band.bottom).toBeLessThanOrEqual(behind.body.top + 0.5)
+    // Close over it takes the press
+    if (!kept) {
+      const close = await rect(sheet.getByRole("button", { name: "Close" }))
+      const middle = { x: close.left + close.width / 2, y: close.top + close.height / 2 }
+      expect(middle.y).toBeGreaterThan(band.top)
+      expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[aria-label="Close"]') != null, middle)).toBe(true)
+    }
+    // The picture's red at its top, the sheet's color at its foot, the symbol in white
+    const scale = await page.evaluate(() => devicePixelRatio)
+    const x = Math.round((behind.frame.left + behind.frame.width / 2) * scale)
+    const [top, foot, ground] = await pixels(page, [
+      [x, Math.round((band.top + band.height * 0.15) * scale)],
+      [x, Math.ceil(band.bottom * scale) - 1],
+      [x, Math.round((behind.body.top + behind.body.height / 2) * scale)],
+    ])
+    expect(top[0]).toBeGreaterThan(200)
+    expect(top[1]).toBeLessThan(110)
+    for (const [index, level] of foot.entries()) expect(Math.abs(level - ground[index])).toBeLessThanOrEqual(3)
+    const ink = await page.getByTestId("hero-symbol").evaluate((node) => {
+      const path = node.querySelector("path") ?? node
+      const style = getComputedStyle(path)
+      return [style.fill, style.stroke]
+    })
+    expect(ink.some((paint) => paint === "rgb(255, 255, 255)")).toBe(true)
+  })
+  }
+
   test(`a sheet's hero media starts at its top edge with no Close over it (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-fixed-hero-sheet").click()

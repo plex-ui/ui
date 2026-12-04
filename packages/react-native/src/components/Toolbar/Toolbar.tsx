@@ -436,6 +436,13 @@ export type ToolbarTitleProps = {
   typing?: ReactNode
   /** A press on a conversation's title: the person's details. On iOS a chevron follows the name (`top`). */
   onPress?: () => void
+  /**
+   * One control on the title's line, right after it: an IconButton (a filter for the list the title names), in the
+   * bar's look as the bar's own items, `--toolbar-title-action-gap` after the words (6 on Android, 10 on iOS). The
+   * title is cut short before it. It is a control of its own, read after the header, and it goes with the title: the
+   * bar's `titleShown` keeps both unseen and untouched. Not with `avatar`.
+   */
+  action?: ReactNode
 }
 
 /**
@@ -606,6 +613,8 @@ function BarTitle({
   afterLeading?: boolean
 }) {
   const theme = useTheme()
+  // The bar's controls' height: an action in the bar's look stands as tall
+  const barItemHeight = useContext(BarItemContext)?.height
   const subtitle = title.subtitle != null && title.subtitle !== false
   const android = theme.isAndroid
   if (title.avatar != null && !large) return <ConversationTitle title={title} plain={plain} afterLeading={afterLeading} room={room} />
@@ -628,15 +637,10 @@ function BarTitle({
     : large
       ? { fontSize: theme.length("--toolbar-large-subtitle-font-size", 15), lineHeight: theme.length("--toolbar-large-subtitle-line-height", 20) }
       : { fontSize: theme.length("--toolbar-subtitle-font-size", 12), lineHeight: theme.length("--toolbar-subtitle-line-height", 16), marginTop: -2 }
-  return (
-    <View
-      style={[
-        styles.heading,
-        { alignItems: start || large ? "flex-start" : "center", minHeight: large ? 0 : plain ? 48 : android ? 46 : theme.length("--toolbar-top-item-size", 44) },
-        android && start && !large ? { marginStart: plain ? (afterLeading ? 20 : 14) : 18 } : null,
-      ]}
-    >
-      {title.image != null ? (
+  const minHeight = large ? 0 : plain ? 48 : android ? 46 : theme.length("--toolbar-top-item-size", 44)
+  const inset = android && start && !large ? { marginStart: plain ? (afterLeading ? 20 : 14) : 18 } : null
+  const head =
+      title.image != null ? (
         // A logo is the header: one element named for a screen reader, the picture itself hidden from it
         <View
           accessible
@@ -659,17 +663,39 @@ function BarTitle({
       >
         {title.children}
       </Text>
-      )}
-      {subtitle ? (
-        <Text
-          numberOfLines={1}
-          weight={android || large ? "regular" : "medium"}
-          color={android && !plain ? theme.colors.textSecondary : theme.colors.labelSecondary}
-          style={sub}
-        >
-          {title.subtitle}
-        </Text>
-      ) : null}
+      )
+  const second = subtitle ? (
+    <Text
+      numberOfLines={1}
+      weight={android || large ? "regular" : "medium"}
+      color={android && !plain ? theme.colors.textSecondary : theme.colors.labelSecondary}
+      style={sub}
+    >
+      {title.subtitle}
+    </Text>
+  ) : null
+  const align = { alignItems: start || large ? ("flex-start" as const) : ("center" as const) }
+  if (title.action == null)
+    return (
+      <View style={[styles.heading, align, { minHeight }, inset]}>
+        {head}
+        {second}
+      </View>
+    )
+  // The title's action after its words on their line, the words cut short before it, the subtitle under them; the
+  // pair from the start or in the middle as the title alone stands. Over a subtitle the action keeps to the title's
+  // line, its height (the bar's controls') overhanging it, so the bar keeps its height. Only the action takes a touch:
+  // a large title's words let a drag through to the content under them
+  const pull = subtitle && title.image == null && barItemHeight != null ? -Math.max(0, (barItemHeight - font.lineHeight) / 2) : 0
+  return (
+    <View pointerEvents="box-none" style={[styles.heading, styles.bounded, align, { minHeight }, inset]}>
+      <View pointerEvents="box-none" style={[styles.titleLine, { justifyContent: start || large ? "flex-start" : "center" }]}>
+        <View pointerEvents="none" style={styles.shrink}>
+          {head}
+        </View>
+        <View style={{ marginStart: theme.length("--toolbar-title-action-gap"), marginVertical: pull }}>{title.action}</View>
+      </View>
+      {second ? <View pointerEvents="none">{second}</View> : null}
     </View>
   )
 }
@@ -992,30 +1018,7 @@ function ToolbarRoot({
   // A landscape phone's cutout and rounded corners: the bar's fill reaches the edges, its items stay clear of them
   const sides = (gutter: number) => physicalPadding(gutter + (safeArea ? insets.left : 0), gutter + (safeArea ? insets.right : 0))
   const android = theme.isAndroid
-  // Android's bars: 46dp circles and capsules 6dp from the screen's sides in a 56dp row under the status bar, and 6dp
-  // more under it on a glass screen (62dp); at the bottom on the line of its 56dp tab bar, 8dp over the gesture bar.
-  // iOS 26's bars after the Plex UI phone layer (Toolbar.module.css)
-  // An opaque bar: 48dp targets 4dp from its sides in a 56dp row
-  const paddingTop = android
-    ? (top && safeArea ? insets.top : 0) + (plain ? 4 : 5)
-    : top
-      ? safeArea
-        ? Math.max(theme.length("--toolbar-padding-bottom", 10), insets.top)
-        : theme.length("--toolbar-padding-bottom", 10)
-      : theme.length("--toolbar-bottom-padding-top", 4)
-  const bottomPadding = theme.length("--toolbar-bottom-padding-bottom", 16)
-  // The items of a bottom bar stand 28 above the edge of a phone with a home indicator (the reference of the CSS)
-  const paddingBottom = android
-    ? top
-      ? plain
-        ? 4
-        : 11
-      : (safeArea ? insets.bottom : 0) + 13
-    : top
-      ? theme.length("--toolbar-padding-bottom", 10)
-      : safeArea
-        ? Math.max(bottomPadding, insets.bottom - sheetLift - 6)
-        : bottomPadding
+  const { paddingTop, paddingBottom } = barBlock(theme, { top, plain, safeArea }, insets, sheetLift)
   const gutter = barGutter(theme, { placement, background, gutter: gutterProp })
   // The bar without its title: the controls and the padding under them. The title stands its gap under the controls,
   // the first row as far under the title as in the bar
@@ -1197,7 +1200,12 @@ function ToolbarRoot({
     // The large title's inline turn, unread until it shows
     if (collapsing) {
       return (
-        <Animated.View {...unread(!phase.collapsed)} style={[styles.swapTitle, { opacity: titleSwap }]}>
+        <Animated.View
+          {...unread(!phase.collapsed)}
+          pointerEvents={phase.collapsed ? "auto" : "none"}
+          ref={inertIf(!phase.collapsed)}
+          style={[styles.swapTitle, { opacity: titleSwap }]}
+        >
           {drawn}
         </Animated.View>
       )
@@ -1337,13 +1345,19 @@ function ToolbarRoot({
               <RideScroll
                 ride={titleRide}
                 onLayout={spot("title")}
-                pointerEvents="none"
+                // The title's action takes a touch while the large title shows; its words and the rest let it through
+                pointerEvents={title.props.action != null && !phase.collapsed ? "box-none" : "none"}
                 hidden={phase.collapsed}
                 style={{ marginTop: theme.length("--toolbar-large-title-gap", 13.3) }}
               >
-                <Animated.View {...unseen(layer.screen)} ref={inertIf(!layer.screen)} style={[motion?.screen, unseenStyle(layer.screen)]}>
+                <Animated.View
+                  {...unseen(layer.screen)}
+                  pointerEvents={layer.screen ? "box-none" : "none"}
+                  ref={inertIf(!layer.screen || (collapsing && phase.collapsed))}
+                  style={[motion?.screen, unseenStyle(layer.screen)]}
+                >
                   {/* Gone under the bar it fades as the inline title comes, whatever the bar's background */}
-                  <Animated.View style={collapsing ? { opacity: titleLeave } : null}>
+                  <Animated.View pointerEvents="box-none" style={collapsing ? { opacity: titleLeave } : null}>
                     <BarTitle title={title.props} large start />
                   </Animated.View>
                 </Animated.View>
@@ -1444,6 +1458,61 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
  * top (`--toolbar-gutter`) and 28 at the bottom, on Android 4 in its classic bar, 6 in another top bar and 16 at the
  * bottom.
  */
+/**
+ * The room over and under a bar's row of controls. Android's bars: 46dp circles and capsules 6dp from the screen's
+ * sides in a 56dp row under the status bar, and 6dp more under it on a glass screen (62dp); at the bottom on the line
+ * of its 56dp tab bar, 8dp over the gesture bar; an opaque bar 48dp targets 4dp from its sides in a 56dp row. iOS 26's
+ * bars after the Plex UI phone layer (Toolbar.module.css); the items of a bottom bar 28 above the edge of a phone with
+ * a home indicator (the reference of the CSS).
+ */
+function barBlock(theme: Theme, { top, plain, safeArea }: { top: boolean; plain: boolean; safeArea: boolean }, insets: { top: number; bottom: number }, sheetLift: number) {
+  if (theme.isAndroid) {
+    return {
+      paddingTop: (top && safeArea ? insets.top : 0) + (plain ? 4 : 5),
+      paddingBottom: top ? (plain ? 4 : 11) : (safeArea ? insets.bottom : 0) + 13,
+    }
+  }
+  if (top) {
+    const pad = theme.length("--toolbar-padding-bottom", 10)
+    return { paddingTop: safeArea ? Math.max(pad, insets.top) : pad, paddingBottom: pad }
+  }
+  const bottomPadding = theme.length("--toolbar-bottom-padding-bottom", 16)
+  return {
+    paddingTop: theme.length("--toolbar-bottom-padding-top", 4),
+    paddingBottom: safeArea ? Math.max(bottomPadding, insets.bottom - sheetLift - 6) : bottomPadding,
+  }
+}
+
+/** A bar's measures, as `useToolbarMetrics` gives them. */
+export type ToolbarMetrics = {
+  /** The bar's height: its padding over and under its row of controls, the safe area's with `safeArea`. */
+  height: number
+  /** The row of its controls: a control's height (Android's opaque bar 48, its circles 46; iOS `--toolbar-top-item-size` 44, `--toolbar-bottom-item-size` 48). */
+  rowHeight: number
+  paddingTop: number
+  paddingBottom: number
+  /** The room from the screen's sides to the bar's first and last controls (a landscape phone's cutout comes on top). */
+  gutter: number
+}
+
+/**
+ * A bar's height and padding as the bar draws them, for a header of an app's own that keeps a bar's room from its first
+ * frame: Android's opaque top bar (`background="hard"`) 56 = 4 + 48 + 4 under the status bar; its glass and soft bar
+ * 62; iOS 26's top bar `--toolbar-padding-bottom` over and under a row of `--toolbar-top-item-size` (10 + 44 + 10, the
+ * safe area's top in place of the first 10 when it is larger). A bar with its title inline and the kit's own padding
+ * (one that sets padding in its `style`, or a large title, stands taller).
+ */
+export function useToolbarMetrics({ placement = "top", background, safeArea = true, gutter }: Pick<ToolbarProps, "placement" | "background" | "safeArea" | "gutter"> = {}): ToolbarMetrics {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  const sheetLift = useContext(SheetFloatInsetContext)
+  const top = placement === "top"
+  const plain = theme.isAndroid && top && (background ?? "soft") === "hard"
+  const { paddingTop, paddingBottom } = barBlock(theme, { top, plain, safeArea }, insets, sheetLift)
+  const rowHeight = barItem(theme, placement, plain).height
+  return { height: paddingTop + rowHeight + paddingBottom, rowHeight, paddingTop, paddingBottom, gutter: barGutter(theme, { placement, background, gutter }) }
+}
+
 function barGutter(theme: Theme, { placement = "top", background, gutter }: Pick<ToolbarProps, "placement" | "background" | "gutter">) {
   if (gutter != null) return gutter
   const top = placement === "top"
@@ -1885,6 +1954,10 @@ const styles = StyleSheet.create({
   rowScroll: { flexGrow: 0, marginVertical: -4 },
   rowScrollContent: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
   heading: { justifyContent: "center", minWidth: 0 },
+  // No wider than the bar's middle, where the words are cut short before the action
+  titleLine: { flexDirection: "row", alignItems: "center", minWidth: 0, maxWidth: "100%" },
+  bounded: { maxWidth: "100%" },
+  shrink: { flexShrink: 1, minWidth: 0 },
   iosRow: { flexDirection: "row", alignItems: "center" },
   rowTop: { alignItems: "flex-start" },
   conversation: { alignItems: "center", maxWidth: "100%" },

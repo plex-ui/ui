@@ -97,6 +97,26 @@ export function cardMetrics(theme: Theme, size: CardSize = "md"): { inset: numbe
 }
 
 /**
+ * A card's corner: iOS `--card-radius` (26); Android's section card 16dp (a list's sections), unless a brand sets
+ * `--card-radius` (the shared token is the phone layer's 26).
+ */
+function cardRadius(theme: Theme, overrides: Readonly<Record<string, unknown>> | null | undefined) {
+  if (!theme.isAndroid) return theme.length("--card-radius", 26)
+  return overrides?.["--card-radius"] != null ? theme.length("--card-radius", 16) : 16
+}
+
+/**
+ * A card's measures at a size for a screen of an app's own laid beside cards (a picture with the cards' corners):
+ * `cardMetrics`'s `inset` and `gap`, and `radius`, the card's corner on the platform (iOS `--card-radius`, 26;
+ * Android 16dp, a brand's `--card-radius` when it sets one), as a card standing alone draws it.
+ */
+export function useCardMetrics(size: CardSize = "md"): { inset: number; gap: number; radius: number } {
+  const theme = useTheme()
+  const overrides = useThemeOverrides()
+  return { ...cardMetrics(theme, size), radius: cardRadius(theme, overrides) }
+}
+
+/**
  * The fill and border of a card: a section of an iOS inset grouped list, or on Android a section card of a
  * settings screen (the Android look has no card of its own): no border, the card's color on the gray page.
  */
@@ -161,7 +181,7 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
   const group = useContext(GroupContext)
   const overrides = useThemeOverrides()
   // Android's sections round to 16 unless a brand sets the card's corners (the shared token is the phone layer's 26)
-  const own = theme.isAndroid ? (overrides?.["--card-radius"] != null ? theme.length("--card-radius", 16) : 16) : theme.length("--card-radius", 26)
+  const own = cardRadius(theme, overrides)
   // In a joined group the group draws the corners and the frame: the card is square, the group clips it
   const radius = group?.joined ? 0 : own
   const outline = group?.joined ? null : cardOutline(theme)
@@ -437,7 +457,7 @@ function CardGroup({ children, joined = true, testID, style }: CardGroupProps) {
       </View>
     )
   }
-  const radius = theme.isAndroid ? (overrides?.["--card-radius"] != null ? theme.length("--card-radius", 16) : 16) : theme.length("--card-radius", 26)
+  const radius = cardRadius(theme, overrides)
   const outline = cardOutline(theme)
   const inset = theme.isAndroid ? 0 : theme.length("--card-padding-md", PADDING.md)
   // The frame runs between the cards when there is one; else the list's hairline, inset as a section's rows

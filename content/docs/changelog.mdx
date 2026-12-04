@@ -7,6 +7,180 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.117.0 (2026-12-04)
+
+### Added
+
+- [`BottomActions`](/react-native/components/bottom-actions): `useBottomActionsMetrics({ count })` returns where the actions stand without drawing them: `side`, `height`, `gap`, `paddingTop`, `bottom`, and `top`, the whole box for `count` actions. On iOS that is 36 from the sides, 52 tall and 2 over the safe area; on Android 16, 48 and 16. A screen of the app's own lines its words up on the actions' edge or keeps their room. BottomActions reads the same helper. Asked by a teammate.
+
+### Fixed
+
+- [`Toolbar`](/react-native/components/toolbar): a title's `action` over a subtitle keeps to the title's line, right after the title's words. In 0.116.0 it stood after the wider of the two lines, centered on both, and the bar grew. On iOS, under a large title riding the scroll, the action of the copy that shows takes the press. The hidden copy takes none: in 0.116.0 the large title's action could not be pressed and the hidden inline one could.
+
+---
+
+## @plexui/react-native 0.116.0 (2026-12-04)
+
+### Added
+
+- [`Toolbar`](/react-native/components/toolbar): `Toolbar.Title` takes an `action`, one control right after the title on its line, such as a filter for the list the title names. It is an IconButton in the bar's look, `--toolbar-title-action-gap` after the words (6dp on Android, 10pt on iOS), and the title is cut short before it. It is read after the header as a control of its own, and the bar's `titleShown` keeps it unseen and untouched with the title. Asked by a teammate.
+- [`Toolbar`](/react-native/components/toolbar): `useToolbarMetrics({ placement, background, safeArea, gutter })` returns a bar's `height`, `rowHeight`, `paddingTop`, `paddingBottom` and `gutter` as the bar draws them. A header of the app's own can keep a bar's room from its first frame; Android's opaque top bar is 56 = 4 + 48 + 4. The bar reads the same helper. Asked by a teammate.
+
+---
+
+## @plexui/react-native 0.115.0 (2026-12-04)
+
+### Added
+
+- [`Card`](/react-native/components/card): `useCardMetrics(size)` returns the card's `inset` and `gap` and its corner, `radius`, on the platform: iOS `--card-radius` (26), Android 16dp or a brand's `--card-radius`. A block of the app's own laid beside cards, such as a photo, takes the cards' corners from it. Asked by a teammate.
+
+### Changed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet): a hero's description stands under its title by the kit's title and description rule. A brand's step (`--title-description-step`, `--title-description-step-android`) now sets it further under the title, as it does every other title and description. With the kit's own sizes and no step it stays where it was: 4pt under the title on iOS, 16dp on Android. Asked by a teammate.
+
+---
+
+## @plexui/react-native 0.114.1 (2026-12-04)
+
+### Fixed
+
+- [`EmptyMessage`](/react-native/components/empty-message): in the compact message, a description under a title of the app's own told by `titleLine` keeps the whole gap measured for that title. 0.114.0 took 4 off it, the room the message's own compact title keeps under itself, though the app's title keeps none.
+
+---
+
+## @plexui/react-native 0.114.0 (2026-12-04)
+
+### Added
+
+- [`EmptyMessage`](/react-native/components/empty-message): `titleLine` gives the message the size and line of a title the app sets itself, such as a brand's display face through `EmptyMessage.Title`'s `style` or a Text of its own in the title's place. The description's gap is then measured from that title, so its words stand as far under the title's as its own lines are apart, and further by the platform's step a brand sets. `EmptyMessage.Title` takes the size and line too. Unset, nothing moves. Asked by a teammate.
+
+---
+
+## @plexui/react-native 0.113.1 (2026-12-04)
+
+### Fixed
+
+- [`ActionTiles`](/react-native/components/action-tiles): a label is out of a browser's tab order, so only the buttons take the focus; 0.113.0 gave each hidden label a tab stop of its own.
+- [`ActionTiles`](/react-native/components/action-tiles): on Android a `control` that keeps the look it is given draws in Material's tonal colors, as the tile's own button does. A control with a look of its own, such as an accent or a solid fill, keeps it.
+
+---
+
+## @plexui/react-native 0.113.0 (2026-12-04)
+
+### Added
+
+- [`ActionTiles`](/react-native/components/action-tiles): a profile's actions, as a contact card's message, call, video and mail: round buttons with their labels under them. Asked by a teammate.
+  - On iOS 26 each is the glass `IconButton` at `3xl` (50pt), with no card, its label in Caption 1 medium in up to two lines. The tiles stand together in the middle, 100pt apart, and come closer when more would not fit.
+  - On Android each is Material 3's tonal icon button, 48dp in `secondaryContainer`, its label in labelMedium, and the row shares its width.
+  - `count` puts the platform's counter badge at the button's top-trailing edge.
+  - The button alone is read, as "[Message](/react-native/components/message), 3"; the label takes a press too.
+  - `control` puts a button of your own in a tile's place, given the size, the look, the name and the press the tile gives its own.
+  - Right to left the row and the counter mirror; with a larger text size the labels wrap to two lines and the row grows.
+  - The pitch, the label's gap and the counter's place are tokens: `--action-tiles-pitch`, `--action-tiles-label-gap`, `--action-tiles-badge-rise` and `--action-tiles-badge-overhang`.
+
+---
+
+## @plexui/react-native 0.112.0 (2026-12-04)
+
+### Added
+
+- [`AvatarStrip`](/react-native/components/conversation-list): an item's `labelLines={2}` lets its label wrap onto the second line instead of ending in an ellipsis, for a count and its noun ("7 likes", longer in French).
+  - It applies to an item with no sublabel; names keep one line by default.
+  - The strip keeps the second line as it does a sublabel's. A strip that has a sublabel keeps its height, and one without is as tall as a strip with one, whether the label wraps or not.
+
+### Fixed
+
+- [`Message`](/react-native/components/message): the bubble's shapes are hidden from assistive technology, with no visual change. These are the tail, the service capsule's shape, the thread's arrow, the checks and the sending clock. A screen reader no longer announces them as graphics, and on the web a check for text over symbols no longer finds the tail under the words.
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: a percentage `paddingTop` set in `contentStyle` after the sheet opened is read of the sheet's own width. 0.111.3 read the screen's, which differs on a sheet narrower than the screen (Android in landscape) with a fixed height.
+
+---
+
+## @plexui/react-native 0.111.3 (2026-12-04)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: a percentage `paddingTop` in `contentStyle` (`"30%"`) stands again; 0.111.2 replaced it with the sheet's own top. It is read of the content's width, as React Native and the web read it, so the content starts where it does under a hero with only its symbol, and the backdrop reaches from the sheet's top over it.
+
+---
+
+## @plexui/react-native 0.111.2 (2026-12-04)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: on the web, a `contentStyle` with a padding shorthand (`padding: 24`) no longer lifts the media above the sheet's top. Under a backdrop the sheet now sets its content's top last, so the content starts at the same place on every platform: the app's own `paddingTop`, or the sheet's.
+
+---
+
+## @plexui/react-native 0.111.1 (2026-12-04)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: the media now starts at the sheet's top in two cases where 0.111.0 left a strip above it:
+  - a sheet that is not dismissible on Android, which has no bar: the backdrop now covers the grip's room;
+  - a sheet whose `contentStyle` sets only a padding shorthand: the sheet's own top padding still applies.
+
+  The layout stays the symbol hero's.
+
+---
+
+## @plexui/react-native 0.111.0 (2026-12-04)
+
+### Added
+
+- [`BottomSheet`](/react-native/components/bottom-sheet): `hero.mediaPlacement="backdrop"` lays the hero's media behind its symbol, title and description, as a plan sheet's brand picture.
+  - The media runs from the sheet's top under Close, edge to edge, down to the hero's foot.
+  - It fades into the sheet's background over its whole height, on an eased curve, so its foot is the sheet's own color.
+  - It takes no room: the sheet is laid out exactly as a hero with only its symbol, so a small phone scrolls no more than with the symbol alone.
+  - The symbol is drawn in white, or `mediaIcon` stands in its place when there is no `icon`. The words keep the sheet's colors.
+  - The default, `"above"`, is today's band over the title.
+
+---
+
+## @plexui/react-native 0.110.3 (2026-12-03)
+
+### Fixed
+
+- [`List`](/react-native/components/list) on native Android, with `--title-description-step-android` set and the system's font size enlarged: a section's description now keeps the step under its header. The step is measured on the lines as the system draws them. A plain list's band header has less room in its 32dp band when its text is larger, and 0.110.2 assumed the unscaled gap there. Without a step nothing moves.
+
+---
+
+## @plexui/react-native 0.110.2 (2026-12-03)
+
+### Fixed
+
+- With `--title-description-step-android` set:
+  - an Android [`List`](/react-native/components/list) with `surface="plain"` no longer moves its description when the band header's gap is already wider than the step, and `headerProminence` no longer affects it;
+  - an Android [`ConversationList`](/react-native/components/conversation-list) item with no message (only badges on its second line) keeps its title centred.
+- Without a step nothing moves.
+
+---
+
+## @plexui/react-native 0.110.1 (2026-12-03)
+
+### Fixed
+
+- `--title-description-step-android` now also reaches the Android [`List`](/react-native/components/list) section header over its description, and the Android [`ConversationList`](/react-native/components/conversation-list) title over its message. Since 0.110.0 those two pairs ignored the step on Android. Without a step nothing moves.
+
+---
+
+## @plexui/react-native 0.110.0 (2026-12-03)
+
+### Added
+
+- Titles over descriptions: a brand can now keep a description further from its title than its own lines stand apart. `--title-description-step` (iOS) and `--title-description-step-android` (Android), 0 by default, add that many points to the face-to-face least of every pair that goes through `titleDescriptionGap`:
+  - [`List`](/react-native/components/list) rows and section headers;
+  - the labels of [`Checkbox`](/react-native/components/checkbox), [`RadioGroup`](/react-native/components/radio-group) and [`Switch`](/react-native/components/switch);
+  - [`Card`](/react-native/components/card), [`Tip`](/react-native/components/tip), [`Alert`](/react-native/components/alert), [`Toast`](/react-native/components/toast), [`EmptyMessage`](/react-native/components/empty-message) and [`ConversationList`](/react-native/components/conversation-list);
+  - [`Message`](/react-native/components/message): the `author` over the message's first line. Without a step it keeps the messenger's measured baselines;
+  - an app's own pairs that call `titleDescriptionGap`.
+
+  With a step of 2, the painted gap under the title is larger than any gap between the description's lines in all of them, in Inter and in a fallback face. `titleStepToken(theme)` names the token for the platform.
+- [`List`](/react-native/components/list): a row's gap between its label and its description is now a token, `--list-row-description-gap` (iOS, 0) and `--list-row-description-gap-android` (Android, 4). Android rows now also go through `titleDescriptionGap`. A larger gap makes the row taller and keeps its padding. `rowGapToken(theme)` names the token for the platform.
+
+Nothing moves unless a brand sets one of these tokens.
+
+---
+
 ## @plexui/react-native 0.109.4 (2026-12-03)
 
 ### Fixed

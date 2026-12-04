@@ -453,6 +453,7 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
   const element = message != null && message !== false && typeof message !== "string" && typeof message !== "number"
   const strong = unread ? colors.title : colors.message
   const weight = unread ? ("bold" as const) : ("regular" as const)
+  const secondLine = typing != null || media != null || (message != null && message !== false)
   return (
     <View style={[styles.androidRow, { paddingStart: m.start, paddingEnd: m.end, paddingVertical: m.paddingY }]}>
       {picture}
@@ -471,7 +472,9 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
             </Text>
           ) : null}
         </View>
-        <View style={[styles.line, styles.centered]}>
+        {/* The message's line touching the title's, further only by a step a brand sets (titleDescriptionGap); a line of
+            badges alone is no message under the title */}
+        <View style={[styles.line, styles.centered, { marginTop: secondLine ? titleDescriptionGap(theme, { fontSize: m.title.size, lineHeight: m.title.lineHeight }, { fontSize: m.message.size, lineHeight: m.message.lineHeight }, 0) : 0 }]}>
           <View style={styles.grow}>
             {typing != null ? (
               <Typing theme={theme} words={typing} color={colors.message} type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight }} />

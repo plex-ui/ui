@@ -91,7 +91,13 @@ The same props work on iOS, Android and the web through `react-native-svg`; no D
 
 Wherever a title stands over a description (a card's header and caption, a tip, an alert, an empty message, a list row and a list's header, a control's label, a toast, a chat row), the description's first line stands at least as far under the title's words as its own lines stand apart, measured face to face: a larger title over a smaller description has less room under its words than the description has between its lines, so line boxes that touch read as one block. A card, a tip and an alert keep `--title-description-gap` between the two on iOS and `--title-description-gap-android` on Android, 2 on each, which a brand sets in its tokens; a pair the platform measured (a list row, a chat row, a toast, an empty message) keeps its own spacing and goes no closer than that. Any size a brand gives either line is held to it the same way.
 
-A pair an app sets from `Text` takes the same gap from `titleDescriptionGap(theme, title, description)`: the platform's token, or no less than the two lines' sizes need.
+Face to face, the title's words and the description's first line can still paint as close as the description's own lines. A brand that wants them further apart sets a step in its tokens: `--title-description-step` on iOS and `--title-description-step-android` on Android, 0 on each. Every pair then stands that much further than face to face, a message's `author` over its words too, so the gap between them paints larger than any gap between the description's lines. A list row's own gap between its label and its description (touching on iOS, 4 on Android) is `--list-row-description-gap` and `--list-row-description-gap-android`; the row grows by what a brand adds and keeps its padding.
+
+```tsx
+<ThemeProvider brand={{ tokens: { "--title-description-step": "2px", "--title-description-step-android": "2px" } }}>
+```
+
+A pair an app sets from `Text` takes the same gap from `titleDescriptionGap(theme, title, description)`: the platform's token, or no less than the two lines' sizes and the step need.
 
 ```tsx
 import { Text, titleDescriptionGap, useTheme } from "@plexui/react-native"
@@ -120,6 +126,7 @@ One name on every platform, as in `@plexui/ui`. The table gives each component's
 | --- | --- | --- |
 | [Button](/react-native/components/button) | Button | Button: filled, tonal, outlined, text |
 | `IconButton` | Circular button | Icon button |
+| [Action Tiles](/react-native/components/action-tiles) | — (a contact card's actions: glass buttons with labels) | — (tonal icon buttons with labels) |
 | `NavigationButton` | Bar button item | Navigation or action icon of a top app bar (a glass circle in a bar) |
 | [Sign In Button](/react-native/components/sign-in-button) | Sign in with Apple (ASAuthorizationAppleIDButton); Sign in with Google | Sign in with Google |
 | [Menu](/react-native/components/menu) | Menu | Menu |

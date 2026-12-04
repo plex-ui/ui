@@ -103,6 +103,50 @@ export function useHideOnScroll({ threshold = 24, atEnd = "show", endDistance = 
 }
 
 /**
+ * Where the actions stand: `side` from the screen's sides, `height` each, `gap` apart, `paddingTop` over the first and
+ * `bottom` from the screen's bottom edge under the last. iOS: 36 from the sides, 52 tall, 2 over the safe area (34 on a
+ * Face ID iPhone; a phone with a home button has none, so 16 there). Android: 16 from the sides, 48 tall, 16 over the
+ * gesture bar.
+ */
+function actionsBox(android: boolean, safeBottom: number) {
+  return {
+    side: android ? 16 : 36,
+    bottom: android ? Math.max(safeBottom, 0) + 16 : safeBottom > 0 ? safeBottom + 2 : 16,
+    height: android ? 48 : 52,
+    paddingTop: 8,
+    gap: 8,
+  }
+}
+
+/** Where a screen's bottom actions stand, as `useBottomActionsMetrics` gives it. */
+export type BottomActionsMetrics = {
+  /** From the screen's sides to the actions' (iOS 36, Android 16): an edge a screen's own words line up on. */
+  side: number
+  /** An action's height (iOS 52, Android 48; a brand's accent Button keeps its `--button-accent-height`). */
+  height: number
+  /** Between two actions. */
+  gap: number
+  /** Over the first action, inside the actions' box. */
+  paddingTop: number
+  /** From the screen's bottom edge to the last action's bottom: iOS 2 over the safe area (16 with none), Android 16 over it. */
+  bottom: number
+  /** The actions' whole box from the screen's bottom edge, for `count` actions: what a scroll keeps clear under its end. */
+  top: number
+}
+
+/**
+ * Where BottomActions stands its actions, without drawing them: for a screen of an app's own that lines its words up on
+ * the actions' edge, or keeps their room. Pass how many actions stand (`count`, 1 by default).
+ */
+export function useBottomActionsMetrics({ count = 1 }: { count?: number } = {}): BottomActionsMetrics {
+  const theme = useTheme()
+  const insets = useSafeAreaInsets()
+  const box = actionsBox(theme.isAndroid, insets.bottom)
+  const many = Math.max(1, count)
+  return { ...box, top: box.paddingTop + many * box.height + (many - 1) * box.gap + box.bottom }
+}
+
+/**
  * The main action at the bottom of a phone screen: an onboarding's "Continue", a form's "Create account". iOS 26: a
  * capsule across the screen, 36pt from its sides, 52pt tall, its bottom just over the home indicator (2pt above the
  * safe area, about 36pt from the screen's edge on a Face ID iPhone), as iOS 26's own setup screens set it; a second
@@ -132,12 +176,8 @@ export function BottomActions({ children, floating = false, background = "soft",
   })
   const insets = useSafeAreaInsets()
   const android = theme.isAndroid
-  const side = android ? 16 : 36
-  // iOS: 2pt over the safe area (34 on a Face ID iPhone); a phone with a home button has none, so 16 there
-  const bottom = android ? Math.max(insets.bottom, 0) + 16 : insets.bottom > 0 ? insets.bottom + 2 : 16
-  const height = android ? 48 : 52
+  const { side, bottom, height, paddingTop, gap } = actionsBox(theme.isAndroid, insets.bottom)
   const canvas = canvasColor ?? theme.colors.background
-  const paddingTop = 8
   const actions = Children.toArray(children).map((child, index) => {
     if (!isValidElement(child) || child.type !== Button) return child
     const props = child.props as ButtonProps
@@ -181,7 +221,7 @@ export function BottomActions({ children, floating = false, background = "soft",
       aria-hidden={away || undefined}
       importantForAccessibility={away ? "no-hide-descendants" : "auto"}
       onLayout={floating ? onLayout : undefined}
-      style={[styles.bar, { paddingHorizontal: side, paddingTop, paddingBottom: bottom, gap: 8 }, floating ? styles.floating : null, motion, style]}
+      style={[styles.bar, { paddingHorizontal: side, paddingTop, paddingBottom: bottom, gap }, floating ? styles.floating : null, motion, style]}
     >
       {floating && background !== "none" ? (
         android ? (

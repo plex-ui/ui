@@ -47,7 +47,9 @@ export {
   type ToolbarTransition,
   ToolbarInsetProvider,
   useToolbarInset,
+  useToolbarMetrics,
   type ToolbarInset,
+  type ToolbarMetrics,
   TOOLBAR_CONVERSATION,
 } from "./components/Toolbar/Toolbar"
 export {
@@ -93,7 +95,7 @@ export {
   type SystemKeyboardProps,
 } from "./components/SystemKeyboard/SystemKeyboard"
 export { useKeyboardInset } from "./internal/keyboard"
-export { titleDescriptionGap, titleGapToken, type TextLine } from "./internal/titleGap"
+export { rowGapToken, titleDescriptionGap, titleGapToken, titleStepToken, type TextLine } from "./internal/titleGap"
 export { SignInButton, type SignInAction, type SignInButtonProps, type SignInProvider } from "./components/SignInButton/SignInButton"
 export { Checkbox, type CheckboxProps } from "./components/Checkbox/Checkbox"
 export { RadioGroup, type RadioGroupItemProps, type RadioGroupProps } from "./components/RadioGroup/RadioGroup"
@@ -144,6 +146,7 @@ export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"
 
 export { Avatar, AvatarGroup, type AvatarColor, type AvatarGroupProps, type AvatarProps, type AvatarVariant } from "./components/Avatar/Avatar"
+export { ActionTiles, type ActionTile, type ActionTileButton, type ActionTilesProps } from "./components/ActionTiles/ActionTiles"
 export { AVATAR_STRIP, AvatarStrip, type AvatarStripItem, type AvatarStripProps, type AvatarStripSize } from "./components/AvatarStrip/AvatarStrip"
 export {
   CONVERSATION_LIST,
@@ -154,9 +157,9 @@ export {
   type ConversationStatus,
 } from "./components/ConversationList/ConversationList"
 export { Badge, type BadgeColor, type BadgeGlint, type BadgeProps, type BadgeSize, type BadgeVariant } from "./components/Badge/Badge"
-export { BottomActions, useHideOnScroll, type BottomActionsBackground, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
+export { BottomActions, useBottomActionsMetrics, useHideOnScroll, type BottomActionsBackground, type BottomActionsMetrics, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
 export { IntroHeader, type IntroHeaderAlign, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
-export { Card, type CardGroupProps, type CardHeaderProps, cardColors, cardMetrics, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
+export { Card, type CardGroupProps, type CardHeaderProps, cardColors, cardMetrics, useCardMetrics, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
 export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
 export { Chip, type ChipProps } from "./components/Chip/Chip"
 export { SectionHeading, type SectionHeadingProps } from "./components/SectionHeading/SectionHeading"

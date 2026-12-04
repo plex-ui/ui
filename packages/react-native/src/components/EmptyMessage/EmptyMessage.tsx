@@ -2,7 +2,7 @@ import { Children, cloneElement, createContext, isValidElement, useCallback, use
 import { StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import { space } from "../../internal/spacing"
-import { titleDescriptionGap } from "../../internal/titleGap"
+import { titleDescriptionGap, type TextLine } from "../../internal/titleGap"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Button, buttonMetrics, type ButtonProps } from "../Button/Button"
@@ -32,6 +32,14 @@ export type EmptyMessageProps = {
    * under the text. @default "inline"
    */
   actionPosition?: "inline" | "bottom"
+  /**
+   * The title's size and line when the app sets its own: a brand's display face, through `EmptyMessage.Title`'s `style`
+   * or a Text of the app's own in the title's place. `EmptyMessage.Title` takes it (under its own `style`), and the
+   * description stands under it as under the message's own title: its words as far under the title's as the
+   * description's lines are apart, and further by the platform's step a brand sets (`titleDescriptionGap`). Unset: the
+   * message's own title, 20/25 on iOS, 20/24 on Android (14/20 and 16/20 in the compact message).
+   */
+  titleLine?: TextLine
   testID?: string
   style?: StyleProp<ViewStyle>
 }
@@ -40,7 +48,19 @@ export type EmptyMessageProps = {
  * `foot`: the actions stand at the message's foot (`actionPosition="bottom"`); `inline` the message's side inset;
  * `footRow` an ActionRow at the foot tells the message it is there (its cleanup that it is gone).
  */
-type Context = { theme: Theme; size: "sm" | "md"; align: "center" | "start"; foot: boolean; inline: number; footRow: () => () => void }
+type Context = {
+  theme: Theme
+  size: "sm" | "md"
+  align: "center" | "start"
+  foot: boolean
+  inline: number
+  footRow: () => () => void
+  titleLine?: TextLine
+  /** With `titleLine`: whether the message's own Title stands in it (a compact one keeps spacing(1) under itself). */
+  kitTitle: boolean
+  /** A Title tells the message it is there (its cleanup that it is gone). */
+  titleShown: () => () => void
+}
 const EmptyContext = createContext<Context | null>(null)
 
 function useEmpty(part: string) {
@@ -63,7 +83,7 @@ const toneColor = (theme: Theme, tone: Tone) =>
  * sides, the picture 12 over a Medium 20 title, the description 14 gray 8 under it, and a button 16 under that across
  * the column, 28 more in: 74 from the edges, the big 48dp pill).
  */
-function EmptyMessageRoot({ children, fill = "static", size = "md", align = "center", actionPosition = "inline", testID, style }: EmptyMessageProps) {
+function EmptyMessageRoot({ children, fill = "static", size = "md", align = "center", actionPosition = "inline", titleLine, testID, style }: EmptyMessageProps) {
   const theme = useTheme()
   // Read from the context, so a message with no SafeAreaProvider over it still draws (with no inset)
   const insets = useContext(SafeAreaInsetsContext)
@@ -75,8 +95,14 @@ function EmptyMessageRoot({ children, fill = "static", size = "md", align = "cen
     setFootRows((count) => count + 1)
     return () => setFootRows((count) => count - 1)
   }, [])
+  // The message's own Titles, counted only under a `titleLine`: an app's title in their place keeps no room under it
+  const [titles, setTitles] = useState(0)
+  const titleShown = useCallback(() => {
+    setTitles((count) => count + 1)
+    return () => setTitles((count) => count - 1)
+  }, [])
   return (
-    <EmptyContext.Provider value={{ theme, size, align, foot, inline, footRow }}>
+    <EmptyContext.Provider value={{ theme, size, align, foot, inline, footRow, titleLine, kitTitle: titles > 0, titleShown }}>
       <View
         testID={testID}
         style={[
@@ -138,9 +164,12 @@ function EmptyMessageTitle({
   /** Over the title's own type: a brand's display face at its size and line (`fontFamily`, `fontSize`, `lineHeight`). */
   style?: StyleProp<TextStyle>
 }) {
-  const { theme, size, align } = useEmpty("EmptyMessage.Title")
+  const { theme, size, align, titleLine, titleShown } = useEmpty("EmptyMessage.Title")
+  // Before the first paint, so the description's gap comes with the title
+  const told = titleLine != null
+  useLayoutEffect(() => (told ? titleShown() : undefined), [told, titleShown])
   const compact = size === "sm"
-  const type = titleType(theme, compact)
+  const type = titleLine ?? titleType(theme, compact)
   return (
     <Text
       accessibilityRole="header"
@@ -165,7 +194,7 @@ function titleType(theme: Theme, compact: boolean) {
 }
 
 function EmptyMessageDescription({ children }: { children: ReactNode }) {
-  const { theme, size, align } = useEmpty("EmptyMessage.Description")
+  const { theme, size, align, titleLine, kitTitle } = useEmpty("EmptyMessage.Description")
   // Android's empty view: the description 14 in the gray text, 8 under the title
   const type = theme.isAndroid
     ? { fontSize: 14, lineHeight: 20 }
@@ -174,9 +203,12 @@ function EmptyMessageDescription({ children }: { children: ReactNode }) {
       : { fontSize: theme.length("--empty-message-description-size", 17), lineHeight: theme.length("--empty-message-description-leading", 25) }
   const compact = size === "sm"
   // Under the title as the platform sets it (Android 8, iOS 1; a compact title keeps 4 under it, the web's, so a title
-  // alone keeps it too), and as far under the title's words as under its own first line's at least (titleDescriptionGap)
+  // alone keeps it too), and as far under the title's words as under its own first line's at least (titleDescriptionGap),
+  // measured on the title the app sets when it says so. The compact Title's own spacing(1) comes off it, and only the
+  // Title's: a title of the app's own (told by `titleLine`, with no Title in the message) keeps none under it
   const own = compact ? space(theme, 1) : theme.isAndroid ? 8 : 1
-  const gap = titleDescriptionGap(theme, titleType(theme, compact), type, own) - (compact ? space(theme, 1) : 0)
+  const lent = compact && (titleLine == null || kitTitle) ? space(theme, 1) : 0
+  const gap = titleDescriptionGap(theme, titleLine ?? titleType(theme, compact), type, own) - lent
   return (
     <Text
       color={theme.isAndroid ? "secondary" : compact ? theme.colors.textTertiary : theme.color("--empty-message-description-color", theme.colors.labelSecondary)}

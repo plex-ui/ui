@@ -4,6 +4,7 @@
   "pages": [
     "index",
     "action-sheet",
+    "action-tiles",
     "alert",
     "avatar",
     "badge",

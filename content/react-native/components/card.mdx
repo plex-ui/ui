@@ -191,6 +191,17 @@ import { Clock } from "@plexui/react-native/icons"
 | `Card.Value` | `children`, `style`, `testID` | A figure at the end of the header, in the accent |
 | `Card.Group` | `children`, `joined` (default `true`), `style`, `testID` | Cards joined in one inset grouped section with hairlines between them, or `--card-group-gap` apart |
 
+### useCardMetrics
+
+`useCardMetrics(size)` returns `{ inset, gap, radius }`: `cardMetrics`'s two for the size, and `radius`, the corner of a card standing alone on this platform (iOS `--card-radius`, 26; Android 16dp, or a brand's `--card-radius` when it sets one), for a block of the app's own laid beside cards, as a photo with the cards' corners.
+
+```tsx
+import { useCardMetrics } from "@plexui/react-native"
+
+const { radius } = useCardMetrics()
+<Image source={photo} style={{ borderRadius: radius }} />
+```
+
 ### cardMetrics
 
 `cardMetrics(theme, size)` returns `{ inset, gap }` for a size: `inset`, the room inside the card's edge (a ghost card keeps none; a picture's caption keeps it), and `gap`, the room between its parts (on iOS the spacing steps 12, 16 and 20; on Android three quarters of the inset). A part that keeps room of its own inside its frame can give some of the gap back with them:

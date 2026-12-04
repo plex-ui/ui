@@ -1661,3 +1661,26 @@ test("a message's menu opened by a hold leaves the composer its focus", async ({
   await page.keyboard.press("Escape")
   await expect(field).toBeFocused()
 })
+
+/**
+ * A bubble's pure shapes (the tail, the service capsule, the thread's arrow, the checks, the sending clock) are hidden
+ * from assistive technology: the words and the bubble's name carry their meaning, and a check for text over symbols
+ * finds none under the words.
+ */
+for (const platform of ["ios", "android"] as const)
+  test(`a bubble's shapes are hidden from assistive technology (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "chat" })
+    const shown = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid$="-bubble"] svg, [data-testid^="group-service"] svg, [data-testid="probe-sending"] svg')]
+          // a reaction's capsule is a button of its own, named for who reacted
+          .filter((svg) => svg.closest('[aria-hidden="true"]') == null && svg.closest('[data-testid*="-reacted-"]') == null)
+          .map((svg) => svg.closest("[data-testid]")?.getAttribute("data-testid")),
+      )
+    const drawn = await page.locator('[data-testid$="-bubble"] svg, [data-testid^="group-service"] svg').count()
+    expect(drawn).toBeGreaterThan(platform === "ios" ? 10 : 5)
+    expect(await shown()).toEqual([])
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await expect(page.getByTestId("probe-sending").locator("svg").first()).toBeAttached()
+    expect(await shown()).toEqual([])
+  })

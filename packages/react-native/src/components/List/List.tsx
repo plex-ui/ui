@@ -1,5 +1,5 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type RefObject } from "react"
-import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Pressable } from "../../internal/Pressable"
 import CheckMd from "../../icons/plex/CheckMd"
@@ -29,7 +29,7 @@ import { Text } from "../Text/Text"
 import { Menu, hasCheckedItems } from "../Menu/Menu"
 import { MaterialExpandMore } from "../Icon/material"
 import { stiffSpring } from "../../internal/motion"
-import { titleDescriptionGap } from "../../internal/titleGap"
+import { rowDescriptionGap, titleDescriptionGap } from "../../internal/titleGap"
 
 export type ListProps = {
   children: ReactNode
@@ -261,6 +261,9 @@ export function List({
   style,
 }: ListProps) {
   const theme = useTheme()
+  // Native text grows with the system's font size (the web's does not): an Android header's step reads its lines as drawn
+  const { fontScale } = useWindowDimensions()
+  const textScale = Platform.OS === "web" ? 1 : fontScale
   // In a ListStack the section tells its place its shape, so a List inside a component of the app's own is spaced too
   const shape = shapeOf({ header, description, action, footer, error, headerProminence })
   const host = useRef<ComponentRef<typeof View>>(null)
@@ -341,7 +344,19 @@ export function List({
           {description != null ? (
             <Text
               color={theme.colors.labelSecondary}
-              style={[styles.androidDescriptionLine, plain ? styles.androidDescriptionPlain : header == null ? styles.androidDescriptionAlone : null]}
+              style={[
+                styles.androidDescriptionLine,
+                plain ? styles.androidDescriptionPlain : header == null ? styles.androidDescriptionAlone : null,
+                // Under the header by its padding (6; a plain list's band header centred in its 32 band, 10 more), further
+                // only by a step a brand sets (titleDescriptionGap), the lines as large as the system's text draws them
+                header != null
+                  ? {
+                      marginTop: plain
+                        ? headerStep(theme, styles.androidBandText, (32 - styles.androidBandText.lineHeight * textScale) / 2 + 10, textScale)
+                        : headerStep(theme, increased ? styles.androidHeaderIncreased : styles.androidHeaderTitleType, 6, textScale),
+                    }
+                  : null,
+              ]}
             >
               {description}
             </Text>
@@ -1525,10 +1540,11 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   const labelType = { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
   const descriptionLine = theme.length("--field-row-description-line-height", 20)
   const descriptionType = { fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: descriptionLine }
-  // Settings' label and description touch, line box to line box; the description stands as far under the label's words
-  // as under its own first line's at least (titleDescriptionGap), the room taken from the row's padding, so a two-line
-  // row stays 62
-  const descriptionGap = description != null ? titleDescriptionGap(theme, labelType, descriptionType, 0) : 0
+  // Settings' label and description touch, line box to line box (`--list-row-description-gap`, 0); the description
+  // stands as far under the label's words as under its own first line's at least (titleDescriptionGap), that room taken
+  // from the row's padding, so a two-line row stays 62; a gap a brand sets past it makes the row taller
+  const rowGap = description != null ? rowDescriptionGap(theme, labelType, descriptionType) : { gap: 0, settled: 0 }
+  const descriptionGap = rowGap.gap
   // A label alone stands centred in the row's 52; one that wraps keeps 13.83 above and below, as an iOS 27.2 List row
   // whose label wraps (71.67 for two lines, with a checkmark at its end, a chevron or nothing; filmed 28.11). It was 4
   // beside a control, so two lines filled a 52 row edge to edge (owner, 28.11: «сломана высота»).
@@ -1537,7 +1553,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   const descriptionPadding = theme.length("--field-row-description-padding-block", 10)
   const textPadding =
     description != null
-      ? (formRow ? descriptionPadding : Math.max(descriptionPadding, (iosMinHeight(theme, true) - labelType.lineHeight - descriptionLine) / 2)) - descriptionGap / 2
+      ? (formRow ? descriptionPadding : Math.max(descriptionPadding, (iosMinHeight(theme, true) - labelType.lineHeight - descriptionLine) / 2)) - rowGap.settled / 2
       : Math.max(theme.length("--field-row-text-padding-block", 12), 83 / 6)
   // A field at the end fills the room after the label (`RowEnd.fill`)
   const [fill, setFill] = useState(false)
@@ -1735,6 +1751,8 @@ function AndroidContent({
   last,
 }: ContentProps & { leadingColor?: string; leadingMark?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
+  // The description 4 under the label (the column's gap), or what a brand sets (`--list-row-description-gap-android`)
+  const androidDescriptionGap = description != null ? rowDescriptionGap(theme, styles.androidLabel, styles.androidDescription).gap - 4 : 0
   // A disabled row fades to half, as Android's rows do
   const dim = (color: string) => (disabled ? withAlpha(color, 0.5) : color)
   const danger = dangerText(theme)
@@ -1817,11 +1835,13 @@ function AndroidContent({
           </Text>
         ) : null}
         {description != null ? (
+          // 4 under the label (`--list-row-description-gap-android`), as far under its words as under its own first line's
+          // at least (titleDescriptionGap); a larger gap a brand sets makes the row taller
           <FieldDescription
             nativeID={fieldDescription?.descriptionId ?? descriptionId}
             color={dim(theme.colors.labelSecondary)}
-            style={styles.androidDescription}
-            containerStyle={disabled ? { opacity: 0.5 } : undefined}
+            style={[styles.androidDescription, { marginTop: androidDescriptionGap }]}
+            containerStyle={{ marginTop: androidDescriptionGap, opacity: disabled ? 0.5 : 1 }}
           >
             {description}
           </FieldDescription>
@@ -1866,6 +1886,18 @@ function AndroidContent({
   )
 }
 
+/** An Android section's description line under its header: 14 on an 18 line. */
+const ANDROID_GROUP_DESCRIPTION = { fontSize: 14, lineHeight: 18 }
+
+/**
+ * What an Android section's description adds to the gap its header already leaves (`kept`), for a brand's step: the
+ * lines `scale` times their size, as the system's font size draws them.
+ */
+const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number }, kept: number, scale: number) => {
+  const grown = (line: { fontSize: number; lineHeight: number }) => ({ fontSize: line.fontSize * scale, lineHeight: line.lineHeight * scale })
+  return Math.max(0, titleDescriptionGap(theme, grown(header), grown(ANDROID_GROUP_DESCRIPTION), kept) - kept)
+}
+
 const styles = StyleSheet.create({
   // Select's row chevrons (Select.tsx rowChevrons)
   pickerChevrons: { width: 8.5, height: 22, marginStart: -2, marginEnd: 2, alignItems: "center", justifyContent: "center", overflow: "visible" },
@@ -1889,7 +1921,7 @@ const styles = StyleSheet.create({
   androidCard: { borderRadius: ANDROID_CARD_RADIUS, overflow: "hidden" },
   // The header: 15/20 Medium 14 under the card's top and 21 in, 6 under it to close its 40dp line
   androidHeader: { minHeight: 40, paddingHorizontal: ANDROID_INSET, paddingTop: 14, paddingBottom: 6, fontSize: 15, lineHeight: 20 },
-  androidDescriptionLine: { paddingHorizontal: ANDROID_INSET, paddingBottom: 6, fontSize: 14, lineHeight: 18 },
+  androidDescriptionLine: { paddingHorizontal: ANDROID_INSET, paddingBottom: 6, ...ANDROID_GROUP_DESCRIPTION },
   androidDescriptionAlone: { paddingTop: 14 },
   androidFooterType: { fontSize: 14, lineHeight: 18 },
   androidFooterLayout: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 17 },
