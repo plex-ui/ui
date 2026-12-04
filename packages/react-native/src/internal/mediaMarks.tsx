@@ -11,10 +11,11 @@ import { useReduceTransparency } from "./reduceTransparency"
  */
 
 type Node = ComponentRef<typeof View>
-type Mark = RefObject<Node | null>
+/** A mark's node and its corners' radius (a capsule's, half its height, where it gives none) */
+type Mark = { node: RefObject<Node | null>; round: RefObject<number | undefined> }
 
-/** Where a mark stands over a box, in the box's points: a capsule (a circle where it is square) */
-export type MarkHole = { x: number; y: number; width: number; height: number }
+/** Where a mark stands over a box, in the box's points, and its corners' radius: a capsule where `round` is left out */
+export type MarkHole = { x: number; y: number; width: number; height: number; round?: number }
 
 export type MediaMarks = {
   add: (mark: Mark) => () => void
@@ -50,14 +51,17 @@ export function createMediaMarks(): MediaMarks {
 export const MediaMarksContext = createContext<MediaMarks | null>(null)
 
 /**
- * A mark over a picture: its node, and its word to the marks when it may have moved: on its layout, and on every
- * render, as a browser reports a new size and no new place alone (a MediaBadge given another corner)
+ * A mark over a picture with corners of `round` (a capsule's when left out): its node, and its word to the marks when
+ * it may have moved: on its layout, and on every render, as a browser reports a new size and no new place alone (a
+ * MediaBadge given another corner)
  */
-export function useMediaMark() {
+export function useMediaMark(round?: number) {
   const marks = useContext(MediaMarksContext)
   const ref = useRef<Node>(null)
-  useEffect(() => marks?.add(ref), [marks])
+  const corners = useRef<number | undefined>(round)
+  useEffect(() => marks?.add({ node: ref, round: corners }), [marks])
   useEffect(() => {
+    corners.current = round
     marks?.changed()
   })
   return { ref, onLayout: marks ? () => marks.changed() : undefined }
@@ -71,7 +75,13 @@ const near = (a: MarkHole[], b: MarkHole[]) =>
   a.length === b.length &&
   a.every((one, index) => {
     const other = b[index]
-    return Math.abs(one.x - other.x) < 0.5 && Math.abs(one.y - other.y) < 0.5 && Math.abs(one.width - other.width) < 0.5 && Math.abs(one.height - other.height) < 0.5
+    return (
+      Math.abs(one.x - other.x) < 0.5 &&
+      Math.abs(one.y - other.y) < 0.5 &&
+      Math.abs(one.width - other.width) < 0.5 &&
+      Math.abs(one.height - other.height) < 0.5 &&
+      one.round === other.round
+    )
   })
 
 /**
@@ -91,17 +101,19 @@ export function useMarkHoles(box: RefObject<Node | null>, active: boolean, width
     let turn = 0
     const measure = () => {
       const own = box.current
-      const nodes = marks.list().flatMap((mark) => (mark.current ? [mark.current] : []))
+      const shown = marks.list().flatMap((mark) => (mark.node.current ? [{ node: mark.node.current, round: mark.round.current }] : []))
       const mine = ++turn
-      if (own == null || nodes.length === 0) {
+      if (own == null || shown.length === 0) {
         setHoles((last) => (last.length === 0 ? last : []))
         return
       }
-      void Promise.all([measured(own), ...nodes.map(measured)]).then(([frame, ...rects]) => {
+      void Promise.all([measured(own), ...shown.map((mark) => measured(mark.node))]).then(([frame, ...rects]) => {
         if (!live || mine !== turn || frame == null || !(width > 0) || !(height > 0)) return
         const sx = frame.width / width
         const sy = frame.height / height
-        const next = rects.flatMap((rect) => (rect ? [{ x: (rect.x - frame.x) / sx, y: (rect.y - frame.y) / sy, width: rect.width / sx, height: rect.height / sy }] : []))
+        const next = rects.flatMap((rect, index) =>
+          rect ? [{ x: (rect.x - frame.x) / sx, y: (rect.y - frame.y) / sy, width: rect.width / sx, height: rect.height / sy, round: shown[index].round }] : [],
+        )
         setHoles((last) => (near(last, next) ? last : next))
       })
     }
@@ -124,13 +136,14 @@ const intensityOf = (radius: number) => Math.max(0, Math.min(100, Math.round(rad
  * The blur under a mark's fill, its corners the mark's: `--message-media-blur` (10px; 0 for none) in a browser and on
  * an iPhone with expo-blur, as the messenger stands its marks over media on a blurred backdrop. Android's views blur
  * nothing under them, nor does Reduce Transparency: the fill alone stands there, a Spoiler's dust kept out from under it.
- * With `fill` the fill is drawn over the blur, so the blur takes in the picture alone and the fill stays as it is.
+ * With `fill` the fill is drawn over the blur, so the blur takes in the picture alone and the fill stays as it is;
+ * `corners` are the mark's own radii where its style gives them.
  */
-export function MarkBlur({ radius, fill }: { radius: number; fill?: string }) {
+export function MarkBlur({ radius, corners, fill }: { radius: number; corners?: ViewStyle; fill?: string }) {
   const theme = useTheme()
   const reduced = useReduceTransparency()
   const blur = theme.length("--message-media-blur", 10)
-  const shape = [StyleSheet.absoluteFill, { borderRadius: radius }]
+  const shape = [StyleSheet.absoluteFill, { borderRadius: radius }, corners]
   const module = Platform.OS === "ios" ? blurModule() : null
   const filter = `blur(${blur}px)`
   const blurred =
@@ -147,4 +160,29 @@ export function MarkBlur({ radius, fill }: { radius: number; fill?: string }) {
       {fill != null ? <View pointerEvents="none" style={[shape, { backgroundColor: fill }]} /> : null}
     </>
   )
+}
+
+const RADII = [
+  "borderRadius",
+  "borderTopLeftRadius",
+  "borderTopRightRadius",
+  "borderBottomLeftRadius",
+  "borderBottomRightRadius",
+  "borderTopStartRadius",
+  "borderTopEndRadius",
+  "borderBottomStartRadius",
+  "borderBottomEndRadius",
+] as const
+
+/** The corner radii a mark's style sets (for its fill and blur), and the least of them (for the dust it keeps clear of) */
+export function markCorners(style: Readonly<Partial<ViewStyle>> | null | undefined): { corners: ViewStyle; round: number | undefined } {
+  const corners: Record<string, unknown> = {}
+  let round: number | undefined
+  for (const key of RADII) {
+    const value = style?.[key]
+    if (typeof value !== "number") continue
+    corners[key] = value
+    round = round == null ? value : Math.min(round, value)
+  }
+  return { corners: corners as ViewStyle, round }
 }

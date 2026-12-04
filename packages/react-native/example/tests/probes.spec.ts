@@ -707,6 +707,16 @@ for (const platform of ["ios", "android"] as const) {
     }
     expect(await spread("hidden-marks")).toBeLessThan(48)
     expect(await spread("hidden-marks-flat")).toBeGreaterThan(100)
+    // A mark of the app's shape keeps it: its fill and blur in corners of 4, the dust out from under all of it
+    await page.getByTestId("hidden-marks-square").scrollIntoViewIfNeeded()
+    const square = await box(page, "hidden-marks-square-badge")
+    const layers = await page.getByTestId("hidden-marks-square-badge").evaluate((node) =>
+      [...node.children].map((child) => getComputedStyle(child)).filter((style) => style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.backdropFilter !== "none").map((style) => style.borderTopLeftRadius),
+    )
+    expect(layers).toEqual(["4px", "4px"])
+    await expect
+      .poll(async () => (await dots("hidden-marks-square")).filter((dot) => dot.x > square.left - dot.r && dot.x < square.right + dot.r && dot.y > square.top - dot.r && dot.y < square.bottom + dot.r).length)
+      .toBe(0)
     // The fill over the blur, not taken into it: 30% black over white is 178 at the capsule's middle and by its end
     await page.getByTestId("white-marks").scrollIntoViewIfNeeded()
     const white = await box(page, "white-marks-badge")

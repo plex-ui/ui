@@ -59,7 +59,7 @@ function seeded(seed: number) {
 function underMark(x: number, y: number, r: number, holes: MarkHole[]) {
   const reach = r + INK.DRIFT
   return holes.some((hole) => {
-    const round = Math.min(hole.width, hole.height) / 2
+    const round = Math.min(hole.round ?? Infinity, hole.width / 2, hole.height / 2)
     const nearX = Math.max(hole.x + round, Math.min(x, hole.x + hole.width - round))
     const nearY = Math.max(hole.y + round, Math.min(y, hole.y + hole.height - round))
     return Math.hypot(x - nearX, y - nearY) < round + reach
@@ -76,8 +76,8 @@ function dust(shape: string) {
   const cover = mode === "cover"
   const holes: MarkHole[] = marks
     ? marks.split(";").map((hole) => {
-        const [x, y, width, tall] = hole.split(",").map(Number)
-        return { x, y, width, height: tall }
+        const [x, y, width, tall, round] = hole.split(",").map(Number)
+        return { x, y, width, height: tall, round: Number.isNaN(round) ? undefined : round }
       })
     : []
   const widths = measures ? measures.split(",").map(Number) : []
@@ -142,7 +142,9 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
   const round = (n: number) => Math.round(n * 10) / 10
   // Over a message's picture its marks stand over the dust: right to left the dots are drawn mirrored, so are the marks
   const holes = useMarkHoles(ref, cover, width, boxHeight)
-  const marks = holes.map((hole) => [rtl ? width - hole.x - hole.width : hole.x, hole.y, hole.width, hole.height].map(round).join(",")).join(";")
+  const marks = holes
+    .map((hole) => [rtl ? width - hole.x - hole.width : hole.x, hole.y, hole.width, hole.height, ...(hole.round != null ? [hole.round] : [])].map(round).join(","))
+    .join(";")
   // The lines, their line height and size, as one key: the same dust for the same lines on every render; over a box, the
   // box as one line its height tall, and the marks over it
   const shape = cover ? `${round(width)}|${round(boxHeight)}|0|cover|${marks}` : `${widths.map(round).join(",")}|${lineHeight}|${fontSize}`
