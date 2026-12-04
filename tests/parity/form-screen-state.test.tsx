@@ -6,6 +6,10 @@ import { createDemoControlChannel, DemoControlHostContext } from '../../componen
 
 vi.mock('@plexui/ui/hooks/useBreakpoints', () => ({ useBreakpoint: () => false }));
 
+// Each test drives a whole demo through some twenty role queries over the page. jsdom computes the style of what every
+// query reads, so one test takes about 4s here and ran past the default 5s on a shared CI runner.
+vi.setConfig({ testTimeout: 20_000 });
+
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 });

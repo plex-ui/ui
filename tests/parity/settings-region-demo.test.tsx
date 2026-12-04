@@ -49,6 +49,16 @@ async function mount(framework: 'React' | 'Vue') {
   return within(document.body);
 }
 
+// The sheet's rows read off the DOM by their country. A role query by name computes the style of every row and what it
+// holds, which jsdom does slowly: seconds over some 200 countries, past the timeout on a CI runner.
+const rows = (sheet: HTMLElement) => [...sheet.querySelectorAll<HTMLElement>('[role="radio"]')];
+const country = (radio: HTMLElement) => radio.getAttribute('aria-label') ?? radio.closest('[data-row]')?.textContent ?? '';
+function row(sheet: HTMLElement, name: string) {
+  const found = rows(sheet).filter((radio) => country(radio) === name);
+  expect(found).toHaveLength(1);
+  return found[0];
+}
+
 test('the search narrows the countries to the names that hold it, sections without a match drop out', () => {
   expect(filterRegions('ger')).toEqual([{ letter: 'G', names: ['Germany'] }]);
   expect(filterRegions('  ').length).toBeGreaterThan(10);
@@ -62,12 +72,12 @@ for (const framework of ['React', 'Vue'] as const) describe(`${framework} long c
     const trigger = ui.getByRole('button', { name: 'Region: Spain' });
     await interact(() => fireEvent.click(trigger));
     const sheet = await waitFor(() => ui.getByRole('dialog', { name: 'Select Region' }));
-    expect(within(sheet).getByRole('radio', { name: 'Spain' }).getAttribute('aria-checked')).toBe('true');
+    expect(row(sheet, 'Spain').getAttribute('aria-checked')).toBe('true');
     expect(within(sheet).getByRole('textbox', { name: 'Search regions' })).toBeTruthy();
     await interact(() => fireEvent.change(within(sheet).getByRole('textbox', { name: 'Search regions' }), { target: { value: 'ger' } }));
     if (framework === 'Vue') await interact(() => fireEvent.input(within(sheet).getByRole('textbox', { name: 'Search regions' }), { target: { value: 'ger' } }));
-    await waitFor(() => expect(within(sheet).getAllByRole('radio').map((radio) => radio.getAttribute('aria-label') ?? radio.closest('[data-row]')?.textContent)).toEqual(['Germany']));
-    await interact(() => fireEvent.click(within(sheet).getByRole('radio', { name: 'Germany' })));
+    await waitFor(() => expect(rows(sheet).map(country)).toEqual(['Germany']));
+    await interact(() => fireEvent.click(row(sheet, 'Germany')));
     await waitFor(() => expect(ui.queryByRole('dialog', { name: 'Select Region' })).toBeNull());
     expect(ui.getByRole('button', { name: 'Region: Germany' })).toBeTruthy();
   });
@@ -76,18 +86,18 @@ for (const framework of ['React', 'Vue'] as const) describe(`${framework} long c
     const ui = await mount(framework);
     await interact(() => fireEvent.click(ui.getByRole('button', { name: 'Region: Spain' })));
     let sheet = await waitFor(() => ui.getByRole('dialog', { name: 'Select Region' }));
-    await interact(() => fireEvent.click(within(sheet).getByRole('radio', { name: 'Spain' })));
+    await interact(() => fireEvent.click(row(sheet, 'Spain')));
     await waitFor(() => expect(ui.queryByRole('dialog', { name: 'Select Region' })).toBeNull());
     await interact(() => fireEvent.click(ui.getByRole('button', { name: 'Region: Spain' })));
     sheet = await waitFor(() => ui.getByRole('dialog', { name: 'Select Region' }));
     const search = within(sheet).getByRole('textbox', { name: 'Search regions' });
     await interact(() => { fireEvent.change(search, { target: { value: 'fra' } }); fireEvent.input(search, { target: { value: 'fra' } }); });
-    await interact(() => fireEvent.click(within(sheet).getByRole('radio', { name: 'France' })));
+    await interact(() => fireEvent.click(row(sheet, 'France')));
     await waitFor(() => expect(ui.queryByRole('dialog', { name: 'Select Region' })).toBeNull());
     await interact(() => fireEvent.click(ui.getByRole('button', { name: 'Region: France' })));
     sheet = await waitFor(() => ui.getByRole('dialog', { name: 'Select Region' }));
     expect((within(sheet).getByRole('textbox', { name: 'Search regions' }) as HTMLInputElement).value).toBe('');
-    expect(within(sheet).getAllByRole('radio').length).toBeGreaterThan(30);
+    expect(rows(sheet).length).toBeGreaterThan(30);
   }, 20_000); // two sheet opens and a list of every country: slow on CI runners
 
   test('on a desktop the search stands over the list, one search only', async () => {
