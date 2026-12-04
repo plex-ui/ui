@@ -17,7 +17,14 @@ type DomNode = {
 type DomWindow = {
   innerWidth: number
   innerHeight: number
-  getComputedStyle: (node: DomNode) => { overflowX: string; overflowY: string }
+  getComputedStyle: (node: DomNode) => {
+    overflowX: string
+    overflowY: string
+    borderTopLeftRadius: string
+    borderTopRightRadius: string
+    borderBottomLeftRadius: string
+    borderBottomRightRadius: string
+  }
   addEventListener: (type: string, listener: () => void, options?: { passive?: boolean }) => void
   removeEventListener: (type: string, listener: () => void) => void
   requestAnimationFrame: (callback: () => void) => number
@@ -120,10 +127,12 @@ function placeLayer(target: DomNode, at: Insets, radius: number) {
  * ends at the clip mirrors what shows at its edge instead. `clipped` moves the glass's blur to a layer of its own,
  * `setLayer` takes that layer's node, whose insets follow the scroll frame by frame, and a move by a transform above it
  * (the screen it is on pushed aside and back). Glass in no scroller (a bar, a tab bar, under clips that do not scroll)
- * is left as it is.
+ * is left as it is. `roundClip` tells whether a clip above it has round corners (a sheet's top, a bubble): Chromium
+ * draws a backdrop filter with a mask under such a clip as a flat gray square, so the glass draws no masked layer there.
  */
 export function useVisibleBackdrop(enabled: boolean, radius: number) {
   const node = useRef<DomNode | null>(null)
+  const [rounded, setRounded] = useState(false)
   const layer = useRef<DomNode | null>(null)
   const insets = useRef<Insets | null>(null)
   const shape = useRef(radius)
@@ -134,6 +143,13 @@ export function useVisibleBackdrop(enabled: boolean, radius: number) {
   }, [radius])
   const [clipped, setClipped] = useState(false)
   const web = Platform.OS === "web" && enabled
+  // Before the first paint, so glass under a rounded clip never draws its masked layers
+  useLayoutEffect(() => {
+    const own = node.current
+    const view = (globalThis as unknown as { window?: DomWindow }).window
+    if (!web || own == null || view == null || typeof own.getBoundingClientRect !== "function") return
+    setRounded(scrollers(own, view).clips.some((clip) => roundCorners(view.getComputedStyle(clip))))
+  }, [web])
   useEffect(() => {
     const own = node.current
     const view = (globalThis as unknown as { window?: DomWindow }).window
@@ -177,5 +193,10 @@ export function useVisibleBackdrop(enabled: boolean, radius: number) {
     layer.current = target
     if (target != null && insets.current != null) placeLayer(target, insets.current, shape.current)
   }
-  return { node, setLayer, clipped: web && clipped }
+  return { node, setLayer, clipped: web && clipped, roundClip: web && rounded }
+}
+
+/** Whether a clip's corners are round: Chromium draws a masked backdrop filter under it as a gray square */
+function roundCorners(style: ReturnType<DomWindow["getComputedStyle"]>) {
+  return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius].some((radius) => parseFloat(radius) > 0)
 }

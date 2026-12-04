@@ -549,7 +549,7 @@ export function Glass({
   const overrides = useThemeOverrides()
   const native = liquidGlassModule()
   // On the web, glass a scroller cuts off blurs only the part that shows (visibleBackdrop)
-  const { node: backdropNode, clipped: backdropClipped, setLayer: setBackdropLayer } = useVisibleBackdrop(Platform.OS === "web" && native == null && !reduceTransparency, radius)
+  const { node: backdropNode, clipped: backdropClipped, setLayer: setBackdropLayer, roundClip } = useVisibleBackdrop(Platform.OS === "web" && native == null && !reduceTransparency, radius)
   // The corners are physical. iOS 26's GlassView reads them so; a View on a phone in a right-to-left layout that swaps
   // left and right reads `left` as the start edge, so they turn there
   const swapped = native == null && Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
@@ -624,7 +624,9 @@ export function Glass({
     }
     const clearShadow = clearLight && shadowToken == null && overrides?.["--mobile-glass-clear-shadow"] == null ? clearToken(WEB_CLEAR.shadow) : boxShadow
     const lightToken = theme.token(WEB_CLEAR.light)
-    const light = clearLight && !(typeof lightToken === "string" && lightToken.trim() === "none")
+    // Under a clip with round corners (a sheet's top, a card) Chromium draws a backdrop filter with a mask as a flat gray
+    // square, the glass's fill and corners lost: there clear glass draws no light, its sides a shadow, and blurs on itself
+    const light = clearLight && !roundClip && !(typeof lightToken === "string" && lightToken.trim() === "none")
     // The side lines from what is under them, unless a theme sets the clear glass's shadow
     const ownSides = light && clearShadow === WEB_CLEAR.shadow.value && typeof theme.token(WEB_CLEAR.shadow.token) !== "string"
     // A see-through tint (a popover's own surface) is the plain glass, with its own shadow
@@ -651,7 +653,7 @@ export function Glass({
     // element is a group of its own), lighting black more than a gray, where iOS lights a gray more. A glass that fades
     // keeps the blur on itself (an element under an opacity leaves a blur inside it nothing to blur)
     const flatStyle = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
-    const layered = clearLight && !backdropClipped && !("opacity" in flatStyle)
+    const layered = clearLight && !roundClip && !backdropClipped && !("opacity" in flatStyle)
     const blurred = !backdropClipped && !layered
     // Fade the filtering element itself: opacity on its parent would stop it reading the backdrop.
     const filterFade = filterOpacity == null ? null : { opacity: Math.max(0, Math.min(1, filterOpacity)) }
@@ -764,7 +766,7 @@ export function Glass({
         {layeredShadow && layeredShadow !== "none" ? (
           <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style), { boxShadow: layeredShadow } as ViewStyle]} />
         ) : null}
-        {liquid && lensFilter !== "none" && !backdropClipped ? (
+        {liquid && lensFilter !== "none" && !backdropClipped && !roundClip ? (
           <View
             pointerEvents="none"
             aria-hidden

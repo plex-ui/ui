@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type RefObject } from "react"
-import { Platform, StyleSheet, View, type ViewStyle } from "react-native"
+import { Platform, StyleSheet, View, type LayoutChangeEvent, type ViewStyle } from "react-native"
 import { useTheme } from "../theme/ThemeProvider"
 import { blurModule } from "./optional"
 import { useReduceTransparency } from "./reduceTransparency"
@@ -11,8 +11,11 @@ import { useReduceTransparency } from "./reduceTransparency"
  */
 
 type Node = ComponentRef<typeof View>
-/** A mark's node and its corners' radius (a capsule's, half its height, where it gives none) */
-type Mark = { node: RefObject<Node | null>; round: RefObject<number | undefined> }
+/**
+ * A mark's node, its corners' radius (a capsule's, half its height, where it gives none) and its size as laid out, which
+ * against its size in the window tells its own scale (a transform of its own), the radius's too
+ */
+type Mark = { node: RefObject<Node | null>; round: RefObject<number | undefined>; size: RefObject<number | null> }
 
 /** Where a mark stands over a box, in the box's points, and its corners' radius: a capsule where `round` is left out */
 export type MarkHole = { x: number; y: number; width: number; height: number; round?: number }
@@ -59,12 +62,17 @@ export function useMediaMark(round?: number) {
   const marks = useContext(MediaMarksContext)
   const ref = useRef<Node>(null)
   const corners = useRef<number | undefined>(round)
-  useEffect(() => marks?.add({ node: ref, round: corners }), [marks])
+  const tall = useRef<number | null>(null)
+  useEffect(() => marks?.add({ node: ref, round: corners, size: tall }), [marks])
   useEffect(() => {
     corners.current = round
     marks?.changed()
   })
-  return { ref, onLayout: marks ? () => marks.changed() : undefined }
+  const onLayout = (event: LayoutChangeEvent) => {
+    tall.current = event.nativeEvent.layout.height
+    marks?.changed()
+  }
+  return { ref, onLayout }
 }
 
 type Rect = { x: number; y: number; width: number; height: number }
@@ -101,7 +109,7 @@ export function useMarkHoles(box: RefObject<Node | null>, active: boolean, width
     let turn = 0
     const measure = () => {
       const own = box.current
-      const shown = marks.list().flatMap((mark) => (mark.node.current ? [{ node: mark.node.current, round: mark.round.current }] : []))
+      const shown = marks.list().flatMap((mark) => (mark.node.current ? [{ node: mark.node.current, round: mark.round.current, tall: mark.size.current }] : []))
       const mine = ++turn
       if (own == null || shown.length === 0) {
         setHoles((last) => (last.length === 0 ? last : []))
@@ -111,9 +119,13 @@ export function useMarkHoles(box: RefObject<Node | null>, active: boolean, width
         if (!live || mine !== turn || frame == null || !(width > 0) || !(height > 0)) return
         const sx = frame.width / width
         const sy = frame.height / height
-        const next = rects.flatMap((rect, index) =>
-          rect ? [{ x: (rect.x - frame.x) / sx, y: (rect.y - frame.y) / sy, width: rect.width / sx, height: rect.height / sy, round: shown[index].round }] : [],
-        )
+        const next = rects.flatMap((rect, index) => {
+          if (rect == null) return []
+          // A radius of the mark's own, in its points: scaled as the mark is against the box
+          const { round, tall } = shown[index]
+          const own = round != null && tall != null && tall > 0 ? (round * rect.height) / sy / tall : round
+          return [{ x: (rect.x - frame.x) / sx, y: (rect.y - frame.y) / sy, width: rect.width / sx, height: rect.height / sy, round: own }]
+        })
         setHoles((last) => (near(last, next) ? last : next))
       })
     }

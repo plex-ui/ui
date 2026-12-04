@@ -554,7 +554,7 @@ function AndroidPart({ shared, kind, first, open, setOpen, shown, filled, a11y, 
           </Text>
         </Pressable>
       ) : (
-        <Pressable {...a11y} disabled={disabled} onPress={() => setOpen(true)} testID={partID} style={[styles.field, look.box, { gap: look.gap, paddingEnd: 12 }]}>
+        <Pressable {...a11y} disabled={disabled} onPress={() => setOpen(true)} testID={partID} style={[styles.field, look.box, { gap: look.gap, paddingStart: look.gutter, paddingEnd: 12 }]}>
           <FieldOutline frame={look.frame} />
           <Text numberOfLines={1} color={filled ? look.text.color : look.placeholder} style={[styles.grow, { fontSize: look.text.fontSize, lineHeight: look.text.lineHeight }]}>
             {shown}

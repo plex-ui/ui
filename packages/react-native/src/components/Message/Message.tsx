@@ -1666,15 +1666,24 @@ function MessageMediaButton({ icon, size = "2xl", iconSize = "2xl", style, ...pr
     // The press gets the action's event, which stops and prevents as a touch's does
     return register({ label, run: (event) => press.current?.(event as unknown as GestureResponderEvent) })
   }, [offered, register, label])
-  // Round unless its style gives it corners of its own
+  // Round unless its style gives it corners of its own: the blur's others half its height, as the button's
   const { corners, round } = markCorners(StyleSheet.flatten(style))
   const { ref: markRef, onLayout } = useMediaMark(round)
+  const [half, setHalf] = useState(0)
   // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers. Its fill
   // stands over a blur of what is under it, a mark the picture's Spoiler keeps clear of
   return (
     <View>
-      <View ref={markRef} onLayout={onLayout} style={styles.markButton}>
-        <MarkBlur radius={9999} corners={corners} />
+      <View
+        ref={markRef}
+        onLayout={(event) => {
+          onLayout(event)
+          const next = event.nativeEvent.layout.height / 2
+          setHalf((last) => (Math.abs(last - next) < 0.25 ? last : next))
+        }}
+        style={styles.markButton}
+      >
+        <MarkBlur radius={half > 0 ? half : 9999} corners={corners} />
         <IconButton
           {...props}
           icon={white}

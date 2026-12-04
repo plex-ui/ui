@@ -2124,8 +2124,37 @@ function HiddenMediaProbe() {
           <Message.MediaBadge corner="bottom-start" style={{ height: 32, borderRadius: 4 }} testID="hidden-marks-square-badge">
             0:10
           </Message.MediaBadge>
+          {/* One corner of its own, the others the button's round */}
+          <View style={{ position: "absolute", top: 8, end: 8 }}>
+            <Message.MediaButton icon={<TablerFlameFilled />} accessibilityLabel="Open" style={{ borderTopLeftRadius: 12 }} testID="hidden-marks-square-button" />
+          </View>
         </View>
       </Message>
+      {/* Clear glass in the accent in a box with round corners that cuts what is past them: moved by a transform (a
+          sheet's panel), still, and square; Chromium drew a masked backdrop filter under such a clip as a gray square */}
+      {(["moved", "still", "square"] as const).map((kind) => (
+        <View
+          key={kind}
+          testID={`glass-clip-${kind}`}
+          style={{
+            height: 72,
+            borderTopLeftRadius: kind === "square" ? 0 : 38,
+            borderTopRightRadius: kind === "square" ? 0 : 38,
+            overflow: "hidden",
+            transform: kind === "still" ? undefined : [{ translateY: 0 }],
+            backgroundColor: "#ffffff",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            paddingHorizontal: 16,
+          }}
+        >
+          <Button color="primary" mobileMaterial="clear" testID={`glass-clip-${kind}-button`}>
+            Continue
+          </Button>
+          <IconButton icon={<Heart />} mobileMaterial="clear" accessibilityLabel="Like" testID={`glass-clip-${kind}-icon`} />
+        </View>
+      ))}
       {/* Over plain white: the capsule's fill as it is, to its edge */}
       <Message media accessibilityLabel="Photo" testID="white-marks">
         <View style={{ width: 120, height: 60, backgroundColor: "#ffffff" }}>
@@ -2186,6 +2215,7 @@ function stamp(date: Date) {
 }
 
 /** The last day one may choose: a date's wheels at their latest, and how they run on past it. */
+const FIELD_DAY = new Date(2026, 0, 15)
 const WHEELS_MAX = new Date(2006, 1, 28, 12, 0)
 /** The first day one may choose: on Android the day and month spinners stop there, and turn round off it. */
 const WHEELS_MIN = new Date(2005, 0, 1, 12, 0)
@@ -2207,6 +2237,8 @@ const WheelProbes = memo(function WheelProbes() {
   const [noon, setNoon] = useState(() => new Date(2026, 10, 13, 11, 30))
   return (
     <View style={{ gap: 8 }}>
+      {/* A date's field alone in a column: on Android the outlined field, its words in from its start */}
+      <DatePicker value={FIELD_DAY} onChange={() => undefined} locale="en-US" testID="field-alone" />
       <DatePicker display="wheels" value={latest} onChange={setLatest} max={WHEELS_MAX} locale="en-US" testID="wheels-max" />
       <Text testID="wheels-max-value">{stamp(latest)}</Text>
       <DatePicker display="wheels" value={free} onChange={setFree} locale="en-US" testID="wheels-free" />

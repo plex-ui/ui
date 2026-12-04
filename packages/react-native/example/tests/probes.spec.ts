@@ -714,6 +714,14 @@ for (const platform of ["ios", "android"] as const) {
       [...node.children].map((child) => getComputedStyle(child)).filter((style) => style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.backdropFilter !== "none").map((style) => style.borderTopLeftRadius),
     )
     expect(layers).toEqual(["4px", "4px"])
+    // A button with one corner of its own: its blur keeps that corner and the button's round at the others
+    const button = await box(page, "hidden-marks-square-button")
+    const blurCorners = await page.getByTestId("hidden-marks-square-button").evaluate((node) => {
+      const blur = [...node.parentElement!.children].map((child) => getComputedStyle(child)).find((style) => style.backdropFilter !== "none")!
+      return [blur.borderTopLeftRadius, blur.borderBottomRightRadius]
+    })
+    expect(blurCorners[0]).toBe("12px")
+    expect(parseFloat(blurCorners[1])).toBeCloseTo(button.height / 2, 0)
     await expect
       .poll(async () => (await dots("hidden-marks-square")).filter((dot) => dot.x > square.left - dot.r && dot.x < square.right + dot.r && dot.y > square.top - dot.r && dot.y < square.bottom + dot.r).length)
       .toBe(0)
@@ -725,6 +733,33 @@ for (const platform of ["ios", "android"] as const) {
       [Math.round((white.left + white.width / 2) * scale), Math.round((white.top + 2) * scale)],
     ])
     for (const color of ends) for (const channel of color) expect(Math.abs(channel - 178)).toBeLessThan(5)
+  })
+
+  test(`a date's field alone stands its words in from its start, as an outlined Input's (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const field = page.getByTestId("field-alone-date")
+    await field.scrollIntoViewIfNeeded()
+    const [frame, words] = await Promise.all([
+      field.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+      field.getByText("Jan", { exact: false }).first().evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
+    ])
+    // Android: the outlined field's gutter, 14 (Input's); iOS: its capsule centers the words
+    if (platform === "android") expect(words.left - frame.left).toBeCloseTo(14, 0)
+    else expect(words.left - frame.left).toBeGreaterThan(4)
+  })
+
+  test(`clear glass under a clip with round corners keeps its shape and fill on the web (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("glass-clip-square").scrollIntoViewIfNeeded()
+    await page.getByTestId("glass-clip-moved").scrollIntoViewIfNeeded()
+    const scale = await page.evaluate(() => window.devicePixelRatio)
+    // Past the round button's corner the clip's white shows, under a clip moved by a transform, a still one and a square
+    // one alike (Chromium drew a masked backdrop filter under a round clip as a gray square)
+    for (const kind of ["moved", "still", "square"]) {
+      const icon = await box(page, `glass-clip-${kind}-icon`)
+      const [corner] = await pixels(page, [[Math.round((icon.left + 2) * scale), Math.round((icon.top + 2) * scale)]])
+      for (const channel of corner) expect(channel).toBeGreaterThan(240)
+    }
   })
 
   test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side, and Android's the page's gutter (${platform})`, async ({ page }) => {

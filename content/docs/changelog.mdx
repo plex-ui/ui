@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.124.3 (2026-12-04)
+
+### Fixed
+
+- [`Button`](/react-native/components/button): clear glass in a browser under a clip with round corners (a sheet's top, a card that cuts its content) keeps its shape and fill. Chromium drew its masked light layers there as a flat gray square, so there it draws no rim or glow and takes its side lines as a shadow. The same holds for an IconButton's and a bar's glass. Asked by a teammate.
+- [`DatePicker`](/react-native/components/date-picker): on Android the outlined field alone, outside a row, stands its words 14 in from its start, as an outlined [Input](/react-native/components/input)'s, not against its outline. Asked by a teammate.
+- [`Message`](/react-native/components/message): a `Message.MediaButton` with one corner of its own blurs in the button's round at the others, and a [Spoiler](/react-native/components/spoiler) `cover` scales a mark's own corners with the mark (a MediaBadge given a transform of its own), so its dust's gap is the shape the mark shows.
+
+---
+
 ## @plexui/styles 0.17.28 (2026-12-04)
 
 ### Fixed
