@@ -157,7 +157,7 @@ export {
   type ConversationStatus,
 } from "./components/ConversationList/ConversationList"
 export { Badge, type BadgeColor, type BadgeGlint, type BadgeProps, type BadgeSize, type BadgeVariant } from "./components/Badge/Badge"
-export { BottomActions, useHideOnScroll, type BottomActionsBackground, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
+export { BottomActions, useBottomActionsMetrics, useHideOnScroll, type BottomActionsBackground, type BottomActionsMetrics, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
 export { IntroHeader, type IntroHeaderAlign, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
 export { Card, type CardGroupProps, type CardHeaderProps, cardColors, cardMetrics, useCardMetrics, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
 export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"

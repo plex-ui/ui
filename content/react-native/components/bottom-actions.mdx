@@ -82,6 +82,17 @@ const row = (choice: string) => (
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the bar" },
 ]} />
 
+### useBottomActionsMetrics
+
+`useBottomActionsMetrics({ count })` returns where BottomActions stands its actions, without drawing them: `{ side, height, gap, paddingTop, bottom, top }`. `side` is the room from the screen's sides (36 on iOS, 16 on Android), an edge a screen's own words line up on; `height` an action's (52 on iOS, 48 on Android); `gap` between two actions and `paddingTop` over the first (8 each); `bottom` from the screen's bottom edge to the last action (iOS 2 over the safe area, 16 with none; Android 16 over it); `top` the whole box from the screen's bottom for `count` actions (1 by default).
+
+```tsx
+import { useBottomActionsMetrics } from "@plexui/react-native"
+
+const { side } = useBottomActionsMetrics()
+<Text style={{ marginHorizontal: side }}>By continuing you agree to the terms.</Text>
+```
+
 ### useHideOnScroll
 
 <PropsTable data={[

@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.117.0 (2026-12-04)
+
+### Added
+
+- [`BottomActions`](/react-native/components/bottom-actions): `useBottomActionsMetrics({ count })` returns where the actions stand without drawing them: `side`, `height`, `gap`, `paddingTop`, `bottom`, and `top`, the whole box for `count` actions. On iOS that is 36 from the sides, 52 tall and 2 over the safe area; on Android 16, 48 and 16. A screen of the app's own lines its words up on the actions' edge or keeps their room. BottomActions reads the same helper. Asked by a teammate.
+
+### Fixed
+
+- [`Toolbar`](/react-native/components/toolbar): a title's `action` over a subtitle keeps to the title's line, right after the title's words. In 0.116.0 it stood after the wider of the two lines, centered on both, and the bar grew. On iOS, under a large title riding the scroll, the action of the copy that shows takes the press. The hidden copy takes none: in 0.116.0 the large title's action could not be pressed and the hidden inline one could.
+
+---
+
 ## @plexui/react-native 0.116.0 (2026-12-04)
 
 ### Added

@@ -613,6 +613,8 @@ function BarTitle({
   afterLeading?: boolean
 }) {
   const theme = useTheme()
+  // The bar's controls' height: an action in the bar's look stands as tall
+  const barItemHeight = useContext(BarItemContext)?.height
   const subtitle = title.subtitle != null && title.subtitle !== false
   const android = theme.isAndroid
   if (title.avatar != null && !large) return <ConversationTitle title={title} plain={plain} afterLeading={afterLeading} room={room} />
@@ -637,9 +639,8 @@ function BarTitle({
       : { fontSize: theme.length("--toolbar-subtitle-font-size", 12), lineHeight: theme.length("--toolbar-subtitle-line-height", 16), marginTop: -2 }
   const minHeight = large ? 0 : plain ? 48 : android ? 46 : theme.length("--toolbar-top-item-size", 44)
   const inset = android && start && !large ? { marginStart: plain ? (afterLeading ? 20 : 14) : 18 } : null
-  const words = (
-    <>
-      {title.image != null ? (
+  const head =
+      title.image != null ? (
         // A logo is the header: one element named for a screen reader, the picture itself hidden from it
         <View
           accessible
@@ -662,27 +663,39 @@ function BarTitle({
       >
         {title.children}
       </Text>
-      )}
-      {subtitle ? (
-        <Text
-          numberOfLines={1}
-          weight={android || large ? "regular" : "medium"}
-          color={android && !plain ? theme.colors.textSecondary : theme.colors.labelSecondary}
-          style={sub}
-        >
-          {title.subtitle}
-        </Text>
-      ) : null}
-    </>
-  )
+      )
+  const second = subtitle ? (
+    <Text
+      numberOfLines={1}
+      weight={android || large ? "regular" : "medium"}
+      color={android && !plain ? theme.colors.textSecondary : theme.colors.labelSecondary}
+      style={sub}
+    >
+      {title.subtitle}
+    </Text>
+  ) : null
   const align = { alignItems: start || large ? ("flex-start" as const) : ("center" as const) }
-  if (title.action == null) return <View style={[styles.heading, align, { minHeight }, inset]}>{words}</View>
-  // The title's action after its words on their line, the words cut short before it; the pair from the start or in
-  // the middle as the title alone stands
+  if (title.action == null)
+    return (
+      <View style={[styles.heading, align, { minHeight }, inset]}>
+        {head}
+        {second}
+      </View>
+    )
+  // The title's action after its words on their line, the words cut short before it, the subtitle under them; the
+  // pair from the start or in the middle as the title alone stands. Over a subtitle the action keeps to the title's
+  // line, its height (the bar's controls') overhanging it, so the bar keeps its height. Only the action takes a touch:
+  // a large title's words let a drag through to the content under them
+  const pull = subtitle && title.image == null && barItemHeight != null ? -Math.max(0, (barItemHeight - font.lineHeight) / 2) : 0
   return (
-    <View style={[styles.titleLine, { minHeight, justifyContent: start || large ? "flex-start" : "center" }, inset]}>
-      <View style={[styles.heading, styles.shrink, align]}>{words}</View>
-      <View style={{ marginStart: theme.length("--toolbar-title-action-gap") }}>{title.action}</View>
+    <View pointerEvents="box-none" style={[styles.heading, styles.bounded, align, { minHeight }, inset]}>
+      <View pointerEvents="box-none" style={[styles.titleLine, { justifyContent: start || large ? "flex-start" : "center" }]}>
+        <View pointerEvents="none" style={styles.shrink}>
+          {head}
+        </View>
+        <View style={{ marginStart: theme.length("--toolbar-title-action-gap"), marginVertical: pull }}>{title.action}</View>
+      </View>
+      {second ? <View pointerEvents="none">{second}</View> : null}
     </View>
   )
 }
@@ -1187,7 +1200,12 @@ function ToolbarRoot({
     // The large title's inline turn, unread until it shows
     if (collapsing) {
       return (
-        <Animated.View {...unread(!phase.collapsed)} style={[styles.swapTitle, { opacity: titleSwap }]}>
+        <Animated.View
+          {...unread(!phase.collapsed)}
+          pointerEvents={phase.collapsed ? "auto" : "none"}
+          ref={inertIf(!phase.collapsed)}
+          style={[styles.swapTitle, { opacity: titleSwap }]}
+        >
           {drawn}
         </Animated.View>
       )
@@ -1327,13 +1345,19 @@ function ToolbarRoot({
               <RideScroll
                 ride={titleRide}
                 onLayout={spot("title")}
-                pointerEvents="none"
+                // The title's action takes a touch while the large title shows; its words and the rest let it through
+                pointerEvents={title.props.action != null && !phase.collapsed ? "box-none" : "none"}
                 hidden={phase.collapsed}
                 style={{ marginTop: theme.length("--toolbar-large-title-gap", 13.3) }}
               >
-                <Animated.View {...unseen(layer.screen)} ref={inertIf(!layer.screen)} style={[motion?.screen, unseenStyle(layer.screen)]}>
+                <Animated.View
+                  {...unseen(layer.screen)}
+                  pointerEvents={layer.screen ? "box-none" : "none"}
+                  ref={inertIf(!layer.screen || (collapsing && phase.collapsed))}
+                  style={[motion?.screen, unseenStyle(layer.screen)]}
+                >
                   {/* Gone under the bar it fades as the inline title comes, whatever the bar's background */}
-                  <Animated.View style={collapsing ? { opacity: titleLeave } : null}>
+                  <Animated.View pointerEvents="box-none" style={collapsing ? { opacity: titleLeave } : null}>
                     <BarTitle title={title.props} large start />
                   </Animated.View>
                 </Animated.View>
@@ -1932,7 +1956,8 @@ const styles = StyleSheet.create({
   heading: { justifyContent: "center", minWidth: 0 },
   // No wider than the bar's middle, where the words are cut short before the action
   titleLine: { flexDirection: "row", alignItems: "center", minWidth: 0, maxWidth: "100%" },
-  shrink: { flexShrink: 1 },
+  bounded: { maxWidth: "100%" },
+  shrink: { flexShrink: 1, minWidth: 0 },
   iosRow: { flexDirection: "row", alignItems: "center" },
   rowTop: { alignItems: "flex-start" },
   conversation: { alignItems: "center", maxWidth: "100%" },

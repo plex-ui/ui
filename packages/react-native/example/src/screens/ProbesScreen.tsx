@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -1149,6 +1149,7 @@ export function ProbesScreen() {
       <EmptyTitleProbe />
       <HeroStepProbe />
       <TitleActionProbe />
+      <ActionsMetricsProbe />
       <CardMetricsLine testID="card-metrics" />
       <ThemeProvider brand={{ tokens: { "--card-radius": "20px" } }}>
         <CardMetricsLine testID="card-metrics-brand" />
@@ -1164,6 +1165,7 @@ export function ProbesScreen() {
 function TitleActionProbe() {
   const [shown, setShown] = useState(false)
   const [pressed, setPressed] = useState("none")
+  const [largeY, setLargeY] = useState(0)
   const hard = useToolbarMetrics({ background: "hard", safeArea: false })
   const soft = useToolbarMetrics({ safeArea: false })
   if (!shown)
@@ -1173,12 +1175,14 @@ function TitleActionProbe() {
       </Button>
     )
   const line = (metrics: typeof hard) => `${metrics.height} ${metrics.rowHeight} ${metrics.paddingTop} ${metrics.paddingBottom} ${metrics.gutter}`
-  const bar = (id: string, words: string, titleShown?: boolean) => (
+  const bar = (id: string, words: string, titleShown?: boolean, subtitle?: string) => (
     <Toolbar background="hard" safeArea={false} titleShown={titleShown} testID={id}>
       <Toolbar.Leading>
         <NavigationButton action="back" />
       </Toolbar.Leading>
-      <Toolbar.Title action={<IconButton icon={<Filter />} accessibilityLabel={`Filter ${id}`} onPress={() => setPressed(id)} testID={`${id}-action`} />}>{words}</Toolbar.Title>
+      <Toolbar.Title subtitle={subtitle} action={<IconButton icon={<Filter />} accessibilityLabel={`Filter ${id}`} onPress={() => setPressed(id)} testID={`${id}-action`} />}>
+        {words}
+      </Toolbar.Title>
       <Toolbar.Trailing>
         <IconButton icon={<Search />} accessibilityLabel="Search" testID={`${id}-search`} />
       </Toolbar.Trailing>
@@ -1189,6 +1193,23 @@ function TitleActionProbe() {
       {bar("title-action-short", "Matches")}
       {bar("title-action-long", "Matches near you this weekend and the one after it")}
       {bar("title-action-hidden", "Hidden matches", false)}
+      {bar("title-action-sub", "Likes", undefined, "Everyone who liked you this week")}
+      {/* A large title riding the scroll (iOS): the action of the copy that shows takes the press */}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button size="sm" onPress={() => setLargeY(0)} testID="title-action-large-top">
+          Top
+        </Button>
+        <Button size="sm" onPress={() => setLargeY(200)} testID="title-action-large-down">
+          Down
+        </Button>
+      </View>
+      <View style={{ height: 200, overflow: "hidden" }}>
+        <Toolbar safeArea={false} titleStyle="large" scrollY={largeY} testID="title-action-large">
+          <Toolbar.Title action={<IconButton icon={<Filter />} accessibilityLabel="Filter large" onPress={() => setPressed(`large-${largeY}`)} testID="title-action-large-action" />}>
+            Orders
+          </Toolbar.Title>
+        </Toolbar>
+      </View>
       <Toolbar safeArea={false} testID="metrics-soft-bar">
         <Toolbar.Leading>
           <NavigationButton action="back" />
@@ -1198,6 +1219,20 @@ function TitleActionProbe() {
       <Text testID="toolbar-metrics-hard">{line(hard)}</Text>
       <Text testID="toolbar-metrics-soft">{line(soft)}</Text>
       <Text testID="title-action-pressed">{pressed}</Text>
+    </View>
+  )
+}
+
+/** A screen's bottom actions as a screen of its own reads them (useBottomActionsMetrics), beside the actions drawn. */
+function ActionsMetricsProbe() {
+  const metrics = useBottomActionsMetrics({ count: 2 })
+  return (
+    <View>
+      <Text testID="actions-metrics">{[metrics.side, metrics.height, metrics.gap, metrics.paddingTop, metrics.bottom, metrics.top].join(" ")}</Text>
+      <BottomActions testID="actions-metrics-box">
+        <Button testID="actions-metrics-first">Continue</Button>
+        <Button testID="actions-metrics-second">Not now</Button>
+      </BottomActions>
     </View>
   )
 }

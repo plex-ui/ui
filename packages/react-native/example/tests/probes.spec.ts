@@ -564,6 +564,54 @@ for (const platform of ["ios", "android"] as const) {
     await expect(hidden.getByRole("button", { name: "Filter title-action-hidden" })).toHaveCount(0)
     await page.getByTestId("title-action-hidden-action").click({ force: true })
     await expect(page.getByTestId("title-action-pressed")).toHaveText("title-action-long")
+
+    // Over a subtitle the action keeps to the title's line, after the title's words, and the bar keeps its height
+    const sub = page.getByTestId("title-action-sub")
+    const [subWords, subAction, subBar] = await Promise.all([rect(sub.getByRole("heading", { name: "Likes" })), box(page, "title-action-sub-action"), box(page, "title-action-sub")])
+    expect(subAction.left - subWords.right).toBeCloseTo(gap, 0)
+    expect(subAction.top + subAction.height / 2).toBeCloseTo(subWords.top + subWords.height / 2, 0)
+    expect(subBar.height).toBeCloseTo((await box(page, "title-action-short")).height, 0)
+    if (platform !== "ios") return
+    // iOS's large title riding the scroll: the large copy's action takes the press, the inline copy's none until it shows
+    const large = page.getByTestId("title-action-large")
+    const copies = large.getByTestId("title-action-large-action")
+    await expect(copies).toHaveCount(2)
+    const hiddenCopy = async () => {
+      const places = await copies.evaluateAll((nodes) => nodes.map((node) => ({ hidden: node.closest("[aria-hidden='true']") != null, ...node.getBoundingClientRect().toJSON() })))
+      return places.find((place) => place.hidden)!
+    }
+    await expect(large.getByRole("button", { name: "Filter large" })).toHaveCount(1)
+    await large.getByRole("button", { name: "Filter large" }).click()
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("large-0")
+    const inline = await hiddenCopy()
+    await page.getByTestId("title-action-large-down").click()
+    await page.waitForTimeout(500)
+    await page.getByTestId("title-action-large-top").click()
+    await page.waitForTimeout(500)
+    await page.mouse.click(inline.x + inline.width / 2, inline.y + inline.height / 2)
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("large-0")
+    // Scrolled under the bar: the inline copy is the one read and pressed
+    await page.getByTestId("title-action-large-down").click()
+    await expect(large.getByRole("button", { name: "Filter large" })).toHaveCount(1)
+    await page.waitForTimeout(500)
+    await large.getByRole("button", { name: "Filter large" }).click()
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("large-200")
+  })
+
+  test(`a screen's bottom actions' metrics are where BottomActions stands them (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("actions-metrics-box").scrollIntoViewIfNeeded()
+    const [side, height, gap, paddingTop, bottom, top] = (await page.getByTestId("actions-metrics").textContent())!.split(" ").map(Number)
+    // The platform's: iOS 36 from the sides, 52 tall; Android 16 and 48; 8 apart, 8 over the first
+    expect([side, height, gap, paddingTop]).toEqual(platform === "ios" ? [36, 52, 8, 8] : [16, 48, 8, 8])
+    const [frame, first, second] = await Promise.all(["actions-metrics-box", "actions-metrics-first", "actions-metrics-second"].map((id) => box(page, id)))
+    expect(first.left - frame.left).toBeCloseTo(side, 1)
+    expect(frame.right - first.right).toBeCloseTo(side, 1)
+    expect(first.height).toBeCloseTo(height, 1)
+    expect(second.top - first.bottom).toBeCloseTo(gap, 1)
+    expect(first.top - frame.top).toBeCloseTo(paddingTop, 1)
+    expect(frame.bottom - second.bottom).toBeCloseTo(bottom, 1)
+    expect(frame.height).toBeCloseTo(top, 1)
   })
 
   for (const kept of [false, true]) {
