@@ -341,6 +341,8 @@ export function SoftBottomVeil({ fill, top, opacity }: { fill: string; top: numb
  * here). Native draws the veil alone.
  */
 export const BAR_EDGE_REACH = 118
+/** How far up from the screen's edge the bar's veil holds its peak: it eases in from BAR_EDGE_REACH down to it. */
+export const BAR_EDGE_WHOLE = 4
 /** The veil's strength by `[fraction of the peak, px up from the screen's edge]` */
 const BAR_EDGE_VEIL: readonly [number, number][] = [
   [1, 0],

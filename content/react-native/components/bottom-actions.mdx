@@ -84,7 +84,14 @@ const row = (choice: string) => (
 
 ### useBottomActionsMetrics
 
-`useBottomActionsMetrics({ count })` returns where BottomActions stands its actions, without drawing them: `{ side, height, gap, paddingTop, bottom, top }`. `side` is the room from the screen's sides (36 on iOS, 16 on Android), an edge a screen's own words line up on; `height` an action's (52 on iOS, 48 on Android); `gap` between two actions and `paddingTop` over the first (8 each); `bottom` from the screen's bottom edge to the last action (iOS 2 over the safe area, 16 with none; Android 16 over it); `top` the whole box from the screen's bottom for `count` actions (1 by default).
+`useBottomActionsMetrics({ count })` returns where BottomActions stands its actions, without drawing them: `{ side, height, gap, paddingTop, bottom, top, edge }`. `side` is the room from the screen's sides (36 on iOS, 16 on Android), an edge a screen's own words line up on; `height` an action's (52 on iOS, 48 on Android); `gap` between two actions and `paddingTop` over the first (8 each); `bottom` from the screen's bottom edge to the last action (iOS 2 over the safe area, 16 with none; Android 16 over it); `top` the whole box from the screen's bottom for `count` actions (1 by default).
+
+`edge` describes the soft edge that floating actions stand on, as BottomActions draws it by default. It has two values: `top`, the distance from the screen's bottom to where the edge starts, and `fade`, the distance over which the screen's color eases in from there. Below that the edge holds solid to the bottom.
+
+- On iOS it is iOS 27.2's veil: `top` 118 and `fade` 114, since the veil is whole 4 over the screen's edge. These values are the same for any count.
+- On Android the edge starts 13 over the first action's top and eases in over 60. With one action that is `top` 77 and `fade` 60.
+
+An app that draws an edge of its own under the actions, for example a solid one, can start it and ease it in the same way.
 
 ```tsx
 import { useBottomActionsMetrics } from "@plexui/react-native"

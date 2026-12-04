@@ -88,9 +88,30 @@ import { ScrollView } from "react-native"
 
 <PropsTable data={[
   { prop: "title", type: "ReactNode", description: "The step's title, read as a header: Title 2 bold on iOS, Headline Small on Android (required)" },
+  { prop: "titleLine", type: "{ fontSize: number; lineHeight: number }", description: "The size and line of a title the app sets itself (its own display face, a Text of its own in title): the title takes them, and the description stands under it by the pair's gap (titleDescriptionGap)" },
   { prop: "description", type: "ReactNode", description: "What the step asks, right under the title: Title 2 in the secondary label on iOS, Body Large 16 under it on Android" },
+  { prop: "descriptionVariant", type: '"title2" | "body"', default: '"title2" on iOS, "body" on Android', description: "The description's text style: iOS's steps' Title 2, or body (iOS 17/22, Android's Body Large 16/24), then under the title by the pair's gap" },
   { prop: "media", type: "ReactNode", description: "A symbol or picture over the title: in the middle on iOS (a kit icon 80pt in the accent), at the start on Android (40dp in the primary)" },
+  { prop: "steps", type: "ReactNode", description: "Steps over everything else, such as a minimal ProgressSteps, 16 over the rest (--intro-header-steps-gap)" },
+  { prop: "children", type: "ReactNode", description: "Content under the description, such as a hint or a line of links, as far under it as the description is under the title (--intro-header-children-gap)" },
   { prop: "align", type: '"cells" | "text"', default: '"cells"', description: "What the text lines up with: the column of the content under it, or the text inside its cells (the rows' inset in: 20pt, 21dp)" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the header" },
 ]} />
+
+### An app's own header
+
+An app that sets its own title, for example a display face of its brand at 32/32, passes it as `title` and tells its size and line with `titleLine`. A body description (`descriptionVariant="body"`) then stands under it by the pair's gap, as under [Empty Message](/react-native/components/empty-message)'s title told the same way: the description's words are as far under the title's as its own lines are apart. `steps` stand over the rest, and `children` (a hint, a line of links) stand under the description at the same gap.
+
+Each gap inside the header is a token a brand can set:
+
+- `--intro-header-steps-gap`: under the steps, 16.
+- `--intro-header-media-gap`: under the symbol's box on iOS, 24.
+- `--intro-header-media-gap-android`: the same on Android, 16.
+- `--intro-header-children-gap`: over the children. By default it is the same as the description's gap.
+
+The header keeps no space around it. `usePageMetrics()` gives the screen's spacing:
+
+- `introTop`: over a header that opens with its symbol, `--page-intro-top` (8).
+- `headingTop`: over one that opens with its title or steps, `--page-heading-top` (16).
+- `introEnd`: under the header, before the content, `--page-intro-end` (24).

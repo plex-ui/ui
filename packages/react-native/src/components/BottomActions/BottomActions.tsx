@@ -1,7 +1,7 @@
 import { Children, cloneElement, isValidElement, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { AccessibilityInfo, Animated, Platform, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, HardBottomEdge, SoftBarBottomEdge, SoftBottomEdge, TabBarFade } from "../../internal/BarBackdrop"
+import { ANDROID_FADE_ALPHA, ANDROID_FADE_STOPS, BAR_EDGE_REACH, BAR_EDGE_WHOLE, HardBottomEdge, SoftBarBottomEdge, SoftBottomEdge, TabBarFade } from "../../internal/BarBackdrop"
 import { curves } from "../../internal/motion"
 import { useTransitionValue } from "../../internal/transition"
 import { withAlpha } from "../../theme/material"
@@ -137,7 +137,18 @@ export type BottomActionsMetrics = {
   bottom: number
   /** The actions' whole box from the screen's bottom edge, for `count` actions: what a scroll keeps clear under its end. */
   top: number
+  /**
+   * The soft edge floating actions stand on, as BottomActions draws it by default: `top` from the screen's bottom edge
+   * to where it starts, `fade` how far the screen's color eases in from there (it holds from there to the bottom). iOS:
+   * iOS 27.2's veil, 118 and 114 (its peak 4 over the screen's edge) for any count; Android: 13 over the first action's
+   * top, easing in over 60, for an app that draws an edge of its own under them.
+   */
+  edge: { top: number; fade: number }
 }
+
+/** Android's edge under floating actions: from 13 over the first action's top, the screen's color easing in over 60. */
+const ANDROID_EDGE_OVER = 13
+const ANDROID_EDGE_FADE = 60
 
 /**
  * Where BottomActions stands its actions, without drawing them: for a screen of an app's own that lines its words up on
@@ -148,7 +159,11 @@ export function useBottomActionsMetrics({ count = 1 }: { count?: number } = {}):
   const insets = useSafeAreaInsets()
   const box = actionsBox(theme, insets.bottom)
   const many = Math.max(1, count)
-  return { ...box, top: box.paddingTop + many * box.height + (many - 1) * box.gap + box.bottom }
+  const top = box.paddingTop + many * box.height + (many - 1) * box.gap + box.bottom
+  const edge = theme.isAndroid
+    ? { top: top - box.paddingTop + ANDROID_EDGE_OVER, fade: ANDROID_EDGE_FADE }
+    : { top: BAR_EDGE_REACH, fade: BAR_EDGE_REACH - BAR_EDGE_WHOLE }
+  return { ...box, top, edge }
 }
 
 /**
@@ -230,7 +245,13 @@ export function BottomActions({ children, floating = false, background = "soft",
     >
       {floating && background !== "none" ? (
         android ? (
-          <SoftBottomEdge fill={withAlpha(canvas, ANDROID_FADE_ALPHA)} top={paddingTop - 13 + 60} tail={60} blur={0} stops={ANDROID_FADE_STOPS} />
+          <SoftBottomEdge
+            fill={withAlpha(canvas, ANDROID_FADE_ALPHA)}
+            top={paddingTop - ANDROID_EDGE_OVER + ANDROID_EDGE_FADE}
+            tail={ANDROID_EDGE_FADE}
+            blur={0}
+            stops={ANDROID_FADE_STOPS}
+          />
         ) : background === "fade" ? (
           <TabBarFade fill={canvas} top={paddingTop} />
         ) : background === "hard" ? (

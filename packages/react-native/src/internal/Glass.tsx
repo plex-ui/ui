@@ -654,7 +654,10 @@ export function Glass({
     // keeps the blur on itself (an element under an opacity leaves a blur inside it nothing to blur)
     const flatStyle = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>
     const layered = clearLight && !roundClip && !backdropClipped && !("opacity" in flatStyle)
-    const blurred = !backdropClipped && !layered
+    // Under a clip with round corners clear glass blurs in a plain layer of its own, unmasked and as wide as the glass, so
+    // the blur keeps its own opacity (a prominent glass's backdrop opacity) while its fill and children do not fade
+    const flatLayer = clearLight && roundClip && !backdropClipped && !("opacity" in flatStyle)
+    const blurred = !backdropClipped && !layered && !flatLayer
     // Fade the filtering element itself: opacity on its parent would stop it reading the backdrop.
     const filterFade = filterOpacity == null ? null : { opacity: Math.max(0, Math.min(1, filterOpacity)) }
     // A caller's own filter (none among them) is the blur layer's, as EdgeGlass takes it
@@ -702,6 +705,7 @@ export function Glass({
           (blurred ? { backdropFilter: glassFilter, WebkitBackdropFilter: glassFilter, backgroundImage: sheen, ...WEBKIT_LAYER } : null) as unknown as ViewStyle,
           clipsChildren ? (outerStyle as ViewStyle) : style,
           (layered ? { backgroundColor: "transparent", boxShadow: "none", backdropFilter: "none", WebkitBackdropFilter: "none" } : null) as unknown as ViewStyle,
+          (flatLayer ? { backgroundColor: "transparent", backdropFilter: "none", WebkitBackdropFilter: "none" } : null) as unknown as ViewStyle,
         ]}
       >
         {layered ? (
@@ -718,6 +722,12 @@ export function Glass({
               ]}
             />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
+          </View>
+        ) : null}
+        {flatLayer ? (
+          <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style)]}>
+            <View style={[StyleSheet.absoluteFill, shape, radiiOf(style), { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter, ...WEBKIT_LAYER } as ViewStyle, filterFade]} />
+            <View style={[StyleSheet.absoluteFill, shape, radiiOf(style), { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
           </View>
         ) : null}
         {backdropClipped ? (

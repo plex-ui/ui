@@ -533,15 +533,15 @@ for (const platform of ["ios", "android"] as const) {
     const [alone, tab, actions, [barTop, barGap, actionsTop], brand, brandTab] = await Promise.all(
       ["page-metrics", "page-metrics-tab", "page-metrics-actions", "page-metrics-under", "page-metrics-brand", "page-metrics-brand-tab"].map(read),
     )
-    // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom
+    // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom, headingTop, introTop, introEnd
     const [gap, end] = platform === "ios" ? [8, 34] : [16, 16]
-    expect(alone).toEqual([16, 16, 48, 48, gap, gap])
+    expect(alone).toEqual([16, 16, 48, 48, gap, gap, 16, 8, 24])
     expect(barGap).toBe(gap)
-    expect(tab).toEqual([16, 16, end, barTop + end, gap, barTop + gap])
+    expect(tab).toEqual([16, 16, end, barTop + end, gap, barTop + gap, 16, 8, 24])
     // Two floating actions win over nothing: the content ends over their top
     expect(actions.slice(2, 4)).toEqual([end, actionsTop + end])
     // An app's own numbers through its brand tokens
-    expect(brand).toEqual(platform === "ios" ? [16, 8, 24, 24, 12, 12] : [12, 8, 24, 24, 20, 20])
+    expect(brand).toEqual(platform === "ios" ? [16, 8, 24, 24, 12, 12, 20, 28, 20] : [12, 8, 24, 24, 20, 20, 20, 28, 20])
     expect(brandTab[5]).toBe(barTop + (platform === "ios" ? 12 : 20))
   })
 
@@ -760,6 +760,16 @@ for (const platform of ["ios", "android"] as const) {
       const [corner] = await pixels(page, [[Math.round((icon.left + 2) * scale), Math.round((icon.top + 2) * scale)]])
       for (const channel of corner) expect(channel).toBeGreaterThan(240)
     }
+    // A bar's prominent action keeps its blur at the bar's backdrop opacity there (0.6 in light), as out of such a clip
+    if (platform !== "ios") return
+    const blurs = async (kind: string) =>
+      page.getByTestId(`glass-clip-${kind}-prominent`).evaluate((node) =>
+        [node, ...node.querySelectorAll("*")]
+          .map((element) => getComputedStyle(element))
+          .filter((style) => style.backdropFilter.startsWith("blur(12px)"))
+          .map((style) => style.opacity),
+      )
+    for (const kind of ["moved", "still", "square"]) expect(await blurs(kind)).toEqual(["0.6"])
   })
 
   test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side, and Android's the page's gutter (${platform})`, async ({ page }) => {
@@ -883,6 +893,49 @@ for (const platform of ["ios", "android"] as const) {
     expect(first.top - frame.top).toBeCloseTo(paddingTop, 1)
     expect(frame.bottom - second.bottom).toBeCloseTo(bottom, 1)
     expect(frame.height).toBeCloseTo(top, 1)
+  })
+
+  test(`floating actions' soft edge starts and eases in where their metrics say (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("actions-edge-frame").scrollIntoViewIfNeeded()
+    const [top, fade, twoTop] = (await page.getByTestId("actions-edge-metrics").textContent())!.split(" ").map(Number)
+    // iOS: the bar's veil, 118 from the screen's edge whatever the count, whole 4 over it; Android: 13 over the first
+    // action (8 over it in a box 8 + 48 + 16 tall), easing in over 60
+    expect([top, fade, twoTop]).toEqual(platform === "ios" ? [118, 114, 118] : [77, 60, 133])
+    // The edge drawn starts there, from the screen's bottom (here the frame's, which the floating actions stand on)
+    const frame = await box(page, "actions-edge-frame")
+    const edgeTop = await page.getByTestId("actions-edge").evaluate((node) => node.firstElementChild!.getBoundingClientRect().top)
+    expect(frame.bottom - edgeTop).toBeCloseTo(top, 1)
+  })
+
+  test(`an intro header takes an app's own title, steps over it and a hint under it, each gap the kit's or a brand's (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("intro-brand").scrollIntoViewIfNeeded()
+    const ios = platform === "ios"
+    const rows = (id: string) =>
+      page.getByTestId(id).evaluate((node) =>
+        [...node.children].map((child) => {
+          const rect = child.getBoundingClientRect()
+          return { top: rect.top, bottom: rect.bottom }
+        }),
+      )
+    // The kit's own: the symbol's box 24 over the title on iOS, Title 2 right under Title 2; Android 16 and 16
+    const plain = await rows("intro-plain")
+    expect(plain[1].top - plain[0].bottom).toBeCloseTo(ios ? 24 : 16, 1)
+    expect(plain[2].top - plain[1].bottom).toBeCloseTo(ios ? 0 : 16, 1)
+    // An app's title at 32/32: the steps 16 over it, the body description by the pair's gap (its words as far under
+    // the title's as its own lines are apart: iOS 17/22 13/3, Android 16/24 6), the hint as far under the description
+    const own = await rows("intro-own")
+    expect(own[1].top - own[0].bottom).toBeCloseTo(16, 1)
+    expect(own[1].bottom - own[1].top).toBeCloseTo(32, 1)
+    const pair = ios ? 13 / 3 : 6
+    expect(own[2].top - own[1].bottom).toBeCloseTo(pair, 1)
+    expect(own[2].bottom - own[2].top).toBeCloseTo(ios ? 22 : 24, 1)
+    expect(own[3].top - own[2].bottom).toBeCloseTo(pair, 1)
+    // A brand's gaps: the steps 12 over the symbol, the symbol 40 over the title
+    const brand = await rows("intro-brand")
+    expect(brand[1].top - brand[0].bottom).toBeCloseTo(12, 1)
+    expect(brand[2].top - brand[1].bottom).toBeCloseTo(40, 1)
   })
 
   test(`Android's opaque bar lifts on scroll when it says so, its title where it stood (${platform})`, async ({ page }) => {

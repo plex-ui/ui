@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.125.0 (2026-12-04)
+
+### Added
+
+- [`IntroHeader`](/react-native/components/intro-header): `steps` over the header, `children` under the description, `titleLine` for a title the app sets itself (its size and line, so a body description stands under it by the pair's gap), and `descriptionVariant` (`title2` or `body`). Its inner gaps are tokens a brand can set: `--intro-header-steps-gap` (16), `--intro-header-media-gap` (24 on iOS), `--intro-header-media-gap-android` (16), and `--intro-header-children-gap`. Asked by a teammate.
+- [`usePageMetrics`](/react-native/components/list): `headingTop`, the distance from a compact bar to a screen's first heading (`--page-heading-top`, 16). Also `introTop` and `introEnd`, the spacing over and under an [IntroHeader](/react-native/components/intro-header) (`--page-intro-top` 8, `--page-intro-end` 24). Asked by a teammate.
+- [`useBottomActionsMetrics`](/react-native/components/bottom-actions): `edge` gives `{ top, fade }`, where the floating actions' soft edge starts and how far it eases in: iOS 118 and 114; Android 13 over the first action, easing in over 60. An app can draw an edge of its own the same way. Asked by a teammate.
+
+### Fixed
+
+- [`Button`](/react-native/components/button): on the web, clear glass under a clip with round corners blurs in a layer of its own again. So a prominent glass keeps its blur's own opacity there (a bar's action in light 0.6, not 1), as it has out of such a clip.
+
+---
+
 ## @plexui/react-native 0.124.3 (2026-12-04)
 
 ### Fixed

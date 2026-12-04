@@ -256,10 +256,13 @@ Returns `{ rowInset, radius }`: where a row's text starts and the section's corn
 
 ### usePageMetrics
 
-`usePageMetrics({ tabBar, actions })` returns `{ gutter, contentTop, contentEnd, bottom, floatGap, floatBottom }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
+`usePageMetrics({ tabBar, actions })` returns `{ gutter, contentTop, headingTop, introTop, introEnd, contentEnd, bottom, floatGap, floatBottom }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
 
 - `gutter`: from the screen's sides to the blocks. On iOS it is `--page-gutter`: 16, or 20 from 414pt wide, iOS's layout margin. On Android it is `--page-gutter-android`: 16, Material's compact margin.
 - `contentTop`: from a bar's bottom to the first block, `--page-content-padding-top` (16).
+- `headingTop`: from a compact bar's bottom to a screen's first heading (its title's line box) when the content scrolls under the bar, `--page-heading-top` (16 on both platforms). It is deeper than a brand's `contentTop` often is, so the heading stands clear of the bar's soft edge.
+- `introTop`: from a bar's bottom (or the page's top) to an [Intro Header](/react-native/components/intro-header) that opens with its symbol, to the symbol's box, `--page-intro-top` (8). The symbol's drawing then stands about 24 under the bar's buttons.
+- `introEnd`: from an Intro Header to the content under it, `--page-intro-end` (24).
 - `contentEnd`: the room after the last block.
   - Over nothing at the screen's bottom: `--page-content-padding-bottom` (48).
   - Over a tab bar (`tabBar`, `true` or the bar's own `safeArea`, `minimized` and `accessory`) or floating BottomActions (`actions`, how many): `--page-bar-soft-bottom-reach` on iOS (34, where a bottom bar's soft edge starts), `--page-content-end-android` on Android (16). Actions win over a tab bar.

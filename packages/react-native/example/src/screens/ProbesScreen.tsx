@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
@@ -1151,18 +1151,22 @@ export function ProbesScreen() {
       <HeroStepProbe />
       <TitleActionProbe />
       <ActionsMetricsProbe />
+      <IntroHeaderProbe />
       <LiftProbe />
       <CardMetricsLine testID="card-metrics" />
       <ThemeProvider brand={{ tokens: { "--card-radius": "20px" } }}>
         <CardMetricsLine testID="card-metrics-brand" />
       </ThemeProvider>
       <PageMetricsLine testID="page-metrics" />
-      {/* An app's own numbers through its brand: 8 under a bar, 24 at the end, 12 over the tab bar */}
+      {/* An app's own numbers through its brand: 8 under a bar, a heading 20 under it, 24 at the end, 12 over the tab bar */}
       <ThemeProvider
         brand={{
           tokens: {
             "--page-content-padding-top": "8px",
             "--page-content-padding-bottom": "24px",
+            "--page-heading-top": "20px",
+            "--page-intro-top": "28px",
+            "--page-intro-end": "20px",
             "--tab-bar-float-gap": "12px",
             "--page-gutter-android": "12px",
             "--tab-bar-float-gap-android": "20px",
@@ -1313,12 +1317,50 @@ function LiftProbe() {
   )
 }
 
+/**
+ * IntroHeaders: the kit's own (a symbol, its title and description), an app's own title told by its line with steps
+ * over it, a body description and a hint under it, and a symbol a brand stands further over the title
+ */
+function IntroHeaderProbe() {
+  return (
+    <View style={{ gap: 24 }}>
+      <IntroHeader testID="intro-plain" media={<View testID="intro-plain-media" style={{ width: 80, height: 80 }} />} title={<Text testID="intro-plain-title">Add Email</Text>} description={<Text testID="intro-plain-description">One you check often.</Text>} />
+      <IntroHeader
+        testID="intro-own"
+        steps={<View testID="intro-own-steps"><ProgressSteps variant="minimal" current={2} total={4} /></View>}
+        titleLine={{ fontSize: 32, lineHeight: 32 }}
+        title={<Text testID="intro-own-title" style={{ fontSize: 32, lineHeight: 32, fontWeight: "800" }}>Your name</Text>}
+        descriptionVariant="body"
+        description={<Text testID="intro-own-description">As it will show on your profile.</Text>}
+      >
+        <Text testID="intro-own-hint" variant="footnote" color="secondary">You can change it later.</Text>
+      </IntroHeader>
+      <ThemeProvider brand={{ tokens: { "--intro-header-media-gap": "40px", "--intro-header-media-gap-android": "40px", "--intro-header-steps-gap": "12px" } }}>
+        <IntroHeader
+          testID="intro-brand"
+          steps={<View testID="intro-brand-steps" style={{ height: 4 }} />}
+          media={<View testID="intro-brand-media" style={{ width: 80, height: 80 }} />}
+          title={<Text testID="intro-brand-title">Why we ask</Text>}
+        />
+      </ThemeProvider>
+    </View>
+  )
+}
+
 /** A screen's bottom actions as a screen of its own reads them (useBottomActionsMetrics), beside the actions drawn. */
 function ActionsMetricsProbe() {
   const metrics = useBottomActionsMetrics({ count: 2 })
+  const one = useBottomActionsMetrics()
   return (
     <View>
       <Text testID="actions-metrics">{[metrics.side, metrics.height, metrics.gap, metrics.paddingTop, metrics.bottom, metrics.top].join(" ")}</Text>
+      {/* The soft edge one floating action stands on, and where the metrics say it starts and how far it eases in */}
+      <Text testID="actions-edge-metrics">{`${one.edge.top} ${one.edge.fade} ${metrics.edge.top}`}</Text>
+      <View testID="actions-edge-frame" style={{ height: 200 }}>
+        <BottomActions floating testID="actions-edge">
+          <Button>Continue</Button>
+        </BottomActions>
+      </View>
       <BottomActions testID="actions-metrics-box">
         <Button testID="actions-metrics-first">Continue</Button>
         <Button testID="actions-metrics-second">Not now</Button>
@@ -2015,7 +2057,7 @@ function PageMetricsLine({ testID }: { testID: string }) {
   const actions = usePageMetrics({ actions: 2 })
   const bar = useTabBarMetrics()
   const two = useBottomActionsMetrics({ count: 2 })
-  const line = (m: ReturnType<typeof usePageMetrics>) => `${m.gutter} ${m.contentTop} ${m.contentEnd} ${m.bottom} ${m.floatGap} ${m.floatBottom}`
+  const line = (m: ReturnType<typeof usePageMetrics>) => `${m.gutter} ${m.contentTop} ${m.contentEnd} ${m.bottom} ${m.floatGap} ${m.floatBottom} ${m.headingTop} ${m.introTop} ${m.introEnd}`
   return (
     <View>
       <Text testID={testID}>{line(alone)}</Text>
@@ -2153,6 +2195,16 @@ function HiddenMediaProbe() {
             Continue
           </Button>
           <IconButton icon={<Heart />} mobileMaterial="clear" accessibilityLabel="Like" testID={`glass-clip-${kind}-icon`} />
+          {/* A bar's prominent action: its blur at the bar's backdrop opacity */}
+          <View style={{ flex: 1 }}>
+            <Toolbar placement="bottom" safeArea={false} background="none">
+              <Toolbar.Trailing>
+                <Button variant="solid" testID={`glass-clip-${kind}-prominent`}>
+                  Go
+                </Button>
+              </Toolbar.Trailing>
+            </Toolbar>
+          </View>
         </View>
       ))}
       {/* Over plain white: the capsule's fill as it is, to its edge */}
