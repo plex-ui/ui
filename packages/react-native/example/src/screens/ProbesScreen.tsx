@@ -1195,6 +1195,8 @@ function ActionTilesProbe() {
             onPress: press("uplift"),
             testID: "tile-uplift",
           },
+          // An app's button that keeps the look it is given: as the tile's own
+          { key: "spread", label: "Chat", control: (button) => <IconButton {...button} icon={<Chat />} />, testID: "tile-spread" },
         ]}
       />
       <ActionTiles

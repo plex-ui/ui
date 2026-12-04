@@ -391,6 +391,15 @@ for (const platform of ["ios", "android"] as const) {
     expect(uplift.width).toBeCloseTo(plain.width, 0)
     expect(uplift.top).toBeCloseTo(plain.top, 0)
     await expect(page.getByTestId("tile-uplift").first()).toHaveAttribute("aria-label", "Uplift, 2")
+    // An app's button that keeps the given look draws as the tile's own (Android's tonal colors too)
+    const spread = await box("tile-spread")
+    const scale = await page.evaluate(() => devicePixelRatio)
+    const inside = (r: DOMRect): [number, number] => [Math.round((r.left + 6) * scale), Math.round((r.top + r.height / 2) * scale)]
+    const [plainFill, spreadFill] = await pixels(page, [inside(plain), inside(spread)])
+    for (const [index, level] of plainFill.entries()) expect(Math.abs(level - spreadFill[index])).toBeLessThanOrEqual(2)
+    // The labels out of the tab order: the buttons alone take the focus
+    const stops = await page.getByTestId("tiles-brand").evaluate((node) => [...node.querySelectorAll('[tabindex="0"]')].map((element) => element.getAttribute("data-testid")))
+    expect(stops).toEqual(["tile-plain", "tile-uplift", "tile-spread"])
     await page.getByTestId("tile-uplift-label").click()
     await expect(page.getByTestId("tiles-pressed")).toHaveText("message message uplift")
     // A long label in two lines, not cut, the row as tall as it

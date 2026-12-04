@@ -63,6 +63,9 @@ const UNSEEN = {
   ...(Platform.OS === "web" ? { "aria-hidden": true } : null),
 } as object
 
+/** Out of a browser's tab order: React Native Web gives a pressable a tab stop of its own, whatever its `focusable`. */
+const NO_TAB = (Platform.OS === "web" ? { tabIndex: -1 } : {}) as object
+
 /**
  * A profile's actions, as a contact card's message, call, video and mail: a row of round buttons, each with its label
  * under it. On iOS 26 the glass `IconButton` at `3xl` (50pt) with no card, the label in Caption 1 medium up to two
@@ -129,8 +132,10 @@ function Tile({ item, look, android, tonal }: { item: ActionTile; look: Look; an
     disabled: item.disabled,
     testID: item.testID,
   }
-  const own = item.icon ? <IconButton {...button} icon={item.icon} /> : null
-  const face = item.control ? item.control(button) : tonal && own ? <ThemeProvider brand={tonal}>{own}</ThemeProvider> : own
+  // The tile's own button, or one of the app's given its props: either in Android's tonal colors, which a control that
+  // keeps the given look takes too and one of its own (an accent, a solid fill) does not read
+  const own = item.control ? item.control(button) : item.icon ? <IconButton {...button} icon={item.icon} /> : null
+  const face = tonal && own != null ? <ThemeProvider brand={tonal}>{own}</ThemeProvider> : own
   return (
     // Each tile a pitch wide, all of them closer when they would not fit (no narrower than the button); on Android
     // (a pitch of 0) the row's width shared
@@ -151,6 +156,7 @@ function Tile({ item, look, android, tonal }: { item: ActionTile; look: Look; an
       {/* The label takes a press too; the button carries its words for assistive technologies */}
       <Pressable
         {...UNSEEN}
+        {...NO_TAB}
         accessible={false}
         focusable={false}
         disabled={item.disabled}
