@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -1148,10 +1148,56 @@ export function ProbesScreen() {
       <ActionTilesProbe />
       <EmptyTitleProbe />
       <HeroStepProbe />
+      <TitleActionProbe />
       <CardMetricsLine testID="card-metrics" />
       <ThemeProvider brand={{ tokens: { "--card-radius": "20px" } }}>
         <CardMetricsLine testID="card-metrics-brand" />
       </ThemeProvider>
+    </View>
+  )
+}
+
+/**
+ * A bar's title with an action after it (a filter for the list it names), short, cut short, and kept unseen by
+ * `titleShown`; and the bar's metrics as a header of an app's own reads them, beside bars that draw them.
+ */
+function TitleActionProbe() {
+  const [shown, setShown] = useState(false)
+  const [pressed, setPressed] = useState("none")
+  const hard = useToolbarMetrics({ background: "hard", safeArea: false })
+  const soft = useToolbarMetrics({ safeArea: false })
+  if (!shown)
+    return (
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="open-title-action">
+        Show title actions
+      </Button>
+    )
+  const line = (metrics: typeof hard) => `${metrics.height} ${metrics.rowHeight} ${metrics.paddingTop} ${metrics.paddingBottom} ${metrics.gutter}`
+  const bar = (id: string, words: string, titleShown?: boolean) => (
+    <Toolbar background="hard" safeArea={false} titleShown={titleShown} testID={id}>
+      <Toolbar.Leading>
+        <NavigationButton action="back" />
+      </Toolbar.Leading>
+      <Toolbar.Title action={<IconButton icon={<Filter />} accessibilityLabel={`Filter ${id}`} onPress={() => setPressed(id)} testID={`${id}-action`} />}>{words}</Toolbar.Title>
+      <Toolbar.Trailing>
+        <IconButton icon={<Search />} accessibilityLabel="Search" testID={`${id}-search`} />
+      </Toolbar.Trailing>
+    </Toolbar>
+  )
+  return (
+    <View style={{ gap: 8 }}>
+      {bar("title-action-short", "Matches")}
+      {bar("title-action-long", "Matches near you this weekend and the one after it")}
+      {bar("title-action-hidden", "Hidden matches", false)}
+      <Toolbar safeArea={false} testID="metrics-soft-bar">
+        <Toolbar.Leading>
+          <NavigationButton action="back" />
+        </Toolbar.Leading>
+        <Toolbar.Title>Soft</Toolbar.Title>
+      </Toolbar>
+      <Text testID="toolbar-metrics-hard">{line(hard)}</Text>
+      <Text testID="toolbar-metrics-soft">{line(soft)}</Text>
+      <Text testID="title-action-pressed">{pressed}</Text>
     </View>
   )
 }

@@ -41,7 +41,13 @@ const ACTION_TILES = {
   android: { "--action-tiles-pitch": 0, "--action-tiles-label-gap": 8, "--action-tiles-badge-rise": 2, "--action-tiles-badge-overhang": 4 },
 } as const
 
+/** A bar's title's action (Toolbar.Title `action`): 10 after the words on iOS (the bar's item gap), 6 on Android. */
+const TOOLBAR = {
+  ios: { "--toolbar-title-action-gap": 10 },
+  android: { "--toolbar-title-action-gap": 6 },
+} as const
+
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios },
-  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android },
+  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios },
+  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android },
 }

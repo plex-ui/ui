@@ -344,7 +344,7 @@ Move between an app's top-level sections with a [Tab Bar](/react-native/componen
 
 ### Opaque bar
 
-<ComponentPreview details={<><code>background="hard"</code> makes the bar opaque. On iOS the bar takes the canvas color and its hairline once the list scrolls under it. At the top on Android it is the platform's classic bar, there whether or not the list is under it: 56dp in the cards' color with a 3dp shadow over the content, its icons plain in 48dp targets with no circles (Back centered 28dp from the edge, a group's icons side by side with no capsule), and the title from the start, Medium 18, 72dp in after Back and 18dp with none, over a subtitle of 14 in the secondary gray. A prominent action in it is the accent's ink with no fill. <code>titleAlign="center"</code> still centers the title.</>} code={opaqueCode} previewMinHeight={168}>
+<ComponentPreview details={<><code>background="hard"</code> makes the bar opaque. On iOS the bar takes the canvas color and its hairline once the list scrolls under it. At the top on Android it is the platform's classic bar, there whether or not the list is under it: 56dp in the cards' color with a 3dp shadow over the content, its icons plain in 48dp targets with no circles (Back centered 28dp from the edge, a group's icons side by side with no capsule), and the title from the start, Medium 18, 72dp in after Back and 18dp with none, over a subtitle of 14 in the secondary gray. A prominent action in it is the accent's ink with no fill. <code>titleAlign="center"</code> still centers the title. <code>action</code> on <code>Toolbar.Title</code> sets one control right after the title on its line, such as a filter for the list the title names: an IconButton in the bar's look, 6dp after the words on Android and 10pt on iOS (<code>--toolbar-title-action-gap</code>), the title cut short before it. It is a control of its own, read after the header, and it goes with the title: the bar's <code>titleShown</code> keeps both unseen, unread and untouched in their place, for a screen whose own large header scrolls away under the bar.</>} code={opaqueCode} previewMinHeight={168}>
   <RNExample demo="toolbar/OpaqueBar" />
 </ComponentPreview>
 
@@ -409,11 +409,23 @@ iOS calls only the bottom bar a toolbar; here `Toolbar` is both bars, and `place
   { prop: "accessibilityLabel", type: "string", description: "The header's name with an image, when it has no text children" },
   { prop: "subtitle", type: "ReactNode", description: "A second, smaller line under the title" },
   { prop: "numberOfLines", type: "number", default: "1", description: "Lines of the title before it truncates" },
+  { prop: "action", type: "ReactNode", description: "One control right after the title on its line (an IconButton), in the bar's look, --toolbar-title-action-gap after the words (6 on Android, 10 on iOS); the title is cut short before it. Read after the header, and kept unseen with the title by the bar's titleShown. Not with avatar" },
   { prop: "avatar", type: "ReactNode", description: "A conversation's title: the person's picture with the name, over the name's glass capsule on iOS and before it on Android. An Avatar takes the size (60 on iOS, 36 on Android); another picture is cut to the circle" },
   { prop: "onPress", type: "() => void", description: "With avatar: the picture and the name are one button, named by the name, that opens the conversation's details; on iOS a chevron follows the name (top). Unset, the title is the bar's header" },
   { prop: "typing", type: "ReactNode", description: "Who is typing, on iOS with avatarPlacement=\"end\" or \"start\": the messenger's three dots in the accent before it, in the subtitle's place; true writes \"typing\", a group's names as the messenger writes them (\"Sam\", \"Sam and Mia\", \"Sam and 2 others\"). Android keeps its subtitle" },
   { prop: "avatarPlacement", type: '"top" | "start" | "end"', default: '"top"', description: "Where the picture stands on iOS: over the name's capsule as Messages; at the bar's end in a glass circle, the name over its subtitle in a glass capsule of 44, as a messenger; or from the bar's start, the picture 40 beside the name over its subtitle, the title set from the start so the trailing items keep their room. Android sets it from the start either way" },
 ]} />
+
+### useToolbarMetrics
+
+`useToolbarMetrics({ placement, background, safeArea, gutter })` returns `{ height, rowHeight, paddingTop, paddingBottom, gutter }`: a bar's height and padding as the bar draws them, for a header of the app's own that keeps a bar's room from its first frame. Android's opaque top bar (`background: "hard"`) is 56 = 4 + 48 + 4 under the status bar, 4 from the sides; its soft and glass bars 62; iOS's top bar `--toolbar-padding-bottom` over and under a row of `--toolbar-top-item-size` (10 + 44 + 10, the safe area's top in place of the first 10 when it is larger). It measures a bar with its title inline and the kit's own padding.
+
+```tsx
+import { useToolbarMetrics } from "@plexui/react-native"
+
+const { height } = useToolbarMetrics({ background: "hard" })
+<View style={{ paddingTop: height }}>{/* the screen's own large header */}</View>
+```
 
 ### Toolbar.Group
 

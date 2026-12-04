@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.116.0 (2026-12-04)
+
+### Added
+
+- [`Toolbar`](/react-native/components/toolbar): `Toolbar.Title` takes an `action`, one control right after the title on its line, such as a filter for the list the title names. It is an IconButton in the bar's look, `--toolbar-title-action-gap` after the words (6dp on Android, 10pt on iOS), and the title is cut short before it. It is read after the header as a control of its own, and the bar's `titleShown` keeps it unseen and untouched with the title. Asked by a teammate.
+- [`Toolbar`](/react-native/components/toolbar): `useToolbarMetrics({ placement, background, safeArea, gutter })` returns a bar's `height`, `rowHeight`, `paddingTop`, `paddingBottom` and `gutter` as the bar draws them. A header of the app's own can keep a bar's room from its first frame; Android's opaque top bar is 56 = 4 + 48 + 4. The bar reads the same helper. Asked by a teammate.
+
+---
+
 ## @plexui/react-native 0.115.0 (2026-12-04)
 
 ### Added

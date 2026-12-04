@@ -47,7 +47,9 @@ export {
   type ToolbarTransition,
   ToolbarInsetProvider,
   useToolbarInset,
+  useToolbarMetrics,
   type ToolbarInset,
+  type ToolbarMetrics,
   TOOLBAR_CONVERSATION,
 } from "./components/Toolbar/Toolbar"
 export {

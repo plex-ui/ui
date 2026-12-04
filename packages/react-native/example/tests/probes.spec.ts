@@ -526,6 +526,46 @@ for (const platform of ["ios", "android"] as const) {
     expect(await corner("card-metrics-brand-card")).toBeCloseTo(20, 1)
   })
 
+  test(`a bar's title takes an action after its words, and a bar's metrics are the bar's own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-title-action").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-title-action").click()
+    await page.getByTestId("title-action-pressed").scrollIntoViewIfNeeded()
+    const rect = (locator: Locator) => locator.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    // The metrics as the bars draw them: Android's opaque bar 4 + 48 + 4, 4 from the sides
+    const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
+    const [hard, soft] = await Promise.all([read("toolbar-metrics-hard"), read("toolbar-metrics-soft")])
+    if (platform === "android") expect(hard).toEqual([56, 48, 4, 4, 4])
+    expect(hard[0]).toBe(hard[1] + hard[2] + hard[3])
+    expect((await box(page, "title-action-short")).height).toBeCloseTo(hard[0], 1)
+    expect((await box(page, "metrics-soft-bar")).height).toBeCloseTo(soft[0], 1)
+    // The action right after the words: 6 on Android, 10 on iOS
+    const gap = platform === "ios" ? 10 : 6
+    const short = page.getByTestId("title-action-short")
+    const [words, action] = await Promise.all([rect(short.getByRole("heading", { name: "Matches" })), box(page, "title-action-short-action")])
+    expect(action.left - words.right).toBeCloseTo(gap, 0)
+    expect(action.top + action.height / 2).toBeCloseTo(words.top + words.height / 2, 0)
+    // Android's opaque bar: the words 20 after the back button's target, as the title alone stands
+    if (platform === "android") expect(words.left - (await box(page, "title-action-short")).left).toBeCloseTo(4 + 48 + 20, 0)
+    // A long title is cut short before its action, which keeps its place before the trailing items
+    const long = page.getByTestId("title-action-long")
+    const heading = long.getByRole("heading")
+    const [longWords, longAction, search] = await Promise.all([rect(heading), box(page, "title-action-long-action"), box(page, "title-action-long-search")])
+    expect(await heading.evaluate((node) => node.scrollWidth > node.clientWidth + 1)).toBe(true)
+    expect(longAction.left - longWords.right).toBeCloseTo(gap, 0)
+    expect(longAction.right).toBeLessThanOrEqual(search.left + 0.5)
+    // The action is a control of its own, read after the header, and pressed
+    await expect(long.getByRole("button", { name: "Filter title-action-long" })).toBeVisible()
+    await page.getByTestId("title-action-long-action").click()
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("title-action-long")
+    // titleShown={false}: the title and its action unseen, unread and untouched, their room kept
+    const hidden = page.getByTestId("title-action-hidden")
+    await expect(hidden.getByRole("heading")).toHaveCount(0)
+    await expect(hidden.getByRole("button", { name: "Filter title-action-hidden" })).toHaveCount(0)
+    await page.getByTestId("title-action-hidden-action").click({ force: true })
+    await expect(page.getByTestId("title-action-pressed")).toHaveText("title-action-long")
+  })
+
   for (const kept of [false, true]) {
   test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
     const suffix = kept ? "-kept" : ""
