@@ -4,6 +4,7 @@ import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { childrenOfType, flattenChildren } from "../../internal/children"
+import { titleDescriptionGap } from "../../internal/titleGap"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { iosDim, OpenedOnce, Overlay, ANDROID_DIM, IOS_SHEET } from "../../internal/Overlay"
 import { isRTL } from "../../internal/direction"
@@ -1812,6 +1813,13 @@ function SheetHero({
   // On the actions' line: further in than the content by the difference, the media still past both
   const textInset = hero.textInset === "actions" ? Math.max(0, actionsInline - inline) : 0
   const mark = theme.length("--bottom-sheet-hero-media-icon-size")
+  // The title's line (iOS `--bottom-sheet-hero-title-*`, 28/34; Material's headline small, 24/32) and the description's;
+  // the description under it as the platform sets it (iOS 4, Android 16) and as far under the title's words as its own
+  // lines are apart at least, further by the platform's step a brand sets (titleDescriptionGap)
+  const titleLine = android
+    ? { fontSize: 24, lineHeight: 32 }
+    : { fontSize: theme.length("--bottom-sheet-hero-title-font-size", 28), lineHeight: theme.length("--bottom-sheet-hero-title-line-height", 34) }
+  const descriptionLine = android ? { fontSize: 14, lineHeight: 20 } : { fontSize: 17, lineHeight: 22 }
   const leading = hero.align === "leading"
   // The text's own alignment follows the writing direction at the start; centered, it is the platforms' hero's
   const align = leading ? undefined : "center"
@@ -1877,7 +1885,7 @@ function SheetHero({
         align={align}
         weight={android ? "regular" : "bold"}
         color={android ? m.onSurface : undefined}
-        style={android ? { fontSize: 24, lineHeight: 32 } : { fontSize: theme.length("--bottom-sheet-hero-title-font-size", 28), lineHeight: theme.length("--bottom-sheet-hero-title-line-height", 34) }}
+        style={titleLine}
       >
         {hero.title}
       </Text>
@@ -1885,7 +1893,7 @@ function SheetHero({
         <Text
           align={align}
           color={android ? m.onSurfaceVariant : theme.colors.labelSecondary}
-          style={android ? { fontSize: 14, lineHeight: 20, marginTop: 16 } : { fontSize: 17, lineHeight: 22, marginTop: 4 }}
+          style={{ ...descriptionLine, marginTop: titleDescriptionGap(theme, titleLine, descriptionLine, android ? 16 : 4) }}
         >
           {hero.description}
         </Text>

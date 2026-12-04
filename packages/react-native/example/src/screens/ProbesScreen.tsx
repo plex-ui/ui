@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -1147,6 +1147,41 @@ export function ProbesScreen() {
       <StripLinesProbe />
       <ActionTilesProbe />
       <EmptyTitleProbe />
+      <HeroStepProbe />
+      <CardMetricsLine testID="card-metrics" />
+      <ThemeProvider brand={{ tokens: { "--card-radius": "20px" } }}>
+        <CardMetricsLine testID="card-metrics-brand" />
+      </ThemeProvider>
+    </View>
+  )
+}
+
+/**
+ * A sheet's hero under a brand's step (20 on each platform, past iOS's 4 and Android's 16): the description further
+ * under the title's words than its own lines are apart; and the kit's, as it was.
+ */
+function HeroStepProbe() {
+  const [open, setOpen] = useState<false | "plain" | "step">(false)
+  const sheet = (which: "plain" | "step") => (
+    <BottomSheet
+      open={open === which}
+      onOpenChange={(next) => setOpen(next ? which : false)}
+      hero={{ icon: <Heart />, title: "What's New", description: "Replies now quote the message they answer." }}
+      testID={`hero-step-${which}`}
+    >
+      <Text>Threads count their answers under each message.</Text>
+    </BottomSheet>
+  )
+  return (
+    <View style={{ flexDirection: "row", gap: 8 }}>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setOpen("plain")} testID="open-hero-step-plain">
+        Hero gap
+      </Button>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setOpen("step")} testID="open-hero-step">
+        Hero step
+      </Button>
+      {sheet("plain")}
+      <ThemeProvider brand={{ tokens: { "--title-description-step": "20px", "--title-description-step-android": "20px" } }}>{sheet("step")}</ThemeProvider>
     </View>
   )
 }
@@ -1760,6 +1795,21 @@ function LeadingTokensLine({ testID }: { testID: string }) {
 function HeroTokensLine({ testID }: { testID: string }) {
   const theme = useTheme()
   return <Text testID={testID}>{["--bottom-sheet-hero-icon-size", "--bottom-sheet-hero-media-icon-size"].map((name) => theme.length(name)).join(" ")}</Text>
+}
+
+/** A card's measures as a screen of an app's own reads them (useCardMetrics), and a card drawn with them. */
+function CardMetricsLine({ testID }: { testID: string }) {
+  const { inset, gap, radius } = useCardMetrics()
+  return (
+    <View style={{ gap: 8 }}>
+      <Text testID={testID}>{`${inset} ${gap} ${radius}`}</Text>
+      <Card testID={`${testID}-card`}>
+        <Card.Header>
+          <Card.Title>Card</Card.Title>
+        </Card.Header>
+      </Card>
+    </View>
+  )
 }
 
 /** The sheet's bounds as useSheetBounds reads them. */

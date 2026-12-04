@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.115.0 (2026-12-04)
+
+### Added
+
+- [`Card`](/react-native/components/card): `useCardMetrics(size)` returns the card's `inset` and `gap` and its corner, `radius`, on the platform: iOS `--card-radius` (26), Android 16dp or a brand's `--card-radius`. A block of the app's own laid beside cards, such as a photo, takes the cards' corners from it. Asked by a teammate.
+
+### Changed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet): a hero's description stands under its title by the kit's title and description rule. A brand's step (`--title-description-step`, `--title-description-step-android`) now sets it further under the title, as it does every other title and description. With the kit's own sizes and no step it stays where it was: 4pt under the title on iOS, 16dp on Android. Asked by a teammate.
+
+---
+
 ## @plexui/react-native 0.114.1 (2026-12-04)
 
 ### Fixed

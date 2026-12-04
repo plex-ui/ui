@@ -491,6 +491,41 @@ for (const platform of ["ios", "android"] as const) {
     expect(kitLineSm.gap).toBeCloseTo(gapSm({ fontSize: 40, lineHeight: 34 }), 1)
   })
 
+  test(`a sheet hero's description stands under its title by titleDescriptionGap, a brand's step past the platform's own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const gap = async (which: string, opener: string) => {
+      await page.getByTestId(opener).scrollIntoViewIfNeeded()
+      await page.getByTestId(opener).click()
+      const sheet = page.getByTestId(which)
+      const title = sheet.getByRole("heading", { name: "What's New" })
+      const description = sheet.getByText("Replies now quote the message they answer.")
+      await expect(description).toBeVisible()
+      await page.waitForTimeout(700)
+      const [a, b] = await Promise.all([title, description].map((element) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)))
+      await page.keyboard.press("Escape")
+      await expect(description).toBeHidden()
+      return b.top - a.bottom
+    }
+    // The platform's own: iOS 4 under 28/34, Android 16 under 24/32 (the faces' room under the title less than that)
+    expect(await gap("hero-step-plain", "open-hero-step-plain")).toBeCloseTo(platform === "ios" ? 4 : 16, 1)
+    // A brand's step of 20: titleDescriptionGap on Inter's content area (1.2109375 of the size), up to a third
+    const half = (line: { fontSize: number; lineHeight: number }) => (line.lineHeight - 1.2109375 * line.fontSize) / 2
+    const third = (value: number) => Math.ceil(value * 3 - 1e-6) / 3
+    const [title, description] = platform === "ios" ? [{ fontSize: 28, lineHeight: 34 }, { fontSize: 17, lineHeight: 22 }] : [{ fontSize: 24, lineHeight: 32 }, { fontSize: 14, lineHeight: 20 }]
+    expect(await gap("hero-step-step", "open-hero-step")).toBeCloseTo(third(half(description) - half(title) + 20), 1)
+  })
+
+  test(`a card's metrics give a screen the card's corner on the platform, a brand's when it sets one (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("card-metrics-brand").scrollIntoViewIfNeeded()
+    await expect(page.getByTestId("card-metrics")).toHaveText(platform === "ios" ? "16 16 26" : "16 12 16")
+    await expect(page.getByTestId("card-metrics-brand")).toHaveText(platform === "ios" ? "16 16 20" : "16 12 20")
+    // The card standing alone rounds as the metrics say
+    const corner = (id: string) => page.getByTestId(id).evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius))
+    expect(await corner("card-metrics-card")).toBeCloseTo(platform === "ios" ? 26 : 16, 1)
+    expect(await corner("card-metrics-brand-card")).toBeCloseTo(20, 1)
+  })
+
   for (const kept of [false, true]) {
   test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
     const suffix = kept ? "-kept" : ""
