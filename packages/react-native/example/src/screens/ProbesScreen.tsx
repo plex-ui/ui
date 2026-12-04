@@ -1323,8 +1323,23 @@ function ActionsMetricsProbe() {
         <Button testID="actions-metrics-first">Continue</Button>
         <Button testID="actions-metrics-second">Not now</Button>
       </BottomActions>
+      {/* The side on a phone 440pt wide: the kit's 36, and an app's that follows its words' line (40 there) */}
+      <ThemeProvider viewportWidth={440}>
+        <ActionsSideLine testID="actions-side-wide" />
+        <ThemeProvider brand={{ tokens: { "--bottom-actions-side": "calc(var(--page-gutter) + var(--list-row-inset))" } }}>
+          <ActionsSideLine testID="actions-side-wide-line" />
+        </ThemeProvider>
+      </ThemeProvider>
+      <ThemeProvider brand={{ tokens: { "--bottom-actions-side": "calc(var(--page-gutter) + var(--list-row-inset))" } }}>
+        <ActionsSideLine testID="actions-side-line" />
+      </ThemeProvider>
     </View>
   )
+}
+
+function ActionsSideLine({ testID }: { testID: string }) {
+  const { side } = useBottomActionsMetrics()
+  return <Text testID={testID}>{String(side)}</Text>
 }
 
 /**

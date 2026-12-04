@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.122.0 (2026-12-04)
+
+### Added
+
+- [`BottomActions`](/react-native/components/bottom-actions): the iOS side is the token `--bottom-actions-side`, still 36 at every width. An app that keeps its actions on its words' line sets it to `calc(var(--page-gutter) + var(--list-row-inset))`: 36 under 414pt and 40 from it. `useBottomActionsMetrics`' `side` and `top` follow it. Asked by a teammate.
+
+---
+
 ## @plexui/react-native 0.121.2 (2026-12-04)
 
 ### Fixed

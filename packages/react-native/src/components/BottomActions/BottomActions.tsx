@@ -6,6 +6,7 @@ import { curves } from "../../internal/motion"
 import { useTransitionValue } from "../../internal/transition"
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
+import type { Theme } from "../../theme/types"
 import { Button, type ButtonProps } from "../Button/Button"
 
 /** What stands between floating actions and the content under them */
@@ -104,13 +105,16 @@ export function useHideOnScroll({ threshold = 24, atEnd = "show", endDistance = 
 
 /**
  * Where the actions stand: `side` from the screen's sides, `height` each, `gap` apart, `paddingTop` over the first and
- * `bottom` from the screen's bottom edge under the last. iOS: 36 from the sides, 52 tall, 2 over the safe area (34 on a
- * Face ID iPhone; a phone with a home button has none, so 16 there). Android: 16 from the sides, 48 tall, 16 over the
- * gesture bar.
+ * `bottom` from the screen's bottom edge under the last. iOS: 36 from the sides (`--bottom-actions-side`), 52 tall, 2
+ * over the safe area (34 on a Face ID iPhone; a phone with a home button has none, so 16 there). Android: 16 from the
+ * sides, 48 tall, 16 over the gesture bar.
  */
-function actionsBox(android: boolean, safeBottom: number) {
+function actionsBox(theme: Theme, safeBottom: number) {
+  const android = theme.isAndroid
   return {
-    side: android ? 16 : 36,
+    // An app that keeps the actions on its words' line at every width sets the token to that line:
+    // `calc(var(--page-gutter) + var(--list-row-inset))`, 36 under 414pt and 40 from it
+    side: android ? 16 : theme.length("--bottom-actions-side", 36),
     bottom: android ? Math.max(safeBottom, 0) + 16 : safeBottom > 0 ? safeBottom + 2 : 16,
     height: android ? 48 : 52,
     paddingTop: 8,
@@ -120,7 +124,7 @@ function actionsBox(android: boolean, safeBottom: number) {
 
 /** Where a screen's bottom actions stand, as `useBottomActionsMetrics` gives it. */
 export type BottomActionsMetrics = {
-  /** From the screen's sides to the actions' (iOS 36, Android 16): an edge a screen's own words line up on. */
+  /** From the screen's sides to the actions' (iOS 36, `--bottom-actions-side`; Android 16): an edge a screen's own words line up on. */
   side: number
   /** An action's height (iOS 52, Android 48; a brand's accent Button keeps its `--button-accent-height`). */
   height: number
@@ -141,7 +145,7 @@ export type BottomActionsMetrics = {
 export function useBottomActionsMetrics({ count = 1 }: { count?: number } = {}): BottomActionsMetrics {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  const box = actionsBox(theme.isAndroid, insets.bottom)
+  const box = actionsBox(theme, insets.bottom)
   const many = Math.max(1, count)
   return { ...box, top: box.paddingTop + many * box.height + (many - 1) * box.gap + box.bottom }
 }
@@ -176,7 +180,7 @@ export function BottomActions({ children, floating = false, background = "soft",
   })
   const insets = useSafeAreaInsets()
   const android = theme.isAndroid
-  const { side, bottom, height, paddingTop, gap } = actionsBox(theme.isAndroid, insets.bottom)
+  const { side, bottom, height, paddingTop, gap } = actionsBox(theme, insets.bottom)
   const canvas = canvasColor ?? theme.colors.background
   const actions = Children.toArray(children).map((child, index) => {
     if (!isValidElement(child) || child.type !== Button) return child

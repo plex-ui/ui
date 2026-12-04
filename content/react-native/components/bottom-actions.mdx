@@ -93,6 +93,12 @@ const { side } = useBottomActionsMetrics()
 <Text style={{ marginHorizontal: side }}>By continuing you agree to the terms.</Text>
 ```
 
+The iOS side is the token `--bottom-actions-side`, 36 at every width. An app that wants its actions on its words' line at every width sets it in its brand. The page gutter plus a List row's inset is 36 on a phone under 414pt and 40 from 414pt:
+
+```tsx
+<ThemeProvider brand={{ tokens: { "--bottom-actions-side": "calc(var(--page-gutter) + var(--list-row-inset))" } }}>
+```
+
 ### useHideOnScroll
 
 <PropsTable data={[

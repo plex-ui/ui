@@ -648,6 +648,15 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 
+  test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const read = async (id: string) => Number(await page.getByTestId(id).textContent())
+    // iOS: 36 at every width unless the app says otherwise; its words' line is 36 under 414pt and 40 from it. Android: 16
+    expect(await read("actions-side-wide")).toBe(platform === "ios" ? 36 : 16)
+    expect(await read("actions-side-wide-line")).toBe(platform === "ios" ? 40 : 16)
+    expect(await read("actions-side-line")).toBe(platform === "ios" ? 36 : 16)
+  })
+
   test(`Tabler's filled icons draw filled on a phone (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("tabler-filled").scrollIntoViewIfNeeded()
