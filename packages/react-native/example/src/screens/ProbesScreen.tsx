@@ -4,6 +4,7 @@ import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
 import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
@@ -2080,12 +2081,17 @@ function PageMetricsLine({ testID }: { testID: string }) {
 function KitMetricsLine({ testID }: { testID: string }) {
   const list = useListMetrics()
   const chips = [useChipMetrics(), useChipMetrics({ appearance: "glass" }), useChipMetrics({ size: "sm" })]
-  const composer = [useComposerMetrics(), useComposerMetrics({ keyboard: true })]
   return (
     <View>
       <Text testID={`${testID}-list`}>{`${list.rowInset} ${list.radius} ${list.sectionGap}`}</Text>
       <Text testID={`${testID}-chip`}>{chips.map((m) => `${m.height} ${m.target} ${m.gap}`).join(" ")}</Text>
-      <Text testID={`${testID}-composer`}>{composer.map((m) => `${m.side} ${m.bottom} ${m.gap} ${m.height} ${m.radius} ${m.accessoryGap}`).join(" ")}</Text>
+      {/* At rest over a home indicator's 34, over a bottom inset of 24, over none, and over the keyboard */}
+      {[34, 24, 0].map((bottom) => (
+        <SafeAreaInsetsContext.Provider key={bottom} value={{ top: 0, left: 0, right: 0, bottom }}>
+          <ComposerMetricsText testID={`${testID}-composer-${bottom}`} />
+        </SafeAreaInsetsContext.Provider>
+      ))}
+      <ComposerMetricsText testID={`${testID}-composer-keys`} keyboard />
       <Text testID={`${testID}-edge`}>{`${SCROLL_EDGE.progress}`}</Text>
       <ListStack end={false}>
         <List testID={`${testID}-a`}>
@@ -2097,6 +2103,11 @@ function KitMetricsLine({ testID }: { testID: string }) {
       </ListStack>
     </View>
   )
+}
+
+function ComposerMetricsText({ testID, keyboard }: { testID: string; keyboard?: boolean }) {
+  const m = useComposerMetrics({ keyboard })
+  return <Text testID={testID}>{`${m.side} ${m.bottom} ${m.gap} ${m.height} ${m.radius} ${m.accessoryGap}`}</Text>
 }
 
 /**

@@ -545,7 +545,7 @@ VoiceOver and TalkBack read a named or pressable bubble as one element, so the b
 
 `useComposerMetrics({ keyboard })` returns `{ side, bottom, gap, height, radius, accessoryGap }`, for a part of the app's own that stands with the composer, such as a reply quoted over the field as its `accessory`:
 
-- `side` and `bottom`: from the screen's sides and its bottom edge to the row. On iOS that is 26 and 28 at rest, and 8 and 8 over the keyboard (`keyboard: true`). On Android it is 8 and 8 either way.
+- `side` and `bottom`: from the screen's sides and its bottom edge to the row, the safe area counted in. On iOS that is 26 from the sides and 28 from the bottom over a home indicator (6 into its inset, 16 at the least). On Android it is 8 from the sides and 8 over the navigation bar. With the keyboard up (`keyboard: true`) both are 8, the bottom from the keyboard's top.
 - `gap`: between the row's circles and the field: 6 on iOS, 8 on Android.
 - `height` and `radius`: the field on one line. On iOS it is 40 tall with corners of 20. On Android it is 56 with corners of 28. A reply of the app's own over the field takes the field's radius.
 - `accessoryGap`: from the accessory to the field, 8 on both.

@@ -560,8 +560,13 @@ for (const platform of ["ios", "android"] as const) {
     }
     // A chip's height, target and gap: tag, glass, small
     expect(await read("kit-metrics-chip")).toEqual(ios ? [40, 44, 8, 44, 44, 8, 36, 44, 8] : [32, 48, 8, 32, 48, 8, 32, 48, 8])
-    // A composer's side, bottom, gap, height, radius and accessory gap: at rest, then over the keyboard
-    expect(await read("kit-metrics-composer")).toEqual(ios ? [26, 28, 6, 40, 20, 8, 8, 8, 6, 40, 20, 8] : [8, 8, 8, 56, 28, 8, 8, 8, 8, 56, 28, 8])
+    // A composer's side, bottom, gap, height, radius and accessory gap at rest, its bottom from the screen's edge with the
+    // safe area in it (iOS 6 into it, 16 at the least; Android 8 over it), then over the keyboard (8 over its top)
+    const [side, gap, height, radius] = ios ? [26, 6, 40, 20] : [8, 8, 56, 28]
+    for (const [inset, bottom] of ios ? [[34, 28], [24, 18], [0, 16]] : [[34, 42], [24, 32], [0, 8]]) {
+      expect(await read(`kit-metrics-composer-${inset}`)).toEqual([side, bottom, gap, height, radius, 8])
+    }
+    expect(await read("kit-metrics-composer-keys")).toEqual([8, 8, gap, height, radius, 8])
     expect(await read("kit-metrics-edge")).toEqual([32])
   })
 

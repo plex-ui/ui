@@ -161,7 +161,10 @@ const ACCESSORY_GAP = 8
 export type ComposerMetrics = {
   /** From the screen's sides to the composer's row. */
   side: number
-  /** From the screen's bottom edge (or the keyboard's top) to the row's foot. */
+  /**
+   * From the screen's bottom edge to the row's foot at rest, the safe area in it (iOS 28 over a home indicator of 34;
+   * Android 8 over the navigation bar), or from the keyboard's top with it up (8).
+   */
   bottom: number
   /** Between the row's circles and the field. */
   gap: number
@@ -174,15 +177,23 @@ export type ComposerMetrics = {
 }
 
 /**
+ * From the screen's bottom edge to the composer's row with no keyboard: on iOS 6 into a home indicator's inset (28 over
+ * its 34), 16 at the least, as a bottom bar; on Android 8 over the navigation bar
+ */
+const restBottomOf = (theme: Theme, inset: number) => (theme.isAndroid ? metrics(theme, false).bottom + inset : Math.max(16, inset - 6))
+
+/**
  * A Composer's measures, for a part of the app's own that stands with it (a reply quoted over the field, as
- * `accessory`): iOS 26 from the sides and 28 from the bottom edge (8 and 8 with the keyboard up), the circles 6 from the
- * field, which is 40 tall with corners of 20; Android 8 and 8, the field 56 with corners of 28 and 8 from the send
- * circle. `accessoryGap`: 8 between the accessory and the field on both.
+ * `accessory`): iOS 26 from the sides and 28 from the bottom edge over a home indicator (8 and 8 with the keyboard up),
+ * the circles 6 from the field, which is 40 tall with corners of 20; Android 8 from the sides and over the navigation
+ * bar or the keyboard, the field 56 with corners of 28 and 8 from the send circle. `accessoryGap`: 8 between the
+ * accessory and the field on both.
  */
 export function useComposerMetrics({ keyboard = false }: { keyboard?: boolean } = {}): ComposerMetrics {
   const theme = useTheme()
+  const insets = useSafeAreaInsets()
   const { side, bottom, gap, height, radius } = metrics(theme, keyboard)
-  return { side, bottom, gap, height, radius, accessoryGap: ACCESSORY_GAP }
+  return { side, bottom: keyboard ? bottom : restBottomOf(theme, insets.bottom), gap, height, radius, accessoryGap: ACCESSORY_GAP }
 }
 
 const SEND_IOS = { width: 40, height: 34, inset: 3 }
@@ -282,7 +293,7 @@ function ComposerRoot({
   // home indicator, as a bottom bar; Android over its navigation bar). A docs stage ends the screen over its drawn
   // keyboard with the safe area still under it, as a bar keeps its inset over the keys, so there it stays under the
   // composer too
-  const restBottom = android ? m.bottom + insets.bottom : Math.max(16, insets.bottom - 6)
+  const restBottom = restBottomOf(theme, insets.bottom)
   const bottom = !keyboard
     ? restBottom
     : riding
