@@ -1153,7 +1153,7 @@ export function ProbesScreen() {
 
 /**
  * An empty message under a title of the app's own (a display face, 40/34): the message's title, the app's Text with
- * and without `titleLine`, and the message's title taking it.
+ * and without `titleLine`, and the message's title taking it; each in the default size and the compact one.
  */
 function EmptyTitleProbe() {
   const [shown, setShown] = useState(false)
@@ -1164,8 +1164,8 @@ function EmptyTitleProbe() {
       </Button>
     )
   const display = { fontSize: 40, lineHeight: 34 }
-  const message = (prefix: string, own: boolean, line: boolean) => (
-    <EmptyMessage fill="none" titleLine={line ? display : undefined} testID={prefix}>
+  const message = (prefix: string, own: boolean, line: boolean, size: "sm" | "md" = "md") => (
+    <EmptyMessage fill="none" size={size} titleLine={line ? display : undefined} testID={prefix}>
       {own ? (
         <Text accessibilityRole="header" weight="bold" style={[display, { textAlign: "center" }]}>
           No matches
@@ -1182,6 +1182,10 @@ function EmptyTitleProbe() {
       {message("empty-own", true, false)}
       {message("empty-own-line", true, true)}
       {message("empty-kit-line", false, true)}
+      {message("empty-kit-sm", false, false, "sm")}
+      {message("empty-own-sm", true, false, "sm")}
+      {message("empty-own-line-sm", true, true, "sm")}
+      {message("empty-kit-line-sm", false, true, "sm")}
     </View>
   )
 }

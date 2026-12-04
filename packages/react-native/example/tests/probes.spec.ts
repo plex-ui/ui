@@ -455,7 +455,7 @@ for (const platform of ["ios", "android"] as const) {
   test(`an empty message's description stands under a title of the app's own as under its own (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-empty-title").click()
-    await page.getByTestId("empty-kit-line").scrollIntoViewIfNeeded()
+    await page.getByTestId("empty-kit-line-sm").scrollIntoViewIfNeeded()
     const pair = (id: string) =>
       page.getByTestId(id).evaluate((node) => {
         const leaf = (words: string) => [...node.querySelectorAll("*")].find((element) => element.textContent === words && element.children.length === 0)!
@@ -479,6 +479,16 @@ for (const platform of ["ios", "android"] as const) {
     expect(ownLine.gap).toBeCloseTo(display, 1)
     expect(kitLine.height).toBeCloseTo(34, 1)
     expect(kitLine.gap).toBeCloseTo(display, 1)
+    // The compact message: the same, its Title's spacing(1) under it counted once, and none taken from an app's own title
+    const [kitSm, ownSm, ownLineSm, kitLineSm] = await Promise.all(["empty-kit-sm", "empty-own-sm", "empty-own-line-sm", "empty-kit-line-sm"].map(pair))
+    const compact = platform === "ios" ? { fontSize: 15, lineHeight: 20 } : { fontSize: 14, lineHeight: 20 }
+    const gapSm = (title: { fontSize: number; lineHeight: number }) => Math.max(4, third(half(compact) - half(title)))
+    expect(kitSm.gap).toBeCloseTo(gapSm(platform === "ios" ? { fontSize: 14, lineHeight: 20 } : { fontSize: 16, lineHeight: 20 }), 1)
+    // Unset, an app's own title keeps what it had (the Title's spacing(1) taken off as before)
+    expect(ownSm.gap).toBeCloseTo(kitSm.gap - 4, 1)
+    expect(ownLineSm.gap).toBeCloseTo(gapSm({ fontSize: 40, lineHeight: 34 }), 1)
+    expect(kitLineSm.height).toBeCloseTo(34, 1)
+    expect(kitLineSm.gap).toBeCloseTo(gapSm({ fontSize: 40, lineHeight: 34 }), 1)
   })
 
   for (const kept of [false, true]) {
