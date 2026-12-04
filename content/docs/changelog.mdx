@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.111.3 (2026-12-04)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: a percentage `paddingTop` in `contentStyle` (`"30%"`) stands again; 0.111.2 replaced it with the sheet's own top. It is read of the content's width, as React Native and the web read it, so the content starts where it does under a hero with only its symbol, and the backdrop reaches from the sheet's top over it.
+
+---
+
 ## @plexui/react-native 0.111.2 (2026-12-04)
 
 ### Fixed

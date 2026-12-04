@@ -288,6 +288,37 @@ for (const platform of ["ios", "android"] as const) {
     expect(title.top).toBeGreaterThan(close.bottom)
   })
 
+  // A percentage top in the app's contentStyle (of the content's width) stands as it does under the symbol alone
+  test(`a sheet's backdrop keeps a contentStyle percentage top (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const sheet = page.getByTestId("hero-sheet")
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const place = async () => {
+      await page.waitForTimeout(700)
+      const [frame, title, body] = await Promise.all([
+        rect(sheet.getByRole("dialog")),
+        rect(sheet.getByRole("heading", { name: "What's New" })),
+        rect(page.getByTestId("hero-sheet-body")),
+      ])
+      return { frame, title, body }
+    }
+    await page.getByTestId("open-symbol-percent-hero-sheet").click()
+    await expect(page.getByTestId("hero-symbol")).toBeVisible()
+    const alone = await place()
+    await page.getByTestId("hero-sheet-done").click()
+    await expect(sheet.getByRole("dialog")).toHaveCount(0)
+    await page.getByTestId("open-backdrop-percent-hero-sheet").click()
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeAttached()
+    const behind = await place()
+    // 30% of the content's width under the sheet's top, as with the symbol alone
+    expect(behind.title.top - behind.frame.top).toBeCloseTo(alone.title.top - alone.frame.top, 0)
+    expect(behind.body.top - behind.frame.top).toBeCloseTo(alone.body.top - alone.frame.top, 0)
+    const band = await rect(media)
+    expect(band.top).toBeCloseTo(behind.frame.top, 0)
+    expect(band.bottom).toBeGreaterThan(behind.title.bottom)
+  })
+
   for (const kept of [false, true]) {
   test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
     const suffix = kept ? "-kept" : ""

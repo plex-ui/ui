@@ -845,7 +845,12 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // A backdrop lies behind the hero from the sheet's top and takes no room: the content keeps a symbol hero's top
   const backdrop = hero?.media != null && hero.mediaPlacement === "backdrop" && !drawer && !searching
   // Where the content's top stands, when the app's contentStyle sets it; Android's grip, over a backdrop, in the content
-  const appTop = ownPaddingTop(contentStyle)
+  const ownTop = ownPaddingTop(contentStyle)
+  // a percentage the app sets, of the content's width (the screen's until the content is laid out)
+  const { width: screenWidth } = useWindowDimensions()
+  const [contentWidth, setContentWidth] = useState<number | null>(null)
+  const measureWidth = backdrop && ownTop?.share != null
+  const appTop = ownTop == null ? undefined : (ownTop.length ?? (ownTop.share ?? 0) * (contentWidth ?? screenWidth))
   const gripInContent = backdrop && android && !bar
   // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
   // the sheet's rounded corners, and paints a rectangle over them
@@ -940,7 +945,8 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const footerHeight = footerTop + footerPad
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
   // How far under the sheet's top the content starts over a backdrop, the top the backdrop reaches over: an app's own
-  // paddingTop, or the sheet's (Android with no bar: its content's top and the grip's room)
+  // paddingTop (a percentage resolved, as the content would), or the sheet's (Android with no bar: its content's top
+  // and the grip's room)
   const backdropTop = !backdrop
     ? null
     : gripInContent
@@ -1031,6 +1037,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
               onLayout: (event: LayoutChangeEvent) => {
                 content.onLayout(event)
                 viewport.set({ height: event.nativeEvent.layout.height })
+                if (measureWidth) setContentWidth(event.nativeEvent.layout.width)
               },
               scrollEventThrottle: 16,
             }
@@ -1040,6 +1047,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
               onLayout: (event: LayoutChangeEvent) => {
                 measureUnder({ viewport: event.nativeEvent.layout.height })
                 viewport.set({ height: event.nativeEvent.layout.height })
+                if (measureWidth) setContentWidth(event.nativeEvent.layout.width)
               },
               onContentSizeChange: (_: number, height: number) => measureUnder({ content: height }),
             })}
@@ -1919,10 +1927,15 @@ function HeroFade({ fill, fade = HERO_FADE }: { fill: string; fade?: Fade }) {
   )
 }
 
-/** A `paddingTop` an app's `contentStyle` sets (a shorthand there gives way to the sheet's own, a `paddingTop`). */
+/**
+ * A `paddingTop` an app's `contentStyle` sets (a shorthand there gives way to the sheet's own, a `paddingTop`): a
+ * length, or a percentage, which React Native and the web both read of the content's width.
+ */
 function ownPaddingTop(style: StyleProp<ViewStyle>) {
   const set = (StyleSheet.flatten(style) as ViewStyle | undefined)?.paddingTop
-  return typeof set === "number" ? set : undefined
+  if (typeof set === "number") return { length: set }
+  if (typeof set === "string" && /^-?\d*\.?\d+%$/.test(set.trim())) return { share: parseFloat(set) / 100 }
+  return undefined
 }
 
 /** The least room of a sheet's title between its bar's places, before the leading one stops mirroring the trailing. */

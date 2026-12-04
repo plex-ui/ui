@@ -45,9 +45,9 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded">(false)
-  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept" || heroSheet === "backdrop-padded"
-  const heroSymbol = heroSheet === "symbol" || heroSheet === "symbol-kept"
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded" | "backdrop-percent" | "symbol-percent">(false)
+  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept" || heroSheet === "backdrop-padded" || heroSheet === "backdrop-percent"
+  const heroSymbol = heroSheet === "symbol" || heroSheet === "symbol-kept" || heroSheet === "symbol-percent"
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
   const [paged, setPaged] = useState(false)
@@ -762,6 +762,13 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setHeroSheet("backdrop-padded")} testID="open-backdrop-padded-hero-sheet">
         {"What's New, on its picture, padded"}
       </Button>
+      {/* The app's contentStyle a percentage top: kept, the backdrop reaching over it */}
+      <Button size="sm" onPress={() => setHeroSheet("backdrop-percent")} testID="open-backdrop-percent-hero-sheet">
+        {"What's New, on its picture, a share"}
+      </Button>
+      <Button size="sm" onPress={() => setHeroSheet("symbol-percent")} testID="open-symbol-percent-hero-sheet">
+        {"What's New, a symbol, a share"}
+      </Button>
       <BottomSheet
         open={heroSheet !== false}
         onOpenChange={(open) => setHeroSheet(open ? "closable" : false)}
@@ -780,7 +787,7 @@ export function ProbesScreen() {
           description: "Replies now quote the message they answer.",
         }}
         testID="hero-sheet"
-        contentStyle={heroSheet === "backdrop-padded" ? { padding: 24 } : undefined}
+        contentStyle={heroSheet === "backdrop-padded" ? { padding: 24 } : heroSheet === "backdrop-percent" || heroSheet === "symbol-percent" ? { paddingTop: "30%" } : undefined}
       >
         <Text testID="hero-sheet-body">Threads count their answers under each message.</Text>
         <BottomSheet.Footer>
