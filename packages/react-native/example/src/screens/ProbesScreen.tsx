@@ -1229,6 +1229,11 @@ function TitleActionProbe() {
 function LiftProbe() {
   const theme = useTheme()
   const [lifted, setLifted] = useState(false)
+  // A scroll's offset, as a number and as an animated value, read by bars told nothing else
+  const [offset, setOffset] = useState(0)
+  const [animatedOffset] = useState(() => new Animated.Value(0))
+  // A move held at its start, from a bar at rest
+  const [held] = useState(() => new Animated.Value(0))
   // A grouped screen of its own: the bar at rest takes its color
   const bar = (id: string, lift: boolean) => (
     <Toolbar background="hard" safeArea={false} liftOnScroll={lift} scrolled={lifted} canvasColor={theme.colors.groupedBackground} testID={id}>
@@ -1245,6 +1250,43 @@ function LiftProbe() {
       </Button>
       {bar("lift-bar", true)}
       {bar("lift-plain", false)}
+      <Button
+        size="sm"
+        color="secondary"
+        variant="soft"
+        onPress={() => {
+          const next = offset > 0 ? 0 : 40
+          setOffset(next)
+          animatedOffset.setValue(next)
+        }}
+        testID="lift-scroll"
+      >
+        {offset > 0 ? "Scrolled 40" : "Scroll 0"}
+      </Button>
+      {[
+        ["lift-number", offset],
+        ["lift-animated", animatedOffset],
+      ].map(([id, y]) => (
+        <Toolbar key={id as string} background="hard" safeArea={false} liftOnScroll scrollY={y as number | Animated.Value} canvasColor={theme.colors.groupedBackground} testID={id as string}>
+          <Toolbar.Title>Matches</Toolbar.Title>
+        </Toolbar>
+      ))}
+      <Toolbar
+        background="hard"
+        safeArea={false}
+        canvasColor={theme.colors.groupedBackground}
+        testID="lift-move"
+        transition={{
+          from: (
+            <Toolbar background="hard" safeArea={false} liftOnScroll canvasColor={theme.colors.groupedBackground}>
+              <Toolbar.Title>Matches</Toolbar.Title>
+            </Toolbar>
+          ),
+          progress: held,
+        }}
+      >
+        <Toolbar.Title>Matches</Toolbar.Title>
+      </Toolbar>
     </View>
   )
 }

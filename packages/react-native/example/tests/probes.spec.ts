@@ -659,6 +659,27 @@ for (const platform of ["ios", "android"] as const) {
     expect(lifted.title.left).toBeCloseTo(rest.title.left, 1)
     expect(lifted.title.top).toBeCloseTo(rest.title.top, 1)
     expect(lifted.height).toBeCloseTo(rest.height, 1)
+
+    if (platform !== "android") return
+    // A bar told only the scroll's offset, as a number and as an animated value: at rest at 0, lifted past it
+    const fill = async (id: string) => {
+      const frame = await box(page, id)
+      const [inside, under] = await pixels(page, [
+        [Math.round((frame.right - 12) * scale), Math.round((frame.top + frame.height / 2) * scale)],
+        [Math.round((frame.right - 12) * scale), Math.round((frame.bottom + 14) * scale)],
+      ])
+      return { inside, under }
+    }
+    await page.getByTestId("lift-move").scrollIntoViewIfNeeded()
+    for (const id of ["lift-number", "lift-animated"]) {
+      const still = await fill(id)
+      expect(still.inside).toEqual(still.under)
+    }
+    await page.getByTestId("lift-scroll").click()
+    await page.waitForTimeout(300)
+    for (const id of ["lift-number", "lift-animated"]) expect((await fill(id)).inside).toEqual(lifted.plainFill)
+    // A move from a bar at rest, held at its start, shows the bar it comes from: the screen's color, not the new bar's
+    expect((await fill("lift-move")).inside).toEqual(rest.ground)
   })
 
   for (const kept of [false, true]) {

@@ -1038,7 +1038,10 @@ function ToolbarRoot({
     laidOut && rows.length && title
       ? Math.max(0, titleGap + spots.title + rowUnderTitle(theme, title.props.subtitle != null) - theme.length("--toolbar-row-gap", 10))
       : null
-  const phase = useScrollPhase(collapsing ? scrollY : undefined, collapseAt, pinAt)
+  // A large title riding the scroll reads its phases from it, and Android's opaque bar lifting on scroll whether
+  // content is under it
+  const lifting = plain && liftOnScroll
+  const phase = useScrollPhase(collapsing || lifting ? scrollY : undefined, collapseAt, pinAt)
   const scrolled = scrolledProp || phase.scrolled
   // The inline title (and a glass bar's background, a hard one's line) comes as the large one goes under the bar, over
   // 300ms, and goes as it comes back; the bar's first state is drawn as it is
@@ -1186,7 +1189,7 @@ function ToolbarRoot({
   const swap = useSearchSwap({ searching, middle: middleKey, trailing: hasTrailing, start }, android, theme.reducedMotion || transition != null)
   // A move between screens: the bar draws its own parts coming in (keeping their state), the other bar's are drawn
   // over and under it; a copy of the layers of a move draws only what its BarLayer asks
-  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, canvasColor, safeArea, gutter: gutterProp, style, leading, trailing, rows, title, content }, theme) : null
+  const plan = transition ? planMove(transition, { placement, titleStyle, background, scrolled, scrollY, liftOnScroll, canvasColor, safeArea, gutter: gutterProp, style, leading, trailing, rows, title, content }, theme) : null
   const progress = transition?.progress as Animated.Value | undefined
   // The bar's own parts follow a copy of the move's progress: a move driven natively would otherwise take the bar's own
   // animated values (Android's search swap on the same views) into the native graph for good
@@ -1529,7 +1532,7 @@ function barGutter(theme: Theme, { placement = "top", background, gutter }: Pick
 
 function planMove(
   transition: ToolbarTransition,
-  now: Pick<ToolbarProps, "background" | "scrolled" | "scrollY" | "canvasColor"> & FrameOf & { leading?: ReactElement; trailing?: ReactElement },
+  now: Pick<ToolbarProps, "background" | "scrolled" | "scrollY" | "liftOnScroll" | "canvasColor"> & FrameOf & { leading?: ReactElement; trailing?: ReactElement },
   theme: Theme,
 ): MovePlan {
   const from: ToolbarProps = { ...transition.from.props, floating: false, transition: undefined, testID: undefined, onLayout: undefined }
@@ -1540,8 +1543,12 @@ function planMove(
   // A bar draws its items by its place, Android's classic bar (plain icons), content under it (a raised glass) and the
   // screen's color: an action is shared only between bars that draw it alike
   const plain = (background?: ToolbarBackground) => android && top && mode(background) === "hard"
-  // Content is under the bar it comes from as under this one: told, or past 0 of the scroll its large title rides
-  const fromScrolled = !!from.scrolled || (rides(from, android) && offsetOf(from.scrollY) > 0)
+  // An opaque Android bar lifting on scroll, and whether it stands at rest (the screen's color, no shadow)
+  const lifts = (bar: Pick<ToolbarProps, "background" | "liftOnScroll">) => plain(bar.background) && !!bar.liftOnScroll
+  // Content is under the bar it comes from as under this one: told, or past 0 of the scroll its large title rides or
+  // its lifting bar reads
+  const fromScrolled = !!from.scrolled || ((rides(from, android) || lifts(from)) && offsetOf(from.scrollY) > 0)
+  const atRest = (bar: Pick<ToolbarProps, "background" | "liftOnScroll">, scrolled: boolean) => lifts(bar) && !scrolled
   // Actions are shared only where they stand alike: on the same edge, background and gutter, the one each bar draws
   // with (a bar at 16 and one at 20 cross-fade their actions rather than jump them sideways; one that sets the
   // platform's own shares them with one that sets none)
@@ -1567,6 +1574,7 @@ function planMove(
       !rides(now, android) &&
       mode(from.background) === mode(now.background) &&
       fromScrolled === !!now.scrolled &&
+      atRest(from, fromScrolled) === atRest(now, !!now.scrolled) &&
       from.canvasColor === now.canvasColor &&
       (from.placement ?? "top") === (now.placement ?? "top") &&
       sameGutter &&
