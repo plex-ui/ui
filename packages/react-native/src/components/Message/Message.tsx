@@ -20,7 +20,7 @@ import {
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
 import { flattenChildren, textOf } from "../../internal/children"
-import { createMediaMarks, MarkBlur, MediaMarksContext, useMediaMark } from "../../internal/mediaMarks"
+import { createMediaMarks, MarkBlur, markCorners, MediaMarksContext, useMediaMark } from "../../internal/mediaMarks"
 import { useRTL } from "../../internal/direction"
 import { titleDescriptionGap, titleStepToken } from "../../internal/titleGap"
 import { NO_HOLD } from "../../internal/noSelect"
@@ -1623,13 +1623,15 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
  * (`--message-media-blur`), and a mark a Spoiler over the picture keeps its dust from.
  */
 function MarkCapsule({ style, children, ...rest }: ComponentProps<typeof View>) {
-  const { ref: markRef, onLayout } = useMediaMark()
   // The fill over the blur, not under it, where the blur would take it in: the capsule's own (black at 30%), or the one
-  // its style gives
-  const fill = (StyleSheet.flatten(style)?.backgroundColor as string | undefined) ?? MESSAGE_TIME.pill.fill
+  // its style gives, in the corners its style gives
+  const flat = StyleSheet.flatten(style)
+  const fill = (flat?.backgroundColor as string | undefined) ?? MESSAGE_TIME.pill.fill
+  const { corners, round } = markCorners(flat)
+  const { ref: markRef, onLayout } = useMediaMark(round)
   return (
     <View {...rest} ref={markRef} onLayout={onLayout} style={[style, styles.markClear]}>
-      <MarkBlur radius={MESSAGE_TIME.pill.height / 2} fill={fill} />
+      <MarkBlur radius={MESSAGE_TIME.pill.height / 2} corners={corners} fill={fill} />
       {children}
     </View>
   )
@@ -1664,13 +1666,15 @@ function MessageMediaButton({ icon, size = "2xl", iconSize = "2xl", style, ...pr
     // The press gets the action's event, which stops and prevents as a touch's does
     return register({ label, run: (event) => press.current?.(event as unknown as GestureResponderEvent) })
   }, [offered, register, label])
-  const { ref: markRef, onLayout } = useMediaMark()
+  // Round unless its style gives it corners of its own
+  const { corners, round } = markCorners(StyleSheet.flatten(style))
+  const { ref: markRef, onLayout } = useMediaMark(round)
   // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers. Its fill
   // stands over a blur of what is under it, a mark the picture's Spoiler keeps clear of
   return (
     <View>
       <View ref={markRef} onLayout={onLayout} style={styles.markButton}>
-        <MarkBlur radius={9999} />
+        <MarkBlur radius={9999} corners={corners} />
         <IconButton
           {...props}
           icon={white}

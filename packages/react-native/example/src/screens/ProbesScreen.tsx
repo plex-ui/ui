@@ -2117,6 +2117,15 @@ function HiddenMediaProbe() {
           <HiddenMarksPicture id="hidden-marks-scaled" corner={corner} />
         </Message>
       </View>
+      {/* A mark of the app's shape: 32 tall, corners of 4, its fill and the dust's gap in that shape */}
+      <Message media accessibilityLabel="Hidden photo" testID="hidden-marks-square">
+        <View style={{ width: 240, height: 120, backgroundColor: "#203040" }}>
+          <Spoiler cover style={StyleSheet.absoluteFill} testID="hidden-marks-square-spoiler" />
+          <Message.MediaBadge corner="bottom-start" style={{ height: 32, borderRadius: 4 }} testID="hidden-marks-square-badge">
+            0:10
+          </Message.MediaBadge>
+        </View>
+      </Message>
       {/* Over plain white: the capsule's fill as it is, to its edge */}
       <Message media accessibilityLabel="Photo" testID="white-marks">
         <View style={{ width: 120, height: 60, backgroundColor: "#ffffff" }}>
