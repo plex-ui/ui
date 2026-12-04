@@ -565,12 +565,25 @@ for (const platform of ["ios", "android"] as const) {
     await page.getByTestId("title-action-hidden-action").click({ force: true })
     await expect(page.getByTestId("title-action-pressed")).toHaveText("title-action-long")
 
-    // Over a subtitle the action keeps to the title's line, after the title's words, and the bar keeps its height
-    const sub = page.getByTestId("title-action-sub")
-    const [subWords, subAction, subBar] = await Promise.all([rect(sub.getByRole("heading", { name: "Likes" })), box(page, "title-action-sub-action"), box(page, "title-action-sub")])
-    expect(subAction.left - subWords.right).toBeCloseTo(gap, 0)
-    expect(subAction.top + subAction.height / 2).toBeCloseTo(subWords.top + subWords.height / 2, 0)
-    expect(subBar.height).toBeCloseTo((await box(page, "title-action-short")).height, 0)
+    // With a subtitle the action stands after the two lines, centered on them, clear of the subtitle; the bar keeps
+    // its height, and a long subtitle is cut short before the action
+    for (const id of ["title-action-sub", "title-action-sub-long"]) {
+      const bar = page.getByTestId(id)
+      const subtitle = bar.getByText(id === "title-action-sub" ? "This week" : /^Everyone who liked you/)
+      const [title, second, action, frame, search] = await Promise.all([
+        rect(bar.getByRole("heading", { name: "Likes" })),
+        rect(subtitle),
+        box(page, `${id}-action`),
+        box(page, id),
+        box(page, `${id}-search`),
+      ])
+      expect(action.left - Math.max(title.right, second.right)).toBeCloseTo(gap, 0)
+      expect(action.top + action.height / 2).toBeCloseTo((title.top + second.bottom) / 2, 0)
+      expect(second.right).toBeLessThanOrEqual(action.left + 0.5)
+      expect(action.right).toBeLessThanOrEqual(search.left + 0.5)
+      expect(frame.height).toBeCloseTo((await box(page, "title-action-short")).height, 0)
+      if (id === "title-action-sub-long") expect(await subtitle.evaluate((node) => node.scrollWidth > node.clientWidth + 1)).toBe(true)
+    }
     if (platform !== "ios") return
     // iOS's large title riding the scroll: the large copy's action takes the press, the inline copy's none until it shows
     const large = page.getByTestId("title-action-large")
@@ -612,6 +625,40 @@ for (const platform of ["ios", "android"] as const) {
     expect(first.top - frame.top).toBeCloseTo(paddingTop, 1)
     expect(frame.bottom - second.bottom).toBeCloseTo(bottom, 1)
     expect(frame.height).toBeCloseTo(top, 1)
+  })
+
+  test(`Android's opaque bar lifts on scroll when it says so, its title where it stood (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("lift-plain").scrollIntoViewIfNeeded()
+    const scale = await page.evaluate(() => devicePixelRatio)
+    // Inside each bar near its end (no item there), and 2 under it, where a shadow falls
+    const look = async () => {
+      const [lift, plain] = await Promise.all([box(page, "lift-bar"), box(page, "lift-plain")])
+      const at = (frame: DOMRect, y: number): [number, number] => [Math.round((frame.right - 12) * scale), Math.round(y * scale)]
+      const [liftFill, plainFill, liftUnder, ground] = await pixels(page, [at(lift, lift.top + lift.height / 2), at(plain, plain.top + plain.height / 2), at(lift, lift.bottom + 2), at(lift, lift.bottom + 14)])
+      const title = await page.getByTestId("lift-bar").getByRole("heading", { name: "Matches" }).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+      return { liftFill, plainFill, liftUnder, ground, title, height: lift.height }
+    }
+    const rest = await look()
+    await page.getByTestId("lift-toggle").click()
+    await page.waitForTimeout(300)
+    const lifted = await look()
+    // Lifted, it is the opaque bar as it always stood: the cards' color, its shadow under it
+    expect(lifted.liftFill).toEqual(lifted.plainFill)
+    if (platform === "android") {
+      // At rest: the screen's color, as the page under it, and no shadow
+      expect(rest.liftFill).toEqual(rest.ground)
+      expect(rest.liftFill).not.toEqual(rest.plainFill)
+      expect(rest.liftUnder).toEqual(rest.ground)
+      expect(lifted.liftUnder).not.toEqual(lifted.ground)
+    } else {
+      // iOS's opaque bar draws its own background on scroll anyway: the same either way
+      expect(rest.liftFill).toEqual(rest.plainFill)
+    }
+    // The title and the bar stay where they stood
+    expect(lifted.title.left).toBeCloseTo(rest.title.left, 1)
+    expect(lifted.title.top).toBeCloseTo(rest.title.top, 1)
+    expect(lifted.height).toBeCloseTo(rest.height, 1)
   })
 
   for (const kept of [false, true]) {

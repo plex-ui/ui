@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.118.0 (2026-12-04)
+
+### Added
+
+- [`Toolbar`](/react-native/components/toolbar): `liftOnScroll` makes Android's opaque top bar (`background="hard"`) lift on scroll, as Material 3's top app bar. At rest it stands in the screen's color (`canvasColor`) with no shadow; once content is under it (`scrolled`, or `scrollY` past 0) it takes the cards' color and its shadow. Its title, inset and padding stay the opaque bar's in both. Unset, the bar stands in the cards' color at all times. Asked by a teammate.
+
+### Fixed
+
+- [`Toolbar`](/react-native/components/toolbar): a title's `action` with a subtitle stands after the two lines, centered on them, so it no longer covers the subtitle. A long subtitle is cut short before it again. In 0.117.0 the action stood on the title's line, and at its full height ran over the subtitle.
+
+---
+
 ## @plexui/react-native 0.117.0 (2026-12-04)
 
 ### Added
