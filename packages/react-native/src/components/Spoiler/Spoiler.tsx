@@ -135,10 +135,9 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
       onLayout={(event: LayoutChangeEvent) => {
         const next = event.nativeEvent.layout.width
         setWidth((last) => (Math.abs(last - next) < 0.5 ? last : next))
-        if (cover) {
-          const tall = event.nativeEvent.layout.height
-          setBoxHeight((last) => (Math.abs(last - tall) < 0.5 ? last : tall))
-        }
+        // The height too, though only a cover reads it: one that turns into a cover at the same size gets no new layout
+        const tall = event.nativeEvent.layout.height
+        setBoxHeight((last) => (Math.abs(last - tall) < 0.5 ? last : tall))
       }}
       style={cover ? styles.cover : { height, width: fixed ? drawn : undefined }}
     >

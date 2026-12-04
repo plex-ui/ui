@@ -2022,6 +2022,9 @@ function ReplyMediaProbe() {
           <Message.MediaBadge corner="bottom-end" testID="media-badge-end">
             1:05
           </Message.MediaBadge>
+          <Message.MediaBadge corner="bottom-start" testID="media-badge-icon">
+            <TablerFlameFilled />
+          </Message.MediaBadge>
         </>
       ) : null}
     </View>
@@ -2058,7 +2061,7 @@ function HiddenMediaProbe() {
         <Spoiler cover style={StyleSheet.absoluteFill} testID="spoiler-cover" />
       </View>
       {/* Over a picture inside a message's media, with a press and a menu, as a chat's */}
-      <Message media accessibilityLabel="Photo" onPress={() => undefined} menu={<ContextMenu.Item onPress={() => undefined}>Reply</ContextMenu.Item>} testID="clear-in-media">
+      <Message media accessibilityLabel="Photo" onPress={() => undefined} menu={<ContextMenu.Item onSelect={() => undefined}>Reply</ContextMenu.Item>} testID="clear-in-media">
         <View testID="clear-in-media-picture" style={{ width: 200, height: 120, backgroundColor: "#00a050" }}>
           <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
             <View>

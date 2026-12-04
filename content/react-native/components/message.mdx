@@ -455,7 +455,7 @@ A message&apos;s reactions as the messenger keeps them (its open-source code&apo
 A mark at a corner of a message's picture: a timed photo's seconds, a video's length. It stands in the capsule a photo's time stands in (`MESSAGE_TIME.pill`): white 11pt on black at 30%, 18 tall, its words 7 in, 6 from the picture's corner. Put it in the picture's own box, over it. It takes no press, and the bubble's name says what it marks.
 
 <PropsTable data={[
-  { prop: "children", type: "ReactNode", description: "Its words (0:10), or content of its own in white" },
+  { prop: "children", type: "ReactNode", description: "Its words (0:10), or content of its own; the kit's icons in it are white at 12" },
   { prop: "corner", type: '"top-start" | "top-end" | "bottom-start" | "bottom-end"', default: '"top-start"', description: "The corner of the picture it stands at" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the capsule" },
   { prop: "testID", type: "string", description: "Test id" },
@@ -464,6 +464,8 @@ A mark at a corner of a message's picture: a timed photo's seconds, a video's le
 ### Message.MediaButton
 
 The round control over a message's picture (open, play, a timed photo's flame). It sits on the time capsule's fill, as the messenger's control over media shares the time's fill. It is an IconButton `2xl` with its largest icon, white unless the icon sets its own color, in a box of its own so a centered picture centers it. It takes IconButton's props, except `variant`, `color` and `mobileMaterial`.
+
+VoiceOver and TalkBack read a named or pressable bubble as one element, so the button inside it can't be reached on its own. Its press is offered as one of the bubble's actions, under the button's `accessibilityLabel`, as a quote's is.
 
 ### Message.System
 

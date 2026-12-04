@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.121.1 (2026-12-04)
+
+### Fixed
+
+- [`Message`](/react-native/components/message): on a phone, a quote over a picture alone stretched the bubble to the row's width, so a 200pt picture stood in a 310pt bubble. The quote now takes the picture's width on a phone too, as it did on the web.
+- [`Message`](/react-native/components/message): a `Message.MediaButton` inside a named or pressable bubble can be reached with VoiceOver and TalkBack. Its press is one of the bubble's actions, under its `accessibilityLabel`.
+- [`Message`](/react-native/components/message): a kit icon in a `Message.MediaBadge` is white, as its words are, instead of the text's color.
+- [`Spoiler`](/react-native/components/spoiler): a spoiler that turned into a `cover` at the same size drew no dust until its box changed.
+
+---
+
 ## @plexui/react-native 0.121.0 (2026-12-04)
 
 ### Added

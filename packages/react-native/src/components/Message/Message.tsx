@@ -30,6 +30,7 @@ import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
+import { IconDefaultsProvider } from "../Icon/createIcon"
 import { IconButton, type IconButtonProps } from "../IconButton/IconButton"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { baselineIn } from "./baseline"
@@ -579,15 +580,28 @@ function Bubble({
   // A quote that takes the app to its message is an action of the bubble's for VoiceOver and TalkBack, which read a
   // pressable or named bubble as one element, the quote inside it with it
   const goesToQuote = quoted?.onPress
-  const quoteActions = goesToQuote
-    ? {
-        accessibilityActions: [...(given.accessibilityActions ?? []), { name: "quote", label: replyWords! }],
-        onAccessibilityAction: (event: AccessibilityActionEvent) => {
-          if (event.nativeEvent.actionName === "quote") goesToQuote()
-          else given.onAccessibilityAction?.(event)
-        },
-      }
-    : null
+  // So are the controls over its picture (Message.MediaButton), which a named or pressable bubble reads with it
+  const [mediaActions, setMediaActions] = useState<MediaAction[]>([])
+  const registerMediaAction = useCallback((action: MediaAction) => {
+    setMediaActions((list) => [...list, action])
+    return () => setMediaActions((list) => list.filter((one) => one !== action))
+  }, [])
+  const ownActions = [
+    ...(goesToQuote ? [{ name: "quote", label: replyWords! }] : []),
+    ...mediaActions.map((action, index) => ({ name: `media-${index}`, label: action.label })),
+  ]
+  const quoteActions =
+    ownActions.length > 0
+      ? {
+          accessibilityActions: [...(given.accessibilityActions ?? []), ...ownActions],
+          onAccessibilityAction: (event: AccessibilityActionEvent) => {
+            const name = event.nativeEvent.actionName
+            if (name === "quote" && goesToQuote) goesToQuote()
+            else if (name.startsWith("media-") && mediaActions[Number(name.slice(6))] != null) mediaActions[Number(name.slice(6))].run()
+            else given.onAccessibilityAction?.(event)
+          },
+        }
+      : null
   // A bubble with a name of its own reads the name inside it first, the time and the checks after it
   const a11y = {
     ...given,
@@ -711,7 +725,11 @@ function Bubble({
       // picture's width, in from the bubble's sides as over words, the picture 6 under it (4 on Android)
       style={
         quotedMedia
-          ? { marginHorizontal: m.padX - rim, marginBottom: theme.isAndroid ? MESSAGE_REPLY.android.gap : MESSAGE_REPLY.overMedia }
+          ? {
+              marginHorizontal: m.padX - rim,
+              marginBottom: theme.isAndroid ? MESSAGE_REPLY.android.gap : MESSAGE_REPLY.overMedia,
+              ...(Platform.OS === "web" ? null : styles.replyInRow),
+            }
           : { marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap }
       }
       testID={replyTestID}
@@ -744,9 +762,9 @@ function Bubble({
           {room}
         </Text>
       ) : quotedMedia ? (
-        underQuote(children)
+        <MediaActionsContext.Provider value={registerMediaAction}>{underQuote(children)}</MediaActionsContext.Provider>
       ) : (
-        children
+        <MediaActionsContext.Provider value={registerMediaAction}>{children}</MediaActionsContext.Provider>
       )}
       {timeAt === "below" ? timeBlock(timeInk, checksInk, named, styles.timeBelow) : null}
     </TextColorProvider>
@@ -1573,6 +1591,7 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
   const [edge, side] = corner.split("-") as ["top" | "bottom", "start" | "end"]
   return (
     <View pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, { [edge]: p.inset, [side]: p.inset }, style]}>
+      <IconDefaultsProvider size={MESSAGE_TIME.lineHeight - 1} color={p.color}>
       <TextColorProvider value={p.color}>
         {hasWords(children) ? (
           <Text weight="regular" numberOfLines={1} style={{ fontSize: MESSAGE_TIME.size, lineHeight: MESSAGE_TIME.lineHeight, color: p.color }}>
@@ -1582,11 +1601,16 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
           children
         )}
       </TextColorProvider>
+      </IconDefaultsProvider>
     </View>
   )
 }
 
 export type MessageMediaButtonProps = Omit<IconButtonProps, "variant" | "color" | "mobileMaterial">
+
+/** A control over a message's picture, as its bubble offers it to VoiceOver and TalkBack. */
+type MediaAction = { label: string; run: () => void }
+const MediaActionsContext = createContext<((action: MediaAction) => () => void) | null>(null)
 
 /**
  * The round control over a message's picture (open, play, a timed photo's flame), on the fill of the picture's time
@@ -1595,6 +1619,19 @@ export type MessageMediaButtonProps = Omit<IconButtonProps, "variant" | "color" 
  */
 function MessageMediaButton({ icon, size = "2xl", iconSize = "2xl", style, ...props }: MessageMediaButtonProps) {
   const white = isValidElement<{ color?: string }>(icon) && icon.props.color == null ? cloneElement(icon, { color: MESSAGE_TIME.pill.color }) : icon
+  // A named or pressable bubble is one element to VoiceOver and TalkBack, the button inside it with it: the button's
+  // press is an action of the bubble's, under the button's name
+  const register = useContext(MediaActionsContext)
+  const press = useRef(props.onPress)
+  useLayoutEffect(() => {
+    press.current = props.onPress
+  })
+  const label = props.accessibilityLabel
+  const offered = register != null && label != null && !props.disabled && props.onPress != null
+  useEffect(() => {
+    if (!offered || register == null || label == null) return
+    return register({ label, run: () => press.current?.(undefined as never) })
+  }, [offered, register, label])
   // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers
   return (
     <View>
@@ -2032,7 +2069,11 @@ const styles = StyleSheet.create({
   replyStripe: { position: "absolute", top: 0, bottom: 0, start: 0 },
   replyPicture: { position: "absolute", overflow: "hidden" },
   // Over a picture alone the quote takes the picture's width, not its words': it fills the bubble and adds none
-  replyOverMedia: { width: 0, minWidth: "100%" },
+  // As wide as the picture under it and no wider: a browser takes a percent minimum of a box of no width of its own
+  // (it adds nothing to the bubble's width); Yoga resolves it against the row, so on a phone a row whose one child
+  // grows from nothing does it
+  replyOverMedia: Platform.OS === "web" ? { width: 0, minWidth: "100%" } : { flexDirection: "row" },
+  replyInRow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   repliesArrow: { position: "absolute", start: 0 },
   receipt: { width: MESSAGE_RECEIPT.room, height: MESSAGE_TIME.lineHeight },
   check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },

@@ -592,6 +592,9 @@ for (const platform of ["ios", "android"] as const) {
     if (ios) expect(single).toBeGreaterThan(first)
     // A timed picture's marks: its seconds 6 from the corner in the time's capsule (18 tall, white on black at 30%),
     // one at the opposite corner, and the control in the middle on the same fill with a white icon
+    // A kit icon in the mark is white, as its words are
+    const iconFill = await page.getByTestId("media-badge-icon").locator("path").first().evaluate((path) => getComputedStyle(path).fill)
+    expect(iconFill).toBe("rgb(255, 255, 255)")
     const [frame, badge, end, button] = await Promise.all([box(page, "media-marks-picture"), box(page, "media-badge"), box(page, "media-badge-end"), box(page, "media-button")])
     expect(badge.height).toBeCloseTo(18, 1)
     expect(badge.top - frame.top).toBeCloseTo(6, 1)
