@@ -134,7 +134,7 @@ export {
   type ContextMenuProps,
   type ContextMenuTriggerProps,
 } from "./components/ContextMenu/ContextMenu"
-export { ScrollEdge, type ScrollEdgeProps } from "./components/ScrollEdge/ScrollEdge"
+export { SCROLL_EDGE, ScrollEdge, type ScrollEdgeProps } from "./components/ScrollEdge/ScrollEdge"
 export { DatePicker, type DatePickerDisplay, type DatePickerMode, type DatePickerProps } from "./components/DatePicker/DatePicker"
 export { ActionSheet, type ActionSheetAction, type ActionSheetProps } from "./components/ActionSheet/ActionSheet"
 export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetPageProps, type BottomSheetProps, type BottomSheetToolbarProps, type ZoomSource } from "./components/BottomSheet/BottomSheet"
@@ -162,7 +162,7 @@ export { BottomActions, useBottomActionsMetrics, useHideOnScroll, type BottomAct
 export { IntroHeader, type IntroHeaderAlign, type IntroHeaderDescriptionVariant, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
 export { Card, type CardGroupProps, type CardHeaderProps, cardColors, cardMetrics, useCardMetrics, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
 export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
-export { Chip, type ChipProps } from "./components/Chip/Chip"
+export { Chip, useChipMetrics, type ChipMetrics, type ChipProps } from "./components/Chip/Chip"
 export { SectionHeading, type SectionHeadingProps } from "./components/SectionHeading/SectionHeading"
 export { Skeleton, type SkeletonProps, type SkeletonTextProps } from "./components/Skeleton/Skeleton"
 export { Spoiler, type SpoilerLine, type SpoilerProps } from "./components/Spoiler/Spoiler"
@@ -219,7 +219,7 @@ export {
   type MessageReactionPeer,
   type MessageReactions,
 } from "./components/Message/reactions"
-export { Composer, type ComposerAdornmentProps, type ComposerProps } from "./components/Composer/Composer"
+export { Composer, useComposerMetrics, type ComposerAdornmentProps, type ComposerMetrics, type ComposerProps } from "./components/Composer/Composer"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"
 export { Pager, type PagerProps } from "./components/Pager/Pager"
 export { Carousel, type CarouselProps } from "./components/Carousel/Carousel"

@@ -545,6 +545,26 @@ for (const platform of ["ios", "android"] as const) {
     expect(brandTab[5]).toBe(barTop + (platform === "ios" ? 12 : 20))
   })
 
+  test(`a list's, a chip's, a composer's and a scroll edge's metrics are the kit's, a brand's section gap with them (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("kit-metrics-brand-b").scrollIntoViewIfNeeded()
+    const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
+    const ios = platform === "ios"
+    // rowInset, radius, sectionGap: the platform's, then a brand's gap of 30 (20 on Android)
+    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35] : [21, 16, 12])
+    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30] : [21, 16, 20])
+    // Two sections of rows alone stand the gap apart, a brand's too
+    for (const [id, gap] of [["kit-metrics", ios ? 35 : 12], ["kit-metrics-brand", ios ? 30 : 20]] as const) {
+      const [a, b] = await Promise.all([box(page, `${id}-a`), box(page, `${id}-b`)])
+      expect(b.top - a.bottom).toBeCloseTo(gap, 1)
+    }
+    // A chip's height, target and gap: tag, glass, small
+    expect(await read("kit-metrics-chip")).toEqual(ios ? [40, 44, 8, 44, 44, 8, 36, 44, 8] : [32, 48, 8, 32, 48, 8, 32, 48, 8])
+    // A composer's side, bottom, gap, height, radius and accessory gap: at rest, then over the keyboard
+    expect(await read("kit-metrics-composer")).toEqual(ios ? [26, 28, 6, 40, 20, 8, 8, 8, 6, 40, 20, 8] : [8, 8, 8, 56, 28, 8, 8, 8, 8, 56, 28, 8])
+    expect(await read("kit-metrics-edge")).toEqual([32])
+  })
+
   test(`a reply quotes the picture it answers, and stands over a picture alone (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("media-marks").scrollIntoViewIfNeeded()

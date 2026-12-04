@@ -110,6 +110,34 @@ function armToken(disarm: () => void, on: boolean) {
  * one in the app's accent (its tint) with a white label. The web has
  * no Chip; the props follow Toggle-like controls (`selected`, `onSelectedChange`) and Badge's `onRemove`.
  */
+/**
+ * The chip as drawn and the touch target it stands centered in: Android Material's 32dp chip in a 48dp target; iOS a
+ * `tag` of 40, a `glass` capsule of 44 and a small one (`size="sm"`) of 36, in a 44pt target.
+ */
+function chipBox(android: boolean, size: ChipProps["size"], appearance: ChipProps["appearance"]) {
+  return { height: android ? 32 : size === "sm" ? 36 : appearance === "glass" ? 44 : 40, target: android ? 48 : 44 }
+}
+
+/** A Chip's measures, for a part of the app's own beside one (a tip pointing at a chip, a row of chips): `useChipMetrics`. */
+export type ChipMetrics = {
+  /** The chip as drawn: Android 32; iOS 40 (`tag`), 44 (`glass`), 36 (`size="sm"`). */
+  height: number
+  /** The touch target the chip lays out in, centered: 48 on Android, 44 on iOS. */
+  target: number
+  /** Between two chips in a row: 8, Material's chip spacing; iOS has no chips of its own and the kit spaces them the same. */
+  gap: number
+}
+
+/**
+ * A Chip's height, its touch target and the gap between chips in a row on this platform, for the chip's `size` and
+ * `appearance`: a tip anchored to the chip as drawn (its target is `(target - height) / 2` past it each way), a row of
+ * chips spaced as the kit's.
+ */
+export function useChipMetrics({ size = "md", appearance = "tag" }: { size?: ChipProps["size"]; appearance?: ChipProps["appearance"] } = {}): ChipMetrics {
+  const theme = useTheme()
+  return { ...chipBox(theme.isAndroid, size, appearance), gap: 8 }
+}
+
 export function Chip({
   children,
   selected: selectedProp,
@@ -214,7 +242,7 @@ export function Chip({
   const fillPaint = blends ? blend.interpolate({ inputRange: [0, 1], outputRange: [androidFill.off, androidFill.on] }) : fill
   const labelPaint = blends ? blend.interpolate({ inputRange: [0, 1], outputRange: [androidColor.off, androidColor.on] }) : color
   const small = !android && size === "sm"
-  const height = android ? 32 : small ? 36 : glass ? 44 : 40
+  const { height, target } = chipBox(android, size, appearance)
   // iOS: in a Toolbar.Row a chip writes as the segmented control there, 15 Medium (Calendar's segments), so a bar's
   // rows of segments and of filters read alike (owner 01.12); the regular one keeps the row's 44, the small its 36
   const { inRow } = useContext(SegmentedControlRowContext)
@@ -241,9 +269,8 @@ export function Chip({
   // iOS's glass capsule lifts under the finger (LIFT); an input chip's cross keeps the plain press
   const lifts = glass && interactive && !disabled && !cross
   const clearSize = 17 * 1.2
-  // The chip is drawn 32 (34) tall inside a 48dp (44pt) touch target, as Compose's minimum interactive size and the
-  // HIG ask: the target is the layout box, the chip a layer inside it, so every press in the target reaches it
-  const target = android ? 48 : 44
+  // The chip is drawn inside a 48dp (44pt) touch target, as Compose's minimum interactive size and the HIG ask: the
+  // target is the layout box, the chip a layer inside it, so every press in the target reaches it (chipBox)
   const inset = (target - height) / 2
   // A capsule, which stays one when a large text size makes it taller
   const radius = 999

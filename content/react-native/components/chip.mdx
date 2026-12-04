@@ -186,3 +186,11 @@ The web has no chip; a filter chip does what [Toggle Group](/components/toggle-g
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the chip's outer box (its touch target)" },
 ]} />
+
+### useChipMetrics
+
+`useChipMetrics({ size, appearance })` returns `{ height, target, gap }` for a part of the app's own beside a chip:
+
+- `height`: the chip as drawn. On Android it is 32 (Material's chip). On iOS it is 40 for a `tag`, 44 for a `glass` capsule and 36 for `size="sm"`.
+- `target`: the touch target the chip lays out in, centered: 48 on Android, 44 on iOS. A tip anchored to the chip as drawn stands `(target - height) / 2` in from the chip's box.
+- `gap`: 8 between two chips in a row, Material's chip spacing. iOS has no chips of its own, and the kit spaces them the same.

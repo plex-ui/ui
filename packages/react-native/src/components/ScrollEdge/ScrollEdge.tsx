@@ -39,14 +39,18 @@ export type ScrollEdgeProps = {
    */
   background?: "soft" | "fade"
   /**
-   * The edge's strength, 0 to 1, tied to the scroll: iOS shows it over the first 32 or so of a scroll. Pass the scroll's
-   * offset interpolated, `scrollY.interpolate({ inputRange: [0, 32], outputRange: [0, 1], extrapolate: "clamp" })`;
+   * The edge's strength, 0 to 1, tied to the scroll: iOS shows it over the first 32 or so of a scroll
+   * (`SCROLL_EDGE.progress`). Pass the scroll's offset interpolated,
+   * `scrollY.interpolate({ inputRange: [0, SCROLL_EDGE.progress], outputRange: [0, 1], extrapolate: "clamp" })`;
    * the top edge then stands whatever `scrolled` says.
    */
   progress?: Animated.Value | Animated.AnimatedInterpolation<number>
   testID?: string
   style?: StyleProp<ViewStyle>
 }
+
+/** A ScrollEdge's measures: `progress`, the scroll (32) over which iOS brings its edge in, for its `progress` prop. */
+export const SCROLL_EDGE = { progress: 32 } as const
 
 /**
  * The soft scroll edge of a screen with no bar at that edge: content that scrolls up under the clock and the status

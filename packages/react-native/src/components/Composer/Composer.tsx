@@ -154,6 +154,37 @@ function metrics(theme: Theme, keyboard: boolean): Metrics {
   }
 }
 
+/** The room between what stands over the field (`accessory`, a reply or an edit) and the field. */
+const ACCESSORY_GAP = 8
+
+/** Where a Composer stands its parts, for a part of the app's own beside it: `useComposerMetrics`. */
+export type ComposerMetrics = {
+  /** From the screen's sides to the composer's row. */
+  side: number
+  /** From the screen's bottom edge (or the keyboard's top) to the row's foot. */
+  bottom: number
+  /** Between the row's circles and the field. */
+  gap: number
+  /** The field's height on one line, and its buttons'. */
+  height: number
+  /** The field's corner radius: a reply or an edit of the app's own over it takes it, as the field's own outline. */
+  radius: number
+  /** From what stands over the field (`accessory`) to the field. */
+  accessoryGap: number
+}
+
+/**
+ * A Composer's measures, for a part of the app's own that stands with it (a reply quoted over the field, as
+ * `accessory`): iOS 26 from the sides and 28 from the bottom edge (8 and 8 with the keyboard up), the circles 6 from the
+ * field, which is 40 tall with corners of 20; Android 8 and 8, the field 56 with corners of 28 and 8 from the send
+ * circle. `accessoryGap`: 8 between the accessory and the field on both.
+ */
+export function useComposerMetrics({ keyboard = false }: { keyboard?: boolean } = {}): ComposerMetrics {
+  const theme = useTheme()
+  const { side, bottom, gap, height, radius } = metrics(theme, keyboard)
+  return { side, bottom, gap, height, radius, accessoryGap: ACCESSORY_GAP }
+}
+
 const SEND_IOS = { width: 40, height: 34, inset: 3 }
 /**
  * The messenger's edge under its composer: the canvas at 85% (a wallpaper of one color) from 20 over the composer
@@ -782,7 +813,7 @@ const styles = StyleSheet.create({
   under: { position: "absolute", top: "100%", left: 0, right: 0 },
   floating: { position: "absolute", left: 0, right: 0 },
   disabled: { opacity: 0.5 },
-  accessory: { marginBottom: 8 },
+  accessory: { marginBottom: ACCESSORY_GAP },
   row: { flexDirection: "row", alignItems: "flex-end" },
   field: { flex: 1, flexDirection: "row", alignItems: "flex-end", borderCurve: "continuous", overflow: "hidden" },
   fieldText: { flex: 1, minWidth: 0 },

@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.126.0 (2026-12-04)
+
+### Added
+
+- [`useListMetrics`](/react-native/components/list): `sectionGap`, the space between two sections, rows to rows. On iOS it is `--field-group-gap` (35), the token the web's stacked FieldGroups read. On Android it is `--field-group-gap-android` (12). [`ListStack`](/react-native/components/list) spaces its sections by the same tokens, so a brand that sets them moves both
+- [`useChipMetrics`](/react-native/components/chip): `{ height, target, gap }` for a chip's `size` and `appearance`. These are the chip as drawn (Android 32; iOS 40, 44 glass, 36 small), the touch target it stands centered in (48, 44) and the gap between chips in a row (8)
+- [`useComposerMetrics`](/react-native/components/message): `{ side, bottom, gap, height, radius, accessoryGap }`, at rest or over the keyboard. They let a reply of the app's own over the field take the field's corners (20 on iOS, 28 on Android) and stand 8 over it
+- [`SCROLL_EDGE`](/react-native/components/scroll-edge): `progress`, the scroll (32) over which iOS brings a scroll edge in, for the edge's `progress` prop
+
+---
+
 ## @plexui/react-native 0.125.1 (2026-12-04)
 
 ### Fixed

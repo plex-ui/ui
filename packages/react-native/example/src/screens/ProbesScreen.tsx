@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
@@ -1175,6 +1175,11 @@ export function ProbesScreen() {
       >
         <PageMetricsLine testID="page-metrics-brand" />
       </ThemeProvider>
+      <KitMetricsLine testID="kit-metrics" />
+      {/* A brand's section gap: the metric and a ListStack's sections both take it */}
+      <ThemeProvider brand={{ tokens: { "--field-group-gap": "30px", "--field-group-gap-android": "20px" } }}>
+        <KitMetricsLine testID="kit-metrics-brand" />
+      </ThemeProvider>
       <ReplyMediaProbe />
       <HiddenMediaProbe />
       {/* Tabler's filled flame, in the danger color */}
@@ -2064,6 +2069,32 @@ function PageMetricsLine({ testID }: { testID: string }) {
       <Text testID={`${testID}-tab`}>{line(tab)}</Text>
       <Text testID={`${testID}-actions`}>{line(actions)}</Text>
       <Text testID={`${testID}-under`}>{`${bar.top} ${bar.floatGap} ${two.top}`}</Text>
+    </View>
+  )
+}
+
+/**
+ * The kit's measures a screen of an app's own lines its parts up with: a list's (and two sections a ListStack spaces by
+ * its gap), a chip's (tag, glass, small), a composer's (at rest, over the keyboard) and a scroll edge's progress
+ */
+function KitMetricsLine({ testID }: { testID: string }) {
+  const list = useListMetrics()
+  const chips = [useChipMetrics(), useChipMetrics({ appearance: "glass" }), useChipMetrics({ size: "sm" })]
+  const composer = [useComposerMetrics(), useComposerMetrics({ keyboard: true })]
+  return (
+    <View>
+      <Text testID={`${testID}-list`}>{`${list.rowInset} ${list.radius} ${list.sectionGap}`}</Text>
+      <Text testID={`${testID}-chip`}>{chips.map((m) => `${m.height} ${m.target} ${m.gap}`).join(" ")}</Text>
+      <Text testID={`${testID}-composer`}>{composer.map((m) => `${m.side} ${m.bottom} ${m.gap} ${m.height} ${m.radius} ${m.accessoryGap}`).join(" ")}</Text>
+      <Text testID={`${testID}-edge`}>{`${SCROLL_EDGE.progress}`}</Text>
+      <ListStack end={false}>
+        <List testID={`${testID}-a`}>
+          <ListItem label="One" />
+        </List>
+        <List testID={`${testID}-b`}>
+          <ListItem label="Two" />
+        </List>
+      </ListStack>
     </View>
   )
 }

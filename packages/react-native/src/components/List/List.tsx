@@ -88,14 +88,25 @@ const ANDROID_CARD_RADIUS = 16
 const ANDROID_INSET = 21
 
 /**
- * Where a List's rows start their text inside the card and how round the card is, for a card built beside a List
- * that must line up with it: iOS `--list-row-inset` (20) and `--field-group-radius` (26), Android 21 and 16.
+ * Rows to rows between two sections, as a ListStack spaces them: iOS `--field-group-gap` (35, SwiftUI's Form and the
+ * web's stacked FieldGroups), Android `--field-group-gap-android` (12)
  */
-export function useListMetrics(): { rowInset: number; radius: number } {
+const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
+  theme.isAndroid ? theme.length("--field-group-gap-android", 12) : theme.length("--field-group-gap", 35)
+
+/**
+ * Where a List's rows start their text inside the card, how round the card is and how far apart two sections stand, for
+ * a card built beside a List that must line up with it or a block of the app's own spaced as a section: iOS
+ * `--list-row-inset` (20), `--field-group-radius` (26) and `--field-group-gap` (35), Android 21, 16 and
+ * `--field-group-gap-android` (12). `sectionGap` is rows to rows; a ListStack takes a header's or a footer's block out of
+ * it on iOS and leaves none after a footer on Android.
+ */
+export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number } {
   const theme = useTheme()
+  const sectionGap = sectionGapOf(theme)
   return theme.isAndroid
-    ? { rowInset: ANDROID_INSET, radius: ANDROID_CARD_RADIUS }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26) }
+    ? { rowInset: ANDROID_INSET, radius: ANDROID_CARD_RADIUS, sectionGap }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap }
 }
 
 /** A row's place in its section, and the radius of the corners it shares with the section's card (none in a plain list). */
@@ -745,8 +756,10 @@ export function ListStack({ children, gap = 0, end = true, style, testID }: List
     // A block beside a section: a section of its own, with no header and no footer
     before ??= BLOCK
     after ??= BLOCK
-    if (theme.isAndroid) return before.footer ? 0 : 12
-    return 35 - (before.footer ? 17.33 : 0) - (after.header ? (after.prominent ? 18 : before.footer ? 11.33 : 18.67) : 0)
+    // Rows to rows, a brand's where it sets `--field-group-gap` (`--field-group-gap-android`), as the web's groups read it
+    const rows = sectionGapOf(theme)
+    if (theme.isAndroid) return before.footer ? 0 : rows
+    return rows - (before.footer ? 17.33 : 0) - (after.header ? (after.prominent ? 18 : before.footer ? 11.33 : 18.67) : 0)
   }
   // A stack inside another's child tells the outer stack its own ends (`end={false}` leaves the room under it to the outer one)
   const head = items.length > 0 ? (ends(0)?.first ?? null) : null

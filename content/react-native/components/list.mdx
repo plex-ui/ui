@@ -221,7 +221,7 @@ On Android a footer stands 13dp into the card's width, as in the Settings app; a
 
 ### ListStack
 
-Sections one under another, spaced as SwiftUI's Form and the web's stacked FieldGroups: on iOS 35pt rows to rows, less what a footer's block and a header's take (a header counts with its description or its action alone, such as a Select all over the rows); on Android 12dp apart, none after a footer. Each List tells the stack its shape, so a List inside a component of the app's own is spaced as a direct one, and a ListDisclosure's rows stay in its section. A block that is not a section (a note, a button, a picture) beside a section is spaced as a section with no header and no footer, as a Form sets a view outside a Section in a section of its own (iOS 27.2: 35pt from its neighbors); two such blocks keep <code>gap</code>. It ends as a Form ends, measured on iOS 27.2: 20pt under the last rows, none past a footer, whose block takes it; on Android 16dp.
+Sections one under another, spaced as SwiftUI's Form and the web's stacked FieldGroups: on iOS 35pt rows to rows, less what a footer's block and a header's take (a header counts with its description or its action alone, such as a Select all over the rows); on Android 12dp apart, none after a footer. Each List tells the stack its shape, so a List inside a component of the app's own is spaced as a direct one, and a ListDisclosure's rows stay in its section. A block that is not a section (a note, a button, a picture) beside a section is spaced as a section with no header and no footer, as a Form sets a view outside a Section in a section of its own (iOS 27.2: 35pt from its neighbors); two such blocks keep <code>gap</code>. A brand sets the gap with <code>--field-group-gap</code> (<code>--field-group-gap-android</code>), as <code>useListMetrics().sectionGap</code> reads it. It ends as a Form ends, measured on iOS 27.2: 20pt under the last rows, none past a footer, whose block takes it; on Android 16dp.
 
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The sections (List) and any blocks between them" },
@@ -252,7 +252,7 @@ Sections one under another, spaced as SwiftUI's Form and the web's stacked Field
 
 ### useListMetrics
 
-Returns `{ rowInset, radius }`: where a row's text starts and the section's corner radius on this platform, for a block that lines up with a section.
+Returns `{ rowInset, radius, sectionGap }`: where a row's text starts, the section's corner radius and the space between two sections on this platform, for a block that lines up with a section or stands as one. `sectionGap` is rows to rows: on iOS `--field-group-gap` (35, the web's stacked FieldGroups read the same token), on Android `--field-group-gap-android` (12). A ListStack spaces its sections and the blocks beside them by it, so a brand that sets it moves both. On iOS the stack takes a header's or a footer's block out of the gap; on Android it leaves none after a footer.
 
 ### usePageMetrics
 
