@@ -41,6 +41,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'segmented-control': () => import('./SegmentedControlDemos'),
   slider: () => import('./SliderDemos'),
   chip: () => import('./ChipDemos'),
+  'action-tiles': () => import('./ActionTilesDemos'),
   avatar: () => import('./AvatarDemos'),
   badge: () => import('./BadgeDemos'),
   card: () => import('./CardDemos'),

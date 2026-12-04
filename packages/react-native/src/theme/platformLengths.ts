@@ -31,7 +31,17 @@ const HERO = {
   android: { "--bottom-sheet-hero-icon-size": 24, "--bottom-sheet-hero-media-icon-size": 64 },
 } as const
 
+/**
+ * A profile's actions (ActionTiles): on iOS the contact card's, tiles 100 apart in the middle, the label 6 under the
+ * 50pt glass button, the badge 4 over its top and 8 past its edge; on Android the row's width shared (a pitch of 0),
+ * the label 8 under the 48dp tonal button, the badge 2 over and 4 past.
+ */
+const ACTION_TILES = {
+  ios: { "--action-tiles-pitch": 100, "--action-tiles-label-gap": 6, "--action-tiles-badge-rise": 4, "--action-tiles-badge-overhang": 8 },
+  android: { "--action-tiles-pitch": 0, "--action-tiles-label-gap": 8, "--action-tiles-badge-rise": 2, "--action-tiles-badge-overhang": 4 },
+} as const
+
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: { ...leading("ios"), ...HERO.ios },
-  android: { ...leading("android"), ...HERO.android },
+  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios },
+  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android },
 }

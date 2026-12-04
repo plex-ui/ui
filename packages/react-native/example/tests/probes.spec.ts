@@ -343,6 +343,73 @@ for (const platform of ["ios", "android"] as const) {
     })
 
   /**
+   * A profile's actions: round buttons with their labels under them, together in the middle a pitch apart on iOS (closer
+   * when more would not fit), sharing the row on Android; a counter at the button's top-trailing edge; the button alone
+   * read, as "label, count", the label taking a press too; a brand's own button in the same place; right to left.
+   */
+  test(`action tiles stand a pitch apart, their labels and counters in place (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-action-tiles").click()
+    await page.getByTestId("tiles-pressed").scrollIntoViewIfNeeded()
+    const box = (id: string) => page.getByTestId(id).first().evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const android = platform === "android"
+    const size = android ? 48 : 50
+    const gap = android ? 8 : 6
+    const [row, message, call, label, count] = await Promise.all(["tiles-two", "tile-message", "tile-call", "tile-message-label", "tile-message-count"].map(box))
+    expect(message.width).toBeCloseTo(size, 0)
+    expect(message.height).toBeCloseTo(size, 0)
+    const middle = (r: DOMRect) => r.left + r.width / 2
+    if (android) {
+      // The row's width shared: each a half
+      expect(middle(message)).toBeCloseTo(row.left + row.width / 4, 0)
+      expect(middle(call)).toBeCloseTo(row.left + (row.width * 3) / 4, 0)
+    } else {
+      // Together in the middle, 100 apart
+      expect(middle(call) - middle(message)).toBeCloseTo(100, 0)
+      expect((middle(message) + middle(call)) / 2).toBeCloseTo(row.left + row.width / 2, 0)
+    }
+    // The label under the button, the counter over its top-trailing edge
+    expect(label.top - message.bottom).toBeCloseTo(gap, 0)
+    expect(count.top).toBeCloseTo(message.top - (android ? 2 : 4), 0)
+    expect(count.right).toBeCloseTo(message.right + (android ? 4 : 8), 0)
+    // Read as one: the button, "label, count"; the label and the counter hidden, the label taking a press
+    await expect(page.getByTestId("tile-message").first()).toHaveAttribute("aria-label", "Message, 3")
+    expect(await page.getByTestId("tile-message-label").evaluate((node) => node.closest('[aria-hidden="true"]') != null)).toBe(true)
+    expect(await page.getByTestId("tile-message-count").evaluate((node) => node.closest('[aria-hidden="true"]') != null)).toBe(true)
+    await page.getByTestId("tile-message-label").click()
+    await page.getByTestId("tile-message").first().click()
+    await expect(page.getByTestId("tiles-pressed")).toHaveText("message message")
+    // More than fit come closer, all in the row, each as wide
+    const [many, first, last] = await Promise.all(["tiles-many", "tile-many-message", "tile-many-like"].map(box))
+    const tiles = await page.getByTestId("tiles-many").evaluate((node) => [...node.children].map((child) => child.getBoundingClientRect().width))
+    expect(tiles.length).toBe(5)
+    for (const width of tiles) expect(width).toBeCloseTo(tiles[0], 0)
+    expect(first.left).toBeGreaterThanOrEqual(many.left - 0.5)
+    expect(last.right).toBeLessThanOrEqual(many.right + 0.5)
+    // A brand's own button at the same size and line, read the same way
+    const [plain, uplift] = await Promise.all(["tile-plain", "tile-uplift"].map(box))
+    expect(uplift.width).toBeCloseTo(plain.width, 0)
+    expect(uplift.top).toBeCloseTo(plain.top, 0)
+    await expect(page.getByTestId("tile-uplift").first()).toHaveAttribute("aria-label", "Uplift, 2")
+    await page.getByTestId("tile-uplift-label").click()
+    await expect(page.getByTestId("tiles-pressed")).toHaveText("message message uplift")
+    // A long label in two lines, not cut, the row as tall as it
+    const words = await page.getByTestId("tile-long-label").evaluate((node) => {
+      const text = node.querySelector("div, span") as HTMLElement
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, cut: text.scrollHeight > text.clientHeight + 1, bottom: node.getBoundingClientRect().bottom }
+    })
+    expect(words.lines).toBe(2)
+    expect(words.cut).toBe(false)
+    expect((await box("tiles-long")).bottom).toBeGreaterThanOrEqual(words.bottom - 0.5)
+    // Right to left: the first at the right, its counter over the button's left edge
+    const [rtlMessage, rtlCall, rtlCount] = await Promise.all(["tile-rtl-message", "tile-rtl-call", "tile-rtl-message-count"].map(box))
+    expect(rtlMessage.left).toBeGreaterThan(rtlCall.left)
+    expect(rtlCount.left).toBeCloseTo(rtlMessage.left - (android ? 4 : 8), 0)
+  })
+
+  /**
    * A strip's label may take two lines (labelLines 2): a count and its noun wraps onto the second line instead of
    * ending in an ellipsis; the strip as tall as one with a sublabel.
    */

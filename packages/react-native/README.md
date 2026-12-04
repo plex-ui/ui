@@ -111,7 +111,8 @@ The same props work on iOS, Android and the web through `react-native-svg`; no D
 One name on every platform, as in `@plexui/ui`, in the groups of the docs' sidebar. Each has a page with its API and
 live examples at https://plexui.com/react-native/components.
 
-- **Actions**: `Button`, `IconButton`, `NavigationButton` (back, close, confirm); `BottomActions`, the bottom action of
+- **Actions**: `Button`, `IconButton`, `NavigationButton` (back, close, confirm); `ActionTiles`, a profile's actions as
+  a contact card's; `BottomActions`, the bottom action of
   a setup screen; `ContextMenu` on a touch and hold; `Menu`, iOS's glass menu or Material's; `SignInButton` (Apple,
   Google); `TextLink`.
 - **Text input**: `Input` and `TextField`, `Textarea`, `FloatingLabelInput`, `InputGroup`, `TagInput`, `Field` and

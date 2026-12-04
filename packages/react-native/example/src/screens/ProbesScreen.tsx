@@ -3,8 +3,8 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
-import { Bell, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
 
@@ -1145,6 +1145,76 @@ export function ProbesScreen() {
       {/* Last, so its heights move nothing above it */}
       <TitleStepProbe />
       <StripLinesProbe />
+      <ActionTilesProbe />
+    </View>
+  )
+}
+
+/**
+ * A profile's actions: two in the middle a pitch apart, four sharing the width, a brand's own button in a tile's place,
+ * a label in two lines, and right to left. Drawn on a press, and every press counted.
+ */
+function ActionTilesProbe() {
+  const [shown, setShown] = useState(false)
+  const [pressed, setPressed] = useState<string[]>([])
+  if (!shown)
+    return (
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="open-action-tiles">
+        Show action tiles
+      </Button>
+    )
+  const press = (key: string) => () => setPressed((now) => [...now, key])
+  return (
+    <View style={{ gap: 16 }}>
+      <ActionTiles
+        testID="tiles-two"
+        items={[
+          { key: "message", label: "Message", icon: <Chat />, count: 3, onPress: press("message"), testID: "tile-message" },
+          { key: "call", label: "Call", icon: <Phone />, onPress: press("call"), testID: "tile-call" },
+        ]}
+      />
+      <ActionTiles
+        testID="tiles-many"
+        items={[
+          { key: "message", label: "Message", icon: <Chat />, onPress: press("four-message"), testID: "tile-many-message" },
+          { key: "call", label: "Call", icon: <Phone />, onPress: press("four-call") },
+          { key: "video", label: "Video", icon: <VideoGrid />, onPress: press("four-video") },
+          { key: "share", label: "Share", icon: <Share />, onPress: press("four-share") },
+          { key: "like", label: "Like", icon: <Heart />, onPress: press("four-like"), testID: "tile-many-like" },
+        ]}
+      />
+      <ActionTiles
+        testID="tiles-brand"
+        items={[
+          { key: "chat", label: "Message", icon: <Chat />, testID: "tile-plain" },
+          {
+            key: "uplift",
+            label: "Uplift",
+            count: 2,
+            control: (button) => <IconButton {...button} icon={<Bolt />} color="accent" variant="solid" />,
+            onPress: press("uplift"),
+            testID: "tile-uplift",
+          },
+        ]}
+      />
+      <ActionTiles
+        testID="tiles-long"
+        items={[
+          { key: "message", label: "Envoyer un message privé", icon: <Chat />, testID: "tile-long" },
+          { key: "call", label: "Appeler", icon: <Phone /> },
+          { key: "video", label: "Vidéo", icon: <VideoGrid /> },
+        ]}
+      />
+      <View style={{ direction: "rtl" }}>
+        <ActionTiles
+          testID="tiles-rtl"
+          items={[
+            { key: "message", label: "Message", icon: <Chat />, count: 3, testID: "tile-rtl-message" },
+            { key: "call", label: "Call", icon: <Phone />, testID: "tile-rtl-call" },
+          ]}
+        />
+      </View>
+      <Text testID="tiles-pressed">{pressed.join(" ")}</Text>
     </View>
   )
 }

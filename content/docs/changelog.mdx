@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.113.0 (2026-12-04)
+
+### Added
+
+- [`ActionTiles`](/react-native/components/action-tiles): a profile's actions, as a contact card's message, call, video and mail: round buttons with their labels under them. Asked by a teammate.
+  - On iOS 26 each is the glass `IconButton` at `3xl` (50pt), with no card, its label in Caption 1 medium in up to two lines. The tiles stand together in the middle, 100pt apart, and come closer when more would not fit.
+  - On Android each is Material 3's tonal icon button, 48dp in `secondaryContainer`, its label in labelMedium, and the row shares its width.
+  - `count` puts the platform's counter badge at the button's top-trailing edge.
+  - The button alone is read, as "[Message](/react-native/components/message), 3"; the label takes a press too.
+  - `control` puts a button of your own in a tile's place, given the size, the look, the name and the press the tile gives its own.
+  - Right to left the row and the counter mirror; with a larger text size the labels wrap to two lines and the row grows.
+  - The pitch, the label's gap and the counter's place are tokens: `--action-tiles-pitch`, `--action-tiles-label-gap`, `--action-tiles-badge-rise` and `--action-tiles-badge-overhang`.
+
+---
+
 ## @plexui/react-native 0.112.0 (2026-12-04)
 
 ### Added
