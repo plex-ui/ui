@@ -375,7 +375,7 @@ const name = (who) => <Text weight="semibold">{who}</Text>
   { prop: "author", type: "ReactNode", description: "The sender's name on the first of a run in a group chat: in the bubble over the words in the sender's color on iOS (an outgoing bubble's in its ink), over the bubble on Android and over a photo" },
   { prop: "authorColor", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', description: "The name's color on iOS in an incoming bubble, as an Avatar's color; by default the one a gradient Avatar of that name has" },
   { prop: "role", type: "ReactNode", description: "The sender's role in the group (owner, admin), with author: at the end of the name's line on iOS, 13 in the time's color; after the name over the bubble on Android" },
-  { prop: "reply", type: "{ author: ReactNode; text: ReactNode; color?: AvatarColor; onPress?: () => void }", description: "The message it answers, quoted over its words: the author in their color (an Avatar's color sets another) over the words, one line each; onPress takes the app to it. Not over a photo" },
+  { prop: "reply", type: "{ author: ReactNode; text: ReactNode; picture?: ImageSourcePropType | ReactElement; color?: AvatarColor; onPress?: () => void }", description: "The message it answers, quoted over its words: the author in their color (an Avatar's color sets another) over the words, one line each; onPress takes the app to it. picture puts what it answers (a photo, a video, a GIF) at the quote's start as the messenger's thumbnail: a square two of the author's lines tall (34 on iOS, 40 on Android), the picture cut to fill it, corners of 4, 4 under the quote's top and at its words' start, the words 6 after it; an image source, or an element of your own that fills its box. Leave it out for timed or hidden media, which the messenger quotes by name alone. Over a picture alone (media) the quote stands at the bubble's top as over words, in the bubble's fill, which frames the picture under it (6 under the quote on iOS, 4 on Android; its top corners those between the bubbles of a run); the bubble keeps its tail, and a long quote does not widen it" },
   { prop: "replyLabel", type: "string", default: '"Reply to"', description: "The quote's name for assistive technologies, before its author and words" },
   { prop: "edited", type: "boolean", default: "false", description: "The message was changed after it was sent: edited before the time" },
   { prop: "editedLabel", type: "string", default: '"edited"', description: "The edited mark's word" },
@@ -449,6 +449,21 @@ A message&apos;s reactions as the messenger keeps them (its open-source code&apo
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the line" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
+
+### Message.MediaBadge
+
+A mark at a corner of a message's picture: a timed photo's seconds, a video's length. It stands in the capsule a photo's time stands in (`MESSAGE_TIME.pill`): white 11pt on black at 30%, 18 tall, its words 7 in, 6 from the picture's corner. Put it in the picture's own box, over it. It takes no press, and the bubble's name says what it marks.
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "Its words (0:10), or content of its own in white" },
+  { prop: "corner", type: '"top-start" | "top-end" | "bottom-start" | "bottom-end"', default: '"top-start"', description: "The corner of the picture it stands at" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the capsule" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### Message.MediaButton
+
+The round control over a message's picture (open, play, a timed photo's flame). It sits on the time capsule's fill, as the messenger's control over media shares the time's fill. It is an IconButton `2xl` with its largest icon, white unless the icon sets its own color, in a box of its own so a centered picture centers it. It takes IconButton's props, except `variant`, `color` and `mobileMaterial`.
 
 ### Message.System
 

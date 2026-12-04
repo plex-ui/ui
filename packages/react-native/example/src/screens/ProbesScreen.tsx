@@ -1171,6 +1171,7 @@ export function ProbesScreen() {
       >
         <PageMetricsLine testID="page-metrics-brand" />
       </ThemeProvider>
+      <ReplyMediaProbe />
       {/* Tabler's filled flame, in the danger color */}
       <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
         <TablerFlameFilled size={48} color="#ff0000" />
@@ -1998,6 +1999,49 @@ function PageMetricsLine({ testID }: { testID: string }) {
       <Text testID={`${testID}-tab`}>{line(tab)}</Text>
       <Text testID={`${testID}-actions`}>{line(actions)}</Text>
       <Text testID={`${testID}-under`}>{`${bar.top} ${bar.floatGap} ${two.top}`}</Text>
+    </View>
+  )
+}
+
+/**
+ * Replies with pictures: a quote with the thumbnail of what it answers (an element of the app's own, an image source),
+ * a quote over a picture alone in and out, and a timed picture's marks, its seconds at a corner and its control in the
+ * middle on the time's fill
+ */
+function ReplyMediaProbe() {
+  const blue = <View style={[StyleSheet.absoluteFill, { backgroundColor: "#0050ff" }]} />
+  const picture = (id: string, marks = false) => (
+    <View testID={id} style={{ width: 200, height: 120, backgroundColor: "#00a050" }}>
+      {marks ? (
+        <>
+          <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+            <Message.MediaButton icon={<TablerFlameFilled />} accessibilityLabel="Open" testID="media-button" />
+          </View>
+          <Message.MediaBadge testID="media-badge">0:10</Message.MediaBadge>
+          <Message.MediaBadge corner="bottom-end" testID="media-badge-end">
+            1:05
+          </Message.MediaBadge>
+        </>
+      ) : null}
+    </View>
+  )
+  return (
+    <View style={{ gap: 8, paddingHorizontal: 16 }}>
+      <Message reply={{ author: "Anna", text: "Photo", picture: blue }} time="09:41" testID="reply-thumb">
+        Where is this?
+      </Message>
+      <Message direction="outgoing" reply={{ author: "Sam", text: "Photo", picture: lake }} time="09:42" testID="reply-thumb-source">
+        The lake
+      </Message>
+      <Message media reply={{ author: "Anna", text: "Where is this?" }} time="09:43" accessibilityLabel="Photo" testID="reply-media">
+        {picture("reply-media-picture")}
+      </Message>
+      <Message direction="outgoing" group="first" media reply={{ author: "Sam", text: "A long reply that runs past the picture's width" }} time="09:44" accessibilityLabel="Photo" testID="reply-media-out">
+        {picture("reply-media-out-picture")}
+      </Message>
+      <Message media accessibilityLabel="Timed photo" testID="media-marks">
+        {picture("media-marks-picture", true)}
+      </Message>
     </View>
   )
 }

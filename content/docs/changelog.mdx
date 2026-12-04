@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.120.0 (2026-12-04)
+
+### Added
+
+- [`Message`](/react-native/components/message): a reply's `picture` puts what it answers (a photo, a video, a GIF) at the quote's start as the messenger's thumbnail. It is a square two of the author's lines tall (34 on iOS, 40 on Android), the picture cut to fill it, with corners of 4. It stands 4 under the quote's top at its words' start, the words 6 after it. Pass an image source or an element of your own; timed media takes none. Asked by a teammate.
+- [`Message`](/react-native/components/message): a quote over a picture alone (`media`) stands at the bubble's top as over words, in the bubble's fill. The fill frames the picture under it, the bubble keeps its tail, and a long quote does not widen it. The quote used to be dropped there. Asked by a teammate.
+- [`Message`](/react-native/components/message): `Message.MediaBadge` sets a mark at a corner of a message's picture (a timed photo's seconds, a video's length) in the photo time's capsule. `Message.MediaButton` is the round control over a picture on that capsule's fill, an IconButton `2xl` with a white icon. Asked by a teammate.
+
+---
+
 ## @plexui/react-native 0.119.0 (2026-12-04)
 
 ### Added

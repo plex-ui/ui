@@ -545,6 +545,73 @@ for (const platform of ["ios", "android"] as const) {
     expect(brandTab[5]).toBe(barTop + (platform === "ios" ? 12 : 20))
   })
 
+  test(`a reply quotes the picture it answers, and stands over a picture alone (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("media-marks").scrollIntoViewIfNeeded()
+    const scale = await page.evaluate(() => window.devicePixelRatio)
+    const at = async (x: number, y: number) => (await pixels(page, [[Math.round(x * scale), Math.round(y * scale)]]))[0]
+    const ios = platform === "ios"
+    // The thumbnail: two of the author's lines square (17 on iOS, 20 on Android), 4 under the quote's top, at the words'
+    // start (9, 12), corners of 4, the words 6 after it; an element of the app's own or an image source
+    for (const id of ["reply-thumb", "reply-thumb-source"]) {
+      const [quote, thumb] = await Promise.all([box(page, `${id}-reply`), box(page, `${id}-reply-picture`)])
+      const side = ios ? 34 : 40
+      expect(thumb.width).toBeCloseTo(side, 1)
+      expect(thumb.height).toBeCloseTo(side, 1)
+      expect(thumb.top - quote.top).toBeCloseTo(4, 1)
+      expect(Math.abs(thumb.left - quote.left)).toBeCloseTo(ios ? 9 : 12, 1)
+      const author = (await page.getByTestId(`${id}-reply`).getByText(id === "reply-thumb" ? "Anna" : "Sam", { exact: true }).boundingBox())!
+      expect(author.x - thumb.right).toBeCloseTo(6, 0)
+      expect(await page.getByTestId(`${id}-reply-picture`).evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius))).toBeCloseTo(4, 1)
+      // The quote is tall enough for it
+      expect(quote.bottom).toBeGreaterThanOrEqual(thumb.bottom - 0.5)
+    }
+    await page.getByTestId("reply-thumb").scrollIntoViewIfNeeded()
+    const thumb = await box(page, "reply-thumb-reply-picture")
+    expect(await at(thumb.left + thumb.width / 2, thumb.top + thumb.height / 2)).toEqual([0, 80, 255])
+    await page.getByTestId("media-marks").scrollIntoViewIfNeeded()
+    // Over a picture alone: the quote at the bubble's top in its fill, as wide as the picture less the sides it keeps
+    // over words, the picture under it (6 on iOS, 4 on Android) in the bubble's rim (1 on iOS); a long quote does not
+    // widen the bubble
+    for (const id of ["reply-media", "reply-media-out"]) {
+      // The bubble: the picture's clip's parent
+      const bubble = await page.getByTestId(`${id}-picture`).evaluate((node) => node.parentElement!.parentElement!.getBoundingClientRect().toJSON() as DOMRect)
+      const [quote, picture] = await Promise.all([box(page, `${id}-reply`), box(page, `${id}-picture`)])
+      const rim = ios ? 1 : 0
+      expect(picture.width).toBeCloseTo(200, 1)
+      expect(bubble.width).toBeCloseTo(200 + 2 * rim, 1)
+      expect(picture.top - quote.bottom).toBeCloseTo(ios ? 6 : 4, 1)
+      expect(bubble.bottom - picture.bottom).toBeCloseTo(rim, 1)
+      expect(quote.left - bubble.left).toBeCloseTo(bubble.right - quote.right, 1)
+      expect(quote.top).toBeGreaterThan(bubble.top + 2)
+      // The bubble's fill over the quote: not the picture's green
+      expect(await at(bubble.left + bubble.width / 2, bubble.top + 1.5)).not.toEqual([0, 160, 80])
+    }
+    // The bubble over a picture alone keeps its tail on iOS: the last of a run reaches past its side
+    const [single, first] = await Promise.all([page.getByTestId("reply-media").evaluate((n) => n.querySelectorAll("svg").length), page.getByTestId("reply-media-out").evaluate((n) => n.querySelectorAll("svg").length)])
+    if (ios) expect(single).toBeGreaterThan(first)
+    // A timed picture's marks: its seconds 6 from the corner in the time's capsule (18 tall, white on black at 30%),
+    // one at the opposite corner, and the control in the middle on the same fill with a white icon
+    const [frame, badge, end, button] = await Promise.all([box(page, "media-marks-picture"), box(page, "media-badge"), box(page, "media-badge-end"), box(page, "media-button")])
+    expect(badge.height).toBeCloseTo(18, 1)
+    expect(badge.top - frame.top).toBeCloseTo(6, 1)
+    expect(Math.min(badge.left - frame.left, frame.right - badge.right)).toBeCloseTo(6, 1)
+    expect(frame.bottom - end.bottom).toBeCloseTo(6, 1)
+    expect(Math.min(end.left - frame.left, frame.right - end.right)).toBeCloseTo(6, 1)
+    await expect(page.getByTestId("media-badge")).toHaveText("0:10")
+    expect(await page.getByTestId("media-badge").getByText("0:10").evaluate((node) => getComputedStyle(node).color)).toBe("rgb(255, 255, 255)")
+    // 30% black over the green: 0, 112, 56
+    const fill = await at(badge.left + 2, badge.top + badge.height / 2)
+    expect(fill[1]).toBeGreaterThan(105)
+    expect(fill[1]).toBeLessThan(118)
+    expect(button.left + button.width / 2).toBeCloseTo(frame.left + frame.width / 2, 0)
+    expect(button.top + button.height / 2).toBeCloseTo(frame.top + frame.height / 2, 0)
+    const ring = await at(button.left + 4, button.top + button.height / 2)
+    expect(ring[1]).toBeGreaterThan(105)
+    expect(ring[1]).toBeLessThan(118)
+    expect(await at(button.left + button.width / 2, button.top + button.height * 0.62)).toEqual([255, 255, 255])
+  })
+
   test(`Tabler's filled icons draw filled on a phone (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("tabler-filled").scrollIntoViewIfNeeded()

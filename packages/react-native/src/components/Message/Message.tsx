@@ -30,6 +30,7 @@ import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Avatar, avatarColorIndex, GRADIENT_NAMES, type AvatarColor, type AvatarProps } from "../Avatar/Avatar"
 import { ContextMenu } from "../ContextMenu/ContextMenu"
+import { IconButton, type IconButtonProps } from "../IconButton/IconButton"
 import { Text, TextColorProvider, textColor } from "../Text/Text"
 import { baselineIn } from "./baseline"
 import { MessagePinned } from "./MessagePinned"
@@ -51,6 +52,13 @@ export type MessageReply = {
   author: ReactNode
   /** Its words, on one line cut at its end ("Photo" for a picture). */
   text: ReactNode
+  /**
+   * The picture it answers (a photo's, a video's or a GIF's), at the quote's start as the messenger's thumbnail: a
+   * square two of the author's lines tall with corners of 4, the picture cut to fill it, 4 under the quote's top and at
+   * its words' start, the words 6 after it. An image source, or an element of your own that fills its box
+   * (`StyleSheet.absoluteFill`). Leave it out for timed or hidden media: the messenger quotes those by name alone.
+   */
+  picture?: ImageSourcePropType | ReactElement
   /** The quote's color in an incoming bubble, as an `Avatar`'s `color`: by default the one its author's name keys to. */
   color?: AvatarColor
   /** A press on the quote: the app takes the conversation to the message it quotes. */
@@ -105,7 +113,10 @@ export type MessageProps = {
    * corners of 4, a stripe of 3 at its start and its fill the quoted author's color at 10%, the author (semibold 14,
    * in their color) over the words (14), one line each, 9 in; 7 under the name's baseline, or 11 under the bubble's
    * top without a name, the words' first baseline 21.67 under it. In an outgoing bubble the bubble's own accent. On
-   * Android a box with corners of 8 and a stripe of 4 in the primary. Not over a photo (`media`).
+   * Android a box with corners of 8 and a stripe of 4 in the primary. Over a picture alone (`media`) it stands at the
+   * bubble's top as over words, in the bubble's fill, which then frames the picture under it (6 under the quote on
+   * iOS, 4 on Android, in the bubble's rim, its top corners those between the bubbles of a run), and the bubble
+   * keeps its tail. `picture` puts the answered picture at the quote's start.
    */
   reply?: MessageReply
   /** The quote's name for assistive technologies, before its author and words. @default "Reply to" */
@@ -516,11 +527,14 @@ function Bubble({
   const m = metrics(theme)
   const colors = messageColors(theme, direction)
   const outgoing = direction === "outgoing"
-  const tail = m.tail && !media && (group === "single" || group === "last")
+  // A quote over a picture alone stands at the bubble's top in its fill, the picture under it: the bubble has its fill
+  // round them and its tail, as the messenger's media bubble under a reply
+  const quotedMedia = media && reply != null
+  const tail = m.tail && (!media || quotedMedia) && (group === "single" || group === "last")
   // A photo, the last of a run, has the tail as well, the messenger's, unless reactions stand under it: drawn by the
   // bubble itself, the picture into the tail, as a view is cut by a rectangle with round corners alone
   const hasReacted = reacted != null && reacted !== false
-  const photo = m.tail && media && !hasReacted && (group === "single" || group === "last") ? photoOf(children) : null
+  const photo = m.tail && media && !quotedMedia && !hasReacted && (group === "single" || group === "last") ? photoOf(children) : null
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null)
   const clipId = `photo${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   // The corners between the bubbles of a run are smaller on the sender's side (the tail's corner keeps its radius)
@@ -555,8 +569,8 @@ function Bubble({
   const authorWords = hasAuthor && (typeof author === "string" || typeof author === "number") ? String(author) : null
   const hasRole = hasAuthor && role != null && role !== false
   const roleWords = hasRole ? textOf(role) || null : null
-  // The quote, over the words (none over a photo)
-  const quoted = reply != null && !media ? reply : null
+  // The quote, over the words or over a picture alone
+  const quoted = reply ?? null
   const replyWords = quoted ? `${replyLabel} ${[textOf(quoted.author), textOf(quoted.text)].filter(Boolean).join(": ")}` : null
   // The thread's count and the edited mark stand before the time, drawn with it
   const answered = timed && replies != null && replies > 0 ? Math.round(replies) : 0
@@ -693,21 +707,44 @@ function Bubble({
       hidden={named}
       // A hold on the quote is the bubble's: its menu
       onLongPress={onLongPress}
-      // The words' first baseline 21.67 under it (iOS), Material's 4 on Android
-      style={{ marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap }}
+      // The words' first baseline 21.67 under it (iOS), Material's 4 on Android; over a picture alone it takes the
+      // picture's width, in from the bubble's sides as over words, the picture 6 under it (4 on Android)
+      style={
+        quotedMedia
+          ? { marginHorizontal: m.padX - rim, marginBottom: theme.isAndroid ? MESSAGE_REPLY.android.gap : MESSAGE_REPLY.overMedia }
+          : { marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap }
+      }
       testID={replyTestID}
     />
   ) : null
   const padTop = hasAuthor ? m.authorTop : quoted && !theme.isAndroid ? MESSAGE_REPLY.alone : m.padTop
+  // A picture under a quote: in the bubble's rim, its foot's corners the bubble's less the rim, its top's those
+  // between the bubbles of a run, where it meets the quote's part of the bubble
+  const underQuote = (inner: ReactNode) => (
+    <View
+      style={[
+        styles.media,
+        Object.fromEntries(
+          Object.entries(corners).map(([key, value]) => [key, Math.max(0, (key.includes("Top") ? m.joinRadius : (value as number)) - rim)]),
+        ),
+      ]}
+    >
+      {inner}
+    </View>
+  )
+  // The bubble's own fill round a quote and a picture: the quote as over words, the picture in the rim under it
+  const quotedFrame: ViewStyle = { backgroundColor: colors.background, paddingTop: hasAuthor ? m.authorTop : padTop, paddingHorizontal: rim, paddingBottom: rim }
   const content = (
     <TextColorProvider value={colors.color}>
       {authorLine}
-      {quote}
+      {quotedMedia ? <View style={styles.replyOverMedia}>{quote}</View> : quote}
       {words ? (
         <Text style={{ fontSize: m.fontSize, lineHeight: m.lineHeight, color: colors.color }}>
           {children}
           {room}
         </Text>
+      ) : quotedMedia ? (
+        underQuote(children)
       ) : (
         children
       )}
@@ -737,7 +774,9 @@ function Bubble({
     // its bubble's (a tint of the accent over the bubble's tone, which shows on the page)
     const padX = media ? 0 : m.padX
     const lineFoot = m.lineHeight - baselineIn(m.lineHeight, m.fontSize)
-    const contentStyle = { paddingHorizontal: padX, paddingTop: media ? 0 : padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
+    const contentStyle = quotedMedia
+      ? { paddingTop: quotedFrame.paddingTop, paddingHorizontal: rim, paddingBottom: rim }
+      : { paddingHorizontal: padX, paddingTop: media ? 0 : padTop, paddingBottom: media ? 0 : REACTED.baseline - lineFoot }
     const element =
       onPress || onLongPress ? (
         <Pressable {...a11y} onPress={onPress} onLongPress={onLongPress} style={contentStyle}>
@@ -769,10 +808,19 @@ function Bubble({
       <>
         <View
           ref={ref}
-          style={[styles.bubble, corners, media ? [styles.media, mediaFrame, outgoing ? styles.mediaEnd : null] : { backgroundColor: colors.background, minWidth: m.minWidth }, style]}
+          style={[
+            styles.bubble,
+            corners,
+            quotedMedia
+              ? [{ backgroundColor: colors.background }, outgoing ? styles.mediaEnd : null]
+              : media
+                ? [styles.media, mediaFrame, outgoing ? styles.mediaEnd : null]
+                : { backgroundColor: colors.background, minWidth: m.minWidth },
+            style,
+          ]}
         >
           {tailShape}
-          {media ? clip(element) : element}
+          {media && !quotedMedia ? clip(element) : element}
           {media ? null : row}
           {photoTime}
         </View>
@@ -850,14 +898,16 @@ function Bubble({
         corners,
         photoShape != null
           ? { padding: rim }
-          : media
-            ? [styles.media, mediaFrame]
-            : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
+          : quotedMedia
+            ? quotedFrame
+            : media
+              ? [styles.media, mediaFrame]
+              : { backgroundColor: colors.background, minWidth: m.minWidth, paddingHorizontal: m.padX, paddingTop: padTop, paddingBottom: m.padBottom },
         style,
       ]}
     >
       {tailShape}
-      {photoShape != null ? <View style={styles.unseenPhoto}>{clip(content)}</View> : media ? clip(content) : content}
+      {photoShape != null ? <View style={styles.unseenPhoto}>{clip(content)}</View> : media && !quotedMedia ? clip(content) : content}
       {photoShape}
       {lineTime}
       {photoTime}
@@ -1413,6 +1463,10 @@ export const MESSAGE_REPLY = {
   wash: 0.1,
   underName: 7,
   alone: 11,
+  /** The quote over a picture alone: under it, the picture (6 on iOS, the words' 4 on Android). */
+  overMedia: 6,
+  /** The picture it answers: corners of 4, 4 under the quote's top, the words 6 after it; two author lines square. */
+  picture: { radius: 4, top: 4, gap: 6 },
   android: { radius: 8, stripe: 4, padding: 4, inset: 12, end: 8, lineHeight: 20, gap: 4 },
 } as const
 
@@ -1442,7 +1496,7 @@ function ReplyQuote({
   const a = r.android
   const lineHeight = android ? a.lineHeight : r.lineHeight
   const box: ViewStyle = android
-    ? { borderRadius: a.radius, paddingVertical: a.padding, paddingStart: a.inset, paddingEnd: a.end }
+    ? { borderRadius: a.radius, paddingVertical: a.padding, paddingStart: a.inset, paddingEnd: a.end, minHeight: reply.picture != null ? 2 * a.lineHeight + 2 * a.padding : undefined }
     : {
         // 40 tall at the default text size, growing with a larger one
         minHeight: r.height,
@@ -1452,14 +1506,30 @@ function ReplyQuote({
         paddingStart: r.inset,
         paddingEnd: r.end,
       }
+  // The picture it answers at the words' start, two of the author's lines square, the words after it
+  const inset = android ? a.inset : r.inset
+  const side = 2 * lineHeight
+  const picture =
+    reply.picture == null ? null : (
+      <View
+        {...UNSEEN}
+        pointerEvents="none"
+        testID={testID ? `${testID}-picture` : undefined}
+        style={[styles.replyPicture, { width: side, height: side, borderRadius: r.picture.radius, top: android ? a.padding : r.picture.top, start: inset }]}
+      >
+        {isValidElement(reply.picture) ? reply.picture : <Image source={reply.picture} resizeMode="cover" style={StyleSheet.absoluteFill} />}
+      </View>
+    )
+  const shift = picture ? { marginStart: side + r.picture.gap } : null
   const inside = (
     <>
       <View style={[styles.replyStripe, { width: android ? a.stripe : r.stripe, backgroundColor: ink }]} />
-      <Text weight={android ? "medium" : "semibold"} numberOfLines={1} style={{ fontSize: r.size, lineHeight, color: ink }}>
+      {picture}
+      <Text weight={android ? "medium" : "semibold"} numberOfLines={1} style={[{ fontSize: r.size, lineHeight, color: ink }, shift]}>
         {reply.author}
       </Text>
       <TextColorProvider value={words}>
-        <Text weight="regular" numberOfLines={1} style={{ fontSize: r.size, lineHeight, color: words }}>
+        <Text weight="regular" numberOfLines={1} style={[{ fontSize: r.size, lineHeight, color: words }, shift]}>
           {reply.text}
         </Text>
       </TextColorProvider>
@@ -1476,6 +1546,67 @@ function ReplyQuote({
   return (
     <View {...(hidden ? UNSEEN : { accessible: true, accessibilityLabel: label })} testID={testID} style={look}>
       {inside}
+    </View>
+  )
+}
+
+/** A corner of a message's picture. */
+export type MessageMediaCorner = "top-start" | "top-end" | "bottom-start" | "bottom-end"
+
+export type MessageMediaBadgeProps = {
+  /** Its words (a timed photo's seconds, a video's length), or content of its own in white. */
+  children?: ReactNode
+  /** The corner of the picture it stands at. @default "top-start" */
+  corner?: MessageMediaCorner
+  style?: StyleProp<ViewStyle>
+  testID?: string
+}
+
+/**
+ * A mark at a corner of a message's picture, in the capsule a photo's time stands in (`MESSAGE_TIME.pill`): white 11pt
+ * on black at 30%, 18 tall, its words 7 in, 6 from the picture's corner, as the messenger marks its media (a timed
+ * photo's seconds, a video's length). Put it in the picture's own box, over it: it takes no press, and the bubble's
+ * name says what it marks.
+ */
+function MessageMediaBadge({ children, corner = "top-start", style, testID }: MessageMediaBadgeProps) {
+  const p = MESSAGE_TIME.pill
+  const [edge, side] = corner.split("-") as ["top" | "bottom", "start" | "end"]
+  return (
+    <View pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, { [edge]: p.inset, [side]: p.inset }, style]}>
+      <TextColorProvider value={p.color}>
+        {hasWords(children) ? (
+          <Text weight="regular" numberOfLines={1} style={{ fontSize: MESSAGE_TIME.size, lineHeight: MESSAGE_TIME.lineHeight, color: p.color }}>
+            {children}
+          </Text>
+        ) : (
+          children
+        )}
+      </TextColorProvider>
+    </View>
+  )
+}
+
+export type MessageMediaButtonProps = Omit<IconButtonProps, "variant" | "color" | "mobileMaterial">
+
+/**
+ * The round control over a message's picture (open, play, a timed photo's flame), on the fill of the picture's time
+ * capsule, as the messenger's control over media shares the time's fill: an IconButton `2xl` (its largest icon too),
+ * its icon white unless it sets its own color.
+ */
+function MessageMediaButton({ icon, size = "2xl", iconSize = "2xl", style, ...props }: MessageMediaButtonProps) {
+  const white = isValidElement<{ color?: string }>(icon) && icon.props.color == null ? cloneElement(icon, { color: MESSAGE_TIME.pill.color }) : icon
+  // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers
+  return (
+    <View>
+      <IconButton
+        {...props}
+        icon={white}
+        size={size}
+        iconSize={iconSize}
+        variant="ghost"
+        mobileMaterial="flat"
+        style={[{ backgroundColor: MESSAGE_TIME.pill.fill }, style]}
+      />
     </View>
   )
 }
@@ -1861,7 +1992,16 @@ function defaultReactionAvatar(peer: string): ReactNode {
   return <Avatar name={peer} variant="gradient" />
 }
 
-export const Message = Object.assign(MessageRoot, { Time: MessageTime, System: MessageSystem, Unread: MessageUnread, Pinned: MessagePinned, Reaction: MessageReaction, Reactions: MessageReactionsList })
+export const Message = Object.assign(MessageRoot, {
+  Time: MessageTime,
+  System: MessageSystem,
+  Unread: MessageUnread,
+  Pinned: MessagePinned,
+  Reaction: MessageReaction,
+  Reactions: MessageReactionsList,
+  MediaBadge: MessageMediaBadge,
+  MediaButton: MessageMediaButton,
+})
 
 const styles = StyleSheet.create({
   row: { alignSelf: "stretch" },
@@ -1890,6 +2030,9 @@ const styles = StyleSheet.create({
   captionRow: { flexDirection: "row", alignItems: "baseline" },
   reply: { overflow: "hidden", alignSelf: "stretch" },
   replyStripe: { position: "absolute", top: 0, bottom: 0, start: 0 },
+  replyPicture: { position: "absolute", overflow: "hidden" },
+  // Over a picture alone the quote takes the picture's width, not its words': it fills the bubble and adds none
+  replyOverMedia: { width: 0, minWidth: "100%" },
   repliesArrow: { position: "absolute", start: 0 },
   receipt: { width: MESSAGE_RECEIPT.room, height: MESSAGE_TIME.lineHeight },
   check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },
