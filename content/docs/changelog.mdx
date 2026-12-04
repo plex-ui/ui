@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/styles 0.17.28 (2026-12-04)
+
+### Fixed
+
+- **A phone menu's edges fade again as its list scrolls** ([Menu](/components/menu), React, Vue): an app whose bundler scopes CSS Modules with postcss-modules, as Vite does, took the `auto` of the fade's `animation` shorthand for a keyframes name and scoped it, a value no browser reads, so the whole declaration was dropped and the list's top and bottom edges never faded. The fade is set with the longhands now, which scope only the names. The docs site, built by Next.js, was not affected.
+
 ## @plexui/react-native 0.124.1 (2026-12-04)
 
 ### Fixed

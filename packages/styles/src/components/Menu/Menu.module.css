@@ -971,7 +971,12 @@
     .MenuList[data-submenu-phone] > .SubmenuItems {
       -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--menu-fade-start), #000 calc(100% - var(--menu-fade-end)), transparent);
       mask-image: linear-gradient(to bottom, transparent, #000 var(--menu-fade-start), #000 calc(100% - var(--menu-fade-end)), transparent);
-      animation: menu-fade-start auto linear both, menu-fade-end auto linear both;
+      /* Longhands, not the shorthand: CSS Modules takes every word of an `animation` it does not know as a keyframes
+         name, and scoped `auto` as one, a value no browser reads, which dropped the declaration and the fade with it */
+      animation-name: menu-fade-start, menu-fade-end;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: scroll(self block), scroll(self block);
       animation-range: 0 var(--menu-scroll-fade, 32px), calc(100% - var(--menu-scroll-fade, 32px)) 100%;
     }
