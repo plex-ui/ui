@@ -1150,6 +1150,7 @@ export function ProbesScreen() {
       <HeroStepProbe />
       <TitleActionProbe />
       <ActionsMetricsProbe />
+      <LiftProbe />
       <CardMetricsLine testID="card-metrics" />
       <ThemeProvider brand={{ tokens: { "--card-radius": "20px" } }}>
         <CardMetricsLine testID="card-metrics-brand" />
@@ -1193,7 +1194,8 @@ function TitleActionProbe() {
       {bar("title-action-short", "Matches")}
       {bar("title-action-long", "Matches near you this weekend and the one after it")}
       {bar("title-action-hidden", "Hidden matches", false)}
-      {bar("title-action-sub", "Likes", undefined, "Everyone who liked you this week")}
+      {bar("title-action-sub", "Likes", undefined, "This week")}
+      {bar("title-action-sub-long", "Likes", undefined, "Everyone who liked you this week and the week before it")}
       {/* A large title riding the scroll (iOS): the action of the copy that shows takes the press */}
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Button size="sm" onPress={() => setLargeY(0)} testID="title-action-large-top">
@@ -1219,6 +1221,30 @@ function TitleActionProbe() {
       <Text testID="toolbar-metrics-hard">{line(hard)}</Text>
       <Text testID="toolbar-metrics-soft">{line(soft)}</Text>
       <Text testID="title-action-pressed">{pressed}</Text>
+    </View>
+  )
+}
+
+/** Android's opaque bar lifting on scroll beside one that does not, at rest and with content under them. */
+function LiftProbe() {
+  const theme = useTheme()
+  const [lifted, setLifted] = useState(false)
+  // A grouped screen of its own: the bar at rest takes its color
+  const bar = (id: string, lift: boolean) => (
+    <Toolbar background="hard" safeArea={false} liftOnScroll={lift} scrolled={lifted} canvasColor={theme.colors.groupedBackground} testID={id}>
+      <Toolbar.Leading>
+        <NavigationButton action="back" />
+      </Toolbar.Leading>
+      <Toolbar.Title>Matches</Toolbar.Title>
+    </Toolbar>
+  )
+  return (
+    <View style={{ gap: 24, paddingBottom: 24, backgroundColor: theme.colors.groupedBackground }}>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setLifted((old) => !old)} testID="lift-toggle">
+        {lifted ? "Lifted" : "At rest"}
+      </Button>
+      {bar("lift-bar", true)}
+      {bar("lift-plain", false)}
     </View>
   )
 }

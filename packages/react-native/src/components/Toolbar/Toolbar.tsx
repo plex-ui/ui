@@ -82,6 +82,13 @@ export type ToolbarProps = ViewProps & {
    */
   titleShown?: boolean
   /**
+   * Android's opaque top bar (`background="hard"`) lifts on scroll, as Material 3's top app bar: at rest it stands in
+   * the screen's color (`canvasColor`) with no shadow, and takes the cards' color and its shadow once content is under
+   * it (`scrolled`, or `scrollY` past 0). Its title, inset and padding stay the opaque bar's in both. Unset, the opaque
+   * bar stands in the cards' color at all times. iOS and Android's other bars draw their backgrounds on scroll anyway.
+   */
+  liftOnScroll?: boolean
+  /**
    * The color of the screen under the bar, which its scroll edge takes (a grouped screen's canvas, a sheet's panel).
    * @default the theme's background
    */
@@ -438,8 +445,8 @@ export type ToolbarTitleProps = {
   onPress?: () => void
   /**
    * One control on the title's line, right after it: an IconButton (a filter for the list the title names), in the
-   * bar's look as the bar's own items, `--toolbar-title-action-gap` after the words (6 on Android, 10 on iOS). The
-   * title is cut short before it. It is a control of its own, read after the header, and it goes with the title: the
+   * bar's look as the bar's own items, `--toolbar-title-action-gap` after the words (6 on Android, 10 on iOS), centered
+   * on them; with a subtitle after the two lines, centered on the pair. The title is cut short before it. It is a control of its own, read after the header, and it goes with the title: the
    * bar's `titleShown` keeps both unseen and untouched. Not with `avatar`.
    */
   action?: ReactNode
@@ -613,8 +620,6 @@ function BarTitle({
   afterLeading?: boolean
 }) {
   const theme = useTheme()
-  // The bar's controls' height: an action in the bar's look stands as tall
-  const barItemHeight = useContext(BarItemContext)?.height
   const subtitle = title.subtitle != null && title.subtitle !== false
   const android = theme.isAndroid
   if (title.avatar != null && !large) return <ConversationTitle title={title} plain={plain} afterLeading={afterLeading} room={room} />
@@ -682,20 +687,17 @@ function BarTitle({
         {second}
       </View>
     )
-  // The title's action after its words on their line, the words cut short before it, the subtitle under them; the
-  // pair from the start or in the middle as the title alone stands. Over a subtitle the action keeps to the title's
-  // line, its height (the bar's controls') overhanging it, so the bar keeps its height. Only the action takes a touch:
-  // a large title's words let a drag through to the content under them
-  const pull = subtitle && title.image == null && barItemHeight != null ? -Math.max(0, (barItemHeight - font.lineHeight) / 2) : 0
+  // The title's action after its words, centered on them, the words cut short before it; with a subtitle after the
+  // two lines, centered on the pair, so the action (the bar's controls' height) never covers the subtitle and the bar
+  // keeps its height. The pair from the start or in the middle as the title alone stands. Only the action takes a
+  // touch: a large title's words let a drag through to the content under them
   return (
-    <View pointerEvents="box-none" style={[styles.heading, styles.bounded, align, { minHeight }, inset]}>
-      <View pointerEvents="box-none" style={[styles.titleLine, { justifyContent: start || large ? "flex-start" : "center" }]}>
-        <View pointerEvents="none" style={styles.shrink}>
-          {head}
-        </View>
-        <View style={{ marginStart: theme.length("--toolbar-title-action-gap"), marginVertical: pull }}>{title.action}</View>
+    <View pointerEvents="box-none" style={[styles.titleLine, { minHeight, justifyContent: start || large ? "flex-start" : "center" }, inset]}>
+      <View pointerEvents="none" style={[styles.heading, styles.shrink, align]}>
+        {head}
+        {second}
       </View>
-      {second ? <View pointerEvents="none">{second}</View> : null}
+      <View style={{ marginStart: theme.length("--toolbar-title-action-gap") }}>{title.action}</View>
     </View>
   )
 }
@@ -958,6 +960,7 @@ function ToolbarRoot({
   scrolled: scrolledProp = false,
   scrollY,
   titleShown,
+  liftOnScroll = false,
   canvasColor,
   safeArea = true,
   gutter: gutterProp,
@@ -1094,6 +1097,9 @@ function ToolbarRoot({
   const conversationEdge = background == null && top && !android && floating && conversation && avatarPlacement !== "top"
   const backdrop = conversationEdge ? (
     <SoftTopFade fill={withAlpha(canvas, CONVERSATION_EDGE.alpha)} below={CONVERSATION_EDGE.below} tail={CONVERSATION_EDGE.tail} stops={CONVERSATION_EDGE.stops} />
+  ) : plain && liftOnScroll && !scrolled ? (
+    // Lifting on scroll, at rest: the screen's color, no shadow
+    <BarBackdrop fill={canvas} edge={edge} />
   ) : plain ? (
     // The classic bar stands in the cards' color whether or not content is under it, its shadow over the content
     <>
@@ -1266,7 +1272,7 @@ function ToolbarRoot({
     </Animated.View>
   ) : null
   // The bar's own props, for the layers of a move to draw its screen under a leaving card
-  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, canvasColor, safeArea, gutter: gutterProp, style, children }
+  const own = { placement, titleStyle, titleAlign: titleAlignProp, background, scrolled: scrolledProp, scrollY, titleShown, liftOnScroll, canvasColor, safeArea, gutter: gutterProp, style, children }
   const layers = (which: "under" | "over") =>
     plan && progress ? <TransitionLayers which={which} plan={plan} to={own} progress={progress} frame={frame} rtl={swap.rtl} floating={floating} testID={rest.testID} /> : null
   // With the title riding the scroll the background ends under the controls, under the rows once they stop there
@@ -1956,7 +1962,6 @@ const styles = StyleSheet.create({
   heading: { justifyContent: "center", minWidth: 0 },
   // No wider than the bar's middle, where the words are cut short before the action
   titleLine: { flexDirection: "row", alignItems: "center", minWidth: 0, maxWidth: "100%" },
-  bounded: { maxWidth: "100%" },
   shrink: { flexShrink: 1, minWidth: 0 },
   iosRow: { flexDirection: "row", alignItems: "center" },
   rowTop: { alignItems: "flex-start" },
