@@ -275,9 +275,8 @@ const ICONS_INDEX_URL = '/icons';
 
 /** The component pages under the groups of lib/component-groups.ts, alphabetical inside a group; a page in no
  *  group (none: tests/parity/docs-sync.test.ts) would come last, under Components. The React Native tree's pages
- *  without a React page go to their groups in NATIVE_ONLY_GROUPS: in the React Native sidebar, and in the React and
- *  Vue one too (`nativeTree`), so that every component the site has is in the menu the top nav opens (owner 04.12,
- *  Message was not there unless React Native was picked). */
+ *  without a React page (`nativeTree`) go to their groups in NATIVE_ONLY_GROUPS, so that every component the site
+ *  has is in the one menu (owner 04.12, Message was not in the one the top nav opens). */
 function buildComponentGroups(
   componentsTree: PageTree.Root,
   nativeTree?: PageTree.Root,
@@ -360,16 +359,10 @@ function buildMergedTree(
 
   return {
     // fumadocs keys a tree's list of pages for the page arrows (useFooterItems) by its `$id`, and numbers a tree
-    // without one from 0 in each layout: the React and React Native trees shared "0", so the arrows of whichever the
-    // server rendered first stood on the other's pages too. Each tree has its own id.
-    $id:
-      section === 'docs'
-        ? 'docs-guides'
-        : section === 'icons'
-          ? 'docs-icons'
-          : flattenRootPages(trees.components).some((page) => page.url.startsWith('/react-native/'))
-            ? 'docs-react-native'
-            : 'docs',
+    // without one from 0 in each layout: two different trees shared "0", so the arrows of whichever the server
+    // rendered first stood on the other's pages too. Each tree has its own id; the components' is one tree on the
+    // React, Vue and React Native pages.
+    $id: section === 'docs' ? 'docs-guides' : section === 'icons' ? 'docs-icons' : 'docs',
     name: trees.docs.name,
     children,
   };

@@ -6,15 +6,16 @@ import { source, iconsSource } from '@/lib/source';
 import { DocsGlobalNav } from '@/components/layout/DocsGlobalNav';
 import { SidebarItemWithBadge } from '@/components/layout/SidebarItemWithBadge';
 import { SidebarNav } from '@/components/layout/SidebarNav';
-import { SidebarFrameworkSwitch } from '@/components/layout/SidebarFrameworkSwitch';
 import { KeepLinkedSectionInView } from '@/components/layout/KeepLinkedSectionInView';
 import { buildDocsTreeNavigation, type DocsSection } from '@/lib/docs-navigation';
 
 /**
  * The docs' frame: the global nav, the sidebar and the page. The sidebar lists the pages of the top nav's `section`:
- * the components, the docs or the icons. `components` is the tree of the component pages: the React pages (which the
- * Vue pages share, links mapped in SidebarItemWithBadge) or the React Native pages, which are a set of their own.
- * The React and Vue sidebars list the React Native components without a React page too, from `native`.
+ * the components, the docs or the icons. `components` is the tree of the React component pages and `native` the React
+ * Native one, whose components without a React page are listed too: one list of every component on the React, Vue
+ * and React Native pages alike, its links mapped to the page's framework where it has the page (SidebarItemWithBadge),
+ * the framework picked by the switch on each page (owner 04.12: the select over the list «это нужно?»; the list
+ * changing with the framework lost Message).
  */
 export function DocsShell({
   section,
@@ -53,13 +54,7 @@ export function DocsShell({
         tabs: false,
         className: 'plex-docs-sidebar',
         components: { Item: SidebarItemWithBadge },
-        // On the component pages the framework whose components the sidebar lists, React Native's being a set of its own
-        banner: (
-          <>
-            <SidebarNav sections={docsNavigation.sections} />
-            {section === 'components' ? <SidebarFrameworkSwitch /> : null}
-          </>
-        ),
+        banner: <SidebarNav sections={docsNavigation.sections} />,
       }}
       containerProps={{
         className: 'plex-docs-shell',

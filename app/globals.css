@@ -392,36 +392,6 @@ html.dark .sidebar-nav-link-active {
   }
 }
 
-/* ── Sidebar framework switch — which framework's components the sidebar lists ── */
-/* The sidebar's own padding and the first group's margin keep the list below it; a gap under it keeps the names the
-   list fades out at its top edge off its border, where a scrolled name's last line read as a smudge (owner 04.12);
-   the drawer has room under it already */
-@media (min-width: 768px) {
-  .sidebar-framework-switch {
-    padding-bottom: 8px;
-  }
-}
-
-/* In the drawer it follows the section links' rule */
-@media (max-width: 767.9px) {
-  .sidebar-framework-switch {
-    padding-top: 12px;
-  }
-}
-
-/* An option of the list: the framework's mark before its name, as the trigger shows it */
-.sidebar-framework-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sidebar-framework-mark {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
 /* ── Sidebar search trigger — compact pill at top of sidebar ── */
 .sidebar-search-trigger {
   display: flex;
@@ -1413,12 +1383,6 @@ body:has(#nd-docs-layout:has([data-toc-popover][data-state="open"])) > div {
 /* Keep preview popovers/menus below sticky global nav and mobile TOC */
 body [data-radix-popper-content-wrapper] {
   z-index: 5 !important;
-}
-
-/* The sidebar's framework list over the sidebar (20 on a desktop) and its drawer (12002): under the 5 above, it opened
-   behind them */
-body [data-radix-popper-content-wrapper]:has(.sidebar-framework-list-option) {
-  z-index: 12003 !important;
 }
 
 /* A context menu dims the page under its menu (both on the library's overlay layer, 50, the menu later in the

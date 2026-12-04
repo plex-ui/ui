@@ -2,19 +2,27 @@ import { expect, test } from "vitest"
 import { buildDocsTreeNavigation } from "../../lib/docs-navigation"
 
 // fumadocs caches the list of pages its page arrows step through (useFooterItems) under the tree's `$id`, for the
-// life of the process. The React and React Native layouts each build a tree; without ids of their own both were "0",
-// and a server that had rendered a React Native page gave React pages its arrows (Button → Menu, not Button Group).
+// life of the process. Two trees with no id of their own were both "0", and a server that had rendered a page of one
+// gave the other's pages its arrows (Button → Menu, not Button Group). The components have one tree on the React, Vue
+// and React Native pages (owner 04.12), with the React Native components that have no React page.
 const empty = { name: "", children: [] }
-const tree = (prefix: string) => buildDocsTreeNavigation({
+const page = (name: string, url: string) => ({ type: "page" as const, name, url })
+const tree = () => buildDocsTreeNavigation({
   docs: empty,
-  components: { name: "Components", children: [{ type: "page" as const, name: "Button", url: `${prefix}/components/button` }] },
+  components: { name: "Components", children: [page("Button", "/components/button")] },
+  native: {
+    name: "Components",
+    children: [page("Button", "/react-native/components/button"), page("Message", "/react-native/components/message")],
+  },
   icons: empty,
-}).tree
+}, "components").tree
+const urls = (root: ReturnType<typeof tree>) =>
+  root.children.flatMap((node) => (node.type === "page" ? [node.url] : []))
 
-test("the React and React Native trees have ids of their own, the same on every render", () => {
-  expect(tree("").$id).toBe("docs")
-  expect(tree("/react-native").$id).toBe("docs-react-native")
-  expect(tree("").$id).toBe(tree("").$id)
+test("the components tree lists the React Native components without a React page, under one id on every render", () => {
+  expect(urls(tree())).toEqual(["/components/button", "/react-native/components/message"])
+  expect(tree().$id).toBe("docs")
+  expect(tree().$id).toBe(tree().$id)
 })
 
 // Owner 23.11: the sidebar lists the section of the top nav, the components, the docs or the icons, not all three
