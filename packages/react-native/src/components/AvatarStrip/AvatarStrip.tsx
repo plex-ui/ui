@@ -50,10 +50,16 @@ export const AVATAR_STRIP = {
 export type AvatarStripItem = {
   /** The item's key in the strip. */
   key: string
-  /** The name under the picture, in one line. */
+  /** The name under the picture, in one line (or two, with `labelLines`). */
   label: string
   /** A second, smaller line under the name in the secondary color ("2d left"). */
   sublabel?: string
+  /**
+   * The lines the label may take. `2` lets the label of an item with no sublabel (a count and its noun, "7 likes")
+   * wrap onto the second line instead of ending in an ellipsis. The strip keeps that line as it does a sublabel's, so
+   * it is as tall as a strip with a sublabel, whether the label wraps or not. A name keeps its one line. @default 1
+   */
+  labelLines?: 1 | 2
   /** The picture: an Avatar (drawn at the strip's size) or any element, cut round. */
   avatar?: ReactNode
   /**
@@ -145,7 +151,8 @@ export function AvatarStrip({ items, size = "lg", align = "start", canvasColor, 
   // In a browser the strip moves as UIScrollView does: a mouse drags it, it glides, its ends stretch
   const scroller = useRef<ComponentRef<typeof ScrollView>>(null)
   useElasticScroll(scroller, { horizontal: true })
-  const second = items.some((item) => item.sublabel != null && item.sublabel !== "")
+  // A second line: a sublabel's, or one a label may wrap onto
+  const second = items.some((item) => (item.sublabel != null && item.sublabel !== "") || item.labelLines === 2)
   // The item as tall as the name's line under the ring at least (a larger text size grows it)
   const itemHeight = Math.ceil(labelTop + m.label.lineHeight) + (second ? m.sublabel.lineHeight : 0)
   const spacing = theme.length("--avatar-strip-spacing", m.spacing)
@@ -193,6 +200,8 @@ function StripItem({ item, height, canvas, g }: { item: AvatarStripItem; height:
     overflow: "hidden",
   })
   const disabled = item.disabled === true
+  // A label with no sublabel under it may take the second line
+  const wraps = item.labelLines === 2 && !item.sublabel
   const labelColor = android ? theme.material.onSurface : theme.colors.text
   const secondary = android ? theme.material.onSurfaceVariant : theme.colors.labelSecondary
   // A seen or unavailable item's thin gray line; an unseen one's gradient, or the theme's one color for it
@@ -292,9 +301,11 @@ function StripItem({ item, height, canvas, g }: { item: AvatarStripItem; height:
         ) : null}
       </View>
       <Text
-        numberOfLines={1}
+        numberOfLines={wraps ? 2 : 1}
         style={{
           marginTop: labelTop - (reach + avatarSize / 2),
+          // A wrapped label's second line stands on the sublabel's line, the item as tall as one with a sublabel
+          marginBottom: wraps ? m.sublabel.lineHeight - m.label.lineHeight : 0,
           maxWidth: labelWidth,
           fontSize: m.label.size,
           lineHeight: m.label.lineHeight,

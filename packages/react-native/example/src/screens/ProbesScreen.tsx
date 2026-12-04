@@ -45,8 +45,15 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded" | "backdrop-percent" | "symbol-percent">(false)
-  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept" || heroSheet === "backdrop-padded" || heroSheet === "backdrop-percent"
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded" | "backdrop-percent" | "symbol-percent" | "backdrop-late">(false)
+  // The share comes once the sheet is open, its bounds not changing then
+  const [lateShare, setLateShare] = useState(false)
+  useEffect(() => {
+    if (heroSheet !== "backdrop-late") return
+    const timer = setTimeout(() => setLateShare(true), 400)
+    return () => clearTimeout(timer)
+  }, [heroSheet])
+  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept" || heroSheet === "backdrop-padded" || heroSheet === "backdrop-percent" || heroSheet === "backdrop-late"
   const heroSymbol = heroSheet === "symbol" || heroSheet === "symbol-kept" || heroSheet === "symbol-percent"
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
@@ -769,6 +776,12 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setHeroSheet("symbol-percent")} testID="open-symbol-percent-hero-sheet">
         {"What's New, a symbol, a share"}
       </Button>
+      <Button size="sm" onPress={() => {
+          setLateShare(false)
+          setHeroSheet("backdrop-late")
+        }} testID="open-backdrop-late-hero-sheet">
+        {"What's New, on its picture, a share later"}
+      </Button>
       <BottomSheet
         open={heroSheet !== false}
         onOpenChange={(open) => setHeroSheet(open ? "closable" : false)}
@@ -787,7 +800,9 @@ export function ProbesScreen() {
           description: "Replies now quote the message they answer.",
         }}
         testID="hero-sheet"
-        contentStyle={heroSheet === "backdrop-padded" ? { padding: 24 } : heroSheet === "backdrop-percent" || heroSheet === "symbol-percent" ? { paddingTop: "30%" } : undefined}
+        // A fixed height: the share coming later does not change the sheet's bounds
+        detent={heroSheet === "backdrop-late" ? "large" : undefined}
+        contentStyle={heroSheet === "backdrop-padded" ? { padding: 24 } : heroSheet === "backdrop-percent" || heroSheet === "symbol-percent" || (heroSheet === "backdrop-late" && lateShare) ? { paddingTop: "30%" } : undefined}
       >
         <Text testID="hero-sheet-body">Threads count their answers under each message.</Text>
         <BottomSheet.Footer>
@@ -1129,6 +1144,39 @@ export function ProbesScreen() {
       </View>
       {/* Last, so its heights move nothing above it */}
       <TitleStepProbe />
+      <StripLinesProbe />
+    </View>
+  )
+}
+
+/**
+ * A strip's label on two lines: a count and its noun in French, in a strip with a sublabel and in one without, beside
+ * the same strips whose labels keep one line. Drawn on a press.
+ */
+function StripLinesProbe() {
+  const [shown, setShown] = useState(false)
+  if (!shown)
+    return (
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="open-strip-lines">
+        Show strip lines
+      </Button>
+    )
+  const strip = (prefix: string, lines: 1 | 2, sublabel: boolean) => (
+    <AvatarStrip
+      items={[
+        { key: "likes", label: "7 mentions J'aime", icon: Heart, labelLines: lines, onPress: () => {}, testID: `${prefix}-likes` },
+        { key: "anna", label: "Anna", sublabel: sublabel ? "2 j restants" : undefined, seen: false, onPress: () => {}, testID: `${prefix}-anna` },
+        { key: "mia", label: "Mia", seen: true, onPress: () => {} },
+      ]}
+      testID={prefix}
+    />
+  )
+  return (
+    <View>
+      {strip("strip-one-sub", 1, true)}
+      {strip("strip-two-sub", 2, true)}
+      {strip("strip-one", 1, false)}
+      {strip("strip-two", 2, false)}
     </View>
   )
 }

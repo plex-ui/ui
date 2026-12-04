@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.112.0 (2026-12-04)
+
+### Added
+
+- [`AvatarStrip`](/react-native/components/conversation-list): an item's `labelLines={2}` lets its label wrap onto the second line instead of ending in an ellipsis, for a count and its noun ("7 likes", longer in French).
+  - It applies to an item with no sublabel; names keep one line by default.
+  - The strip keeps the second line as it does a sublabel's. A strip that has a sublabel keeps its height, and one without is as tall as a strip with one, whether the label wraps or not.
+
+### Fixed
+
+- [`Message`](/react-native/components/message): the bubble's shapes are hidden from assistive technology, with no visual change. These are the tail, the service capsule's shape, the thread's arrow, the checks and the sending clock. A screen reader no longer announces them as graphics, and on the web a check for text over symbols no longer finds the tail under the words.
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: a percentage `paddingTop` set in `contentStyle` after the sheet opened is read of the sheet's own width. 0.111.3 read the screen's, which differs on a sheet narrower than the screen (Android in landscape) with a fixed height.
+
+---
+
 ## @plexui/react-native 0.111.3 (2026-12-04)
 
 ### Fixed

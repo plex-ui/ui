@@ -115,6 +115,7 @@ const [pinned, setPinned] = useState(true)
   <p>While something is still to see (<code>seen</code> false) the ring is a gradient across it, by default the kit&apos;s green at its bottom left to its accent blue at its top right; a theme sets its own two ends with <code>--avatar-strip-ring-gradient-start</code> and <code>--avatar-strip-ring-gradient-end</code>. Once all is seen (<code>seen</code> true) it is a gray line 1 wide; with <code>seen</code> unset there is no ring. A theme that sets <code>--avatar-strip-ring-unseen</code> draws the unseen ring in that one color instead. <code>disabled</code> marks an item that is not available now, as an expired story: its picture at half, its ring as a seen one&apos;s, its name in the secondary color; a press still reaches it, so the screen can say why.</p>
   <p><code>size</code> picks the picture: <code>&quot;lg&quot;</code> 79.33, the photo app&apos;s, by default; <code>&quot;md&quot;</code> 64; <code>&quot;sm&quot;</code> 52, a messenger&apos;s stories. The ring, its gap, the item&apos;s width and the &quot;+&quot; grow and shrink with it, and the name keeps its size. <code>align</code> <code>&quot;spread&quot;</code> shares the width out evenly while all the items fit, a lone one centered.</p>
   <p>The reader&apos;s own item comes first, &quot;Your story&quot;: their own picture with <code>add</code>, a disc of 24 in the text&apos;s color with the kit&apos;s Plus 12 long in the screen&apos;s color, its center on the picture&apos;s edge at the bottom end, cut 3.33 out of the picture. In its place the first item may be a tile: <code>icon</code> draws a symbol half the picture&apos;s size in a soft circle, and <code>count</code> a counter at its bottom end. The gap round a ring and the rims round the marks take the screen&apos;s color, <code>canvasColor</code>. <code>sublabel</code> adds a second line under the name in the secondary color, as &quot;2d left&quot;.</p>
+  <p>A name keeps one line and ends in an ellipsis when it is longer. An item that is a count and its noun (&quot;7 likes&quot;, longer in French) may take two with <code>labelLines={2}</code>: its label wraps onto the second line when it has no sublabel. The strip keeps that line as it does a sublabel&apos;s, so it is as tall as a strip with a sublabel whether the label wraps or not.</p>
   <p>Android draws the same strip. A press dims an item on iOS and spreads a ripple in its ring&apos;s circle on Android.</p>
 </>} code={overviewCode} previewMinHeight={720}>
   <RNExample demo="conversation-list/Overview" />
@@ -186,8 +187,9 @@ const [pinned, setPinned] = useState(true)
 
 <PropsTable data={[
   { prop: "key", type: "string", description: "The item's key in the strip" },
-  { prop: "label", type: "string", description: "The name under the picture, in one line" },
+  { prop: "label", type: "string", description: "The name under the picture, in one line (or two, with labelLines)" },
   { prop: "sublabel", type: "string", description: "A second line under the name in the secondary color, as 2d left" },
+  { prop: "labelLines", type: "1 | 2", default: "1", description: "The lines the label may take: 2 lets the label of an item with no sublabel wrap onto the second line instead of ending in an ellipsis; the strip keeps that line as a sublabel's" },
   { prop: "avatar", type: "ReactNode", description: "The picture: an Avatar, drawn at the strip's size, or any element, cut round" },
   { prop: "name", type: "string", default: "the label", description: "Whose picture it is: the initial and the gradient of the Avatar the strip draws itself, the reader's own name on their Your story" },
   { prop: "imageUrl", type: "string", description: "A picture for the Avatar the strip draws itself" },

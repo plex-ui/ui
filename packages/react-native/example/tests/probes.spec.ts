@@ -319,6 +319,63 @@ for (const platform of ["ios", "android"] as const) {
     expect(band.bottom).toBeGreaterThan(behind.title.bottom)
   })
 
+  // A share that comes once the sheet is open, in a sheet narrower than the screen (Android's in landscape): read of
+  // the content's width, measured before
+  if (platform === "android")
+    test(`a sheet's backdrop reads a later contentStyle percentage of its own width (${platform})`, async ({ page }) => {
+      await page.setViewportSize({ width: 852, height: 393 })
+      await openGallery(page, { platform, scheme: "light", screen: "probes" })
+      const sheet = page.getByTestId("hero-sheet")
+      const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+      const place = async () => {
+        await page.waitForTimeout(900)
+        const [frame, title] = await Promise.all([rect(sheet.getByRole("dialog")), rect(sheet.getByRole("heading", { name: "What's New" }))])
+        return { frame, title }
+      }
+      await page.getByTestId("open-symbol-percent-hero-sheet").click()
+      const alone = await place()
+      expect(alone.frame.width).toBeLessThan(800)
+      await page.getByTestId("hero-sheet-done").click()
+      await expect(sheet.getByRole("dialog")).toHaveCount(0)
+      await page.getByTestId("open-backdrop-late-hero-sheet").click()
+      const behind = await place()
+      expect(behind.title.top - behind.frame.top).toBeCloseTo(alone.title.top - alone.frame.top, 0)
+    })
+
+  /**
+   * A strip's label may take two lines (labelLines 2): a count and its noun wraps onto the second line instead of
+   * ending in an ellipsis; the strip as tall as one with a sublabel.
+   */
+  test(`a strip's label wraps onto the second line when it may (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-strip-lines").click()
+    const box = (id: string) => page.getByTestId(id).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const label = (id: string) =>
+      page.getByTestId(id).evaluate((node) => {
+        const text = [...node.querySelectorAll("div, span")].find((element) => element.textContent === "7 mentions J'aime" && element.children.length === 0) as HTMLElement
+        const rects = [...text.getClientRects()]
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const lines = new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))
+        return { lines: lines.size, cut: text.scrollWidth > text.clientWidth + 1 || text.scrollHeight > text.clientHeight + 1, top: rects[0].top }
+      })
+    await page.getByTestId("strip-two").scrollIntoViewIfNeeded()
+    const [oneSub, twoSub, one, two] = await Promise.all(["strip-one-sub", "strip-two-sub", "strip-one", "strip-two"].map(box))
+    // A strip with a sublabel keeps its height; one without takes the second line, as tall as one with a sublabel
+    expect(twoSub.height).toBeCloseTo(oneSub.height, 1)
+    expect(two.height).toBeCloseTo(oneSub.height, 1)
+    expect(one.height).toBeLessThan(oneSub.height - 10)
+    // Two lines, not cut, the first where the one-line label stands
+    const [kept, wrapped, wrappedSub] = await Promise.all([label("strip-one-likes"), label("strip-two-likes"), label("strip-two-sub-likes")])
+    expect(kept.lines).toBe(1)
+    expect(kept.cut).toBe(true)
+    for (const item of [wrapped, wrappedSub]) {
+      expect(item.lines).toBe(2)
+      expect(item.cut).toBe(false)
+    }
+    expect(wrapped.top - two.top).toBeCloseTo(kept.top - one.top, 1)
+  })
+
   for (const kept of [false, true]) {
   test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
     const suffix = kept ? "-kept" : ""

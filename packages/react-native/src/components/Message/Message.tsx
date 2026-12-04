@@ -619,6 +619,7 @@ function Bubble({
   const left = outgoing === rtl
   const tailShape = tail ? (
     <Svg
+      {...UNSEEN}
       pointerEvents="none"
       width={TAIL_BOX.inside + TAIL_BOX.outside}
       height={TAIL.top}
@@ -1309,7 +1310,7 @@ function ServiceLine({ words, photo, children, style, testID }: { words: boolean
         ]}
       >
         {shaped ? (
-          <Svg pointerEvents="none" width={width} height={capsule + (lines[lines.length - 1]?.top ?? 0)} style={styles.serviceShape}>
+          <Svg {...UNSEEN} pointerEvents="none" width={width} height={capsule + (lines[lines.length - 1]?.top ?? 0)} style={styles.serviceShape}>
             <Path d={serviceShapePath(lines, width, capsule)} fill={pill.background} />
           </Svg>
         ) : null}
@@ -1510,7 +1511,7 @@ function RepliesMark({ count, color, label }: { count: number; color: string; la
       style={[styles.timeRow, { marginEnd: r.end }]}
     >
       <View style={{ width: r.width, height: t.lineHeight }}>
-        <Svg width={r.width} height={r.height} viewBox={`0 0 ${r.width} ${r.height}`} style={[styles.repliesArrow, { top: baselineIn(t.lineHeight, t.size) - r.height }]}>
+        <Svg {...UNSEEN} width={r.width} height={r.height} viewBox={`0 0 ${r.width} ${r.height}`} style={[styles.repliesArrow, { top: baselineIn(t.lineHeight, t.size) - r.height }]}>
           <Path d={REPLY_ARROW} fill={color} />
         </Svg>
       </View>
@@ -1525,7 +1526,7 @@ function RepliesMark({ count, color, label }: { count: number; color: string; la
 function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: string; label?: string }) {
   const r = MESSAGE_RECEIPT
   const check = (path: string, start: number) => (
-    <Svg width={r.width} height={r.height} viewBox={`-1 -1 ${r.width} ${r.height}`} style={[styles.check, { start }]}>
+    <Svg {...UNSEEN} width={r.width} height={r.height} viewBox={`-1 -1 ${r.width} ${r.height}`} style={[styles.check, { start }]}>
       <Path d={path} stroke={color} strokeWidth={r.stroke} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </Svg>
   )
@@ -1584,7 +1585,7 @@ export function MessageClock({ color, style }: { color: string; style?: StylePro
   )
   return (
     <View style={[styles.check, { start: c.start, width: c.size, height: c.size, marginTop: -c.rise }, style]}>
-      <Svg width={c.size} height={c.size} style={box}>
+      <Svg {...UNSEEN} width={c.size} height={c.size} style={box}>
         <Circle cx={half} cy={half} r={half - c.stroke / 2} stroke={color} strokeWidth={c.stroke} fill="none" />
       </Svg>
       {hand(hour, hourBox, { left: half - c.stroke / 2, top: c.hourFrom, width: c.stroke, height: half - c.hourFrom })}
@@ -1666,7 +1667,10 @@ function timeBottom(m: Metrics): number {
   return m.padBottom + foot(m.lineHeight, m.fontSize) - MESSAGE_TIME.drop - foot(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size)
 }
 
-/** A drawn copy a screen reader already reads elsewhere (with the words, in the bubble's name). */
+/**
+ * A drawn copy a screen reader already reads elsewhere (with the words, in the bubble's name), and a pure shape (the
+ * tail, the service capsule, the thread's arrow, the checks and the clock), the words carrying their meaning.
+ */
 const UNSEEN = {
   accessibilityElementsHidden: true,
   importantForAccessibility: "no-hide-descendants",

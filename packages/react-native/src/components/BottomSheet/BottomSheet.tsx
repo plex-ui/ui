@@ -848,8 +848,8 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const ownTop = ownPaddingTop(contentStyle)
   // a percentage the app sets, of the content's width (the screen's until the content is laid out)
   const { width: screenWidth } = useWindowDimensions()
+  // (kept on every layout, so a percentage that comes later finds it: a sheet's bounds may not change then)
   const [contentWidth, setContentWidth] = useState<number | null>(null)
-  const measureWidth = backdrop && ownTop?.share != null
   const appTop = ownTop == null ? undefined : (ownTop.length ?? (ownTop.share ?? 0) * (contentWidth ?? screenWidth))
   const gripInContent = backdrop && android && !bar
   // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
@@ -1037,7 +1037,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
               onLayout: (event: LayoutChangeEvent) => {
                 content.onLayout(event)
                 viewport.set({ height: event.nativeEvent.layout.height })
-                if (measureWidth) setContentWidth(event.nativeEvent.layout.width)
+                setContentWidth(event.nativeEvent.layout.width)
               },
               scrollEventThrottle: 16,
             }
@@ -1047,7 +1047,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
               onLayout: (event: LayoutChangeEvent) => {
                 measureUnder({ viewport: event.nativeEvent.layout.height })
                 viewport.set({ height: event.nativeEvent.layout.height })
-                if (measureWidth) setContentWidth(event.nativeEvent.layout.width)
+                setContentWidth(event.nativeEvent.layout.width)
               },
               onContentSizeChange: (_: number, height: number) => measureUnder({ content: height }),
             })}
