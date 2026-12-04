@@ -550,9 +550,13 @@ for (const platform of ["ios", "android"] as const) {
     await page.getByTestId("kit-metrics-brand-b").scrollIntoViewIfNeeded()
     const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
     const ios = platform === "ios"
-    // rowInset, radius, sectionGap: the platform's, then a brand's gap of 30 (20 on Android)
-    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35] : [21, 16, 12])
-    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30] : [21, 16, 20])
+    // rowInset, radius, sectionGap, top, headerTop: the platform's, then a brand's gap of 30 (20 on Android)
+    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35, 17.67, 1.33] : [21, 16, 12, 0, 0])
+    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30, 17.67, 1.33] : [21, 16, 20, 0, 0])
+    // A Form's start under a bar (iOS 26 Settings): a first card 17.67 under it, 40.33 under a header's block; Android none
+    const [stack, row, headed, headedRow] = await Promise.all(["stack-start", "stack-start-row", "stack-start-header", "stack-start-header-row"].map((id) => box(page, id)))
+    expect(row.top - stack.top).toBeCloseTo(ios ? 17.67 : 0, 1)
+    if (ios) expect(headedRow.top - headed.top).toBeCloseTo(40.33, 1)
     // Two sections of rows alone stand the gap apart, a brand's too
     for (const [id, gap] of [["kit-metrics", ios ? 35 : 12], ["kit-metrics-brand", ios ? 30 : 20]] as const) {
       const [a, b] = await Promise.all([box(page, `${id}-a`), box(page, `${id}-b`)])

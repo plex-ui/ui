@@ -1177,6 +1177,17 @@ export function ProbesScreen() {
         <PageMetricsLine testID="page-metrics-brand" />
       </ThemeProvider>
       <KitMetricsLine testID="kit-metrics" />
+      {/* A Form's start under a bar: a first section with no header, one with a header */}
+      <ListStack start end={false} testID="stack-start">
+        <List>
+          <ListItem label="About" testID="stack-start-row" />
+        </List>
+      </ListStack>
+      <ListStack start end={false} testID="stack-start-header">
+        <List header="Appearance">
+          <ListItem label="Dark" testID="stack-start-header-row" />
+        </List>
+      </ListStack>
       {/* A brand's section gap: the metric and a ListStack's sections both take it */}
       <ThemeProvider brand={{ tokens: { "--field-group-gap": "30px", "--field-group-gap-android": "20px" } }}>
         <KitMetricsLine testID="kit-metrics-brand" />
@@ -2083,7 +2094,7 @@ function KitMetricsLine({ testID }: { testID: string }) {
   const chips = [useChipMetrics(), useChipMetrics({ appearance: "glass" }), useChipMetrics({ size: "sm" })]
   return (
     <View>
-      <Text testID={`${testID}-list`}>{`${list.rowInset} ${list.radius} ${list.sectionGap}`}</Text>
+      <Text testID={`${testID}-list`}>{`${list.rowInset} ${list.radius} ${list.sectionGap} ${list.top} ${list.headerTop}`}</Text>
       <Text testID={`${testID}-chip`}>{chips.map((m) => `${m.height} ${m.target} ${m.gap}`).join(" ")}</Text>
       {/* At rest over a home indicator's 34, over a bottom inset of 24, over none, and over the keyboard */}
       {[34, 24, 0].map((bottom) => (

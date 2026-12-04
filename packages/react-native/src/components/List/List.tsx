@@ -99,15 +99,24 @@ const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
  * a card built beside a List that must line up with it or a block of the app's own spaced as a section: iOS
  * `--list-row-inset` (20), `--field-group-radius` (26) and `--field-group-gap` (35), Android 21, 16 and
  * `--field-group-gap-android` (12). `sectionGap` is rows to rows; a ListStack takes a header's or a footer's block out of
- * it on iOS and leaves none after a footer on Android.
+ * it on iOS and leaves none after a footer on Android. `top` and `headerTop`: where a Form's first section stands under a
+ * navigation bar's foot on iOS, its card with no header (17.67) or its header's block (1.33), as ListStack's `start`;
+ * none on Android.
  */
-export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number } {
+export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number; top: number; headerTop: number } {
   const theme = useTheme()
   const sectionGap = sectionGapOf(theme)
   return theme.isAndroid
-    ? { rowInset: ANDROID_INSET, radius: ANDROID_CARD_RADIUS, sectionGap }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap }
+    ? { rowInset: ANDROID_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: 0, headerTop: 0 }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header }
 }
+
+/**
+ * Where a Form's first section stands under a navigation bar's foot on iOS (iOS 26 Settings, measured on a 430pt iPhone
+ * under a standard bar 54 tall): a section with no header its card 17.67 under it (About), one with a header its header's
+ * block 1.33 under it, the card 40.33 (Appearance); a prominent header's block 0.67 lower, as it is between sections
+ */
+const IOS_START = { rows: 17.67, header: 1.33, prominent: 2 }
 
 /** A row's place in its section, and the radius of the corners it shares with the section's card (none in a plain list). */
 type RowPlace = { first: boolean; last: boolean; top: number; bottom: number }
@@ -671,6 +680,13 @@ export type ListStackProps = {
    * another ListStack. @default true
    */
   end?: boolean | "room"
+  /**
+   * The room over the first block, as a Form starts under a navigation bar (iOS 26 Settings measured): a section with no
+   * header (or a block that is not a section) its card 17.67 under the bar's foot, a header's block 1.33 under it (its
+   * card 40.33), a prominent header's 2. Android adds none. For a stack that stands right under a bar; off where the
+   * screen spaces its top itself. @default false
+   */
+  start?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -686,7 +702,7 @@ export type ListStackProps = {
  * and no footer, as a Form sets a view outside a Section in a section of its own (iOS 27.2: 35 from its neighbors);
  * two such blocks keep `gap`. The stack ends with the room of a Form (`end`).
  */
-export function ListStack({ children, gap = 0, end = true, style, testID }: ListStackProps) {
+export function ListStack({ children, gap = 0, end = true, start = false, style, testID }: ListStackProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const items = flattenChildren(children)
@@ -779,8 +795,11 @@ export function ListStack({ children, gap = 0, end = true, style, testID }: List
   // inset unless the screen stands it already
   const room = items.length === 0 ? 0 : theme.isAndroid ? 16 : last?.footer ? 0 : 20
   const bottom = !end ? 0 : end === "room" ? room : theme.isAndroid ? Math.max(room, insets.bottom) : room + insets.bottom
+  // A Form's start under a bar (`start`): by the first section's header, a block that is not a section as one with none
+  const top = !start || items.length === 0 || theme.isAndroid ? 0 : head?.header ? (head.prominent ? IOS_START.prominent : IOS_START.header) : IOS_START.rows
   return (
-    <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, style]} testID={testID}>
+    // Set only when it is some, so a padding of the app's own (`padding` in `style`) keeps the top without `start`
+    <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, top > 0 ? { paddingTop: top } : null, style]} testID={testID}>
       {items.map((child, index) => (
         <View
           key={isValidElement(child) && child.key != null ? child.key : index}

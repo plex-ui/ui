@@ -227,6 +227,7 @@ Sections one under another, spaced as SwiftUI's Form and the web's stacked Field
   { prop: "children", type: "ReactNode", description: "The sections (List) and any blocks between them" },
   { prop: "gap", type: "number", default: "0", description: "The space between two blocks that are neither of them a section" },
   { prop: "end", type: 'boolean | "room"', default: "true", description: "The room under the last block: iOS 20pt (none past a footer) over the home indicator, Android at least 16dp over the system's bar. room keeps the room alone, for a screen that already stands its content over the inset (a scroll view or a floating action that pads it); false for a stack that is not the screen's end, such as one inside another ListStack" },
+  { prop: "start", type: "boolean", default: "false", description: "The room over the first block, as a Form starts under a navigation bar, measured on iOS 26 Settings: a first section with no header (or a block that is not a section) has its card 17.67pt under the bar's foot; one with a header has the header's block 1.33pt under it, its card 40.33pt; a prominent header's block 2pt. Android adds none. For a stack that stands right under a bar" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the stack" },
 ]} />
@@ -252,7 +253,7 @@ Sections one under another, spaced as SwiftUI's Form and the web's stacked Field
 
 ### useListMetrics
 
-Returns `{ rowInset, radius, sectionGap }`: where a row's text starts, the section's corner radius and the space between two sections on this platform, for a block that lines up with a section or stands as one. `sectionGap` is rows to rows: on iOS `--field-group-gap` (35, the web's stacked FieldGroups read the same token), on Android `--field-group-gap-android` (12). A ListStack spaces its sections and the blocks beside them by it, so a brand that sets it moves both. On iOS the stack takes a header's or a footer's block out of the gap; on Android it leaves none after a footer.
+Returns `{ rowInset, radius, sectionGap, top, headerTop }`: where a row's text starts, the section's corner radius, the space between two sections and where the first section stands under a bar on this platform, for a block that lines up with a section or stands as one. `sectionGap` is rows to rows: on iOS `--field-group-gap` (35, the web's stacked FieldGroups read the same token), on Android `--field-group-gap-android` (12). A ListStack spaces its sections and the blocks beside them by it, so a brand that sets it moves both. On iOS the stack takes a header's or a footer's block out of the gap; on Android it leaves none after a footer. `top` and `headerTop` are where a Form's first section stands under a navigation bar's foot on iOS, measured on iOS 26 Settings: its card with no header 17.67, its header's block 1.33 (the card then 40.33). They are what ListStack's `start` adds, and 0 on Android.
 
 ### usePageMetrics
 
