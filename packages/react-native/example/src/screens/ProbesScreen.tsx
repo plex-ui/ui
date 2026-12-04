@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
@@ -1172,6 +1172,7 @@ export function ProbesScreen() {
         <PageMetricsLine testID="page-metrics-brand" />
       </ThemeProvider>
       <ReplyMediaProbe />
+      <HiddenMediaProbe />
       {/* Tabler's filled flame, in the danger color */}
       <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
         <TablerFlameFilled size={48} color="#ff0000" />
@@ -2041,6 +2042,35 @@ function ReplyMediaProbe() {
       </Message>
       <Message media accessibilityLabel="Timed photo" testID="media-marks">
         {picture("media-marks-picture", true)}
+      </Message>
+    </View>
+  )
+}
+
+/**
+ * Hidden media: a picture under the spoiler's dust over the whole of it, and clear glass over a message's picture (a
+ * clear IconButton and a clear Badge), which must draw no box round itself
+ */
+function HiddenMediaProbe() {
+  return (
+    <View style={{ gap: 8, paddingHorizontal: 16 }}>
+      <View testID="spoiler-cover-box" style={{ width: 200, height: 120, backgroundColor: "#203040" }}>
+        <Spoiler cover style={StyleSheet.absoluteFill} testID="spoiler-cover" />
+      </View>
+      {/* Over a picture inside a message's media, with a press and a menu, as a chat's */}
+      <Message media accessibilityLabel="Photo" onPress={() => undefined} menu={<ContextMenu.Item onPress={() => undefined}>Reply</ContextMenu.Item>} testID="clear-in-media">
+        <View testID="clear-in-media-picture" style={{ width: 200, height: 120, backgroundColor: "#00a050" }}>
+          <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+            <View>
+              <IconButton icon={<Heart />} size="2xl" iconSize="2xl" mobileMaterial="clear" accessibilityLabel="Like" testID="clear-in-media-button" />
+            </View>
+          </View>
+          <View style={{ position: "absolute", top: 8, start: 8 }}>
+            <Badge mobileMaterial="clear" testID="clear-in-media-badge">
+              0:10
+            </Badge>
+          </View>
+        </View>
       </Message>
     </View>
   )

@@ -17,9 +17,17 @@ export type SpoilerProps = {
   variant?: TextVariant
   /** The ink's color: Text's `primary` or `secondary`, as the text it hides is drawn. @default "primary" */
   tone?: "primary" | "secondary"
+  /**
+   * Dust over a whole box instead of lines: hidden media, as the messenger covers a hidden or timed picture, light dots
+   * over the dark picture under them. The spoiler fills the box its `style` gives it (`StyleSheet.absoluteFill` over
+   * the picture); `lines` and `variant` are not read.
+   */
+  cover?: boolean
+  /** The dots' color. @default white with `cover`, else the text's color for `tone` */
+  color?: string
   /** Called on a press: the app shows the text. Without it the ink takes no press. */
   onPress?: () => void
-  /** What a screen reader says for it. @default "Hidden text" */
+  /** What a screen reader says for it. @default "Hidden text", "Hidden media" with `cover` */
   "aria-label"?: string
   testID?: string
   style?: StyleProp<ViewStyle>
@@ -32,7 +40,7 @@ export type SpoilerProps = {
  * and back over three cycles, the groups a share of the cycle apart: at any moment about half the dots show, and no
  * two near dots keep time. With reduced motion every dot stands, at `still`.
  */
-const INK = { density: 0.13, sizes: [1, 1.5], LAYERS: 8, CYCLE: 2200, DRIFT: 1.4, WANDER: 3, band: 0.78, still: 0.7 }
+const INK = { density: 0.13, sizes: [1, 1.5], LAYERS: 8, CYCLE: 2200, DRIFT: 1.4, WANDER: 3, band: 0.78, still: 0.7, cover: { density: 0.06, sizes: [1, 2] } }
 
 /** The same dots for the same lines on every render: a small seeded random. */
 function seeded(seed: number) {
@@ -43,21 +51,27 @@ function seeded(seed: number) {
   }
 }
 
-/** Each group's dots as one shape (small circles), a band the words' size high in the middle of each line. */
+/**
+ * Each group's dots as one shape (small circles), a band the words' size high in the middle of each line; over a box
+ * (`cover`), one line as tall as the box, the dots fewer and a little larger, as over a picture.
+ */
 function dust(shape: string) {
-  const [measures, height, size] = shape.split("|")
+  const [measures, height, size, mode] = shape.split("|")
+  const cover = mode === "cover"
   const widths = measures ? measures.split(",").map(Number) : []
   const lineHeight = Number(height)
   const fontSize = Number(size)
   const paths = Array.from({ length: INK.LAYERS }, () => [] as string[])
-  const band = Math.min(lineHeight, fontSize * INK.band + 4)
+  const band = cover ? lineHeight : Math.min(lineHeight, fontSize * INK.band + 4)
+  const density = cover ? INK.cover.density : INK.density
+  const sizes = cover ? INK.cover.sizes : INK.sizes
   widths.forEach((lineWidth, index) => {
     if (!(lineWidth > 0)) return
     const random = seeded(index * 7919 + Math.round(lineWidth) * 31 + 17)
     const top = index * lineHeight + (lineHeight - band) / 2
-    const count = Math.round(lineWidth * band * INK.density)
+    const count = Math.round(lineWidth * band * density)
     for (let dot = 0; dot < count; dot++) {
-      const r = (INK.sizes[0] + random() * (INK.sizes[1] - INK.sizes[0])) / 2
+      const r = (sizes[0] + random() * (sizes[1] - sizes[0])) / 2
       const x = r + random() * Math.max(0, lineWidth - 2 * r)
       const y = top + r + random() * Math.max(0, band - 2 * r)
       paths[Math.floor(random() * INK.LAYERS)].push(`M${(x - r).toFixed(2)} ${y.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`)
@@ -69,15 +83,20 @@ function dust(shape: string) {
 /**
  * Hidden text as invisible ink: in place of each line a band of dust that drifts and twinkles, so a reader sees that
  * words are there without reading them, as a message's hidden words show until they are revealed. Give each line's
- * width (the words' measure, or a share of the width); the variant sets their line height. With reduced motion the
- * dust stands still. On iOS and Android alike, as no platform has such a control.
+ * width (the words' measure, or a share of the width); the variant sets their line height. With `cover` the dust
+ * covers a whole box instead, hidden media as the messenger's: light dots over the dark picture, fewer and a little
+ * larger. With reduced motion the dust stands still. On iOS and Android alike, as no platform has such a control.
  */
-export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", onPress, "aria-label": label = "Hidden text", testID, style }: SpoilerProps) {
+export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", cover = false, color, onPress, "aria-label": labelProp, testID, style }: SpoilerProps) {
   const theme = useTheme()
   const { fontSize = 17, lineHeight = 22 } = textStyle(theme, { variant })
   // The text's own color for its tone, as Text draws it: the secondary label is the phone's on iOS
-  const ink = textColor(theme, tone)
+  // Over a picture the dots are light: white unless told
+  const ink = color ?? (cover ? "#ffffff" : textColor(theme, tone))
+  const label = labelProp ?? (cover ? "Hidden media" : "Hidden text")
   const [width, setWidth] = useState(0)
+  // Over a box, its height as laid out
+  const [boxHeight, setBoxHeight] = useState(0)
   // Right to left the lines start at the right, as the words they hide
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const still = theme.reducedMotion
@@ -93,16 +112,18 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
     return () => loops.forEach((loop) => loop.stop())
   }, [still, twinkle, wander])
   // The lines in points: a share of the width once it is known
-  const widths = lines.map((line) => (typeof line === "number" ? line : (parseFloat(line) / 100) * width))
-  const fixed = lines.every((line) => typeof line === "number")
-  // The lines, their line height and size, as one key: the same dust for the same lines on every render
-  const shape = `${widths.map((w) => Math.round(w * 10) / 10).join(",")}|${lineHeight}|${fontSize}`
+  const widths = cover ? [width] : lines.map((line) => (typeof line === "number" ? line : (parseFloat(line) / 100) * width))
+  const fixed = !cover && lines.every((line) => typeof line === "number")
+  // The lines, their line height and size, as one key: the same dust for the same lines on every render; over a box, the
+  // box as one line its height tall
+  const round = (n: number) => Math.round(n * 10) / 10
+  const shape = cover ? `${round(width)}|${round(boxHeight)}|0|cover` : `${widths.map(round).join(",")}|${lineHeight}|${fontSize}`
   const groups = useMemo(() => dust(shape), [shape])
-  const height = lines.length * lineHeight
+  const height = cover ? boxHeight : lines.length * lineHeight
   const drawn = Math.max(1, ...widths)
   const box = fixed ? drawn : width
   return (
-    <View ref={ref} style={[{ alignSelf: fixed ? "flex-start" : "stretch" }, style]}>
+    <View ref={ref} style={[cover ? null : { alignSelf: fixed ? "flex-start" : "stretch" }, style]}>
     <Pressable
       disabled={!onPress}
       onPress={onPress}
@@ -114,10 +135,14 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
       onLayout={(event: LayoutChangeEvent) => {
         const next = event.nativeEvent.layout.width
         setWidth((last) => (Math.abs(last - next) < 0.5 ? last : next))
+        if (cover) {
+          const tall = event.nativeEvent.layout.height
+          setBoxHeight((last) => (Math.abs(last - tall) < 0.5 ? last : tall))
+        }
       }}
-      style={{ height, width: fixed ? drawn : undefined }}
+      style={cover ? styles.cover : { height, width: fixed ? drawn : undefined }}
     >
-      {box > 0
+      {box > 0 && height > 0
         ? groups.map((d, index) => (
             <Group key={index} index={index} still={still} twinkle={twinkle} wander={wander}>
               <Svg width={box} height={height} style={[styles.dust, rtl ? styles.mirrored : null]} pointerEvents="none">
@@ -215,5 +240,6 @@ function Group({ index, still, twinkle, wander, children }: { index: number; sti
 
 const styles = StyleSheet.create({
   dust: { position: "absolute", top: 0, left: 0 },
+  cover: { flexGrow: 1, alignSelf: "stretch" },
   mirrored: { transform: [{ scaleX: -1 }] },
 })

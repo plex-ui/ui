@@ -612,6 +612,39 @@ for (const platform of ["ios", "android"] as const) {
     expect(await at(button.left + button.width / 2, button.top + button.height * 0.62)).toEqual([255, 255, 255])
   })
 
+  test(`a spoiler covers hidden media with light dust over the whole of it, and clear glass over a message's picture draws no box (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("clear-in-media").scrollIntoViewIfNeeded()
+    await page.getByTestId("spoiler-cover-box").scrollIntoViewIfNeeded()
+    const scale = await page.evaluate(() => window.devicePixelRatio)
+    const [frame, cover] = await Promise.all([box(page, "spoiler-cover-box"), box(page, "spoiler-cover")])
+    // The spoiler fills the box it is given
+    expect(cover.width).toBeCloseTo(frame.width, 1)
+    expect(cover.height).toBeCloseTo(frame.height, 1)
+    await expect(page.getByTestId("spoiler-cover")).toHaveAccessibleName("Hidden media")
+    // Light dots over the dark picture in every third of it, top to bottom
+    const points: [number, number][] = []
+    for (let y = frame.top + 1; y < frame.bottom - 1; y += 1) for (let x = frame.left + 1; x < frame.right - 1; x += 2) points.push([Math.round(x * scale), Math.round(y * scale)])
+    const colors = await pixels(page, points)
+    const thirds = [0, 0, 0]
+    colors.forEach((color, index) => {
+      if (Math.min(...color) > 150) thirds[Math.min(2, Math.floor(((points[index][1] / scale - frame.top) / frame.height) * 3))]++
+    })
+    for (const count of thirds) expect(count).toBeGreaterThan(20)
+    // Clear glass over the picture: the corners of its box, outside its round shape, are the picture's green
+    await page.getByTestId("clear-in-media").scrollIntoViewIfNeeded()
+    const button = await box(page, "clear-in-media-button")
+    const corners = await pixels(page, [
+      [Math.round((button.left + 2) * scale), Math.round((button.top + 2) * scale)],
+      [Math.round((button.right - 2) * scale), Math.round((button.bottom - 2) * scale)],
+    ])
+    for (const color of corners) {
+      expect(Math.abs(color[0] - 0)).toBeLessThan(24)
+      expect(Math.abs(color[1] - 160)).toBeLessThan(24)
+      expect(Math.abs(color[2] - 80)).toBeLessThan(24)
+    }
+  })
+
   test(`Tabler's filled icons draw filled on a phone (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("tabler-filled").scrollIntoViewIfNeeded()

@@ -44,8 +44,10 @@ const [shown, setShown] = useState(false)
   { prop: "lines", type: "(number | `${number}%`)[]", default: '["100%"]', description: "The hidden lines, each by its width: points, or a share of the spoiler's width" },
   { prop: "variant", type: "TextVariant", default: '"body"', description: "The text the lines stand for: its line height sets each line's room, its size the ink's band" },
   { prop: "tone", type: '"primary" | "secondary"', default: '"primary"', description: "The ink's color: the text's or the secondary text's" },
+  { prop: "cover", type: "boolean", default: "false", description: "Dust over a whole box instead of lines: hidden media, as the messenger covers a hidden or timed picture, light dots over the dark picture, fewer and a little larger than over words (about one in every 17 square points, 1 to 2 across). The spoiler fills the box its style gives it (StyleSheet.absoluteFill over the picture); lines and variant are not read" },
+  { prop: "color", type: "string", description: "The dots' color: white with cover, else the text's for tone" },
   { prop: "onPress", type: "() => void", description: "Called on a press, for the app to show the text; without it the ink takes no press" },
-  { prop: "aria-label", type: "string", default: '"Hidden text"', description: "What a screen reader says for it" },
+  { prop: "aria-label", type: "string", default: '"Hidden text", "Hidden media" with cover', description: "What a screen reader says for it" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the spoiler" },
 ]} />
