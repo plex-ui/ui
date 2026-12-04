@@ -141,7 +141,7 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
   const fixed = !cover && lines.every((line) => typeof line === "number")
   const round = (n: number) => Math.round(n * 10) / 10
   // Over a message's picture its marks stand over the dust: right to left the dots are drawn mirrored, so are the marks
-  const holes = useMarkHoles(ref, cover, `${round(width)}x${round(boxHeight)}`)
+  const holes = useMarkHoles(ref, cover, width, boxHeight)
   const marks = holes.map((hole) => [rtl ? width - hole.x - hole.width : hole.x, hole.y, hole.width, hole.height].map(round).join(",")).join(";")
   // The lines, their line height and size, as one key: the same dust for the same lines on every render; over a box, the
   // box as one line its height tall, and the marks over it

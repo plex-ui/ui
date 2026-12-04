@@ -658,16 +658,26 @@ for (const platform of ["ios", "android"] as const) {
       const time = await page.getByTestId(id).getByText(/^09:4/).evaluate((node) => node.parentElement!.getBoundingClientRect().toJSON() as DOMRect)
       return [badge, button, time]
     }
-    // Every dot's middle, on the page
+    // Every dot's middle, on the page (a scaled picture's dots scaled with it)
     const dots = (id: string) =>
       page.getByTestId(`${id}-spoiler`).evaluate((cover) =>
         [...cover.querySelectorAll("svg")].flatMap((svg) => {
           const frame = svg.getBoundingClientRect()
+          const scale = frame.width / svg.width.baseVal.value
           const d = svg.querySelector("path")?.getAttribute("d") ?? ""
-          return [...d.matchAll(/M([\d.]+) ([\d.]+)a([\d.]+)/g)].map((m) => ({ x: frame.left + Number(m[1]) + Number(m[3]), y: frame.top + Number(m[2]), r: Number(m[3]) }))
+          return [...d.matchAll(/M([\d.]+) ([\d.]+)a([\d.]+)/g)].map((m) => ({
+            x: frame.left + (Number(m[1]) + Number(m[3])) * scale,
+            y: frame.top + Number(m[2]) * scale,
+            r: Number(m[3]) * scale,
+          }))
         }),
       )
-    for (const id of ["hidden-marks", "hidden-marks-flat"]) {
+    await page.getByTestId("hidden-marks-scaled").scrollIntoViewIfNeeded()
+    await page.getByTestId("hidden-marks").scrollIntoViewIfNeeded()
+    // Scaled as a context menu's preview, and its seconds moved to the other corner (a new place, the same size)
+    const ids = ["hidden-marks", "hidden-marks-flat", "hidden-marks-scaled", "hidden-marks-scaled", "hidden-marks-scaled"]
+    for (const [step, id] of ids.entries()) {
+      if (step > 2) await page.getByTestId("hidden-marks-corner").click()
       await expect.poll(async () => (await dots(id)).length).toBeGreaterThan(500)
       const [all, rects] = await Promise.all([dots(id), marks(id)])
       // No dot under a mark's capsule (a circle where it is square), even its edge
@@ -697,6 +707,14 @@ for (const platform of ["ios", "android"] as const) {
     }
     expect(await spread("hidden-marks")).toBeLessThan(48)
     expect(await spread("hidden-marks-flat")).toBeGreaterThan(100)
+    // The fill over the blur, not taken into it: 30% black over white is 178 at the capsule's middle and by its end
+    await page.getByTestId("white-marks").scrollIntoViewIfNeeded()
+    const white = await box(page, "white-marks-badge")
+    const ends = await pixels(page, [
+      [Math.round((white.left + 3) * scale), Math.round((white.top + white.height / 2) * scale)],
+      [Math.round((white.left + white.width / 2) * scale), Math.round((white.top + 2) * scale)],
+    ])
+    for (const color of ends) for (const channel of color) expect(Math.abs(channel - 178)).toBeLessThan(5)
   })
 
   test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side, and Android's the page's gutter (${platform})`, async ({ page }) => {

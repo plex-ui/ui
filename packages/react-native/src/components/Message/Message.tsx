@@ -1624,9 +1624,12 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
  */
 function MarkCapsule({ style, children, ...rest }: ComponentProps<typeof View>) {
   const { ref: markRef, onLayout } = useMediaMark()
+  // The fill over the blur, not under it, where the blur would take it in: the capsule's own (black at 30%), or the one
+  // its style gives
+  const fill = (StyleSheet.flatten(style)?.backgroundColor as string | undefined) ?? MESSAGE_TIME.pill.fill
   return (
-    <View {...rest} ref={markRef} onLayout={onLayout} style={style}>
-      <MarkBlur radius={MESSAGE_TIME.pill.height / 2} />
+    <View {...rest} ref={markRef} onLayout={onLayout} style={[style, styles.markClear]}>
+      <MarkBlur radius={MESSAGE_TIME.pill.height / 2} fill={fill} />
       {children}
     </View>
   )
@@ -2113,6 +2116,7 @@ const styles = StyleSheet.create({
   check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },
   avatar: { position: "absolute", bottom: 0 },
   markButton: { alignSelf: "flex-start" },
+  markClear: { backgroundColor: "transparent" },
   timePill: { height: MESSAGE_TIME.pill.height, borderRadius: MESSAGE_TIME.pill.height / 2, paddingHorizontal: MESSAGE_TIME.pill.padding, justifyContent: "center", backgroundColor: MESSAGE_TIME.pill.fill },
   pillRow: { alignSelf: "stretch", alignItems: "center", marginVertical: MESSAGE_PILL.margin, paddingHorizontal: MESSAGE_PILL.edge },
   serviceRow: { marginTop: MESSAGE_PILL.serviceTop, marginBottom: MESSAGE_PILL.serviceBottom, paddingHorizontal: MESSAGE_PILL.serviceEdge },

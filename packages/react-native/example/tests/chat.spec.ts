@@ -795,7 +795,12 @@ const timeIn = (page: Page, message: string, time: string) =>
         timeHidden: drawn.hidden,
         room: room ? { color: room.color, hidden: room.hidden, x: room.rect.x, width: room.rect.width } : null,
         words: words ? { baseline: baseline(words.element, words.element.getBoundingClientRect()), lineBottom: words.element.getBoundingClientRect().bottom } : null,
-        pill: { box: box(pill.getBoundingClientRect()), fill: getComputedStyle(pill).backgroundColor, radius: getComputedStyle(pill).borderTopLeftRadius },
+        // Its fill: its own, or a layer of it over the blur of the picture
+        pill: {
+          box: box(pill.getBoundingClientRect()),
+          fill: [pill, ...pill.children].map((node) => getComputedStyle(node).backgroundColor).find((color) => color !== "rgba(0, 0, 0, 0)") ?? "none",
+          radius: getComputedStyle(pill).borderTopLeftRadius,
+        },
       }
     },
     [message, time] as const,

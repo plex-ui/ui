@@ -49,11 +49,17 @@ export function createMediaMarks(): MediaMarks {
 
 export const MediaMarksContext = createContext<MediaMarks | null>(null)
 
-/** A mark over a picture: its node, and its layout's word to the marks when it moves */
+/**
+ * A mark over a picture: its node, and its word to the marks when it may have moved: on its layout, and on every
+ * render, as a browser reports a new size and no new place alone (a MediaBadge given another corner)
+ */
 export function useMediaMark() {
   const marks = useContext(MediaMarksContext)
   const ref = useRef<Node>(null)
   useEffect(() => marks?.add(ref), [marks])
+  useEffect(() => {
+    marks?.changed()
+  })
   return { ref, onLayout: marks ? () => marks.changed() : undefined }
 }
 
@@ -69,10 +75,11 @@ const near = (a: MarkHole[], b: MarkHole[]) =>
   })
 
 /**
- * Where the marks of the message around `box` stand over it, in its points, measured again as either moves (`size`
- * changes with the box's own). None outside a message or while `active` is false.
+ * Where the marks of the message around `box` stand over it, in its own points (`width` by `height` as laid out),
+ * measured again as either moves. A scaled ancestor (a context menu's fitted preview) scales both in the window, so the
+ * marks are brought back to the box's points by its scale there. None outside a message or while `active` is false.
  */
-export function useMarkHoles(box: RefObject<Node | null>, active: boolean, size: string): MarkHole[] {
+export function useMarkHoles(box: RefObject<Node | null>, active: boolean, width: number, height: number): MarkHole[] {
   const marks = useContext(MediaMarksContext)
   const [holes, setHoles] = useState<MarkHole[]>([])
   useEffect(() => {
@@ -91,8 +98,10 @@ export function useMarkHoles(box: RefObject<Node | null>, active: boolean, size:
         return
       }
       void Promise.all([measured(own), ...nodes.map(measured)]).then(([frame, ...rects]) => {
-        if (!live || mine !== turn || frame == null) return
-        const next = rects.flatMap((rect) => (rect ? [{ x: rect.x - frame.x, y: rect.y - frame.y, width: rect.width, height: rect.height }] : []))
+        if (!live || mine !== turn || frame == null || !(width > 0) || !(height > 0)) return
+        const sx = frame.width / width
+        const sy = frame.height / height
+        const next = rects.flatMap((rect) => (rect ? [{ x: (rect.x - frame.x) / sx, y: (rect.y - frame.y) / sy, width: rect.width / sx, height: rect.height / sy }] : []))
         setHoles((last) => (near(last, next) ? last : next))
       })
     }
@@ -102,7 +111,7 @@ export function useMarkHoles(box: RefObject<Node | null>, active: boolean, size:
       live = false
       off()
     }
-  }, [active, marks, box, size])
+  }, [active, marks, box, width, height])
   return holes
 }
 
@@ -115,22 +124,27 @@ const intensityOf = (radius: number) => Math.max(0, Math.min(100, Math.round(rad
  * The blur under a mark's fill, its corners the mark's: `--message-media-blur` (10px; 0 for none) in a browser and on
  * an iPhone with expo-blur, as the messenger stands its marks over media on a blurred backdrop. Android's views blur
  * nothing under them, nor does Reduce Transparency: the fill alone stands there, a Spoiler's dust kept out from under it.
+ * With `fill` the fill is drawn over the blur, so the blur takes in the picture alone and the fill stays as it is.
  */
-export function MarkBlur({ radius, style }: { radius: number; style?: ViewStyle }) {
+export function MarkBlur({ radius, fill }: { radius: number; fill?: string }) {
   const theme = useTheme()
   const reduced = useReduceTransparency()
   const blur = theme.length("--message-media-blur", 10)
-  if (reduced || !(blur > 0)) return null
-  const shape = [StyleSheet.absoluteFill, { borderRadius: radius }, style]
-  if (Platform.OS === "web") {
-    const filter = `blur(${blur}px)`
-    return <View pointerEvents="none" style={[shape, { backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle]} />
-  }
+  const shape = [StyleSheet.absoluteFill, { borderRadius: radius }]
   const module = Platform.OS === "ios" ? blurModule() : null
-  if (module == null) return null
+  const filter = `blur(${blur}px)`
+  const blurred =
+    reduced || !(blur > 0) ? null : Platform.OS === "web" ? (
+      <View pointerEvents="none" style={[shape, { backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle]} />
+    ) : module != null ? (
+      <View pointerEvents="none" style={[shape, { overflow: "hidden" }]}>
+        <module.BlurView intensity={intensityOf(blur)} tint="systemUltraThinMaterialDark" style={StyleSheet.absoluteFill} />
+      </View>
+    ) : null
   return (
-    <View pointerEvents="none" style={[shape, { overflow: "hidden" }]}>
-      <module.BlurView intensity={intensityOf(blur)} tint="systemUltraThinMaterialDark" style={StyleSheet.absoluteFill} />
-    </View>
+    <>
+      {blurred}
+      {fill != null ? <View pointerEvents="none" style={[shape, { backgroundColor: fill }]} /> : null}
+    </>
   )
 }

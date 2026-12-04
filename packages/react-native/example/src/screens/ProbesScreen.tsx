@@ -2077,6 +2077,7 @@ function ReplyMediaProbe() {
  * clear IconButton and a clear Badge), which must draw no box round itself
  */
 function HiddenMediaProbe() {
+  const [corner, setCorner] = useState<"top-start" | "top-end">("top-start")
   return (
     <View style={{ gap: 8, paddingHorizontal: 16 }}>
       <View testID="spoiler-cover-box" style={{ width: 200, height: 120, backgroundColor: "#203040" }}>
@@ -2107,11 +2108,26 @@ function HiddenMediaProbe() {
           <HiddenMarksPicture id="hidden-marks-flat" />
         </Message>
       </ThemeProvider>
+      {/* Scaled down, as a context menu's fitted preview, its seconds moved to the other corner on a press */}
+      <Button size="sm" onPress={() => setCorner((last) => (last === "top-start" ? "top-end" : "top-start"))} testID="hidden-marks-corner">
+        Move the seconds
+      </Button>
+      <View style={{ transform: [{ scale: 0.8 }] }}>
+        <Message media time="09:47" accessibilityLabel="Hidden photo" testID="hidden-marks-scaled">
+          <HiddenMarksPicture id="hidden-marks-scaled" corner={corner} />
+        </Message>
+      </View>
+      {/* Over plain white: the capsule's fill as it is, to its edge */}
+      <Message media accessibilityLabel="Photo" testID="white-marks">
+        <View style={{ width: 120, height: 60, backgroundColor: "#ffffff" }}>
+          <Message.MediaBadge testID="white-marks-badge">0:10</Message.MediaBadge>
+        </View>
+      </Message>
     </View>
   )
 }
 
-function HiddenMarksPicture({ id }: { id: string }) {
+function HiddenMarksPicture({ id, corner = "top-start" }: { id: string; corner?: "top-start" | "top-end" }) {
   return (
     <View testID={`${id}-picture`} style={{ width: 240, height: 160, backgroundColor: "#203040" }}>
       <View style={{ position: "absolute", top: 6, start: 6, width: 64, height: 18, flexDirection: "row" }}>
@@ -2123,7 +2139,9 @@ function HiddenMarksPicture({ id }: { id: string }) {
       <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
         <Message.MediaButton icon={<TablerFlameFilled />} accessibilityLabel="Open" testID={`${id}-button`} />
       </View>
-      <Message.MediaBadge testID={`${id}-badge`}>0:10</Message.MediaBadge>
+      <Message.MediaBadge corner={corner} testID={`${id}-badge`}>
+        0:10
+      </Message.MediaBadge>
     </View>
   )
 }

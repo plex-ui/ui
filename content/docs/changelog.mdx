@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.124.1 (2026-12-04)
+
+### Fixed
+
+- [`Message`](/react-native/components/message): the capsule of a mark over a picture (the photo's time, `Message.MediaBadge`) draws its fill over the blur, as `Message.MediaButton` does, so the blur takes in the picture alone and the fill stays black at 30% to its edge.
+- [`Spoiler`](/react-native/components/spoiler): a `cover` keeps its dust out from under a [Message](/react-native/components/message)'s marks in a scaled preview (a context menu's), and when a mark moves without changing its size (a `MediaBadge` given another corner).
+
+---
+
 ## @plexui/react-native 0.124.0 (2026-12-04)
 
 ### Changed
