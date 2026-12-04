@@ -1333,6 +1333,13 @@ function ActionsMetricsProbe() {
       <ThemeProvider brand={{ tokens: { "--bottom-actions-side": "calc(var(--page-gutter) + var(--list-row-inset))" } }}>
         <ActionsSideLine testID="actions-side-line" />
       </ThemeProvider>
+      {/* Android's side keeps to the page's gutter an app sets, or to its own token */}
+      <ThemeProvider brand={{ tokens: { "--page-gutter-android": "24px" } }}>
+        <ActionsSideLine testID="actions-side-gutter" />
+        <ThemeProvider brand={{ tokens: { "--bottom-actions-side-android": "20px" } }}>
+          <ActionsSideLine testID="actions-side-own" />
+        </ThemeProvider>
+      </ThemeProvider>
     </View>
   )
 }

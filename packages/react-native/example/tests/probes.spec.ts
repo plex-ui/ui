@@ -648,13 +648,16 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 
-  test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side (${platform})`, async ({ page }) => {
+  test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side, and Android's the page's gutter (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const read = async (id: string) => Number(await page.getByTestId(id).textContent())
     // iOS: 36 at every width unless the app says otherwise; its words' line is 36 under 414pt and 40 from it. Android: 16
     expect(await read("actions-side-wide")).toBe(platform === "ios" ? 36 : 16)
     expect(await read("actions-side-wide-line")).toBe(platform === "ios" ? 40 : 16)
     expect(await read("actions-side-line")).toBe(platform === "ios" ? 36 : 16)
+    // Android's side is the page's gutter an app sets, unless it sets the side itself; iOS keeps its own
+    expect(await read("actions-side-gutter")).toBe(platform === "ios" ? 36 : 24)
+    expect(await read("actions-side-own")).toBe(platform === "ios" ? 36 : 20)
   })
 
   test(`Tabler's filled icons draw filled on a phone (${platform})`, async ({ page }) => {

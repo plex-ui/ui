@@ -99,6 +99,8 @@ The iOS side is the token `--bottom-actions-side`, 36 at every width. An app tha
 <ThemeProvider brand={{ tokens: { "--bottom-actions-side": "calc(var(--page-gutter) + var(--list-row-inset))" } }}>
 ```
 
+The Android side stands on the page's gutter: `--page-gutter-android`, 16, Material's compact margin. An app that changes the gutter moves the actions with it, and `--bottom-actions-side-android` sets the side on its own.
+
 ### useHideOnScroll
 
 <PropsTable data={[

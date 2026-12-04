@@ -106,15 +106,16 @@ export function useHideOnScroll({ threshold = 24, atEnd = "show", endDistance = 
 /**
  * Where the actions stand: `side` from the screen's sides, `height` each, `gap` apart, `paddingTop` over the first and
  * `bottom` from the screen's bottom edge under the last. iOS: 36 from the sides (`--bottom-actions-side`), 52 tall, 2
- * over the safe area (34 on a Face ID iPhone; a phone with a home button has none, so 16 there). Android: 16 from the
- * sides, 48 tall, 16 over the gesture bar.
+ * over the safe area (34 on a Face ID iPhone; a phone with a home button has none, so 16 there). Android: on the page's
+ * gutter (`--bottom-actions-side-android`, else `--page-gutter-android`, 16, Material's compact margin), 48 tall, 16 over
+ * the gesture bar.
  */
 function actionsBox(theme: Theme, safeBottom: number) {
   const android = theme.isAndroid
   return {
     // An app that keeps the actions on its words' line at every width sets the token to that line:
     // `calc(var(--page-gutter) + var(--list-row-inset))`, 36 under 414pt and 40 from it
-    side: android ? 16 : theme.length("--bottom-actions-side", 36),
+    side: android ? theme.length("--bottom-actions-side-android", theme.length("--page-gutter-android", 16)) : theme.length("--bottom-actions-side", 36),
     bottom: android ? Math.max(safeBottom, 0) + 16 : safeBottom > 0 ? safeBottom + 2 : 16,
     height: android ? 48 : 52,
     paddingTop: 8,
