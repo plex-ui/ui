@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.121.2 (2026-12-04)
+
+### Fixed
+
+- [`Message`](/react-native/components/message): a `Message.MediaButton` that is `loading` or `inert` is no longer offered as the bubble's action, as it takes no press. The action hands its event to `onPress`, so a press that stops or prevents its event works from VoiceOver and TalkBack too.
+
+---
+
 ## @plexui/react-native 0.121.1 (2026-12-04)
 
 ### Fixed

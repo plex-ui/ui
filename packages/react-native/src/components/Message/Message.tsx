@@ -597,7 +597,7 @@ function Bubble({
           onAccessibilityAction: (event: AccessibilityActionEvent) => {
             const name = event.nativeEvent.actionName
             if (name === "quote" && goesToQuote) goesToQuote()
-            else if (name.startsWith("media-") && mediaActions[Number(name.slice(6))] != null) mediaActions[Number(name.slice(6))].run()
+            else if (name.startsWith("media-") && mediaActions[Number(name.slice(6))] != null) mediaActions[Number(name.slice(6))].run(event)
             else given.onAccessibilityAction?.(event)
           },
         }
@@ -1609,7 +1609,7 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
 export type MessageMediaButtonProps = Omit<IconButtonProps, "variant" | "color" | "mobileMaterial">
 
 /** A control over a message's picture, as its bubble offers it to VoiceOver and TalkBack. */
-type MediaAction = { label: string; run: () => void }
+type MediaAction = { label: string; run: (event: AccessibilityActionEvent) => void }
 const MediaActionsContext = createContext<((action: MediaAction) => () => void) | null>(null)
 
 /**
@@ -1627,10 +1627,13 @@ function MessageMediaButton({ icon, size = "2xl", iconSize = "2xl", style, ...pr
     press.current = props.onPress
   })
   const label = props.accessibilityLabel
-  const offered = register != null && label != null && !props.disabled && props.onPress != null
+  // Not while the button takes no press: disabled, or inert (loading, unless it says otherwise), as Button reads it
+  const blocked = props.disabled || (props.inert ?? props.loading)
+  const offered = register != null && label != null && !blocked && props.onPress != null
   useEffect(() => {
     if (!offered || register == null || label == null) return
-    return register({ label, run: () => press.current?.(undefined as never) })
+    // The press gets the action's event, which stops and prevents as a touch's does
+    return register({ label, run: (event) => press.current?.(event as unknown as GestureResponderEvent) })
   }, [offered, register, label])
   // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers
   return (
