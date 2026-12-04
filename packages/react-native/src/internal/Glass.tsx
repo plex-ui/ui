@@ -680,11 +680,12 @@ export function Glass({
     // soft as the rest), once the glass's size has held still; while it changes, the frost alone. Clear glass bends as
     // the plain glass does (iOS 27.2's .clear): in its own blur layer, wider than it, at the glass's rim inside it
     const bends =
-      refract && (liquid || clearLight) && (blurred || (layered && layerFilter.trim() !== "none")) && corners == null && lensReady && theme.token(REFRACTION_TOKEN) !== "none"
+      refract && (liquid || clearLight) && (blurred || ((layered || flatLayer) && layerFilter.trim() !== "none")) && corners == null && lensReady && theme.token(REFRACTION_TOKEN) !== "none"
     const settled = lensSize != null && lensSize.width === size?.width && lensSize.height === size?.height
     const lens = bends && settled ? refractionFilter(lensSize.width, lensSize.height, lightRadius, {}, layered ? clearEdge : 0) : null
     const glassFilter = lens != null && blurred ? `${filter} ${lens}` : filter
-    const clearFilter = lens != null && layered ? `${layerFilter} ${lens}` : layerFilter
+    // The lens in clear glass's own blur layer: the wide masked one, or under a round clip the plain one as wide as it
+    const clearFilter = lens != null && (layered || flatLayer) ? `${layerFilter} ${lens}` : layerFilter
     // An Animated.View, so a panel can move its own glass (a transform above the blur would stop it)
     return (
       <Animated.View
@@ -726,7 +727,7 @@ export function Glass({
         ) : null}
         {flatLayer ? (
           <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, shape, radiiOf(style)]}>
-            <View style={[StyleSheet.absoluteFill, shape, radiiOf(style), { backdropFilter: layerFilter, WebkitBackdropFilter: layerFilter, ...WEBKIT_LAYER } as ViewStyle, filterFade]} />
+            <View style={[StyleSheet.absoluteFill, shape, radiiOf(style), { backdropFilter: clearFilter, WebkitBackdropFilter: clearFilter, ...WEBKIT_LAYER } as ViewStyle, filterFade]} />
             <View style={[StyleSheet.absoluteFill, shape, radiiOf(style), { backgroundColor: (flatStyle.backgroundColor as string | undefined) ?? fill }]} />
           </View>
         ) : null}

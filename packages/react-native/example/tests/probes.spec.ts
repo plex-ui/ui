@@ -762,6 +762,12 @@ for (const platform of ["ios", "android"] as const) {
     }
     // A bar's prominent action keeps its blur at the bar's backdrop opacity there (0.6 in light), as out of such a clip
     if (platform !== "ios") return
+    // And clear glass bends what is under its rim there, its lens in its blur as out of such a clip
+    const lensed = async (kind: string) =>
+      page.getByTestId(`glass-clip-${kind}-icon`).evaluate((node) =>
+        [node, ...node.querySelectorAll("*")].some((element) => getComputedStyle(element).backdropFilter.includes("url(")),
+      )
+    for (const kind of ["moved", "still", "square"]) await expect.poll(() => lensed(kind)).toBe(true)
     const blurs = async (kind: string) =>
       page.getByTestId(`glass-clip-${kind}-prominent`).evaluate((node) =>
         [node, ...node.querySelectorAll("*")]
