@@ -13,6 +13,9 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // A test that drives a demo through role queries takes seconds in jsdom, which computes the style of what each query
+    // reads; on a shared CI runner many ran close to the default 5s, and one past it failed a release
+    testTimeout: 15_000,
     include: ["tests/parity/**/*.test.{ts,tsx}", "tests/tokens/**/*.test.ts"],
     setupFiles: ["tests/parity/setup.ts"],
     css: {
