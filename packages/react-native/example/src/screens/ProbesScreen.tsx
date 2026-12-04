@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomSheet, Button, Card, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
@@ -1146,6 +1146,42 @@ export function ProbesScreen() {
       <TitleStepProbe />
       <StripLinesProbe />
       <ActionTilesProbe />
+      <EmptyTitleProbe />
+    </View>
+  )
+}
+
+/**
+ * An empty message under a title of the app's own (a display face, 40/34): the message's title, the app's Text with
+ * and without `titleLine`, and the message's title taking it.
+ */
+function EmptyTitleProbe() {
+  const [shown, setShown] = useState(false)
+  if (!shown)
+    return (
+      <Button color="secondary" variant="soft" onPress={() => setShown(true)} testID="open-empty-title">
+        Show empty titles
+      </Button>
+    )
+  const display = { fontSize: 40, lineHeight: 34 }
+  const message = (prefix: string, own: boolean, line: boolean) => (
+    <EmptyMessage fill="none" titleLine={line ? display : undefined} testID={prefix}>
+      {own ? (
+        <Text accessibilityRole="header" weight="bold" style={[display, { textAlign: "center" }]}>
+          No matches
+        </Text>
+      ) : (
+        <EmptyMessage.Title>No matches</EmptyMessage.Title>
+      )}
+      <EmptyMessage.Description>Try another word.</EmptyMessage.Description>
+    </EmptyMessage>
+  )
+  return (
+    <View>
+      {message("empty-kit", false, false)}
+      {message("empty-own", true, false)}
+      {message("empty-own-line", true, true)}
+      {message("empty-kit-line", false, true)}
     </View>
   )
 }

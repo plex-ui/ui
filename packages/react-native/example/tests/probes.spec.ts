@@ -452,6 +452,35 @@ for (const platform of ["ios", "android"] as const) {
     expect(wrapped.top - two.top).toBeCloseTo(kept.top - one.top, 1)
   })
 
+  test(`an empty message's description stands under a title of the app's own as under its own (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-empty-title").click()
+    await page.getByTestId("empty-kit-line").scrollIntoViewIfNeeded()
+    const pair = (id: string) =>
+      page.getByTestId(id).evaluate((node) => {
+        const leaf = (words: string) => [...node.querySelectorAll("*")].find((element) => element.textContent === words && element.children.length === 0)!
+        const title = leaf("No matches").getBoundingClientRect()
+        const description = leaf("Try another word.").getBoundingClientRect()
+        return { height: title.height, gap: description.top - title.bottom }
+      })
+    const [kit, own, ownLine, kitLine] = await Promise.all(["empty-kit", "empty-own", "empty-own-line", "empty-kit-line"].map(pair))
+    // titleDescriptionGap on Inter's content area (1.2109375 of the size), up to a third: the description's words as far
+    // under a 40/34 title's as its own lines are apart, past the platform's own gap (iOS 1 under 20/25, Android 8)
+    const description = platform === "ios" ? { fontSize: 17, lineHeight: 25 } : { fontSize: 14, lineHeight: 20 }
+    const half = (line: { fontSize: number; lineHeight: number }) => (line.lineHeight - 1.2109375 * line.fontSize) / 2
+    const third = (value: number) => Math.ceil(value * 3 - 1e-6) / 3
+    const gap = (title: { fontSize: number; lineHeight: number }) => Math.max(platform === "ios" ? 1 : 8, third(half(description) - half(title)))
+    const display = gap({ fontSize: 40, lineHeight: 34 })
+    expect(display).toBeGreaterThan(gap(platform === "ios" ? { fontSize: 20, lineHeight: 25 } : { fontSize: 20, lineHeight: 24 }))
+    // Unset, nothing moves: the app's own title keeps the gap measured for the message's
+    expect(kit.gap).toBeCloseTo(gap(platform === "ios" ? { fontSize: 20, lineHeight: 25 } : { fontSize: 20, lineHeight: 24 }), 1)
+    expect(own.gap).toBeCloseTo(kit.gap, 1)
+    // Set, the gap is the display title's, and the message's own title takes its size and line
+    expect(ownLine.gap).toBeCloseTo(display, 1)
+    expect(kitLine.height).toBeCloseTo(34, 1)
+    expect(kitLine.gap).toBeCloseTo(display, 1)
+  })
+
   for (const kept of [false, true]) {
   test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
     const suffix = kept ? "-kept" : ""
