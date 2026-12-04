@@ -939,6 +939,13 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
     : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
   const footerHeight = footerTop + footerPad
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
+  // How far under the sheet's top the content starts over a backdrop, the top the backdrop reaches over: an app's own
+  // paddingTop, or the sheet's (Android with no bar: its content's top and the grip's room)
+  const backdropTop = !backdrop
+    ? null
+    : gripInContent
+      ? (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height
+      : (appTop ?? (android ? androidBarHeight + 2 : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32)))
   const iosContent = {
     paddingTop: drawer ? drawerBottom : searching ? IOS_SEARCH_TOP : bleed ? 0 : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
     // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
@@ -1049,9 +1056,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
               ]
             : iosContent,
           contentStyle,
-          // A backdrop from the sheet's top with no bar on Android: the grip's room taken into the content, so the media
-          // reaches over it and everything else stands where it does with the grip
-          gripInContent ? { paddingTop: (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height } : null,
+          // Under a backdrop the content's top is set last, the one the backdrop reaches over: a shorthand of the app's
+          // reads alike on every platform (React Native's own paddingTop wins over it, the web's last style would not)
+          backdropTop != null ? { paddingTop: backdropTop } : null,
         ]}
         keyboardShouldPersistTaps="handled"
         bounces={false}
@@ -1061,7 +1068,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
             hero={hero}
             id={titleId}
             media={bleed}
-            backdrop={backdrop ? (gripInContent ? (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height : (appTop ?? (android ? androidBarHeight + 2 : iosContent.paddingTop))) : null}
+            backdrop={backdropTop}
             inline={android ? androidInline : IOS_BAR_INSET}
             actionsInline={android ? androidInline : IOS_ACTION_SIDE - floatInset}
             background={background}

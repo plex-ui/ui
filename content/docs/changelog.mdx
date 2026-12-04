@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.111.2 (2026-12-04)
+
+### Fixed
+
+- [`BottomSheet`](/react-native/components/bottom-sheet) with `hero.mediaPlacement="backdrop"`: on the web, a `contentStyle` with a padding shorthand (`padding: 24`) no longer lifts the media above the sheet's top. Under a backdrop the sheet now sets its content's top last, so the content starts at the same place on every platform: the app's own `paddingTop`, or the sheet's.
+
+---
+
 ## @plexui/react-native 0.111.1 (2026-12-04)
 
 ### Fixed

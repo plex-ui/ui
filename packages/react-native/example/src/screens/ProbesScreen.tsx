@@ -45,8 +45,8 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept">(false)
-  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept"
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded">(false)
+  const heroBehind = heroSheet === "backdrop" || heroSheet === "backdrop-kept" || heroSheet === "backdrop-padded"
   const heroSymbol = heroSheet === "symbol" || heroSheet === "symbol-kept"
   // A sheet with a page inside it, as a NavigationStack in an iOS sheet: Close and confirm on its root, Back and
   // confirm on its page
@@ -758,6 +758,10 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setHeroSheet("symbol-kept")} testID="open-symbol-kept-hero-sheet">
         {"What's New, a symbol, kept"}
       </Button>
+      {/* The app's contentStyle a padding shorthand: the backdrop still from the sheet's top */}
+      <Button size="sm" onPress={() => setHeroSheet("backdrop-padded")} testID="open-backdrop-padded-hero-sheet">
+        {"What's New, on its picture, padded"}
+      </Button>
       <BottomSheet
         open={heroSheet !== false}
         onOpenChange={(open) => setHeroSheet(open ? "closable" : false)}
@@ -776,6 +780,7 @@ export function ProbesScreen() {
           description: "Replies now quote the message they answer.",
         }}
         testID="hero-sheet"
+        contentStyle={heroSheet === "backdrop-padded" ? { padding: 24 } : undefined}
       >
         <Text testID="hero-sheet-body">Threads count their answers under each message.</Text>
         <BottomSheet.Footer>

@@ -262,6 +262,32 @@ for (const platform of ["ios", "android"] as const) {
    * down to the hero's foot, behind the symbol (white) and the words, fading into the sheet over its whole height; it
    * takes no room, the sheet laid out as the symbol's hero.
    */
+  // A padding shorthand in the app's contentStyle: the sheet's own top stands (React Native's paddingTop wins over it),
+  // set last so the web reads it alike, and the backdrop reaches from the sheet's top over it
+  test(`a sheet's backdrop starts at its top under a contentStyle padding shorthand (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const sheet = page.getByTestId("hero-sheet")
+    const rect = (element: Locator) => element.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    await page.getByTestId("open-backdrop-padded-hero-sheet").click()
+    const media = page.getByTestId("hero-sheet-hero-media")
+    await expect(media).toBeAttached()
+    await page.waitForTimeout(700)
+    const [frame, band, title, body] = await Promise.all([
+      rect(sheet.getByRole("dialog")),
+      rect(media),
+      rect(sheet.getByRole("heading", { name: "What's New" })),
+      rect(page.getByTestId("hero-sheet-body")),
+    ])
+    expect(band.top).toBeCloseTo(frame.top, 0)
+    expect(band.left).toBeCloseTo(frame.left, 0)
+    expect(band.width).toBeCloseTo(frame.width, 0)
+    expect(band.bottom).toBeGreaterThan(title.bottom)
+    expect(band.bottom).toBeLessThanOrEqual(body.top + 0.5)
+    // Close stands over the picture, the symbol under it
+    const close = await rect(sheet.getByRole("button", { name: "Close" }))
+    expect(title.top).toBeGreaterThan(close.bottom)
+  })
+
   for (const kept of [false, true]) {
   test(`a sheet's hero media lies behind its symbol and words, the layout the symbol's (${platform}${kept ? ", kept" : ""})`, async ({ page }) => {
     const suffix = kept ? "-kept" : ""
