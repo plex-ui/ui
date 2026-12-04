@@ -648,6 +648,57 @@ for (const platform of ["ios", "android"] as const) {
     }
   })
 
+  test(`hidden media's dust drifts under its marks, which blur what is under their fill (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("hidden-marks-flat").scrollIntoViewIfNeeded()
+    await page.getByTestId("hidden-marks").scrollIntoViewIfNeeded()
+    // The marks: the seconds' capsule, the control and the time's capsule (the box its words stand in)
+    const marks = async (id: string) => {
+      const [badge, button] = await Promise.all([box(page, `${id}-badge`), box(page, `${id}-button`)])
+      const time = await page.getByTestId(id).getByText(/^09:4/).evaluate((node) => node.parentElement!.getBoundingClientRect().toJSON() as DOMRect)
+      return [badge, button, time]
+    }
+    // Every dot's middle, on the page
+    const dots = (id: string) =>
+      page.getByTestId(`${id}-spoiler`).evaluate((cover) =>
+        [...cover.querySelectorAll("svg")].flatMap((svg) => {
+          const frame = svg.getBoundingClientRect()
+          const d = svg.querySelector("path")?.getAttribute("d") ?? ""
+          return [...d.matchAll(/M([\d.]+) ([\d.]+)a([\d.]+)/g)].map((m) => ({ x: frame.left + Number(m[1]) + Number(m[3]), y: frame.top + Number(m[2]), r: Number(m[3]) }))
+        }),
+      )
+    for (const id of ["hidden-marks", "hidden-marks-flat"]) {
+      await expect.poll(async () => (await dots(id)).length).toBeGreaterThan(500)
+      const [all, rects] = await Promise.all([dots(id), marks(id)])
+      // No dot under a mark's capsule (a circle where it is square), even its edge
+      const under = (dot: { x: number; y: number; r: number }, rect: DOMRect) => {
+        const round = Math.min(rect.width, rect.height) / 2
+        const x = Math.max(rect.left + round, Math.min(dot.x, rect.right - round))
+        const y = Math.max(rect.top + round, Math.min(dot.y, rect.bottom - round))
+        return Math.hypot(dot.x - x, dot.y - y) < round + dot.r
+      }
+      await expect.poll(async () => (await dots(id)).filter((dot) => rects.some((rect) => under(dot, rect))).length).toBe(0)
+      // ...but all round them
+      const near = all.filter((dot) => dot.y > rects[1].top - 20 && dot.y < rects[1].bottom + 20 && dot.x > rects[1].left - 20 && dot.x < rects[1].right + 20)
+      expect(near.length).toBeGreaterThan(5)
+    }
+    // Each mark's fill stands over a blur of 10px; with --message-media-blur at 0 over nothing
+    const blurs = (id: string) =>
+      page.getByTestId(id).evaluate((root) => [...root.querySelectorAll("*")].map((node) => getComputedStyle(node).backdropFilter).filter((filter) => filter && filter !== "none"))
+    expect(await blurs("hidden-marks")).toEqual(["blur(10px)", "blur(10px)", "blur(10px)"])
+    expect(await blurs("hidden-marks-flat")).toEqual([])
+    // The white stripes under the seconds' capsule: even under the blur, a stripe and its gap apart where it is flat
+    const scale = await page.evaluate(() => window.devicePixelRatio)
+    const spread = async (id: string) => {
+      const badge = await box(page, `${id}-badge`)
+      const row = await pixels(page, Array.from({ length: 4 }, (_, step) => [Math.round((badge.left + 2 + step) * scale), Math.round((badge.top + badge.height / 2) * scale)] as [number, number]))
+      const greens = row.map((color) => color[1])
+      return Math.max(...greens) - Math.min(...greens)
+    }
+    expect(await spread("hidden-marks")).toBeLessThan(48)
+    expect(await spread("hidden-marks-flat")).toBeGreaterThan(100)
+  })
+
   test(`bottom actions keep the kit's side, or the app's line through --bottom-actions-side, and Android's the page's gutter (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const read = async (id: string) => Number(await page.getByTestId(id).textContent())

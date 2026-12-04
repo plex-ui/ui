@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.124.0 (2026-12-04)
+
+### Changed
+
+- [`Message`](/react-native/components/message): the marks over a picture (the photo's time, `Message.MediaBadge`, `Message.MediaButton`) stand on a blur of what is under them, as the messenger's: `--message-media-blur`, 10px (0 for none), in a browser and on an iPhone with expo-blur; their fill is as it was. Android's views and Reduce Transparency keep the fill alone. Asked by a teammate.
+- [`Spoiler`](/react-native/components/spoiler): a `cover` over a [Message](/react-native/components/message)'s picture keeps its dust out from under the picture's marks on every platform, so the dots drift under them, not through their fill.
+
+---
+
 ## @plexui/react-native 0.123.0 (2026-12-04)
 
 ### Added

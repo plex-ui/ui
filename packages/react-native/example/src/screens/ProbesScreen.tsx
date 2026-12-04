@@ -2097,6 +2097,33 @@ function HiddenMediaProbe() {
           </View>
         </View>
       </Message>
+      {/* Hidden media in a message: the dust keeps out from under its marks, which blur what is under them (white
+          stripes under the seconds' capsule); with --message-media-blur 0 the fill alone */}
+      <Message media time="09:45" accessibilityLabel="Hidden photo" testID="hidden-marks">
+        <HiddenMarksPicture id="hidden-marks" />
+      </Message>
+      <ThemeProvider brand={{ tokens: { "--message-media-blur": "0px" } }}>
+        <Message media time="09:46" accessibilityLabel="Hidden photo" testID="hidden-marks-flat">
+          <HiddenMarksPicture id="hidden-marks-flat" />
+        </Message>
+      </ThemeProvider>
+    </View>
+  )
+}
+
+function HiddenMarksPicture({ id }: { id: string }) {
+  return (
+    <View testID={`${id}-picture`} style={{ width: 240, height: 160, backgroundColor: "#203040" }}>
+      <View style={{ position: "absolute", top: 6, start: 6, width: 64, height: 18, flexDirection: "row" }}>
+        {Array.from({ length: 16 }, (_, index) => (
+          <View key={index} style={{ width: 2, marginEnd: 2, backgroundColor: "#ffffff" }} />
+        ))}
+      </View>
+      <Spoiler cover style={StyleSheet.absoluteFill} testID={`${id}-spoiler`} />
+      <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+        <Message.MediaButton icon={<TablerFlameFilled />} accessibilityLabel="Open" testID={`${id}-button`} />
+      </View>
+      <Message.MediaBadge testID={`${id}-badge`}>0:10</Message.MediaBadge>
     </View>
   )
 }

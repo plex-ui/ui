@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ComponentRef, type ReactNode } from 
 import { Animated, Easing, Platform, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import Svg, { Path } from "react-native-svg"
 import { useRTL } from "../../internal/direction"
+import { useMarkHoles, type MarkHole } from "../../internal/mediaMarks"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { TextVariant } from "../../theme/typography"
@@ -52,12 +53,33 @@ function seeded(seed: number) {
 }
 
 /**
+ * Whether a dot of radius `r` at `x`, `y` could drift under a mark: within its capsule (a circle where it is square),
+ * grown by the dot's radius and its drift.
+ */
+function underMark(x: number, y: number, r: number, holes: MarkHole[]) {
+  const reach = r + INK.DRIFT
+  return holes.some((hole) => {
+    const round = Math.min(hole.width, hole.height) / 2
+    const nearX = Math.max(hole.x + round, Math.min(x, hole.x + hole.width - round))
+    const nearY = Math.max(hole.y + round, Math.min(y, hole.y + hole.height - round))
+    return Math.hypot(x - nearX, y - nearY) < round + reach
+  })
+}
+
+/**
  * Each group's dots as one shape (small circles), a band the words' size high in the middle of each line; over a box
- * (`cover`), one line as tall as the box, the dots fewer and a little larger, as over a picture.
+ * (`cover`), one line as tall as the box, the dots fewer and a little larger, as over a picture, none where a mark of
+ * the message's stands over it (its time's capsule, a MediaBadge, a MediaButton): there they drift under the mark.
  */
 function dust(shape: string) {
-  const [measures, height, size, mode] = shape.split("|")
+  const [measures, height, size, mode, marks] = shape.split("|")
   const cover = mode === "cover"
+  const holes: MarkHole[] = marks
+    ? marks.split(";").map((hole) => {
+        const [x, y, width, tall] = hole.split(",").map(Number)
+        return { x, y, width, height: tall }
+      })
+    : []
   const widths = measures ? measures.split(",").map(Number) : []
   const lineHeight = Number(height)
   const fontSize = Number(size)
@@ -74,7 +96,10 @@ function dust(shape: string) {
       const r = (sizes[0] + random() * (sizes[1] - sizes[0])) / 2
       const x = r + random() * Math.max(0, lineWidth - 2 * r)
       const y = top + r + random() * Math.max(0, band - 2 * r)
-      paths[Math.floor(random() * INK.LAYERS)].push(`M${(x - r).toFixed(2)} ${y.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`)
+      const layer = Math.floor(random() * INK.LAYERS)
+      // The same dots with marks over them as without, those under a mark left out
+      if (holes.length > 0 && underMark(x, y, r, holes)) continue
+      paths[layer].push(`M${(x - r).toFixed(2)} ${y.toFixed(2)}a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(2 * r).toFixed(2)} 0a${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${(-2 * r).toFixed(2)} 0`)
     }
   })
   return paths.map((parts) => parts.join(""))
@@ -114,10 +139,13 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
   // The lines in points: a share of the width once it is known
   const widths = cover ? [width] : lines.map((line) => (typeof line === "number" ? line : (parseFloat(line) / 100) * width))
   const fixed = !cover && lines.every((line) => typeof line === "number")
-  // The lines, their line height and size, as one key: the same dust for the same lines on every render; over a box, the
-  // box as one line its height tall
   const round = (n: number) => Math.round(n * 10) / 10
-  const shape = cover ? `${round(width)}|${round(boxHeight)}|0|cover` : `${widths.map(round).join(",")}|${lineHeight}|${fontSize}`
+  // Over a message's picture its marks stand over the dust: right to left the dots are drawn mirrored, so are the marks
+  const holes = useMarkHoles(ref, cover, `${round(width)}x${round(boxHeight)}`)
+  const marks = holes.map((hole) => [rtl ? width - hole.x - hole.width : hole.x, hole.y, hole.width, hole.height].map(round).join(",")).join(";")
+  // The lines, their line height and size, as one key: the same dust for the same lines on every render; over a box, the
+  // box as one line its height tall, and the marks over it
+  const shape = cover ? `${round(width)}|${round(boxHeight)}|0|cover|${marks}` : `${widths.map(round).join(",")}|${lineHeight}|${fontSize}`
   const groups = useMemo(() => dust(shape), [shape])
   const height = cover ? boxHeight : lines.length * lineHeight
   const drawn = Math.max(1, ...widths)
@@ -141,15 +169,18 @@ export function Spoiler({ lines = ["100%"], variant = "body", tone = "primary", 
       }}
       style={cover ? styles.cover : { height, width: fixed ? drawn : undefined }}
     >
-      {box > 0 && height > 0
-        ? groups.map((d, index) => (
+      {/* The dust is a drawing: the spoiler's name says what it hides */}
+      {box > 0 && height > 0 ? (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} {...UNSEEN}>
+          {groups.map((d, index) => (
             <Group key={index} index={index} still={still} twinkle={twinkle} wander={wander}>
               <Svg width={box} height={height} style={[styles.dust, rtl ? styles.mirrored : null]} pointerEvents="none">
                 <Path d={d} fill={ink} />
               </Svg>
             </Group>
-          ))
-        : null}
+          ))}
+        </View>
+      ) : null}
     </Pressable>
     </View>
   )
@@ -168,6 +199,12 @@ function wave(phase: number, scale = 1) {
   const inputRange = Array.from({ length: 17 }, (_, step) => step / 16)
   return { inputRange, outputRange: inputRange.map((t) => scale * (0.5 - 0.5 * Math.cos(2 * Math.PI * (t + phase)))) }
 }
+
+const UNSEEN = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+  ...(Platform.OS === "web" ? { "aria-hidden": true } : null),
+} as const
 
 const WAYS = Array.from({ length: INK.LAYERS }, (_, index) => way(index))
 

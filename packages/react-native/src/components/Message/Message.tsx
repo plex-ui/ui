@@ -1,4 +1,4 @@
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactElement, type ReactNode } from "react"
 import {
   Animated,
   Easing,
@@ -20,6 +20,7 @@ import {
 import Svg, { Circle, ClipPath, Defs, Image as SvgImage, Path } from "react-native-svg"
 import ExclamationMarkCircleFilled from "../../icons/plex/ExclamationMarkCircleFilled"
 import { flattenChildren, textOf } from "../../internal/children"
+import { createMediaMarks, MarkBlur, MediaMarksContext, useMediaMark } from "../../internal/mediaMarks"
 import { useRTL } from "../../internal/direction"
 import { titleDescriptionGap, titleStepToken } from "../../internal/titleGap"
 import { NO_HOLD } from "../../internal/noSelect"
@@ -582,6 +583,8 @@ function Bubble({
   const goesToQuote = quoted?.onPress
   // So are the controls over its picture (Message.MediaButton), which a named or pressable bubble reads with it
   const [mediaActions, setMediaActions] = useState<MediaAction[]>([])
+  // The marks over its picture, which blur what is under them and a Spoiler over the picture keeps its dust from
+  const [marks] = useState(createMediaMarks)
   const registerMediaAction = useCallback((action: MediaAction) => {
     setMediaActions((list) => [...list, action])
     return () => setMediaActions((list) => list.filter((one) => one !== action))
@@ -624,18 +627,21 @@ function Bubble({
   )
   // The time and its checks: the drawn time is not read again where the words or the bubble's name read it; the
   // checks and the thread's count are read on their own, or in the bubble's name
-  const timeBlock = (color: string, checksColor: string, hideTime: boolean, style: StyleProp<ViewStyle>) =>
-    checks == null && answered === 0 ? (
-      <View pointerEvents="none" {...(hideTime ? UNSEEN : null)} style={style}>
+  // Over a picture its capsule is a mark: it blurs what is under it, and the picture's Spoiler keeps clear of it
+  const timeBlock = (color: string, checksColor: string, hideTime: boolean, style: StyleProp<ViewStyle>, capsule = false) => {
+    const Box = capsule ? MarkCapsule : View
+    return checks == null && answered === 0 ? (
+      <Box pointerEvents="none" {...(hideTime ? UNSEEN : null)} style={style}>
         {timeText(color)}
-      </View>
+      </Box>
     ) : (
-      <View pointerEvents="none" style={[style, styles.timeRow]}>
+      <Box pointerEvents="none" style={[style, styles.timeRow]}>
         {answered > 0 ? <RepliesMark count={answered} color={color} label={named ? undefined : (repliesWords ?? undefined)} /> : null}
         <View {...(hideTime ? UNSEEN : null)}>{timeText(color)}</View>
         {checks != null ? <Receipt receipt={checks} color={checksColor} label={named ? undefined : (checksWords ?? undefined)} /> : null}
-      </View>
+      </Box>
     )
+  }
   // The checks are the outgoing bubble's own (its green by day on iOS, opaque in its ink in the accent), the time's
   // ink on Android
   const ownColors = direction === "outgoing" ? outgoingColors(theme) : null
@@ -762,9 +768,13 @@ function Bubble({
           {room}
         </Text>
       ) : quotedMedia ? (
-        <MediaActionsContext.Provider value={registerMediaAction}>{underQuote(children)}</MediaActionsContext.Provider>
+        <MediaActionsContext.Provider value={registerMediaAction}>
+          <MediaMarksContext.Provider value={marks}>{underQuote(children)}</MediaMarksContext.Provider>
+        </MediaActionsContext.Provider>
       ) : (
-        <MediaActionsContext.Provider value={registerMediaAction}>{children}</MediaActionsContext.Provider>
+        <MediaActionsContext.Provider value={registerMediaAction}>
+          <MediaMarksContext.Provider value={marks}>{children}</MediaMarksContext.Provider>
+        </MediaActionsContext.Provider>
       )}
       {timeAt === "below" ? timeBlock(timeInk, checksInk, named, styles.timeBelow) : null}
     </TextColorProvider>
@@ -779,9 +789,11 @@ function Bubble({
       : null
   // Over a photo, white in a dark capsule at its corner
   const photoTime =
-    timeAt === "photo"
-      ? timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset + rim, end: MESSAGE_TIME.pill.inset + rim }])
-      : null
+    timeAt === "photo" ? (
+      <MediaMarksContext.Provider value={marks}>
+        {timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset + rim, end: MESSAGE_TIME.pill.inset + rim }], true)}
+      </MediaMarksContext.Provider>
+    ) : null
   if (hasReacted) {
     // The reactions in the bubble are buttons of their own: the content is the bubble's element for presses and screen
     // readers (its menu, its name), the capsules stand beside it, not inside it, where VoiceOver would read them as one.
@@ -1590,7 +1602,7 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
   const p = MESSAGE_TIME.pill
   const [edge, side] = corner.split("-") as ["top" | "bottom", "start" | "end"]
   return (
-    <View pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, { [edge]: p.inset, [side]: p.inset }, style]}>
+    <MarkCapsule pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, { [edge]: p.inset, [side]: p.inset }, style]}>
       <IconDefaultsProvider size={MESSAGE_TIME.lineHeight - 1} color={p.color}>
       <TextColorProvider value={p.color}>
         {hasWords(children) ? (
@@ -1602,6 +1614,20 @@ function MessageMediaBadge({ children, corner = "top-start", style, testID }: Me
         )}
       </TextColorProvider>
       </IconDefaultsProvider>
+    </MarkCapsule>
+  )
+}
+
+/**
+ * The capsule a mark over a picture stands in (`MESSAGE_TIME.pill`): its fill over a blur of what is under it
+ * (`--message-media-blur`), and a mark a Spoiler over the picture keeps its dust from.
+ */
+function MarkCapsule({ style, children, ...rest }: ComponentProps<typeof View>) {
+  const { ref: markRef, onLayout } = useMediaMark()
+  return (
+    <View {...rest} ref={markRef} onLayout={onLayout} style={style}>
+      <MarkBlur radius={MESSAGE_TIME.pill.height / 2} />
+      {children}
     </View>
   )
 }
@@ -1635,18 +1661,23 @@ function MessageMediaButton({ icon, size = "2xl", iconSize = "2xl", style, ...pr
     // The press gets the action's event, which stops and prevents as a touch's does
     return register({ label, run: (event) => press.current?.(event as unknown as GestureResponderEvent) })
   }, [offered, register, label])
-  // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers
+  const { ref: markRef, onLayout } = useMediaMark()
+  // In a box of its own: a button stands at its row's start, so the box is what a centered picture centers. Its fill
+  // stands over a blur of what is under it, a mark the picture's Spoiler keeps clear of
   return (
     <View>
-      <IconButton
-        {...props}
-        icon={white}
-        size={size}
-        iconSize={iconSize}
-        variant="ghost"
-        mobileMaterial="flat"
-        style={[{ backgroundColor: MESSAGE_TIME.pill.fill }, style]}
-      />
+      <View ref={markRef} onLayout={onLayout} style={styles.markButton}>
+        <MarkBlur radius={9999} />
+        <IconButton
+          {...props}
+          icon={white}
+          size={size}
+          iconSize={iconSize}
+          variant="ghost"
+          mobileMaterial="flat"
+          style={[{ backgroundColor: MESSAGE_TIME.pill.fill }, style]}
+        />
+      </View>
     </View>
   )
 }
@@ -2081,6 +2112,7 @@ const styles = StyleSheet.create({
   receipt: { width: MESSAGE_RECEIPT.room, height: MESSAGE_TIME.lineHeight },
   check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },
   avatar: { position: "absolute", bottom: 0 },
+  markButton: { alignSelf: "flex-start" },
   timePill: { height: MESSAGE_TIME.pill.height, borderRadius: MESSAGE_TIME.pill.height / 2, paddingHorizontal: MESSAGE_TIME.pill.padding, justifyContent: "center", backgroundColor: MESSAGE_TIME.pill.fill },
   pillRow: { alignSelf: "stretch", alignItems: "center", marginVertical: MESSAGE_PILL.margin, paddingHorizontal: MESSAGE_PILL.edge },
   serviceRow: { marginTop: MESSAGE_PILL.serviceTop, marginBottom: MESSAGE_PILL.serviceBottom, paddingHorizontal: MESSAGE_PILL.serviceEdge },
