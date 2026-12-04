@@ -275,10 +275,16 @@ const ICONS_INDEX_URL = '/icons';
 
 /** The component pages under the groups of lib/component-groups.ts, alphabetical inside a group; a page in no
  *  group (none: tests/parity/docs-sync.test.ts) would come last, under Components. The React Native tree's pages
- *  without a React page go to their groups in NATIVE_ONLY_GROUPS. */
-function buildComponentGroups(componentsTree: PageTree.Root): { label: string; items: PageTree.Item[] }[] {
-  const all = flattenRootPages(componentsTree).filter((page) => !COMPONENTS_INDEX_URLS.has(page.url));
+ *  without a React page go to their groups in NATIVE_ONLY_GROUPS: in the React Native sidebar, and in the React and
+ *  Vue one too (`nativeTree`), so that every component the site has is in the menu the top nav opens (owner 04.12,
+ *  Message was not there unless React Native was picked). */
+function buildComponentGroups(
+  componentsTree: PageTree.Root,
+  nativeTree?: PageTree.Root,
+): { label: string; items: PageTree.Item[] }[] {
   const slugOf = (item: PageTree.Item) => item.url.split('/').pop() ?? '';
+  const nativeOnly = nativeTree ? flattenRootPages(nativeTree).filter((page) => slugOf(page) in NATIVE_ONLY_GROUPS) : [];
+  const all = [...flattenRootPages(componentsTree), ...nativeOnly].filter((page) => !COMPONENTS_INDEX_URLS.has(page.url));
   const byName = (a: PageTree.Item, b: PageTree.Item) => toLabel(a.name, '').localeCompare(toLabel(b.name, ''));
   const groups = COMPONENT_GROUPS.map((group) => ({
     label: group.label,
@@ -324,6 +330,7 @@ function buildMergedTree(
   trees: {
     docs: PageTree.Root;
     components: PageTree.Root;
+    native?: PageTree.Root;
     icons: PageTree.Root;
   },
   section?: DocsSection,
@@ -332,7 +339,7 @@ function buildMergedTree(
 
   // Components first, the list people open most, in their groups (owner 16.11)
   if (!section || section === 'components') {
-    for (const group of buildComponentGroups(trees.components)) {
+    for (const group of buildComponentGroups(trees.components, trees.native)) {
       children.push({ type: 'separator', name: group.label });
       children.push(...group.items);
     }
@@ -409,6 +416,8 @@ export function buildDocsTreeNavigation(
   trees: {
     docs: PageTree.Root;
     components: PageTree.Root;
+    /** The React Native tree, whose pages without a React page the React and Vue sidebars list too */
+    native?: PageTree.Root;
     icons: PageTree.Root;
   },
   section?: DocsSection,
@@ -421,6 +430,7 @@ export function buildDocsTreeNavigation(
   const cloned = {
     docs: cloneRoot(trees.docs),
     components: cloneRoot(trees.components),
+    native: trees.native ? cloneRoot(trees.native) : undefined,
     icons: cloneRoot(trees.icons),
   };
 

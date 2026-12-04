@@ -23,11 +23,12 @@ export function PageNav({
   const pathname = treeUrlOf(normalizePath(usePathname()));
   // Vue pages navigate through the same (React) tree, with links mapped to
   // the Vue pages that exist. React Native pages step only between React Native pages: most components have none
-  // yet, and their arrows would leave the framework
+  // yet, and their arrows would leave the framework; the web pages step past the React Native components their
+  // sidebar lists, for the same reason
   const items = useFooterItems()
     .filter((item) => typeof item.url === 'string')
     .map((item) => ({ ...item, url: frameworkUrl(pathname, item.url!) }))
-    .filter((item) => !pathname.startsWith('/react-native/') || item.url.startsWith('/react-native/'));
+    .filter((item) => item.url.startsWith('/react-native/') === pathname.startsWith('/react-native/'));
   const currentIndex = items.findIndex(
     (item) => reactPath(normalizePath(item.url ?? '')) === reactPath(pathname)
   );

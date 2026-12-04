@@ -55,6 +55,9 @@ export const SidebarItemWithBadge: FC<{ item: PageTree.Item }> = ({ item }) => {
   const pathname = usePathname();
   const slug = slugFromUrl(item.url);
   const isNew = (NEW_COMPONENT_SLUGS as readonly string[]).includes(slug);
+  // A React Native component in the React or Vue sidebar, which has no web page: marked, as it opens the React
+  // Native pages; "React Native" in full wraps the longer names in the sidebar's width, so RN, named in full on hover
+  const native = item.url.startsWith('/react-native/') && !pathname.startsWith('/react-native/');
   const href = frameworkUrl(pathname, item.url);
   const active = isActivePath(pathname, href);
 
@@ -65,7 +68,14 @@ export const SidebarItemWithBadge: FC<{ item: PageTree.Item }> = ({ item }) => {
       className={SIDEBAR_ITEM_BASE}
     >
       {item.name}
-      {isNew && (
+      {native && (
+        <SidebarMenuBadge className="ps-1.5">
+          <span title="React Native">
+            <Badge size="sm">RN</Badge>
+          </span>
+        </SidebarMenuBadge>
+      )}
+      {isNew && !native && (
         <SidebarMenuBadge className="ps-1.5">
           <Badge size="sm" color="info">
             New

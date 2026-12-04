@@ -1,7 +1,9 @@
 import Link from '@/components/layout/HoverPrefetchLink';
+import { Badge } from '@plexui/ui/components/Badge';
 import componentsMeta from '@/content/components/meta.json';
+import reactNativeComponentsMeta from '@/content/react-native/components/meta.json';
 import vueComponentsMeta from '@/content/vue/components/meta.json';
-import { COMPONENT_GROUPS } from '@/lib/component-groups';
+import { COMPONENT_GROUPS, NATIVE_ONLY_GROUPS } from '@/lib/component-groups';
 
 /**
  * Slug → display title overrides. Default behaviour is "title-case the slug",
@@ -26,15 +28,20 @@ function slugToTitle(slug: string): string {
  * shadcn/ui lists them on /components: links only, no card chrome.
  *
  * The pages come from `content/components/meta.json` (React) or `content/vue/components/meta.json` (Vue, generated
- * by `scripts/sync-vue-meta.mjs`), so a framework lists the pages it has.
+ * by `scripts/sync-vue-meta.mjs`), so a framework lists the pages it has; and the React Native components without a
+ * React page, marked, as the sidebar lists them (owner 04.12: Message was nowhere in the menu the top nav opens).
  */
 export function ComponentsList({ framework = 'react' }: { framework?: 'react' | 'vue' }) {
   const meta = framework === 'vue' ? vueComponentsMeta : componentsMeta;
   const base = framework === 'vue' ? '/vue/components' : '/components';
   const pages = new Set(meta.pages);
+  const native = new Set(reactNativeComponentsMeta.pages);
   const groups = COMPONENT_GROUPS.map((group) => ({
     ...group,
-    slugs: group.slugs.filter((slug) => pages.has(slug)).sort((a, b) => slugToTitle(a).localeCompare(slugToTitle(b))),
+    slugs: [
+      ...group.slugs.filter((slug) => pages.has(slug)),
+      ...Object.keys(NATIVE_ONLY_GROUPS).filter((slug) => NATIVE_ONLY_GROUPS[slug] === group.id && native.has(slug)),
+    ].sort((a, b) => slugToTitle(a).localeCompare(slugToTitle(b))),
   })).filter((group) => group.slugs.length > 0);
 
   return (
@@ -50,16 +57,20 @@ export function ComponentsList({ framework = 'react' }: { framework?: 'react' | 
             {group.label}
           </h2>
           <ul className="m-0 grid list-none grid-cols-1 gap-x-12 gap-y-4 p-0 text-base sm:grid-cols-2 lg:grid-cols-3">
-            {group.slugs.map((slug) => (
-              <li key={slug} className="m-0 p-0">
-                <Link
-                  href={`${base}/${slug}`}
-                  className="text-fd-foreground transition-colors hover:text-fd-muted-foreground"
-                >
-                  {slugToTitle(slug)}
-                </Link>
-              </li>
-            ))}
+            {group.slugs.map((slug) => {
+              const nativeOnly = !pages.has(slug);
+              return (
+                <li key={slug} className="m-0 flex items-center gap-2 p-0">
+                  <Link
+                    href={nativeOnly ? `/react-native/components/${slug}` : `${base}/${slug}`}
+                    className="text-fd-foreground transition-colors hover:text-fd-muted-foreground"
+                  >
+                    {slugToTitle(slug)}
+                  </Link>
+                  {nativeOnly && <Badge size="sm">React Native</Badge>}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}

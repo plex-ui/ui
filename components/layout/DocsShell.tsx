@@ -14,14 +14,18 @@ import { buildDocsTreeNavigation, type DocsSection } from '@/lib/docs-navigation
  * The docs' frame: the global nav, the sidebar and the page. The sidebar lists the pages of the top nav's `section`:
  * the components, the docs or the icons. `components` is the tree of the component pages: the React pages (which the
  * Vue pages share, links mapped in SidebarItemWithBadge) or the React Native pages, which are a set of their own.
+ * The React and Vue sidebars list the React Native components without a React page too, marked, from `native`.
  */
 export function DocsShell({
   section,
   components,
+  native,
   children,
 }: {
   section: DocsSection;
   components: PageTree.Root;
+  /** The React Native tree on the React and Vue pages: its components without a React page are listed too */
+  native?: PageTree.Root;
   children: ReactNode;
 }) {
   const options = baseOptions();
@@ -29,6 +33,7 @@ export function DocsShell({
     {
       docs: source.pageTree,
       components,
+      native,
       icons: iconsSource.pageTree,
     },
     section,
