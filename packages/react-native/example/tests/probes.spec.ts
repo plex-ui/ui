@@ -2725,6 +2725,32 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
+for (const platform of ["ios", "android"] as const) {
+  test(`a bar over media: Android's system bar protection from the edge to 1.2 times the bar, iOS nothing (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const read = (id: string) =>
+      page.getByTestId(id).evaluate((bar) => {
+        const box = bar.getBoundingClientRect()
+        const layer = [...bar.querySelectorAll("*")].find((node) => getComputedStyle(node).backgroundImage.startsWith("linear-gradient(rgba(0, 0, 0,"))
+        if (!layer) return null
+        const rect = layer.getBoundingClientRect()
+        return { bar: box.height, top: rect.top - box.top, height: rect.height, image: getComputedStyle(layer).backgroundImage }
+      })
+    const own = await read("media-bar")
+    const brand = await read("media-bar-brand")
+    if (platform === "ios") {
+      expect(own).toBeNull()
+      expect(brand).toBeNull()
+      return
+    }
+    expect(own!.top).toBe(0)
+    expect(own!.height).toBeCloseTo(own!.bar * 1.2, 1)
+    // 50% black at the edge, eased out (half way at the middle) to clear
+    expect(own!.image).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\.5\) 0%, .*rgba\(0, 0, 0, 0\) 100%\)$/)
+    expect(brand!.image).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\.6\) 0%/)
+  })
+}
+
 /** A sheet's page, frame by frame from the next frame for `ms`: its offset from the sheet's left, its opacity, and where each confirm stands. */
 const sampleSheetPage = (page: Page, ms = 700) =>
   page.evaluate(

@@ -1194,11 +1194,31 @@ export function ProbesScreen() {
       </ThemeProvider>
       <ReplyMediaProbe />
       <HiddenMediaProbe />
+      <MediaBarProbe />
       {/* Tabler's filled flame, in the danger color */}
       <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
         <TablerFlameFilled size={48} color="#ff0000" />
       </View>
     </View>
+  )
+}
+
+/** A bar over a white photo: Android's protection over it and past it, nothing on iOS; an app's own color through its brand. */
+function MediaBarProbe() {
+  const bar = (testID: string) => (
+    <View style={{ height: 120, overflow: "hidden", backgroundColor: "#ffffff" }}>
+      <Toolbar background="media" safeArea={false} testID={testID}>
+        <Toolbar.Leading>
+          <NavigationButton action="close" mobileMaterial="clear" accessibilityLabel={`Close ${testID}`} />
+        </Toolbar.Leading>
+      </Toolbar>
+    </View>
+  )
+  return (
+    <>
+      {bar("media-bar")}
+      <ThemeProvider brand={{ tokens: { "--toolbar-media-protection": "rgba(0, 0, 0, 0.6)" } }}>{bar("media-bar-brand")}</ThemeProvider>
+    </>
   )
 }
 

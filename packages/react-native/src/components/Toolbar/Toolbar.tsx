@@ -6,6 +6,7 @@ import {
   BarBackdrop,
   BarShadow,
   HardBottomEdge,
+  MediaProtection,
   SoftBarBottomEdge,
   SoftBottomEdge,
   SoftTopEdge,
@@ -38,7 +39,7 @@ import { SheetFloatInsetContext } from "../BottomSheet/context"
 export type ToolbarPlacement = "top" | "bottom"
 export type ToolbarTitleStyle = "inline" | "large"
 export type ToolbarTitleAlign = "center" | "start"
-export type ToolbarBackground = "soft" | "glass" | "hard" | "none"
+export type ToolbarBackground = "soft" | "glass" | "hard" | "none" | "media"
 
 export type ToolbarProps = ViewProps & {
   /** @default "top" */
@@ -58,6 +59,10 @@ export type ToolbarProps = ViewProps & {
    * screen's color at 53% (60% in dark) with a hairline on top. A `hard` top bar on Android is its
    * classic bar, drawn at all times: 56dp in the cards' color with a 3dp shadow under it, its icons plain in 48dp
    * targets with no circles, the title from the start (72dp in after a back button), 18 over a subtitle of 14.
+   * `media` is a bar over a photo or a video that runs under it (a viewer, a full-screen dialog over a picture), drawn
+   * whatever `scrolled` says: on Android the platform's system bar protection (AndroidX's GradientProtection) over the
+   * status bar and the bar, black from the screen's edge at 50% (`--toolbar-media-protection`), eased out on
+   * cubic-bezier(0.42, 0, 0.58, 1) to clear 1.2 times the bar's height in; on iOS nothing, as its clear glass adapts.
    * @default "glass" at the top on iOS, "soft" at the bottom and on Android
    */
   background?: ToolbarBackground
@@ -1109,6 +1114,10 @@ function ToolbarRoot({
       <BarBackdrop fill={theme.colors.groupedSurface} edge={edge} />
       <BarShadow />
     </>
+  ) : mode === "media" ? (
+    // Over a photo or a video: Android protects the status bar and the bar's row at all times, from the screen's edge
+    // past the bar; iOS's clear glass adapts to what is under it, so the bar draws nothing there
+    android ? <MediaProtection length={frame?.height ?? padTop + item.height + padBottom} edge={top ? "top" : "bottom"} /> : null
   ) : !top && mode === "soft" ? (
     android ? (
       <SoftBottomEdge fill={withAlpha(canvas, ANDROID_FADE_ALPHA)} top={paddingTop - 13 + 60} tail={60} blur={0} stops={ANDROID_FADE_STOPS} />

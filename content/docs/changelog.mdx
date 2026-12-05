@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.128.0 (2026-12-05)
+
+### Added
+
+- [`Toolbar`](/react-native/components/toolbar): `background="media"`, a bar over a photo or a video that runs under it, such as a viewer or a full-screen dialog over a picture. On Android it draws the platform's system bar protection (AndroidX's `GradientProtection`) over the status bar and the bar: black at 50% at the screen's edge, eased out on cubic-bezier(0.42, 0, 0.58, 1) to clear 1.2 times the bar's height in. It shows whatever `scrolled` says. The 50% lets the status bar's white icons read at 3:1 over a white photo. `--toolbar-media-protection` sets the color. iOS draws nothing, as its clear glass adapts
+
+---
+
 ## @plexui/react-native 0.127.0 (2026-12-04)
 
 ### Added

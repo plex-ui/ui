@@ -293,6 +293,37 @@ export function SoftTopEdge({ fill, blur, opacity }: { fill: string; blur: numbe
 }
 
 /**
+ * Android's system bar protection over media, as AndroidX's GradientProtection draws it: a color at the screen's edge
+ * eased out on cubic-bezier(0.42, 0, 0.58, 1) to clear `scale` times the length it protects. Over a photo the color is
+ * black at 50%, where the status bar's white icons read at 3:1 (WCAG's least for a graphic) over a white one, on a
+ * 24dp status bar and on a 48dp one.
+ */
+export const MEDIA_PROTECTION = { color: "rgba(0, 0, 0, 0.5)", scale: 1.2, steps: 12 } as const
+
+/** Android's protection of a bar over media: from the bar's outer edge (the screen's), past the bar by a fifth of its length. */
+export function MediaProtection({ length, edge }: { length: number; edge: "top" | "bottom" }) {
+  const theme = useTheme()
+  const color = theme.color("--toolbar-media-protection", MEDIA_PROTECTION.color)
+  const last = MEDIA_PROTECTION.steps - 1
+  const stops = Array.from({ length: MEDIA_PROTECTION.steps }, (_, i) => `${withAlpha(color, easeBoth(1 - i / last))} ${Math.round((i / last) * 1000) / 10}%`)
+  return (
+    <View
+      pointerEvents="none"
+      style={
+        {
+          position: "absolute",
+          left: 0,
+          right: 0,
+          [edge]: 0,
+          height: Math.round(length * MEDIA_PROTECTION.scale * 100) / 100,
+          backgroundImage: `linear-gradient(${edge === "top" ? "to bottom" : "to top"}, ${stops.join(", ")})`,
+        } as ViewStyle
+      }
+    />
+  )
+}
+
+/**
  * iOS 27.2's soft scroll edge under a bottom bar (styles' --page-bar-soft-bottom-*, measured on a scrolled list,
  * owner 13.11): from 34pt above the bar's items down to the screen's edge, a veil of the canvas color (8% 9 into the
  * layer, 15% from 25 to 37, 23% at 45, 31% at 57, 46% from 77 down) over a 10pt blur that takes hold from 12 to 40
