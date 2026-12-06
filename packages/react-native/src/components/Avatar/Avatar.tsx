@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Mask, Rect, Stop, Text as SvgText } from "react-native-svg"
 import { isRTL } from "../../internal/direction"
-import { useTheme } from "../../theme/ThemeProvider"
+import { svgFontFamily, useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import type { IconProps } from "../Icon/createIcon"
 
@@ -266,8 +266,11 @@ function Letters({ text, size, fontSize, color }: { text: string; size: number; 
 /** The letters' text in an avatar's drawing. */
 function LettersText({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
   const theme = useTheme()
+  const face = theme.font("semibold")
+  // On the web an SVG's text takes no family from react-native-web: without one it would be the page's serif
+  const font = Platform.OS === "web" ? { ...face, fontFamily: svgFontFamily(face.fontFamily) } : face
   return (
-    <SvgText x={size / 2} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...theme.font("semibold")}>
+    <SvgText x={size / 2} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...font}>
       {text}
     </SvgText>
   )

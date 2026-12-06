@@ -8,6 +8,7 @@ import Warning from "../../icons/plex/Warning"
 import XCircle from "../../icons/plex/XCircle"
 import { Glass } from "../../internal/Glass"
 import { glassOpacity } from "../../internal/Overlay"
+import { useToastHost } from "../../internal/toastOutlet"
 import { textOf } from "../../internal/children"
 import { curves, stiffSpring } from "../../internal/motion"
 import { titleDescriptionGap } from "../../internal/titleGap"
@@ -48,6 +49,10 @@ let toasts: ToastT[] = []
 let counter = 0
 /** When each toast was last shown or updated: Android shows the latest one, and the others leave. */
 const stamps = new Map<ToastId, number>()
+// A toast drawn again in another place (over an overlay that opened, back in the Toaster as it closed): the version that
+// has come in, which does not come in again, and when its time ends, which goes on
+const entered = new Map<ToastId, number>()
+const deadlines = new Map<ToastId, number>()
 let stamp = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((listener) => listener())
@@ -81,6 +86,8 @@ function useToasterHost() {
         if (toasters > 0 || toasts.length === 0) return
         toasts = []
         stamps.clear()
+        entered.clear()
+        deadlines.clear()
         emit()
       }, 0)
     }
@@ -90,7 +97,11 @@ function useToasterHost() {
 function dismiss(id?: ToastId) {
   const gone = toasts.filter((toast) => id === undefined || toast.id === id)
   toasts = id === undefined ? [] : toasts.filter((toast) => toast.id !== id)
-  gone.forEach((toast) => stamps.delete(toast.id))
+  gone.forEach((toast) => {
+    stamps.delete(toast.id)
+    entered.delete(toast.id)
+    deadlines.delete(toast.id)
+  })
   gone.forEach((toast) => toast.onDismiss?.())
   emit()
 }
@@ -132,13 +143,20 @@ export type ToasterProps = {
  * label; `--toast-mobile-*`), swiped up to go;
  * Android: a toast card at the bottom (a dark card, 16dp corners, 16 from the sides, 48dp for one line, a 24dp
  * icon, Regular 15 in white, the action in a light accent), above `bottomOffset`: one at a time, a new one replacing
- * it; it springs up from under its place, a sideways swipe takes it away, and a touch holds its time. It is a view of
- * the app's own: a Dialog or a sheet, a Modal of its own, stands over it.
+ * it; it springs up from under its place, a sideways swipe takes it away, and a touch holds its time. While an overlay
+ * is open (a sheet, a dialog, a menu) the toasts stand over the one opened last, where their actions take a press,
+ * each where it was and with the time it had left.
  */
-export function Toaster({ visibleToasts = 3, bottomOffset = 0, topOffset = 0, testID }: ToasterProps) {
+export function Toaster(props: ToasterProps) {
+  useToasterHost()
+  const covered = useToastHost(ToasterBody, props)
+  return covered ? null : <ToasterBody {...props} />
+}
+
+/** The toasts, in the Toaster or over the overlay opened last. */
+function ToasterBody({ visibleToasts = 3, bottomOffset = 0, topOffset = 0, testID }: ToasterProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
-  useToasterHost()
   const all = useSyncExternalStore(subscribe, () => toasts, () => toasts)
   // iOS keeps every banner mounted, so one past `visibleToasts` keeps its timer, and hides the oldest
   if (theme.isAndroid) return <AndroidToaster all={all} theme={theme} bottom={Math.max(insets.bottom, bottomOffset)} testID={testID} />
@@ -212,8 +230,9 @@ const CARD_INSET = { block: 8, inline: 16 }
 const CARD_FLING = { velocity: 0.76, spring: stiffSpring(100) }
 
 function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; theme: Theme; hidden: boolean; replaced?: boolean }) {
-  // iOS: the banner's slide and fade; Android: the toast card's spring up
-  const [progress] = useState(() => new Animated.Value(0))
+  // iOS: the banner's slide and fade; Android: the toast card's spring up. A toast drawn again where it has come in
+  // stands there at once
+  const [progress] = useState(() => new Animated.Value(entered.get(item.id) === item.version ? 1 : 0))
   // iOS: the drag up; Android: the swipe sideways
   const [drag] = useState(() => new Animated.Value(0))
   const android = theme.isAndroid
@@ -288,11 +307,14 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
   })
   useEffect(() => {
     version.current = item.version
+    // Drawn again in another place: it has come in and been told, and its time goes on
+    const resumed = entered.get(item.id) === item.version
+    entered.set(item.id, item.version)
     // An update brings back a toast that was being swiped away
     drag.setValue(0)
     // The toaster is a polite live region, which Android and the web read; VoiceOver is told
     const text = [textOf(item.title), textOf(item.description)].filter(Boolean).join(". ")
-    if (text && Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(text)
+    if (text && Platform.OS === "ios" && !resumed) AccessibilityInfo.announceForAccessibility(text)
     // An update in place starts its time again; `Infinity` stays until it is dismissed, as sonner. Android keeps a
     // a toast 2750ms (its long duration), 5000 with an action (a prolonged one)
     const duration = item.duration ?? (android ? (item.action ? 5000 : 2750) : 4000)
@@ -302,7 +324,9 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
     let timer: ReturnType<typeof setTimeout> | undefined
     const start = (ms: number) => {
       clearTimeout(timer)
-      if (active && !held) timer = setTimeout(() => live.current.leave(), ms)
+      if (!active || held) return
+      deadlines.set(item.id, Date.now() + ms)
+      timer = setTimeout(() => live.current.leave(), ms)
     }
     const arm = () => {
       if (!timed) return
@@ -313,7 +337,11 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
         start(duration)
       }
     }
-    if (android && !theme.reducedMotion) {
+    if (resumed) {
+      progress.setValue(1)
+      const deadline = deadlines.get(item.id)
+      if (timed) start(deadline != null ? Math.max(0, deadline - Date.now()) : duration)
+    } else if (android && !theme.reducedMotion) {
       // The toast card's time starts once it has risen: the spring rests within 0.75 of a pixel and under 46.875
       // pixels a second (in the progress, over the card's way up)
       const pixels = PixelRatio.get() * (card.height + 2 * CARD_INSET.block)

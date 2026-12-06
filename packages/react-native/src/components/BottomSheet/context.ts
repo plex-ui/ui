@@ -5,6 +5,12 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  * True inside a BottomSheet: an iOS sheet's own search field draws its magnifier and its hint in one gray, darker than
  * a bar's hint (IMG_5491), where a bar's magnifier is the text color (IMG_5737).
  */
+/**
+ * Parts that lay themselves out at a screen's foot by their own measures (a Composer): in a sheet's Footer they stand
+ * on a bare footer, with no side or bottom padding of its own, the keyboard's room still under them. Not part of the API.
+ */
+export const OWN_FOOT_PARTS = new WeakSet<object>()
+
 export const InSheetContext = createContext(false)
 
 /**

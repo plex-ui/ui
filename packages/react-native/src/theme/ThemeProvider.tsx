@@ -196,6 +196,16 @@ function facesOf(stack: string) {
 }
 
 /**
+ * A family as a browser takes it outside react-native-web's Text (an SVG's text, which inherits the page's serif):
+ * none is react-native-web's System stack, and a `System` entry turns into it; the rest stays as written.
+ */
+export function webFontFamily(family: string | undefined): string {
+  if (!family?.trim()) return WEB_SYSTEM_STACK
+  const faces = facesOf(family)
+  return faces.some((face) => face.trim() === "System") ? faces.map((face) => (face.trim() === "System" ? WEB_SYSTEM_STACK : face)).join(",") : family
+}
+
+/**
  * The stack a family draws in, in a browser: `System` as react-native-web expands it (its System stack, for none as
  * well), and its CSS variables as the page resolves them now (the docs' `var(--font-sans)`, a page's own override).
  * None out of a page.
@@ -204,10 +214,7 @@ function pageStack(family: string | undefined) {
   const page = webPage()
   const document = page?.document
   if (!document?.body || !page?.getComputedStyle) return null
-  if (!family?.trim()) return WEB_SYSTEM_STACK
-  // Only a `System` entry changes: the rest stays as written, as react-native-web sets it
-  const faces = facesOf(family)
-  const stack = faces.some((face) => face.trim() === "System") ? faces.map((face) => (face.trim() === "System" ? WEB_SYSTEM_STACK : face)).join(",") : family
+  const stack = webFontFamily(family)
   if (!stack.includes("var(")) return stack
   const probe = document.createElement("span")
   probe.style.fontFamily = stack
@@ -215,6 +222,11 @@ function pageStack(family: string | undefined) {
   const resolved = page.getComputedStyle(probe).fontFamily
   probe.remove?.()
   return resolved
+}
+
+/** A family for an SVG's text on the web: the System stack for none, a page's CSS variables resolved, as an SVG attribute takes none. */
+export function svgFontFamily(family: string | undefined): string {
+  return pageStack(family) ?? webFontFamily(family)
 }
 
 /** In a browser, where the capitals of a line in a stack start, as the browser draws it: the face it takes, measured. */

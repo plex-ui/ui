@@ -33,6 +33,7 @@ import { MaterialSend } from "../Icon/material"
 import { Menu } from "../Menu/Menu"
 import { textColor } from "../Text/Text"
 import { useToolbarInsetSetter } from "../Toolbar/Toolbar"
+import { OWN_FOOT_PARTS } from "../BottomSheet/context"
 
 export type ComposerProps = {
   /** The text being written. */
@@ -811,6 +812,8 @@ function IconSlot({ size, color, children }: { size: number; color: string; chil
 }
 
 export const Composer = Object.assign(ComposerRoot, { Adornment: ComposerAdornment })
+// In a sheet's Footer the composer stands by its own measures, as at a screen's foot
+OWN_FOOT_PARTS.add(ComposerRoot)
 
 const styles = StyleSheet.create({
   root: { alignSelf: "stretch" },

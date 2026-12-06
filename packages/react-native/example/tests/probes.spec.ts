@@ -2726,6 +2726,17 @@ for (const platform of ["ios", "android"] as const) {
 }
 
 for (const platform of ["ios", "android"] as const) {
+  test(`an avatar's initial in the system's face is its semibold, not the page's serif (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const face = await page.getByTestId("avatar-system-face").evaluate((avatar) => {
+      const letters = avatar.querySelector("svg text")
+      return letters ? { family: getComputedStyle(letters).fontFamily, weight: getComputedStyle(letters).fontWeight } : null
+    })
+    expect(face).not.toBeNull()
+    expect(face!.family).toContain("-apple-system")
+    expect(face!.weight).toBe("600")
+  })
+
   test(`a bar over media: Android's system bar protection from the edge to 1.2 times the bar, iOS nothing (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const read = (id: string) =>
@@ -2842,6 +2853,63 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("paged-sheet")).toBeVisible()
     // Focus is back on the row that opened the page
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("paged-sort")
+  })
+
+  test(`a sheet's page whose field takes the focus as it mounts keeps it there, and a pop gives it back (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-paged-sheet").click()
+    await page.getByTestId("paged-note").click()
+    await expect(page.getByTestId("paged-note-page")).toBeVisible()
+    await page.waitForTimeout(500)
+    const focused = () => page.evaluate(() => document.activeElement?.closest("[data-testid]")?.getAttribute("data-testid"))
+    expect(await focused()).toBe("paged-note-field")
+    await page.getByTestId("paged-note-page").getByRole("button", { name: "Back" }).click()
+    await expect(page.getByTestId("paged-note-page")).toHaveCount(0)
+    expect(await focused()).toBe("paged-note")
+  })
+
+  test(`a Composer in a sheet's Footer stands by its own measures, the footer adding none (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-composer-sheet").click()
+    await expect(page.getByTestId("composer-sheet-composer")).toBeVisible()
+    await page.waitForTimeout(600)
+    const [side, bottom] = (await page.getByTestId("composer-sheet-metrics").innerText()).split(" ").map(Number)
+    const look = await page.getByTestId("composer-sheet-composer").evaluate((composer) => {
+      const footer = composer.parentElement!
+      const box = composer.getBoundingClientRect()
+      const own = getComputedStyle(composer)
+      const foot = getComputedStyle(footer)
+      return {
+        left: box.left - footer.getBoundingClientRect().left,
+        right: footer.getBoundingClientRect().right - box.right,
+        under: footer.getBoundingClientRect().bottom - box.bottom,
+        padStart: parseFloat(own.paddingLeft),
+        padBottom: parseFloat(own.paddingBottom),
+        footSides: parseFloat(foot.paddingLeft) + parseFloat(foot.paddingRight),
+        footBottom: parseFloat(foot.paddingBottom),
+      }
+    })
+    expect(look.footSides).toBe(0)
+    expect(look.footBottom).toBe(0)
+    expect(look.left).toBeCloseTo(0, 0)
+    expect(look.right).toBeCloseTo(0, 0)
+    expect(look.under).toBeCloseTo(0, 0)
+    expect(look.padStart).toBeCloseTo(side, 1)
+    expect(look.padBottom).toBeCloseTo(bottom, 1)
+  })
+
+  test(`a toast shown while a sheet is open stands over it, its action in reach, the sheet staying (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-composer-sheet").click()
+    await expect(page.getByTestId("composer-sheet-resolve")).toBeVisible()
+    await page.waitForTimeout(500)
+    await page.getByTestId("composer-sheet-resolve").click()
+    const undo = page.getByRole("button", { name: "Undo" })
+    await expect(undo).toBeVisible()
+    await page.waitForTimeout(400)
+    await undo.click()
+    await expect(page.getByTestId("composer-sheet-undone")).toHaveText("Undone")
+    await expect(page.getByTestId("composer-sheet")).toBeVisible()
   })
 
   test(`Escape closes a sheet's page, not the sheet (${platform})`, async ({ page }) => {

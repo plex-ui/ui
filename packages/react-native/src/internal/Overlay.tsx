@@ -8,6 +8,7 @@ import { SheetFloatInsetContext } from "../components/BottomSheet/context"
 import { criticalSpringEasing } from "./motion"
 import { StackSlotContext } from "./stackSlot"
 import { useStillCopy } from "./stillCopy"
+import { ToastOutlet } from "./toastOutlet"
 
 /** How an overlay moves: a dialog, a sheet (a panel that crosses the screen) or a menu. */
 export type OverlayMotion = "dialog" | "sheet" | "menu"
@@ -409,6 +410,8 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
           <StackSlotContext.Provider value={null}>
             <SheetFloatInsetContext.Provider value={0}>{children(progress, show, focus)}</SheetFloatInsetContext.Provider>
           </StackSlotContext.Provider>
+          {/* The toasts shown while it is open stand over it, where their actions take a press */}
+          <ToastOutlet active={show} />
         </View>
       ) : null}
     </Modal>

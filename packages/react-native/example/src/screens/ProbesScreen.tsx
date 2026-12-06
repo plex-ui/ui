@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -61,6 +61,7 @@ export function ProbesScreen() {
   // confirm on its page
   const [paged, setPaged] = useState(false)
   const [sortPage, setSortPage] = useState(false)
+  const [notePage, setNotePage] = useState(false)
   // A sheet mounted only while it shows (mounted open each time), its list scrolling in a view of its own
   const [ownScroll, setOwnScroll] = useState(false)
   const [sort, setSort] = useState("Distance")
@@ -820,7 +821,10 @@ export function ProbesScreen() {
         open={paged}
         onOpenChange={(next) => {
           setPaged(next)
-          if (!next) setSortPage(false)
+          if (!next) {
+            setSortPage(false)
+            setNotePage(false)
+          }
         }}
         title="Filters"
         detent="medium"
@@ -830,7 +834,12 @@ export function ProbesScreen() {
         <List>
           <ListItem label="Sort by" value={sort} onPress={() => setSortPage(true)} testID="paged-sort" />
           <ListItem label="Open now" />
+          <ListItem label="Note" onPress={() => setNotePage(true)} testID="paged-note" />
         </List>
+        {/* A page whose field takes the focus as it mounts keeps it there */}
+        <BottomSheet.Page open={notePage} onOpenChange={setNotePage} title="Note" testID="paged-note-page">
+          <Input autoFocus placeholder="A note" accessibilityLabel="Note" testID="paged-note-field" />
+        </BottomSheet.Page>
         <BottomSheet.Page
           open={sortPage}
           onOpenChange={setSortPage}
@@ -1194,12 +1203,42 @@ export function ProbesScreen() {
       </ThemeProvider>
       <ReplyMediaProbe />
       <HiddenMediaProbe />
+      {/* An initial in the system's face (no family of the app's): on the web it is not the page's serif */}
+      <ThemeProvider fonts={{ ios: undefined, android: undefined }}>
+        <Avatar name="Grace Hopper" size={40} testID="avatar-system-face" />
+      </ThemeProvider>
       <MediaBarProbe />
+      <ComposerSheetProbe />
       {/* Tabler's filled flame, in the danger color */}
       <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
         <TablerFlameFilled size={48} color="#ff0000" />
       </View>
     </View>
+  )
+}
+
+/** A sheet answered as a conversation: a Composer in its Footer stands by its own measures, as at a screen's foot. */
+function ComposerSheetProbe() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState("")
+  const [undone, setUndone] = useState(false)
+  return (
+    <>
+      <Button size="sm" onPress={() => setOpen(true)} testID="open-composer-sheet">
+        Thread
+      </Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Thread" detent="medium" testID="composer-sheet">
+        <ComposerMetricsText testID="composer-sheet-metrics" />
+        {/* A toast shown while the sheet is open stands over it, its action in reach */}
+        <Button size="sm" onPress={() => toast("Resolved", { action: { label: "Undo", onClick: () => setUndone(true) } })} testID="composer-sheet-resolve">
+          Resolve
+        </Button>
+        <Text testID="composer-sheet-undone">{undone ? "Undone" : "Resolved"}</Text>
+        <BottomSheet.Footer>
+          <Composer value={text} onChangeText={setText} testID="composer-sheet-composer" />
+        </BottomSheet.Footer>
+      </BottomSheet>
+    </>
   )
 }
 

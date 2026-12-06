@@ -1,8 +1,8 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
-import { InSheetContext, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
+import { InSheetContext, OWN_FOOT_PARTS, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
 import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
-import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context"
 import { childrenOfType, flattenChildren } from "../../internal/children"
 import { titleDescriptionGap } from "../../internal/titleGap"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
@@ -766,6 +766,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const theme = useTheme()
   const m = theme.material
   const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight, topRadius } = frame
+  const safeArea = useContext(SafeAreaInsetsContext)
   const { background, cards } = sheetColors(theme, grouped)
   const ownId = useId()
   const titleId = titleIdProp ?? ownId
@@ -940,9 +941,15 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric
   // with the screen's corners, at least 2 over the home indicator. The keyboard's rise passes the rest from where it
   // reaches it, as a view on the keyboard layout guide, so a keyboard on its way moves nothing until it gets there
-  const footerPad = android
-    ? 12 + androidBottom
-    : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
+  // A footer of a part that stands by its own measures (a Composer) is bare: the keyboard's room alone under it
+  const bareFooter = footer != null && Children.toArray(footer.props.children).some((child) => isValidElement(child) && OWN_FOOT_PARTS.has(child.type as object))
+  const footerPad = bareFooter
+    ? android
+      ? Math.max(0, androidBottom - insetBottom)
+      : Math.max(0, keyboard - floatInset)
+    : android
+      ? 12 + androidBottom
+      : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
   const footerHeight = footerTop + footerPad
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
   // How far under the sheet's top the content starts over a backdrop, the top the backdrop reaches over: an app's own
@@ -1135,7 +1142,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
             android
               ? [
                   styles.androidFooter,
-                  { paddingHorizontal: androidInline },
+                  bareFooter ? styles.bareFooter : { paddingHorizontal: androidInline },
                   // Over the sheet's color at 80%, faded in over its top 24dp, down over the gesture bar
                   { paddingBottom: footerPad, backgroundImage: `linear-gradient(to bottom, ${withAlpha(background, 0)}, ${withAlpha(background, 0.8)} 24px)` } as ViewStyle,
                 ]
@@ -1150,6 +1157,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
                     paddingHorizontal: IOS_ACTION_SIDE - floatInset,
                     paddingBottom: footerPad,
                   },
+                  bareFooter ? styles.bareFooter : null,
                 ],
             footer.props.style,
             motion,
@@ -1158,7 +1166,16 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
           {/* The content goes on under the footer into iOS 27.2's soft bottom edge: the panel's color from the
               actions down, faded in over 27 above them, over a light blur (BottomActions' floating edge) */}
           {android ? null : <SoftBottomEdge fill={background} top={12} tail={27} blur={theme.length("--toolbar-edge-blur-small", 3)} />}
-          {android ? footer.props.children : iosActions(footer.props.children)}
+          {bareFooter ? (
+            // At the sheet's foot, which a floating sheet raises off the screen's: the safe area left under it
+            <SafeAreaInsetsContext.Provider value={safeArea && floatInset ? { ...safeArea, bottom: Math.max(0, safeArea.bottom - floatInset) } : safeArea}>
+              {footer.props.children}
+            </SafeAreaInsetsContext.Provider>
+          ) : android ? (
+            footer.props.children
+          ) : (
+            iosActions(footer.props.children)
+          )}
         </Animated.View>
       ) : null}
     </>
@@ -1353,13 +1370,33 @@ export function BottomSheetBase({
   // On the web focus goes with the screens: into a page as it comes in, back to where it was as it goes
   const layers = useRef(new Map<string, unknown>())
   const focusBefore = useRef(new Map<string, unknown>())
+  // The focus's last move on the page, what took it and what lost it: a field in a page that takes the focus as it
+  // mounts (`autoFocus`) does so before the effect below, and what had it before is what lost it then
+  const lastFocus = useRef<{ target: unknown; from: unknown } | null>(null)
+  useEffect(() => {
+    if (!web) return
+    type Listen = (type: string, listener: (event: { target?: unknown; relatedTarget?: unknown }) => void, capture: boolean) => void
+    const doc = (globalThis as unknown as { document?: { addEventListener?: Listen; removeEventListener?: Listen } }).document
+    const onFocus = (event: { target?: unknown; relatedTarget?: unknown }) => {
+      lastFocus.current = { target: event.target, from: event.relatedTarget }
+    }
+    doc?.addEventListener?.("focusin", onFocus, true)
+    return () => doc?.removeEventListener?.("focusin", onFocus, true)
+  }, [web])
   useLayoutEffect(() => {
     if (!web || !move) return
     const dom = globalThis as unknown as { document?: { activeElement?: unknown } }
     const focus = (node: unknown) => (node as { focus?: (options?: { preventScroll?: boolean }) => void } | undefined)?.focus?.({ preventScroll: true })
     if (move.kind === "push" && move.from === "edge") {
-      focusBefore.current.set(move.top, dom.document?.activeElement)
-      focus(layers.current.get(move.top))
+      const layer = layers.current.get(move.top) as { contains?: (node: unknown) => boolean } | undefined
+      const active = dom.document?.activeElement
+      if (layer?.contains?.(active)) {
+        // A field in the page took the focus as it mounted: it keeps it, and a pop gives it back to what had it before
+        focusBefore.current.set(move.top, lastFocus.current?.target === active ? lastFocus.current?.from : null)
+      } else {
+        focusBefore.current.set(move.top, active)
+        focus(layer)
+      }
     } else if (move.kind === "pop") {
       const before = focusBefore.current.get(move.top) as { isConnected?: boolean } | undefined
       focusBefore.current.delete(move.top)
@@ -2102,6 +2139,8 @@ const styles = StyleSheet.create({
   // (71 from the sheet's top, 2 under the bar)
   androidContent: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },
   iosFooter: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1, gap: 8, paddingTop: 12 },
+  // A Composer's own sides and foot: the footer adds none
+  bareFooter: { paddingHorizontal: 0, paddingTop: 0 },
   iosToolbar: { position: "absolute", left: 0, right: 0, zIndex: 1 },
   unseenTitle: { position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" },
   androidToolbar: { marginBottom: 4 },

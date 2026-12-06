@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.129.0 (2026-12-06)
+
+### Changed
+
+- [`Toaster`](/react-native/components/toast): while an overlay is open (a sheet, a dialog, a menu), the toasts stand over the one opened last. A toast's action can now be pressed over a sheet's clear backdrop. A toast shown before keeps its place and its time left as it moves over the overlay and back, with no second entrance
+
+### Fixed
+
+- [`BottomSheet.Footer`](/react-native/components/bottom-sheet): a [`Composer`](/react-native/components/message) in it stands by its own measures, as at a screen's foot. The footer adds no sides and no bottom of its own, only the keyboard's room. Before, the footer's insets came on top of the Composer's
+- [`BottomSheet.Page`](/react-native/components/bottom-sheet): on the web, a page whose field takes the focus as it mounts (`autoFocus`) keeps it there. A pop then gives the focus back to what had it before
+- [`Avatar`](/react-native/components/avatar): on the web an initial in the system's face is drawn in the web's system stack. It was the page's serif, as an SVG's text takes no family from react-native-web. A page's CSS variables in the family are resolved
+
+---
+
 ## @plexui/react-native 0.128.0 (2026-12-05)
 
 ### Added
