@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 61,
+  "componentCount": 62,
   "components": [
     {
       "slug": "accordion",
@@ -4699,6 +4699,97 @@
       "docsUrl": "https://plexui.com/components/radio-group"
     },
     {
+      "slug": "reaction-chip",
+      "name": "Reaction Chip",
+      "description": "An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.",
+      "importPath": "@plexui/ui/components/ReactionChip",
+      "exports": [
+        "ReactionChip"
+      ],
+      "props": [
+        {
+          "name": "emoji",
+          "type": "ReactNode",
+          "description": "The emoji given: a character, or a picture of the app's own (named by aria-label then)"
+        },
+        {
+          "name": "count",
+          "type": "number",
+          "description": "How many gave it, printed as a messenger prints it: 999, then 1K, 1.2K, 12.3K, 1.2M"
+        },
+        {
+          "name": "pressed",
+          "type": "boolean",
+          "default": "false",
+          "description": "One's own is among them: the chip in the accent, with aria-pressed"
+        },
+        {
+          "name": "onPressedChange",
+          "type": "(pressed: boolean) => void",
+          "description": "A press, with what it asks for: one's own added (true) or taken back (false). A click handler that calls preventDefault() stops it"
+        },
+        {
+          "name": "people",
+          "type": "string[]",
+          "description": "Who gave it: a tooltip on hover, and the end of the chip's name (\"🔥 2: Ada, You\")"
+        },
+        {
+          "name": "size",
+          "type": "\"3xs\" | \"2xs\" | \"xs\" | \"sm\"",
+          "default": "\"2xs\"",
+          "description": "Height on the control scale; by default the group's"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "description": "Takes no presses"
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "description": "Applied to the button"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "const [reactions, setReactions] = useState(initialReactions);\n\n<ReactionChip.Group>\n{reactions.map((reaction) => (\n  <ReactionChip\n    key={reaction.emoji}\n    emoji={reaction.emoji}\n    count={reaction.people.length}\n    pressed={reaction.people.includes(me)}\n    people={reaction.people}\n    onPressedChange={(pressed) => toggle(reaction.emoji, pressed)}\n  />\n))}\n<Popover>\n  <Popover.Trigger>\n    <ReactionChip.Add />\n  </Popover.Trigger>\n  <Popover.Content side=\"bottom\" align=\"start\" minWidth=\"auto\">\n    <EmojiPicker onPick={(emoji) => toggle(emoji, true)} />\n  </Popover.Content>\n</Popover>\n</ReactionChip.Group>",
+          "details": "A message's reactions as a design tool's thread and a messenger draw them under the message: each emoji once, with how many gave it. A chip is an outlined pill Button, in the accent where one's own is among them (pressed, read as aria-pressed). A press asks to add one's own or take it back (onPressedChange); the app keeps the counts. people shows who gave it on hover, and is read with the chip's name. ReactionChip.Group sets the row: it wraps, gives one size to its chips, and is named \"Reactions\". ReactionChip.Add at its end opens the app's emoji picker; here, a popover of quick reactions."
+        }
+      ],
+      "subComponents": [
+        {
+          "name": "ReactionChip.Group",
+          "props": [
+            {
+              "name": "size",
+              "type": "\"3xs\" | \"2xs\" | \"xs\" | \"sm\"",
+              "description": "The height of its chips and its Add"
+            }
+          ]
+        },
+        {
+          "name": "ReactionChip.Add",
+          "props": [
+            {
+              "name": "size",
+              "type": "\"3xs\" | \"2xs\" | \"xs\" | \"sm\"",
+              "default": "\"2xs\"",
+              "description": "By default the group's"
+            },
+            {
+              "name": "children",
+              "type": "ReactNode",
+              "default": "<EmojiAdd />",
+              "description": "Its symbol"
+            }
+          ]
+        }
+      ],
+      "docsUrl": "https://plexui.com/components/reaction-chip"
+    },
+    {
       "slug": "rolling-number",
       "name": "Rolling Number",
       "description": "\"A number whose digits roll to a new value, as an odometer's do, for a count that changes while it is watched.\"",
@@ -7611,5 +7702,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-12-06T20:01:44.432Z"
+  "generatedAt": "2026-12-06T20:17:42.082Z"
 }

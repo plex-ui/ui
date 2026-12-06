@@ -6391,10 +6391,12 @@ for (const scheme of ["light", "dark"] as const) {
     expect(thirteenth).toEqual(first)
     expect(second.fill).not.toEqual(first.fill)
     expect(id).toEqual(await look("avatar-person-soft-2"))
-    // The first is blue: a soft tint of it, its ink bluer than it is red; solid, white on the blue, black on the yellow
+    // The first is blue: a soft tint of it, its ink bluer than it is red; solid, the ink that reads best on it, black on
+    // the blue (5.2:1, white only 4.0) as on the yellow, white on the indigo
     expect(first.fill[2]).toBeGreaterThan(first.fill[0])
     expect(first.ink[2]).toBeGreaterThan(first.ink[0])
-    expect(solidFirst.ink).toEqual([255, 255, 255])
+    expect(solidFirst.ink).toEqual([0, 0, 0])
+    expect((await look("avatar-person-solid-8")).ink).toEqual([255, 255, 255])
     expect(solidEighth.ink).toEqual([0, 0, 0])
     expect(solidEighth.fill[0]).toBeGreaterThan(200)
     expect(solidEighth.fill[2]).toBeLessThan(80)
@@ -6428,7 +6430,8 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("composer-attachment-voice")).toHaveCount(0)
     await send.click()
     await expect(page.getByTestId("composer-attachment-sent")).toHaveText("Sent 1")
-    // With text but held: on iOS no send in the field, on Android a disabled one
+    // With text but held: on iOS no send in the field, on Android a disabled one; the text keeps the voice button away
+    await expect(page.getByTestId("composer-uploading-voice")).toHaveCount(0)
     if (platform === "ios") await expect(page.getByTestId("composer-uploading-send")).toHaveCount(0)
     else await expect(page.getByTestId("composer-uploading-send")).toBeDisabled()
     await page.getByTestId("composer-uploading").getByRole("textbox").press("Enter")

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "reaction-chip",
+  "type": "registry:ui",
+  "title": "Reaction Chip",
+  "description": "Plex UI ReactionChip: an emoji people answered a message with and how many gave it, in the accent where one's own is among them, who gave it on hover, in a wrapping group with an add button for an emoji picker.",
+  "dependencies": ["@plexui/ui"],
+  "registryDependencies": ["https://plexui.com/r/styles.json"],
+  "files": [
+    {
+      "path": "components/ui/reaction-chip.tsx",
+      "type": "registry:ui",
+      "content": "export { ReactionChip, ReactionChipAdd, ReactionChipGroup, formatReactionCount } from '@plexui/ui/components/ReactionChip';\nexport type { ReactionChipProps, ReactionChipGroupProps, ReactionChipAddProps, ReactionChipSize } from '@plexui/ui/components/ReactionChip';\n"
+    }
+  ],
+  "docs": "Import as `import { ReactionChip } from '@/components/ui/reaction-chip'`. See https://plexui.com/components/reaction-chip for full prop reference."
+}

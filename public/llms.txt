@@ -7,7 +7,7 @@ React Native and Expo (@plexui/react-native): the same component names and props
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 61
+Components: 62
 
 ## Setup
 
@@ -909,6 +909,26 @@ Props:
     - description (ReactNode) — Second line below the option's label, linked via aria-describedby
     - className (string) — Extra classes on the label element
 Examples: Overview, With Field, With Field error, Grouped sections, With Checkbox, Descriptions, Choice card, Card selection
+
+## Reaction Chip
+An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.
+Import: import { ReactionChip } from "@plexui/ui/components/ReactionChip"
+Docs: https://plexui.com/components/reaction-chip
+Props:
+  - emoji (ReactNode) — The emoji given: a character, or a picture of the app's own (named by aria-label then)
+  - count (number) — How many gave it, printed as a messenger prints it: 999, then 1K, 1.2K, 12.3K, 1.2M
+  - pressed (boolean) default: false — One's own is among them: the chip in the accent, with aria-pressed
+  - onPressedChange ((pressed: boolean) => void) — A press, with what it asks for: one's own added (true) or taken back (false). A click handler that calls preventDefault() stops it
+  - people (string[]) — Who gave it: a tooltip on hover, and the end of the chip's name ("🔥 2: Ada, You")
+  - size ("3xs" | "2xs" | "xs" | "sm") default: "2xs" — Height on the control scale; by default the group's
+  - disabled (boolean) default: false — Takes no presses
+  - className (string) — Applied to the button
+  ReactionChip.Group:
+    - size ("3xs" | "2xs" | "xs" | "sm") — The height of its chips and its Add
+  ReactionChip.Add:
+    - size ("3xs" | "2xs" | "xs" | "sm") default: "2xs" — By default the group's
+    - children (ReactNode) default: <EmojiAdd /> — Its symbol
+Examples: Overview
 
 ## Rolling Number
 "A number whose digits roll to a new value, as an odometer's do, for a count that changes while it is watched."

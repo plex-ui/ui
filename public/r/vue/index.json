@@ -463,6 +463,14 @@
       ]
     },
     {
+      "name": "reaction-chip",
+      "type": "registry:ui",
+      "description": "An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.",
+      "dependencies": [
+        "@plexui/vue"
+      ]
+    },
+    {
       "name": "rolling-number",
       "type": "registry:ui",
       "description": "\"A number whose digits roll to a new value, as an odometer's do, for a count that changes while it is watched.\"",

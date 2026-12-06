@@ -38,6 +38,7 @@ const componentLinks: FooterLink[] = [
   { label: 'Progress', href: '/components/progress' },
   { label: 'Progress Steps', href: '/components/progress-steps' },
   { label: 'Radio Group', href: '/components/radio-group' },
+  { label: 'Reaction Chip', href: '/components/reaction-chip' },
   { label: 'Segmented Control', href: '/components/segmented-control' },
   { label: 'Select', href: '/components/select' },
   { label: 'Separator', href: '/components/separator' },

@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.63.0 (2026-12-06)
+
+`@plexui/ui` 0.63.0, `@plexui/vue` 0.43.0, `@plexui/styles` 0.17.31 and `@plexui/react-native` 0.131.1. The chip's module and its token, and the avatar inks, are in styles 0.17.31, which ui, vue and react-native need.
+
+### Added
+
+- **A message's reactions** ([Reaction Chip](/components/reaction-chip), React, Vue): an emoji people answered a message with, with how many gave it, as a design tool's thread and a messenger draw it under the message.
+  - A chip is an outlined pill [`Button`](/components/button), 24px by default. It turns to the accent where one's own is among them (`pressed`, read as `aria-pressed`). A press asks to add one's own or take it back (`onPressedChange`, Vue `update:pressed`).
+  - `people` shows who gave it on hover and is read with the chip's name. The count is in tabular figures and prints as a messenger's does (1.2K, 12.3K, 1.2M; `formatReactionCount`, React Native's rule).
+  - [`ReactionChip.Group`](/components/reaction-chip) (Vue `ReactionChipGroup`) is a wrapping row named "Reactions" that gives one `size` to its chips.
+  - [`ReactionChip.Add`](/components/reaction-chip) (Vue `ReactionChipAdd`) is a round button at the row's end that opens the app's emoji picker, as a [`Popover.Trigger`](/components/popover) or with its click.
+  - Token: `--reaction-chip-group-gap`.
+
+### Fixed
+
+- **A solid avatar's initial in a person's hue** ([Avatar](/components/avatar), React, Vue; [Avatar](/react-native/components/avatar), React Native): the ink is the one that reads better on its hue, at 4.5:1 at least. It is black on every hue but indigo, where it stays white. Blue, purple, red, pink and brown had white at 3.1 to 4.1:1 (Codex on 0.62.31).
+- **A composer held while its attachments upload** ([`Composer`](/react-native/components/message), React Native): with text and `canSend={false}`, the voice button no longer takes the send's place. The text keeps it away, as `onVoice` says (Codex on 0.131.0).
+
 ## 0.62.31 (2026-12-06)
 
 `@plexui/ui` 0.62.31, `@plexui/vue` 0.42.29, `@plexui/styles` 0.17.30 and `@plexui/react-native` 0.131.0 (the hues are tokens in styles 0.17.30; ui, vue and react-native need it).

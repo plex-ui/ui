@@ -843,7 +843,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--avatar-overflow-font-size-scaling-three": "0.3",
       "--avatar-image-border-color": "light-dark(var(--alpha-04), var(--alpha-15))",
       "--avatar-person-1": "light-dark(#007aff, #0a84ff)",
-      "--avatar-person-1-ink": "#fff",
+      "--avatar-person-1-ink": "#000",
       "--avatar-person-1-soft": "light-dark(color-mix(in oklab, var(--avatar-person-1) 16%, white), color-mix(in oklab, var(--avatar-person-1) 25%, var(--gray-100)))",
       "--avatar-person-1-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-1), black 40%), color-mix(in oklab, var(--avatar-person-1), white 35%))",
       "--avatar-person-2": "light-dark(#ff9500, #ff9f0a)",
@@ -855,11 +855,11 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--avatar-person-3-soft": "light-dark(color-mix(in oklab, var(--avatar-person-3) 16%, white), color-mix(in oklab, var(--avatar-person-3) 25%, var(--gray-100)))",
       "--avatar-person-3-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-3), black 40%), color-mix(in oklab, var(--avatar-person-3), white 35%))",
       "--avatar-person-4": "light-dark(#af52de, #bf5af2)",
-      "--avatar-person-4-ink": "#fff",
+      "--avatar-person-4-ink": "#000",
       "--avatar-person-4-soft": "light-dark(color-mix(in oklab, var(--avatar-person-4) 16%, white), color-mix(in oklab, var(--avatar-person-4) 25%, var(--gray-100)))",
       "--avatar-person-4-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-4), black 40%), color-mix(in oklab, var(--avatar-person-4), white 35%))",
       "--avatar-person-5": "light-dark(#ff3b30, #ff453a)",
-      "--avatar-person-5-ink": "#fff",
+      "--avatar-person-5-ink": "#000",
       "--avatar-person-5-soft": "light-dark(color-mix(in oklab, var(--avatar-person-5) 16%, white), color-mix(in oklab, var(--avatar-person-5) 25%, var(--gray-100)))",
       "--avatar-person-5-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-5), black 40%), color-mix(in oklab, var(--avatar-person-5), white 35%))",
       "--avatar-person-6": "light-dark(#30b0c7, #40c8e0)",
@@ -867,7 +867,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--avatar-person-6-soft": "light-dark(color-mix(in oklab, var(--avatar-person-6) 16%, white), color-mix(in oklab, var(--avatar-person-6) 25%, var(--gray-100)))",
       "--avatar-person-6-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-6), black 40%), color-mix(in oklab, var(--avatar-person-6), white 35%))",
       "--avatar-person-7": "light-dark(#ff2d55, #ff375f)",
-      "--avatar-person-7-ink": "#fff",
+      "--avatar-person-7-ink": "#000",
       "--avatar-person-7-soft": "light-dark(color-mix(in oklab, var(--avatar-person-7) 16%, white), color-mix(in oklab, var(--avatar-person-7) 25%, var(--gray-100)))",
       "--avatar-person-7-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-7), black 40%), color-mix(in oklab, var(--avatar-person-7), white 35%))",
       "--avatar-person-8": "light-dark(#ffcc00, #ffd60a)",
@@ -883,7 +883,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--avatar-person-10-soft": "light-dark(color-mix(in oklab, var(--avatar-person-10) 16%, white), color-mix(in oklab, var(--avatar-person-10) 25%, var(--gray-100)))",
       "--avatar-person-10-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-10), black 40%), color-mix(in oklab, var(--avatar-person-10), white 35%))",
       "--avatar-person-11": "light-dark(#a2845e, #ac8e68)",
-      "--avatar-person-11-ink": "#fff",
+      "--avatar-person-11-ink": "#000",
       "--avatar-person-11-soft": "light-dark(color-mix(in oklab, var(--avatar-person-11) 16%, white), color-mix(in oklab, var(--avatar-person-11) 25%, var(--gray-100)))",
       "--avatar-person-11-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-11), black 40%), color-mix(in oklab, var(--avatar-person-11), white 35%))",
       "--avatar-person-12": "light-dark(#32ade6, #64d2ff)",
@@ -1376,6 +1376,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--radio-group-indicator-background-color": "var(--color-background-primary-solid)",
       "--radio-group-indicator-hole-size": "0.375rem",
       "--radio-group-indicator-hole-background-color": "var(--color-text-primary-solid)",
+      "--reaction-chip-group-gap": "spacing(1)",
       "--segmented-control-gap": "2px",
       "--segmented-control-gutter": "2px",
       "--segmented-control-background": "light-dark(var(--gray-100), var(--alpha-08))",
@@ -1740,7 +1741,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1556,
+    "order": 1557,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1772,7 +1773,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1577,
+    "order": 1578,
     "when": {
       "maxWidth": 767
     },
@@ -1804,7 +1805,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1593,
+    "order": 1594,
     "when": {
       "maxWidth": 767
     },
@@ -1852,7 +1853,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1625,
+    "order": 1626,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1869,7 +1870,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1629,
+    "order": 1630,
     "when": {
       "scheme": "dark"
     },
@@ -1889,7 +1890,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1640,
+    "order": 1641,
     "when": {
       "maxWidth": 767
     },
@@ -1906,7 +1907,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1667,
+    "order": 1668,
     "when": {
       "maxWidth": 767
     },
@@ -2399,7 +2400,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2240,
+    "order": 2241,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2417,7 +2418,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2241,
+    "order": 2242,
     "when": {
       "maxWidth": 575
     },
@@ -2509,7 +2510,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-overflow-font-size-scaling-three": 0.3,
     "--avatar-overflow-font-size-scaling-two": 0.37,
     "--avatar-person-1": "#007aff",
-    "--avatar-person-1-ink": "#ffffff",
+    "--avatar-person-1-ink": "#000000",
     "--avatar-person-1-soft": "#dcebff",
     "--avatar-person-1-soft-ink": "#003a80",
     "--avatar-person-10": "#00c7be",
@@ -2517,7 +2518,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-person-10-soft": "#e3f7f4",
     "--avatar-person-10-soft-ink": "#00625e",
     "--avatar-person-11": "#a2845e",
-    "--avatar-person-11-ink": "#ffffff",
+    "--avatar-person-11-ink": "#000000",
     "--avatar-person-11-soft": "#f0ebe4",
     "--avatar-person-11-soft-ink": "#4f3f2b",
     "--avatar-person-12": "#32ade6",
@@ -2533,11 +2534,11 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-person-3-soft": "#e4f7e5",
     "--avatar-person-3-soft-ink": "#156228",
     "--avatar-person-4": "#af52de",
-    "--avatar-person-4-ink": "#ffffff",
+    "--avatar-person-4-ink": "#000000",
     "--avatar-person-4-soft": "#f3e5fc",
     "--avatar-person-4-soft-ink": "#56256f",
     "--avatar-person-5": "#ff3b30",
-    "--avatar-person-5-ink": "#ffffff",
+    "--avatar-person-5-ink": "#000000",
     "--avatar-person-5-soft": "#ffe4df",
     "--avatar-person-5-soft-ink": "#801913",
     "--avatar-person-6": "#30b0c7",
@@ -2545,7 +2546,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-person-6-soft": "#e2f3f6",
     "--avatar-person-6-soft-ink": "#135662",
     "--avatar-person-7": "#ff2d55",
-    "--avatar-person-7-ink": "#ffffff",
+    "--avatar-person-7-ink": "#000000",
     "--avatar-person-7-soft": "#ffe3e3",
     "--avatar-person-7-soft-ink": "#801126",
     "--avatar-person-8": "#ffcc00",
@@ -3803,6 +3804,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--radius-sm": 6,
     "--radius-xl": 12,
     "--radius-xs": 4,
+    "--reaction-chip-group-gap": 4,
     "--red-100": "#ffa4a2",
     "--red-1000": "#1f0909",
     "--red-200": "#ff8583",
@@ -4372,7 +4374,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-overflow-font-size-scaling-three": 0.3,
     "--avatar-overflow-font-size-scaling-two": 0.37,
     "--avatar-person-1": "#0a84ff",
-    "--avatar-person-1-ink": "#ffffff",
+    "--avatar-person-1-ink": "#000000",
     "--avatar-person-1-soft": "#1f324b",
     "--avatar-person-1-soft-ink": "#74b2ff",
     "--avatar-person-10": "#63e6e2",
@@ -4380,7 +4382,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-person-10-soft": "#2e4544",
     "--avatar-person-10-soft-ink": "#a4efec",
     "--avatar-person-11": "#ac8e68",
-    "--avatar-person-11-ink": "#ffffff",
+    "--avatar-person-11-ink": "#000000",
     "--avatar-person-11-soft": "#39322b",
     "--avatar-person-11-soft-ink": "#c9b59c",
     "--avatar-person-12": "#64d2ff",
@@ -4396,11 +4398,11 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-person-3-soft": "#264129",
     "--avatar-person-3-soft-ink": "#8ce396",
     "--avatar-person-4": "#bf5af2",
-    "--avatar-person-4-ink": "#ffffff",
+    "--avatar-person-4-ink": "#000000",
     "--avatar-person-4-soft": "#3d2a48",
     "--avatar-person-4-soft-ink": "#d699fa",
     "--avatar-person-5": "#ff453a",
-    "--avatar-person-5-ink": "#ffffff",
+    "--avatar-person-5-ink": "#000000",
     "--avatar-person-5-soft": "#4c2823",
     "--avatar-person-5-soft-ink": "#ff9182",
     "--avatar-person-6": "#40c8e0",
@@ -4408,7 +4410,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--avatar-person-6-soft": "#283f43",
     "--avatar-person-6-soft-ink": "#91dceb",
     "--avatar-person-7": "#ff375f",
-    "--avatar-person-7-ink": "#ffffff",
+    "--avatar-person-7-ink": "#000000",
     "--avatar-person-7-soft": "#4c2629",
     "--avatar-person-7-soft-ink": "#ff8b95",
     "--avatar-person-8": "#ffd60a",
@@ -5666,6 +5668,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--radius-sm": 6,
     "--radius-xl": 12,
     "--radius-xs": 4,
+    "--reaction-chip-group-gap": 4,
     "--red-100": "#ffa4a2",
     "--red-1000": "#1f0909",
     "--red-200": "#ff8583",

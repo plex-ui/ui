@@ -1,0 +1,21 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "reaction-chip",
+  "type": "registry:ui",
+  "title": "Reaction Chip",
+  "description": "An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.",
+  "dependencies": [
+    "@plexui/vue"
+  ],
+  "registryDependencies": [
+    "https://plexui.com/r/vue/styles.json"
+  ],
+  "files": [
+    {
+      "path": "components/ui/reaction-chip/index.ts",
+      "type": "registry:ui",
+      "content": "export * from \"@plexui/vue/components/ReactionChip\"\n"
+    }
+  ],
+  "docs": "Import as `import { ReactionChip, ReactionChipAdd, ReactionChipGroup } from '@/components/ui/reaction-chip'`. See https://plexui.com/vue/components/reaction-chip for props and examples."
+}

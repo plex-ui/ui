@@ -1264,7 +1264,7 @@ export function ProbesScreen() {
         {[0, 1, 2, 7, 12].map((person) => (
           <Avatar key={`soft-${person}`} name="Ada" person={person} size={32} testID={`avatar-person-soft-${person}`} />
         ))}
-        {[0, 7].map((person) => (
+        {[0, 7, 8].map((person) => (
           <Avatar key={`solid-${person}`} name="Ada" person={person} variant="solid" size={32} testID={`avatar-person-solid-${person}`} />
         ))}
         <Avatar name="Ada" person="user_42" size={32} testID="avatar-person-id" />
@@ -1305,7 +1305,7 @@ function ComposerAttachmentProbe() {
   return (
     <View style={{ gap: 8 }}>
       <Composer value={text} onChangeText={setText} canSend onSend={() => setSent((count) => count + 1)} onVoice={() => {}} testID="composer-attachment" />
-      <Composer value="Caption" onChangeText={() => {}} canSend={false} onSend={() => setSent((count) => count + 100)} testID="composer-uploading" />
+      <Composer value="Caption" onChangeText={() => {}} canSend={false} onSend={() => setSent((count) => count + 100)} onVoice={() => {}} testID="composer-uploading" />
       <Text variant="footnote" color="secondary" testID="composer-attachment-sent">{`Sent ${sent}`}</Text>
     </View>
   )

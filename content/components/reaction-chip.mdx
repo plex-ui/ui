@@ -1,0 +1,79 @@
+---
+title: Reaction Chip
+description: An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.
+metaDescription: React reaction chip component for a message's emoji reactions, with a count, a pressed state for one's own reaction, who reacted on hover and an add button for an emoji picker
+---
+
+import { ReactionChipOverviewDemo } from "@/components/docs/ReactionChipDemos"
+
+<UsageBlock>{`import { ReactionChip } from "@plexui/ui/components/ReactionChip";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>A message's reactions as a design tool's thread and a messenger draw them under the message: each emoji once, with how many gave it. A chip is an outlined pill <code>Button</code>, in the accent where one's own is among them (<code>pressed</code>, read as <code>aria-pressed</code>). A press asks to add one's own or take it back (<code>onPressedChange</code>); the app keeps the counts. <code>people</code> shows who gave it on hover, and is read with the chip's name. <code>ReactionChip.Group</code> sets the row: it wraps, gives one <code>size</code> to its chips, and is named "Reactions". <code>ReactionChip.Add</code> at its end opens the app's emoji picker; here, a popover of quick reactions.</>} code={`const [reactions, setReactions] = useState(initialReactions);
+
+<ReactionChip.Group[[^size=2xs]] size="[[size]]"[[/size=2xs]]>
+  {reactions.map((reaction) => (
+    <ReactionChip
+      key={reaction.emoji}
+      emoji={reaction.emoji}
+      count={reaction.people.length}
+      pressed={reaction.people.includes(me)}
+      people={reaction.people}
+      onPressedChange={(pressed) => toggle(reaction.emoji, pressed)}
+    />
+  ))}
+  <Popover>
+    <Popover.Trigger>
+      <ReactionChip.Add />
+    </Popover.Trigger>
+    <Popover.Content side="bottom" align="start" minWidth="auto">
+      <EmojiPicker onPick={(emoji) => toggle(emoji, true)} />
+    </Popover.Content>
+  </Popover>
+</ReactionChip.Group>`} codeValues={{ size: "2xs" }} previewMinHeight={180}>
+  <ReactionChipOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### ReactionChip
+
+<PropsTable data={[
+  { prop: "emoji", type: "ReactNode", description: "The emoji given: a character, or a picture of the app's own (named by aria-label then)" },
+  { prop: "count", type: "number", description: "How many gave it, printed as a messenger prints it: 999, then 1K, 1.2K, 12.3K, 1.2M" },
+  { prop: "pressed", type: "boolean", default: "false", description: "One's own is among them: the chip in the accent, with aria-pressed" },
+  { prop: "onPressedChange", type: "(pressed: boolean) => void", description: "A press, with what it asks for: one's own added (true) or taken back (false). A click handler that calls preventDefault() stops it" },
+  { prop: "people", type: "string[]", description: "Who gave it: a tooltip on hover, and the end of the chip's name (\"🔥 2: Ada, You\")" },
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', default: '"2xs"', description: "Height on the control scale; by default the group's" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Takes no presses" },
+  { prop: "className", type: "string", description: "Applied to the button" },
+]} />
+
+Other button attributes (`aria-label`, `onClick`, `ref`, ...) are forwarded. `formatReactionCount(count)` is exported, the same rule as React Native's.
+
+### ReactionChip.Group
+
+<PropsTable data={[
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', description: "The height of its chips and its Add" },
+]} />
+
+A `<div role="group">` named "Reactions" (`aria-label` names it otherwise); other attributes are forwarded.
+
+### ReactionChip.Add
+
+<PropsTable data={[
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', default: '"2xs"', description: "By default the group's" },
+  { prop: "children", type: "ReactNode", default: "<EmojiAdd />", description: "Its symbol" },
+]} />
+
+A round outlined `Button`, named "Add reaction" by default. It forwards its attributes and ref, so it can be a `Popover.Trigger` or a `Menu.Trigger`.
+
+## Styling
+
+ReactionChip is a `Button` and takes its tokens (`--button-*`); it adds these:
+
+- `--reaction-chip-group-gap`: between the chips of a group, in its row and between its lines (defaults to `spacing(1)`)
+- `--reaction-chip-emoji-size`: the emoji's size (defaults to the button's symbol size, `--button-icon-size`)

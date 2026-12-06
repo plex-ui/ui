@@ -112,6 +112,7 @@ import {
 import { PageControl } from '@plexui/vue/components/PageControl';
 import { Popover, PopoverContent, PopoverTrigger } from '@plexui/vue/components/Popover';
 import { Progress } from '@plexui/vue/components/Progress';
+import { ReactionChip, ReactionChipAdd, ReactionChipGroup } from '@plexui/vue/components/ReactionChip';
 import {
   ProgressSteps,
   ProgressStepsDescription,
@@ -368,6 +369,9 @@ const components: Record<string, Component> = {
   ProgressStepsTitle,
   RadioGroup,
   RadioGroupItem,
+  ReactionChip,
+  ReactionChipAdd,
+  ReactionChipGroup,
   RollingNumber,
   SegmentedControl,
   SegmentedControlOption,

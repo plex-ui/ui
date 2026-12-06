@@ -7,7 +7,7 @@ Every example's code: https://plexui.com/llms-vue-full.txt
 
 Install: npm install @plexui/vue @plexui/styles
 Docs: https://plexui.com
-Components: 61
+Components: 62
 
 ## Setup
 
@@ -1359,6 +1359,27 @@ Props:
   - url-transform ((url: string) => string) — Rewrites URLs; the default drops unsafe protocols (javascript:) and keeps tel: and sms:
   - class (string) — Applied to the wrapping element
 Examples: Overview, Math
+
+## Reaction Chip
+An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.
+Import: import { ReactionChip, ReactionChipAdd, ReactionChipGroup } from "@plexui/vue/components/ReactionChip"
+Docs: https://plexui.com/vue/components/reaction-chip
+Props:
+  - emoji (string) — The emoji given, a character; the emoji slot takes a picture of the app's own (named by aria-label then)
+  - count (number) — How many gave it, printed as a messenger prints it: 999, then 1K, 1.2K, 12.3K, 1.2M
+  - pressed (boolean) default: false — One's own is among them: the chip in the accent, with aria-pressed. v-model:pressed
+  - update:pressed ((pressed: boolean) => void) — A press, with what it asks for: one's own added (true) or taken back (false). A click listener that calls preventDefault() stops it
+  - people (string[]) — Who gave it: a tooltip on hover, and the end of the chip's name ("🔥 2: Ada, You")
+  - size ("3xs" | "2xs" | "xs" | "sm") default: "2xs" — Height on the control scale; by default the group's
+  - disabled (boolean) default: false — Takes no presses
+  - class (string) — Applied to the button
+  - emoji slot (VNode[]) — A picture in place of the emoji character
+  ReactionChipGroup:
+    - size ("3xs" | "2xs" | "xs" | "sm") — The height of its chips and its add
+  ReactionChipAdd:
+    - size ("3xs" | "2xs" | "xs" | "sm") default: "2xs" — By default the group's
+    - default slot (VNode[]) default: <EmojiAdd /> — Its symbol
+Examples: Overview
 
 ## Rolling Number
 "A number whose digits roll to a new value, as an odometer's do, for a count that changes while it is watched."

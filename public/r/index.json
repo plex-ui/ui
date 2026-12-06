@@ -34,6 +34,12 @@
       "dependencies": ["@plexui/ui"]
     },
     {
+      "name": "reaction-chip",
+      "type": "registry:ui",
+      "description": "Emoji reaction with its count under a message, in the accent where one's own is among them.",
+      "dependencies": ["@plexui/ui"]
+    },
+    {
       "name": "badge",
       "type": "registry:ui",
       "description": "Status indicator badge.",

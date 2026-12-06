@@ -1,0 +1,137 @@
+---
+title: Reaction Chip
+description: An emoji people answered a message with, with how many gave it, in the accent where one's own is among them.
+metaDescription: Vue 3 reaction chip component for a message's emoji reactions, with a count, a pressed state for one's own reaction, who reacted on hover and an add button for an emoji picker
+---
+
+import { VueDemo } from "@/components/docs/vue/VueDemo"
+
+export const overviewControls = [
+  { name: "size", type: "select", options: ["3xs", "2xs", "xs", "sm"], default: "2xs" },
+]
+
+export const overviewState = {
+  reactions: [
+    { emoji: "🔥", people: ["Ada Lovelace", "You"] },
+    { emoji: "👀", people: ["Ben Ito", "Chloé Martin", "Dev Patel"] },
+    { emoji: "🎉", people: ["Ada Lovelace"] },
+  ],
+  picking: false,
+}
+
+export const overviewContext = {
+  me: "You",
+  quick: [
+    { emoji: "👍", name: "Thumbs up" },
+    { emoji: "❤️", name: "Heart" },
+    { emoji: "😂", name: "Laughing" },
+    { emoji: "🔥", name: "Fire" },
+    { emoji: "🎉", name: "Party" },
+    { emoji: "👀", name: "Eyes" },
+  ],
+}
+
+export const overview = `<ReactionChipGroup :size="size" class="max-w-80">
+  <ReactionChip
+    v-for="reaction in reactions"
+    :key="reaction.emoji"
+    :emoji="reaction.emoji"
+    :count="reaction.people.length"
+    :pressed="reaction.people.includes(me)"
+    :people="reaction.people"
+    @update:pressed="(pressed) => (reactions = reactions.map((r) => (r.emoji !== reaction.emoji ? r : { ...r, people: pressed ? [...r.people, me] : r.people.filter((person) => person !== me) })).filter((r) => r.people.length > 0))"
+  />
+  <Popover v-model:open="picking">
+    <PopoverTrigger>
+      <ReactionChipAdd />
+    </PopoverTrigger>
+    <PopoverContent side="bottom" align="start" min-width="auto">
+      <div class="flex gap-1 p-1.5">
+        <Button
+          v-for="item in quick"
+          :key="item.emoji"
+          color="secondary"
+          variant="ghost"
+          size="sm"
+          uniform
+          :aria-label="item.name"
+          @click="reactions = reactions.some((r) => r.emoji === item.emoji) ? reactions.map((r) => (r.emoji !== item.emoji || r.people.includes(me) ? r : { ...r, people: [...r.people, me] })) : [...reactions, { emoji: item.emoji, people: [me] }]; picking = false"
+        >
+          <span aria-hidden="true">{{ item.emoji }}</span>
+        </Button>
+      </div>
+    </PopoverContent>
+  </Popover>
+</ReactionChipGroup>`
+
+export const overviewCode = `<ReactionChipGroup[[^size=2xs]] size="[[size]]"[[/size=2xs]]>
+  <ReactionChip
+    v-for="reaction in reactions"
+    :key="reaction.emoji"
+    :emoji="reaction.emoji"
+    :count="reaction.people.length"
+    :pressed="reaction.people.includes(me)"
+    :people="reaction.people"
+    @update:pressed="(pressed) => toggle(reaction.emoji, pressed)"
+  />
+  <Popover>
+    <PopoverTrigger>
+      <ReactionChipAdd />
+    </PopoverTrigger>
+    <PopoverContent side="bottom" align="start" min-width="auto">
+      <EmojiPicker @pick="(emoji) => toggle(emoji, true)" />
+    </PopoverContent>
+  </Popover>
+</ReactionChipGroup>`
+
+<UsageBlock>{`import { ReactionChip, ReactionChipAdd, ReactionChipGroup } from "@plexui/vue/components/ReactionChip";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>A message's reactions as a design tool's thread and a messenger draw them under the message: each emoji once, with how many gave it. A chip is an outlined pill <code>Button</code>, in the accent where one's own is among them (<code>pressed</code>, read as <code>aria-pressed</code>). A press asks to add one's own or take it back (<code>update:pressed</code>); the app keeps the counts. <code>people</code> shows who gave it on hover, and is read with the chip's name. <code>ReactionChipGroup</code> sets the row: it wraps, gives one <code>size</code> to its chips, and is named "Reactions". <code>ReactionChipAdd</code> at its end opens the app's emoji picker; here, a popover of quick reactions.</>} code={overviewCode} codeValues={{ size: "2xs" }} previewMinHeight={180}>
+  <VueDemo stageClassName="flex-1 flex items-center justify-center py-12 w-full" template={overview} controls={overviewControls} state={overviewState} context={overviewContext} />
+</ComponentPreview>
+
+## API
+
+### ReactionChip
+
+<PropsTable data={[
+  { prop: "emoji", type: "string", description: "The emoji given, a character; the emoji slot takes a picture of the app's own (named by aria-label then)" },
+  { prop: "count", type: "number", description: "How many gave it, printed as a messenger prints it: 999, then 1K, 1.2K, 12.3K, 1.2M" },
+  { prop: "pressed", type: "boolean", default: "false", description: "One's own is among them: the chip in the accent, with aria-pressed. v-model:pressed" },
+  { prop: "update:pressed", type: "(pressed: boolean) => void", description: "A press, with what it asks for: one's own added (true) or taken back (false). A click listener that calls preventDefault() stops it" },
+  { prop: "people", type: "string[]", description: "Who gave it: a tooltip on hover, and the end of the chip's name (\"🔥 2: Ada, You\")" },
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', default: '"2xs"', description: "Height on the control scale; by default the group's" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Takes no presses" },
+  { prop: "class", type: "string", description: "Applied to the button" },
+  { prop: "emoji slot", type: "VNode[]", description: "A picture in place of the emoji character" },
+]} />
+
+Other button attributes (`aria-label`, `id`, ...) fall through to it. `formatReactionCount(count)` is exported, the same rule as React Native's.
+
+### ReactionChipGroup
+
+<PropsTable data={[
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', description: "The height of its chips and its add" },
+]} />
+
+React's `ReactionChip.Group`. A `<div role="group">` named "Reactions" (`aria-label` names it otherwise); attributes fall through to it.
+
+### ReactionChipAdd
+
+<PropsTable data={[
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', default: '"2xs"', description: "By default the group's" },
+  { prop: "default slot", type: "VNode[]", default: "<EmojiAdd />", description: "Its symbol" },
+]} />
+
+React's `ReactionChip.Add`. A round outlined `Button`, named "Add reaction" by default; attributes fall through to it, so it can be a `PopoverTrigger` or a `MenuTrigger`.
+
+## Styling
+
+ReactionChip is a `Button` and takes its tokens (`--button-*`); it adds these:
+
+- `--reaction-chip-group-gap`: between the chips of a group, in its row and between its lines (defaults to `spacing(1)`)
+- `--reaction-chip-emoji-size`: the emoji's size (defaults to the button's symbol size, `--button-icon-size`)

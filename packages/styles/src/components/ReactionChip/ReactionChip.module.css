@@ -1,0 +1,33 @@
+/* =============================================
+  ReactionChip: an outlined Button (the look is the Button's own: secondary, in the info color with its selected fill
+  where one's own is among them); here only what a reaction adds to it
+============================================= */
+.ReactionChip {
+  /* Figures of one width, so a chip keeps its width as its count goes up and down */
+  font-variant-numeric: tabular-nums;
+}
+
+/* The emoji at the button's symbol size, on the count's line */
+.Emoji {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--reaction-chip-emoji-size, var(--button-icon-size));
+  line-height: 1;
+
+  & > :where(img, svg) {
+    width: 1em;
+    height: 1em;
+  }
+}
+
+.Count {
+  min-width: 0;
+}
+
+/* A message's chips in a row that wraps, the Add at its end */
+.Group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--reaction-chip-group-gap);
+}

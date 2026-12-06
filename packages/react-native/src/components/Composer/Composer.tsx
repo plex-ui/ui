@@ -510,7 +510,7 @@ function ComposerRoot({
 
   // A voice message while the field is empty: the end button on Android, a glass circle after the field on iOS; with
   // text it goes, as the messenger's slides off the screen, and the field runs on to the composer's end, the send in it
-  const voice = onVoice != null && !sendable
+  const voice = onVoice != null && !hasText && !sendable
   const voiceButton = !voice ? null : android ? (
     <Pressable
       accessibilityRole="button"

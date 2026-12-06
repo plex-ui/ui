@@ -63,6 +63,7 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
       'data-table',
       'kbd',
       'markdown',
+      'reaction-chip',
       'rolling-number',
       'separator',
       'sortable',
