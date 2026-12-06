@@ -121,6 +121,16 @@ export { OTPInput, type OTPInputProps } from "./components/OTPInput/OTPInput"
 export { PhoneInput, type CountryCode, type PhoneDetails, type PhoneInputProps } from "./components/PhoneInput/PhoneInput"
 export { Select, type SelectGroup, type SelectOption, type SelectProps } from "./components/Select/Select"
 export { MEDIA_MARK, MediaMark, type MediaMarkPlacement, type MediaMarkProps } from "./components/MediaMark/MediaMark"
+export {
+  ATTACHMENT,
+  Attachment,
+  AttachmentGroup,
+  formatFileSize,
+  type AttachmentGroupLayout,
+  type AttachmentGroupProps,
+  type AttachmentProps,
+} from "./components/Attachment/Attachment"
+export { ImageViewer, type ImageViewerImage, type ImageViewerProps } from "./components/ImageViewer/ImageViewer"
 export { Menu, type MenuContentProps, type MenuItemProps, type MenuProps } from "./components/Menu/Menu"
 export {
   ACCESSORY_EMOJI_PANEL,

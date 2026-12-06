@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { createElement, useEffect, useState } from "react"
 import { afterEach, describe, expect, test } from "vitest"
 import { defineComponent, h, ref } from "vue"
-import { MentionList as RMentionList, mentionListFilter as reactFilter, mentionMatch as reactMatch } from "../../packages/ui/src/components/MentionList"
-import { MentionList, mentionListFilter as vueFilter, mentionMatch as vueMatch } from "../../packages/vue/src/components/MentionList"
+import { Dialog as ReactDialog } from "../../packages/ui/src/components/Dialog"
+import { MentionList as RMentionList, mentionListFilter as reactFilter, mentionMatch as reactMatch, replaceFieldText as reactReplace } from "../../packages/ui/src/components/MentionList"
+import { Dialog, DialogContent, DialogTitle } from "../../packages/vue/src/components/Dialog"
+import { MentionList, mentionListFilter as vueFilter, mentionMatch as vueMatch, replaceFieldText as vueReplace } from "../../packages/vue/src/components/MentionList"
 import { flushVue, mountVue } from "./harness"
 import { serializeDom } from "./normalize"
 
@@ -211,18 +213,12 @@ describe("MentionList parity", () => {
     await type("see #d")
     const channels = document.querySelector('[role="listbox"][aria-label="Channels"]')
     log.push(`nested: ${lists()} controls=${field().getAttribute("aria-controls") === channels?.id} expanded=${field().getAttribute("aria-expanded")} active=${field().getAttribute("aria-activedescendant") === channels?.querySelector('[aria-selected="true"]')?.id}`)
-    let heard = 0
-    const listen = () => heard++
-    document.addEventListener("pointerdown", listen)
-    document.addEventListener("click", listen)
     const option = channels!.querySelector<HTMLElement>('[role="option"]')!
     fireEvent.pointerDown(option)
     fireEvent.mouseDown(option)
     fireEvent.click(option)
     await flush()
-    document.removeEventListener("pointerdown", listen)
-    document.removeEventListener("click", listen)
-    log.push(`pressed: "${field().value}" the page heard ${heard}`)
+    log.push(`pressed: "${field().value}"`)
     mounted.unmount()
     return log
   }
@@ -291,7 +287,142 @@ describe("MentionList parity", () => {
       'swapped: none "Different draft"',
       'swapped under the keys: put in false, the field heard Enter',
       "nested: Channels controls=true expanded=true active=true",
-      'pressed: "see #design " the page heard 0',
+      'pressed: "see #design "',
     ])
   })
+
+  test("empty text deletes the range, and an option whose insert is empty is taken", async () => {
+    for (const replace of [reactReplace, vueReplace]) {
+      const field = document.createElement("textarea")
+      document.body.append(field)
+      field.value = "Hi @a"
+      const took = replace(field, 3, 5, "")
+      expect([took, field.value]).toEqual([true, "Hi "])
+      field.maxLength = 3
+      expect([replace(field, 3, 3, "x"), field.value]).toEqual([false, "Hi "])
+      field.remove()
+    }
+    const run = async (flush: () => Promise<void>, mount: (picked: string[]) => () => void) => {
+      const picked: string[] = []
+      const unmount = mount(picked)
+      await flush()
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      const field = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]')!
+      field.focus()
+      fireEvent.input(field, { target: { value: "Hi /cl", selectionStart: 6, selectionEnd: 6 } })
+      await flush()
+      fireEvent.keyDown(field, { key: "Enter" })
+      await flush()
+      const result = `"${field.value}" picked ${picked.join(",")}`
+      unmount()
+      return result
+    }
+    const COMMANDS = [{ id: "clear", label: "clear" }]
+    const react = await run(
+      async () => {
+        await act(async () => {})
+      },
+      (picked) => {
+        const Field = () => {
+          const [value, setValue] = useState("")
+          return createElement(
+            RMentionList,
+            { "trigger": "/", "items": COMMANDS, "insert": () => "", "onSelect": (item: { id: string }) => picked.push(item.id), "aria-label": "Commands" },
+            createElement("textarea", { "aria-label": "Comment", value, "onChange": (event: { target: HTMLTextAreaElement }) => setValue(event.target.value) }),
+          )
+        }
+        return render(createElement(Field)).unmount
+      },
+    )
+    const vue = await run(flushVue, (picked) => {
+      const Field = defineComponent(() => {
+        const text = ref("")
+        return () =>
+          h(MentionList as never, { "trigger": "/", "items": COMMANDS, "insert": () => "", "onSelect": (item: { id: string }) => picked.push(item.id), "aria-label": "Commands" }, () =>
+            h("textarea", { "aria-label": "Comment", "value": text.value, "onInput": (event: Event) => (text.value = (event.target as HTMLTextAreaElement).value) }),
+          )
+      })
+      return mountVue(() => h(Field)).unmount
+    })
+    expect(vue).toBe(react)
+    expect(react).toBe('"Hi " picked clear')
+  })
+
+  test("in a dialog: a press on an option keeps it open, and the next press outside closes it", async () => {
+    const dialogOpen = () => !!document.querySelector('[role="dialog"]')
+    const press = (target: Element) => {
+      fireEvent.pointerDown(target, { pointerType: "mouse" })
+      fireEvent.mouseDown(target)
+      fireEvent.pointerUp(target, { pointerType: "mouse" })
+      fireEvent.mouseUp(target)
+      fireEvent.click(target)
+    }
+    const run = async (flush: () => Promise<void>, mount: () => () => void) => {
+      const unmount = mount()
+      await flush()
+      // Past the dialog's guard against the press that opened it
+      await new Promise((resolve) => setTimeout(resolve, 340))
+      const field = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]')!
+      field.focus()
+      fireEvent.input(field, { target: { value: "Hi @a", selectionStart: 5, selectionEnd: 5 } })
+      await flush()
+      await act(async () => press(document.querySelector('[role="listbox"] [role="option"]')!))
+      await flush()
+      const log = [`option: "${field.value}" open ${dialogOpen()}`]
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+      await act(async () => press(document.querySelector('[class~="Overlay"]')!))
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+      await flush()
+      log.push(`outside: open ${dialogOpen()}`)
+      unmount()
+      return log
+    }
+    const react = await run(
+      async () => {
+        await act(async () => {})
+      },
+      () => {
+        const Example = () => {
+          const [open, setOpen] = useState(true)
+          const [value, setValue] = useState("")
+          return createElement(
+            ReactDialog,
+            { open, onOpenChange: setOpen },
+            createElement(
+              ReactDialog.Content,
+              null,
+              createElement(ReactDialog.Title, null, "Comment"),
+              createElement(
+                RMentionList,
+                { items: PEOPLE },
+                createElement("textarea", { "aria-label": "Comment", value, "onChange": (event: { target: HTMLTextAreaElement }) => setValue(event.target.value) }),
+              ),
+            ),
+          )
+        }
+        return render(createElement(Example)).unmount
+      },
+    )
+    cleanup()
+    const vue = await run(flushVue, () => {
+      const open = ref(true)
+      const text = ref("")
+      return mountVue(() =>
+        h(Dialog, { "open": open.value, "onUpdate:open": (next: boolean) => (open.value = next) }, {
+          default: () =>
+            h(DialogContent, null, {
+              default: () => [
+                h(DialogTitle, null, { default: () => "Comment" }),
+                h(MentionList as never, { items: PEOPLE }, () =>
+                  h("textarea", { "aria-label": "Comment", "value": text.value, "onInput": (event: Event) => (text.value = (event.target as HTMLTextAreaElement).value) }),
+                ),
+              ],
+            }),
+        }),
+      ).unmount
+    })
+    expect(vue).toEqual(react)
+    expect(react).toEqual(['option: "Hi @Ada Lovelace " open true', "outside: open false"])
+  })
+
 })

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { controlsTableStyle, Segments } from './ButtonDemos';
 import { Attachment, AttachmentGroup } from '@plexui/ui/components/Attachment';
 import { Clip } from '@plexui/ui/components/Icon';
@@ -33,15 +33,29 @@ export function AttachmentOverviewDemo() {
   const [viewing, setViewing] = useState<number | null>(null);
   const [text, setText] = useState('');
   const input = useRef<HTMLInputElement | null>(null);
+  // The URLs made here for pictures: one goes as its picture is removed, the rest as the demo leaves
+  const made = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = made.current;
+    return () => {
+      for (const src of urls) URL.revokeObjectURL(src);
+      urls.clear();
+    };
+  }, []);
 
   // A picture gets a URL of its own here, which the viewer opens too; any other file shows its symbol, name and size
   // The files taken at once: a picker's, a paste's and a drop's lists empty after their event
   const add = (files: Iterable<File>) => {
-    const added = [...files].map((file) => keyed(file.type.startsWith('image/') ? { src: URL.createObjectURL(file), name: file.name } : { file, name: file.name }));
+    const added = [...files].map((file) => {
+      if (!file.type.startsWith('image/')) return keyed({ file, name: file.name });
+      const src = URL.createObjectURL(file);
+      made.current.add(src);
+      return keyed({ src, name: file.name });
+    });
     setAttached((now) => [...now, ...added]);
   };
   const remove = (item: Attached) => {
-    if (item.src?.startsWith('blob:')) URL.revokeObjectURL(item.src);
+    if (item.src && made.current.delete(item.src)) URL.revokeObjectURL(item.src);
     setAttached((now) => now.filter((other) => other.key !== item.key));
   };
   const pictures = attached.filter((item) => item.src);

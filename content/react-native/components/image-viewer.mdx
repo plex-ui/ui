@@ -1,0 +1,58 @@
+---
+title: Image Viewer
+description: "Pictures over the app, one at a time, edge to edge on the dark theme: a swipe goes from one to the next, a bar holds the close and the count."
+metaDescription: "ImageViewer for React Native: a message's pictures over the app, paged edge to edge with a swipe, a clear bar on iOS and the system bar protection on Android holding the close and the count, keys in a browser."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Attachment, AttachmentGroup, ImageViewer } from "@plexui/react-native"
+
+const pictures = [
+  { source: lake, alt: "The lake at dawn", width: 900, height: 675 },
+  { source: hills, width: 400, height: 400 },
+]
+const [open, setOpen] = useState(false)
+const [index, setIndex] = useState(0)
+
+<AttachmentGroup accessibilityLabel="Photos">
+  {pictures.map((picture, place) => (
+    <Attachment key={place} source={picture.source} name={picture.alt} onPress={() => (setIndex(place), setOpen(true))} />
+  ))}
+</AttachmentGroup>
+
+<ImageViewer images={pictures} open={open} onOpenChange={setOpen} index={index} onIndexChange={setIndex} />`
+
+<UsageBlock>{`import { ImageViewer } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A press on a picture opens them all over the app at it, edge to edge on the dark theme&apos;s background whatever the app&apos;s, fading in. A swipe goes from one to the next, the pictures 20 apart under the finger (a <a href="/react-native/components/pager">Pager</a>). A picture shows at most at its own size (<code>width</code> and <code>height</code>), keeping its shape; without them as large as the screen. The ones beside the shown one load ahead.</p>
+  <p>A bar over them (<a href="/react-native/components/toolbar">Toolbar</a> <code>background=&quot;media&quot;</code>) holds the close and the count, &quot;2 of 5&quot; (<code>countLabel</code>), read out as it changes: on iOS on the clear glass, on Android over the system bar protection. Android&apos;s back, Escape and a screen reader&apos;s escape close it. In a browser ← and → (the other way round right to left), Home and End go through them too.</p>
+</>} code={overviewCode} previewMinHeight={560}>
+  <RNExample demo="image-viewer/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: a photo viewer, as Messages opens a picture | None: a photo viewer, as Google Messages opens a picture |
+| Look | A clear glass close and the count on the dark background | The close and the count over the bar&apos;s protection on the dark background |
+
+## API
+
+<PropsTable data={[
+  { prop: "images", type: "{ source: ImageSourcePropType; alt?: string; width?: number; height?: number }[]", description: "The pictures, each at most at its own size" },
+  { prop: "open", type: "boolean", description: "Whether it is shown" },
+  { prop: "onOpenChange", type: "(open: boolean) => void", description: "Called as it closes" },
+  { prop: "index", type: "number", description: "The picture shown (controlled)" },
+  { prop: "defaultIndex", type: "number", default: "0", description: "The picture shown first, uncontrolled" },
+  { prop: "onIndexChange", type: "(index: number) => void", description: "Called with the picture a swipe or a key comes to" },
+  { prop: "countLabel", type: "(index: number, total: number) => string", default: '"2 of 5"', description: "The bar's count, also read out as it changes" },
+  { prop: "closeLabel", type: "string", default: '"Close"', description: "The close's name" },
+  { prop: "testID", type: "string", description: "Test id; its close is testID-close and its count testID-count" },
+]} />

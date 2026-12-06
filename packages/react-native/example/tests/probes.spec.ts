@@ -2760,6 +2760,58 @@ for (const platform of ["ios", "android"] as const) {
     expect(own!.image).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\.5\) 0%, .*rgba\(0, 0, 0, 0\) 100%\)$/)
     expect(brand!.image).toMatch(/^linear-gradient\(rgba\(0, 0, 0, 0\.6\) 0%/)
   })
+
+  test(`attachments: a composer's tiles, each remove on its corner's arc, the viewer, a gallery (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const radius = platform === "ios" ? 12 : 17
+    const state = page.getByTestId("attachment-state")
+    const lake = await box(page, "attachment-lake")
+    expect([lake.width, lake.height]).toEqual([56, 56])
+    expect((await box(page, "attachment-brief")).height).toBe(56)
+    // The remove's middle on the center of the tile corner's arc
+    const remove = await box(page, "attachment-lake-remove")
+    expect(remove.x + remove.width / 2).toBeCloseTo(lake.right - radius, 0)
+    expect(remove.y + remove.height / 2).toBeCloseTo(lake.top + radius, 0)
+    await expect(page.getByTestId("attachment-brief")).toContainText("Brief.pdf")
+    await expect(page.getByTestId("attachment-brief")).toContainText("PDF · 240 KB")
+    await expect(page.getByRole("list", { name: "Attached files" }).getByRole("listitem")).toHaveCount(3)
+
+    // A press beside the remove (its box reaches the middle of the tile on Android, 32 round its 18) opens the viewer at
+    // its picture; Home, → and Escape
+    const beside = { position: { x: 12, y: 44 } }
+    await page.getByTestId("attachment-mia-open").click(beside)
+    const count = page.getByTestId("attachment-viewer-count")
+    await expect(count).toHaveText("2 of 2")
+    await expect(state).toHaveText("lake,mia,brief open 1")
+    await page.keyboard.press("Home")
+    await expect(count).toHaveText("1 of 2")
+    await page.keyboard.press("ArrowRight")
+    await expect(count).toHaveText("2 of 2")
+    await page.keyboard.press("ArrowRight")
+    await expect(count).toHaveText("2 of 2")
+    await page.keyboard.press("Escape")
+    await expect(state).toHaveText("lake,mia,brief closed")
+    await page.getByTestId("attachment-lake-open").click(beside)
+    await expect(count).toHaveText("1 of 2")
+    await page.getByTestId("attachment-viewer-close").click()
+    await expect(state).toHaveText("lake,mia,brief closed")
+
+    await page.getByTestId("attachment-brief-remove").click()
+    await expect(state).toHaveText("lake,mia closed")
+
+    // A gallery: three square, two to a row; one alone at its shape, up to 240 tall
+    const gallery = await box(page, "attachment-gallery")
+    const cells = await page.getByTestId("attachment-gallery").evaluate((group) => [...group.children].map((cell) => [cell.getBoundingClientRect().width, cell.getBoundingClientRect().height]))
+    const cell = (gallery.width - 4) / 2
+    for (const [width, height] of cells) {
+      expect(width).toBeCloseTo(cell, 0)
+      expect(height).toBeCloseTo(cell, 0)
+    }
+    const alone = await page.getByTestId("attachment-alone").evaluate((group) => group.children[0].getBoundingClientRect().toJSON() as DOMRect)
+    expect(alone.width / alone.height).toBeCloseTo(4 / 3, 2)
+    expect(alone.height).toBeLessThanOrEqual(240)
+  })
 }
 
 /** A sheet's page, frame by frame from the next frame for `ms`: its offset from the sheet's left, its opacity, and where each confirm stands. */

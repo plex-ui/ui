@@ -1,0 +1,96 @@
+---
+title: Attachment
+description: "A file attached to a message: its picture in a square tile with the platform's photo corners, or a file's symbol, name and line, with a remove at its corner."
+metaDescription: "Attachment and AttachmentGroup for React Native: a message's pictures and files as tiles over a composer's field, each remove concentric with the tile's corner, a press opening the picture, and a sent message's gallery."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Attachment, AttachmentGroup, Composer, ImageViewer } from "@plexui/react-native"
+
+const [attached, setAttached] = useState([lake, hills, brief])
+const [viewing, setViewing] = useState(null)
+
+<Composer
+  value={text}
+  onChangeText={setText}
+  canSend={attached.length > 0}
+  onSend={send}
+  addIcon={<Clip />}
+  onAdd={attachNext}
+  accessory={
+    <AttachmentGroup accessibilityLabel="Attached files">
+      {attached.map((one) => (
+        <Attachment
+          key={one.key}
+          source={one.source} // a picture; without it a file's symbol, name and line
+          name={one.name}
+          fileSize={one.fileSize} // "PDF · 240 KB"
+          onPress={one.source ? () => setViewing(one) : undefined}
+          onRemove={() => remove(one.key)}
+        />
+      ))}
+    </AttachmentGroup>
+  }
+/>
+
+{/* Once sent: the pictures under the message's words */}
+<AttachmentGroup layout="gallery" accessibilityLabel="Pictures">
+  {sent.map((picture) => (
+    <Attachment key={picture.name} source={picture.source} name={picture.name} width={picture.width} height={picture.height} onPress={() => open(picture)} />
+  ))}
+</AttachmentGroup>`
+
+<UsageBlock>{`import { Attachment, AttachmentGroup } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>What a message carries before it is sent, over the composer&apos;s field (its <code>accessory</code>), and under its words once sent. A picture (<code>source</code>) fills a square tile of 56 with the platform&apos;s photo corners: 12 on iOS, 17 on Android (<code>MEDIA_MARK</code>), or <code>radius</code>. Any other file shows its symbol, its name and a line: its kind from the name&apos;s extension and <code>fileSize</code> (&quot;PDF · 240 KB&quot;), or your own <code>description</code>.</p>
+  <p><code>onRemove</code> puts a remove at the top end corner, a <code>3xs</code> round <code>Button</code> named &quot;Remove&quot; and the name, its middle on the center of the corner&apos;s arc (a <code>MediaMark</code>). <code>onPress</code> makes the tile a button: here it opens the picture in an <a href="/react-native/components/image-viewer">Image Viewer</a>. The clip attaches the next picture, and the send puts them in a message.</p>
+  <p><code>AttachmentGroup</code> lines them up as a list. <code>layout=&quot;row&quot;</code> wraps them 8 apart, as over a field. <code>layout=&quot;gallery&quot;</code> shows a sent message&apos;s pictures in the group&apos;s width: one alone at its own shape (<code>width</code> and <code>height</code>, or read as it loads) up to 240 tall, more two to a row and square, 4 apart.</p>
+</>} code={overviewCode} previewMinHeight={600}>
+  <RNExample demo="attachment/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: a messenger&apos;s attachments over its field | None: a messenger&apos;s attachments over its field |
+| Look | Corners of 12, Photos&apos; grid; the remove 12 in from the corner | Corners of 17, Google Photos&apos; grid; the remove 17 in from the corner |
+
+## API
+
+### Attachment
+
+<PropsTable data={[
+  { prop: "source", type: "ImageSourcePropType", description: "The picture; without it the tile shows a file's symbol, name and line" },
+  { prop: "name", type: "string", description: "What it is called, read out and shown beside a file's symbol" },
+  { prop: "description", type: "ReactNode", description: "A file's line under its name; its kind (from name) and fileSize by default" },
+  { prop: "fileSize", type: "number", description: "A file's size in bytes, for its line" },
+  { prop: "alt", type: "string", description: "The picture's words; its name by default" },
+  { prop: "width, height", type: "number", description: "The picture's own size, for its shape before it loads (one alone in a gallery)" },
+  { prop: "size", type: "number", default: "56", description: "The tile's square" },
+  { prop: "radius", type: "number", default: "12 on iOS, 17 on Android", description: "The tile's corners, with the remove concentric in the top end one" },
+  { prop: "onPress", type: "() => void", description: "A press opens it; the tile is then a button" },
+  { prop: "onRemove", type: "() => void", description: "Shows the remove at its corner" },
+  { prop: "removeLabel", type: "string", default: '"Remove " + name', description: "The remove's name" },
+  { prop: "disabled", type: "boolean", description: "Neither a press nor the remove takes it" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the tile" },
+  { prop: "testID", type: "string", description: "Test id; its press is testID-open and its remove testID-remove" },
+]} />
+
+### AttachmentGroup
+
+<PropsTable data={[
+  { prop: "layout", type: '"row" | "gallery"', default: '"row"', description: "A row that wraps (a composer's) or a sent message's gallery" },
+  { prop: "accessibilityLabel", type: "string", description: "What the list is, read out with it" },
+  { prop: "children", type: "ReactNode", description: "The attachments" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the list" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+`ATTACHMENT` holds the measures, and `formatFileSize(bytes)` a file&apos;s size as a person reads it.

@@ -7,6 +7,31 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.66.1 (2026-12-07)
+
+`@plexui/ui` 0.66.1, `@plexui/vue` 0.46.1 and `@plexui/react-native` 0.132.0.
+
+### Added
+
+- [`Attachment`](/react-native/components/attachment) and [`AttachmentGroup`](/react-native/components/attachment): a file attached to a message, over a [`Composer`](/react-native/components/message)'s field (its `accessory`) and under a sent message's words.
+  - A picture (`source`) fills a square tile of 56 with the platform's photo corners: 12 on iOS and 17 on Android (`MEDIA_MARK`), or `radius`. Any other file shows its symbol, name and line: its kind from the name and `fileSize` ("PDF · 240 KB"), or `description`.
+  - `onRemove` puts a `3xs` round [`Button`](/react-native/components/button) named "Remove" and the name at the top end corner, its middle on the center of the corner's arc. `onPress` makes the tile a button that opens it.
+  - [`AttachmentGroup`](/react-native/components/attachment) lines them up as a list. `layout="row"` wraps them 8 apart. `layout="gallery"` shows one picture alone at its own shape (`width` and `height`, or read as it loads) up to 240 tall, and more two to a row and square, 4 apart.
+  - `ATTACHMENT` holds the measures, and `formatFileSize` a size as a person reads it.
+- [`ImageViewer`](/react-native/components/image-viewer): pictures over the app, one at a time, edge to edge on the dark theme's background.
+  - A swipe goes from one to the next (a [`Pager`](/react-native/components/pager), the pictures 20 apart under the finger). A picture shows at most at its own size, keeping its shape, and the ones beside it load ahead.
+  - A [`Toolbar`](/react-native/components/toolbar) `background="media"` holds the close and the count ("2 of 5", `countLabel`), read out as it changes.
+  - Android's back, Escape and a screen reader's escape close it. In a browser ←, →, Home and End go through the pictures.
+  - `open` and `index` are controlled (`onOpenChange`, `onIndexChange`), or `defaultIndex` alone.
+
+### Fixed
+
+- **A press in the list inside a dialog** ([Mention List](/components/mention-list), React): the next press outside closes the dialog at once. Since 0.66.0 the list stopped its press on its way to the page, and the dialog took the next press outside as its own, so it needed a second (Codex on 0.66.0).
+- **Empty text** ([Mention List](/components/mention-list), React, Vue): `replaceFieldText` with `""` deletes the range again, and an option whose `insert` returns `""` is taken and calls `onSelect`. Since 0.66.0 both did nothing (Codex on 0.66.0).
+- **The pictures attached in the [Attachment](/components/attachment) examples** ([Attachment](/components/attachment), React, Vue): a removed picture's URL is let go, and the rest go when the example leaves (Codex on 0.66.0).
+
+---
+
 ## 0.66.0 (2026-12-06)
 
 `@plexui/ui` 0.66.0, `@plexui/vue` 0.46.0 and `@plexui/styles` 0.17.34. The new modules and tokens are in styles 0.17.34, which ui and vue need.

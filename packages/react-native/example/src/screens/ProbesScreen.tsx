@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -1294,7 +1294,59 @@ function LateProbes() {
       <ComposerSheetInsetProbe />
       <FooterCountProbe />
       <ComposerAttachmentProbe />
+      <AttachmentProbe />
     </>
+  )
+}
+
+/**
+ * A composer's attachments over its field (two pictures and a file, each with its remove), a press on a picture opening
+ * the viewer; a sent message's gallery of three and of one.
+ */
+function AttachmentProbe() {
+  const [attached, setAttached] = useState(["lake", "mia", "brief"])
+  const [open, setOpen] = useState(false)
+  const [index, setIndex] = useState(0)
+  const pictures = [
+    { key: "lake", source: lake, alt: "Lake", width: 900, height: 675 },
+    { key: "mia", source: mia, alt: "Mia" },
+  ].filter((picture) => attached.includes(picture.key))
+  const remove = (key: string) => setAttached((was) => was.filter((one) => one !== key))
+  return (
+    <View style={{ gap: 12 }}>
+      <Composer
+        value=""
+        onChangeText={() => {}}
+        canSend
+        onSend={() => {}}
+        accessory={
+          <AttachmentGroup accessibilityLabel="Attached files" testID="attachment-row">
+            {pictures.map((picture, place) => (
+              <Attachment
+                key={picture.key}
+                source={picture.source}
+                name={picture.alt}
+                onPress={() => (setIndex(place), setOpen(true))}
+                onRemove={() => remove(picture.key)}
+                testID={`attachment-${picture.key}`}
+              />
+            ))}
+            {attached.includes("brief") ? <Attachment name="Brief.pdf" fileSize={245760} onRemove={() => remove("brief")} testID="attachment-brief" /> : null}
+          </AttachmentGroup>
+        }
+        testID="attachment-composer"
+      />
+      <Text variant="footnote" color="secondary" testID="attachment-state">{`${attached.join(",")} ${open ? `open ${index}` : "closed"}`}</Text>
+      <ImageViewer images={pictures} open={open} onOpenChange={setOpen} index={index} onIndexChange={setIndex} testID="attachment-viewer" />
+      <AttachmentGroup layout="gallery" accessibilityLabel="Pictures" testID="attachment-gallery">
+        <Attachment source={lake} name="Lake" />
+        <Attachment source={mia} name="Mia" />
+        <Attachment source={anna} name="Anna" />
+      </AttachmentGroup>
+      <AttachmentGroup layout="gallery" accessibilityLabel="Picture" testID="attachment-alone">
+        <Attachment source={lake} name="Lake" width={900} height={675} />
+      </AttachmentGroup>
+    </View>
   )
 }
 

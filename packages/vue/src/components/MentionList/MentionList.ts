@@ -104,13 +104,15 @@ const isField = (target: EventTarget | null): target is HTMLTextAreaElement | HT
 
 /**
  * Puts text in the field in place of a range, as typing it would: an input event, the caret after it. A read-only or
- * disabled field takes nothing; a `maxLength` takes what fits, as typing does. False when nothing went in.
+ * disabled field takes nothing; a `maxLength` takes what fits, as typing does. False when nothing went in: the field
+ * takes nothing, or none of the text fits. Empty text deletes the range.
  */
 export function replaceFieldText(field: HTMLTextAreaElement | HTMLInputElement, start: number, end: number, text: string): boolean {
   if (field.readOnly || field.disabled) return false
   const room = field.maxLength >= 0 ? Math.max(0, field.maxLength - (field.value.length - (end - start))) : text.length
   const fits = text.slice(0, room)
-  if (!fits) return false
+  // Text that does not fit at all goes in as none; empty text deletes the range
+  if (text && !fits) return false
   field.focus()
   field.setSelectionRange(start, end)
   const before = field.value

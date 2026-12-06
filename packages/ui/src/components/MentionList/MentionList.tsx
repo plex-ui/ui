@@ -128,13 +128,15 @@ const isField = (target: EventTarget | null): target is HTMLTextAreaElement | HT
  * onChange, Vue's v-model), and the caret after it. Through the browser's insertText where it has one, so it is undone
  * as typing is.
  *
- * A read-only or disabled field takes nothing; a `maxLength` takes what fits, as typing does. False when nothing went in.
+ * A read-only or disabled field takes nothing; a `maxLength` takes what fits, as typing does. False when nothing went in:
+ * the field takes nothing, or none of the text fits. Empty text deletes the range.
  */
 export function replaceFieldText(field: HTMLTextAreaElement | HTMLInputElement, start: number, end: number, text: string): boolean {
   if (field.readOnly || field.disabled) return false
   const room = field.maxLength >= 0 ? Math.max(0, field.maxLength - (field.value.length - (end - start))) : text.length
   const fits = text.slice(0, room)
-  if (!fits) return false
+  // Text that does not fit at all goes in as none; empty text deletes the range
+  if (text && !fits) return false
   field.focus()
   field.setSelectionRange(start, end)
   const before = field.value
@@ -363,10 +365,9 @@ export function MentionList({
               role="listbox"
               aria-label={ariaLabel}
               className={s.List}
+              // In the page, outside a dialog's layer, a press in the list is still the dialog's through React's tree: the
+              // press goes on to the page, where the dialog's layer counts it as its own and is ready for the next
               style={{ left: -9999, top: 0 }}
-              // In the page, outside a dialog's layer, a press in the list is still the dialog's: it closes nothing
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => event.stopPropagation()}
             >
               {shown.map((item, index) => (
                 <li

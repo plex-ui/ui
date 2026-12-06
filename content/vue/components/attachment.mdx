@@ -35,7 +35,7 @@ export const overview = `<div v-if="layout === 'row'" class="w-full max-w-96" @d
           :width="item.width"
           :height="item.height"
           :on-click="item.src ? () => { index = viewed(attached).findIndex((picture) => picture.src === item.src); viewing = true } : undefined"
-          @remove="attached = attached.filter((other) => other.key !== item.key)"
+          @remove="attached = discard(attached, item)"
         />
       </AttachmentGroup>
     </InputGroupAddon>
