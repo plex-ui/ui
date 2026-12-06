@@ -1,0 +1,74 @@
+---
+title: Emoji Picker
+description: A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.
+metaDescription: React emoji picker component for a comment field or a chat composer, in a popover, with group tabs that follow the list, a search by name, skin tones, recent emoji first and keyboard moves through the grid
+---
+
+import { EmojiPickerOverviewDemo } from "@/components/docs/EmojiPickerDemos"
+
+<UsageBlock>{`import { EmojiPicker } from "@plexui/ui/components/EmojiPicker";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>A comment field's emoji button opens the picker in a <code>Popover</code>, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the <code>keywords</code>. The hand beside the search opens the skin tones; an emoji with <code>skins</code> is shown and handed back in the tone chosen. The ones used lately (<code>recents</code>) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's <code>EmojiPicker</code> takes it.</>} code={`const [recents, setRecents] = useState(["👍", "❤️", "😂"]);
+
+<Popover open={open} onOpenChange={setOpen}>
+  <Popover.Trigger>
+    <InputGroup.Button uniform aria-label="Emoji">
+      <SimpleSmile />
+    </InputGroup.Button>
+  </Popover.Trigger>
+  <Popover.Content side="bottom" align="start" minWidth="auto">
+    <EmojiPicker
+      emojis={emojis}
+      groups={groups}
+      recents={recents}[[^columns=9]]
+      columns={[[columns]]}[[/columns=9]]
+      onSelect={(emoji) => {
+        insertAtCaret(emoji.symbol);
+        setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 18));
+        setOpen(false);
+      }}
+    />
+  </Popover.Content>
+</Popover>`} codeValues={{ columns: "9" }} previewMinHeight={520}>
+  <EmojiPickerOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### EmojiPicker
+
+<PropsTable data={[
+  { prop: "emojis", type: "EmojiPickerEmoji[]", description: "Every emoji it offers, in order: the app's data, each { symbol, name, group, keywords?, skins? }. skins holds the five toned symbols, light to dark" },
+  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and tabs, each { id, label, icon? }. Unset, the groups stand in the order their first emoji comes, headed by their ids. Unicode's groups (Smileys & Emotion, People & Body…) take the kit's icons; another group's tab shows its first emoji" },
+  { prop: "recents", type: "string[]", description: "The symbols used lately, first under recentsLabel; none, no such group" },
+  { prop: "recentsLabel", type: "string", default: '"Frequently used"', description: "The recent ones' heading and tab name" },
+  { prop: "onSelect", type: "(emoji: EmojiPickerEmoji) => void", description: "An emoji picked, its symbol in the skin tone chosen" },
+  { prop: "skinTone", type: "0 | 1 | 2 | 3 | 4 | 5", description: "The skin tone (controlled): 0 the default, 1 to 5 light to dark" },
+  { prop: "defaultSkinTone", type: "0 | 1 | 2 | 3 | 4 | 5", default: "0", description: "The skin tone it starts in, uncontrolled" },
+  { prop: "onSkinToneChange", type: "(tone: EmojiSkinTone) => void", description: "A tone chosen, for the app to keep" },
+  { prop: "columns", type: "number", default: "9", description: "Emoji to a row; the picker is as wide as they are" },
+  { prop: "autoFocus", type: "boolean", default: "true", description: "The search takes the focus as the picker opens" },
+  { prop: "searchPlaceholder", type: "string", default: '"Search emoji"', description: "The search's hint and name" },
+  { prop: "emptyLabel", type: "string", default: '"No emoji found"', description: "Shown when a search finds nothing" },
+  { prop: "skinToneLabel", type: "string", default: '"Skin tone"', description: "The tone button's and the tones' name" },
+  { prop: "skinToneNames", type: "string[]", default: '["Default", "Light", "Medium-light", "Medium", "Medium-dark", "Dark"]', description: "Each tone's name" },
+  { prop: "groupsLabel", type: "string", default: '"Emoji groups"', description: "The tabs' name" },
+  { prop: "className", type: "string", description: "Applied to the panel" },
+]} />
+
+`emojiPickerSections(emojis, groups, recents, recentsLabel, query)` is exported: the sections the picker shows for a search, React Native's rule.
+
+## Styling
+
+- `--emoji-picker-cell-size`: an emoji's square (defaults to `2.25rem`)
+- `--emoji-picker-emoji-size`: the emoji in it (defaults to a heading's size, `--font-heading-lg-size`)
+- `--emoji-picker-cell-radius`: the square's corners on hover (defaults to `--radius-md`)
+- `--emoji-picker-height`: the panel's height (defaults to `23.5rem`)
+- `--emoji-picker-padding`: its sides: the tabs, the search and the list (defaults to `spacing(3)`)
+- `--emoji-picker-gap`: between the search row's parts, and above and below a heading (defaults to `spacing(1.5)`)
+- `--emoji-picker-background`: its surface, which a heading takes while it is held at the top (defaults to a popover's, `--color-surface-elevated`)
+- `--emoji-picker-accent`: the chosen group's tab, its line and its symbol (defaults to `--color-text-accent`)

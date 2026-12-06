@@ -79,7 +79,7 @@ export const overviewCode = `<ReactionChipGroup[[^size=2xs]] size="[[size]]"[[/s
       <ReactionChipAdd />
     </PopoverTrigger>
     <PopoverContent side="bottom" align="start" min-width="auto">
-      <EmojiPicker @pick="(emoji) => toggle(emoji, true)" />
+      <EmojiPicker :emojis="emojis" @select="(emoji) => toggle(emoji.symbol, true)" />
     </PopoverContent>
   </Popover>
 </ReactionChipGroup>`

@@ -1,0 +1,133 @@
+/* =============================================
+  EmojiPicker: group tabs, a search row and the emoji in rows under their groups' headings, on the surface it stands
+  on (a popover's by default)
+============================================= */
+.EmojiPicker {
+  display: flex;
+  flex-direction: column;
+  width: calc(var(--emoji-picker-columns, 9) * var(--emoji-picker-cell-size) + var(--emoji-picker-padding) * 2);
+  max-width: 100%;
+  height: var(--emoji-picker-height);
+  background: var(--emoji-picker-background);
+  font-size: var(--font-text-sm-size);
+  line-height: var(--font-text-sm-line-height);
+}
+
+/* The chosen group in the accent: its line and its symbol. The tabs share the width, their symbols with no gutter, so
+   every group's fits */
+.EmojiPicker .Tabs {
+  --tabs-underline-indicator-color: var(--emoji-picker-accent);
+  --tabs-active-color: var(--emoji-picker-accent);
+  --segmented-control-option-gutter: 0;
+
+  flex-shrink: 0;
+  padding-inline: var(--emoji-picker-padding);
+}
+
+.TabEmoji {
+  font-size: var(--control-icon-size-md);
+  line-height: 1;
+}
+
+.Search {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--emoji-picker-gap);
+  padding: var(--emoji-picker-padding) var(--emoji-picker-padding) var(--emoji-picker-gap);
+}
+
+.Field {
+  flex: 1;
+  min-width: 0;
+}
+
+.Tones {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.List {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding-inline: var(--emoji-picker-padding);
+  padding-bottom: var(--emoji-picker-padding);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A group out of sight is laid out at its size (its rows and its heading) and not drawn, so thousands of emoji open
+   at once and a tab's jump lands where it was aimed */
+.Section {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto calc(var(--emoji-picker-rows, 1) * var(--emoji-picker-cell-size) + var(--font-text-xs-line-height) + var(--emoji-picker-gap) * 2);
+}
+
+/* A group's name, held at the top of the list while its emoji pass under it */
+.Heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding-block: var(--emoji-picker-gap);
+  background: var(--emoji-picker-background);
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--font-text-xs-line-height);
+}
+
+.Grid {
+  display: grid;
+  grid-template-columns: repeat(var(--emoji-picker-columns, 9), var(--emoji-picker-cell-size));
+}
+
+/* An emoji: a ghost square that fills on hover and rings when the keys reach it */
+.Cell {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: var(--emoji-picker-cell-size);
+  height: var(--emoji-picker-cell-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--emoji-picker-cell-radius);
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--emoji-picker-emoji-size);
+  line-height: 1;
+  cursor: pointer;
+  /* The keys' emoji clears the group's heading over it */
+  scroll-margin-block: calc(var(--font-text-xs-line-height) + var(--emoji-picker-gap) * 2) var(--emoji-picker-gap);
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-background-secondary-ghost-hover);
+    }
+  }
+
+  &:active {
+    background: var(--color-background-secondary-ghost-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: -2px;
+  }
+
+  &[aria-checked="true"],
+  &[aria-expanded="true"] {
+    background: var(--color-background-secondary-ghost-hover);
+  }
+}
+
+.Empty {
+  padding-block: calc(var(--emoji-picker-padding) * 3);
+  color: var(--color-text-secondary);
+  text-align: center;
+}

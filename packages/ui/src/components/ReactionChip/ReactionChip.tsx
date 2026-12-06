@@ -79,7 +79,8 @@ export const ReactionChip = ({ emoji, count, pressed = false, onPressedChange, p
       <span className={s.Count}>{shown}</span>
     </Button>
   )
-  return names ? <Tooltip content={names}>{chip}</Tooltip> : chip
+  // The tooltip stays while no one is named (it opens on nothing then), so the button isn't remade and keeps the focus
+  return <Tooltip content={names ?? null}>{chip}</Tooltip>
 }
 
 export type ReactionChipGroupProps = ComponentProps<"div"> & {

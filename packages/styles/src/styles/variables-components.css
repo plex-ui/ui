@@ -514,6 +514,22 @@
     --source-list-gutter: var(--thread-gutter);
 
     /* =============================================
+      EmojiPicker
+    ============================================= */
+    /* Its sides (tabs, search and list), and between the search row's parts and above and below a heading */
+    --emoji-picker-padding: spacing(3);
+    --emoji-picker-gap: spacing(1.5);
+    /* An emoji's square, nine to a row by default, and the emoji in it at a heading's size */
+    --emoji-picker-cell-size: 2.25rem;
+    --emoji-picker-cell-radius: var(--radius-md);
+    --emoji-picker-emoji-size: var(--font-heading-lg-size);
+    --emoji-picker-height: 23.5rem;
+    /* Its surface, which a group's heading takes while it is held at the top; a popover's by default */
+    --emoji-picker-background: var(--color-surface-elevated);
+    /* The chosen group's tab: its line and its symbol */
+    --emoji-picker-accent: var(--color-text-accent);
+
+    /* =============================================
       CodeBlock
     ============================================= */
     --codeblock-background-color: light-dark(#f9f9f9, #161616);
@@ -840,6 +856,9 @@
     ============================================= */
     /* Between a message's reactions, in their row and between its lines */
     --reaction-chip-group-gap: spacing(1);
+    /* One's own among them: its outline and count, and its fill, in the accent */
+    --reaction-chip-pressed-color: var(--color-text-accent);
+    --reaction-chip-pressed-background: var(--accent-a25);
 
     /* =============================================
       Segmented Control

@@ -45,6 +45,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@plexui/vue/components/Dialog';
+import { EmojiPicker } from '@plexui/vue/components/EmojiPicker';
 import {
   EmptyMessage,
   EmptyMessageActionRow,
@@ -293,6 +294,7 @@ const components: Record<string, Component> = {
   DialogSteps,
   DialogTitle,
   DialogTrigger,
+  EmojiPicker,
   EmptyMessage,
   EmptyMessageActionRow,
   EmptyMessageDescription,

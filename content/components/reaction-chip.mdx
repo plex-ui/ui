@@ -30,7 +30,7 @@ import { ReactionChipOverviewDemo } from "@/components/docs/ReactionChipDemos"
       <ReactionChip.Add />
     </Popover.Trigger>
     <Popover.Content side="bottom" align="start" minWidth="auto">
-      <EmojiPicker onPick={(emoji) => toggle(emoji, true)} />
+      <EmojiPicker emojis={emojis} onSelect={(emoji) => toggle(emoji.symbol, true)} />
     </Popover.Content>
   </Popover>
 </ReactionChip.Group>`} codeValues={{ size: "2xs" }} previewMinHeight={180}>

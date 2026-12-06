@@ -1,0 +1,21 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "emoji-picker",
+  "type": "registry:ui",
+  "title": "Emoji Picker",
+  "description": "A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.",
+  "dependencies": [
+    "@plexui/vue"
+  ],
+  "registryDependencies": [
+    "https://plexui.com/r/vue/styles.json"
+  ],
+  "files": [
+    {
+      "path": "components/ui/emoji-picker/index.ts",
+      "type": "registry:ui",
+      "content": "export * from \"@plexui/vue/components/EmojiPicker\"\n"
+    }
+  ],
+  "docs": "Import as `import { EmojiPicker } from '@/components/ui/emoji-picker'`. See https://plexui.com/vue/components/emoji-picker for props and examples."
+}

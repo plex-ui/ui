@@ -21,6 +21,7 @@ const componentLinks: FooterLink[] = [
   { label: 'Date Picker', href: '/components/date-picker' },
   { label: 'Date Range Picker', href: '/components/date-range-picker' },
   { label: 'Dialog', href: '/components/dialog' },
+  { label: 'Emoji Picker', href: '/components/emoji-picker' },
   { label: 'Empty Message', href: '/components/empty-message' },
   { label: 'Field', href: '/components/field' },
   { label: 'File Upload', href: '/components/file-upload' },

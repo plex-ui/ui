@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 62,
+  "componentCount": 63,
   "components": [
     {
       "slug": "accordion",
@@ -2210,6 +2210,114 @@
         }
       ],
       "docsUrl": "https://plexui.com/components/dialog"
+    },
+    {
+      "slug": "emoji-picker",
+      "name": "Emoji Picker",
+      "description": "A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.",
+      "importPath": "@plexui/ui/components/EmojiPicker",
+      "exports": [
+        "EmojiPicker"
+      ],
+      "props": [
+        {
+          "name": "emojis",
+          "type": "EmojiPickerEmoji[]",
+          "description": "Every emoji it offers, in order: the app's data, each { symbol, name, group, keywords?, skins? }. skins holds the five toned symbols, light to dark"
+        },
+        {
+          "name": "groups",
+          "type": "EmojiPickerGroup[]",
+          "description": "The groups' order, headings and tabs, each { id, label, icon? }. Unset, the groups stand in the order their first emoji comes, headed by their ids. Unicode's groups (Smileys & Emotion, People & Body…) take the kit's icons; another group's tab shows its first emoji"
+        },
+        {
+          "name": "recents",
+          "type": "string[]",
+          "description": "The symbols used lately, first under recentsLabel; none, no such group"
+        },
+        {
+          "name": "recentsLabel",
+          "type": "string",
+          "default": "\"Frequently used\"",
+          "description": "The recent ones' heading and tab name"
+        },
+        {
+          "name": "onSelect",
+          "type": "(emoji: EmojiPickerEmoji) => void",
+          "description": "An emoji picked, its symbol in the skin tone chosen"
+        },
+        {
+          "name": "skinTone",
+          "type": "0 | 1 | 2 | 3 | 4 | 5",
+          "description": "The skin tone (controlled): 0 the default, 1 to 5 light to dark"
+        },
+        {
+          "name": "defaultSkinTone",
+          "type": "0 | 1 | 2 | 3 | 4 | 5",
+          "default": "0",
+          "description": "The skin tone it starts in, uncontrolled"
+        },
+        {
+          "name": "onSkinToneChange",
+          "type": "(tone: EmojiSkinTone) => void",
+          "description": "A tone chosen, for the app to keep"
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": "9",
+          "description": "Emoji to a row; the picker is as wide as they are"
+        },
+        {
+          "name": "autoFocus",
+          "type": "boolean",
+          "default": "true",
+          "description": "The search takes the focus as the picker opens"
+        },
+        {
+          "name": "searchPlaceholder",
+          "type": "string",
+          "default": "\"Search emoji\"",
+          "description": "The search's hint and name"
+        },
+        {
+          "name": "emptyLabel",
+          "type": "string",
+          "default": "\"No emoji found\"",
+          "description": "Shown when a search finds nothing"
+        },
+        {
+          "name": "skinToneLabel",
+          "type": "string",
+          "default": "\"Skin tone\"",
+          "description": "The tone button's and the tones' name"
+        },
+        {
+          "name": "skinToneNames",
+          "type": "string[]",
+          "default": "[\"Default\", \"Light\", \"Medium-light\", \"Medium\", \"Medium-dark\", \"Dark\"]",
+          "description": "Each tone's name"
+        },
+        {
+          "name": "groupsLabel",
+          "type": "string",
+          "default": "\"Emoji groups\"",
+          "description": "The tabs' name"
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "description": "Applied to the panel"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "const [recents, setRecents] = useState([\"👍\", \"❤️\", \"😂\"]);\n\n<Popover open={open} onOpenChange={setOpen}>\n<Popover.Trigger>\n  <InputGroup.Button uniform aria-label=\"Emoji\">\n    <SimpleSmile />\n  </InputGroup.Button>\n</Popover.Trigger>\n<Popover.Content side=\"bottom\" align=\"start\" minWidth=\"auto\">\n  <EmojiPicker\n    emojis={emojis}\n    groups={groups}\n    recents={recents}\n    onSelect={(emoji) => {\n      insertAtCaret(emoji.symbol);\n      setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 18));\n      setOpen(false);\n    }}\n  />\n</Popover.Content>\n</Popover>",
+          "details": "A comment field's emoji button opens the picker in a Popover, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The hand beside the search opens the skin tones; an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's EmojiPicker takes it."
+        }
+      ],
+      "docsUrl": "https://plexui.com/components/emoji-picker"
     },
     {
       "slug": "empty-message",
@@ -4754,7 +4862,7 @@
       "examples": [
         {
           "name": "Overview",
-          "code": "const [reactions, setReactions] = useState(initialReactions);\n\n<ReactionChip.Group>\n{reactions.map((reaction) => (\n  <ReactionChip\n    key={reaction.emoji}\n    emoji={reaction.emoji}\n    count={reaction.people.length}\n    pressed={reaction.people.includes(me)}\n    people={reaction.people}\n    onPressedChange={(pressed) => toggle(reaction.emoji, pressed)}\n  />\n))}\n<Popover>\n  <Popover.Trigger>\n    <ReactionChip.Add />\n  </Popover.Trigger>\n  <Popover.Content side=\"bottom\" align=\"start\" minWidth=\"auto\">\n    <EmojiPicker onPick={(emoji) => toggle(emoji, true)} />\n  </Popover.Content>\n</Popover>\n</ReactionChip.Group>",
+          "code": "const [reactions, setReactions] = useState(initialReactions);\n\n<ReactionChip.Group>\n{reactions.map((reaction) => (\n  <ReactionChip\n    key={reaction.emoji}\n    emoji={reaction.emoji}\n    count={reaction.people.length}\n    pressed={reaction.people.includes(me)}\n    people={reaction.people}\n    onPressedChange={(pressed) => toggle(reaction.emoji, pressed)}\n  />\n))}\n<Popover>\n  <Popover.Trigger>\n    <ReactionChip.Add />\n  </Popover.Trigger>\n  <Popover.Content side=\"bottom\" align=\"start\" minWidth=\"auto\">\n    <EmojiPicker emojis={emojis} onSelect={(emoji) => toggle(emoji.symbol, true)} />\n  </Popover.Content>\n</Popover>\n</ReactionChip.Group>",
           "details": "A message's reactions as a design tool's thread and a messenger draw them under the message: each emoji once, with how many gave it. A chip is an outlined pill Button, in the accent where one's own is among them (pressed, read as aria-pressed). A press asks to add one's own or take it back (onPressedChange); the app keeps the counts. people shows who gave it on hover, and is read with the chip's name. ReactionChip.Group sets the row: it wraps, gives one size to its chips, and is named \"Reactions\". ReactionChip.Add at its end opens the app's emoji picker; here, a popover of quick reactions."
         }
       ],
@@ -7702,5 +7810,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-12-06T20:17:42.082Z"
+  "generatedAt": "2026-12-06T20:59:21.250Z"
 }

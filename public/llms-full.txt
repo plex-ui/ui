@@ -6,7 +6,7 @@ Vue 3: https://plexui.com/llms-vue.txt and https://plexui.com/llms-vue-full.txt
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 62
+Components: 63
 
 ## Setup
 
@@ -2470,6 +2470,54 @@ const dirty = note.trim() !== ''
   )}
 </Dialog.Content>
 </Dialog>
+```
+
+## Emoji Picker
+A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.
+Import: import { EmojiPicker } from "@plexui/ui/components/EmojiPicker"
+Docs: https://plexui.com/components/emoji-picker
+Props:
+  - emojis (EmojiPickerEmoji[]) — Every emoji it offers, in order: the app's data, each { symbol, name, group, keywords?, skins? }. skins holds the five toned symbols, light to dark
+  - groups (EmojiPickerGroup[]) — The groups' order, headings and tabs, each { id, label, icon? }. Unset, the groups stand in the order their first emoji comes, headed by their ids. Unicode's groups (Smileys & Emotion, People & Body…) take the kit's icons; another group's tab shows its first emoji
+  - recents (string[]) — The symbols used lately, first under recentsLabel; none, no such group
+  - recentsLabel (string) default: "Frequently used" — The recent ones' heading and tab name
+  - onSelect ((emoji: EmojiPickerEmoji) => void) — An emoji picked, its symbol in the skin tone chosen
+  - skinTone (0 | 1 | 2 | 3 | 4 | 5) — The skin tone (controlled): 0 the default, 1 to 5 light to dark
+  - defaultSkinTone (0 | 1 | 2 | 3 | 4 | 5) default: 0 — The skin tone it starts in, uncontrolled
+  - onSkinToneChange ((tone: EmojiSkinTone) => void) — A tone chosen, for the app to keep
+  - columns (number) default: 9 — Emoji to a row; the picker is as wide as they are
+  - autoFocus (boolean) default: true — The search takes the focus as the picker opens
+  - searchPlaceholder (string) default: "Search emoji" — The search's hint and name
+  - emptyLabel (string) default: "No emoji found" — Shown when a search finds nothing
+  - skinToneLabel (string) default: "Skin tone" — The tone button's and the tones' name
+  - skinToneNames (string[]) default: ["Default", "Light", "Medium-light", "Medium", "Medium-dark", "Dark"] — Each tone's name
+  - groupsLabel (string) default: "Emoji groups" — The tabs' name
+  - className (string) — Applied to the panel
+
+### Overview
+A comment field's emoji button opens the picker in a Popover, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The hand beside the search opens the skin tones; an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's EmojiPicker takes it.
+```tsx
+const [recents, setRecents] = useState(["👍", "❤️", "😂"]);
+
+<Popover open={open} onOpenChange={setOpen}>
+<Popover.Trigger>
+  <InputGroup.Button uniform aria-label="Emoji">
+    <SimpleSmile />
+  </InputGroup.Button>
+</Popover.Trigger>
+<Popover.Content side="bottom" align="start" minWidth="auto">
+  <EmojiPicker
+    emojis={emojis}
+    groups={groups}
+    recents={recents}
+    onSelect={(emoji) => {
+      insertAtCaret(emoji.symbol);
+      setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 18));
+      setOpen(false);
+    }}
+  />
+</Popover.Content>
+</Popover>
 ```
 
 ## Empty Message
@@ -5645,7 +5693,7 @@ const [reactions, setReactions] = useState(initialReactions);
     <ReactionChip.Add />
   </Popover.Trigger>
   <Popover.Content side="bottom" align="start" minWidth="auto">
-    <EmojiPicker onPick={(emoji) => toggle(emoji, true)} />
+    <EmojiPicker emojis={emojis} onSelect={(emoji) => toggle(emoji.symbol, true)} />
   </Popover.Content>
 </Popover>
 </ReactionChip.Group>

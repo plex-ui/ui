@@ -40,6 +40,12 @@
       "dependencies": ["@plexui/ui"]
     },
     {
+      "name": "emoji-picker",
+      "type": "registry:ui",
+      "description": "Panel of the app's emoji to pick from, with group tabs, a search, skin tones and the recent ones first.",
+      "dependencies": ["@plexui/ui"]
+    },
+    {
       "name": "badge",
       "type": "registry:ui",
       "description": "Status indicator badge.",

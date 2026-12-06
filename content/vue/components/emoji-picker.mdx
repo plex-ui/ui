@@ -1,0 +1,102 @@
+---
+title: Emoji Picker
+description: A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.
+metaDescription: Vue 3 emoji picker component for a comment field or a chat composer, in a popover, with group tabs that follow the list, a search by name, skin tones, recent emoji first and keyboard moves through the grid
+---
+
+import { VueEmojiPickerDemo } from "@/components/docs/vue/VueEmojiPickerDemos"
+
+export const overviewControls = [
+  { name: "columns", type: "select", options: ["8", "9"], default: "9" },
+]
+
+export const overviewState = {
+  text: "Looks great ",
+  open: false,
+  recents: ["👍", "❤️", "😂", "🔥", "🎉", "👀"],
+  tone: 0,
+}
+
+export const overview = `<InputGroup class="w-full max-w-96">
+  <InputGroupTextarea v-model:value="text" aria-label="Comment" :rows="2" />
+  <InputGroupAddon align="block-end">
+    <Popover v-model:open="open">
+      <PopoverTrigger>
+        <InputGroupButton uniform aria-label="Emoji">
+          <SimpleSmile />
+        </InputGroupButton>
+      </PopoverTrigger>
+      <PopoverContent side="bottom" align="start" min-width="auto">
+        <EmojiPicker
+          :emojis="emojis"
+          :groups="groups"
+          :recents="recents"
+          :columns="Number(columns)"
+          v-model:skin-tone="tone"
+          @select="(emoji) => { text = text + emoji.symbol; recents = [emoji.symbol, ...recents.filter((symbol) => symbol !== emoji.symbol)].slice(0, 18); open = false }"
+        />
+      </PopoverContent>
+    </Popover>
+  </InputGroupAddon>
+</InputGroup>`
+
+export const overviewCode = `<Popover v-model:open="open">
+  <PopoverTrigger>
+    <InputGroupButton uniform aria-label="Emoji">
+      <SimpleSmile />
+    </InputGroupButton>
+  </PopoverTrigger>
+  <PopoverContent side="bottom" align="start" min-width="auto">
+    <EmojiPicker
+      :emojis="emojis"
+      :groups="groups"
+      :recents="recents"[[^columns=9]]
+      :columns="[[columns]]"[[/columns=9]]
+      v-model:skin-tone="tone"
+      @select="pick"
+    />
+  </PopoverContent>
+</Popover>`
+
+<UsageBlock>{`import { EmojiPicker } from "@plexui/vue/components/EmojiPicker";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>A comment field's emoji button opens the picker in a <code>Popover</code>; here the emoji chosen goes at the field's end. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the <code>keywords</code>. The hand beside the search opens the skin tones (<code>v-model:skin-tone</code>); an emoji with <code>skins</code> is shown and handed back in the tone chosen. The ones used lately (<code>recents</code>) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data.</>} code={overviewCode} codeValues={{ columns: "9" }} previewMinHeight={520}>
+  <VueEmojiPickerDemo template={overview} controls={overviewControls} state={overviewState} stageClassName="flex-1 flex items-start justify-center py-12 w-full" />
+</ComponentPreview>
+
+## API
+
+### EmojiPicker
+
+<PropsTable data={[
+  { prop: "emojis", type: "EmojiPickerEmoji[]", description: "Every emoji it offers, in order: the app's data, each { symbol, name, group, keywords?, skins? }. skins holds the five toned symbols, light to dark" },
+  { prop: "groups", type: "EmojiPickerGroup[]", description: "The groups' order, headings and tabs, each { id, label, icon? }. Unicode's groups take the kit's icons; another group's tab shows its first emoji" },
+  { prop: "recents", type: "string[]", description: "The symbols used lately, first under recents-label" },
+  { prop: "recentsLabel", type: "string", default: '"Frequently used"', description: "The recent ones' heading and tab name" },
+  { prop: "skinTone", type: "0 | 1 | 2 | 3 | 4 | 5", description: "The skin tone, v-model:skin-tone: 0 the default, 1 to 5 light to dark" },
+  { prop: "defaultSkinTone", type: "0 | 1 | 2 | 3 | 4 | 5", default: "0", description: "The skin tone it starts in, uncontrolled" },
+  { prop: "columns", type: "number", default: "9", description: "Emoji to a row; the picker is as wide as they are" },
+  { prop: "autoFocus", type: "boolean", default: "true", description: "The search takes the focus as the picker opens" },
+  { prop: "searchPlaceholder", type: "string", default: '"Search emoji"', description: "The search's hint and name" },
+  { prop: "emptyLabel", type: "string", default: '"No emoji found"', description: "Shown when a search finds nothing" },
+  { prop: "skinToneLabel", type: "string", default: '"Skin tone"', description: "The tone button's and the tones' name" },
+  { prop: "skinToneNames", type: "string[]", description: "Each tone's name, default first, then light to dark" },
+  { prop: "groupsLabel", type: "string", default: '"Emoji groups"', description: "The tabs' name" },
+]} />
+
+Events: `select` (an emoji picked, its `symbol` in the skin tone chosen) and `update:skinTone`.
+
+## Styling
+
+- `--emoji-picker-cell-size`: an emoji's square (defaults to `2.25rem`)
+- `--emoji-picker-emoji-size`: the emoji in it (defaults to a heading's size, `--font-heading-lg-size`)
+- `--emoji-picker-cell-radius`: the square's corners on hover (defaults to `--radius-md`)
+- `--emoji-picker-height`: the panel's height (defaults to `23.5rem`)
+- `--emoji-picker-padding`: its sides: the tabs, the search and the list (defaults to `spacing(3)`)
+- `--emoji-picker-gap`: between the search row's parts, and above and below a heading (defaults to `spacing(1.5)`)
+- `--emoji-picker-background`: its surface, which a heading takes while it is held at the top (defaults to `--color-surface-elevated`)
+- `--emoji-picker-accent`: the chosen group's tab, its line and its symbol (defaults to `--color-text-accent`)

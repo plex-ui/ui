@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 62,
+  "componentCount": 63,
   "components": [
     {
       "slug": "button",
@@ -2895,6 +2895,98 @@
         }
       ],
       "docsUrl": "https://plexui.com/vue/components/date-range-picker"
+    },
+    {
+      "slug": "emoji-picker",
+      "name": "Emoji Picker",
+      "description": "A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.",
+      "importPath": "@plexui/vue/components/EmojiPicker",
+      "exports": [
+        "EmojiPicker"
+      ],
+      "props": [
+        {
+          "name": "emojis",
+          "type": "EmojiPickerEmoji[]",
+          "description": "Every emoji it offers, in order: the app's data, each { symbol, name, group, keywords?, skins? }. skins holds the five toned symbols, light to dark"
+        },
+        {
+          "name": "groups",
+          "type": "EmojiPickerGroup[]",
+          "description": "The groups' order, headings and tabs, each { id, label, icon? }. Unicode's groups take the kit's icons; another group's tab shows its first emoji"
+        },
+        {
+          "name": "recents",
+          "type": "string[]",
+          "description": "The symbols used lately, first under recents-label"
+        },
+        {
+          "name": "recentsLabel",
+          "type": "string",
+          "default": "\"Frequently used\"",
+          "description": "The recent ones' heading and tab name"
+        },
+        {
+          "name": "skinTone",
+          "type": "0 | 1 | 2 | 3 | 4 | 5",
+          "description": "The skin tone, v-model:skin-tone: 0 the default, 1 to 5 light to dark"
+        },
+        {
+          "name": "defaultSkinTone",
+          "type": "0 | 1 | 2 | 3 | 4 | 5",
+          "default": "0",
+          "description": "The skin tone it starts in, uncontrolled"
+        },
+        {
+          "name": "columns",
+          "type": "number",
+          "default": "9",
+          "description": "Emoji to a row; the picker is as wide as they are"
+        },
+        {
+          "name": "autoFocus",
+          "type": "boolean",
+          "default": "true",
+          "description": "The search takes the focus as the picker opens"
+        },
+        {
+          "name": "searchPlaceholder",
+          "type": "string",
+          "default": "\"Search emoji\"",
+          "description": "The search's hint and name"
+        },
+        {
+          "name": "emptyLabel",
+          "type": "string",
+          "default": "\"No emoji found\"",
+          "description": "Shown when a search finds nothing"
+        },
+        {
+          "name": "skinToneLabel",
+          "type": "string",
+          "default": "\"Skin tone\"",
+          "description": "The tone button's and the tones' name"
+        },
+        {
+          "name": "skinToneNames",
+          "type": "string[]",
+          "description": "Each tone's name, default first, then light to dark"
+        },
+        {
+          "name": "groupsLabel",
+          "type": "string",
+          "default": "\"Emoji groups\"",
+          "description": "The tabs' name"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "<Popover v-model:open=\"open\">\n  <PopoverTrigger>\n    <InputGroupButton uniform aria-label=\"Emoji\">\n      <SimpleSmile />\n    </InputGroupButton>\n  </PopoverTrigger>\n  <PopoverContent side=\"bottom\" align=\"start\" min-width=\"auto\">\n    <EmojiPicker\n      :emojis=\"emojis\"\n      :groups=\"groups\"\n      :recents=\"recents\"\n      v-model:skin-tone=\"tone\"\n      @select=\"pick\"\n    />\n  </PopoverContent>\n</Popover>",
+          "details": "A comment field's emoji button opens the picker in a Popover; here the emoji chosen goes at the field's end. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The hand beside the search opens the skin tones (v-model:skin-tone); an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data."
+        }
+      ],
+      "docsUrl": "https://plexui.com/vue/components/emoji-picker"
     },
     {
       "slug": "radio-group",
@@ -7182,7 +7274,7 @@
       "examples": [
         {
           "name": "Overview",
-          "code": "<ReactionChipGroup>\n  <ReactionChip\n    v-for=\"reaction in reactions\"\n    :key=\"reaction.emoji\"\n    :emoji=\"reaction.emoji\"\n    :count=\"reaction.people.length\"\n    :pressed=\"reaction.people.includes(me)\"\n    :people=\"reaction.people\"\n    @update:pressed=\"(pressed) => toggle(reaction.emoji, pressed)\"\n  />\n  <Popover>\n    <PopoverTrigger>\n      <ReactionChipAdd />\n    </PopoverTrigger>\n    <PopoverContent side=\"bottom\" align=\"start\" min-width=\"auto\">\n      <EmojiPicker @pick=\"(emoji) => toggle(emoji, true)\" />\n    </PopoverContent>\n  </Popover>\n</ReactionChipGroup>",
+          "code": "<ReactionChipGroup>\n  <ReactionChip\n    v-for=\"reaction in reactions\"\n    :key=\"reaction.emoji\"\n    :emoji=\"reaction.emoji\"\n    :count=\"reaction.people.length\"\n    :pressed=\"reaction.people.includes(me)\"\n    :people=\"reaction.people\"\n    @update:pressed=\"(pressed) => toggle(reaction.emoji, pressed)\"\n  />\n  <Popover>\n    <PopoverTrigger>\n      <ReactionChipAdd />\n    </PopoverTrigger>\n    <PopoverContent side=\"bottom\" align=\"start\" min-width=\"auto\">\n      <EmojiPicker :emojis=\"emojis\" @select=\"(emoji) => toggle(emoji.symbol, true)\" />\n    </PopoverContent>\n  </Popover>\n</ReactionChipGroup>",
           "details": "A message's reactions as a design tool's thread and a messenger draw them under the message: each emoji once, with how many gave it. A chip is an outlined pill Button, in the accent where one's own is among them (pressed, read as aria-pressed). A press asks to add one's own or take it back (update:pressed); the app keeps the counts. people shows who gave it on hover, and is read with the chip's name. ReactionChipGroup sets the row: it wraps, gives one size to its chips, and is named \"Reactions\". ReactionChipAdd at its end opens the app's emoji picker; here, a popover of quick reactions."
         }
       ],
@@ -7598,5 +7690,5 @@
       "docsUrl": "https://plexui.com/vue/components/table"
     }
   ],
-  "generatedAt": "2026-12-06T20:17:44.176Z"
+  "generatedAt": "2026-12-06T20:59:23.030Z"
 }

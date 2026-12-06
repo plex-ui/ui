@@ -1192,6 +1192,14 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--user-message-background-color": "light-dark(var(--alpha-05), var(--alpha-08))",
       "--user-message-text-color": "var(--color-text)",
       "--source-list-gutter": "var(--thread-gutter)",
+      "--emoji-picker-padding": "spacing(3)",
+      "--emoji-picker-gap": "spacing(1.5)",
+      "--emoji-picker-cell-size": "2.25rem",
+      "--emoji-picker-cell-radius": "var(--radius-md)",
+      "--emoji-picker-emoji-size": "var(--font-heading-lg-size)",
+      "--emoji-picker-height": "23.5rem",
+      "--emoji-picker-background": "var(--color-surface-elevated)",
+      "--emoji-picker-accent": "var(--color-text-accent)",
       "--codeblock-background-color": "light-dark(#f9f9f9, #161616)",
       "--codeblock-syntax-1": "light-dark(#c0660d, var(--yellow-100))",
       "--codeblock-syntax-2": "light-dark(var(--blue-500), var(--blue-200))",
@@ -1377,6 +1385,8 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--radio-group-indicator-hole-size": "0.375rem",
       "--radio-group-indicator-hole-background-color": "var(--color-text-primary-solid)",
       "--reaction-chip-group-gap": "spacing(1)",
+      "--reaction-chip-pressed-color": "var(--color-text-accent)",
+      "--reaction-chip-pressed-background": "var(--accent-a25)",
       "--segmented-control-gap": "2px",
       "--segmented-control-gutter": "2px",
       "--segmented-control-background": "light-dark(var(--gray-100), var(--alpha-08))",
@@ -1741,7 +1751,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1557,
+    "order": 1567,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1773,7 +1783,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1578,
+    "order": 1588,
     "when": {
       "maxWidth": 767
     },
@@ -1805,7 +1815,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1594,
+    "order": 1604,
     "when": {
       "maxWidth": 767
     },
@@ -1853,7 +1863,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1626,
+    "order": 1636,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1870,7 +1880,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1630,
+    "order": 1640,
     "when": {
       "scheme": "dark"
     },
@@ -1890,7 +1900,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1641,
+    "order": 1651,
     "when": {
       "maxWidth": 767
     },
@@ -1907,7 +1917,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1668,
+    "order": 1678,
     "when": {
       "maxWidth": 767
     },
@@ -2400,7 +2410,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2241,
+    "order": 2251,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2418,7 +2428,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2242,
+    "order": 2252,
     "when": {
       "maxWidth": 575
     },
@@ -3171,6 +3181,14 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--elevation-200-geo": "0 2px 4px -1px",
     "--elevation-300-geo": "0 4px 8px -2px",
     "--elevation-400-geo": "0 8px 16px -4px",
+    "--emoji-picker-accent": "#026acc",
+    "--emoji-picker-background": "#ffffff",
+    "--emoji-picker-cell-radius": 8,
+    "--emoji-picker-cell-size": 36,
+    "--emoji-picker-emoji-size": 24,
+    "--emoji-picker-gap": 6,
+    "--emoji-picker-height": 376,
+    "--emoji-picker-padding": 12,
     "--empty-message-action-font-size": 15,
     "--empty-message-action-font-weight": 400,
     "--empty-message-action-gap": 14,
@@ -3805,6 +3823,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--radius-xl": 12,
     "--radius-xs": 4,
     "--reaction-chip-group-gap": 4,
+    "--reaction-chip-pressed-background": "rgba(2, 133, 255, 0.04)",
+    "--reaction-chip-pressed-color": "#026acc",
     "--red-100": "#ffa4a2",
     "--red-1000": "#1f0909",
     "--red-200": "#ff8583",
@@ -5035,6 +5055,14 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--elevation-200-geo": "0 2px 4px -1px",
     "--elevation-300-geo": "0 4px 8px -2px",
     "--elevation-400-geo": "0 8px 16px -4px",
+    "--emoji-picker-accent": "#67b6ff",
+    "--emoji-picker-background": "#303030",
+    "--emoji-picker-cell-radius": 8,
+    "--emoji-picker-cell-size": 36,
+    "--emoji-picker-emoji-size": 24,
+    "--emoji-picker-gap": 6,
+    "--emoji-picker-height": 376,
+    "--emoji-picker-padding": 12,
     "--empty-message-action-font-size": 15,
     "--empty-message-action-font-weight": 400,
     "--empty-message-action-gap": 14,
@@ -5669,6 +5697,8 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--radius-xl": 12,
     "--radius-xs": 4,
     "--reaction-chip-group-gap": 4,
+    "--reaction-chip-pressed-background": "rgba(2, 133, 255, 0.04)",
+    "--reaction-chip-pressed-color": "#67b6ff",
     "--red-100": "#ffa4a2",
     "--red-1000": "#1f0909",
     "--red-200": "#ff8583",

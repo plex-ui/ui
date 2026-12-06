@@ -30,6 +30,7 @@ export const RELATED_COMPONENTS: Record<string, string[]> = {
   'date-input': ['date-picker', 'date-range-picker', 'input'],
   'date-picker': ['date-input', 'date-range-picker', 'select'],
   'date-range-picker': ['date-picker', 'date-input', 'select'],
+  'emoji-picker': ['popover', 'input-group', 'reaction-chip', 'textarea'],
   dialog: ['popover', 'menu', 'tooltip', 'toast'],
   'empty-message': ['alert', 'card', 'indicators', 'shimmer-text'],
   field: ['input', 'textarea', 'floating-label-input'],

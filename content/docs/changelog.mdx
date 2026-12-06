@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.64.0 (2026-12-06)
+
+`@plexui/ui` 0.64.0, `@plexui/vue` 0.44.0 and `@plexui/styles` 0.17.32. The picker's module and tokens, and the reaction chip's accent, are in styles 0.17.32, which ui and vue need.
+
+### Added
+
+- **An emoji picker for a field's emoji button** ([Emoji Picker](/components/emoji-picker), React, Vue): a panel of the app's emoji to pick from, as a design tool's comment field and a chat's composer open it in a [`Popover`](/components/popover). It takes the same data as React Native's [`EmojiPicker`](/react-native/components/emoji-picker).
+  - The groups are underline tabs over the list. A tab goes to its group, and the tab follows the list as it scrolls; at the list's end, the last groups' tabs hold. Unicode's groups take the kit's icons, and the ones used lately (`recents`) come first under "Frequently used".
+  - The search finds the emoji every word typed begins a word of, in the name or the `keywords` (React Native's rule), and a toned symbol finds its emoji. ↩ picks the first found.
+  - The hand beside the search opens the five skin tones (`skinTone`, `onSkinToneChange`, Vue `v-model:skin-tone`). An emoji with `skins` is shown and handed back in the tone chosen.
+  - The arrow keys move through the rows and from one group into the next; Home and End go to a row's ends. ↓ goes from the search into the emoji, ↑ from the first row back to it. The list is one Tab stop.
+  - `onSelect` (Vue `select`) hands back the emoji with its symbol to put at the caret. A group out of sight is laid out at its size and not drawn, so Unicode's whole list opens at once.
+  - Tokens: `--emoji-picker-cell-size`, `--emoji-picker-emoji-size`, `--emoji-picker-cell-radius`, `--emoji-picker-height`, `--emoji-picker-padding`, `--emoji-picker-gap`, `--emoji-picker-background`, `--emoji-picker-accent`.
+
+### Fixed
+
+- **A pressed reaction in the theme's accent** ([Reaction Chip](/components/reaction-chip), React, Vue): one's own reaction was outlined in the info blue whatever `--color-accent` was. Its outline, fill and count now take the accent (`--reaction-chip-pressed-color`, `--reaction-chip-pressed-background`) (Codex on 0.63.0).
+- **A reaction keeps the focus as its first person comes or its last goes** ([Reaction Chip](/components/reaction-chip), React, Vue): the chip was remade in or out of its tooltip, and a focused chip lost the focus to the page. The tooltip now stays, opening on nothing while no one is named (Codex on 0.63.0).
+- **The Vue reaction parts take their button's attributes in TypeScript** ([Reaction Chip](/components/reaction-chip), Vue): `ReactionChipAdd` takes `onClick`, `disabled` and `type`, `ReactionChipGroup` takes `id`, and `ReactionChip` takes button attributes (Codex on 0.63.0).
+
 ## 0.63.0 (2026-12-06)
 
 `@plexui/ui` 0.63.0, `@plexui/vue` 0.43.0, `@plexui/styles` 0.17.31 and `@plexui/react-native` 0.131.1. The chip's module and its token, and the avatar inks, are in styles 0.17.31, which ui, vue and react-native need.

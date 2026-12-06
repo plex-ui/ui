@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { createElement, type ComponentType, type ReactElement } from "react"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { h, type VNode } from "vue"
+import { h, ref, type VNode } from "vue"
 import { formatReactionCount as formatReact, ReactionChip as RReactionChip } from "../../packages/ui/src/components/ReactionChip"
 import { formatReactionCount as formatVue, ReactionChip, ReactionChipAdd, ReactionChipGroup } from "../../packages/vue/src/components/ReactionChip"
 import { formatReactionCount as formatNative } from "../../packages/react-native/src/components/Message/reactions"
@@ -120,5 +120,33 @@ describe("ReactionChip behaviour parity", () => {
     unmount()
     expect(onPressedChange).not.toHaveBeenCalled()
     expect(serializeDom()).toBe("")
+  })
+
+  test("the first person named or the last gone keeps the chip, and the focus on it", async () => {
+    const focusKept = async (rerender: (people: string[]) => Promise<void>) => {
+      const kept: boolean[] = []
+      for (const people of [["Ada"], ["Ada", "You"], []]) {
+        const chip = document.querySelector<HTMLElement>("[data-reaction-chip]")!
+        chip.focus()
+        await rerender(people)
+        kept.push(document.activeElement === chip && document.querySelector("[data-reaction-chip]") === chip)
+      }
+      return kept
+    }
+    const { rerender } = render(createElement(RChip, { emoji: "🔥", count: 0 }))
+    const react = await focusKept(async (people) => {
+      await act(async () => rerender(createElement(RChip, { emoji: "🔥", count: people.length, people })))
+    })
+    cleanup()
+    const people = ref<string[]>([])
+    const { unmount } = mountVue(() => h(ReactionChip as never, { emoji: "🔥", count: people.value.length, people: people.value }))
+    await flushVue()
+    const vue = await focusKept(async (next) => {
+      people.value = next
+      await flushVue()
+    })
+    unmount()
+    expect(react).toEqual([true, true, true])
+    expect(vue).toEqual(react)
   })
 })

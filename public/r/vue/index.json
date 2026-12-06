@@ -175,6 +175,14 @@
       ]
     },
     {
+      "name": "emoji-picker",
+      "type": "registry:ui",
+      "description": "A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.",
+      "dependencies": [
+        "@plexui/vue"
+      ]
+    },
+    {
       "name": "radio-group",
       "type": "registry:ui",
       "description": "\"A group of options from which a person chooses exactly one, as a list, a row, cards or settings rows.\"",

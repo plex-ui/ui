@@ -1,10 +1,22 @@
 /* =============================================
-  ReactionChip: an outlined Button (the look is the Button's own: secondary, in the info color with its selected fill
-  where one's own is among them); here only what a reaction adds to it
+  ReactionChip: an outlined Button (the look is the Button's own: secondary, and its selected fill in the accent where
+  one's own is among them); here only what a reaction adds to it
 ============================================= */
 .ReactionChip {
   /* Figures of one width, so a chip keeps its width as its count goes up and down */
   font-variant-numeric: tabular-nums;
+}
+
+/* One's own among them: the outline, its fill and the count in the theme's accent, as a tint is (over the info color
+   the button is given, which stays the fallback) */
+.ReactionChip[aria-pressed="true"][data-variant] {
+  --button-background-color-hover: var(--reaction-chip-pressed-background);
+  --button-background-color-active: var(--reaction-chip-pressed-background);
+  --button-border-color: var(--reaction-chip-pressed-color);
+  --button-border-color-hover: var(--reaction-chip-pressed-color);
+  --button-text-color: var(--reaction-chip-pressed-color);
+  --button-text-color-hover: var(--reaction-chip-pressed-color);
+  --button-ring-color: var(--color-ring);
 }
 
 /* The emoji at the button's symbol size, on the count's line */

@@ -1,4 +1,4 @@
-import { defineComponent, h, inject, provide, type HTMLAttributes, type InjectionKey, type PropType } from "vue"
+import { defineComponent, h, inject, provide, type ButtonHTMLAttributes, type HTMLAttributes, type InjectionKey, type PropType } from "vue"
 import s from "@plexui/styles/components/ReactionChip/ReactionChip.module.css"
 import { Button } from "../Button/index.js"
 import { EmojiAdd } from "../Icon/index.js"
@@ -84,7 +84,8 @@ const ReactionChipComponent = defineComponent({
           ],
         },
       )
-      return names ? h(Tooltip, { content: names }, { default: () => chip }) : chip
+      // The tooltip stays while no one is named (it opens on nothing then), so the button isn't remade and keeps the focus
+      return h(Tooltip, { content: names ?? null }, { default: () => chip })
     }
   },
 })
@@ -92,7 +93,7 @@ const ReactionChipComponent = defineComponent({
 type ReactionChipOwnProps = InstanceType<typeof ReactionChipComponent>["$props"]
 
 /** ReactionChip props plus the native attributes that fall through to its button. */
-export type ReactionChipProps = ReactionChipOwnProps & Omit<HTMLAttributes, keyof ReactionChipOwnProps>
+export type ReactionChipProps = ReactionChipOwnProps & Omit<ButtonHTMLAttributes, keyof ReactionChipOwnProps>
 
 /**
  * An emoji people answered with, once with how many gave it, as a design tool's thread and a messenger draw it under a
@@ -101,8 +102,7 @@ export type ReactionChipProps = ReactionChipOwnProps & Omit<HTMLAttributes, keyo
  */
 export const ReactionChip = ReactionChipComponent as typeof ReactionChipComponent & { new (): { $props: ReactionChipProps } }
 
-/** A message's reactions: its chips in a row that wraps, named "Reactions" for assistive technologies (React `ReactionChip.Group`). */
-export const ReactionChipGroup = defineComponent({
+const ReactionChipGroupComponent = defineComponent({
   name: "ReactionChipGroup",
   props: {
     /** The height of its chips and its add */
@@ -114,13 +114,13 @@ export const ReactionChipGroup = defineComponent({
   },
 })
 
-export type ReactionChipGroupProps = HTMLAttributes & { size?: ReactionChipSize }
+/** The group's size plus the attributes that fall through to its row. */
+export type ReactionChipGroupProps = Omit<HTMLAttributes, "size"> & { size?: ReactionChipSize }
 
-/**
- * A round outlined button for one's own reaction, at the end of the group: it opens the app's emoji picker (its click,
- * or as a `PopoverTrigger`). Named "Add reaction" by default (React `ReactionChip.Add`).
- */
-export const ReactionChipAdd = defineComponent({
+/** A message's reactions: its chips in a row that wraps, named "Reactions" for assistive technologies (React `ReactionChip.Group`). */
+export const ReactionChipGroup = ReactionChipGroupComponent as typeof ReactionChipGroupComponent & { new (): { $props: ReactionChipGroupProps } }
+
+const ReactionChipAddComponent = defineComponent({
   name: "ReactionChipAdd",
   inheritAttrs: false,
   props: {
@@ -138,4 +138,11 @@ export const ReactionChipAdd = defineComponent({
   },
 })
 
-export type ReactionChipAddProps = HTMLAttributes & { size?: ReactionChipSize }
+/** The add's size plus the button attributes that fall through to it. */
+export type ReactionChipAddProps = Omit<ButtonHTMLAttributes, "size"> & { size?: ReactionChipSize }
+
+/**
+ * A round outlined button for one's own reaction, at the end of the group: it opens the app's emoji picker (its click,
+ * or as a `PopoverTrigger`). Named "Add reaction" by default (React `ReactionChip.Add`).
+ */
+export const ReactionChipAdd = ReactionChipAddComponent as typeof ReactionChipAddComponent & { new (): { $props: ReactionChipAddProps } }

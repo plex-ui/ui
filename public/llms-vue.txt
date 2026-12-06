@@ -7,7 +7,7 @@ Every example's code: https://plexui.com/llms-vue-full.txt
 
 Install: npm install @plexui/vue @plexui/styles
 Docs: https://plexui.com
-Components: 62
+Components: 63
 
 ## Setup
 
@@ -549,6 +549,26 @@ Props:
   - trigger-date-format (string) default: "MM/dd/yy" — Date formatting in trigger text
   - clearable (boolean) default: false — Show clear button in trigger
   - block (boolean) default: false — Stretch trigger to full available width
+Examples: Overview
+
+## Emoji Picker
+A panel of emoji to pick from, with group tabs, a search, skin tones and the recent ones first, for a field's emoji button.
+Import: import { EmojiPicker } from "@plexui/vue/components/EmojiPicker"
+Docs: https://plexui.com/vue/components/emoji-picker
+Props:
+  - emojis (EmojiPickerEmoji[]) — Every emoji it offers, in order: the app's data, each { symbol, name, group, keywords?, skins? }. skins holds the five toned symbols, light to dark
+  - groups (EmojiPickerGroup[]) — The groups' order, headings and tabs, each { id, label, icon? }. Unicode's groups take the kit's icons; another group's tab shows its first emoji
+  - recents (string[]) — The symbols used lately, first under recents-label
+  - recentsLabel (string) default: "Frequently used" — The recent ones' heading and tab name
+  - skinTone (0 | 1 | 2 | 3 | 4 | 5) — The skin tone, v-model:skin-tone: 0 the default, 1 to 5 light to dark
+  - defaultSkinTone (0 | 1 | 2 | 3 | 4 | 5) default: 0 — The skin tone it starts in, uncontrolled
+  - columns (number) default: 9 — Emoji to a row; the picker is as wide as they are
+  - autoFocus (boolean) default: true — The search takes the focus as the picker opens
+  - searchPlaceholder (string) default: "Search emoji" — The search's hint and name
+  - emptyLabel (string) default: "No emoji found" — Shown when a search finds nothing
+  - skinToneLabel (string) default: "Skin tone" — The tone button's and the tones' name
+  - skinToneNames (string[]) — Each tone's name, default first, then light to dark
+  - groupsLabel (string) default: "Emoji groups" — The tabs' name
 Examples: Overview
 
 ## Radio Group
