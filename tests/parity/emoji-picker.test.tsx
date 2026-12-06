@@ -88,6 +88,12 @@ describe("EmojiPicker parity", () => {
     // A search keeps its finds alone; ↩ picks the first; nothing found says so
     await type("thumb")
     log.push(`found ${[...document.querySelectorAll("[data-index]")].map((element) => element.textContent).join("")}`)
+    // An input method's ↩ commits its text and picks nothing, its ↓ leaves the focus in the search
+    search().focus()
+    fireEvent.keyDown(search(), { key: "Enter", isComposing: true })
+    fireEvent.keyDown(search(), { key: "Enter", keyCode: 229 })
+    fireEvent.keyDown(search(), { key: "ArrowDown", isComposing: true })
+    log.push(`composing ${picks.length} ${focused()}`)
     fireEvent.keyDown(search(), { key: "Enter" })
     await type("zebra")
     log.push(`empty ${document.body.textContent?.includes("No emoji found")}`)
@@ -104,6 +110,21 @@ describe("EmojiPicker parity", () => {
     }
     log.push(steps.join(" → "))
     log.push(`tab stops ${[...document.querySelectorAll("[data-index]")].filter((element) => element.getAttribute("tabindex") === "0").length}`)
+
+    // The tones by the keys: one Tab stop, the arrows moving to a tone and taking it, ↩ taking it and closing them
+    fireEvent.click(document.querySelector<HTMLElement>('button[aria-label="Skin tone"]')!)
+    await flush()
+    const radios = () => [...document.querySelectorAll<HTMLElement>('[role="radiogroup"][aria-label="Skin tone"] [role="radio"]')]
+    radios().find((radio) => radio.getAttribute("aria-checked") === "true")!.focus()
+    const toneSteps = [`${focused()} stops ${radios().filter((radio) => radio.getAttribute("tabindex") === "0").length}`]
+    for (const move of ["ArrowRight", "ArrowLeft", "ArrowLeft", "End", "Home"]) {
+      await key(move)
+      toneSteps.push(focused()!)
+    }
+    fireEvent.click(document.activeElement!)
+    await flush()
+    toneSteps.push(`open ${radios().length > 0}`)
+    log.push(toneSteps.join(" → "))
     return { log, picks, tones }
   }
 
@@ -134,15 +155,17 @@ describe("EmojiPicker parity", () => {
 
     expect(vue).toEqual(react)
     expect(react.picks).toEqual(["😀", "👋🏽", "👍🏽"])
-    expect(react.tones).toEqual([3])
+    expect(react.tones).toEqual([3, 4, 3, 2, 5, 0, 0])
     expect(react.log).toEqual([
       "tones 6 search gone",
       "search back hand 👋🏽",
       "found 👍🏽",
+      "composing 2 Search emoji",
       "empty true",
       // Two to a row: 😀😂 / 🙂 | 👋👍 | 🐶🦖
       "Grinning face → Face with tears of joy → Slightly smiling face → Waving hand → Slightly smiling face → Slightly smiling face → Slightly smiling face → Waving hand → Slightly smiling face → Grinning face → Search emoji → Search emoji",
       "tab stops 1",
+      "Medium stops 1 → Medium-dark → Medium → Medium-light → Dark → Default → open false",
     ])
   })
 })

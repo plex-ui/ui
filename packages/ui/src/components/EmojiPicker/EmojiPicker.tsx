@@ -203,10 +203,38 @@ export function EmojiPicker({
   const total = sections.reduce((sum, section) => sum + section.emojis.length, 0)
   const shownFocus = Math.min(focusIndex, Math.max(total - 1, 0))
 
-  const chooseTone = (next: EmojiSkinTone) => {
+  const tonesRef = useRef<HTMLDivElement | null>(null)
+  // A tab press that changed no group: the chosen group's tab pressed again
+  const tabChanged = useRef(false)
+
+  const chooseTone = (next: EmojiSkinTone, close = true) => {
     if (skinTone === undefined) setOwnTone(next)
     onSkinToneChange?.(next)
-    setTonesOpen(false)
+    if (close) setTonesOpen(false)
+  }
+
+  // The tones as a radio group: the arrows move to a tone and take it, Home and End to the ends; ↩, the space or a
+  // press takes one and closes them (Esc is the popover's, closing the picker)
+  const toneKeys = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl"
+    const forward = rtl ? "ArrowLeft" : "ArrowRight"
+    const back = rtl ? "ArrowRight" : "ArrowLeft"
+    const last = EMOJI_SKIN_TONE_HANDS.length - 1
+    let next: number | null = null
+    if (event.key === forward || event.key === "ArrowDown") next = index === last ? 0 : index + 1
+    else if (event.key === back || event.key === "ArrowUp") next = index === 0 ? last : index - 1
+    else if (event.key === "Home") next = 0
+    else if (event.key === "End") next = last
+    if (next == null) return
+    event.preventDefault()
+    chooseTone(next as EmojiSkinTone, false)
+    tonesRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus()
+  }
+
+  const openTones = () => {
+    setTonesOpen((open) => !open)
+    // The tone chosen takes the focus, for the arrows
+    requestAnimationFrame(() => tonesRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus())
   }
 
   const goTo = (id: string) => {
@@ -284,12 +312,18 @@ export function EmojiPicker({
           aria-label={groupsLabel}
           value={query.trim() ? "" : active}
           onChange={(id) => {
+            tabChanged.current = true
             setActive(id)
             if (!query.trim()) goTo(id)
             else {
               jump.current = id
               setQuery("")
             }
+          }}
+          // The chosen group's tab pressed again (Tabs keeps its value, telling no change): back to the group's top
+          onClick={() => {
+            if (!tabChanged.current && !query.trim()) goTo(active)
+            tabChanged.current = false
           }}
           className={s.Tabs}
         >
@@ -300,7 +334,7 @@ export function EmojiPicker({
       ) : null}
       <div className={s.Search}>
         {tonesOpen ? (
-          <div role="radiogroup" aria-label={skinToneLabel} className={s.Tones}>
+          <div ref={tonesRef} role="radiogroup" aria-label={skinToneLabel} className={s.Tones}>
             {EMOJI_SKIN_TONE_HANDS.map((hand, index) => (
               <button
                 key={hand}
@@ -308,7 +342,9 @@ export function EmojiPicker({
                 role="radio"
                 aria-checked={index === tone}
                 aria-label={skinToneNames[index]}
+                tabIndex={index === tone ? 0 : -1}
                 className={s.Cell}
+                onKeyDown={(event) => toneKeys(event, index)}
                 // Taken as it is pressed, the focus going back to the field
                 onClick={() => {
                   chooseTone(index as EmojiSkinTone)
@@ -332,6 +368,8 @@ export function EmojiPicker({
             autoFocus={autoFocus}
             onChange={(event) => search(event.target.value)}
             onKeyDown={(event) => {
+              // An input method's keys compose the search's text, not move or pick
+              if (event.nativeEvent.isComposing || event.keyCode === 229) return
               if (event.key === "ArrowDown" && total > 0) {
                 event.preventDefault()
                 focusAt(0)
@@ -342,7 +380,7 @@ export function EmojiPicker({
             }}
           />
         )}
-        <button type="button" className={s.Cell} aria-label={skinToneLabel} aria-expanded={tonesOpen} onClick={() => setTonesOpen((open) => !open)}>
+        <button type="button" className={s.Cell} aria-label={skinToneLabel} aria-expanded={tonesOpen} onClick={openTones}>
           {EMOJI_SKIN_TONE_HANDS[tone]}
         </button>
       </div>

@@ -5,7 +5,7 @@ Vue 3 components with the same names, props, defaults and markup as the React li
 
 Install: npm install @plexui/vue @plexui/styles
 Docs: https://plexui.com
-Components: 63
+Components: 64
 
 ## Setup
 
@@ -2596,6 +2596,33 @@ const toolbarEnd = ref(false);
     </template>
   </FieldGroup>
 </template>
+```
+
+## Mention List
+"The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus."
+Import: import { MentionList } from "@plexui/vue/components/MentionList"
+Docs: https://plexui.com/vue/components/mention-list
+Props:
+  - items (MentionListItem[]) — The options, each { id, label, description?, keywords?, avatar?, disabled? }. With filter, all of them; without, those the app found
+  - trigger (string) default: "@" — What opens it, typed at a word's start
+  - filter (boolean) default: true — Shows the options the query finds; false, the app filters items itself, with update:query
+  - limit (number) default: 8 — The options shown at most
+  - insert ((item, trigger) => string) default: `${trigger}${item.label} ` — The text put in place of the trigger and query
+  - ariaLabel (string) default: "Suggestions" — The list's name
+
+### Overview
+A comment field that lists the people after @ and the channels after #, as a design tool's comment field does. The list opens under the caret, at the trigger, when it is typed at a word's start. It shows the options a word of whose name or keywords the query begins, a person with their Avatar in their own hue, a channel with the start slot's icon. The field keeps the focus and names the option the keys are on (aria-activedescendant). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes the list. The keys the list takes never reach the field's own handlers. The option's text goes in as if typed, so v-model hears it. For two triggers, nest two lists.
+```vue
+<MentionList :items="people">
+  <MentionList trigger="#" :items="channels" aria-label="Channels">
+    <template #start>
+      <Chats />
+    </template>
+    <InputGroup>
+      <InputGroupTextarea v-model:value="text" aria-label="Comment" />
+    </InputGroup>
+  </MentionList>
+</MentionList>
 ```
 
 ## OTP Input

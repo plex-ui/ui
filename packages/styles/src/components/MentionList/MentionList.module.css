@@ -1,0 +1,70 @@
+/* =============================================
+  MentionList: the list a trigger typed in a field opens under the caret (@ for people, # or / for the app's own), on
+  a menu's surface, the field keeping the focus
+============================================= */
+
+/* What it wraps (a Textarea, an InputGroup with its textarea, an Input): no box of its own */
+.MentionList {
+  display: contents;
+}
+
+.List {
+  position: fixed;
+  z-index: 50;
+  overflow-y: auto;
+  width: var(--mention-list-width);
+  max-width: calc(100vw - var(--mention-list-edge) * 2);
+  max-height: var(--mention-list-max-height);
+  padding: var(--menu-gutter);
+  border-radius: var(--menu-radius);
+  margin: 0;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--menu-shadow, var(--shadow), var(--shadow-hairline));
+  color: var(--color-text);
+  font-size: var(--menu-font-size);
+  line-height: var(--menu-line-height);
+  list-style: none;
+  overscroll-behavior: contain;
+}
+
+/* An option: its picture, its name and a line under it; the one the keys or the pointer are on filled as a menu's */
+.Option {
+  display: flex;
+  align-items: center;
+  padding: var(--menu-item-padding);
+  border-radius: calc(var(--menu-radius) - var(--menu-gutter));
+  cursor: pointer;
+  gap: var(--menu-item-gap);
+  scroll-margin-block: var(--menu-gutter);
+  user-select: none;
+
+  &[aria-selected="true"] {
+    background: var(--menu-item-background-color);
+  }
+}
+
+.Start {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.Text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.Label,
+.Description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.Description {
+  color: var(--color-text-secondary);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}

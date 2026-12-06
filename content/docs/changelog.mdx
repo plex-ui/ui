@@ -7,6 +7,25 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.65.0 (2026-12-06)
+
+`@plexui/ui` 0.65.0, `@plexui/vue` 0.45.0 and `@plexui/styles` 0.17.33. The list's module and tokens are in styles 0.17.33, which ui and vue need.
+
+### Added
+
+- **A list under the caret for @ mentions, # channels and / commands** ([Mention List](/components/mention-list), React, Vue): what a design tool's comment field lists when @ is typed, for a [`Textarea`](/components/textarea), an [`InputGroup`](/components/input-group) with its textarea or an [`Input`](/components/input). Wrap the field; nest two lists for two triggers.
+  - It opens at the trigger, under the caret's line (over it where there is no room under), when the trigger is typed at a word's start; an address's @ opens nothing. It shows the options a word of whose name or `keywords` the query begins (`filter`), up to `limit`, or the app's own finds (`filter={false}` with `onQueryChange`, Vue `update:query`).
+  - The field keeps the focus and names the list and the option the keys are on (`aria-activedescendant`, `aria-controls`, `aria-expanded`). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes it and leaves the text as it is, until another trigger is typed. The keys it takes never reach the field's own handlers, so a composer's ↩ doesn't send.
+  - An option's text (`insert`, by default the trigger, its name and a space) goes in place of the trigger and query as if typed: the field's `onChange` and `v-model` hear it, and ⌘Z takes it back. `onSelect` (Vue `select`) follows with the option and where it went.
+  - An option shows a person's [`Avatar`](/components/avatar) in their hue (`avatar`), or a picture of the app's own (`start`, Vue slot `start`), its name and a line under it, on a [`Menu`](/components/menu)'s surface and rows.
+  - Tokens: `--mention-list-width`, `--mention-list-max-height`, `--mention-list-offset`, `--mention-list-edge`.
+
+### Fixed
+
+- **The skin tones by the keys** ([Emoji Picker](/components/emoji-picker), React, Vue): the tones are one Tab stop, the one chosen. The arrows move to a tone and take it, and Home and End go to the ends. The hand gives the focus to the tone chosen as it opens them, and ↩, the space or a press takes a tone and closes them (Codex on 0.64.0).
+- **The chosen group's tab pressed again** ([Emoji Picker](/components/emoji-picker), React, Vue): it goes back to the group's top. [`Tabs`](/components/segmented-control) tells no change for it, so the press did nothing (Codex on 0.64.0).
+- **A search typed with an input method** ([Emoji Picker](/components/emoji-picker), React, Vue): the ↩ that commits its text no longer picks the first find, and its ↓ leaves the focus in the search (Codex on 0.64.0).
+
 ## 0.64.0 (2026-12-06)
 
 `@plexui/ui` 0.64.0, `@plexui/vue` 0.44.0 and `@plexui/styles` 0.17.32. The picker's module and tokens, and the reaction chip's accent, are in styles 0.17.32, which ui and vue need.

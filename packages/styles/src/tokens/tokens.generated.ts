@@ -1248,6 +1248,10 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--menu-checkbox-indicator-size": "var(--font-text-lg-size)",
       "--menu-indicator-gap": "spacing(2)",
       "--menu-scroll-fade": "32px",
+      "--mention-list-width": "17.5rem",
+      "--mention-list-max-height": "20rem",
+      "--mention-list-offset": "4px",
+      "--mention-list-edge": "8px",
       "--modal-backdrop-background": "light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%))",
       "--modal-container-inner-padding": "spacing(5)",
       "--toolbar-gutter": "16px",
@@ -1751,7 +1755,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1567,
+    "order": 1571,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1783,7 +1787,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1588,
+    "order": 1592,
     "when": {
       "maxWidth": 767
     },
@@ -1815,7 +1819,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1604,
+    "order": 1608,
     "when": {
       "maxWidth": 767
     },
@@ -1863,7 +1867,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1636,
+    "order": 1640,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1880,7 +1884,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1640,
+    "order": 1644,
     "when": {
       "scheme": "dark"
     },
@@ -1900,7 +1904,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1651,
+    "order": 1655,
     "when": {
       "maxWidth": 767
     },
@@ -1917,7 +1921,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1678,
+    "order": 1682,
     "when": {
       "maxWidth": 767
     },
@@ -2410,7 +2414,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2251,
+    "order": 2255,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2428,7 +2432,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2252,
+    "order": 2256,
     "when": {
       "maxWidth": 575
     },
@@ -3493,6 +3497,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--link-radius": 6,
     "--link-underline-decoration-offset": "0.1em",
     "--list-row-inset": 20,
+    "--mention-list-edge": 8,
+    "--mention-list-max-height": 320,
+    "--mention-list-offset": 4,
+    "--mention-list-width": 280,
     "--menu-check-column": 13,
     "--menu-check-gap": 8.5,
     "--menu-check-icon-gap": 14,
@@ -5367,6 +5375,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--link-radius": 6,
     "--link-underline-decoration-offset": "0.1em",
     "--list-row-inset": 20,
+    "--mention-list-edge": 8,
+    "--mention-list-max-height": 320,
+    "--mention-list-offset": 4,
+    "--mention-list-width": 280,
     "--menu-check-column": 13,
     "--menu-check-gap": 8.5,
     "--menu-check-icon-gap": 14,

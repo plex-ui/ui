@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 63,
+  "componentCount": 64,
   "components": [
     {
       "slug": "accordion",
@@ -3684,6 +3684,80 @@
         }
       ],
       "docsUrl": "https://plexui.com/components/markdown"
+    },
+    {
+      "slug": "mention-list",
+      "name": "Mention List",
+      "description": "\"The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus.\"",
+      "importPath": "@plexui/ui/components/MentionList",
+      "exports": [
+        "MentionList"
+      ],
+      "props": [
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "description": "The field it lists for: a Textarea, an InputGroup with its textarea, an Input. It draws no box of its own"
+        },
+        {
+          "name": "items",
+          "type": "MentionListItem[]",
+          "description": "The options, each { id, label, description?, keywords?, avatar?, start?, disabled? }. With filter, all of them; without, those the app found"
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "default": "\"@\"",
+          "description": "What opens it, typed at a word's start"
+        },
+        {
+          "name": "filter",
+          "type": "boolean",
+          "default": "true",
+          "description": "Shows the options the query finds (mentionListFilter); false, the app filters items itself, with onQueryChange"
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "default": "8",
+          "description": "The options shown at most"
+        },
+        {
+          "name": "insert",
+          "type": "(item, trigger) => string",
+          "default": "`${trigger}${item.label} `",
+          "description": "The text put in place of the trigger and query"
+        },
+        {
+          "name": "onSelect",
+          "type": "(item, match) => void",
+          "description": "An option taken, after its text is put in; match is { start, end, query }"
+        },
+        {
+          "name": "onQueryChange",
+          "type": "(query: string | null) => void",
+          "description": "The query after the trigger as it is typed; null once there is none"
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "default": "\"Suggestions\"",
+          "description": "The list's name"
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "description": "Applied to its wrapper (display: contents)"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "const [text, setText] = useState(\"\");\n\n<MentionList items={people}>\n<MentionList trigger=\"#\" items={channels} aria-label=\"Channels\">\n  <InputGroup>\n    <InputGroup.Textarea\n      aria-label=\"Comment\"\n      value={text}\n      onChange={(event) => setText(event.target.value)}\n    />\n  </InputGroup>\n</MentionList>\n</MentionList>\n\n// people: { id, label, description?, avatar?: { name?, imageUrl?, person? } }\n// channels: { id, label, description?, start?: <Chats /> }",
+          "details": "A comment field that lists the people after @ and the channels after #, as a design tool's comment field does. The list opens under the caret, at the trigger, when it is typed at a word's start (an address's @ opens nothing). It shows the options a word of whose name or keywords the query begins, a person with their Avatar in their own hue. The field keeps the focus and names the option the keys are on (aria-activedescendant). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes the list and leaves the text as it is. The keys the list takes never reach the field's own handlers, so a composer's ↩ doesn't send. The option's text goes in place of the trigger and query as if typed, so the field's onChange hears it and ⌘Z takes it back. For two triggers, nest two lists."
+        }
+      ],
+      "docsUrl": "https://plexui.com/components/mention-list"
     },
     {
       "slug": "menu",
@@ -7810,5 +7884,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-12-06T20:59:21.250Z"
+  "generatedAt": "2026-12-06T21:20:46.376Z"
 }

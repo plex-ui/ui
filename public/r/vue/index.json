@@ -111,6 +111,14 @@
       ]
     },
     {
+      "name": "mention-list",
+      "type": "registry:ui",
+      "description": "\"The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus.\"",
+      "dependencies": [
+        "@plexui/vue"
+      ]
+    },
+    {
       "name": "otp-input",
       "type": "registry:ui",
       "description": "\"A field for one-time passwords and verification codes, entered one digit per cell, with autofill.\"",

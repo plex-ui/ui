@@ -75,6 +75,7 @@ import { Kbd, KbdGroup, KbdModifier } from '@plexui/vue/components/Kbd';
 import { Label } from '@plexui/vue/components/Label';
 import { Markdown } from '@plexui/vue/components/Markdown';
 import { MarkdownEditor } from '@plexui/vue/components/MarkdownEditor';
+import { MentionList } from '@plexui/vue/components/MentionList';
 import {
   Menu,
   MenuCheckboxItem,
@@ -326,6 +327,7 @@ const components: Record<string, Component> = {
   LoadingIndicator,
   Markdown,
   MarkdownEditor,
+  MentionList,
   Menu,
   MenuCheckboxItem,
   MenuContent,

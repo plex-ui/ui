@@ -7,7 +7,7 @@ React Native and Expo (@plexui/react-native): the same component names and props
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 63
+Components: 64
 
 ## Setup
 
@@ -722,6 +722,23 @@ Props:
   - urlTransform ((url: string) => string) — Rewrites URLs; the default drops unsafe protocols (javascript:) and keeps tel: and sms:
   - className (string) — Applied to the wrapping element
 Examples: Overview, Math
+
+## Mention List
+"The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus."
+Import: import { MentionList } from "@plexui/ui/components/MentionList"
+Docs: https://plexui.com/components/mention-list
+Props:
+  - children (ReactNode) — The field it lists for: a Textarea, an InputGroup with its textarea, an Input. It draws no box of its own
+  - items (MentionListItem[]) — The options, each { id, label, description?, keywords?, avatar?, start?, disabled? }. With filter, all of them; without, those the app found
+  - trigger (string) default: "@" — What opens it, typed at a word's start
+  - filter (boolean) default: true — Shows the options the query finds (mentionListFilter); false, the app filters items itself, with onQueryChange
+  - limit (number) default: 8 — The options shown at most
+  - insert ((item, trigger) => string) default: `${trigger}${item.label} ` — The text put in place of the trigger and query
+  - onSelect ((item, match) => void) — An option taken, after its text is put in; match is { start, end, query }
+  - onQueryChange ((query: string | null) => void) — The query after the trigger as it is typed; null once there is none
+  - aria-label (string) default: "Suggestions" — The list's name
+  - className (string) — Applied to its wrapper (display: contents)
+Examples: Overview
 
 ## Menu
 Dropdown menu for structured actions, with grouped items, submenus, and checkbox and radio items.

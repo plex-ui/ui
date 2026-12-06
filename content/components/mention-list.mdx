@@ -1,0 +1,62 @@
+---
+title: Mention List
+description: "The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus."
+metaDescription: "React mention list component for a textarea or an input, a combobox under the caret for @ mentions, # channels or / commands, with avatars, keyboard navigation and aria-activedescendant"
+---
+
+import { MentionListOverviewDemo } from "@/components/docs/MentionListDemos"
+
+<UsageBlock>{`import { MentionList } from "@plexui/ui/components/MentionList";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>A comment field that lists the people after @ and the channels after #, as a design tool's comment field does. The list opens under the caret, at the trigger, when it is typed at a word's start (an address's @ opens nothing). It shows the options a word of whose name or <code>keywords</code> the query begins, a person with their <code>Avatar</code> in their own hue. The field keeps the focus and names the option the keys are on (<code>aria-activedescendant</code>). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes the list and leaves the text as it is. The keys the list takes never reach the field's own handlers, so a composer's ↩ doesn't send. The option's text goes in place of the trigger and query as if typed, so the field's <code>onChange</code> hears it and ⌘Z takes it back. For two triggers, nest two lists.</>} code={`const [text, setText] = useState("");
+
+<MentionList items={people}>
+  <MentionList trigger="#" items={channels} aria-label="Channels">
+    <InputGroup>
+      <InputGroup.Textarea
+        aria-label="Comment"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+      />
+    </InputGroup>
+  </MentionList>
+</MentionList>
+
+// people: { id, label, description?, avatar?: { name?, imageUrl?, person? } }
+// channels: { id, label, description?, start?: <Chats /> }`} previewMinHeight={360}>
+  <MentionListOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### MentionList
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The field it lists for: a Textarea, an InputGroup with its textarea, an Input. It draws no box of its own" },
+  { prop: "items", type: "MentionListItem[]", description: "The options, each { id, label, description?, keywords?, avatar?, start?, disabled? }. With filter, all of them; without, those the app found" },
+  { prop: "trigger", type: "string", default: '"@"', description: "What opens it, typed at a word's start" },
+  { prop: "filter", type: "boolean", default: "true", description: "Shows the options the query finds (mentionListFilter); false, the app filters items itself, with onQueryChange" },
+  { prop: "limit", type: "number", default: "8", description: "The options shown at most" },
+  { prop: "insert", type: "(item, trigger) => string", default: "`${trigger}${item.label} `", description: "The text put in place of the trigger and query" },
+  { prop: "onSelect", type: "(item, match) => void", description: "An option taken, after its text is put in; match is { start, end, query }" },
+  { prop: "onQueryChange", type: "(query: string | null) => void", description: "The query after the trigger as it is typed; null once there is none" },
+  { prop: "aria-label", type: "string", default: '"Suggestions"', description: "The list's name" },
+  { prop: "className", type: "string", description: "Applied to its wrapper (display: contents)" },
+]} />
+
+An option's `avatar` draws a 24px `Avatar` with its name, picture and hue (`person`); `start` draws a picture of the app's own in its place, such as an icon. Both are hidden from assistive technologies, which read the name.
+
+`mentionMatch(value, caret, trigger)`, `mentionListFilter(items, query)`, `fieldCaretPoint(field, index)` and `replaceFieldText(field, start, end, text)` are exported for a field of the app's own.
+
+## Styling
+
+The list takes the menu's surface and rows (`--menu-gutter`, `--menu-radius`, `--menu-item-padding`, `--menu-item-gap`, `--menu-item-background-color`, `--menu-shadow`); it adds these:
+
+- `--mention-list-width`: its width (defaults to `17.5rem`)
+- `--mention-list-max-height`: its height at most, then it scrolls (defaults to `20rem`)
+- `--mention-list-offset`: between the caret's line and the list (defaults to `4px`)
+- `--mention-list-edge`: the room it keeps from the window's edges (defaults to `8px`)

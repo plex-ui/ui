@@ -1,0 +1,82 @@
+---
+title: Mention List
+description: "The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus."
+metaDescription: "Vue 3 mention list component for a textarea or an input, a combobox under the caret for @ mentions, # channels or / commands, with avatars, keyboard navigation and aria-activedescendant"
+---
+
+import { VueDemo } from "@/components/docs/vue/VueDemo"
+
+export const overviewState = {
+  text: "Looks good, ",
+}
+
+export const overviewContext = {
+  people: [
+    { id: "ada", label: "Ada Lovelace", description: "Design", avatar: { person: "ada" } },
+    { id: "ben", label: "Ben Ito", description: "Engineering", avatar: { person: "ben" } },
+    { id: "chloe", label: "Chloé Martin", description: "Product", avatar: { person: "chloe" } },
+    { id: "dev", label: "Dev Patel", description: "Research", avatar: { person: "dev" } },
+    { id: "eli", label: "Eli Novak", description: "Engineering", avatar: { person: "eli" } },
+  ],
+  channels: [
+    { id: "design", label: "design", description: "Reviews and critiques" },
+    { id: "launch", label: "launch", description: "The release on Friday" },
+    { id: "research", label: "research", description: "Interviews and notes" },
+  ],
+}
+
+export const overview = `<MentionList :items="people">
+  <MentionList trigger="#" :items="channels" aria-label="Channels">
+    <template #start>
+      <Chats />
+    </template>
+    <InputGroup class="w-full max-w-96">
+      <InputGroupTextarea v-model:value="text" aria-label="Comment" :rows="3" placeholder="Type @ to mention, # for a channel" />
+    </InputGroup>
+  </MentionList>
+</MentionList>`
+
+export const overviewCode = `<MentionList :items="people">
+  <MentionList trigger="#" :items="channels" aria-label="Channels">
+    <template #start>
+      <Chats />
+    </template>
+    <InputGroup>
+      <InputGroupTextarea v-model:value="text" aria-label="Comment" />
+    </InputGroup>
+  </MentionList>
+</MentionList>`
+
+<UsageBlock>{`import { MentionList } from "@plexui/vue/components/MentionList";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>A comment field that lists the people after @ and the channels after #, as a design tool's comment field does. The list opens under the caret, at the trigger, when it is typed at a word's start. It shows the options a word of whose name or <code>keywords</code> the query begins, a person with their <code>Avatar</code> in their own hue, a channel with the <code>start</code> slot's icon. The field keeps the focus and names the option the keys are on (<code>aria-activedescendant</code>). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes the list. The keys the list takes never reach the field's own handlers. The option's text goes in as if typed, so <code>v-model</code> hears it. For two triggers, nest two lists.</>} code={overviewCode} previewMinHeight={360}>
+  <VueDemo stageClassName="flex-1 flex items-start justify-center py-12 w-full" template={overview} state={overviewState} context={overviewContext} />
+</ComponentPreview>
+
+## API
+
+### MentionList
+
+<PropsTable data={[
+  { prop: "items", type: "MentionListItem[]", description: "The options, each { id, label, description?, keywords?, avatar?, disabled? }. With filter, all of them; without, those the app found" },
+  { prop: "trigger", type: "string", default: '"@"', description: "What opens it, typed at a word's start" },
+  { prop: "filter", type: "boolean", default: "true", description: "Shows the options the query finds; false, the app filters items itself, with update:query" },
+  { prop: "limit", type: "number", default: "8", description: "The options shown at most" },
+  { prop: "insert", type: "(item, trigger) => string", default: "`${trigger}${item.label} `", description: "The text put in place of the trigger and query" },
+  { prop: "ariaLabel", type: "string", default: '"Suggestions"', description: "The list's name" },
+]} />
+
+Events: `select` (an option taken, with `{ start, end, query }`) and `update:query` (the query, or null once there is none). Slots: `default` (the field), `start` (`{ item }`, an option's picture in place of its `avatar`).
+
+## Styling
+
+The list takes the menu's surface and rows (`--menu-*`); it adds these:
+
+- `--mention-list-width`: its width (defaults to `17.5rem`)
+- `--mention-list-max-height`: its height at most, then it scrolls (defaults to `20rem`)
+- `--mention-list-offset`: between the caret's line and the list (defaults to `4px`)
+- `--mention-list-edge`: the room it keeps from the window's edges (defaults to `8px`)

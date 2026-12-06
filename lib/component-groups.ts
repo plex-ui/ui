@@ -15,7 +15,7 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
   {
     id: 'text-input',
     label: 'Text Input',
-    slugs: ['field', 'file-upload', 'floating-label-input', 'input', 'input-group', 'markdown-editor', 'otp-input', 'tag-input', 'textarea'],
+    slugs: ['field', 'file-upload', 'floating-label-input', 'input', 'input-group', 'markdown-editor', 'mention-list', 'otp-input', 'tag-input', 'textarea'],
   },
   {
     id: 'selection',

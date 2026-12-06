@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 63,
+  "componentCount": 64,
   "components": [
     {
       "slug": "button",
@@ -1893,6 +1893,60 @@
         }
       ],
       "docsUrl": "https://plexui.com/vue/components/markdown-editor"
+    },
+    {
+      "slug": "mention-list",
+      "name": "Mention List",
+      "description": "\"The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus.\"",
+      "importPath": "@plexui/vue/components/MentionList",
+      "exports": [
+        "MentionList"
+      ],
+      "props": [
+        {
+          "name": "items",
+          "type": "MentionListItem[]",
+          "description": "The options, each { id, label, description?, keywords?, avatar?, disabled? }. With filter, all of them; without, those the app found"
+        },
+        {
+          "name": "trigger",
+          "type": "string",
+          "default": "\"@\"",
+          "description": "What opens it, typed at a word's start"
+        },
+        {
+          "name": "filter",
+          "type": "boolean",
+          "default": "true",
+          "description": "Shows the options the query finds; false, the app filters items itself, with update:query"
+        },
+        {
+          "name": "limit",
+          "type": "number",
+          "default": "8",
+          "description": "The options shown at most"
+        },
+        {
+          "name": "insert",
+          "type": "(item, trigger) => string",
+          "default": "`${trigger}${item.label} `",
+          "description": "The text put in place of the trigger and query"
+        },
+        {
+          "name": "ariaLabel",
+          "type": "string",
+          "default": "\"Suggestions\"",
+          "description": "The list's name"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "<MentionList :items=\"people\">\n  <MentionList trigger=\"#\" :items=\"channels\" aria-label=\"Channels\">\n    <template #start>\n      <Chats />\n    </template>\n    <InputGroup>\n      <InputGroupTextarea v-model:value=\"text\" aria-label=\"Comment\" />\n    </InputGroup>\n  </MentionList>\n</MentionList>",
+          "details": "A comment field that lists the people after @ and the channels after #, as a design tool's comment field does. The list opens under the caret, at the trigger, when it is typed at a word's start. It shows the options a word of whose name or keywords the query begins, a person with their Avatar in their own hue, a channel with the start slot's icon. The field keeps the focus and names the option the keys are on (aria-activedescendant). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes the list. The keys the list takes never reach the field's own handlers. The option's text goes in as if typed, so v-model hears it. For two triggers, nest two lists."
+        }
+      ],
+      "docsUrl": "https://plexui.com/vue/components/mention-list"
     },
     {
       "slug": "otp-input",
@@ -7690,5 +7744,5 @@
       "docsUrl": "https://plexui.com/vue/components/table"
     }
   ],
-  "generatedAt": "2026-12-06T20:59:23.030Z"
+  "generatedAt": "2026-12-06T21:20:48.283Z"
 }

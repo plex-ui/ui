@@ -601,6 +601,16 @@
     --menu-scroll-fade: 32px;
 
     /* =============================================
+      MentionList
+    ============================================= */
+    /* The list under the caret, on the menu's surface and rows: its width, its height before it scrolls, its gap under
+       the caret's line and the room it keeps from the window's edges */
+    --mention-list-width: 17.5rem;
+    --mention-list-max-height: 20rem;
+    --mention-list-offset: 4px;
+    --mention-list-edge: 8px;
+
+    /* =============================================
       Modal
     ============================================= */
     --modal-backdrop-background: light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%));

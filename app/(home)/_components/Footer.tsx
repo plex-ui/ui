@@ -32,6 +32,7 @@ const componentLinks: FooterLink[] = [
   { label: 'Kbd', href: '/components/kbd' },
   { label: 'Markdown', href: '/components/markdown' },
   { label: 'Markdown Editor', href: '/components/markdown-editor' },
+  { label: 'Mention List', href: '/components/mention-list' },
   { label: 'Menu', href: '/components/menu' },
   { label: 'OTP Input', href: '/components/otp-input' },
   { label: 'Page', href: '/components/page' },

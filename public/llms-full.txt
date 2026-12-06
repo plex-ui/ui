@@ -6,7 +6,7 @@ Vue 3: https://plexui.com/llms-vue.txt and https://plexui.com/llms-vue-full.txt
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 63
+Components: 64
 
 ## Setup
 
@@ -4003,6 +4003,43 @@ Use Markdown to render rich markdown text.
 Use includeMath to enable LaTeX rendering. The KaTeX styles and fonts come with @plexui/styles, so formulas need no other setup.
 ```tsx
 <Markdown includeMath>{markdownWithLatex}</Markdown>
+```
+
+## Mention List
+"The list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, the field keeping the focus."
+Import: import { MentionList } from "@plexui/ui/components/MentionList"
+Docs: https://plexui.com/components/mention-list
+Props:
+  - children (ReactNode) — The field it lists for: a Textarea, an InputGroup with its textarea, an Input. It draws no box of its own
+  - items (MentionListItem[]) — The options, each { id, label, description?, keywords?, avatar?, start?, disabled? }. With filter, all of them; without, those the app found
+  - trigger (string) default: "@" — What opens it, typed at a word's start
+  - filter (boolean) default: true — Shows the options the query finds (mentionListFilter); false, the app filters items itself, with onQueryChange
+  - limit (number) default: 8 — The options shown at most
+  - insert ((item, trigger) => string) default: `${trigger}${item.label} ` — The text put in place of the trigger and query
+  - onSelect ((item, match) => void) — An option taken, after its text is put in; match is { start, end, query }
+  - onQueryChange ((query: string | null) => void) — The query after the trigger as it is typed; null once there is none
+  - aria-label (string) default: "Suggestions" — The list's name
+  - className (string) — Applied to its wrapper (display: contents)
+
+### Overview
+A comment field that lists the people after @ and the channels after #, as a design tool's comment field does. The list opens under the caret, at the trigger, when it is typed at a word's start (an address's @ opens nothing). It shows the options a word of whose name or keywords the query begins, a person with their Avatar in their own hue. The field keeps the focus and names the option the keys are on (aria-activedescendant). ↑ and ↓ go through the options, ↩ or ⇥ takes one, and Esc closes the list and leaves the text as it is. The keys the list takes never reach the field's own handlers, so a composer's ↩ doesn't send. The option's text goes in place of the trigger and query as if typed, so the field's onChange hears it and ⌘Z takes it back. For two triggers, nest two lists.
+```tsx
+const [text, setText] = useState("");
+
+<MentionList items={people}>
+<MentionList trigger="#" items={channels} aria-label="Channels">
+  <InputGroup>
+    <InputGroup.Textarea
+      aria-label="Comment"
+      value={text}
+      onChange={(event) => setText(event.target.value)}
+    />
+  </InputGroup>
+</MentionList>
+</MentionList>
+
+// people: { id, label, description?, avatar?: { name?, imageUrl?, person? } }
+// channels: { id, label, description?, start?: <Chats /> }
 ```
 
 ## Menu

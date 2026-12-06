@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "mention-list",
+  "type": "registry:ui",
+  "title": "Mention List",
+  "description": "Plex UI MentionList: the list a trigger typed in a field opens under the caret, @ for the people to mention or # and / for the app's own, with avatars, the arrow keys and aria-activedescendant, the field keeping the focus.",
+  "dependencies": ["@plexui/ui"],
+  "registryDependencies": ["https://plexui.com/r/styles.json"],
+  "files": [
+    {
+      "path": "components/ui/mention-list.tsx",
+      "type": "registry:ui",
+      "content": "export { MentionList, mentionListFilter, mentionMatch, fieldCaretPoint, replaceFieldText } from '@plexui/ui/components/MentionList';\nexport type { MentionListProps, MentionListItem, MentionMatch } from '@plexui/ui/components/MentionList';\n"
+    }
+  ],
+  "docs": "Import as `import { MentionList } from '@/components/ui/mention-list'`. See https://plexui.com/components/mention-list for full prop reference."
+}

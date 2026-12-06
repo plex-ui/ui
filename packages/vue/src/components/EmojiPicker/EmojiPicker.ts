@@ -175,10 +175,36 @@ export const EmojiPicker = defineComponent({
       focusIndex.value = 0
     })
 
-    const chooseTone = (next: EmojiSkinTone) => {
+    const tonesRef = ref<HTMLDivElement | null>(null)
+
+    const chooseTone = (next: EmojiSkinTone, close = true) => {
       if (props.skinTone === undefined) ownTone.value = next
       emit("update:skinTone", next)
-      tonesOpen.value = false
+      if (close) tonesOpen.value = false
+    }
+
+    // The tones as a radio group: the arrows move to a tone and take it, Home and End to the ends; ↩, the space or a
+    // press takes one and closes them (Esc is the popover's, closing the picker)
+    const toneKeys = (event: KeyboardEvent, index: number) => {
+      const rtl = getComputedStyle(event.currentTarget as Element).direction === "rtl"
+      const forward = rtl ? "ArrowLeft" : "ArrowRight"
+      const back = rtl ? "ArrowRight" : "ArrowLeft"
+      const last = EMOJI_SKIN_TONE_HANDS.length - 1
+      let next: number | null = null
+      if (event.key === forward || event.key === "ArrowDown") next = index === last ? 0 : index + 1
+      else if (event.key === back || event.key === "ArrowUp") next = index === 0 ? last : index - 1
+      else if (event.key === "Home") next = 0
+      else if (event.key === "End") next = last
+      if (next == null) return
+      event.preventDefault()
+      chooseTone(next as EmojiSkinTone, false)
+      const target = next
+      void nextTick(() => tonesRef.value?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[target]?.focus())
+    }
+
+    const openTones = () => {
+      tonesOpen.value = !tonesOpen.value
+      requestAnimationFrame(() => tonesRef.value?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus())
     }
 
     const jumpTo = async (id: string) => {
@@ -257,14 +283,23 @@ export const EmojiPicker = defineComponent({
                 "class": s.Tabs,
                 "onUpdate:value": (id: string) => void jumpTo(id),
               },
-              { default: () => tabs.value.map((section) => h(TabsTab as never, { "key": section.id, "value": section.id, "icon": tabIcon(section.icon), "aria-label": section.label ?? undefined })) },
+              { default: () => tabs.value.map((section) => h(TabsTab as never, {
+                    "key": section.id,
+                    "value": section.id,
+                    "icon": tabIcon(section.icon),
+                    "aria-label": section.label ?? undefined,
+                    // The chosen group's tab pressed again (Tabs keeps its value, telling no change): back to the group's top
+                    "onClick": () => {
+                      if (!searching && section.id === active.value) void jumpTo(section.id)
+                    },
+                  })) },
             )
           : null,
         h("div", { class: s.Search }, [
           tonesOpen.value
             ? h(
                 "div",
-                { "role": "radiogroup", "aria-label": props.skinToneLabel, "class": s.Tones },
+                { "ref": tonesRef, "role": "radiogroup", "aria-label": props.skinToneLabel, "class": s.Tones },
                 EMOJI_SKIN_TONE_HANDS.map((hand, index) =>
                   h(
                     "button",
@@ -274,7 +309,9 @@ export const EmojiPicker = defineComponent({
                       "role": "radio",
                       "aria-checked": index === tone.value ? "true" : "false",
                       "aria-label": props.skinToneNames[index],
+                      "tabindex": index === tone.value ? 0 : -1,
                       "class": s.Cell,
+                      "onKeydown": (event: KeyboardEvent) => toneKeys(event, index),
                       "onClick": () => {
                         chooseTone(index as EmojiSkinTone)
                         requestAnimationFrame(() => searchRef.value?.focus())
@@ -296,6 +333,8 @@ export const EmojiPicker = defineComponent({
                   "value": query.value,
                   "onUpdate:value": (value: string) => (query.value = value),
                   "onKeydown": (event: KeyboardEvent) => {
+                    // An input method's keys compose the search's text, not move or pick
+                    if (event.isComposing || event.keyCode === 229) return
                     if (event.key === "ArrowDown" && total.value > 0) {
                       event.preventDefault()
                       focusAt(0)
@@ -314,7 +353,7 @@ export const EmojiPicker = defineComponent({
               "class": s.Cell,
               "aria-label": props.skinToneLabel,
               "aria-expanded": tonesOpen.value ? "true" : "false",
-              "onClick": () => (tonesOpen.value = !tonesOpen.value),
+              "onClick": openTones,
             },
             EMOJI_SKIN_TONE_HANDS[tone.value],
           ),

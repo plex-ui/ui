@@ -46,6 +46,12 @@
       "dependencies": ["@plexui/ui"]
     },
     {
+      "name": "mention-list",
+      "type": "registry:ui",
+      "description": "List under the caret for what is typed after a trigger in a field: @ mentions, # channels, / commands.",
+      "dependencies": ["@plexui/ui"]
+    },
+    {
       "name": "badge",
       "type": "registry:ui",
       "description": "Status indicator badge.",
