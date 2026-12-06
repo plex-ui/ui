@@ -21,6 +21,57 @@
     --avatar-overflow-font-size-scaling-two: 0.37;
     --avatar-overflow-font-size-scaling-three: 0.3;
     --avatar-image-border-color: light-dark(var(--alpha-04), var(--alpha-15));
+    /* A person's hue (Avatar `person`), apart from the semantic colors: twelve, iOS's system colors, in an order that
+       keeps the first people apart. Soft: a tint of the hue under it darkened (light) or lightened (dark); solid: the
+       hue under its ink, white or black, whichever reads on it */
+    --avatar-person-1: light-dark(#007aff, #0a84ff); /* blue */
+    --avatar-person-1-ink: #fff;
+    --avatar-person-1-soft: light-dark(color-mix(in oklab, var(--avatar-person-1) 16%, white), color-mix(in oklab, var(--avatar-person-1) 25%, var(--gray-100)));
+    --avatar-person-1-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-1), black 40%), color-mix(in oklab, var(--avatar-person-1), white 35%));
+    --avatar-person-2: light-dark(#ff9500, #ff9f0a); /* orange */
+    --avatar-person-2-ink: #000;
+    --avatar-person-2-soft: light-dark(color-mix(in oklab, var(--avatar-person-2) 16%, white), color-mix(in oklab, var(--avatar-person-2) 25%, var(--gray-100)));
+    --avatar-person-2-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-2), black 40%), color-mix(in oklab, var(--avatar-person-2), white 35%));
+    --avatar-person-3: light-dark(#34c759, #30d158); /* green */
+    --avatar-person-3-ink: #000;
+    --avatar-person-3-soft: light-dark(color-mix(in oklab, var(--avatar-person-3) 16%, white), color-mix(in oklab, var(--avatar-person-3) 25%, var(--gray-100)));
+    --avatar-person-3-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-3), black 40%), color-mix(in oklab, var(--avatar-person-3), white 35%));
+    --avatar-person-4: light-dark(#af52de, #bf5af2); /* purple */
+    --avatar-person-4-ink: #fff;
+    --avatar-person-4-soft: light-dark(color-mix(in oklab, var(--avatar-person-4) 16%, white), color-mix(in oklab, var(--avatar-person-4) 25%, var(--gray-100)));
+    --avatar-person-4-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-4), black 40%), color-mix(in oklab, var(--avatar-person-4), white 35%));
+    --avatar-person-5: light-dark(#ff3b30, #ff453a); /* red */
+    --avatar-person-5-ink: #fff;
+    --avatar-person-5-soft: light-dark(color-mix(in oklab, var(--avatar-person-5) 16%, white), color-mix(in oklab, var(--avatar-person-5) 25%, var(--gray-100)));
+    --avatar-person-5-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-5), black 40%), color-mix(in oklab, var(--avatar-person-5), white 35%));
+    --avatar-person-6: light-dark(#30b0c7, #40c8e0); /* teal */
+    --avatar-person-6-ink: #000;
+    --avatar-person-6-soft: light-dark(color-mix(in oklab, var(--avatar-person-6) 16%, white), color-mix(in oklab, var(--avatar-person-6) 25%, var(--gray-100)));
+    --avatar-person-6-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-6), black 40%), color-mix(in oklab, var(--avatar-person-6), white 35%));
+    --avatar-person-7: light-dark(#ff2d55, #ff375f); /* pink */
+    --avatar-person-7-ink: #fff;
+    --avatar-person-7-soft: light-dark(color-mix(in oklab, var(--avatar-person-7) 16%, white), color-mix(in oklab, var(--avatar-person-7) 25%, var(--gray-100)));
+    --avatar-person-7-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-7), black 40%), color-mix(in oklab, var(--avatar-person-7), white 35%));
+    --avatar-person-8: light-dark(#ffcc00, #ffd60a); /* yellow */
+    --avatar-person-8-ink: #000;
+    --avatar-person-8-soft: light-dark(color-mix(in oklab, var(--avatar-person-8) 16%, white), color-mix(in oklab, var(--avatar-person-8) 25%, var(--gray-100)));
+    --avatar-person-8-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-8), black 40%), color-mix(in oklab, var(--avatar-person-8), white 35%));
+    --avatar-person-9: light-dark(#5856d6, #5e5ce6); /* indigo */
+    --avatar-person-9-ink: #fff;
+    --avatar-person-9-soft: light-dark(color-mix(in oklab, var(--avatar-person-9) 16%, white), color-mix(in oklab, var(--avatar-person-9) 25%, var(--gray-100)));
+    --avatar-person-9-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-9), black 40%), color-mix(in oklab, var(--avatar-person-9), white 35%));
+    --avatar-person-10: light-dark(#00c7be, #63e6e2); /* mint */
+    --avatar-person-10-ink: #000;
+    --avatar-person-10-soft: light-dark(color-mix(in oklab, var(--avatar-person-10) 16%, white), color-mix(in oklab, var(--avatar-person-10) 25%, var(--gray-100)));
+    --avatar-person-10-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-10), black 40%), color-mix(in oklab, var(--avatar-person-10), white 35%));
+    --avatar-person-11: light-dark(#a2845e, #ac8e68); /* brown */
+    --avatar-person-11-ink: #fff;
+    --avatar-person-11-soft: light-dark(color-mix(in oklab, var(--avatar-person-11) 16%, white), color-mix(in oklab, var(--avatar-person-11) 25%, var(--gray-100)));
+    --avatar-person-11-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-11), black 40%), color-mix(in oklab, var(--avatar-person-11), white 35%));
+    --avatar-person-12: light-dark(#32ade6, #64d2ff); /* cyan */
+    --avatar-person-12-ink: #000;
+    --avatar-person-12-soft: light-dark(color-mix(in oklab, var(--avatar-person-12) 16%, white), color-mix(in oklab, var(--avatar-person-12) 25%, var(--gray-100)));
+    --avatar-person-12-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-12), black 40%), color-mix(in oklab, var(--avatar-person-12), white 35%));
 
     /* =============================================
       AvatarGroup
@@ -783,7 +834,6 @@
     --radio-group-indicator-background-color: var(--color-background-primary-solid);
     --radio-group-indicator-hole-size: 0.375rem;
     --radio-group-indicator-hole-background-color: var(--color-text-primary-solid);
-
     /* =============================================
       Segmented Control
     ============================================= */

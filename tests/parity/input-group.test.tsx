@@ -416,4 +416,33 @@ describe("InputGroup behaviour parity", () => {
     expect(strip(vue)).toEqual(strip(react))
     expect(react[1]).toContain('"lb"')
   })
+
+  test("a field that stops growing gives back the caller's height, the one measured gone", async () => {
+    let setOn: (on: boolean) => void = () => {}
+    function ReactApp() {
+      const [on, set] = useState(true)
+      setOn = set
+      return createElement(RInputGroup as unknown as AnyComponent, null, createElement(RTextarea, { autoResize: on, style: { height: "40px" }, defaultValue: "Hello" }))
+    }
+    await act(async () => {
+      render(createElement(ReactApp))
+    })
+    const reactGrown = document.querySelector("textarea")!.style.height
+    await act(async () => setOn(false))
+    const reactBack = document.querySelector("textarea")!.style.height
+    cleanup()
+
+    const on = ref(true)
+    const { unmount } = mountVue(() => h(InputGroup, null, () => h(InputGroupTextarea as never, { autoResize: on.value, style: { height: "40px" }, defaultValue: "Hello" })))
+    await flushVue()
+    const vueGrown = document.querySelector("textarea")!.style.height
+    on.value = false
+    await flushVue()
+    const vueBack = document.querySelector("textarea")!.style.height
+    unmount()
+
+    // jsdom measures no text: the field grown is 0 high, not the caller's 40
+    expect([reactGrown, vueGrown]).toEqual(["0px", "0px"])
+    expect([reactBack, vueBack]).toEqual(["40px", "40px"])
+  })
 })

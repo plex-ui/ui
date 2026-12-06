@@ -802,6 +802,23 @@
     }
   }
 
+  /* An inset row starts at that label column too, the check's room on a phone, once: in a menu with checks it is
+     there already */
+  .MenuList:not([data-layout="horizontal"]) {
+    & .MenuItem[data-inset]:not(:where(.RadioGroup[data-layout="horizontal"] *)),
+    & .MenuItemContent[data-inset] {
+      padding-inline-start: var(--menu-check-label-inset, calc(8px + 13px + 8.5px));
+    }
+
+    & .MenuItem[data-inset] > .PressableInner {
+      padding-inline-start: 0;
+    }
+
+    & .MenuItemContent[data-inset] {
+      border-inline-start-width: 0;
+    }
+  }
+
   .MenuList:not([data-layout="horizontal"]) .RadioIndicatorActive::before,
   .MenuList:not([data-layout="horizontal"]) .RadioIndicatorActive::after {
     display: none;

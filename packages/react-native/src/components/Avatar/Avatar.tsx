@@ -29,6 +29,13 @@ export type AvatarProps = {
    * same initial in white (a count keeps the soft fill). @default "soft"
    */
   variant?: AvatarVariant
+  /**
+   * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve (`--avatar-person-*`, iOS's
+   * system colors), as a design tool gives each person in a file. A number takes them in order (0 the first, going
+   * round); a string (an id, a name) the same hue each time, as on the web. Soft or solid as `variant` says; a
+   * `gradient` keeps its own colors.
+   */
+  person?: number | string
   /** Width and height. @default 28 (`--avatar-size`) */
   size?: number
   /** A symbol instead of the initial. */
@@ -117,6 +124,31 @@ function overflowText(count: number) {
   return `${Math.round(value)}${units[unit]}`
 }
 
+/** The person hues an Avatar takes (`person`), apart from the semantic colors. */
+export const AVATAR_PERSON_HUES = 12
+
+/**
+ * Which of the twelve person hues (1 to 12) a person takes: a number in order (0 the first, going round), or a string (an
+ * id, a name) as the same hue each time, as @plexui/ui's.
+ */
+export function avatarPersonHue(person: number | string): number {
+  let index: number
+  if (typeof person === "number") index = Math.trunc(person)
+  else {
+    index = 0
+    for (const char of person) index = (index * 31 + (char.codePointAt(0) ?? 0)) >>> 0
+  }
+  return (((index % AVATAR_PERSON_HUES) + AVATAR_PERSON_HUES) % AVATAR_PERSON_HUES) + 1
+}
+
+/** A person hue's fill and ink: its soft tint under the hue darkened or lightened, or the hue under its ink. */
+export function avatarPersonColors(theme: Theme, person: number | string, variant: "soft" | "solid") {
+  const token = `--avatar-person-${avatarPersonHue(person)}`
+  return variant === "soft"
+    ? { background: theme.color(`${token}-soft`), text: theme.color(`${token}-soft-ink`) }
+    : { background: theme.color(token), text: theme.color(`${token}-ink`) }
+}
+
 export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" | "solid") {
   return {
     background: theme.color(`--color-background-${color}-${variant}`),
@@ -131,7 +163,7 @@ export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" |
  * `variant="gradient"` it is a gradient of one of seven colors from top to bottom, the messenger's on each platform,
  * under the same initial in white.
  */
-export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", size: sizeProp, Icon, iconSize, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
+export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", person, size: sizeProp, Icon, iconSize, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
   const theme = useTheme()
   const [failed, setFailed] = useState(false)
   const source: ImageSourcePropType | undefined = sourceProp ?? (imageUrl ? { uri: imageUrl } : undefined)
@@ -147,7 +179,12 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   // The gradient draws a person, not a count: `+N` keeps the Plex fill
   const gradient = variant === "gradient" && !label
   const fill = gradient ? gradientFor(theme, name ?? "", color) : null
-  const colors = fill ? { background: "transparent", text: "#FFFFFF" } : avatarColors(theme, color, variant === "gradient" ? "soft" : variant)
+  const plain = variant === "gradient" ? "soft" : variant
+  const colors = fill
+    ? { background: "transparent", text: "#FFFFFF" }
+    : person != null && person !== ""
+      ? avatarPersonColors(theme, person, plain)
+      : avatarColors(theme, color, plain)
   const gradientId = `avatar${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const scale = label ? [0.45, 0.45, 0.37, 0.3][Math.min(3, label.length)] : 0.5
   const fontSize = size * (label ? theme.length(`--avatar-overflow-font-size-scaling-${["one", "one", "two", "three"][Math.min(3, label.length)]}`, scale) : theme.length("--avatar-font-size-scaling", 0.5))

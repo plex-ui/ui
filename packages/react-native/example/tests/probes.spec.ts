@@ -3057,7 +3057,9 @@ for (const platform of ["ios", "android"] as const) {
     } else {
       // AnimatedContent: the old content out before the new comes in, the new from 92% of its size
       for (const frame of both) expect(frame.tips.explore!.seen).toBeLessThan(0.05)
-      const coming = swap.find((frame) => frame.tips.explore!.seen > 0.05 && frame.tips.explore!.seen < 0.5)!
+      // Caught on its way in, before three quarters: the page reflows under the place each frame, so a busy machine
+      // draws one in 70ms or so, and a frame as it comes is often past half
+      const coming = swap.find((frame) => frame.tips.explore!.seen > 0.05 && frame.tips.explore!.seen < 0.75)!
       expect(coming.tips.explore!.height).toBeLessThan(explore * 0.99)
       expect(coming.tips.explore!.height).toBeGreaterThan(explore * 0.9)
     }
@@ -3074,7 +3076,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(last.place).toBeCloseTo(0, 0)
     expect(last.below).toBeCloseTo(0, 0)
     const fading = gone.filter((frame) => frame.tips.explore != null && frame.tips.explore.seen > 0.05 && frame.tips.explore.seen < 0.95)
-    expect(fading.length).toBeGreaterThan(3)
+    // Three frames at least, as a busy machine draws them, each where it should be
+    expect(fading.length).toBeGreaterThanOrEqual(3)
     for (const frame of fading) {
       // iOS: it fades where it stands, what is under it moving up over it; Android: pulled out at the top with its space
       if (platform === "ios") expect(frame.tips.explore!.top).toBeCloseTo(0, 0)
@@ -3090,7 +3093,7 @@ for (const platform of ["ios", "android"] as const) {
     expect(back[back.length - 1].place).toBeCloseTo(welcome + spacing, 0)
     expect(back[back.length - 1].tips.welcome!.seen).toBe(1)
     const opening = back.filter((frame) => frame.place > 2 && frame.place < welcome)
-    expect(opening.length).toBeGreaterThan(3)
+    expect(opening.length).toBeGreaterThanOrEqual(3)
     for (const frame of opening) {
       if (platform === "ios") expect(frame.tips.welcome!.top).toBeCloseTo(0, 0)
       else expect(frame.tips.welcome!.top).toBeCloseTo(frame.place - (welcome + spacing), 0)
@@ -6287,9 +6290,17 @@ const leafBox = (page: Page, root: string, text: string) =>
     return { ...box, color: getComputedStyle(leaf).color }
   }, text)
 
+/** The probes added last, mounted on a press so the page every motion test samples stays as it was. */
+const showLateProbes = async (page: Page) => {
+  const more = page.getByTestId("show-late-probes")
+  await more.scrollIntoViewIfNeeded()
+  await more.click()
+}
+
 for (const platform of ["ios", "android"] as const) {
   test(`a count stands at the end of the line under a section, what the section says at its start (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await showLateProbes(page)
     await page.getByTestId("foot-count").scrollIntoViewIfNeeded()
     const side = platform === "ios" ? 20 : 13
     const line = platform === "ios" ? 16 : 18
@@ -6319,6 +6330,7 @@ for (const platform of ["ios", "android"] as const) {
 
   test(`a note under content that is not a list stands as a List footer, a count at its end (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await showLateProbes(page)
     await page.getByTestId("field-note").scrollIntoViewIfNeeded()
     const content = await box(page, "field-note-content")
     const note = await box(page, "field-note")
@@ -6340,12 +6352,14 @@ for (const platform of ["ios", "android"] as const) {
 test("a theme nested after the app starts reads Reduce Motion on its first frame", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await showLateProbes(page)
   await page.getByTestId("mount-nested-theme").scrollIntoViewIfNeeded()
   await page.getByTestId("mount-nested-theme").click()
   await expect(page.getByTestId("nested-theme-motion")).toHaveText("reduce")
   await page.emulateMedia({ reducedMotion: "no-preference" })
   await page.reload()
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await showLateProbes(page)
   await page.getByTestId("mount-nested-theme").scrollIntoViewIfNeeded()
   await page.getByTestId("mount-nested-theme").click()
   await expect(page.getByTestId("nested-theme-motion")).toHaveText("motion")
@@ -6360,3 +6374,64 @@ test("an avatar's initial in a face a page's variable names takes the variable w
   })
   expect(face).toBe("monospace")
 })
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`people take their own hues: in order, round the twelve, an id the same each time, a solid fill under its ink (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "ios", scheme, screen: "probes" })
+    await page.getByTestId("avatar-person-id").scrollIntoViewIfNeeded()
+    const look = (id: string) =>
+      page.getByTestId(id).evaluate((avatar) => {
+        const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+        return { fill: parse(getComputedStyle(avatar).backgroundColor), ink: parse(getComputedStyle(avatar.querySelector("text")!).fill) }
+      })
+    const [first, second, eighth, thirteenth, solidFirst, solidEighth, id] = await Promise.all(
+      ["avatar-person-soft-0", "avatar-person-soft-1", "avatar-person-soft-7", "avatar-person-soft-12", "avatar-person-solid-0", "avatar-person-solid-7", "avatar-person-id"].map(look),
+    )
+    // The thirteenth person takes the first one's hue again; the first two stand apart; "user_42" is the third (green)
+    expect(thirteenth).toEqual(first)
+    expect(second.fill).not.toEqual(first.fill)
+    expect(id).toEqual(await look("avatar-person-soft-2"))
+    // The first is blue: a soft tint of it, its ink bluer than it is red; solid, white on the blue, black on the yellow
+    expect(first.fill[2]).toBeGreaterThan(first.fill[0])
+    expect(first.ink[2]).toBeGreaterThan(first.ink[0])
+    expect(solidFirst.ink).toEqual([255, 255, 255])
+    expect(solidEighth.ink).toEqual([0, 0, 0])
+    expect(solidEighth.fill[0]).toBeGreaterThan(200)
+    expect(solidEighth.fill[2]).toBeLessThan(80)
+    expect(eighth.fill).not.toEqual(solidEighth.fill)
+  })
+}
+
+test("over a safe area and the keyboard drawn in the browser, a Composer in a sheet's Footer stands 8 over the keys (android)", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await showLateProbes(page)
+  await page.getByTestId("open-composer-inset-sheet").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-composer-inset-sheet").click()
+  const composer = page.getByTestId("composer-inset-composer")
+  await expect(composer).toBeVisible()
+  await page.waitForTimeout(500)
+  await composer.getByRole("textbox").click()
+  await expect(page.getByTestId("keyboard")).toBeVisible()
+  await page.waitForTimeout(800)
+  const keys = (await page.getByTestId("keyboard").boundingBox())!
+  const content = await composer.evaluate((element) => element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).paddingBottom))
+  expect(keys.y - content).toBeCloseTo(8, 0)
+})
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a composer with an attachment alone sends with its field empty, the voice button gone; held while it uploads (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await showLateProbes(page)
+    const send = page.getByTestId("composer-attachment-send")
+    await send.scrollIntoViewIfNeeded()
+    await expect(send).toBeVisible()
+    await expect(page.getByTestId("composer-attachment-voice")).toHaveCount(0)
+    await send.click()
+    await expect(page.getByTestId("composer-attachment-sent")).toHaveText("Sent 1")
+    // With text but held: on iOS no send in the field, on Android a disabled one
+    if (platform === "ios") await expect(page.getByTestId("composer-uploading-send")).toHaveCount(0)
+    else await expect(page.getByTestId("composer-uploading-send")).toBeDisabled()
+    await page.getByTestId("composer-uploading").getByRole("textbox").press("Enter")
+    await expect(page.getByTestId("composer-attachment-sent")).toHaveText("Sent 1")
+  })
+}

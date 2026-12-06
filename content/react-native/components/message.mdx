@@ -508,6 +508,7 @@ VoiceOver and TalkBack read a named or pressable bubble as one element, so the b
   { prop: "value", type: "string", description: "The text being written" },
   { prop: "onChangeText", type: "(text: string) => void", description: "Called as the text changes" },
   { prop: "onSend", type: "() => void", description: "Sends the text: the send button, and the return key in a browser" },
+  { prop: "canSend", type: "boolean", description: "Whether there is something to send; by default, once the field has text. true sends a message of attachments alone: the send shows with the field empty, in place of the voice button. false holds the send, for example while the attachments upload" },
   { prop: "placeholder", type: "string", default: '"Message"', description: "The field's placeholder and its name for assistive technologies" },
   { prop: "onAdd", type: "() => void", description: "A press on the \"+\": iOS's glass circle before the field, Android's add inside the field's start" },
   { prop: "addMenu", type: "ReactNode", description: "Menu items the \"+\" opens instead of calling onAdd. Opened over the keyboard, the menu stays at the \"+\" as the keyboard goes and the composer comes down" },

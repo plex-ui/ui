@@ -55,6 +55,7 @@ export const overviewControls = [
   { prop: "image-url", type: "string", description: "Absolute URL for image avatar" },
   { prop: "Icon", type: "Component", description: "Icon component for icon avatar, bound as :Icon" },
   { prop: "size", type: 'number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl"', description: "Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale" },
+  { prop: "person", type: "number | string", description: "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color for text/icon avatar" },
   { prop: "variant", type: '"soft" | "solid"', default: '"soft"', description: "Style variant" },
   { prop: "overflow-count", type: "number", description: "Show overflow count (e.g. +9)" },
@@ -75,5 +76,6 @@ Avatar reads these component tokens. Override them at any scope to restyle it:
 - `--avatar-overflow-font-size-scaling-one`: overflow font size scaling one (default `0.45`)
 - `--avatar-overflow-font-size-scaling-three`: overflow font size scaling three (default `0.3`)
 - `--avatar-overflow-font-size-scaling-two`: overflow font size scaling two (default `0.37`)
+- `--avatar-person-1` … `--avatar-person-12`: the person hues (`person`), with `-ink` (the solid fill's initial), `-soft` and `-soft-ink` for each (default iOS's system colors: blue, orange, green, purple, red, teal, pink, yellow, indigo, mint, brown, cyan)
 - `--avatar-radius`: radius (default `var(--radius-full)`)
 - `--avatar-size`: size (default `28px`)

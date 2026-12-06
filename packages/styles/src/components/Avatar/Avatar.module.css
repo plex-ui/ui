@@ -63,6 +63,103 @@
     }
   }
 
+  /* A person's own hue (`person`, 1 to 12): its soft tint or its solid fill, in place of the color */
+  &[data-person="1"] {
+    --avatar-person-background: var(--avatar-person-1);
+    --avatar-person-ink: var(--avatar-person-1-ink);
+    --avatar-person-soft-background: var(--avatar-person-1-soft);
+    --avatar-person-soft-ink: var(--avatar-person-1-soft-ink);
+  }
+
+  &[data-person="2"] {
+    --avatar-person-background: var(--avatar-person-2);
+    --avatar-person-ink: var(--avatar-person-2-ink);
+    --avatar-person-soft-background: var(--avatar-person-2-soft);
+    --avatar-person-soft-ink: var(--avatar-person-2-soft-ink);
+  }
+
+  &[data-person="3"] {
+    --avatar-person-background: var(--avatar-person-3);
+    --avatar-person-ink: var(--avatar-person-3-ink);
+    --avatar-person-soft-background: var(--avatar-person-3-soft);
+    --avatar-person-soft-ink: var(--avatar-person-3-soft-ink);
+  }
+
+  &[data-person="4"] {
+    --avatar-person-background: var(--avatar-person-4);
+    --avatar-person-ink: var(--avatar-person-4-ink);
+    --avatar-person-soft-background: var(--avatar-person-4-soft);
+    --avatar-person-soft-ink: var(--avatar-person-4-soft-ink);
+  }
+
+  &[data-person="5"] {
+    --avatar-person-background: var(--avatar-person-5);
+    --avatar-person-ink: var(--avatar-person-5-ink);
+    --avatar-person-soft-background: var(--avatar-person-5-soft);
+    --avatar-person-soft-ink: var(--avatar-person-5-soft-ink);
+  }
+
+  &[data-person="6"] {
+    --avatar-person-background: var(--avatar-person-6);
+    --avatar-person-ink: var(--avatar-person-6-ink);
+    --avatar-person-soft-background: var(--avatar-person-6-soft);
+    --avatar-person-soft-ink: var(--avatar-person-6-soft-ink);
+  }
+
+  &[data-person="7"] {
+    --avatar-person-background: var(--avatar-person-7);
+    --avatar-person-ink: var(--avatar-person-7-ink);
+    --avatar-person-soft-background: var(--avatar-person-7-soft);
+    --avatar-person-soft-ink: var(--avatar-person-7-soft-ink);
+  }
+
+  &[data-person="8"] {
+    --avatar-person-background: var(--avatar-person-8);
+    --avatar-person-ink: var(--avatar-person-8-ink);
+    --avatar-person-soft-background: var(--avatar-person-8-soft);
+    --avatar-person-soft-ink: var(--avatar-person-8-soft-ink);
+  }
+
+  &[data-person="9"] {
+    --avatar-person-background: var(--avatar-person-9);
+    --avatar-person-ink: var(--avatar-person-9-ink);
+    --avatar-person-soft-background: var(--avatar-person-9-soft);
+    --avatar-person-soft-ink: var(--avatar-person-9-soft-ink);
+  }
+
+  &[data-person="10"] {
+    --avatar-person-background: var(--avatar-person-10);
+    --avatar-person-ink: var(--avatar-person-10-ink);
+    --avatar-person-soft-background: var(--avatar-person-10-soft);
+    --avatar-person-soft-ink: var(--avatar-person-10-soft-ink);
+  }
+
+  &[data-person="11"] {
+    --avatar-person-background: var(--avatar-person-11);
+    --avatar-person-ink: var(--avatar-person-11-ink);
+    --avatar-person-soft-background: var(--avatar-person-11-soft);
+    --avatar-person-soft-ink: var(--avatar-person-11-soft-ink);
+  }
+
+  &[data-person="12"] {
+    --avatar-person-background: var(--avatar-person-12);
+    --avatar-person-ink: var(--avatar-person-12-ink);
+    --avatar-person-soft-background: var(--avatar-person-12-soft);
+    --avatar-person-soft-ink: var(--avatar-person-12-soft-ink);
+  }
+
+  &[data-person][data-variant="soft"] {
+    --avatar-background-color: var(--avatar-person-soft-background);
+    --avatar-text-color: var(--avatar-person-soft-ink);
+    --avatar-ring-color: var(--avatar-person-background);
+  }
+
+  &[data-person][data-variant="solid"] {
+    --avatar-background-color: var(--avatar-person-background);
+    --avatar-text-color: var(--avatar-person-ink);
+    --avatar-ring-color: var(--avatar-person-background);
+  }
+
   &[data-variant="solid"] {
     background-color: var(--avatar-background-color);
     color: var(--avatar-text-color);

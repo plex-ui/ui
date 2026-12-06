@@ -147,7 +147,7 @@ export { OverlayRestore, type OverlayRestoreProps } from "./internal/Overlay"
 export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog/Dialog"
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"
 
-export { Avatar, AvatarGroup, type AvatarColor, type AvatarGroupProps, type AvatarProps, type AvatarVariant } from "./components/Avatar/Avatar"
+export { AVATAR_PERSON_HUES, Avatar, AvatarGroup, avatarPersonHue, type AvatarColor, type AvatarGroupProps, type AvatarProps, type AvatarVariant } from "./components/Avatar/Avatar"
 export { ActionTiles, type ActionTile, type ActionTileButton, type ActionTilesProps } from "./components/ActionTiles/ActionTiles"
 export { AVATAR_STRIP, AvatarStrip, type AvatarStripItem, type AvatarStripProps, type AvatarStripSize } from "./components/AvatarStrip/AvatarStrip"
 export {

@@ -300,6 +300,11 @@
           "description": "Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale"
         },
         {
+          "name": "person",
+          "type": "number | string",
+          "description": "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time"
+        },
+        {
           "name": "color",
           "type": "\"primary\" | \"secondary\" | \"success\" | \"info\" | \"discovery\" | \"danger\"",
           "default": "\"secondary\"",
@@ -7606,5 +7611,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-12-06T18:55:44.692Z"
+  "generatedAt": "2026-12-06T20:01:44.432Z"
 }

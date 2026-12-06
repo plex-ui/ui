@@ -185,9 +185,18 @@ const InputGroupTextarea = ({ rows = 3, autoResize, maxRows, disabled, className
     textarea.style.height = "0px"
     textarea.style.height = `${textarea.scrollHeight}px`
   }, [autoResize])
+  // The caller's own height, given back when the field stops growing: the one measured would stay, the rows unheeded
+  const ownHeight = useRef(style?.height)
+  ownHeight.current = style?.height
   useEffect(() => {
-    if (!autoResize || !textareaRef.current || sizesByContent()) return
-    return observeTextareaWidth(textareaRef.current, autosize)
+    const textarea = textareaRef.current
+    if (!autoResize || !textarea || sizesByContent()) return
+    const stop = observeTextareaWidth(textarea, autosize)
+    return () => {
+      stop()
+      const height = ownHeight.current
+      textarea.style.height = typeof height === "number" ? `${height}px` : (height ?? "")
+    }
   }, [autoResize, autosize])
   // A value set from outside (a reset, a sent message) sizes it again
   useEffect(() => {

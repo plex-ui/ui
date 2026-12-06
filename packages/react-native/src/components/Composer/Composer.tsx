@@ -41,6 +41,11 @@ export type ComposerProps = {
   onChangeText: (text: string) => void
   /** Sends the text: the send button, shown once there is text, and the keyboard's return on the web. */
   onSend?: () => void
+  /**
+   * Whether there is something to send, by default once the field has text: `true` sends a message of attachments
+   * alone (the send shows, in place of the voice button, with the field empty), `false` holds it (while they upload).
+   */
+  canSend?: boolean
   /** @default "Message" */
   placeholder?: string
   /**
@@ -221,6 +226,7 @@ function ComposerRoot({
   value,
   onChangeText,
   onSend,
+  canSend: ready,
   placeholder = "Message",
   onAdd,
   addMenu,
@@ -277,7 +283,9 @@ function ComposerRoot({
   const rest = metrics(theme, false)
   const side = riding ? rest.side + (m.side - rest.side) * rise : panelRising ? rest.side + (m.side - rest.side) * (panelShown / panel) : m.side
   const hasText = value.trim().length > 0
-  const canSend = hasText && !disabled && onSend != null
+  // Something to send: the text, or what the app says (an attachment alone, or nothing while it uploads)
+  const sendable = ready ?? hasText
+  const canSend = sendable && !disabled && onSend != null
 
   // The field's lines: as many as its text takes (a hidden copy of it measures them), up to `maxLines`. On a phone the
   // copy's own lines give their count and height, as larger text scales them (on Android 14 not in proportion to the
@@ -502,7 +510,7 @@ function ComposerRoot({
 
   // A voice message while the field is empty: the end button on Android, a glass circle after the field on iOS; with
   // text it goes, as the messenger's slides off the screen, and the field runs on to the composer's end, the send in it
-  const voice = onVoice != null && !hasText
+  const voice = onVoice != null && !sendable
   const voiceButton = !voice ? null : android ? (
     <Pressable
       accessibilityRole="button"
@@ -540,7 +548,7 @@ function ComposerRoot({
     >
       <MaterialSend size={icon} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
     </Pressable>
-  ) : hasText ? (
+  ) : sendable ? (
     <ComposerButton
       bar={fieldSend}
       variant="solid"
@@ -557,7 +565,7 @@ function ComposerRoot({
   const fieldContent = (
     <>
       {android ? addButton : null}
-      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && hasText) ? 0 : m.textEnd }]}>
+      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && sendable) ? 0 : m.textEnd }]}>
         <View style={{ paddingVertical: (m.height - m.lineHeight) / 2 }}>{input}</View>
       </View>
       {endAdornment != null ? (

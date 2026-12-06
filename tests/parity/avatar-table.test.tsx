@@ -46,6 +46,9 @@ const avatarCases: [string, Props][] = [
   ["size", { name: "Will", size: 48 }],
   ["size zero", { name: "Will", size: 0 }],
   ["size on the control scale", { name: "Will", size: "2xl" }],
+  ["a person's hue by number", { name: "Ann", person: 3 }],
+  ["a person's hue going round", { name: "Ann", person: 13, variant: "solid" }],
+  ["a person's hue by id", { name: "Ann", person: "user_42" }],
   ...COLORS.flatMap((color) =>
     VARIANTS.map((variant): [string, Props] => [`${color} ${variant}`, { name: "Ann", color, variant }]),
   ),

@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.31 (2026-12-06)
+
+`@plexui/ui` 0.62.31, `@plexui/vue` 0.42.29, `@plexui/styles` 0.17.30 and `@plexui/react-native` 0.131.0 (the hues are tokens in styles 0.17.30; ui, vue and react-native need it).
+
+### Added
+
+- **People in their own hues** ([Avatar](/components/avatar), React, Vue; [Avatar](/react-native/components/avatar), React Native): `person` gives an avatar one of twelve hues in place of its semantic color, as a design tool gives each person in a file. A number takes them in order (0 the first, going round); a string (an id, a name) gets the same hue each time. The hues are iOS's system colors, in an order that keeps the first people apart: blue, orange, green, purple, red, teal, pink, yellow, indigo, mint, brown and cyan. Each has a light and a dark value. `soft` is a tint of the hue with the initial in the hue, darkened (light) or lightened (dark). `solid` is the hue with a white or black initial, whichever reads on it. The tokens are `--avatar-person-1` to `--avatar-person-12`, each with `-ink`, `-soft` and `-soft-ink`.
+- **A message of attachments alone** ([`Composer`](/react-native/components/message), React Native): `canSend` says whether there is something to send. By default that is once the field has text. With `true` the send shows with the field empty, in place of the voice button, and sends a message of pictures alone. With `false` the send is held, for example while the pictures upload. On the web the return key follows it too.
+
+### Fixed
+
+- **A menu item's `inset` on a phone** ([Menu](/components/menu), React, Vue): an inset item starts at the label column, the phone's check room, as every row of a menu with checks does. In a menu with checks it no longer adds the check's room a second time, past the labels (Codex on 0.62.30).
+- **An input group's textarea that stops growing** ([InputGroup](/components/input-group), React, Vue): with `autoResize` turned off, the height it measured goes and its own height comes back, so it follows `rows` (or the height the app gave it) again. This applies in browsers without `field-sizing` (Codex on 0.62.30).
+- **The chosen tab's color on a phone** ([Segmented Control](/components/segmented-control), React, Vue): `--tabs-active-color` now also colors a vertical list's chosen row, Android's segmented control (in place of `--android-tab-selected`) and a segmented control in an Android bar (Codex on 0.62.30).
+- **A sheet's Composer over the keyboard drawn in a browser** ([`BottomSheet.Footer`](/react-native/components/bottom-sheet), React Native, Android): a `Composer` stands 8 over the keys again, as before 0.130.0, there counting the safe area itself (Codex on 0.130.0).
+
 ## @plexui/react-native 0.130.0 (2026-12-06)
 
 ### Added

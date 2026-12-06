@@ -1219,6 +1219,7 @@ Props:
   - image-url (string) — Absolute URL for image avatar
   - Icon (Component) — Icon component for icon avatar, bound as :Icon
   - size (number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") — Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale
+  - person (number | string) — A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time
   - color ("primary" | "secondary" | "success" | "info" | "discovery" | "danger") default: "secondary" — Semantic color for text/icon avatar
   - variant ("soft" | "solid") default: "soft" — Style variant
   - overflow-count (number) — Show overflow count (e.g. +9)

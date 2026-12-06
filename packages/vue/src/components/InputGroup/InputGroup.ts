@@ -6,6 +6,7 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  normalizeStyle,
   provide,
   ref,
   watch,
@@ -232,7 +233,7 @@ const InputGroupTextareaComponent = defineComponent({
   emits: {
     "update:value": (_value: string) => true,
   },
-  setup(props, { emit }) {
+  setup(props, { emit, attrs }) {
     const group = inject(InputGroupKey, null)
     const textareaRef = ref<HTMLTextAreaElement | null>(null)
     const most = computed(() => (props.autoResize ? Math.max(props.maxRows ?? 10, Number(props.rows)) : Number(props.rows)))
@@ -251,6 +252,17 @@ const InputGroupTextareaComponent = defineComponent({
       stopObservingWidth = props.autoResize && textareaRef.value && !sizesByContent() ? observeTextareaWidth(textareaRef.value, autosize) : undefined
     }
     watch(() => props.autoResize, observeWidth, { flush: "post" })
+    // Off again, the height measured gives way to the caller's own: it would stay, the rows unheeded
+    watch(
+      () => props.autoResize,
+      (on) => {
+        const textarea = textareaRef.value
+        if (on || !textarea || sizesByContent()) return
+        const height = (normalizeStyle([attrs.style]) as Record<string, unknown> | undefined)?.height
+        textarea.style.height = typeof height === "number" ? `${height}px` : typeof height === "string" ? height : ""
+      },
+      { flush: "post" },
+    )
     onBeforeUnmount(() => stopObservingWidth?.())
 
     // Set imperatively, like React DOM: a `value` prop would make Vue mirror

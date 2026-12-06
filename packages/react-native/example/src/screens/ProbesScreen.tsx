@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
+import { memo, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
@@ -1258,12 +1258,77 @@ export function ProbesScreen() {
       </ThemeProvider>
       <MediaBarProbe />
       <ComposerSheetProbe />
-      <FooterCountProbe />
+      <LateProbes />
+      {/* People in their own hues: in order, round the twelve, and by an id */}
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        {[0, 1, 2, 7, 12].map((person) => (
+          <Avatar key={`soft-${person}`} name="Ada" person={person} size={32} testID={`avatar-person-soft-${person}`} />
+        ))}
+        {[0, 7].map((person) => (
+          <Avatar key={`solid-${person}`} name="Ada" person={person} variant="solid" size={32} testID={`avatar-person-solid-${person}`} />
+        ))}
+        <Avatar name="Ada" person="user_42" size={32} testID="avatar-person-id" />
+      </View>
       {/* Tabler's filled flame, in the danger color */}
       <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
         <TablerFlameFilled size={48} color="#ff0000" />
       </View>
     </View>
+  )
+}
+
+/**
+ * The probes added last, mounted on a press: every frame a motion test samples reads the whole page's layout, so the
+ * page drawn at the start stays as it was.
+ */
+function LateProbes() {
+  const [shown, setShown] = useState(false)
+  if (!shown)
+    return (
+      <Button size="sm" variant="soft" onPress={() => setShown(true)} testID="show-late-probes">
+        More probes
+      </Button>
+    )
+  return (
+    <>
+      <ComposerSheetInsetProbe />
+      <FooterCountProbe />
+      <ComposerAttachmentProbe />
+    </>
+  )
+}
+
+/** A message of a picture alone: the send shows with the field empty, in place of the voice button; held while it uploads. */
+function ComposerAttachmentProbe() {
+  const [text, setText] = useState("")
+  const [sent, setSent] = useState(0)
+  return (
+    <View style={{ gap: 8 }}>
+      <Composer value={text} onChangeText={setText} canSend onSend={() => setSent((count) => count + 1)} onVoice={() => {}} testID="composer-attachment" />
+      <Composer value="Caption" onChangeText={() => {}} canSend={false} onSend={() => setSent((count) => count + 100)} testID="composer-uploading" />
+      <Text variant="footnote" color="secondary" testID="composer-attachment-sent">{`Sent ${sent}`}</Text>
+    </View>
+  )
+}
+
+/** The same sheet over a 24 safe area and the keyboard drawn in the browser: the Composer stands 8 over the keys. */
+function ComposerSheetInsetProbe() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState("")
+  const insets = useContext(SafeAreaInsetsContext)
+  return (
+    <SafeAreaInsetsContext.Provider value={{ top: insets?.top ?? 0, left: insets?.left ?? 0, right: insets?.right ?? 0, bottom: 24 }}>
+      <Button size="sm" onPress={() => setOpen(true)} testID="open-composer-inset-sheet">
+        Thread over an inset
+      </Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Thread" detent="medium" testID="composer-inset-sheet">
+        <Text>Replies</Text>
+        <BottomSheet.Footer>
+          <Composer value={text} onChangeText={setText} testID="composer-inset-composer" />
+        </BottomSheet.Footer>
+      </BottomSheet>
+      {open ? <SystemKeyboard /> : null}
+    </SafeAreaInsetsContext.Provider>
   )
 }
 

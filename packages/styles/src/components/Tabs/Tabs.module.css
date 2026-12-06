@@ -987,6 +987,11 @@
     color: var(--color-text);
     font-weight: inherit;
 
+    /* The chosen row takes the app's chosen color too */
+    &[data-state="on"] {
+      color: var(--tabs-active-color, var(--color-text));
+    }
+
     /* The pressed row, clipped by the list's corners */
     &::before {
       position: absolute;
@@ -1074,7 +1079,7 @@
   }
 
   [data-platform="android"] .Tabs[data-variant="segmented"][data-orientation="horizontal"] .Tab[data-state="on"] {
-    color: var(--android-tab-selected);
+    color: var(--tabs-active-color, var(--android-tab-selected));
   }
 }
 
@@ -1137,7 +1142,7 @@
   }
 
   html[data-platform="android"] [data-toolbar] .Tabs.Tabs[data-variant="segmented"][data-orientation="horizontal"]:not([data-toolbar-row] *) .Tab[data-state="on"] {
-    color: var(--color-text);
+    color: var(--tabs-active-color, var(--color-text));
   }
 
   @media (prefers-reduced-motion: no-preference) {

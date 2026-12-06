@@ -91,6 +91,7 @@ const [size, setSize] = useState(42)
   { prop: "size", type: "number", default: "28", description: "Width and height in points" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color of the fill and the initial" },
   { prop: "variant", type: '"soft" | "solid" | "gradient"', default: '"soft"', description: "Fill style: gradient is a gradient of one of seven colors under the same initial in white" },
+  { prop: "person", type: "number | string", description: "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors, --avatar-person-*), soft or solid. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time, as on the web. A gradient keeps its own colors" },
   { prop: "overflowCount", type: "number", description: "Shows +N for the people a group does not show; large counts are compact (+1k)" },
   { prop: "onPress", type: "() => void", description: "Makes the avatar a button named by name" },
   { prop: "accessibilityLabel", type: "string", description: "Name for screen readers; defaults to name" },

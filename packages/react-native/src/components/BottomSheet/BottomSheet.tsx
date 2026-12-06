@@ -706,6 +706,8 @@ type SheetFrame = {
   titleType: { fontSize: number; lineHeight: number }
   floatInset: number
   keyboard: number
+  /** The keyboard drawn on the web (SystemKeyboard), whose height a Composer over it counts its inset into. */
+  drawnKeyboard: number
   androidBottom: number
   insetBottom: number
   fixedHeight: number | undefined
@@ -765,7 +767,7 @@ type SheetScreenProps = {
 function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
   const theme = useTheme()
   const m = theme.material
-  const { android, androidInline, closeSize, titleType, floatInset, keyboard, androidBottom, insetBottom, fixedHeight, topRadius } = frame
+  const { android, androidInline, closeSize, titleType, floatInset, keyboard, drawnKeyboard, androidBottom, insetBottom, fixedHeight, topRadius } = frame
   const safeArea = useContext(SafeAreaInsetsContext)
   const { background, cards } = sheetColors(theme, grouped)
   const ownId = useId()
@@ -943,11 +945,12 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // reaches it, as a view on the keyboard layout guide, so a keyboard on its way moves nothing until it gets there
   // A footer of a part that stands by its own measures (a Composer) is bare: the keyboard's room alone under it
   const bareFooter = footer != null && Children.toArray(footer.props.children).some((child) => isValidElement(child) && OWN_FOOT_PARTS.has(child.type as object))
-  // On Android a Composer at rest stands over the navigation bar by itself; with the keyboard up it keeps only its gap,
-  // so the sheet clears the navigation bar and the keyboard under it
+  // On Android a Composer at rest stands over the navigation bar by itself; with a phone's keyboard up it keeps only its
+  // gap, so the sheet clears the navigation bar and the keyboard under it. Over the keyboard drawn on the web it counts
+  // the inset again itself
   const footerPad = bareFooter
     ? android
-      ? keyboard > 0
+      ? keyboard > 0 && !(Platform.OS === "web" && drawnKeyboard > 0)
         ? androidBottom
         : Math.max(0, androidBottom - insetBottom)
       : Math.max(0, keyboard - floatInset)
@@ -1334,6 +1337,7 @@ export function BottomSheetBase({
     titleType,
     floatInset,
     keyboard,
+    drawnKeyboard,
     androidBottom,
     insetBottom: insets.bottom,
     fixedHeight,

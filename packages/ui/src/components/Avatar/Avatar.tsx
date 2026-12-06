@@ -30,6 +30,12 @@ export type AvatarProps = {
    * @default soft
    */
   variant?: Variants<"soft" | "solid">
+  /**
+   * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve, as a design tool gives each
+   * person in a file. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue
+   * each time. Soft or solid as `variant` says.
+   */
+  person?: number | string
   /** URL of the image to display as the avatar */
   imageUrl?: string
   /** Icon to render in the avatar circle */
@@ -38,6 +44,23 @@ export type AvatarProps = {
   onClick?: () => void
   /** Optional pointer handler, which also enables semantic interactions */
   onPointerDown?: () => void
+}
+
+/** The person hues an Avatar takes (`person`), apart from the semantic colors. */
+export const AVATAR_PERSON_HUES = 12
+
+/**
+ * Which of the twelve person hues (1 to 12) a person takes: a number in order (0 the first, going round), or a string (an
+ * id, a name) as the same hue each time.
+ */
+export function avatarPersonHue(person: number | string): number {
+  let index: number
+  if (typeof person === "number") index = Math.trunc(person)
+  else {
+    index = 0
+    for (const char of person) index = (index * 31 + (char.codePointAt(0) ?? 0)) >>> 0
+  }
+  return (((index % AVATAR_PERSON_HUES) + AVATAR_PERSON_HUES) % AVATAR_PERSON_HUES) + 1
 }
 
 export const Avatar = (props: AvatarProps) => {
@@ -56,6 +79,7 @@ export const AvatarInner = (props: AvatarProps) => {
     name,
     color = "secondary",
     variant = "soft",
+    person,
     imageUrl,
     Icon,
     // asChild support
@@ -76,6 +100,7 @@ export const AvatarInner = (props: AvatarProps) => {
       aria-label={isInteractive ? name : undefined}
       data-color={color}
       data-variant={variant}
+      data-person={person == null || person === "" ? undefined : avatarPersonHue(person)}
       type={isInteractive ? "button" : undefined}
       {...restProps}
     >

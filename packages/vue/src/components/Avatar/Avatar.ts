@@ -15,6 +15,23 @@ type ImageStatus = undefined | "error" | "loaded"
 
 export type AvatarColor = SemanticColors<"primary" | "secondary" | "success" | "info" | "discovery" | "danger">
 
+/** The person hues an Avatar takes (`person`), apart from the semantic colors. */
+export const AVATAR_PERSON_HUES = 12
+
+/**
+ * Which of the twelve person hues (1 to 12) a person takes: a number in order (0 the first, going round), or a string (an
+ * id, a name) as the same hue each time.
+ */
+export function avatarPersonHue(person: number | string): number {
+  let index: number
+  if (typeof person === "number") index = Math.trunc(person)
+  else {
+    index = 0
+    for (const char of person) index = (index * 31 + (char.codePointAt(0) ?? 0)) >>> 0
+  }
+  return (((index % AVATAR_PERSON_HUES) + AVATAR_PERSON_HUES) % AVATAR_PERSON_HUES) + 1
+}
+
 const avatarProps = {
   /** Size of the avatar's width & height: pixels, or a step of the control scale (`"2xs"` … `"3xl"`) */
   size: [Number, String] as PropType<number | ControlSize>,
@@ -26,6 +43,12 @@ const avatarProps = {
   color: { type: String as PropType<AvatarColor>, default: "secondary" },
   /** Style variant of the avatar. @default "soft" */
   variant: { type: String as PropType<Variants<"soft" | "solid">>, default: "soft" },
+  /**
+   * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve, as a design tool gives each
+   * person in a file. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue
+   * each time. Soft or solid as `variant` says.
+   */
+  person: [Number, String] as PropType<number | string>,
   /** URL of the image to display as the avatar */
   imageUrl: String,
   /** Icon component to render in the avatar circle (e.g. `Robot` from `@plexui/vue/components/Icon`) */
@@ -140,6 +163,7 @@ const AvatarInner = defineComponent({
           "aria-label": isInteractive ? props.name : undefined,
           "data-color": props.color,
           "data-variant": props.variant,
+          "data-person": props.person == null || props.person === "" ? undefined : avatarPersonHue(props.person),
           "type": isInteractive ? "button" : undefined,
           ...restAttrs,
         },
