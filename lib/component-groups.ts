@@ -62,6 +62,7 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
       'badge',
       'card',
       'code-block',
+      'comment-pin',
       'data-table',
       'kbd',
       'markdown',

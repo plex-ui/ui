@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "comment-pin",
+  "type": "registry:ui",
+  "title": "Comment Pin",
+  "description": "Plex UI CommentPin: a comment left on a picture of a screen, as a design tool's, a drop with one sharp corner at the spot holding the thread's people, opening into its card; CommentPinLeader draws the dashed line to its thread and commentPinCursor the pointer that leaves one.",
+  "dependencies": ["@plexui/ui"],
+  "registryDependencies": ["https://plexui.com/r/styles.json"],
+  "files": [
+    {
+      "path": "components/ui/comment-pin.tsx",
+      "type": "registry:ui",
+      "content": "export { CommentPin, CommentPinLeader, commentPinCorner, commentPinCursor, COMMENT_PIN_EDGE } from '@plexui/ui/components/CommentPin';\nexport type { CommentPinProps, CommentPinLeaderProps, CommentPinCard, CommentPinCorner, CommentPinCursorLook, CommentPinTone } from '@plexui/ui/components/CommentPin';\n"
+    }
+  ],
+  "docs": "Import as `import { CommentPin, CommentPinLeader, commentPinCursor } from '@/components/ui/comment-pin'`. See https://plexui.com/components/comment-pin for full prop reference."
+}

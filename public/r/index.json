@@ -64,6 +64,12 @@
       "dependencies": ["@plexui/ui"]
     },
     {
+      "name": "comment-pin",
+      "type": "registry:ui",
+      "description": "A comment's pin on a picture of a screen, with the thread's people, new, read and resolved tones, a hover card, a leader line and a pin cursor.",
+      "dependencies": ["@plexui/ui"]
+    },
+    {
       "name": "badge",
       "type": "registry:ui",
       "description": "Status indicator badge.",

@@ -1267,6 +1267,30 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--image-viewer-padding": "spacing(4)",
       "--image-viewer-gap": "spacing(2)",
       "--image-viewer-radius": "0",
+      "--comment-pin-size": "var(--control-size-md)",
+      "--comment-pin-padding": "spacing(1)",
+      "--comment-pin-radius": "var(--radius-2xl)",
+      "--comment-pin-shadow": "var(--shadow-300)",
+      "--comment-pin-dimmed-opacity": "0.5",
+      "--comment-pin-new-background": "var(--color-background-info-solid)",
+      "--comment-pin-new-color": "var(--color-text-info-solid)",
+      "--comment-pin-read-background": "var(--color-surface)",
+      "--comment-pin-read-color": "var(--color-text)",
+      "--comment-pin-resolved-background": "var(--color-background-secondary-solid)",
+      "--comment-pin-resolved-color": "var(--color-text-secondary-solid)",
+      "--comment-pin-ring-width": "2px",
+      "--comment-pin-ring-color": "var(--color-ring-info)",
+      "--comment-pin-card-max-width": "20rem",
+      "--comment-pin-card-padding": "spacing(3)",
+      "--comment-pin-card-gap": "spacing(1)",
+      "--comment-pin-card-lines": "3",
+      "--comment-pin-card-quiet-opacity": "0.7",
+      "--comment-pin-leader-width": "1px",
+      "--comment-pin-leader-color": "var(--comment-pin-ring-color)",
+      "--comment-pin-leader-dash": "3px",
+      "--comment-pin-leader-gap": "3px",
+      "--comment-pin-cursor-size": "var(--control-size-2xs)",
+      "--comment-pin-cursor-line": "2px",
       "--modal-backdrop-background": "light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%))",
       "--modal-container-inner-padding": "spacing(5)",
       "--toolbar-gutter": "16px",
@@ -1770,7 +1794,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1586,
+    "order": 1610,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1802,7 +1826,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1607,
+    "order": 1631,
     "when": {
       "maxWidth": 767
     },
@@ -1834,7 +1858,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1623,
+    "order": 1647,
     "when": {
       "maxWidth": 767
     },
@@ -1882,7 +1906,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1655,
+    "order": 1679,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1899,7 +1923,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1659,
+    "order": 1683,
     "when": {
       "scheme": "dark"
     },
@@ -1919,7 +1943,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1670,
+    "order": 1694,
     "when": {
       "maxWidth": 767
     },
@@ -1936,7 +1960,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1697,
+    "order": 1721,
     "when": {
       "maxWidth": 767
     },
@@ -2429,7 +2453,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2270,
+    "order": 2294,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2447,7 +2471,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2271,
+    "order": 2295,
     "when": {
       "maxWidth": 575
     },
@@ -3127,6 +3151,30 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--color-well-size-lg": 36,
     "--color-well-size-sm": 28,
     "--color-well-size-xs": 24,
+    "--comment-pin-card-gap": 4,
+    "--comment-pin-card-lines": 3,
+    "--comment-pin-card-max-width": 320,
+    "--comment-pin-card-padding": 12,
+    "--comment-pin-card-quiet-opacity": 0.7,
+    "--comment-pin-cursor-line": 2,
+    "--comment-pin-cursor-size": 24,
+    "--comment-pin-dimmed-opacity": 0.5,
+    "--comment-pin-leader-color": "#026acc",
+    "--comment-pin-leader-dash": 3,
+    "--comment-pin-leader-gap": 3,
+    "--comment-pin-leader-width": 1,
+    "--comment-pin-new-background": "#0285ff",
+    "--comment-pin-new-color": "#ffffff",
+    "--comment-pin-padding": 4,
+    "--comment-pin-radius": 16,
+    "--comment-pin-read-background": "#ffffff",
+    "--comment-pin-read-color": "#0d0d0d",
+    "--comment-pin-resolved-background": "#5d5d5d",
+    "--comment-pin-resolved-color": "#ffffff",
+    "--comment-pin-ring-color": "#026acc",
+    "--comment-pin-ring-width": 2,
+    "--comment-pin-shadow": "0 4px 8px -2px rgba(0, 0, 0, 0.1)",
+    "--comment-pin-size": 44,
     "--composer-background-color": "#ffffff",
     "--composer-compact-gutter": 8,
     "--composer-gutter": 12,
@@ -5020,6 +5068,30 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--color-well-size-lg": 36,
     "--color-well-size-sm": 28,
     "--color-well-size-xs": 24,
+    "--comment-pin-card-gap": 4,
+    "--comment-pin-card-lines": 3,
+    "--comment-pin-card-max-width": 320,
+    "--comment-pin-card-padding": 12,
+    "--comment-pin-card-quiet-opacity": 0.7,
+    "--comment-pin-cursor-line": 2,
+    "--comment-pin-cursor-size": 24,
+    "--comment-pin-dimmed-opacity": 0.5,
+    "--comment-pin-leader-color": "#0285ff",
+    "--comment-pin-leader-dash": 3,
+    "--comment-pin-leader-gap": 3,
+    "--comment-pin-leader-width": 1,
+    "--comment-pin-new-background": "#0285ff",
+    "--comment-pin-new-color": "#ffffff",
+    "--comment-pin-padding": 4,
+    "--comment-pin-radius": 16,
+    "--comment-pin-read-background": "#212121",
+    "--comment-pin-read-color": "#ffffff",
+    "--comment-pin-resolved-background": "#414141",
+    "--comment-pin-resolved-color": "#ffffff",
+    "--comment-pin-ring-color": "#0285ff",
+    "--comment-pin-ring-width": 2,
+    "--comment-pin-shadow": "0 4px 8px -2px rgba(0, 0, 0, 0.36)",
+    "--comment-pin-size": 44,
     "--composer-background-color": "#303030",
     "--composer-compact-gutter": 8,
     "--composer-gutter": 12,

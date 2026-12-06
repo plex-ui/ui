@@ -640,6 +640,41 @@
     --image-viewer-radius: 0;
 
     /* =============================================
+      Comment Pin
+    ============================================= */
+    /* A pin on a picture of a screen: its least size (the people's pictures and the room round them), its corners (one
+       sharp, at the spot), its shadow, and how far a pin another thread has the focus over fades */
+    --comment-pin-size: var(--control-size-md);
+    --comment-pin-padding: spacing(1);
+    --comment-pin-radius: var(--radius-2xl);
+    --comment-pin-shadow: var(--shadow-300);
+    --comment-pin-dimmed-opacity: 0.5;
+    /* Its tones: something in it new to the reader in the info fill, read on the surface, resolved muted */
+    --comment-pin-new-background: var(--color-background-info-solid);
+    --comment-pin-new-color: var(--color-text-info-solid);
+    --comment-pin-read-background: var(--color-surface);
+    --comment-pin-read-color: var(--color-text);
+    --comment-pin-resolved-background: var(--color-background-secondary-solid);
+    --comment-pin-resolved-color: var(--color-text-secondary-solid);
+    /* The ring of the pin whose thread is open */
+    --comment-pin-ring-width: 2px;
+    --comment-pin-ring-color: var(--color-ring-info);
+    /* The card it opens into: its widest, its room and gap, the lines of the words, and the quiet parts' opacity */
+    --comment-pin-card-max-width: 20rem;
+    --comment-pin-card-padding: spacing(3);
+    --comment-pin-card-gap: spacing(1);
+    --comment-pin-card-lines: 3;
+    --comment-pin-card-quiet-opacity: 0.7;
+    /* The leader from a pin to its thread beside the screen: a dashed line in the ring's color */
+    --comment-pin-leader-width: 1px;
+    --comment-pin-leader-color: var(--comment-pin-ring-color);
+    --comment-pin-leader-dash: 3px;
+    --comment-pin-leader-gap: 3px;
+    /* The pointer that leaves a pin: an empty one, in the read tone, its sharp corner where the press lands */
+    --comment-pin-cursor-size: var(--control-size-2xs);
+    --comment-pin-cursor-line: 2px;
+
+    /* =============================================
       Modal
     ============================================= */
     --modal-backdrop-background: light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%));

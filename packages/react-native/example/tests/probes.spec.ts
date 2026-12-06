@@ -2811,6 +2811,13 @@ for (const platform of ["ios", "android"] as const) {
     const alone = await page.getByTestId("attachment-alone").evaluate((group) => group.children[0].getBoundingClientRect().toJSON() as DOMRect)
     expect(alone.width / alone.height).toBeCloseTo(4 / 3, 2)
     expect(alone.height).toBeLessThanOrEqual(240)
+    // Without its size, its shape once it loads: a browser's load event carries it on the image
+    await expect
+      .poll(() => page.getByTestId("attachment-alone-unsized").evaluate((group) => {
+        const tile = group.children[0].getBoundingClientRect()
+        return Math.round((tile.width / tile.height) * 100) / 100
+      }))
+      .toBe(1.33)
   })
 }
 

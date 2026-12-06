@@ -7,7 +7,7 @@ React Native and Expo (@plexui/react-native): the same component names and props
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 66
+Components: 67
 
 ## Setup
 
@@ -295,6 +295,31 @@ Props:
     - aria-label (string) default: "Color" — Accessible name of the well
     - aria-labelledby (string) — The `id` of the visible label of the well
 Examples: Color well, Large, Disabled, Picker, Without opacity
+
+## Comment Pin
+"A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card."
+Import: import { CommentPin, CommentPinLeader, commentPinCursor } from "@plexui/ui/components/CommentPin"
+Docs: https://plexui.com/components/comment-pin
+Props:
+  - x (number) — Its spot across the positioned box it stands in, a fraction: 0 at its left edge, 1 at its right
+  - y (number) — Its spot down the box, a fraction: 0 at its top, 1 at its bottom
+  - tone ("new" | "read" | "resolved") default: "read" — Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)
+  - corner ("bottom-left" | "bottom-right" | "top-left" | "top-right") — The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)
+  - selected (boolean) default: false — Its thread is open: the ring round it, keeping to its corners
+  - dimmed (boolean) default: false — Another thread is open: it fades
+  - card ({ people?, author, time?, timeTitle?, text, replies? }) — What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that
+  - scale (number) default: 1 — The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page
+  - aria-label (string) — Its name: who left it and what it says
+  - onClick ((event) => void) — A press, to open its thread
+  - children (ReactNode) — The thread's people, two and a count (an AvatarGroup of 2xs avatars)
+  - ref (Ref<HTMLElement>) — The pin's element
+  CommentPinLeader:
+    - x (number) — The pin's spot across the box, as the pin's
+    - y (number) — The pin's spot down the box
+    - side ("left" | "right") — The edge of the box the thread stands beyond
+    - overhang (number) default: 0 — How far past the box's edge the line runs, in the box's own pixels: its frame and the gap to the thread
+    - scale (number) default: 1 — The box's own scale, as the pin's: the line stays as thin on the page
+Examples: Overview
 
 ## Context Menu
 "A menu of actions for an element, opened by a secondary click or, on a touch screen, a touch and hold."

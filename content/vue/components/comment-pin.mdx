@@ -1,0 +1,167 @@
+---
+title: Comment Pin
+description: "A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card."
+metaDescription: "Vue 3 comment pin component for design review and annotation: a pin with a sharp corner at the spot, the thread's avatars, new, read and resolved tones, a selected ring, a hover card, a dashed leader line to the thread and a pin cursor"
+---
+
+import { VueCommentPinDemo } from "@/components/docs/vue/VueCommentPinDemos"
+
+export const overviewState = {
+  open: "title",
+  draft: null,
+  cursor: undefined,
+}
+
+export const overviewContext = {
+  threads: [
+    { id: "title", x: 0.3, y: 0.04, tone: "new", people: ["Ada Lovelace", "Ben Ito", "Chloé Martin", "Dev Patel"], time: "2m", text: "The title wraps on a small phone. Could it take a step down before it wraps, as the settings screen does?", replies: 3 },
+    { id: "button", x: 0.94, y: 0.5, tone: "read", people: ["Ben Ito"], time: "1h", text: "This button reads as a link.", replies: 0 },
+    { id: "list", x: 0.42, y: 0.78, tone: "resolved", people: ["Chloé Martin", "Ada Lovelace"], time: "Yesterday", text: "The list lost its separators. Fixed in the last build.", replies: 1 },
+  ],
+}
+
+export const overview = `<div class="flex w-full justify-center overflow-x-auto py-6">
+  <div class="relative shrink-0" style="width: 488px">
+    <div class="relative" :style="{ width: '240px', height: '420px', cursor }" @pointerenter="cursor = cursorOf($event.currentTarget)" @click="draft = spotOf($event); open = 'draft'">
+      <div class="absolute inset-0 flex flex-col gap-3 overflow-hidden rounded-[28px] border border-default bg-[var(--color-surface)] p-4 pt-10" aria-hidden="true">
+        <div class="h-6 w-3/4 rounded-md bg-[var(--color-background-secondary-soft)]" />
+        <div class="h-3 w-1/2 rounded-sm bg-[var(--color-background-secondary-soft-alpha)]" />
+        <div class="ml-auto h-9 w-24 rounded-full bg-[var(--color-background-secondary-soft)]" style="margin-top: 120px" />
+        <div class="mt-4 flex flex-col gap-2">
+          <div v-for="row in 3" :key="row" class="h-8 rounded-md bg-[var(--color-background-secondary-soft-alpha)]" />
+        </div>
+      </div>
+      <template v-for="chosen in [open === 'draft' ? draft : threads.find((thread) => thread.id === open)]" :key="open">
+        <CommentPinLeader v-if="chosen" :x="chosen.x" :y="chosen.y" side="right" :overhang="24" />
+      </template>
+      <CommentPin
+        v-for="thread in threads"
+        :key="thread.id"
+        :x="thread.x"
+        :y="thread.y"
+        :tone="thread.tone"
+        :selected="open === thread.id"
+        :dimmed="open != null && open !== thread.id"
+        :aria-label="'Comment by ' + thread.people[0] + ': ' + thread.text"
+        :card="{ author: thread.people[0], time: thread.time, text: thread.text, replies: thread.replies ? (thread.replies === 1 ? '1 reply' : thread.replies + ' replies') : undefined }"
+        @click.stop="draft = null; open = open === thread.id ? null : thread.id"
+      >
+        <AvatarGroup size="2xs">
+          <Avatar v-for="person in thread.people.slice(0, 2)" :key="person" :name="person" :person="person" />
+          <Avatar v-if="thread.people.length > 2" :overflow-count="thread.people.length - 2" />
+        </AvatarGroup>
+        <template #card-people>
+          <AvatarGroup size="2xs">
+            <Avatar v-for="person in thread.people" :key="person" :name="person" :person="person" />
+          </AvatarGroup>
+        </template>
+      </CommentPin>
+      <CommentPin v-if="draft" :x="draft.x" :y="draft.y" tone="new" :selected="open === 'draft'" aria-label="The new comment's spot" />
+    </div>
+    <template v-for="chosen in [open === 'draft' ? draft : threads.find((thread) => thread.id === open)]" :key="open">
+      <div
+        v-if="chosen"
+        class="absolute flex w-56 -translate-y-5 flex-col gap-2 rounded-xl border border-default bg-[var(--color-surface)] p-3 text-sm shadow-md"
+        :style="{ left: '264px', top: chosen.y * 420 + 'px' }"
+      >
+        <template v-if="open !== 'draft'">
+          <div class="flex items-center gap-2">
+            <Avatar size="2xs" :name="chosen.people[0]" :person="chosen.people[0]" />
+            <span class="font-semibold">{{ chosen.people[0] }}</span>
+            <span class="text-secondary">{{ chosen.time }}</span>
+          </div>
+          <p class="m-0">{{ chosen.text }}</p>
+        </template>
+        <p v-else class="m-0 text-secondary">A new comment, here</p>
+        <Button color="secondary" variant="soft" size="sm" class="self-end" @click="open = null; draft = null">Close</Button>
+      </div>
+    </template>
+  </div>
+</div>`
+
+export const overviewCode = `<div :style="{ position: 'relative', cursor }" @pointerenter="cursor = commentPinCursor($event.currentTarget)">
+  <CommentPinLeader v-if="open" :x="open.x" :y="open.y" side="right" :overhang="24" />
+  <CommentPin
+    v-for="thread in threads"
+    :key="thread.id"
+    :x="thread.x"
+    :y="thread.y"
+    :tone="thread.tone"
+    :selected="open === thread"
+    :dimmed="open != null && open !== thread"
+    :aria-label="\`Comment by \${thread.author}: \${thread.text}\`"
+    :card="{ author: thread.author, time: thread.time, text: thread.text, replies: '3 replies' }"
+    @click="open = thread"
+  >
+    <People :people="thread.people" :most="2" />
+    <template #card-people>
+      <People :people="thread.people" />
+    </template>
+  </CommentPin>
+</div>`
+
+<UsageBlock>{`import { CommentPin, CommentPinLeader, commentPinCursor } from "@plexui/vue/components/CommentPin";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>Comments on a phone's screen, as a design tool marks them: each pin stands with its sharp corner on its spot (<code>x</code> and <code>y</code>, fractions of the positioned box it stands in), the thread's people in it, two and a count. It is in the info fill while something in it is new to the reader (<code>tone="new"</code>), on the surface once read, muted once resolved. The pin whose thread is open has a ring (<code>selected</code>) and the others fade (<code>dimmed</code>). Hovered or focused, a pin opens in place into its <code>card</code>, with all the people in its <code>card-people</code> slot. Near the box's top or right edge its corner turns, so the edge does not cut it. <code>CommentPinLeader</code> draws the dashed line from the open pin to its thread beside the box, and <code>commentPinCursor</code> gives the pointer that leaves a new pin: press an empty spot.</>} code={overviewCode} previewMinHeight={480}>
+  <VueCommentPinDemo stageClassName="flex-1 flex items-center justify-center w-full" template={overview} state={overviewState} context={overviewContext} />
+</ComponentPreview>
+
+## API
+
+### CommentPin
+
+<PropsTable data={[
+  { prop: "x", type: "number", description: "Its spot across the positioned box it stands in, a fraction: 0 at its left edge, 1 at its right" },
+  { prop: "y", type: "number", description: "Its spot down the box, a fraction: 0 at its top, 1 at its bottom" },
+  { prop: "tone", type: '"new" | "read" | "resolved"', default: '"read"', description: "Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)" },
+  { prop: "corner", type: '"bottom-left" | "bottom-right" | "top-left" | "top-right"', description: "The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)" },
+  { prop: "selected", type: "boolean", default: "false", description: "Its thread is open: the ring round it, keeping to its corners" },
+  { prop: "dimmed", type: "boolean", default: "false", description: "Another thread is open: it fades" },
+  { prop: "card", type: "{ author, time?, timeTitle?, text, replies? }", description: "What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that" },
+  { prop: "scale", type: "number", default: "1", description: "The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page" },
+  { prop: "aria-label", type: "string", description: "Its name: who left it and what it says" },
+  { prop: "click", type: "(event: MouseEvent) => void", description: "A press, to open its thread" },
+  { prop: "default slot", type: "VNode[]", description: "The thread's people, two and a count (an AvatarGroup of 2xs avatars)" },
+  { prop: "card-people slot", type: "VNode[]", description: "All the thread's people, at the top of the open card" },
+]} />
+
+With a `click` listener or a `card` it is a `<button>`. With neither it is a mark only, a `<span role="img">`: the spot of a comment being written. Other attributes fall through to it.
+
+### CommentPinLeader
+
+<PropsTable data={[
+  { prop: "x", type: "number", description: "The pin's spot across the box, as the pin's" },
+  { prop: "y", type: "number", description: "The pin's spot down the box" },
+  { prop: "side", type: '"left" | "right"', description: "The edge of the box the thread stands beyond" },
+  { prop: "overhang", type: "number", default: "0", description: "How far past the box's edge the line runs, in the box's own pixels: its frame and the gap to the thread" },
+  { prop: "scale", type: "number", default: "1", description: "The box's own scale, as the pin's: the line stays as thin on the page" },
+]} />
+
+A dashed line from the spot to the box's edge and past it, in the selected pin's ring color. Put it in the box before the pins, so they stand over it.
+
+### commentPinCursor
+
+`commentPinCursor(element)` returns the CSS `cursor` for comment mode: an empty pin in the read tone, its sharp corner at the bottom left where the press lands, the crosshair where an image cursor is not drawn. It reads the pin's tokens in the element's scheme, so call it again when the scheme changes (on pointer enter, as here). `commentPinCursor({ size, line, fill, stroke })` draws it from a look of your own.
+
+## Styling
+
+- `--comment-pin-size`: its least width and height (defaults to `--control-size-md`)
+- `--comment-pin-padding`: the room round its people (defaults to `spacing(1)`)
+- `--comment-pin-radius`: its round corners (defaults to `--radius-2xl`)
+- `--comment-pin-shadow`: (defaults to `--shadow-300`)
+- `--comment-pin-dimmed-opacity`: a pin while another thread is open (defaults to `0.5`)
+- `--comment-pin-new-background`, `--comment-pin-new-color`: something new (defaults to the info solid fill)
+- `--comment-pin-read-background`, `--comment-pin-read-color`: read (defaults to `--color-surface` and `--color-text`)
+- `--comment-pin-resolved-background`, `--comment-pin-resolved-color`: resolved (defaults to the secondary solid fill)
+- `--comment-pin-ring-width`, `--comment-pin-ring-color`: the selected pin's ring (defaults to `2px` and `--color-ring-info`)
+- `--comment-pin-card-max-width`: the open card's widest (defaults to `20rem`)
+- `--comment-pin-card-padding`, `--comment-pin-card-gap`: its room and the gap between its parts (default to `spacing(3)` and `spacing(1)`)
+- `--comment-pin-card-lines`: the lines of its words (defaults to `3`)
+- `--comment-pin-card-quiet-opacity`: its time and replies (defaults to `0.7`)
+- `--comment-pin-leader-width`, `--comment-pin-leader-color`: the leader's line (default to `1px` and the ring's color)
+- `--comment-pin-leader-dash`, `--comment-pin-leader-gap`: its dashes and the gaps between them (default to `3px`)
+- `--comment-pin-cursor-size`, `--comment-pin-cursor-line`: the pointer's size and its line (default to `--control-size-2xs` and `2px`)

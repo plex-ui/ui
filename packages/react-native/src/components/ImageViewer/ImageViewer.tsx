@@ -1,5 +1,5 @@
-import { useEffect, useState, type ComponentRef, type ReactNode, type RefObject } from "react"
-import { Animated, Image, Platform, StyleSheet, View, type ImageSourcePropType, type LayoutChangeEvent } from "react-native"
+import { useEffect, useLayoutEffect, useState, type ComponentRef, type ReactNode, type RefObject } from "react"
+import { Animated, Image, Platform, StatusBar, StyleSheet, View, type ImageSourcePropType, type LayoutChangeEvent } from "react-native"
 import { useRTL } from "../../internal/direction"
 import { webWindow } from "../../internal/mouseDrag"
 import { Overlay, type OverlayFocus } from "../../internal/Overlay"
@@ -64,6 +64,21 @@ export function ImageViewer({
   }
   const close = () => onOpenChange(false)
 
+  // The status bar's words light over the dark viewer, the app's own again as it closes. Android's Modal takes the
+  // bar's look from the app's window as it shows, so there the viewer waits a frame for the bar to turn first
+  const [barTurned, setBarTurned] = useState(false)
+  useLayoutEffect(() => {
+    if (!open || Platform.OS === "web") return
+    const entry = StatusBar.pushStackEntry({ barStyle: "light-content", animated: true })
+    const frame = requestAnimationFrame(() => setBarTurned(true))
+    return () => {
+      cancelAnimationFrame(frame)
+      setBarTurned(false)
+      StatusBar.popStackEntry(entry)
+    }
+  }, [open])
+  const shown = open && (Platform.OS !== "android" || barTurned)
+
   // A browser's keys, while it is open
   useEffect(() => {
     const page = webWindow() as unknown as
@@ -83,7 +98,7 @@ export function ImageViewer({
 
   const count = total > 0 ? countLabel(at, total) : ""
   return (
-    <Overlay open={open} onDismiss={close} scrim="transparent" motion="dialog" testID={testID}>
+    <Overlay open={shown} onDismiss={close} scrim="transparent" motion="dialog" testID={testID}>
       {(progress, _opening, focus) => (
         <ThemeProvider scheme="dark">
           <Viewer

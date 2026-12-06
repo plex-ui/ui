@@ -17,6 +17,7 @@ const componentLinks: FooterLink[] = [
   { label: 'Card', href: '/components/card' },
   { label: 'Checkbox', href: '/components/checkbox' },
   { label: 'Code Block', href: '/components/code-block' },
+  { label: 'Comment Pin', href: '/components/comment-pin' },
   { label: 'Data Table', href: '/components/data-table' },
   { label: 'Date Input', href: '/components/date-input' },
   { label: 'Date Picker', href: '/components/date-picker' },

@@ -1,0 +1,98 @@
+---
+title: Comment Pin
+description: "A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card."
+metaDescription: "React comment pin component for design review and annotation: a pin with a sharp corner at the spot, the thread's avatars, new, read and resolved tones, a selected ring, a hover card, a dashed leader line to the thread and a pin cursor"
+---
+
+import { CommentPinOverviewDemo } from "@/components/docs/CommentPinDemos"
+
+<UsageBlock>{`import { CommentPin, CommentPinLeader, commentPinCursor } from "@plexui/ui/components/CommentPin";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>Comments on a phone's screen, as a design tool marks them: each pin stands with its sharp corner on its spot (<code>x</code> and <code>y</code>, fractions of the positioned box it stands in), the thread's people in it, two and a count. It is in the info fill while something in it is new to the reader (<code>tone="new"</code>), on the surface once read, muted once resolved. The pin whose thread is open has a ring (<code>selected</code>) and the others fade (<code>dimmed</code>). Hovered or focused, a pin opens in place into its <code>card</code>: all the people, who left it and when, the words to three lines, the replies. Near the box's top or right edge its corner turns, so the edge does not cut it. <code>CommentPinLeader</code> draws the dashed line from the open pin to its thread beside the box, and <code>commentPinCursor</code> gives the pointer that leaves a new pin: press an empty spot.</>} code={`const [open, setOpen] = useState(null);
+
+<div style={{ position: "relative", cursor }} onPointerEnter={(event) => setCursor(commentPinCursor(event.currentTarget))}>
+  {open ? <CommentPinLeader x={open.x} y={open.y} side="right" overhang={24} /> : null}
+  {threads.map((thread) => (
+    <CommentPin
+      key={thread.id}
+      x={thread.x}
+      y={thread.y}
+      tone={thread.tone}
+      selected={open === thread}
+      dimmed={open != null && open !== thread}
+      aria-label={\`Comment by \${thread.author}: \${thread.text}\`}
+      card={{
+        people: <People people={thread.people} />,
+        author: thread.author,
+        time: thread.time,
+        text: thread.text,
+        replies: "3 replies",
+      }}
+      onClick={() => setOpen(thread)}
+    >
+      <People people={thread.people} most={2} />
+    </CommentPin>
+  ))}
+</div>`} previewMinHeight={480}>
+  <CommentPinOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### CommentPin
+
+<PropsTable data={[
+  { prop: "x", type: "number", description: "Its spot across the positioned box it stands in, a fraction: 0 at its left edge, 1 at its right" },
+  { prop: "y", type: "number", description: "Its spot down the box, a fraction: 0 at its top, 1 at its bottom" },
+  { prop: "tone", type: '"new" | "read" | "resolved"', default: '"read"', description: "Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)" },
+  { prop: "corner", type: '"bottom-left" | "bottom-right" | "top-left" | "top-right"', description: "The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)" },
+  { prop: "selected", type: "boolean", default: "false", description: "Its thread is open: the ring round it, keeping to its corners" },
+  { prop: "dimmed", type: "boolean", default: "false", description: "Another thread is open: it fades" },
+  { prop: "card", type: "{ people?, author, time?, timeTitle?, text, replies? }", description: "What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that" },
+  { prop: "scale", type: "number", default: "1", description: "The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page" },
+  { prop: "aria-label", type: "string", description: "Its name: who left it and what it says" },
+  { prop: "onClick", type: "(event) => void", description: "A press, to open its thread" },
+  { prop: "children", type: "ReactNode", description: "The thread's people, two and a count (an AvatarGroup of 2xs avatars)" },
+  { prop: "ref", type: "Ref<HTMLElement>", description: "The pin's element" },
+]} />
+
+With an `onClick` or a `card` it is a `<button>`. With neither it is a mark only, a `<span role="img">`: the spot of a comment being written. Other attributes (`data-*`, `id`, ...) are forwarded.
+
+### CommentPinLeader
+
+<PropsTable data={[
+  { prop: "x", type: "number", description: "The pin's spot across the box, as the pin's" },
+  { prop: "y", type: "number", description: "The pin's spot down the box" },
+  { prop: "side", type: '"left" | "right"', description: "The edge of the box the thread stands beyond" },
+  { prop: "overhang", type: "number", default: "0", description: "How far past the box's edge the line runs, in the box's own pixels: its frame and the gap to the thread" },
+  { prop: "scale", type: "number", default: "1", description: "The box's own scale, as the pin's: the line stays as thin on the page" },
+]} />
+
+A dashed line from the spot to the box's edge and past it, in the selected pin's ring color. Put it in the box before the pins, so they stand over it.
+
+### commentPinCursor
+
+`commentPinCursor(element)` returns the CSS `cursor` for comment mode: an empty pin in the read tone, its sharp corner at the bottom left where the press lands, the crosshair where an image cursor is not drawn. It reads the pin's tokens in the element's scheme, so call it again when the scheme changes (on pointer enter, as here). `commentPinCursor({ size, line, fill, stroke })` draws it from a look of your own.
+
+## Styling
+
+- `--comment-pin-size`: its least width and height (defaults to `--control-size-md`)
+- `--comment-pin-padding`: the room round its people (defaults to `spacing(1)`)
+- `--comment-pin-radius`: its round corners (defaults to `--radius-2xl`)
+- `--comment-pin-shadow`: (defaults to `--shadow-300`)
+- `--comment-pin-dimmed-opacity`: a pin while another thread is open (defaults to `0.5`)
+- `--comment-pin-new-background`, `--comment-pin-new-color`: something new (defaults to the info solid fill)
+- `--comment-pin-read-background`, `--comment-pin-read-color`: read (defaults to `--color-surface` and `--color-text`)
+- `--comment-pin-resolved-background`, `--comment-pin-resolved-color`: resolved (defaults to the secondary solid fill)
+- `--comment-pin-ring-width`, `--comment-pin-ring-color`: the selected pin's ring (defaults to `2px` and `--color-ring-info`)
+- `--comment-pin-card-max-width`: the open card's widest (defaults to `20rem`)
+- `--comment-pin-card-padding`, `--comment-pin-card-gap`: its room and the gap between its parts (default to `spacing(3)` and `spacing(1)`)
+- `--comment-pin-card-lines`: the lines of its words (defaults to `3`)
+- `--comment-pin-card-quiet-opacity`: its time and replies (defaults to `0.7`)
+- `--comment-pin-leader-width`, `--comment-pin-leader-color`: the leader's line (default to `1px` and the ring's color)
+- `--comment-pin-leader-dash`, `--comment-pin-leader-gap`: its dashes and the gaps between them (default to `3px`)
+- `--comment-pin-cursor-size`, `--comment-pin-cursor-line`: the pointer's size and its line (default to `--control-size-2xs` and `2px`)

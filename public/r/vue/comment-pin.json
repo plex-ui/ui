@@ -1,0 +1,21 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "comment-pin",
+  "type": "registry:ui",
+  "title": "Comment Pin",
+  "description": "\"A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card.\"",
+  "dependencies": [
+    "@plexui/vue"
+  ],
+  "registryDependencies": [
+    "https://plexui.com/r/vue/styles.json"
+  ],
+  "files": [
+    {
+      "path": "components/ui/comment-pin/index.ts",
+      "type": "registry:ui",
+      "content": "export * from \"@plexui/vue/components/CommentPin\"\n"
+    }
+  ],
+  "docs": "Import as `import { CommentPin, CommentPinLeader, commentPinCursor } from '@/components/ui/comment-pin'`. See https://plexui.com/vue/components/comment-pin for props and examples."
+}

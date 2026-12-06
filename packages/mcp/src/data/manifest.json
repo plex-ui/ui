@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 66,
+  "componentCount": 67,
   "components": [
     {
       "slug": "accordion",
@@ -1393,6 +1393,125 @@
         }
       ],
       "docsUrl": "https://plexui.com/components/color-picker"
+    },
+    {
+      "slug": "comment-pin",
+      "name": "Comment Pin",
+      "description": "\"A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card.\"",
+      "importPath": "@plexui/ui/components/CommentPin",
+      "exports": [
+        "CommentPin",
+        "CommentPinLeader",
+        "commentPinCursor"
+      ],
+      "props": [
+        {
+          "name": "x",
+          "type": "number",
+          "description": "Its spot across the positioned box it stands in, a fraction: 0 at its left edge, 1 at its right"
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "description": "Its spot down the box, a fraction: 0 at its top, 1 at its bottom"
+        },
+        {
+          "name": "tone",
+          "type": "\"new\" | \"read\" | \"resolved\"",
+          "default": "\"read\"",
+          "description": "Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)"
+        },
+        {
+          "name": "corner",
+          "type": "\"bottom-left\" | \"bottom-right\" | \"top-left\" | \"top-right\"",
+          "description": "The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)"
+        },
+        {
+          "name": "selected",
+          "type": "boolean",
+          "default": "false",
+          "description": "Its thread is open: the ring round it, keeping to its corners"
+        },
+        {
+          "name": "dimmed",
+          "type": "boolean",
+          "default": "false",
+          "description": "Another thread is open: it fades"
+        },
+        {
+          "name": "card",
+          "type": "{ people?, author, time?, timeTitle?, text, replies? }",
+          "description": "What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that"
+        },
+        {
+          "name": "scale",
+          "type": "number",
+          "default": "1",
+          "description": "The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page"
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "description": "Its name: who left it and what it says"
+        },
+        {
+          "name": "onClick",
+          "type": "(event) => void",
+          "description": "A press, to open its thread"
+        },
+        {
+          "name": "children",
+          "type": "ReactNode",
+          "description": "The thread's people, two and a count (an AvatarGroup of 2xs avatars)"
+        },
+        {
+          "name": "ref",
+          "type": "Ref<HTMLElement>",
+          "description": "The pin's element"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "const [open, setOpen] = useState(null);\n\n<div style={{ position: \"relative\", cursor }} onPointerEnter={(event) => setCursor(commentPinCursor(event.currentTarget))}>\n{open ? <CommentPinLeader x={open.x} y={open.y} side=\"right\" overhang={24} /> : null}\n{threads.map((thread) => (\n  <CommentPin\n    key={thread.id}\n    x={thread.x}\n    y={thread.y}\n    tone={thread.tone}\n    selected={open === thread}\n    dimmed={open != null && open !== thread}\n    aria-label={`Comment by ${thread.author}: ${thread.text}`}\n    card={{\n      people: <People people={thread.people} />,\n      author: thread.author,\n      time: thread.time,\n      text: thread.text,\n      replies: \"3 replies\",\n    }}\n    onClick={() => setOpen(thread)}\n  >\n    <People people={thread.people} most={2} />\n  </CommentPin>\n))}\n</div>",
+          "details": "Comments on a phone's screen, as a design tool marks them: each pin stands with its sharp corner on its spot (x and y, fractions of the positioned box it stands in), the thread's people in it, two and a count. It is in the info fill while something in it is new to the reader (tone=\"new\"), on the surface once read, muted once resolved. The pin whose thread is open has a ring (selected) and the others fade (dimmed). Hovered or focused, a pin opens in place into its card: all the people, who left it and when, the words to three lines, the replies. Near the box's top or right edge its corner turns, so the edge does not cut it. CommentPinLeader draws the dashed line from the open pin to its thread beside the box, and commentPinCursor gives the pointer that leaves a new pin: press an empty spot."
+        }
+      ],
+      "subComponents": [
+        {
+          "name": "CommentPinLeader",
+          "props": [
+            {
+              "name": "x",
+              "type": "number",
+              "description": "The pin's spot across the box, as the pin's"
+            },
+            {
+              "name": "y",
+              "type": "number",
+              "description": "The pin's spot down the box"
+            },
+            {
+              "name": "side",
+              "type": "\"left\" | \"right\"",
+              "description": "The edge of the box the thread stands beyond"
+            },
+            {
+              "name": "overhang",
+              "type": "number",
+              "default": "0",
+              "description": "How far past the box's edge the line runs, in the box's own pixels: its frame and the gap to the thread"
+            },
+            {
+              "name": "scale",
+              "type": "number",
+              "default": "1",
+              "description": "The box's own scale, as the pin's: the line stays as thin on the page"
+            }
+          ]
+        }
+      ],
+      "docsUrl": "https://plexui.com/components/comment-pin"
     },
     {
       "slug": "context-menu",
@@ -8073,5 +8192,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-12-06T22:52:31.461Z"
+  "generatedAt": "2026-12-06T23:54:19.177Z"
 }

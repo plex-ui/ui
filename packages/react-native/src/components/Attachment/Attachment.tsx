@@ -1,4 +1,4 @@
-import { Children, createContext, useContext, useState, type ReactNode } from "react"
+import { Children, createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react"
 import { Image, Platform, StyleSheet, View, type ImageSourcePropType, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import CloseBold from "../../icons/plex/CloseBold"
 import FileBlank from "../../icons/plex/FileBlank"
@@ -143,6 +143,22 @@ export function Attachment({
   const picture = source != null
   const label = name ?? alt ?? "Attachment"
   const ratio = width && height ? width / height : loadedRatio
+  const shownRef = useRef<ComponentRef<typeof Image>>(null)
+
+  // In a browser (React Native Web) the load event comes after the picture is decoded, its image gone from it: the size
+  // is read off the picture's own image as it loads, or at once if it has already
+  useEffect(() => {
+    const node = shownRef.current as unknown as WebNode | null
+    if (Platform.OS !== "web" || !picture || (width && height) || !node?.addEventListener) return
+    const read = (image: WebImage | null | undefined) => {
+      if (image?.naturalWidth && image.naturalHeight) setLoadedRatio(image.naturalWidth / image.naturalHeight)
+    }
+    const loaded = (event: { target: WebImage | null }) => read(event.target)
+    const already = node.querySelector("img")
+    if (already?.complete) read(already)
+    node.addEventListener("load", loaded, true)
+    return () => node.removeEventListener("load", loaded, true)
+  }, [picture, width, height])
 
   // In a gallery: one picture alone at its shape up to the tallest, more square, two to a row of the group's width
   const gallery = group?.layout === "gallery" && picture ? group : null
@@ -167,6 +183,7 @@ export function Attachment({
   const line = description ?? fileLine(name, fileSize)
   const shown = picture ? (
     <Image
+      ref={shownRef}
       source={source}
       accessibilityLabel={onPress ? undefined : (alt ?? label)}
       accessibilityIgnoresInvertColors
@@ -245,6 +262,13 @@ export function Attachment({
       ) : null}
     </View>
   )
+}
+
+type WebImage = { complete?: boolean; naturalWidth?: number; naturalHeight?: number }
+type WebNode = {
+  querySelector: (selector: "img") => WebImage | null
+  addEventListener: (type: "load", listener: (event: { target: WebImage | null }) => void, capture: boolean) => void
+  removeEventListener: (type: "load", listener: (event: { target: WebImage | null }) => void, capture: boolean) => void
 }
 
 const styles = StyleSheet.create({

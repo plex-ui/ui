@@ -1346,6 +1346,9 @@ function AttachmentProbe() {
       <AttachmentGroup layout="gallery" accessibilityLabel="Picture" testID="attachment-alone">
         <Attachment source={lake} name="Lake" width={900} height={675} />
       </AttachmentGroup>
+      <AttachmentGroup layout="gallery" accessibilityLabel="Picture" testID="attachment-alone-unsized">
+        <Attachment source={lake} name="Lake" />
+      </AttachmentGroup>
     </View>
   )
 }

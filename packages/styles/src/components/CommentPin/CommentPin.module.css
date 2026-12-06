@@ -1,0 +1,161 @@
+/* =============================================
+  Comment Pin
+  A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the
+  thread's people. Its spot is a fraction of the positioned box it stands in; it keeps its size whatever the box's
+  scale. Hovered or focused it opens in place into its card.
+============================================= */
+
+.CommentPin {
+  --comment-pin-background-shown: var(--comment-pin-read-background);
+  --comment-pin-color-shown: var(--comment-pin-read-color);
+  --comment-pin-shift-x: 0%;
+  --comment-pin-shift-y: -100%;
+  --comment-pin-origin: left bottom;
+
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-width: var(--comment-pin-size);
+  min-height: var(--comment-pin-size);
+  margin: 0;
+  padding: var(--comment-pin-padding);
+  border: 0;
+  border-radius: var(--comment-pin-radius);
+  background: var(--comment-pin-background-shown);
+  color: var(--comment-pin-color-shown);
+  box-shadow: var(--comment-pin-shadow);
+  font: inherit;
+  text-align: start;
+  /* Its corner on the spot, unscaled by the box's own scale */
+  transform: translate(var(--comment-pin-shift-x), var(--comment-pin-shift-y)) scale(var(--comment-pin-scale, 1));
+  transform-origin: var(--comment-pin-origin);
+}
+
+button.CommentPin {
+  cursor: pointer;
+}
+
+button.CommentPin:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+.CommentPin[data-tone="new"] {
+  --comment-pin-background-shown: var(--comment-pin-new-background);
+  --comment-pin-color-shown: var(--comment-pin-new-color);
+}
+
+.CommentPin[data-tone="resolved"] {
+  --comment-pin-background-shown: var(--comment-pin-resolved-background);
+  --comment-pin-color-shown: var(--comment-pin-resolved-color);
+}
+
+/* The sharp corner, the one at the spot: the pin over the spot and to its right by default; its corners are the
+   picture's, physical, as the spot is */
+.CommentPin[data-corner="bottom-left"] {
+  border-bottom-left-radius: 0;
+}
+
+.CommentPin[data-corner="bottom-right"] {
+  --comment-pin-shift-x: -100%;
+  --comment-pin-origin: right bottom;
+
+  border-bottom-right-radius: 0;
+}
+
+.CommentPin[data-corner="top-left"] {
+  --comment-pin-shift-y: 0%;
+  --comment-pin-origin: left top;
+
+  border-top-left-radius: 0;
+}
+
+.CommentPin[data-corner="top-right"] {
+  --comment-pin-shift-x: -100%;
+  --comment-pin-shift-y: 0%;
+  --comment-pin-origin: right top;
+
+  border-top-right-radius: 0;
+}
+
+/* Its thread is open: the ring close round it, keeping to its corners, the sharp one too */
+.CommentPin[data-selected],
+button.CommentPin[data-selected]:focus-visible {
+  outline: var(--comment-pin-ring-width) solid var(--comment-pin-ring-color);
+  outline-offset: 0;
+}
+
+.CommentPin[data-dimmed]:not([data-open]) {
+  opacity: var(--comment-pin-dimmed-opacity);
+}
+
+.CommentPin[data-open] {
+  z-index: 1;
+  max-width: var(--comment-pin-card-max-width);
+}
+
+/* The card it opens into: the people, a name and a time, the words to a few lines, the replies */
+.Card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--comment-pin-card-gap);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  padding: var(--comment-pin-card-padding);
+  font-size: var(--font-text-xs-size);
+  line-height: var(--font-text-xs-line-height);
+}
+
+.Author {
+  font-weight: var(--font-weight-semibold);
+}
+
+.Time,
+.Replies {
+  opacity: var(--comment-pin-card-quiet-opacity);
+}
+
+.Text {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--comment-pin-card-lines);
+  line-clamp: var(--comment-pin-card-lines);
+}
+
+/* The leader from a pin's spot to the box's edge and past it, to the thread beside the box: its dashes as Plex sets
+   them, as thin on the page whatever the box's scale */
+.Leader {
+  position: absolute;
+  height: var(--comment-pin-leader-width);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--comment-pin-leader-color) 0 var(--comment-pin-leader-dash),
+    transparent 0 calc(var(--comment-pin-leader-dash) + var(--comment-pin-leader-gap))
+  );
+  pointer-events: none;
+  transform: scaleY(var(--comment-pin-scale, 1));
+  transform-origin: top;
+}
+
+.Leader[data-side="left"] {
+  background-position: right;
+}
+
+/* What the pointer is drawn from (commentPinCursor): an empty pin in the read tone, in the box's scheme */
+.CursorProbe {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--comment-pin-cursor-size);
+  height: var(--comment-pin-cursor-size);
+  border: var(--comment-pin-cursor-line) solid;
+  background: var(--comment-pin-read-background);
+  color: var(--comment-pin-read-color);
+  visibility: hidden;
+  pointer-events: none;
+}

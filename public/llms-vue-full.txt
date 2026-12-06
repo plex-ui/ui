@@ -5,7 +5,7 @@ Vue 3 components with the same names, props, defaults and markup as the React li
 
 Install: npm install @plexui/vue @plexui/styles
 Docs: https://plexui.com
-Components: 66
+Components: 67
 
 ## Setup
 
@@ -7680,6 +7680,55 @@ const copyable = ref(true);
   <CollapsibleCodeBlock v-if="collapsible" :key="language + defaultExpanded + collapsedHeight" :language="language" :default-expanded="defaultExpanded" :collapsed-height="collapsedHeight" :max-expanded-height="maxExpandedHeight" :copyable="copyable">{{ code }}</CollapsibleCodeBlock>
   <CodeBlock v-else :language="language">{{ code }}</CodeBlock>
 </template>
+```
+
+## Comment Pin
+"A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card."
+Import: import { CommentPin, CommentPinLeader, commentPinCursor } from "@plexui/vue/components/CommentPin"
+Docs: https://plexui.com/vue/components/comment-pin
+Props:
+  - x (number) — Its spot across the positioned box it stands in, a fraction: 0 at its left edge, 1 at its right
+  - y (number) — Its spot down the box, a fraction: 0 at its top, 1 at its bottom
+  - tone ("new" | "read" | "resolved") default: "read" — Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)
+  - corner ("bottom-left" | "bottom-right" | "top-left" | "top-right") — The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)
+  - selected (boolean) default: false — Its thread is open: the ring round it, keeping to its corners
+  - dimmed (boolean) default: false — Another thread is open: it fades
+  - card ({ author, time?, timeTitle?, text, replies? }) — What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that
+  - scale (number) default: 1 — The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page
+  - aria-label (string) — Its name: who left it and what it says
+  - click ((event: MouseEvent) => void) — A press, to open its thread
+  - default slot (VNode[]) — The thread's people, two and a count (an AvatarGroup of 2xs avatars)
+  - card-people slot (VNode[]) — All the thread's people, at the top of the open card
+  CommentPinLeader:
+    - x (number) — The pin's spot across the box, as the pin's
+    - y (number) — The pin's spot down the box
+    - side ("left" | "right") — The edge of the box the thread stands beyond
+    - overhang (number) default: 0 — How far past the box's edge the line runs, in the box's own pixels: its frame and the gap to the thread
+    - scale (number) default: 1 — The box's own scale, as the pin's: the line stays as thin on the page
+
+### Overview
+Comments on a phone's screen, as a design tool marks them: each pin stands with its sharp corner on its spot (x and y, fractions of the positioned box it stands in), the thread's people in it, two and a count. It is in the info fill while something in it is new to the reader (tone="new"), on the surface once read, muted once resolved. The pin whose thread is open has a ring (selected) and the others fade (dimmed). Hovered or focused, a pin opens in place into its card, with all the people in its card-people slot. Near the box's top or right edge its corner turns, so the edge does not cut it. CommentPinLeader draws the dashed line from the open pin to its thread beside the box, and commentPinCursor gives the pointer that leaves a new pin: press an empty spot.
+```vue
+<div :style="{ position: 'relative', cursor }" @pointerenter="cursor = commentPinCursor($event.currentTarget)">
+  <CommentPinLeader v-if="open" :x="open.x" :y="open.y" side="right" :overhang="24" />
+  <CommentPin
+    v-for="thread in threads"
+    :key="thread.id"
+    :x="thread.x"
+    :y="thread.y"
+    :tone="thread.tone"
+    :selected="open === thread"
+    :dimmed="open != null && open !== thread"
+    :aria-label="`Comment by ${thread.author}: ${thread.text}`"
+    :card="{ author: thread.author, time: thread.time, text: thread.text, replies: '3 replies' }"
+    @click="open = thread"
+  >
+    <People :people="thread.people" :most="2" />
+    <template #card-people>
+      <People :people="thread.people" />
+    </template>
+  </CommentPin>
+</div>
 ```
 
 ## Data Table

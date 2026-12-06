@@ -8,11 +8,11 @@ import { ChatBar } from './chatBar';
 
 type Picture = (typeof PICTURES)[number];
 type Attached = { key: number; picture?: Picture; name: string; fileSize?: number };
-type Sent = { key: number; text: string; pictures: Picture[] };
+type Sent = { key: number; text: string; pictures: Picture[]; files: Attached[] };
 
 /**
  * A chat's composer with what is attached over its field: the clip attaches the next picture, each tile's remove takes
- * it away and a press opens it; the send puts them in a message, its pictures a gallery under its words.
+ * it away and a press opens it; the send puts them in a message, its pictures a gallery under its words, then its files.
  */
 function Chat() {
   const bar = useToolbarInset();
@@ -43,6 +43,13 @@ function Chat() {
                 </AttachmentGroup>
               </View>
             ) : null}
+            {message.files.length > 0 ? (
+              <AttachmentGroup accessibilityLabel="Files" style={{ alignSelf: 'flex-end', justifyContent: 'flex-end', maxWidth: 240, marginEnd: 16 }}>
+                {message.files.map((file) => (
+                  <Attachment key={file.key} name={file.name} fileSize={file.fileSize} />
+                ))}
+              </AttachmentGroup>
+            ) : null}
             {message.text ? (
               <Message direction="outgoing" group="single">
                 {message.text}
@@ -55,9 +62,10 @@ function Chat() {
       <Composer
         value={text}
         onChangeText={setText}
-        canSend={attached.length > 0}
+        // With something attached a send with no words too; with nothing, as the words say
+        canSend={attached.length > 0 || undefined}
         onSend={() => {
-          setSent((was) => [...was, { key: was.length, text: text.trim(), pictures }]);
+          setSent((was) => [...was, { key: was.length, text: text.trim(), pictures, files: attached.filter((one) => !one.picture) }]);
           setText('');
           setAttached([]);
         }}

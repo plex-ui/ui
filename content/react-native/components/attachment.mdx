@@ -14,7 +14,7 @@ const [viewing, setViewing] = useState(null)
 <Composer
   value={text}
   onChangeText={setText}
-  canSend={attached.length > 0}
+  canSend={attached.length > 0 || undefined} // with something attached, a send with no words too; else as the words say
   onSend={send}
   addIcon={<Clip />}
   onAdd={attachNext}
@@ -34,10 +34,15 @@ const [viewing, setViewing] = useState(null)
   }
 />
 
-{/* Once sent: the pictures under the message's words */}
+{/* Once sent: the pictures under the message's words, then its files */}
 <AttachmentGroup layout="gallery" accessibilityLabel="Pictures">
-  {sent.map((picture) => (
+  {sent.pictures.map((picture) => (
     <Attachment key={picture.name} source={picture.source} name={picture.name} width={picture.width} height={picture.height} onPress={() => open(picture)} />
+  ))}
+</AttachmentGroup>
+<AttachmentGroup accessibilityLabel="Files">
+  {sent.files.map((file) => (
+    <Attachment key={file.name} name={file.name} fileSize={file.fileSize} />
   ))}
 </AttachmentGroup>`
 

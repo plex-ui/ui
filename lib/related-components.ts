@@ -53,6 +53,7 @@ export const RELATED_COMPONENTS: Record<string, string[]> = {
   'progress-steps': ['progress', 'indicators', 'segmented-control'],
   'radio-group': ['checkbox', 'switch', 'select', 'field'],
   'reaction-chip': ['button', 'tooltip', 'popover', 'avatar'],
+  'comment-pin': ['avatar-group', 'avatar', 'popover', 'reaction-chip'],
   select: ['menu', 'context-menu', 'radio-group'],
   separator: ['card', 'menu', 'sidebar'],
   'shimmer-text': ['skeleton', 'badge', 'indicators'],

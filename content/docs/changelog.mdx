@@ -7,6 +7,31 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.67.0 (2026-12-07)
+
+`@plexui/ui` 0.67.0, `@plexui/vue` 0.47.0, `@plexui/styles` 0.17.35 and `@plexui/react-native` 0.132.1.
+
+### Added
+
+- [`CommentPin`](/components/comment-pin): a comment left on a picture of a screen, as a design tool's. Asked for by a teammate.
+  - A drop with one sharp corner at its spot (`x` and `y`, fractions of the positioned box it stands in), holding the thread's people: two and a count, as an [`AvatarGroup`](/components/avatar-group).
+  - `tone`: in the info fill while something in it is new to the reader, on the surface once read, muted once resolved.
+  - `selected` rings it while its thread is open, and `dimmed` fades the others.
+  - Hovered or focused it opens in place into its `card`: all the people, who left it and when, the words to three lines, the replies.
+  - Near the box's top or right edge its corner turns, so the edge does not cut it (`commentPinCorner`). An open card the edge of what clips it would cut opens to the side with more room.
+  - `scale` undoes a box drawn smaller, so the pin keeps its size on the page. With no press and no card it is a mark only: the spot of a comment being written.
+- [`CommentPinLeader`](/components/comment-pin): the dashed line from a pin to its thread beside the box, in the selected pin's ring color, its dashes set by `--comment-pin-leader-dash` and `--comment-pin-leader-gap`.
+- [`commentPinCursor`](/components/comment-pin): the pointer that leaves a pin in comment mode. It is an empty pin in the read tone, its sharp corner where the press lands, read in an element's scheme.
+- Tokens: `--comment-pin-*`, for the pin's size, corners, shadow and tones, its ring, its card, its leader and its cursor.
+
+### Fixed
+
+- **A lone picture without its size in a gallery** ([Attachment](/react-native/components/attachment), React Native, in a browser): it takes its shape once it loads, as on a phone. It stayed square: a browser's load event comes once the picture is decoded, without the image it loaded, so the size is now read off the picture's own image (Codex on 0.132.0).
+- **The status bar over the image viewer** ([Image Viewer](/react-native/components/image-viewer), React Native): its words are light while the viewer is open, and the app's own again once it closes. An app with a dark status bar kept it dark over the viewer. On Android the viewer comes in a frame later, once the bar has turned, as its window takes the bar's look as it shows (Codex on 0.132.0).
+- **The [Attachment](/react-native/components/attachment) example** (React Native): a message with no attachments sends its words again, and a sent message keeps its files under its pictures (Codex on 0.132.0).
+
+---
+
 ## 0.66.1 (2026-12-07)
 
 `@plexui/ui` 0.66.1, `@plexui/vue` 0.46.1 and `@plexui/react-native` 0.132.0.

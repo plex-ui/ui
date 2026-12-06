@@ -28,6 +28,7 @@ import {
   CollapsibleCodeBlock,
 } from '@plexui/vue/components/CodeBlock';
 import { ColorPicker, ColorWell } from '@plexui/vue/components/ColorPicker';
+import { CommentPin, CommentPinLeader } from '@plexui/vue/components/CommentPin';
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@plexui/vue/components/ContextMenu';
 import { DataTable, DataTableColumnHeader, DataTablePagination } from '@plexui/vue/components/DataTable';
 import { DateInput } from '@plexui/vue/components/DateInput';
@@ -277,6 +278,8 @@ const components: Record<string, Component> = {
   CollapsibleCodeBlock,
   ColorPicker,
   ColorWell,
+  CommentPin,
+  CommentPinLeader,
   ContextMenu,
   ContextMenuContent,
   ContextMenuTrigger,

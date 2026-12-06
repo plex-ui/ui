@@ -6,7 +6,7 @@ Vue 3: https://plexui.com/llms-vue.txt and https://plexui.com/llms-vue-full.txt
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 66
+Components: 67
 
 ## Setup
 
@@ -1277,6 +1277,61 @@ No Opacity slider; every color is opaque.
 const [color, setColor] = useState('#be38f3')
 
 <ColorPicker value={color} onChange={setColor} supportsAlpha={false} defaultSwatches={['#000000', '#007aff', '#34c759']} />
+```
+
+## Comment Pin
+"A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card."
+Import: import { CommentPin, CommentPinLeader, commentPinCursor } from "@plexui/ui/components/CommentPin"
+Docs: https://plexui.com/components/comment-pin
+Props:
+  - x (number) — Its spot across the positioned box it stands in, a fraction: 0 at its left edge, 1 at its right
+  - y (number) — Its spot down the box, a fraction: 0 at its top, 1 at its bottom
+  - tone ("new" | "read" | "resolved") default: "read" — Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)
+  - corner ("bottom-left" | "bottom-right" | "top-left" | "top-right") — The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)
+  - selected (boolean) default: false — Its thread is open: the ring round it, keeping to its corners
+  - dimmed (boolean) default: false — Another thread is open: it fades
+  - card ({ people?, author, time?, timeTitle?, text, replies? }) — What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that
+  - scale (number) default: 1 — The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page
+  - aria-label (string) — Its name: who left it and what it says
+  - onClick ((event) => void) — A press, to open its thread
+  - children (ReactNode) — The thread's people, two and a count (an AvatarGroup of 2xs avatars)
+  - ref (Ref<HTMLElement>) — The pin's element
+  CommentPinLeader:
+    - x (number) — The pin's spot across the box, as the pin's
+    - y (number) — The pin's spot down the box
+    - side ("left" | "right") — The edge of the box the thread stands beyond
+    - overhang (number) default: 0 — How far past the box's edge the line runs, in the box's own pixels: its frame and the gap to the thread
+    - scale (number) default: 1 — The box's own scale, as the pin's: the line stays as thin on the page
+
+### Overview
+Comments on a phone's screen, as a design tool marks them: each pin stands with its sharp corner on its spot (x and y, fractions of the positioned box it stands in), the thread's people in it, two and a count. It is in the info fill while something in it is new to the reader (tone="new"), on the surface once read, muted once resolved. The pin whose thread is open has a ring (selected) and the others fade (dimmed). Hovered or focused, a pin opens in place into its card: all the people, who left it and when, the words to three lines, the replies. Near the box's top or right edge its corner turns, so the edge does not cut it. CommentPinLeader draws the dashed line from the open pin to its thread beside the box, and commentPinCursor gives the pointer that leaves a new pin: press an empty spot.
+```tsx
+const [open, setOpen] = useState(null);
+
+<div style={{ position: "relative", cursor }} onPointerEnter={(event) => setCursor(commentPinCursor(event.currentTarget))}>
+{open ? <CommentPinLeader x={open.x} y={open.y} side="right" overhang={24} /> : null}
+{threads.map((thread) => (
+  <CommentPin
+    key={thread.id}
+    x={thread.x}
+    y={thread.y}
+    tone={thread.tone}
+    selected={open === thread}
+    dimmed={open != null && open !== thread}
+    aria-label={`Comment by ${thread.author}: ${thread.text}`}
+    card={{
+      people: <People people={thread.people} />,
+      author: thread.author,
+      time: thread.time,
+      text: thread.text,
+      replies: "3 replies",
+    }}
+    onClick={() => setOpen(thread)}
+  >
+    <People people={thread.people} most={2} />
+  </CommentPin>
+))}
+</div>
 ```
 
 ## Context Menu
