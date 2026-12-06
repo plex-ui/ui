@@ -7,7 +7,7 @@ React Native and Expo (@plexui/react-native): the same component names and props
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 64
+Components: 66
 
 ## Setup
 
@@ -63,6 +63,30 @@ Props:
   - onDismiss (() => void) — Shows the dismiss button when set
   - banner (boolean) default: false — Full-width strip: square corners, lines above and below only
   - className (string) — Class applied to the alert container
+Examples: Overview
+
+## Attachment
+"A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery."
+Import: import { Attachment, AttachmentGroup } from "@plexui/ui/components/Attachment"
+Docs: https://plexui.com/components/attachment
+Props:
+  - src (string) — The picture: a URL, a data URL or an object URL
+  - file (File) — A file attached: an image shows its picture (an object URL made and revoked with it), any other file its symbol, name and line
+  - name (string) — What it is called, read out and shown beside a file's symbol; the file's name by default
+  - description (ReactNode) — A file's line under its name; its kind and size by default (PDF · 240 KB)
+  - alt (string) — The picture's words; its name by default
+  - width (number) — The picture's own width, with height its shape before it loads (one alone in a gallery)
+  - height (number) — The picture's own height
+  - onClick ((event) => void) — A press opens it, such as in an Image Viewer; the tile is then a button
+  - onRemove (() => void) — Shows the remove at its corner
+  - removeLabel (string) default: "Remove {name}" — The remove's name
+  - disabled (boolean) default: false — Neither a press nor the remove takes it
+  - className (string) — Applied to the tile
+  AttachmentGroup:
+    - children (ReactNode) — Its attachments, each an item of the list
+    - layout ("row" | "gallery") default: "row" — row wraps the tiles at their size, as a field shows them; gallery shows a sent message's, one alone at its shape and more two to a row
+    - aria-label (string) — What the list is, such as Attached files
+    - className (string) — Applied to the list
 Examples: Overview
 
 ## Avatar Group
@@ -586,6 +610,24 @@ Docs: https://plexui.com/components/floating-label-input
     - onClearClick (() => void) — Shows a clear button when a value is selected
     - onInteract (() => void) — Called on pointer down and on the keys that open the field. Without it those keys click the field, so a wrapping trigger opens
 Examples: Overview, Textarea, Password input, Card of fields, Phone input, Select, Multiple selection, Country select, Label inside
+
+## Image Viewer
+"Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe."
+Import: import { ImageViewer } from "@plexui/ui/components/ImageViewer"
+Docs: https://plexui.com/components/image-viewer
+Props:
+  - images (ImageViewerImage[]) — The pictures, each { src, alt?, width?, height? }. Without alt, the count is a picture's words
+  - open (boolean) — Shown
+  - onOpenChange ((open: boolean) => void) — Esc or the close
+  - index (number) — The picture shown, controlled
+  - defaultIndex (number) default: 0 — The picture shown first, uncontrolled
+  - onIndexChange ((index: number) => void) — A step to another picture
+  - countLabel ((index, total) => string) default: `${index + 1} of ${total}` — The count over the pictures, also the viewer's name
+  - previousLabel (string) default: "Previous image" — The previous button's name
+  - nextLabel (string) default: "Next image" — The next button's name
+  - closeLabel (string) default: "Close" — The close button's name
+  - className (string) — Applied to the viewer inside the dialog
+Examples: Overview
 
 ## Index Bar
 "The section index of a phone list: a column of letters at its trailing edge that jumps to a section."

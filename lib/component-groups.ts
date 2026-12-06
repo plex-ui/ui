@@ -44,7 +44,7 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
   {
     id: 'overlays',
     label: 'Overlays',
-    slugs: ['dialog', 'popover', 'tip', 'toast', 'tooltip'],
+    slugs: ['dialog', 'image-viewer', 'popover', 'tip', 'toast', 'tooltip'],
   },
   {
     id: 'feedback',
@@ -56,6 +56,7 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
     label: 'Content',
     slugs: [
       'accordion',
+      'attachment',
       'avatar',
       'avatar-group',
       'badge',

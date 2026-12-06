@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "image-viewer",
+  "type": "registry:ui",
+  "title": "Image Viewer",
+  "description": "Plex UI ImageViewer: pictures at their size over the page, one at a time, in a fullscreen Dialog in the dark theme, with the count, previous and next, the arrow keys, a swipe and Esc.",
+  "dependencies": ["@plexui/ui"],
+  "registryDependencies": ["https://plexui.com/r/styles.json"],
+  "files": [
+    {
+      "path": "components/ui/image-viewer.tsx",
+      "type": "registry:ui",
+      "content": "export { ImageViewer } from '@plexui/ui/components/ImageViewer';\nexport type { ImageViewerProps, ImageViewerImage } from '@plexui/ui/components/ImageViewer';\n"
+    }
+  ],
+  "docs": "Import as `import { ImageViewer } from '@/components/ui/image-viewer'`. See https://plexui.com/components/image-viewer for full prop reference."
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "attachment",
+  "type": "registry:ui",
+  "title": "Attachment",
+  "description": "Plex UI Attachment: a file attached to a message, its picture in a square tile or a file's symbol, name and size, with a remove at its corner; AttachmentGroup lines them up in a field's row or a sent message's gallery.",
+  "dependencies": ["@plexui/ui"],
+  "registryDependencies": ["https://plexui.com/r/styles.json"],
+  "files": [
+    {
+      "path": "components/ui/attachment.tsx",
+      "type": "registry:ui",
+      "content": "export { Attachment, AttachmentGroup, formatFileSize } from '@plexui/ui/components/Attachment';\nexport type { AttachmentProps, AttachmentGroupProps, AttachmentGroupLayout } from '@plexui/ui/components/Attachment';\n"
+    }
+  ],
+  "docs": "Import as `import { Attachment, AttachmentGroup } from '@/components/ui/attachment'`. See https://plexui.com/components/attachment for full prop reference."
+}

@@ -127,19 +127,37 @@ const isField = (target: EventTarget | null): target is HTMLTextAreaElement | HT
  * Puts text in the field in place of a range, as typing it would: an input event the field's owner hears (React's
  * onChange, Vue's v-model), and the caret after it. Through the browser's insertText where it has one, so it is undone
  * as typing is.
+ *
+ * A read-only or disabled field takes nothing; a `maxLength` takes what fits, as typing does. False when nothing went in.
  */
-export function replaceFieldText(field: HTMLTextAreaElement | HTMLInputElement, start: number, end: number, text: string) {
+export function replaceFieldText(field: HTMLTextAreaElement | HTMLInputElement, start: number, end: number, text: string): boolean {
+  if (field.readOnly || field.disabled) return false
+  const room = field.maxLength >= 0 ? Math.max(0, field.maxLength - (field.value.length - (end - start))) : text.length
+  const fits = text.slice(0, room)
+  if (!fits) return false
   field.focus()
   field.setSelectionRange(start, end)
-  let typed = false
+  const before = field.value
   try {
-    typed = typeof document.execCommand === "function" && document.execCommand("insertText", false, text)
+    if (typeof document.execCommand === "function") document.execCommand("insertText", false, fits)
   } catch {
-    typed = false
+    // No insertText: the range is put in below
   }
-  if (typed && field.value.slice(start, start + text.length) === text) return
-  field.setRangeText(text, start, end, "end")
+  // The browser typed it (its own undo holds it): never again over offsets it has moved
+  if (field.value !== before) return true
+  field.setRangeText(fits, start, end, "end")
   field.dispatchEvent(new Event("input", { bubbles: true }))
+  return true
+}
+
+const LIST_KEYS = ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"]
+
+const sameMatch = (a: MentionMatch | null, b: MentionMatch | null) => a?.start === b?.start && a?.end === b?.end && a?.query === b?.query
+
+/** A field's list names are this list's, or no list's */
+const ownsNames = (field: Element, list: string) => {
+  const controls = field.getAttribute("aria-controls")
+  return controls == null || controls === list
 }
 
 export type MentionListProps = {
@@ -204,21 +222,34 @@ export function MentionList({
     onQuery.current?.(query)
   }, [query])
 
-  // Read the field after each change: the trigger and query before its caret
+  // The trigger and query before the field's caret; none in a field that takes no typing
+  const matchIn = (field: HTMLTextAreaElement | HTMLInputElement) =>
+    field.readOnly || field.disabled || field.selectionStart !== field.selectionEnd ? null : mentionMatch(field.value, field.selectionStart ?? 0, trigger)
+
+  // Read the field after each change
   const read = (event: SyntheticEvent) => {
     if (!isField(event.target)) return
     const field = event.target
     fieldRef.current = field
-    const next = field.selectionStart === field.selectionEnd ? mentionMatch(field.value, field.selectionStart ?? 0, trigger) : null
-    setMatch((was) => (was?.start === next?.start && was?.query === next?.query && was?.end === next?.end ? was : next))
+    const next = matchIn(field)
+    setMatch((was) => (sameMatch(was, next) ? was : next))
     if (next?.query !== match?.query || next?.start !== match?.start) setActive(0)
     if (dismissed != null && next?.start !== dismissed) setDismissed(null)
   }
 
+  // Whether the list still stands for the field's text: its owner may have changed it, which no event of its tells
+  const stale = (field: HTMLTextAreaElement | HTMLInputElement | null) => {
+    const now = field ? matchIn(field) : null
+    if (sameMatch(now, match)) return false
+    setMatch(now)
+    setActive(0)
+    return true
+  }
+
   const take = (item: MentionListItem) => {
     const field = fieldRef.current
-    if (!field || !match || item.disabled) return
-    replaceFieldText(field, match.start, match.end, insert(item, trigger))
+    if (!field || !match || item.disabled || stale(field)) return
+    if (!replaceFieldText(field, match.start, match.end, insert(item, trigger))) return
     onSelect?.(item, match)
     // Its text holds the trigger still: the list stays closed on it until another is typed
     setDismissed(match.start)
@@ -227,6 +258,8 @@ export function MentionList({
 
   const keys = (event: KeyboardEvent) => {
     if (!open || !match || !isField(event.target) || event.nativeEvent.isComposing || event.keyCode === 229) return
+    // A text changed under the list: the key is the field's
+    if (LIST_KEYS.includes(event.key) && stale(event.target)) return
     const step = (by: number) => setActive((current + by + shown.length) % shown.length)
     if (event.key === "ArrowDown") step(1)
     else if (event.key === "ArrowUp") step(-1)
@@ -238,23 +271,39 @@ export function MentionList({
     event.stopPropagation()
   }
 
-  // The field names the list and the option the keys are on, and nothing of it once the list goes
+  // A text its owner set while the list is open (a reset, a draft swapped), which no event of the field's tells: while
+  // it is open, the list reads the field each frame and follows it
+  useEffect(() => {
+    if (!open) return
+    let frame = requestAnimationFrame(function check() {
+      const field = fieldRef.current
+      const now = field && !field.readOnly && !field.disabled && field.selectionStart === field.selectionEnd ? mentionMatch(field.value, field.selectionStart ?? 0, trigger) : null
+      if (!sameMatch(now, match)) setMatch(now)
+      else frame = requestAnimationFrame(check)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open, match, trigger])
+
+  // The field names the list and the option the keys are on, and nothing of it once the list goes. Of two nested
+  // lists, the one open owns the names: one closed leaves another's alone.
   useEffect(() => {
     const field = fieldRef.current
     return () => {
-      for (const name of ["aria-autocomplete", "aria-expanded", "aria-controls", "aria-activedescendant"]) field?.removeAttribute(name)
+      if (!field || !ownsNames(field, `${id}-list`)) return
+      for (const name of ["aria-autocomplete", "aria-expanded", "aria-controls", "aria-activedescendant"]) field.removeAttribute(name)
     }
-  }, [])
+  }, [id])
   useEffect(() => {
     const field = fieldRef.current
     if (!field) return
     field.setAttribute("aria-autocomplete", "list")
     if (field.tagName === "INPUT") field.setAttribute("role", "combobox")
-    field.setAttribute("aria-expanded", open ? "true" : "false")
     if (open) {
+      field.setAttribute("aria-expanded", "true")
       field.setAttribute("aria-controls", `${id}-list`)
       field.setAttribute("aria-activedescendant", optionId(current))
-    } else {
+    } else if (ownsNames(field, `${id}-list`)) {
+      field.setAttribute("aria-expanded", "false")
       field.removeAttribute("aria-controls")
       field.removeAttribute("aria-activedescendant")
     }
@@ -298,7 +347,7 @@ export function MentionList({
       onClick={read}
       onKeyUp={(event) => {
         // The caret moved by the keys; those the list took moved nothing
-        if (!(open && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key))) read(event)
+        if (!(open && LIST_KEYS.includes(event.key))) read(event)
       }}
       onKeyDownCapture={keys}
       onBlur={(event: FocusEvent) => {
@@ -308,7 +357,17 @@ export function MentionList({
       {children}
       {open && typeof document !== "undefined"
         ? createPortal(
-            <ul ref={listRef} id={`${id}-list`} role="listbox" aria-label={ariaLabel} className={s.List} style={{ left: -9999, top: 0 }}>
+            <ul
+              ref={listRef}
+              id={`${id}-list`}
+              role="listbox"
+              aria-label={ariaLabel}
+              className={s.List}
+              style={{ left: -9999, top: 0 }}
+              // In the page, outside a dialog's layer, a press in the list is still the dialog's: it closes nothing
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
               {shown.map((item, index) => (
                 <li
                   key={item.id}

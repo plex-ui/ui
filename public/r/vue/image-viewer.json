@@ -1,0 +1,21 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "image-viewer",
+  "type": "registry:ui",
+  "title": "Image Viewer",
+  "description": "\"Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe.\"",
+  "dependencies": [
+    "@plexui/vue"
+  ],
+  "registryDependencies": [
+    "https://plexui.com/r/vue/styles.json"
+  ],
+  "files": [
+    {
+      "path": "components/ui/image-viewer/index.ts",
+      "type": "registry:ui",
+      "content": "export * from \"@plexui/vue/components/ImageViewer\"\n"
+    }
+  ],
+  "docs": "Import as `import { ImageViewer } from '@/components/ui/image-viewer'`. See https://plexui.com/vue/components/image-viewer for props and examples."
+}

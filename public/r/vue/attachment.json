@@ -1,0 +1,21 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "attachment",
+  "type": "registry:ui",
+  "title": "Attachment",
+  "description": "\"A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery.\"",
+  "dependencies": [
+    "@plexui/vue"
+  ],
+  "registryDependencies": [
+    "https://plexui.com/r/vue/styles.json"
+  ],
+  "files": [
+    {
+      "path": "components/ui/attachment/index.ts",
+      "type": "registry:ui",
+      "content": "export * from \"@plexui/vue/components/Attachment\"\n"
+    }
+  ],
+  "docs": "Import as `import { Attachment, AttachmentGroup } from '@/components/ui/attachment'`. See https://plexui.com/vue/components/attachment for props and examples."
+}

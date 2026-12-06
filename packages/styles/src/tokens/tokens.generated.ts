@@ -1252,6 +1252,21 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--mention-list-max-height": "20rem",
       "--mention-list-offset": "4px",
       "--mention-list-edge": "8px",
+      "--attachment-size": "3.5rem",
+      "--attachment-radius": "var(--radius-md)",
+      "--attachment-background": "var(--color-surface-secondary)",
+      "--attachment-gap": "spacing(2)",
+      "--attachment-remove-inset": "spacing(0.5)",
+      "--attachment-symbol-size": "var(--font-heading-lg-size)",
+      "--attachment-file-max-width": "15rem",
+      "--attachment-text-end": "spacing(3)",
+      "--attachment-gallery-columns": "2",
+      "--attachment-gallery-gap": "spacing(1)",
+      "--attachment-gallery-max-height": "15rem",
+      "--image-viewer-background": "var(--color-surface)",
+      "--image-viewer-padding": "spacing(4)",
+      "--image-viewer-gap": "spacing(2)",
+      "--image-viewer-radius": "0",
       "--modal-backdrop-background": "light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%))",
       "--modal-container-inner-padding": "spacing(5)",
       "--toolbar-gutter": "16px",
@@ -1755,7 +1770,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1571,
+    "order": 1586,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1787,7 +1802,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1592,
+    "order": 1607,
     "when": {
       "maxWidth": 767
     },
@@ -1819,7 +1834,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1608,
+    "order": 1623,
     "when": {
       "maxWidth": 767
     },
@@ -1867,7 +1882,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1640,
+    "order": 1655,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1884,7 +1899,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1644,
+    "order": 1659,
     "when": {
       "scheme": "dark"
     },
@@ -1904,7 +1919,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1655,
+    "order": 1670,
     "when": {
       "maxWidth": 767
     },
@@ -1921,7 +1936,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1682,
+    "order": 1697,
     "when": {
       "maxWidth": 767
     },
@@ -2414,7 +2429,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2255,
+    "order": 2270,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2432,7 +2447,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2256,
+    "order": 2271,
     "when": {
       "maxWidth": 575
     },
@@ -2515,6 +2530,17 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--alpha-60": "rgba(13, 13, 13, 0.6)",
     "--alpha-70": "rgba(13, 13, 13, 0.7)",
     "--alpha-base": "#0d0d0d",
+    "--attachment-background": "#f9f9f9",
+    "--attachment-file-max-width": 240,
+    "--attachment-gallery-columns": 2,
+    "--attachment-gallery-gap": 4,
+    "--attachment-gallery-max-height": 240,
+    "--attachment-gap": 8,
+    "--attachment-radius": 8,
+    "--attachment-remove-inset": 2,
+    "--attachment-size": 56,
+    "--attachment-symbol-size": 24,
+    "--attachment-text-end": 12,
     "--avatar-font-size-scaling": 0.5,
     "--avatar-group-cutout-color": "#ffffff",
     "--avatar-group-cutout-width": 3,
@@ -3459,6 +3485,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--green-a50": "rgba(4, 184, 76, 0.15)",
     "--green-a75": "rgba(4, 184, 76, 0.29)",
     "--hairline": 0.5,
+    "--image-viewer-background": "#ffffff",
+    "--image-viewer-gap": 8,
+    "--image-viewer-padding": 16,
+    "--image-viewer-radius": 0,
     "--index-bar-color": "#026acc",
     "--index-bar-font-size": 11,
     "--index-bar-font-weight": 590,
@@ -4393,6 +4423,17 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--alpha-60": "rgba(255, 255, 255, 0.6)",
     "--alpha-70": "rgba(255, 255, 255, 0.7)",
     "--alpha-base": "#ffffff",
+    "--attachment-background": "#181818",
+    "--attachment-file-max-width": 240,
+    "--attachment-gallery-columns": 2,
+    "--attachment-gallery-gap": 4,
+    "--attachment-gallery-max-height": 240,
+    "--attachment-gap": 8,
+    "--attachment-radius": 8,
+    "--attachment-remove-inset": 2,
+    "--attachment-size": 56,
+    "--attachment-symbol-size": 24,
+    "--attachment-text-end": 12,
     "--avatar-font-size-scaling": 0.5,
     "--avatar-group-cutout-color": "#212121",
     "--avatar-group-cutout-width": 3,
@@ -5337,6 +5378,10 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--green-a50": "rgba(4, 184, 76, 0.15)",
     "--green-a75": "rgba(4, 184, 76, 0.29)",
     "--hairline": 0.5,
+    "--image-viewer-background": "#212121",
+    "--image-viewer-gap": 8,
+    "--image-viewer-padding": 16,
+    "--image-viewer-radius": 0,
     "--index-bar-color": "#67b6ff",
     "--index-bar-font-size": 11,
     "--index-bar-font-weight": 590,

@@ -1,0 +1,60 @@
+---
+title: Image Viewer
+description: "Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe."
+metaDescription: "React image viewer and lightbox component, fullscreen pictures in the dark theme with previous and next buttons, arrow keys, swipe, a count and Esc to close, built on Dialog"
+---
+
+import { ImageViewerOverviewDemo } from "@/components/docs/AttachmentDemos"
+
+<UsageBlock>{`import { ImageViewer } from "@plexui/ui/components/ImageViewer";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>A sent message's pictures; a press opens them at their size over the page, one at a time. It's a fullscreen <a href="/components/dialog">Dialog</a> in the dark theme, whatever the page's. The count and the close sit on a bar over the pictures, previous and next at the sides. ← and → (the other way round right to left), Home, End, a swipe and the buttons go through them, round from the last to the first. Esc closes it, and the focus goes back to the picture pressed. The pictures beside the one shown load ahead. With its <code>width</code> and <code>height</code>, a picture keeps its shape before it loads and never shows past its own size.</>} code={`const [open, setOpen] = useState(false);
+const [index, setIndex] = useState(0);
+
+<AttachmentGroup aria-label="Pictures">
+  {pictures.map((picture, at) => (
+    <Attachment
+      key={picture.src}
+      src={picture.src}
+      name={picture.alt}
+      onClick={() => {
+        setIndex(at);
+        setOpen(true);
+      }}
+    />
+  ))}
+</AttachmentGroup>
+<ImageViewer images={pictures} open={open} onOpenChange={setOpen} index={index} onIndexChange={setIndex} />
+
+// pictures: { src, alt?, width?, height? }[]`} previewMinHeight={240}>
+  <ImageViewerOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### ImageViewer
+
+<PropsTable data={[
+  { prop: "images", type: "ImageViewerImage[]", description: "The pictures, each { src, alt?, width?, height? }. Without alt, the count is a picture's words" },
+  { prop: "open", type: "boolean", description: "Shown" },
+  { prop: "onOpenChange", type: "(open: boolean) => void", description: "Esc or the close" },
+  { prop: "index", type: "number", description: "The picture shown, controlled" },
+  { prop: "defaultIndex", type: "number", default: "0", description: "The picture shown first, uncontrolled" },
+  { prop: "onIndexChange", type: "(index: number) => void", description: "A step to another picture" },
+  { prop: "countLabel", type: "(index, total) => string", default: "`${index + 1} of ${total}`", description: "The count over the pictures, also the viewer's name" },
+  { prop: "previousLabel", type: "string", default: '"Previous image"', description: "The previous button's name" },
+  { prop: "nextLabel", type: "string", default: '"Next image"', description: "The next button's name" },
+  { prop: "closeLabel", type: "string", default: '"Close"', description: "The close button's name" },
+  { prop: "className", type: "string", description: "Applied to the viewer inside the dialog" },
+]} />
+
+## Styling
+
+- `--image-viewer-background`: under the pictures, read in the dark theme (defaults to `var(--color-surface)`)
+- `--image-viewer-padding`: round the picture and the bar (defaults to `spacing(4)`)
+- `--image-viewer-gap`: between the bar's parts (defaults to `spacing(2)`)
+- `--image-viewer-radius`: the picture's corner (defaults to `0`)

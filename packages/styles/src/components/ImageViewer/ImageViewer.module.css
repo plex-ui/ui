@@ -1,0 +1,91 @@
+/* =============================================
+  ImageViewer: pictures at their size over the page, one at a time, on the dark theme's surface whatever the page's.
+  The count and the close sit on a bar over them; previous and next sit at the sides. The arrows, a swipe and the
+  buttons go through the pictures, and Esc closes the viewer.
+============================================= */
+
+/* The dialog's fullscreen panel, edge to edge without its room, which fades rather than rises; the viewer inside it
+   carries the dark theme. Twice the class, over the dialog's own panel rule */
+.Panel.Panel {
+  --dialog-panel-background: transparent;
+  --dialog-panel-padding-bottom: 0;
+  --dialog-panel-hidden-transform: none;
+  --dialog-panel-hidden-opacity: 0;
+
+  overflow: hidden;
+  padding: 0;
+}
+
+.ImageViewer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--image-viewer-background);
+  color: var(--color-text);
+}
+
+.Bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--image-viewer-gap);
+  padding: var(--image-viewer-padding);
+  padding-block-start: max(var(--image-viewer-padding), env(safe-area-inset-top, 0px));
+}
+
+.Bar .Count {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-text-md-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--font-text-md-line-height);
+}
+
+.Stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 var(--image-viewer-padding) max(var(--image-viewer-padding), env(safe-area-inset-bottom, 0px));
+  container-type: size;
+  touch-action: pan-y pinch-zoom;
+}
+
+.Picture {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--image-viewer-radius);
+  object-fit: contain;
+}
+
+/* Its size known: the room the stage has, kept to its shape and never past its own size, before it loads too */
+.Picture[data-sized] {
+  width: min(100cqw, 100cqh * var(--image-viewer-ratio), var(--image-viewer-width));
+  height: auto;
+  max-height: none;
+  aspect-ratio: var(--image-viewer-ratio);
+}
+
+/* Previous and next at the sides, over the picture */
+.Step {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  inset-block-start: 50%;
+  inset-inline-start: var(--image-viewer-padding);
+  translate: 0 -50%;
+}
+
+.Step[data-step="next"] {
+  inset-inline-start: auto;
+  inset-inline-end: var(--image-viewer-padding);
+}
+
+.Step:dir(rtl) svg {
+  scale: -1 1;
+}

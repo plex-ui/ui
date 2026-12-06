@@ -1,0 +1,83 @@
+---
+title: Attachment
+description: "A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery."
+metaDescription: "React attachment component for a chat or comment composer, image thumbnails and file tiles with a remove button, a row for an input group and a gallery for a sent message that opens an image viewer"
+---
+
+import { AttachmentOverviewDemo } from "@/components/docs/AttachmentDemos"
+
+<UsageBlock>{`import { Attachment, AttachmentGroup } from "@plexui/ui/components/Attachment";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>A comment field's attachments over its words, as a design tool's comment field shows them. Attach files with the clip, or paste or drop them on the field. A picture fills its square tile; any other file shows its symbol, name and line (its kind and size from a <code>file</code>). Each has a remove at its corner. In the <code>gallery</code> layout they are a sent comment's pictures: one alone at its own shape, more two to a row and square. A press on a picture opens it in an <a href="/components/image-viewer">Image Viewer</a>.</>} code={`<InputGroup>
+  <InputGroup.Addon align="block-start">
+    <AttachmentGroup aria-label="Attached files">
+      {attached.map((item) => (
+        <Attachment
+          key={item.id}
+          src={item.src}
+          file={item.file}
+          name={item.name}
+          onClick={item.src ? () => view(item) : undefined}
+          onRemove={() => remove(item)}
+        />
+      ))}
+    </AttachmentGroup>
+  </InputGroup.Addon>
+  <InputGroup.Textarea aria-label="Comment" />
+</InputGroup>
+
+// A sent message's pictures
+<AttachmentGroup layout="gallery" aria-label="Pictures">
+  {pictures.map((picture, at) => (
+    <Attachment key={picture.src} src={picture.src} width={picture.width} height={picture.height} onClick={() => view(at)} />
+  ))}
+</AttachmentGroup>`} previewMinHeight={360}>
+  <AttachmentOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### Attachment
+
+<PropsTable data={[
+  { prop: "src", type: "string", description: "The picture: a URL, a data URL or an object URL" },
+  { prop: "file", type: "File", description: "A file attached: an image shows its picture (an object URL made and revoked with it), any other file its symbol, name and line" },
+  { prop: "name", type: "string", description: "What it is called, read out and shown beside a file's symbol; the file's name by default" },
+  { prop: "description", type: "ReactNode", description: "A file's line under its name; its kind and size by default (PDF · 240 KB)" },
+  { prop: "alt", type: "string", description: "The picture's words; its name by default" },
+  { prop: "width", type: "number", description: "The picture's own width, with height its shape before it loads (one alone in a gallery)" },
+  { prop: "height", type: "number", description: "The picture's own height" },
+  { prop: "onClick", type: "(event) => void", description: "A press opens it, such as in an Image Viewer; the tile is then a button" },
+  { prop: "onRemove", type: "() => void", description: "Shows the remove at its corner" },
+  { prop: "removeLabel", type: "string", default: '"Remove {name}"', description: "The remove's name" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Neither a press nor the remove takes it" },
+  { prop: "className", type: "string", description: "Applied to the tile" },
+]} />
+
+### AttachmentGroup
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "Its attachments, each an item of the list" },
+  { prop: "layout", type: '"row" | "gallery"', default: '"row"', description: "row wraps the tiles at their size, as a field shows them; gallery shows a sent message's, one alone at its shape and more two to a row" },
+  { prop: "aria-label", type: "string", description: "What the list is, such as Attached files" },
+  { prop: "className", type: "string", description: "Applied to the list" },
+]} />
+
+In an `InputGroup`, put the group in an `InputGroup.Addon` with `align="block-start"`, over the words. `formatFileSize(bytes)` is exported too.
+
+## Styling
+
+- `--attachment-size`: a tile's square (defaults to `3.5rem`)
+- `--attachment-radius`: its corner (defaults to `var(--radius-md)`)
+- `--attachment-background`: its fill under the picture (defaults to `var(--color-surface-secondary)`)
+- `--attachment-gap`: between the tiles in a row (defaults to `spacing(2)`)
+- `--attachment-remove-inset`: the remove's room from the corner (defaults to `spacing(0.5)`)
+- `--attachment-symbol-size`: a file's symbol (defaults to `var(--font-heading-lg-size)`)
+- `--attachment-file-max-width`: a file's tile at its widest (defaults to `15rem`)
+- `--attachment-gallery-columns`: a gallery's columns (defaults to `2`)
+- `--attachment-gallery-gap`: between a gallery's pictures (defaults to `spacing(1)`)
+- `--attachment-gallery-max-height`: one picture alone at its tallest (defaults to `15rem`)

@@ -1,0 +1,144 @@
+---
+title: Attachment
+description: "A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery."
+metaDescription: "Vue 3 attachment component for a chat or comment composer, image thumbnails and file tiles with a remove button, a row for an input group and a gallery for a sent message that opens an image viewer"
+---
+
+import { VueAttachmentDemo } from "@/components/docs/vue/VueAttachmentDemos"
+
+export const overviewControls = [
+  { name: "layout", type: "select", options: ["row", "gallery"], default: "row" },
+]
+
+export const overviewState = {
+  text: "",
+  viewing: false,
+  index: 0,
+  attached: [
+    { key: "lake", src: "/demo/lake.jpg", name: "Lake.jpg", width: 900, height: 675 },
+    { key: "hills", src: "/demo/picture-2.svg", name: "Hills.svg", width: 400, height: 400 },
+    { key: "brief", name: "Brief.pdf", description: "PDF · 240 KB" },
+  ],
+}
+
+export const overview = `<div v-if="layout === 'row'" class="w-full max-w-96" @dragover.prevent @drop.prevent="attached = [...attached, ...attach($event.dataTransfer.files)]">
+  <InputGroup>
+    <InputGroupAddon v-if="attached.length" align="block-start">
+      <AttachmentGroup aria-label="Attached files">
+        <Attachment
+          v-for="item in attached"
+          :key="item.key"
+          :src="item.src"
+          :file="item.file"
+          :name="item.name"
+          :description="item.description"
+          :width="item.width"
+          :height="item.height"
+          :on-click="item.src ? () => { index = viewed(attached).findIndex((picture) => picture.src === item.src); viewing = true } : undefined"
+          @remove="attached = attached.filter((other) => other.key !== item.key)"
+        />
+      </AttachmentGroup>
+    </InputGroupAddon>
+    <InputGroupTextarea v-model:value="text" aria-label="Comment" :rows="2" placeholder="Add a comment" />
+    <InputGroupAddon align="block-end">
+      <InputGroupButton uniform aria-label="Attach files" @click="$event.currentTarget.nextElementSibling.click()">
+        <Clip />
+      </InputGroupButton>
+      <input type="file" multiple hidden @change="attached = [...attached, ...attach($event.target.files)]; $event.target.value = ''" />
+    </InputGroupAddon>
+  </InputGroup>
+</div>
+<div v-else class="flex w-full max-w-80 flex-col gap-2">
+  <p class="m-0 text-sm">The light on the water, before the rain.</p>
+  <AttachmentGroup v-if="viewed(attached).length" layout="gallery" aria-label="Pictures">
+    <Attachment
+      v-for="(picture, at) in viewed(attached)"
+      :key="picture.src"
+      :src="picture.src"
+      :name="picture.alt"
+      :width="picture.width"
+      :height="picture.height"
+      @click="index = at; viewing = true"
+    />
+  </AttachmentGroup>
+</div>
+<ImageViewer v-model:open="viewing" v-model:index="index" :images="viewed(attached)" />`
+
+export const overviewCode = `<InputGroup>
+  <InputGroupAddon align="block-start">
+    <AttachmentGroup aria-label="Attached files">
+      <Attachment
+        v-for="item in attached"
+        :key="item.id"
+        :src="item.src"
+        :file="item.file"
+        :name="item.name"
+        :on-click="item.src ? () => view(item) : undefined"
+        @remove="remove(item)"
+      />
+    </AttachmentGroup>
+  </InputGroupAddon>
+  <InputGroupTextarea v-model:value="text" aria-label="Comment" />
+</InputGroup>
+
+<!-- A sent message's pictures -->
+<AttachmentGroup layout="gallery" aria-label="Pictures">
+  <Attachment
+    v-for="(picture, at) in pictures"
+    :key="picture.src"
+    :src="picture.src"
+    :width="picture.width"
+    :height="picture.height"
+    @click="view(at)"
+  />
+</AttachmentGroup>`
+
+<UsageBlock>{`import { Attachment, AttachmentGroup } from "@plexui/vue/components/Attachment";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>A comment field's attachments over its words, as a design tool's comment field shows them. Attach files with the clip, or drop them on the field. A picture fills its square tile; any other file shows its symbol, name and line (its kind and size from a <code>file</code>). Each has a remove at its corner. In the <code>gallery</code> layout they are a sent comment's pictures: one alone at its own shape, more two to a row and square. A press on a picture opens it in an <a href="/vue/components/image-viewer">Image Viewer</a>.</>} code={overviewCode} previewMinHeight={360}>
+  <VueAttachmentDemo template={overview} controls={overviewControls} state={overviewState} stageClassName="flex-1 flex items-start justify-center py-12 w-full" />
+</ComponentPreview>
+
+## API
+
+### Attachment
+
+<PropsTable data={[
+  { prop: "src", type: "string", description: "The picture: a URL, a data URL or an object URL" },
+  { prop: "file", type: "File", description: "A file attached: an image shows its picture (an object URL made and revoked with it), any other file its symbol, name and line" },
+  { prop: "name", type: "string", description: "What it is called, read out and shown beside a file's symbol; the file's name by default" },
+  { prop: "description", type: "string", description: "A file's line under its name; its kind and size by default (PDF · 240 KB)" },
+  { prop: "alt", type: "string", description: "The picture's words; its name by default" },
+  { prop: "width", type: "number", description: "The picture's own width, with height its shape before it loads (one alone in a gallery)" },
+  { prop: "height", type: "number", description: "The picture's own height" },
+  { prop: "removeLabel", type: "string", default: '"Remove {name}"', description: "The remove's name" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Neither a press nor the remove takes it" },
+]} />
+
+Events: `click` (a press opens it, such as in an Image Viewer; with a listener the tile is a button) and `remove` (shows the remove at its corner). Slots: `description` (a file's line).
+
+### AttachmentGroup
+
+<PropsTable data={[
+  { prop: "layout", type: '"row" | "gallery"', default: '"row"', description: "row wraps the tiles at their size, as a field shows them; gallery shows a sent message's, one alone at its shape and more two to a row" },
+  { prop: "aria-label", type: "string", description: "What the list is, such as Attached files" },
+]} />
+
+In an `InputGroup`, put the group in an `InputGroupAddon` with `align="block-start"`, over the words. `formatFileSize(bytes)` is exported too.
+
+## Styling
+
+- `--attachment-size`: a tile's square (defaults to `3.5rem`)
+- `--attachment-radius`: its corner (defaults to `var(--radius-md)`)
+- `--attachment-background`: its fill under the picture (defaults to `var(--color-surface-secondary)`)
+- `--attachment-gap`: between the tiles in a row (defaults to `spacing(2)`)
+- `--attachment-remove-inset`: the remove's room from the corner (defaults to `spacing(0.5)`)
+- `--attachment-symbol-size`: a file's symbol (defaults to `var(--font-heading-lg-size)`)
+- `--attachment-file-max-width`: a file's tile at its widest (defaults to `15rem`)
+- `--attachment-gallery-columns`: a gallery's columns (defaults to `2`)
+- `--attachment-gallery-gap`: between a gallery's pictures (defaults to `spacing(1)`)
+- `--attachment-gallery-max-height`: one picture alone at its tallest (defaults to `15rem`)

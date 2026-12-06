@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 64,
+  "componentCount": 66,
   "components": [
     {
       "slug": "button",
@@ -5478,6 +5478,70 @@
       "docsUrl": "https://plexui.com/vue/components/dialog"
     },
     {
+      "slug": "image-viewer",
+      "name": "Image Viewer",
+      "description": "\"Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe.\"",
+      "importPath": "@plexui/vue/components/ImageViewer",
+      "exports": [
+        "ImageViewer"
+      ],
+      "props": [
+        {
+          "name": "images",
+          "type": "ImageViewerImage[]",
+          "description": "The pictures, each { src, alt?, width?, height? }. Without alt, the count is a picture's words"
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "description": "Shown (v-model:open)"
+        },
+        {
+          "name": "index",
+          "type": "number",
+          "description": "The picture shown, controlled (v-model:index)"
+        },
+        {
+          "name": "defaultIndex",
+          "type": "number",
+          "default": "0",
+          "description": "The picture shown first, uncontrolled"
+        },
+        {
+          "name": "countLabel",
+          "type": "(index, total) => string",
+          "default": "`${index + 1} of ${total}`",
+          "description": "The count over the pictures, also the viewer's name"
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "\"Previous image\"",
+          "description": "The previous button's name"
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "\"Next image\"",
+          "description": "The next button's name"
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "\"Close\"",
+          "description": "The close button's name"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "<AttachmentGroup aria-label=\"Pictures\">\n  <Attachment\n    v-for=\"(picture, at) in pictures\"\n    :key=\"picture.src\"\n    :src=\"picture.src\"\n    :name=\"picture.alt\"\n    @click=\"index = at; open = true\"\n  />\n</AttachmentGroup>\n<ImageViewer v-model:open=\"open\" v-model:index=\"index\" :images=\"pictures\" />",
+          "details": "A sent message's pictures; a press opens them at their size over the page, one at a time. It's a fullscreen Dialog in the dark theme, whatever the page's. The count and the close sit on a bar over the pictures, previous and next at the sides. ← and → (the other way round right to left), Home, End, a swipe and the buttons go through them, round from the last to the first. Esc closes it, and the focus goes back to the picture pressed. The pictures beside the one shown load ahead. With its width and height, a picture keeps its shape before it loads and never shows past its own size."
+        }
+      ],
+      "docsUrl": "https://plexui.com/vue/components/image-viewer"
+    },
+    {
       "slug": "popover",
       "name": "Popover",
       "description": "A floating panel for contextual UI, with flexible sizing, hover triggers, a controllable open state and nesting.",
@@ -6550,6 +6614,91 @@
         }
       ],
       "docsUrl": "https://plexui.com/vue/components/accordion"
+    },
+    {
+      "slug": "attachment",
+      "name": "Attachment",
+      "description": "\"A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery.\"",
+      "importPath": "@plexui/vue/components/Attachment",
+      "exports": [
+        "Attachment",
+        "AttachmentGroup"
+      ],
+      "props": [
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture: a URL, a data URL or an object URL"
+        },
+        {
+          "name": "file",
+          "type": "File",
+          "description": "A file attached: an image shows its picture (an object URL made and revoked with it), any other file its symbol, name and line"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "What it is called, read out and shown beside a file's symbol; the file's name by default"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "description": "A file's line under its name; its kind and size by default (PDF · 240 KB)"
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "The picture's words; its name by default"
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "description": "The picture's own width, with height its shape before it loads (one alone in a gallery)"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "description": "The picture's own height"
+        },
+        {
+          "name": "removeLabel",
+          "type": "string",
+          "default": "\"Remove {name}\"",
+          "description": "The remove's name"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "description": "Neither a press nor the remove takes it"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "<InputGroup>\n  <InputGroupAddon align=\"block-start\">\n    <AttachmentGroup aria-label=\"Attached files\">\n      <Attachment\n        v-for=\"item in attached\"\n        :key=\"item.id\"\n        :src=\"item.src\"\n        :file=\"item.file\"\n        :name=\"item.name\"\n        :on-click=\"item.src ? () => view(item) : undefined\"\n        @remove=\"remove(item)\"\n      />\n    </AttachmentGroup>\n  </InputGroupAddon>\n  <InputGroupTextarea v-model:value=\"text\" aria-label=\"Comment\" />\n</InputGroup>\n\n<!-- A sent message's pictures -->\n<AttachmentGroup layout=\"gallery\" aria-label=\"Pictures\">\n  <Attachment\n    v-for=\"(picture, at) in pictures\"\n    :key=\"picture.src\"\n    :src=\"picture.src\"\n    :width=\"picture.width\"\n    :height=\"picture.height\"\n    @click=\"view(at)\"\n  />\n</AttachmentGroup>",
+          "details": "A comment field's attachments over its words, as a design tool's comment field shows them. Attach files with the clip, or drop them on the field. A picture fills its square tile; any other file shows its symbol, name and line (its kind and size from a file). Each has a remove at its corner. In the gallery layout they are a sent comment's pictures: one alone at its own shape, more two to a row and square. A press on a picture opens it in an Image Viewer."
+        }
+      ],
+      "subComponents": [
+        {
+          "name": "AttachmentGroup",
+          "props": [
+            {
+              "name": "layout",
+              "type": "\"row\" | \"gallery\"",
+              "default": "\"row\"",
+              "description": "row wraps the tiles at their size, as a field shows them; gallery shows a sent message's, one alone at its shape and more two to a row"
+            },
+            {
+              "name": "aria-label",
+              "type": "string",
+              "description": "What the list is, such as Attached files"
+            }
+          ]
+        }
+      ],
+      "docsUrl": "https://plexui.com/vue/components/attachment"
     },
     {
       "slug": "avatar",
@@ -7744,5 +7893,5 @@
       "docsUrl": "https://plexui.com/vue/components/table"
     }
   ],
-  "generatedAt": "2026-12-06T21:20:48.283Z"
+  "generatedAt": "2026-12-06T22:00:39.436Z"
 }

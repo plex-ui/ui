@@ -25,6 +25,8 @@
   line-height: var(--menu-line-height);
   list-style: none;
   overscroll-behavior: contain;
+  /* In the page over a modal dialog, which takes the presses from everything else */
+  pointer-events: auto;
 }
 
 /* An option: its picture, its name and a line under it; the one the keys or the pointer are on filled as a menu's */

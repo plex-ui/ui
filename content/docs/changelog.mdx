@@ -7,6 +7,34 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.66.0 (2026-12-06)
+
+`@plexui/ui` 0.66.0, `@plexui/vue` 0.46.0 and `@plexui/styles` 0.17.34. The new modules and tokens are in styles 0.17.34, which ui and vue need.
+
+### Added
+
+- **Files attached to a message** ([Attachment](/components/attachment), React, Vue): what a design tool's comment field shows over its words, and a sent comment under them.
+  - A picture fills a square tile, 56px (`src`, or an image `file` whose object URL it makes and revokes). Any other file shows its symbol, name and line: its kind and size from a `file`, or your own `description`.
+  - `onRemove` (Vue `@remove`) puts a remove at the corner, a `3xs` round [`Button`](/components/button) named "Remove" and the name. `onClick` (Vue `@click`) makes the tile a button that opens it.
+  - [`AttachmentGroup`](/components/attachment) lines them up as a list. `layout="row"` wraps them, as a field's are, in an [`InputGroup`](/components/input-group)'s `block-start` addon. `layout="gallery"` shows a sent message's: one picture alone at its own shape (`width` and `height`, or read once it loads), up to `--attachment-gallery-max-height` tall; more are two to a row and square.
+  - Tokens: `--attachment-size`, `--attachment-radius`, `--attachment-background`, `--attachment-gap`, `--attachment-remove-inset`, `--attachment-symbol-size`, `--attachment-file-max-width`, `--attachment-text-end`, `--attachment-gallery-columns`, `--attachment-gallery-gap`, `--attachment-gallery-max-height`.
+- **Pictures over the page, one at a time** ([Image Viewer](/components/image-viewer), React, Vue): a fullscreen [`Dialog`](/components/dialog) in the dark theme, whatever the page's, that fades in.
+  - The count ("2 of 5", `countLabel`, also the viewer's name and read out as it changes) and the close sit on a bar. Previous and next sit at the sides.
+  - ← and → (the other way round right to left), Home, End, a swipe and the buttons go through the pictures, round from the last to the first. Esc closes it.
+  - A picture shows at most at its own size (`width` and `height`), keeping its shape before it loads. The ones beside it load ahead.
+  - `open` and `index` are controlled (`onOpenChange`, `onIndexChange`; Vue `v-model:open`, `v-model:index`), or `defaultIndex` alone.
+  - Tokens: `--image-viewer-background`, `--image-viewer-padding`, `--image-viewer-gap`, `--image-viewer-radius`.
+
+### Fixed
+
+- **A text its owner changes under an open list** ([Mention List](/components/mention-list), React, Vue): the list follows it, reading the field each frame while it is open. ↩ or a press checks it again first, so a reset draft no longer gets the option put in over stale offsets (Codex on 0.65.0).
+- **A read-only or disabled field** ([Mention List](/components/mention-list), React, Vue): it opens no list, and `replaceFieldText` puts nothing in it (Codex on 0.65.0).
+- **A field's `maxLength`** ([Mention List](/components/mention-list), React, Vue): an option's text goes in as far as it fits, as typing does. Text the browser typed is never put in a second time over offsets it moved. `replaceFieldText` returns false when nothing went in (Codex on 0.65.0).
+- **The list in a modal dialog** ([Mention List](/components/mention-list), React, Vue): it takes presses again, where the dialog turned them off for the page. A press in it no longer reaches the page, so it closes no dialog (Codex on 0.65.0).
+- **Two nested lists' names** ([Mention List](/components/mention-list), React, Vue): the open one owns the field's `aria-expanded`, `aria-controls` and `aria-activedescendant`, and a closed one leaves them alone (Codex on 0.65.0).
+
+---
+
 ## 0.65.0 (2026-12-06)
 
 `@plexui/ui` 0.65.0, `@plexui/vue` 0.45.0 and `@plexui/styles` 0.17.33. The list's module and tokens are in styles 0.17.33, which ui and vue need.

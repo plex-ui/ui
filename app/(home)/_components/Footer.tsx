@@ -7,6 +7,7 @@ type FooterColumn = FooterGroup[];
 const componentLinks: FooterLink[] = [
   { label: 'Accordion', href: '/components/accordion' },
   { label: 'Alert', href: '/components/alert' },
+  { label: 'Attachment', href: '/components/attachment' },
   { label: 'Avatar', href: '/components/avatar' },
   { label: 'Avatar Group', href: '/components/avatar-group' },
   { label: 'Badge', href: '/components/badge' },
@@ -26,6 +27,7 @@ const componentLinks: FooterLink[] = [
   { label: 'Field', href: '/components/field' },
   { label: 'File Upload', href: '/components/file-upload' },
   { label: 'Floating Label Input', href: '/components/floating-label-input' },
+  { label: 'Image Viewer', href: '/components/image-viewer' },
   { label: 'Indicators', href: '/components/indicators' },
   { label: 'Input', href: '/components/input' },
   { label: 'Input Group', href: '/components/input-group' },

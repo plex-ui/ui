@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
-import { createElement, useState } from "react"
+import { createElement, useEffect, useState } from "react"
 import { afterEach, describe, expect, test } from "vitest"
 import { defineComponent, h, ref } from "vue"
 import { MentionList as RMentionList, mentionListFilter as reactFilter, mentionMatch as reactMatch } from "../../packages/ui/src/components/MentionList"
@@ -155,5 +155,143 @@ describe("MentionList parity", () => {
     expect(react.picks).toEqual(["ben@3:a", "chloe@28:"])
     // The keys the list took never reached the field's own handlers; the rest did
     expect(react.fieldKeys).toEqual([])
+  })
+
+  const CHANNELS = [
+    { id: "design", label: "design" },
+    { id: "docs", label: "docs" },
+  ]
+
+  /**
+   * A read-only field, a maxLength, a text its owner swaps under an open list, two nested lists' names, and a press in
+   * the list that the page under it never hears (a dialog's outside press).
+   */
+  const constraints = async (flush: () => Promise<void>, mount: (field: { readOnly?: boolean; maxLength?: number }) => Promise<{ set: (text: string) => Promise<void>; keys: string[]; unmount: () => void }>) => {
+    const log: string[] = []
+    const field = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]')!
+    const type = async (value: string) => {
+      fireEvent.input(field(), { target: { value, selectionStart: value.length, selectionEnd: value.length } })
+      await flush()
+    }
+    const key = async (key: string) => {
+      fireEvent.keyDown(field(), { key })
+      await flush()
+    }
+    const lists = () => [...document.querySelectorAll('[role="listbox"]')].map((list) => list.getAttribute("aria-label")).join(",") || "none"
+
+    let mounted = await mount({ readOnly: true })
+    field().value = "Hi @a"
+    field().setSelectionRange(5, 5)
+    fireEvent.click(field())
+    await flush()
+    await key("Enter")
+    log.push(`read-only: ${lists()} "${field().value}"`)
+    mounted.unmount()
+
+    mounted = await mount({ maxLength: 8 })
+    await type("Hi @a")
+    await key("Enter")
+    log.push(`maxLength: "${field().value}"`)
+    mounted.unmount()
+
+    mounted = await mount({})
+    await type("Hi @a")
+    log.push(`open: ${lists()}`)
+    // Its owner's text, read on the next frame
+    await mounted.set("Different draft")
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flush()
+    log.push(`swapped: ${lists()} "${field().value}"`)
+    // Changed under the keys before a frame: ↩ is the field's, and puts nothing in
+    await type("Hi @a")
+    field().value = "Different"
+    await key("Enter")
+    log.push(`swapped under the keys: put in ${field().value.includes("Ada")}, the field heard ${mounted.keys.join(",")}`)
+
+    await type("see #d")
+    const channels = document.querySelector('[role="listbox"][aria-label="Channels"]')
+    log.push(`nested: ${lists()} controls=${field().getAttribute("aria-controls") === channels?.id} expanded=${field().getAttribute("aria-expanded")} active=${field().getAttribute("aria-activedescendant") === channels?.querySelector('[aria-selected="true"]')?.id}`)
+    let heard = 0
+    const listen = () => heard++
+    document.addEventListener("pointerdown", listen)
+    document.addEventListener("click", listen)
+    const option = channels!.querySelector<HTMLElement>('[role="option"]')!
+    fireEvent.pointerDown(option)
+    fireEvent.mouseDown(option)
+    fireEvent.click(option)
+    await flush()
+    document.removeEventListener("pointerdown", listen)
+    document.removeEventListener("click", listen)
+    log.push(`pressed: "${field().value}" the page heard ${heard}`)
+    mounted.unmount()
+    return log
+  }
+
+  test("a read-only field, a maxLength, a text swapped under it, nested lists' names, a press the page never hears", async () => {
+    const react = await constraints(
+      async () => {
+        await act(async () => {})
+      },
+      async (props) => {
+        const keys: string[] = []
+        const setters: Array<(text: string) => void> = []
+        const Field = ({ onReady }: { onReady: (set: (text: string) => void) => void }) => {
+          const [value, setValue] = useState("")
+          useEffect(() => {
+            onReady(setValue)
+          }, [onReady])
+          return createElement(
+            RMentionList,
+            { items: PEOPLE },
+            createElement(
+              RMentionList,
+              { "trigger": "#", "items": CHANNELS, "aria-label": "Channels" },
+              createElement("textarea", { "aria-label": "Comment", value, ...props, "onChange": (event: { target: HTMLTextAreaElement }) => setValue(event.target.value), "onKeyDown": (event: { key: string }) => keys.push(event.key) }),
+            ),
+          )
+        }
+        const { unmount } = render(createElement(Field, { onReady: (set: (text: string) => void) => setters.push(set) }))
+        return {
+          keys,
+          unmount,
+          set: async (text: string) => {
+            await act(async () => setters[0]?.(text))
+          },
+        }
+      },
+    )
+    const vue = await constraints(flushVue, async (props) => {
+      const keys: string[] = []
+      const text = ref("")
+      const { unmount } = mountVue(() =>
+        h(MentionList, { items: PEOPLE }, () =>
+          h(MentionList, { trigger: "#", items: CHANNELS, ariaLabel: "Channels" }, () =>
+            h("textarea", { "aria-label": "Comment", "value": text.value, ...props, "onInput": (event: Event) => (text.value = (event.target as HTMLTextAreaElement).value), "onKeydown": (event: KeyboardEvent) => keys.push(event.key) }),
+          ),
+        ),
+      )
+      await flushVue()
+      // Vue's listeners skip an event dispatched in the very millisecond they were attached (its invoker's timestamp
+      // guard), which a test's typing right after mounting can be: a moment between them, as any real typing has
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return {
+        keys,
+        unmount,
+        set: async (next: string) => {
+          text.value = next
+          await flushVue()
+        },
+      }
+    })
+    expect(vue).toEqual(react)
+    expect(react).toEqual([
+      'read-only: none "Hi @a"',
+      'maxLength: "Hi @Ada "',
+      "open: Suggestions",
+      'swapped: none "Different draft"',
+      'swapped under the keys: put in false, the field heard Enter',
+      "nested: Channels controls=true expanded=true active=true",
+      'pressed: "see #design " the page heard 0',
+    ])
   })
 })

@@ -7,7 +7,7 @@ Every example's code: https://plexui.com/llms-vue-full.txt
 
 Install: npm install @plexui/vue @plexui/styles
 Docs: https://plexui.com
-Components: 64
+Components: 66
 
 ## Setup
 
@@ -1023,6 +1023,21 @@ Props:
     - class (string) — Additional CSS class on the steps
 Examples: Overview, Metadata details, Scrolling body, Placement, View options sheet, Segmented composer header, Setup choices, Steps, Keep it open, Ask before discarding
 
+## Image Viewer
+"Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe."
+Import: import { ImageViewer } from "@plexui/vue/components/ImageViewer"
+Docs: https://plexui.com/vue/components/image-viewer
+Props:
+  - images (ImageViewerImage[]) — The pictures, each { src, alt?, width?, height? }. Without alt, the count is a picture's words
+  - open (boolean) — Shown (v-model:open)
+  - index (number) — The picture shown, controlled (v-model:index)
+  - defaultIndex (number) default: 0 — The picture shown first, uncontrolled
+  - countLabel ((index, total) => string) default: `${index + 1} of ${total}` — The count over the pictures, also the viewer's name
+  - previousLabel (string) default: "Previous image" — The previous button's name
+  - nextLabel (string) default: "Next image" — The next button's name
+  - closeLabel (string) default: "Close" — The close button's name
+Examples: Overview
+
 ## Popover
 A floating panel for contextual UI, with flexible sizing, hover triggers, a controllable open state and nesting.
 Import: import { Popover, PopoverContent, PopoverTrigger } from "@plexui/vue/components/Popover"
@@ -1242,6 +1257,25 @@ Props:
     - disabled (boolean) default: false — Disable this item
     - class (string) — Applied to the item wrapper
 Examples: Overview, Multiple, Card
+
+## Attachment
+"A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery."
+Import: import { Attachment, AttachmentGroup } from "@plexui/vue/components/Attachment"
+Docs: https://plexui.com/vue/components/attachment
+Props:
+  - src (string) — The picture: a URL, a data URL or an object URL
+  - file (File) — A file attached: an image shows its picture (an object URL made and revoked with it), any other file its symbol, name and line
+  - name (string) — What it is called, read out and shown beside a file's symbol; the file's name by default
+  - description (string) — A file's line under its name; its kind and size by default (PDF · 240 KB)
+  - alt (string) — The picture's words; its name by default
+  - width (number) — The picture's own width, with height its shape before it loads (one alone in a gallery)
+  - height (number) — The picture's own height
+  - removeLabel (string) default: "Remove {name}" — The remove's name
+  - disabled (boolean) default: false — Neither a press nor the remove takes it
+  AttachmentGroup:
+    - layout ("row" | "gallery") default: "row" — row wraps the tiles at their size, as a field shows them; gallery shows a sent message's, one alone at its shape and more two to a row
+    - aria-label (string) — What the list is, such as Attached files
+Examples: Overview
 
 ## Avatar
 An avatar for a user identity that shows an initial, a photo, an icon or an overflow count.

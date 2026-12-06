@@ -52,6 +52,18 @@
       "dependencies": ["@plexui/ui"]
     },
     {
+      "name": "attachment",
+      "type": "registry:ui",
+      "description": "A file attached to a message: picture thumbnails and file tiles with a remove, in a row or a gallery.",
+      "dependencies": ["@plexui/ui"]
+    },
+    {
+      "name": "image-viewer",
+      "type": "registry:ui",
+      "description": "Fullscreen viewer for pictures, one at a time, with previous and next, the arrow keys and a swipe.",
+      "dependencies": ["@plexui/ui"]
+    },
+    {
       "name": "badge",
       "type": "registry:ui",
       "description": "Status indicator badge.",

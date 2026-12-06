@@ -4,6 +4,7 @@ import * as Vue from 'vue';
 import { registerRuntimeCompiler, type Component, type RenderFunction } from 'vue';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@plexui/vue/components/Accordion';
 import { Alert } from '@plexui/vue/components/Alert';
+import { Attachment, AttachmentGroup } from '@plexui/vue/components/Attachment';
 import { Avatar, AvatarGroup } from '@plexui/vue/components/Avatar';
 import { Badge } from '@plexui/vue/components/Badge';
 import { Breadcrumb, BreadcrumbItem } from '@plexui/vue/components/Breadcrumb';
@@ -72,6 +73,7 @@ import {
   InputGroupTextarea,
 } from '@plexui/vue/components/InputGroup';
 import { Kbd, KbdGroup, KbdModifier } from '@plexui/vue/components/Kbd';
+import { ImageViewer } from '@plexui/vue/components/ImageViewer';
 import { Label } from '@plexui/vue/components/Label';
 import { Markdown } from '@plexui/vue/components/Markdown';
 import { MarkdownEditor } from '@plexui/vue/components/MarkdownEditor';
@@ -244,6 +246,8 @@ const components: Record<string, Component> = {
   AccordionItem,
   AccordionTrigger,
   Alert,
+  Attachment,
+  AttachmentGroup,
   Animate,
   AnimateLayout,
   AnimateLayoutGroup,
@@ -319,6 +323,7 @@ const components: Record<string, Component> = {
   InputGroupInput,
   InputGroupText,
   InputGroupTextarea,
+  ImageViewer,
   Kbd,
   KbdGroup,
   KbdModifier,

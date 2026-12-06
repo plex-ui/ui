@@ -319,6 +319,14 @@
       ]
     },
     {
+      "name": "image-viewer",
+      "type": "registry:ui",
+      "description": "\"Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe.\"",
+      "dependencies": [
+        "@plexui/vue"
+      ]
+    },
+    {
       "name": "popover",
       "type": "registry:ui",
       "description": "A floating panel for contextual UI, with flexible sizing, hover triggers, a controllable open state and nesting.",
@@ -410,6 +418,14 @@
       "name": "accordion",
       "type": "registry:ui",
       "description": "Vertically stacked panels that expand to reveal content, with one or several items open at a time.",
+      "dependencies": [
+        "@plexui/vue"
+      ]
+    },
+    {
+      "name": "attachment",
+      "type": "registry:ui",
+      "description": "\"A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery.\"",
       "dependencies": [
         "@plexui/vue"
       ]

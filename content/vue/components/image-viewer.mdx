@@ -1,0 +1,65 @@
+---
+title: Image Viewer
+description: "Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe."
+metaDescription: "Vue 3 image viewer and lightbox component, fullscreen pictures in the dark theme with previous and next buttons, arrow keys, swipe, a count and Esc to close, built on Dialog"
+---
+
+import { VueDemo } from "@/components/docs/vue/VueDemo"
+
+export const overviewState = {
+  open: false,
+  index: 0,
+}
+
+export const overviewContext = {
+  pictures: [
+    { src: "/demo/lake.jpg", alt: "Lake.jpg", width: 900, height: 675 },
+    { src: "/demo/picture-2.svg", alt: "Hills.svg", width: 400, height: 400 },
+    { src: "/demo/picture-3.svg", alt: "Sunset.svg", width: 400, height: 400 },
+  ],
+}
+
+export const overview = `<AttachmentGroup aria-label="Pictures">
+  <Attachment
+    v-for="(picture, at) in pictures"
+    :key="picture.src"
+    :src="picture.src"
+    :name="picture.alt"
+    @click="index = at; open = true"
+  />
+</AttachmentGroup>
+<ImageViewer v-model:open="open" v-model:index="index" :images="pictures" />`
+
+<UsageBlock>{`import { ImageViewer } from "@plexui/vue/components/ImageViewer";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>A sent message's pictures; a press opens them at their size over the page, one at a time. It's a fullscreen <a href="/vue/components/dialog">Dialog</a> in the dark theme, whatever the page's. The count and the close sit on a bar over the pictures, previous and next at the sides. ← and → (the other way round right to left), Home, End, a swipe and the buttons go through them, round from the last to the first. Esc closes it, and the focus goes back to the picture pressed. The pictures beside the one shown load ahead. With its <code>width</code> and <code>height</code>, a picture keeps its shape before it loads and never shows past its own size.</>} code={overview} previewMinHeight={240}>
+  <VueDemo stageClassName="flex-1 flex items-center justify-center py-12 w-full" template={overview} state={overviewState} context={overviewContext} />
+</ComponentPreview>
+
+## API
+
+### ImageViewer
+
+<PropsTable data={[
+  { prop: "images", type: "ImageViewerImage[]", description: "The pictures, each { src, alt?, width?, height? }. Without alt, the count is a picture's words" },
+  { prop: "open", type: "boolean", description: "Shown (v-model:open)" },
+  { prop: "index", type: "number", description: "The picture shown, controlled (v-model:index)" },
+  { prop: "defaultIndex", type: "number", default: "0", description: "The picture shown first, uncontrolled" },
+  { prop: "countLabel", type: "(index, total) => string", default: "`${index + 1} of ${total}`", description: "The count over the pictures, also the viewer's name" },
+  { prop: "previousLabel", type: "string", default: '"Previous image"', description: "The previous button's name" },
+  { prop: "nextLabel", type: "string", default: '"Next image"', description: "The next button's name" },
+  { prop: "closeLabel", type: "string", default: '"Close"', description: "The close button's name" },
+]} />
+
+Events: `update:open` (Esc or the close) and `update:index` (a step to another picture). A `class` goes on the viewer inside the dialog.
+
+## Styling
+
+- `--image-viewer-background`: under the pictures, read in the dark theme (defaults to `var(--color-surface)`)
+- `--image-viewer-padding`: round the picture and the bar (defaults to `spacing(4)`)
+- `--image-viewer-gap`: between the bar's parts (defaults to `spacing(2)`)
+- `--image-viewer-radius`: the picture's corner (defaults to `0`)

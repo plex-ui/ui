@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 64,
+  "componentCount": 66,
   "components": [
     {
       "slug": "accordion",
@@ -228,6 +228,116 @@
         }
       ],
       "docsUrl": "https://plexui.com/components/alert"
+    },
+    {
+      "slug": "attachment",
+      "name": "Attachment",
+      "description": "\"A file attached to a message: its picture in a square tile, or a file's symbol, name and size, with a remove at its corner, in a field's row or a sent message's gallery.\"",
+      "importPath": "@plexui/ui/components/Attachment",
+      "exports": [
+        "Attachment",
+        "AttachmentGroup"
+      ],
+      "props": [
+        {
+          "name": "src",
+          "type": "string",
+          "description": "The picture: a URL, a data URL or an object URL"
+        },
+        {
+          "name": "file",
+          "type": "File",
+          "description": "A file attached: an image shows its picture (an object URL made and revoked with it), any other file its symbol, name and line"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "What it is called, read out and shown beside a file's symbol; the file's name by default"
+        },
+        {
+          "name": "description",
+          "type": "ReactNode",
+          "description": "A file's line under its name; its kind and size by default (PDF · 240 KB)"
+        },
+        {
+          "name": "alt",
+          "type": "string",
+          "description": "The picture's words; its name by default"
+        },
+        {
+          "name": "width",
+          "type": "number",
+          "description": "The picture's own width, with height its shape before it loads (one alone in a gallery)"
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "description": "The picture's own height"
+        },
+        {
+          "name": "onClick",
+          "type": "(event) => void",
+          "description": "A press opens it, such as in an Image Viewer; the tile is then a button"
+        },
+        {
+          "name": "onRemove",
+          "type": "() => void",
+          "description": "Shows the remove at its corner"
+        },
+        {
+          "name": "removeLabel",
+          "type": "string",
+          "default": "\"Remove {name}\"",
+          "description": "The remove's name"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "default": "false",
+          "description": "Neither a press nor the remove takes it"
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "description": "Applied to the tile"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "<InputGroup>\n<InputGroup.Addon align=\"block-start\">\n  <AttachmentGroup aria-label=\"Attached files\">\n    {attached.map((item) => (\n      <Attachment\n        key={item.id}\n        src={item.src}\n        file={item.file}\n        name={item.name}\n        onClick={item.src ? () => view(item) : undefined}\n        onRemove={() => remove(item)}\n      />\n    ))}\n  </AttachmentGroup>\n</InputGroup.Addon>\n<InputGroup.Textarea aria-label=\"Comment\" />\n</InputGroup>\n\n// A sent message's pictures\n<AttachmentGroup layout=\"gallery\" aria-label=\"Pictures\">\n{pictures.map((picture, at) => (\n  <Attachment key={picture.src} src={picture.src} width={picture.width} height={picture.height} onClick={() => view(at)} />\n))}\n</AttachmentGroup>",
+          "details": "A comment field's attachments over its words, as a design tool's comment field shows them. Attach files with the clip, or paste or drop them on the field. A picture fills its square tile; any other file shows its symbol, name and line (its kind and size from a file). Each has a remove at its corner. In the gallery layout they are a sent comment's pictures: one alone at its own shape, more two to a row and square. A press on a picture opens it in an Image Viewer."
+        }
+      ],
+      "subComponents": [
+        {
+          "name": "AttachmentGroup",
+          "props": [
+            {
+              "name": "children",
+              "type": "ReactNode",
+              "description": "Its attachments, each an item of the list"
+            },
+            {
+              "name": "layout",
+              "type": "\"row\" | \"gallery\"",
+              "default": "\"row\"",
+              "description": "row wraps the tiles at their size, as a field shows them; gallery shows a sent message's, one alone at its shape and more two to a row"
+            },
+            {
+              "name": "aria-label",
+              "type": "string",
+              "description": "What the list is, such as Attached files"
+            },
+            {
+              "name": "className",
+              "type": "string",
+              "description": "Applied to the list"
+            }
+          ]
+        }
+      ],
+      "docsUrl": "https://plexui.com/components/attachment"
     },
     {
       "slug": "avatar-group",
@@ -3007,6 +3117,85 @@
         }
       ],
       "docsUrl": "https://plexui.com/components/floating-label-input"
+    },
+    {
+      "slug": "image-viewer",
+      "name": "Image Viewer",
+      "description": "\"Pictures at their size over the page, one at a time, with the count, previous and next, the arrow keys and a swipe.\"",
+      "importPath": "@plexui/ui/components/ImageViewer",
+      "exports": [
+        "ImageViewer"
+      ],
+      "props": [
+        {
+          "name": "images",
+          "type": "ImageViewerImage[]",
+          "description": "The pictures, each { src, alt?, width?, height? }. Without alt, the count is a picture's words"
+        },
+        {
+          "name": "open",
+          "type": "boolean",
+          "description": "Shown"
+        },
+        {
+          "name": "onOpenChange",
+          "type": "(open: boolean) => void",
+          "description": "Esc or the close"
+        },
+        {
+          "name": "index",
+          "type": "number",
+          "description": "The picture shown, controlled"
+        },
+        {
+          "name": "defaultIndex",
+          "type": "number",
+          "default": "0",
+          "description": "The picture shown first, uncontrolled"
+        },
+        {
+          "name": "onIndexChange",
+          "type": "(index: number) => void",
+          "description": "A step to another picture"
+        },
+        {
+          "name": "countLabel",
+          "type": "(index, total) => string",
+          "default": "`${index + 1} of ${total}`",
+          "description": "The count over the pictures, also the viewer's name"
+        },
+        {
+          "name": "previousLabel",
+          "type": "string",
+          "default": "\"Previous image\"",
+          "description": "The previous button's name"
+        },
+        {
+          "name": "nextLabel",
+          "type": "string",
+          "default": "\"Next image\"",
+          "description": "The next button's name"
+        },
+        {
+          "name": "closeLabel",
+          "type": "string",
+          "default": "\"Close\"",
+          "description": "The close button's name"
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "description": "Applied to the viewer inside the dialog"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "const [open, setOpen] = useState(false);\nconst [index, setIndex] = useState(0);\n\n<AttachmentGroup aria-label=\"Pictures\">\n{pictures.map((picture, at) => (\n  <Attachment\n    key={picture.src}\n    src={picture.src}\n    name={picture.alt}\n    onClick={() => {\n      setIndex(at);\n      setOpen(true);\n    }}\n  />\n))}\n</AttachmentGroup>\n<ImageViewer images={pictures} open={open} onOpenChange={setOpen} index={index} onIndexChange={setIndex} />\n\n// pictures: { src, alt?, width?, height? }[]",
+          "details": "A sent message's pictures; a press opens them at their size over the page, one at a time. It's a fullscreen Dialog in the dark theme, whatever the page's. The count and the close sit on a bar over the pictures, previous and next at the sides. ← and → (the other way round right to left), Home, End, a swipe and the buttons go through them, round from the last to the first. Esc closes it, and the focus goes back to the picture pressed. The pictures beside the one shown load ahead. With its width and height, a picture keeps its shape before it loads and never shows past its own size."
+        }
+      ],
+      "docsUrl": "https://plexui.com/components/image-viewer"
     },
     {
       "slug": "index-bar",
@@ -7884,5 +8073,5 @@
       "docsUrl": "https://plexui.com/components/tooltip"
     }
   ],
-  "generatedAt": "2026-12-06T21:20:46.376Z"
+  "generatedAt": "2026-12-06T22:00:37.332Z"
 }

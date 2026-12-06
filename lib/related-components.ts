@@ -15,6 +15,7 @@
  */
 export const RELATED_COMPONENTS: Record<string, string[]> = {
   accordion: ['segmented-control', 'card', 'sidebar'],
+  attachment: ['image-viewer', 'file-upload', 'input-group', 'textarea'],
   alert: ['toast', 'badge', 'empty-message', 'indicators'],
   avatar: ['avatar-group', 'badge', 'card'],
   'avatar-group': ['avatar', 'badge', 'card'],
@@ -36,6 +37,7 @@ export const RELATED_COMPONENTS: Record<string, string[]> = {
   'empty-message': ['alert', 'card', 'indicators', 'shimmer-text'],
   field: ['input', 'textarea', 'floating-label-input'],
   'file-upload': ['input', 'field', 'progress', 'button'],
+  'image-viewer': ['attachment', 'dialog', 'popover', 'file-upload'],
   'floating-label-input': ['input', 'field', 'textarea'],
   indicators: ['progress', 'progress-steps', 'shimmer-text', 'skeleton'],
   input: ['field', 'floating-label-input', 'textarea', 'otp-input'],

@@ -611,6 +611,35 @@
     --mention-list-edge: 8px;
 
     /* =============================================
+      Attachment
+    ============================================= */
+    /* A tile's square (room for a press beside the remove at its corner), its corner and fill, the gap in a row, and
+       the remove's inset from the corner */
+    --attachment-size: 3.5rem;
+    --attachment-radius: var(--radius-md);
+    --attachment-background: var(--color-surface-secondary);
+    --attachment-gap: spacing(2);
+    --attachment-remove-inset: spacing(0.5);
+    /* A file without a picture: its symbol's size, its widest and the room after its words */
+    --attachment-symbol-size: var(--font-heading-lg-size);
+    --attachment-file-max-width: 15rem;
+    --attachment-text-end: spacing(3);
+    /* A sent message's gallery: its columns and gap, and the tallest one picture alone may be */
+    --attachment-gallery-columns: 2;
+    --attachment-gallery-gap: spacing(1);
+    --attachment-gallery-max-height: 15rem;
+
+    /* =============================================
+      Image Viewer
+    ============================================= */
+    /* Pictures over the page, in the dark theme: its surface, the room round the picture and the bar, the gap between
+       the bar's parts, and the picture's corner */
+    --image-viewer-background: var(--color-surface);
+    --image-viewer-padding: spacing(4);
+    --image-viewer-gap: spacing(2);
+    --image-viewer-radius: 0;
+
+    /* =============================================
       Modal
     ============================================= */
     --modal-backdrop-background: light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%));
