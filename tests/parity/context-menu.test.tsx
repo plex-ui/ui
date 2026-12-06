@@ -53,7 +53,7 @@ const mountReact = (spies: Spies, options: Options = {}) => render(
       </div>
     </RContextMenu.Trigger>
     <RContextMenu.Content aria-label={options.label}>
-      <RContextMenu.Item onSelect={() => spies.select.push("copy")}>Copy</RContextMenu.Item>
+      <RContextMenu.Item inset onSelect={() => spies.select.push("copy")}>Copy</RContextMenu.Item>
       <RContextMenu.Separator />
       <RContextMenu.Item danger onSelect={() => spies.select.push("delete")}>Delete</RContextMenu.Item>
     </RContextMenu.Content>
@@ -68,7 +68,7 @@ const vueApp = (spies: Spies, options: Options = {}) => () => h(ContextMenu, { f
     "onContextmenu": options.ownContextMenu ? (event: Event) => event.preventDefault() : undefined,
   }, [options.grip ? h("button", { "type": "button", "aria-label": "Reorder", "data-sortable-handle": "" }) : null, "Groceries"])),
   h(ContextMenuContent, { ariaLabel: options.label }, () => [
-    h(MenuItem, { onSelect: () => spies.select.push("copy") }, () => "Copy"),
+    h(MenuItem, { inset: true, onSelect: () => spies.select.push("copy") }, () => "Copy"),
     h(MenuSeparator),
     h(MenuItem, { danger: true, onSelect: () => spies.select.push("delete") }, () => "Delete"),
   ]),

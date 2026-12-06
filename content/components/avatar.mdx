@@ -54,7 +54,7 @@ const rounded = { full: "rounded-full", xl: "rounded-xl", lg: "rounded-lg", md: 
   { prop: "name", type: "string", description: "Display name; used for text initial when no image/icon" },
   { prop: "imageUrl", type: "string", description: "Absolute URL for image avatar" },
   { prop: "Icon", type: "React.ComponentType", description: "Icon component for icon avatar" },
-  { prop: "size", type: "number", description: "Width and height in pixels" },
+  { prop: "size", type: 'number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl"', description: "Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color for text/icon avatar" },
   { prop: "variant", type: '"soft" | "solid"', default: '"soft"', description: "Style variant" },
   { prop: "overflowCount", type: "number", description: "Show overflow count (e.g. +9)" },

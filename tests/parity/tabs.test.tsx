@@ -1651,7 +1651,7 @@ describe("Segmented Tabs on a phone follow the iOS 26 kit", () => {
     // No color of its own: the base colors apply, secondary off (the phone role, touch.css) and primary on.
     expect(phone).not.toMatch(/(^|[^-])color:/)
     expect(css).toMatch(/\.Tab \{\s*position: relative;[^}]*color: var\(--color-text-secondary\);/)
-    expect(css).toMatch(/&\[data-state="on"\] \{[^}]*color: var\(--color-text\);/)
+    expect(css).toMatch(/&\[data-state="on"\] \{[^}]*color: var\(--tabs-active-color, var\(--color-text\)\);/)
     expect(phone).not.toContain("letter-spacing")
     expect(read("styles/touch.css")).not.toContain("--segmented-control-letter-spacing")
   })

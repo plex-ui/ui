@@ -198,6 +198,7 @@ For neutral `soft` or `ghost` buttons, `mobileMaterial="glass"` applies the mobi
   { prop: "opticallyAlign", type: '"start" | "end"', description: "Offset gutter for optical alignment" },
   { prop: "gutterSize", type: '"3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl"', description: "Horizontal padding size; defaults from size" },
   { prop: "iconSize", type: '"sm" | "md" | "lg" | "xl" | "2xl"', description: "Size of icons in children; defaults from size" },
+  { prop: "dot", type: "boolean", default: "false", description: "Something new for the reader: a dot over the icon's top end corner, a third of the icon cut out of the glyph as FilterBadge's (after a label with no icon before it). Say it in the button's name too" },
   { prop: "type", type: '"button" | "submit" | "reset"', default: '"button"', description: "Native button type" },
   { prop: "onClick", type: "(event: MouseEvent) => void", description: "Called on click, unless disabled" },
 ]} />
@@ -241,6 +242,7 @@ A link with Button's look; a relative `href` or `to` goes through the `LinkCompo
 
 Button reads these component tokens. Override them at any scope to restyle it:
 
+- `--button-dot-color`: color of the `dot` (default `var(--color-accent)`)
 - `--button-font-weight`: font weight (default `var(--font-weight-medium)`)
 - `--button-gap-lg`: gap lg (default `6px`)
 - `--button-gap-md`: gap md (default `4px`)

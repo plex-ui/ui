@@ -753,6 +753,7 @@ const MenuItemInteractive = defineComponent({
     className: [String, Array, Object] as PropType<unknown>,
     disabled: Boolean,
     danger: Boolean,
+    inset: Boolean,
     onSelect: Function as PropType<(event: Event) => void>,
     onItemClick: { type: Function as PropType<(event: MouseEvent) => void>, required: true },
   },
@@ -782,6 +783,7 @@ const MenuItemInteractive = defineComponent({
           ...impl.attrs(),
           "class": [s.MenuItem, props.className],
           "data-danger": props.danger ? "" : undefined,
+          "data-inset": props.inset ? "" : undefined,
           "ref": impl.setElement,
           ...listeners,
         },
@@ -844,6 +846,11 @@ export const MenuItem = defineComponent({
     /** Marks a destructive action (delete, remove, leave): the item is drawn in the danger color */
     danger: { type: Boolean, default: false },
     /**
+     * Keeps a check's room before the label, so a plain item's text stands on a checkbox or radio item's in a menu that
+     * has them (their indicator at the start): the indicator's size and its gap (`--menu-indicator-gap`)
+     */
+    inset: { type: Boolean, default: false },
+    /**
      * Called when the item is selected (`@select`). Without it or `@click`
      * the item is read-only content. Call `event.preventDefault()` to keep
      * the menu open.
@@ -867,13 +874,13 @@ export const MenuItem = defineComponent({
       if (props.onSelect || props.onClick) {
         return h(
           MenuItemInteractive,
-          { className: attrs.class, disabled: props.disabled, danger: props.danger, onSelect: props.onSelect, onItemClick },
+          { className: attrs.class, disabled: props.disabled, danger: props.danger, inset: props.inset, onSelect: props.onSelect, onItemClick },
           { default: () => content },
         )
       }
 
       // Read-only content - will not appear interactive.
-      return h("div", { class: [s.MenuItemContent, attrs.class] }, content)
+      return h("div", { "class": [s.MenuItemContent, attrs.class], "data-inset": props.inset ? "" : undefined }, content)
     }
   },
 })

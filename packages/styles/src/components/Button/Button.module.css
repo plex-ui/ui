@@ -869,6 +869,46 @@
   }
 }
 
+/* dot: something new for the reader. A third of the icon at its top end corner, cut out of the glyph by a twelfth of
+   it, as FilterBadge's; it follows a label that has no icon before it. */
+.Button[data-dot] > .ButtonInner {
+  --button-dot-size: calc(var(--button-icon-size) / 3);
+
+  &::after {
+    content: "";
+    flex-shrink: 0;
+    width: var(--button-dot-size);
+    height: var(--button-dot-size);
+    border-radius: var(--radius-full);
+    background: var(--button-dot-color);
+  }
+
+  &:has(> svg:first-child) {
+    & > svg:first-child {
+      --button-dot-at: calc(100% - var(--button-dot-size) / 2) calc(var(--button-dot-size) / 2);
+
+      order: -2;
+      mask-image: radial-gradient(
+        circle at var(--button-dot-at),
+        transparent calc(var(--button-dot-size) / 2 + var(--button-icon-size) / 12),
+        #000 calc(var(--button-dot-size) / 2 + var(--button-icon-size) / 12 + 0.5px)
+      );
+
+      &:dir(rtl) {
+        --button-dot-at: calc(var(--button-dot-size) / 2) calc(var(--button-dot-size) / 2);
+      }
+    }
+
+    /* Drawn after the icon and pulled back over its corner by its own size and the gap, so the content keeps its
+       width and place */
+    &::after {
+      order: -1;
+      margin-inline-start: calc(-1 * (var(--button-dot-size) + var(--button-gap)));
+      translate: 0 calc((var(--button-dot-size) - var(--button-icon-size)) / 2);
+    }
+  }
+}
+
 /* `.Button > .ButtonLoader` (specificity 0,2,0) beats `.TransitionGroupChild`
  * (0,1,0). TransitionGroup applies both classes to the same <span>, and
  * TransitionGroup.module.css loads after Button.module.css — without the

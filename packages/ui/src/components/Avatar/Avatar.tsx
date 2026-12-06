@@ -2,8 +2,8 @@
 
 import clsx from "clsx"
 import { useMemo, useState } from "react"
-import { toCssVariables } from "../../lib/helpers"
-import { type SemanticColors, type Variants } from "../../types"
+import { controlLength, toCssVariables } from "../../lib/helpers"
+import { type ControlSize, type SemanticColors, type Variants } from "../../types"
 import s from "@plexui/styles/components/Avatar/Avatar.module.css"
 
 type ImageStatus = undefined | "error" | "loaded"
@@ -11,8 +11,11 @@ type ImageStatus = undefined | "error" | "loaded"
 export type AvatarProps = {
   /** Class name applied to the avatar */
   className?: string
-  /** Size of the avatar's width & height, in pixels. */
-  size?: number
+  /**
+   * Size of the avatar's width & height: pixels, or a step of the control scale (`"2xs"` … `"3xl"`, as a Button's or
+   * an Input's), the initial at its own scale
+   */
+  size?: number | ControlSize
   /** Display a formatted count of overflow objects. */
   overflowCount?: number
   /** Name used to display initials from */
@@ -66,7 +69,7 @@ export const AvatarInner = (props: AvatarProps) => {
     <TagName
       className={clsx(s.Avatar, className)}
       style={toCssVariables({
-        "avatar-size": size,
+        "avatar-size": controlLength(size),
       })}
       role={isInteractive ? undefined : "presentation"}
       // An interactive avatar is a button; name it by the full name, not the initial

@@ -10,7 +10,8 @@ import {
   type VNode,
   type VNodeArrayChildren,
 } from "vue"
-import { toCssVariables } from "../../lib/helpers.js"
+import type { ControlSize } from "@plexui/styles/types"
+import { controlLength, toCssVariables } from "../../lib/helpers.js"
 import s from "@plexui/styles/components/Avatar/AvatarGroup.module.css"
 
 // PatchFlags.KEYED_FRAGMENT | PatchFlags.UNKEYED_FRAGMENT: the fragment of a v-for
@@ -61,8 +62,8 @@ export const AvatarGroup = defineComponent({
   props: {
     /** Determines stacking layer order. @default "start" */
     stack: { type: String as PropType<"start" | "end">, default: "start" },
-    /** Size all avatars in the group, in pixels. */
-    size: Number,
+    /** Size all avatars in the group: pixels, or a step of the control scale (`"2xs"` … `"3xl"`) */
+    size: [Number, String] as PropType<number | ControlSize>,
   },
   setup(props, { slots, attrs }) {
     return () => {
@@ -75,7 +76,7 @@ export const AvatarGroup = defineComponent({
         {
           "class": [s.Group, attrs.class],
           "data-stack": props.stack,
-          "style": toCssVariables({ "avatar-size": props.size }),
+          "style": toCssVariables({ "avatar-size": controlLength(props.size) }),
         },
         maybeReversedChildren,
       )

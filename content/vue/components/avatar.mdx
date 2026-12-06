@@ -54,7 +54,7 @@ export const overviewControls = [
   { prop: "name", type: "string", description: "Display name; used for text initial when no image/icon" },
   { prop: "image-url", type: "string", description: "Absolute URL for image avatar" },
   { prop: "Icon", type: "Component", description: "Icon component for icon avatar, bound as :Icon" },
-  { prop: "size", type: "number", description: "Width and height in pixels" },
+  { prop: "size", type: 'number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl"', description: "Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color for text/icon avatar" },
   { prop: "variant", type: '"soft" | "solid"', default: '"soft"', description: "Style variant" },
   { prop: "overflow-count", type: "number", description: "Show overflow count (e.g. +9)" },

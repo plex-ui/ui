@@ -94,6 +94,8 @@
     --button-gap-sm: 3px;
     --button-gap-md: 4px;
     --button-gap-lg: 6px;
+    /* A button's dot (`dot`): something new for the reader, as FilterBadge's */
+    --button-dot-color: var(--color-accent);
     --button-font-weight: var(--font-weight-medium);
     --button-outline-background: transparent;
 
@@ -525,6 +527,8 @@
     --menu-radio-indicator-size: var(--font-text-lg-size);
     --menu-radio-indicator-hole-size: var(--font-text-3xs-size);
     --menu-checkbox-indicator-size: var(--font-text-lg-size);
+    /* The gap after a checkbox or radio item's indicator at the start, and an inset item's room for it */
+    --menu-indicator-gap: spacing(2);
     /* How far the items of a phone menu fade at an edge they scroll past: the soft scroll edge of the bars
        (--page-bar-soft-tail), so a menu and a page fade alike. */
     --menu-scroll-fade: 32px;
@@ -1102,6 +1106,8 @@
     ============================================= */
     --tabs-underline-indicator-height: 2px;
     --tabs-underline-indicator-color: var(--color-background-primary-solid);
+    /* The chosen tab's label and symbol (every variant): an accent with the underline's, a picker's group */
+    --tabs-active-color: var(--color-text);
     --tabs-underline-border-color: var(--color-border);
 
     /* =============================================

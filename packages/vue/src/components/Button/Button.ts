@@ -45,6 +45,12 @@ const ButtonComponent = defineComponent({
     block: { type: Boolean, default: undefined },
     /** Applies a negative margin using the current gutter to optically align the button with surrounding content. */
     opticallyAlign: String as PropType<"start" | "end">,
+    /**
+     * Something new for the reader: a dot at the top end corner of the icon that leads the content (or is all of it), a
+     * third of the icon cut out of the glyph as FilterBadge's, in `--button-dot-color`; after a label with no icon
+     * before it. Say it in the button's name too (`aria-label`). @default false
+     */
+    dot: { type: Boolean, default: undefined },
     /** Disables the button visually and from interactions. @default false */
     disabled: { type: Boolean, default: undefined },
     /** Controls the visual tone when the button is disabled. "relaxed" will use a default cursor instead of not-allowed. */
@@ -93,6 +99,7 @@ const ButtonComponent = defineComponent({
           "data-selected": props.selected ? "" : undefined,
           "data-block": props.block ? "" : undefined,
           "data-optically-align": props.opticallyAlign,
+          "data-dot": props.dot ? "" : undefined,
           "onPointerenter": handlePressableMouseEnter,
           // Non-visual, accessible disablement
           // NOTE: Do not use literal `inert` because that is incorrect semantically

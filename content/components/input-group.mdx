@@ -358,6 +358,7 @@ const phoneUnitMenu = (units, unit, setUnit) => (
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `size` | `"3xs" \| "2xs" \| "xs" \| "sm" \| "md" \| "lg" \| "xl" \| "2xl" \| "3xl"` | `"md"` | Control height, on the same scale as `Input` (22px to 48px) |
+| `textSize` | `"sm" \| "md" \| "lg"` | | Type apart from the height, with its own line (a textarea's rows): 12/18, 14/20 or 16/24, for a dense panel's fields. Under 16px a phone's browser zooms into a focused field |
 | `variant` | `"outline" \| "soft"` | `"outline"` | Visual style of the frame |
 | `pill` | `boolean` | `false` | Fully rounded frame, with pill buttons inside |
 | `disabled` | `boolean` | `false` | Disables the control and the buttons inside |
@@ -373,6 +374,11 @@ A native `<input>` (`type="text"` by default) without its own frame. Takes every
 ### InputGroup.Textarea
 
 A native `<textarea>` with `rows={3}` by default. Same props and defaults as `InputGroup.Input`.
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `autoResize` | `boolean` | `false` | Grows with its text from `rows` lines to `maxRows`, then scrolls, as `Textarea`'s |
+| `maxRows` | `number` | `Math.max(rows, 10)` | The lines an `autoResize` field grows to |
 
 ### InputGroup.Addon
 

@@ -34,6 +34,12 @@ export const ButtonLink = defineComponent({
     external: { type: Boolean, default: undefined },
     block: { type: Boolean, default: undefined },
     opticallyAlign: String as PropType<"start" | "end">,
+    /**
+     * Something new for the reader: a dot at the top end corner of the icon that leads the content (or is all of it), a
+     * third of the icon cut out of the glyph as FilterBadge's, in `--button-dot-color`; after a label with no icon
+     * before it. Say it in the button's name too (`aria-label`). @default false
+     */
+    dot: { type: Boolean, default: undefined },
     disabled: { type: Boolean, default: undefined },
     disabledTone: String as PropType<"relaxed">,
     /** Link component override (e.g. a router link). */
@@ -72,6 +78,7 @@ export const ButtonLink = defineComponent({
         "data-mobile-material": props.mobileMaterial,
         "data-block": props.block ? "" : undefined,
         "data-optically-align": props.opticallyAlign,
+        "data-dot": props.dot ? "" : undefined,
         "data-size": props.size,
         "data-gutter-size": props.gutterSize,
         "data-icon-size": props.iconSize,

@@ -155,6 +155,22 @@
     --input-group-icon-size: var(--control-icon-size-lg);
   }
 
+  /* textSize: the type apart from the field's height, with its own line (a textarea's rows) */
+  &[data-text-size="sm"] {
+    --input-group-font-size: var(--control-font-size-sm);
+    --input-group-line-height: var(--font-text-xs-line-height);
+  }
+
+  &[data-text-size="md"] {
+    --input-group-font-size: var(--control-font-size-md);
+    --input-group-line-height: var(--font-text-sm-line-height);
+  }
+
+  &[data-text-size="lg"] {
+    --input-group-font-size: var(--control-font-size-lg);
+    --input-group-line-height: var(--font-text-md-line-height);
+  }
+
   /* =============================================
     Pill
   ============================================= */
@@ -244,6 +260,16 @@ textarea.Control {
   padding-block: calc((var(--input-group-size) - var(--input-group-line-height)) / 2);
   line-height: var(--input-group-line-height);
   resize: none;
+}
+
+/* autoResize: as tall as its text from its rows to its maximum rows, then it scrolls (Textarea's autoResize); the
+   script keeps it so where the browser does not size a field by its content */
+textarea.Control[data-auto-resize] {
+  box-sizing: border-box;
+  min-height: calc(var(--input-group-size) + var(--input-group-line-height) * (var(--input-group-min-rows) - 1));
+  max-height: calc(var(--input-group-size) + var(--input-group-line-height) * (var(--input-group-max-rows) - 1));
+  overflow-y: auto;
+  field-sizing: content;
 }
 
 .Addon {

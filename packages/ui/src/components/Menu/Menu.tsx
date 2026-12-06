@@ -217,6 +217,11 @@ export type MenuItemProps = {
   disabled?: boolean
   /** Marks a destructive action (delete, remove, leave): the item is drawn in the danger color */
   danger?: boolean
+  /**
+   * Keeps a check's room before the label, so a plain item's text stands on a checkbox or radio item's in a menu that
+   * has them (their indicator at the start): the indicator's size and its gap (`--menu-indicator-gap`)
+   */
+  inset?: boolean
 }
 
 // An icon is a component, an svg or an img; text and text elements (strong, kbd) belong to the label.
@@ -248,7 +253,7 @@ const describedRow = (children: ReactNode, description: ReactNode) => {
   )
 }
 
-const Item = ({ className, children, description, disabled, danger, onSelect, onClick }: MenuItemProps) => {
+const Item = ({ className, children, description, disabled, danger, inset, onSelect, onClick }: MenuItemProps) => {
   const { open } = useMenuContext()
 
   // This handler patches over focus races with core Radix primitives
@@ -273,6 +278,7 @@ const Item = ({ className, children, description, disabled, danger, onSelect, on
         onClick={disabled ? undefined : onClick}
         disabled={disabled}
         data-danger={danger ? "" : undefined}
+        data-inset={inset ? "" : undefined}
         onPointerMove={handlePreventAfterClose}
         onPointerLeave={handlePreventAfterClose}
       >
@@ -282,7 +288,11 @@ const Item = ({ className, children, description, disabled, danger, onSelect, on
   }
 
   // Read-only content - will not appear interactive.
-  return <div className={clsx(s.MenuItemContent, className)}>{content}</div>
+  return (
+    <div className={clsx(s.MenuItemContent, className)} data-inset={inset ? "" : undefined}>
+      {content}
+    </div>
+  )
 }
 
 const ItemActions = ({ className, children }: { className?: string; children: ReactNode }) => {

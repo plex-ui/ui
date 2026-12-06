@@ -441,7 +441,7 @@
   ============================================= */
   &[data-state="on"] {
     font-weight: var(--segmented-control-active-font-weight, inherit);
-    color: var(--color-text);
+    color: var(--tabs-active-color, var(--color-text));
   }
 
   &[data-state="on"]:focus-visible {

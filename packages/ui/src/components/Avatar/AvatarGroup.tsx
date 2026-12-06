@@ -1,6 +1,7 @@
 import clsx from "clsx"
 import { Children, cloneElement, isValidElement, type ReactNode } from "react"
-import { toCssVariables } from "../../lib/helpers"
+import { controlLength, toCssVariables } from "../../lib/helpers"
+import { type ControlSize } from "../../types"
 import s from "@plexui/styles/components/Avatar/AvatarGroup.module.css"
 
 export type AvatarGroupProps = {
@@ -11,8 +12,8 @@ export type AvatarGroupProps = {
    * @default start
    */
   stack?: "start" | "end"
-  /** Size all avatars in the group, in pixels. */
-  size?: number
+  /** Size all avatars in the group: pixels, or a step of the control scale (`"2xs"` … `"3xl"`) */
+  size?: number | ControlSize
   children: ReactNode
 }
 
@@ -26,7 +27,7 @@ export const AvatarGroup = ({ className, stack = "start", size, children }: Avat
       className={clsx(s.Group, className)}
       data-stack={stack}
       style={toCssVariables({
-        "avatar-size": size,
+        "avatar-size": controlLength(size),
       })}
     >
       {maybeReversedChildren.map((child) => (isValidElement(child) ? cloneElement(child) : child))}

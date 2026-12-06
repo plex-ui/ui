@@ -2,7 +2,9 @@ import {
   defineComponent,
   h,
   inject,
+  computed,
   nextTick,
+  onBeforeUnmount,
   onMounted,
   provide,
   ref,
@@ -18,6 +20,8 @@ import type { ControlSize, Variants } from "@plexui/styles/types"
 import { Button, type ButtonColor, type ButtonProps } from "../Button/index.js"
 import { vDefaultValue, vServerText } from "../../lib/defaultValue.js"
 import { useFieldRowPill } from "../../lib/fieldRow.js"
+import { toCssVariables } from "../../lib/helpers.js"
+import { observeTextareaWidth, sizesByContent } from "../../lib/observeTextareaWidth.js"
 import s from "@plexui/styles/components/InputGroup/InputGroup.module.css"
 
 // Vue port of packages/ui/src/components/InputGroup/InputGroup.tsx.
@@ -69,6 +73,11 @@ const InputGroupComponent = defineComponent({
     variant: { type: String as PropType<Variants<"outline" | "soft">>, default: "outline" },
     /** Controls the size of the group, on the same scale as Input: `3xs` 22px up to `3xl` 48px. @default "md" */
     size: { type: String as PropType<ControlSize>, default: "md" },
+    /**
+     * Type size apart from the group's height, with its own line (a textarea's rows), for a dense panel's fields:
+     * `sm` 12/18, `md` 14/20, `lg` 16/24. Under 16px a phone's browser zooms into a focused field.
+     */
+    textSize: String as PropType<"sm" | "md" | "lg">,
     /** Fully rounded group, with pill buttons inside. @default false, or true at the end of a `Field row` */
     pill: { type: Boolean, default: undefined },
     /** Disables the control and the buttons inside the group. @default false */
@@ -120,6 +129,7 @@ const InputGroupComponent = defineComponent({
           "data-slot": "input-group",
           "data-variant": props.variant,
           "data-size": props.size,
+          "data-text-size": props.textSize,
           "data-pill": pill.value ? "" : undefined,
           "data-disabled": props.disabled ? "" : undefined,
           "data-invalid": props.invalid ? "" : undefined,
@@ -214,6 +224,10 @@ const InputGroupTextareaComponent = defineComponent({
     ...controlProps,
     /** @default 3 */
     rows: { type: [Number, String] as PropType<number | string>, default: 3 },
+    /** Grows with its text from `rows` lines to `maxRows`, then scrolls, as Textarea's `autoResize` */
+    autoResize: { type: Boolean, default: undefined },
+    /** The lines an `autoResize` field grows to before its text scrolls. @default Math.max(rows, 10) */
+    maxRows: Number,
   },
   emits: {
     "update:value": (_value: string) => true,
@@ -221,6 +235,23 @@ const InputGroupTextareaComponent = defineComponent({
   setup(props, { emit }) {
     const group = inject(InputGroupKey, null)
     const textareaRef = ref<HTMLTextAreaElement | null>(null)
+    const most = computed(() => (props.autoResize ? Math.max(props.maxRows ?? 10, Number(props.rows)) : Number(props.rows)))
+
+    // Where the browser sizes a field by its content (field-sizing) the CSS does it; elsewhere its height follows its
+    // text, as Textarea's
+    const autosize = () => {
+      const textarea = textareaRef.value
+      if (!props.autoResize || !textarea || sizesByContent()) return
+      textarea.style.height = "0px"
+      textarea.style.height = `${textarea.scrollHeight}px`
+    }
+    let stopObservingWidth: (() => void) | undefined
+    const observeWidth = () => {
+      stopObservingWidth?.()
+      stopObservingWidth = props.autoResize && textareaRef.value && !sizesByContent() ? observeTextareaWidth(textareaRef.value, autosize) : undefined
+    }
+    watch(() => props.autoResize, observeWidth, { flush: "post" })
+    onBeforeUnmount(() => stopObservingWidth?.())
 
     // Set imperatively, like React DOM: a `value` prop would make Vue mirror
     // it into a `value` attribute, which React never renders
@@ -235,11 +266,16 @@ const InputGroupTextareaComponent = defineComponent({
       const textarea = textareaRef.value
       const initialValue = textarea?.textContent ?? ""
       if (textarea && initialValue !== "") textarea.value = initialValue
+      autosize()
+      observeWidth()
     })
     watch(() => props.value, syncValue, { flush: "post" })
+    // A value set from outside (a reset, a sent message) sizes it again
+    watch(() => [props.value, props.rows, most.value], autosize, { flush: "post" })
 
     const handleInput = (evt: Event) => {
       emit("update:value", (evt.currentTarget as HTMLTextAreaElement).value)
+      autosize()
       // A controlled value the parent did not update wins over the typed text
       void nextTick(syncValue)
     }
@@ -253,9 +289,11 @@ const InputGroupTextareaComponent = defineComponent({
           "ref": textareaRef,
           "rows": props.rows,
           "data-slot": "input-group-control",
+          "data-auto-resize": props.autoResize ? "" : undefined,
           "class": s.Control,
           "disabled": props.disabled ?? group?.disabled,
           "aria-invalid": group?.invalid || undefined,
+          "style": props.autoResize ? toCssVariables({ "input-group-min-rows": `${props.rows}`, "input-group-max-rows": `${most.value}` }) : undefined,
           textContent,
           "onInput": handleInput,
         }),

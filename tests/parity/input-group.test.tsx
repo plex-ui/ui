@@ -118,6 +118,8 @@ describe("InputGroup parity", () => {
     ["defaults (3 rows)", {}, {}],
     ["rows, placeholder and default value", {}, { rows: 5, placeholder: "Write...", defaultValue: "Line 1\nLine 2" }],
     ["disabled and invalid from the group", { disabled: true, invalid: true }, {}],
+    ["autoResize from one row to six, in the group's small type", { textSize: "sm" }, { autoResize: true, rows: 1, maxRows: 6 }],
+    ["autoResize to its default ten rows", {}, { autoResize: true }],
   ]
 
   test.each(textareaCases)("textarea: %s", async (_name, groupProps, textareaProps) => {

@@ -134,6 +134,12 @@
           "description": "Size of icons in the slot; defaults from size"
         },
         {
+          "name": "dot",
+          "type": "boolean",
+          "default": "false",
+          "description": "Something new for the reader: a dot over the icon's top end corner, a third of the icon cut out of the glyph as FilterBadge's (after a label with no icon before it). Say it in the button's name too"
+        },
+        {
           "name": "type",
           "type": "\"button\" | \"submit\" | \"reset\"",
           "default": "\"button\"",
@@ -666,6 +672,12 @@
               "type": "boolean",
               "default": "false",
               "description": "Destructive action: the item is drawn in the danger color"
+            },
+            {
+              "name": "inset",
+              "type": "boolean",
+              "default": "false",
+              "description": "Keeps a check's room before the label, so its text stands on that of checkbox or radio items with the indicator at the start"
             },
             {
               "name": "@select",
@@ -1673,6 +1685,11 @@
           "description": "Control height, on the same scale as Input (22px to 48px)"
         },
         {
+          "name": "text-size",
+          "type": "\"sm\" | \"md\" | \"lg\"",
+          "description": "Type apart from the height, with its own line (a textarea's rows): 12/18, 14/20 or 16/24, for a dense panel's fields. Under 16px a phone's browser zooms into a focused field"
+        },
+        {
           "name": "variant",
           "type": "\"outline\" | \"soft\"",
           "default": "\"outline\"",
@@ -1730,6 +1747,24 @@
         }
       ],
       "subComponents": [
+        {
+          "name": "InputGroupTextarea",
+          "description": "A native <textarea> with rows=\"3\" by default. Same props and defaults as InputGroupInput.",
+          "props": [
+            {
+              "name": "auto-resize",
+              "type": "boolean",
+              "default": "false",
+              "description": "Grows with its text from rows lines to max-rows, then scrolls, as Textarea's"
+            },
+            {
+              "name": "max-rows",
+              "type": "number",
+              "default": "Math.max(rows, 10)",
+              "description": "The lines an auto-resize field grows to"
+            }
+          ]
+        },
         {
           "name": "InputGroupAddon",
           "props": [
@@ -6396,8 +6431,8 @@
         },
         {
           "name": "size",
-          "type": "number",
-          "description": "Width and height in pixels"
+          "type": "number | \"3xs\" | \"2xs\" | \"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"2xl\" | \"3xl\"",
+          "description": "Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale"
         },
         {
           "name": "color",
@@ -7460,5 +7495,5 @@
       "docsUrl": "https://plexui.com/vue/components/table"
     }
   ],
-  "generatedAt": "2026-12-02T13:29:03.037Z"
+  "generatedAt": "2026-12-06T18:55:46.575Z"
 }

@@ -45,6 +45,7 @@ const avatarCases: [string, Props][] = [
   ["an emoji first", { name: "\u{1F600} Ann" }],
   ["size", { name: "Will", size: 48 }],
   ["size zero", { name: "Will", size: 0 }],
+  ["size on the control scale", { name: "Will", size: "2xl" }],
   ...COLORS.flatMap((color) =>
     VARIANTS.map((variant): [string, Props] => [`${color} ${variant}`, { name: "Ann", color, variant }]),
   ),
@@ -235,6 +236,7 @@ const groupCases: [string, Props, GroupChild[]][] = [
   ["stack start reverses the children", {}, members],
   ["stack end", { stack: "end" }, members],
   ["size", { size: 42 }, members],
+  ["size on the control scale", { size: "xs" }, members],
   ["class applied, other attributes dropped", { className: "gap-1", id: "team", style: { color: "red" }, "aria-label": "Team" }, members],
   ["empty", {}, []],
   ["a list is flattened, a group stays together", {}, [{ name: "Ann" }, { list: [{ name: "Bo" }, { name: "Cy" }] }, { group: [{ name: "Di" }, { name: "Ed" }] }]],

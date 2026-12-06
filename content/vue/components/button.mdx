@@ -292,6 +292,7 @@ Props mirror the React Button. In Vue, pass classes with `class` (React's `class
   { prop: "optically-align", type: '"start" | "end"', description: "Offset gutter for optical alignment" },
   { prop: "gutter-size", type: '"3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl"', description: "Horizontal padding size; defaults from size" },
   { prop: "icon-size", type: '"sm" | "md" | "lg" | "xl" | "2xl"', description: "Size of icons in the slot; defaults from size" },
+  { prop: "dot", type: "boolean", default: "false", description: "Something new for the reader: a dot over the icon's top end corner, a third of the icon cut out of the glyph as FilterBadge's (after a label with no icon before it). Say it in the button's name too" },
   { prop: "type", type: '"button" | "submit" | "reset"', default: '"button"', description: "Native button type" },
   { prop: "@click", type: "(event: MouseEvent) => void", description: "Emitted on click, unless disabled" },
 ]} />
@@ -334,6 +335,7 @@ A link with Button's look; a relative `href` or `to` goes through the link compo
 
 Button reads these component tokens. Override them at any scope to restyle it:
 
+- `--button-dot-color`: color of the `dot` (default `var(--color-accent)`)
 - `--button-font-weight`: font weight (default `var(--font-weight-medium)`)
 - `--button-gap-lg`: gap lg (default `6px`)
 - `--button-gap-md`: gap md (default `4px`)

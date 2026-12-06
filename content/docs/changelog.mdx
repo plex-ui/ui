@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.62.30 (2026-12-06)
+
+`@plexui/ui` 0.62.30, `@plexui/vue` 0.42.28 and `@plexui/styles` 0.17.29 (the rules and tokens are in styles 0.17.29; ui and vue need it).
+
+### Added
+
+- **A dot on a button for something new** ([Button](/components/button), React, Vue): `dot` draws a third of the icon at its top end corner, cut out of the glyph by a twelfth of it, as `FilterBadge`'s. A button with no icon before its label shows the dot after the label. Its color is `--button-dot-color` (the accent).
+- **[`InputGroup.Textarea`](/components/input-group) grows with its text** ([Input Group](/components/input-group), React, Vue): with `autoResize` it grows from `rows` lines to `maxRows` (10 unless `rows` is more), then scrolls, as [`Textarea`](/components/textarea) does. The browser's `field-sizing` does it where the browser has it; the script does it elsewhere.
+- **An input group's type size, apart from its height** ([Input Group](/components/input-group), React, Vue): `textSize` is `sm`, `md` or `lg` (12/18, 14/20 or 16/24), with its own line height. A textarea's rows use that line too.
+- **An avatar on the control scale** ([Avatar](/components/avatar), React, Vue): `size` on `Avatar` and [`AvatarGroup`](/components/avatar-group) also takes `"3xs"` to `"3xl"` (22px to 48px, as a [Button](/components/button) or an [Input](/components/input)), with the initial at its own scale.
+- **A menu item with room for a check** ([Menu](/components/menu), React, Vue): `inset` on `Menu.Item` lines its text up with that of checkbox and radio items whose indicator is at the start. The gap after the indicator is `--menu-indicator-gap`.
+- **The chosen tab's color** ([Segmented Control](/components/segmented-control), React, Vue): `--tabs-active-color` sets the chosen tab's label and symbol in every variant (default: the text color). Set it with `--tabs-underline-indicator-color` to mark a picker's chosen tab in the accent.
+
 ## @plexui/react-native 0.129.0 (2026-12-06)
 
 ### Changed

@@ -46,6 +46,7 @@ Props:
   - optically-align ("start" | "end") — Offset gutter for optical alignment
   - gutter-size ("3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl") — Horizontal padding size; defaults from size
   - icon-size ("sm" | "md" | "lg" | "xl" | "2xl") — Size of icons in the slot; defaults from size
+  - dot (boolean) default: false — Something new for the reader: a dot over the icon's top end corner, a third of the icon cut out of the glyph as FilterBadge's (after a label with no icon before it). Say it in the button's name too
   - type ("button" | "submit" | "reset") default: "button" — Native button type
   - @click ((event: MouseEvent) => void) — Emitted on click, unless disabled
   NavigationButton:
@@ -130,6 +131,7 @@ Props:
     - description (string) — Second line under the label (or the description slot). The label turns semibold on its own
     - disabled (boolean) default: false — Disable the item
     - danger (boolean) default: false — Destructive action: the item is drawn in the danger color
+    - inset (boolean) default: false — Keeps a check's room before the label, so its text stands on that of checkbox or radio items with the indicator at the start
     - @select ((event: Event) => void) — Called when the item is selected; call event.preventDefault() to keep the menu open
     - @click ((event: MouseEvent) => void) — Called when the item is clicked; also makes the item interactive
   MenuHeader:
@@ -317,11 +319,15 @@ Import: import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput,
 Docs: https://plexui.com/vue/components/input-group
 Props:
   - size ("3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") default: "md" — Control height, on the same scale as Input (22px to 48px)
+  - text-size ("sm" | "md" | "lg") — Type apart from the height, with its own line (a textarea's rows): 12/18, 14/20 or 16/24, for a dense panel's fields. Under 16px a phone's browser zooms into a focused field
   - variant ("outline" | "soft") default: "outline" — Visual style of the frame
   - pill (boolean) default: false — Fully rounded frame, with pill buttons inside
   - disabled (boolean) default: false — Disables the control and the buttons inside
   - invalid (boolean) default: false — Invalid border; sets aria-invalid on the control
   - class (string) — Applied to the root <div>
+  InputGroupTextarea:
+    - auto-resize (boolean) default: false — Grows with its text from rows lines to max-rows, then scrolls, as Textarea's
+    - max-rows (number) default: Math.max(rows, 10) — The lines an auto-resize field grows to
   InputGroupAddon:
     - align ("inline-start" | "inline-end" | "block-start" | "block-end") default: "inline-start" — Before or after the control on its line, or a row above or below it
     - class (string) — Applied to the addon <div>
@@ -1212,7 +1218,7 @@ Props:
   - name (string) — Display name; used for text initial when no image/icon
   - image-url (string) — Absolute URL for image avatar
   - Icon (Component) — Icon component for icon avatar, bound as :Icon
-  - size (number) — Width and height in pixels
+  - size (number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") — Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale
   - color ("primary" | "secondary" | "success" | "info" | "discovery" | "danger") default: "secondary" — Semantic color for text/icon avatar
   - variant ("soft" | "solid") default: "soft" — Style variant
   - overflow-count (number) — Show overflow count (e.g. +9)

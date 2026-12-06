@@ -85,6 +85,13 @@ type CommonProps = {
    * | `4px`  | `6px`  | `8px`  | `10px` | `12px` | `14px` | `16px` |
    */
   gutterSize?: Sizes<"3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl">
+  /**
+   * Something new for the reader: a dot at the top end corner of the icon that leads the content (or is all of it), a
+   * third of the icon cut out of the glyph as FilterBadge's, in `--button-dot-color`; after a label with no icon before
+   * it. Say it in the button's name too (`aria-label`)
+   * @default false
+   */
+  dot?: boolean
   /** Custom class applied to the Button element */
   className?: string
   /** Content rendered inside of the Button */
@@ -131,6 +138,7 @@ export const Button = (props: ButtonProps) => {
     selected,
     block,
     opticallyAlign,
+    dot,
     children,
     className,
     onClick,
@@ -170,6 +178,7 @@ export const Button = (props: ButtonProps) => {
       data-selected={selected ? "" : undefined}
       data-block={block ? "" : undefined}
       data-optically-align={opticallyAlign}
+      data-dot={dot ? "" : undefined}
       onPointerEnter={handlePressableMouseEnter}
       // Non-visual, accessible disablement
       // NOTE: Do not use literal `inert` because that is incorrect semantically
@@ -233,6 +242,7 @@ export const ButtonLink = ((
     external,
     block,
     opticallyAlign,
+    dot,
     children,
     className,
     disabled,
@@ -264,6 +274,7 @@ export const ButtonLink = ((
     "data-mobile-material": mobileMaterial,
     "data-block": block ? "" : undefined,
     "data-optically-align": opticallyAlign,
+    "data-dot": dot ? "" : undefined,
     "data-size": size,
     "data-gutter-size": gutterSize,
     "data-icon-size": iconSize,

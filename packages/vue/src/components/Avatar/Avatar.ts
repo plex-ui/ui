@@ -1,6 +1,6 @@
 import { defineComponent, h, onMounted, ref, type Component, type HTMLAttributes, type PropType, type Ref, type VNode } from "vue"
-import type { SemanticColors, Variants } from "@plexui/styles/types"
-import { toCssVariables } from "../../lib/helpers.js"
+import type { ControlSize, SemanticColors, Variants } from "@plexui/styles/types"
+import { controlLength, toCssVariables } from "../../lib/helpers.js"
 import s from "@plexui/styles/components/Avatar/Avatar.module.css"
 
 // Vue port of packages/ui/src/components/Avatar/Avatar.tsx. Props, defaults
@@ -16,8 +16,8 @@ type ImageStatus = undefined | "error" | "loaded"
 export type AvatarColor = SemanticColors<"primary" | "secondary" | "success" | "info" | "discovery" | "danger">
 
 const avatarProps = {
-  /** Size of the avatar's width & height, in pixels. */
-  size: Number,
+  /** Size of the avatar's width & height: pixels, or a step of the control scale (`"2xs"` … `"3xl"`) */
+  size: [Number, String] as PropType<number | ControlSize>,
   /** Display a formatted count of overflow objects. */
   overflowCount: Number,
   /** Name used to display initials from */
@@ -134,7 +134,7 @@ const AvatarInner = defineComponent({
         isInteractive ? "button" : "span",
         {
           "class": [s.Avatar, className],
-          "style": toCssVariables({ "avatar-size": props.size }),
+          "style": toCssVariables({ "avatar-size": controlLength(props.size) }),
           "role": isInteractive ? undefined : "presentation",
           // An interactive avatar is a button; name it by the full name, not the initial
           "aria-label": isInteractive ? props.name : undefined,

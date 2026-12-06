@@ -79,6 +79,9 @@ export const waitForAnimationFrame = (
   }
 }
 
+/** A size in pixels, or a step of the control scale (`"2xs"` … `"3xl"`) as its `--control-size-*` token. */
+export const controlLength = (size: number | string | undefined) => (typeof size === "string" ? `var(--control-size-${size})` : size)
+
 export const toCssVariables = (
   variables: Record<string, string | number | undefined>,
 ): Record<string, string> => {

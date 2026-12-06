@@ -896,6 +896,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--button-gap-sm": "3px",
       "--button-gap-md": "4px",
       "--button-gap-lg": "6px",
+      "--button-dot-color": "var(--color-accent)",
       "--button-font-weight": "var(--font-weight-medium)",
       "--button-outline-background": "transparent",
       "--navigation-button-size": "var(--control-size-2xl)",
@@ -1189,6 +1190,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--menu-radio-indicator-size": "var(--font-text-lg-size)",
       "--menu-radio-indicator-hole-size": "var(--font-text-3xs-size)",
       "--menu-checkbox-indicator-size": "var(--font-text-lg-size)",
+      "--menu-indicator-gap": "spacing(2)",
       "--menu-scroll-fade": "32px",
       "--modal-backdrop-background": "light-dark(rgb(0 0 0 / 30%), rgb(0 0 0 / 50%))",
       "--modal-container-inner-padding": "spacing(5)",
@@ -1495,6 +1497,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--tab-bar-minimized-accessory-gap": "13.33px",
       "--tabs-underline-indicator-height": "2px",
       "--tabs-underline-indicator-color": "var(--color-background-primary-solid)",
+      "--tabs-active-color": "var(--color-text)",
       "--tabs-underline-border-color": "var(--color-border)",
       "--select-control-font-weight": "var(--font-weight-normal)",
       "--slider-track-color": "light-dark(var(--gray-150), var(--gray-400))",
@@ -1689,7 +1692,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1505,
+    "order": 1508,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1721,7 +1724,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1526,
+    "order": 1529,
     "when": {
       "maxWidth": 767
     },
@@ -1753,7 +1756,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1542,
+    "order": 1545,
     "when": {
       "maxWidth": 767
     },
@@ -1801,7 +1804,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1574,
+    "order": 1577,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1818,7 +1821,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1578,
+    "order": 1581,
     "when": {
       "scheme": "dark"
     },
@@ -1838,7 +1841,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1589,
+    "order": 1592,
     "when": {
       "maxWidth": 767
     },
@@ -1855,7 +1858,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1616,
+    "order": 1619,
     "when": {
       "maxWidth": 767
     },
@@ -2348,7 +2351,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2189,
+    "order": 2192,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2366,7 +2369,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2190,
+    "order": 2193,
     "when": {
       "maxWidth": 575
     },
@@ -2534,6 +2537,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--breakpoint-sm": 576,
     "--breakpoint-xl": 1280,
     "--breakpoint-xs": 380,
+    "--button-dot-color": "#0285ff",
     "--button-font-size-2xl": 17,
     "--button-font-size-2xs": 15,
     "--button-font-size-3xl": 17,
@@ -3416,6 +3420,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--menu-horizontal-padding-inline": 10,
     "--menu-horizontal-selected-background": "rgba(13, 13, 13, 0.12)",
     "--menu-horizontal-separator-display": "none",
+    "--menu-indicator-gap": 8,
     "--menu-item-background-color": "rgba(13, 13, 13, 0.08)",
     "--menu-item-gap": 6,
     "--menu-item-highlight-opacity": 0,
@@ -4068,6 +4073,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--table-header-color": "#5d5d5d",
     "--table-header-font-weight": 500,
     "--table-row-hover-background": "rgba(13, 13, 13, 0.02)",
+    "--tabs-active-color": "#0d0d0d",
     "--tabs-underline-border-color": "rgba(13, 13, 13, 0.1)",
     "--tabs-underline-indicator-color": "#181818",
     "--tabs-underline-indicator-height": 2,
@@ -4346,6 +4352,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--breakpoint-sm": 576,
     "--breakpoint-xl": 1280,
     "--breakpoint-xs": 380,
+    "--button-dot-color": "#0285ff",
     "--button-font-size-2xl": 17,
     "--button-font-size-2xs": 15,
     "--button-font-size-3xl": 17,
@@ -5228,6 +5235,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--menu-horizontal-padding-inline": 10,
     "--menu-horizontal-selected-background": "rgba(255, 255, 255, 0.15)",
     "--menu-horizontal-separator-display": "none",
+    "--menu-indicator-gap": 8,
     "--menu-item-background-color": "rgba(255, 255, 255, 0.1)",
     "--menu-item-gap": 6,
     "--menu-item-highlight-opacity": 0,
@@ -5880,6 +5888,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--table-header-color": "#afafaf",
     "--table-header-font-weight": 500,
     "--table-row-hover-background": "rgba(255, 255, 255, 0.04)",
+    "--tabs-active-color": "#ffffff",
     "--tabs-underline-border-color": "rgba(255, 255, 255, 0.12)",
     "--tabs-underline-indicator-color": "#f3f3f3",
     "--tabs-underline-indicator-height": 2,

@@ -3,13 +3,19 @@
 import clsx from "clsx"
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
+  useRef,
   type HTMLAttributes,
   type InputHTMLAttributes,
   type Ref,
   type TextareaHTMLAttributes,
 } from "react"
+import { mergeRefs } from "react-merge-refs"
 import { useFieldRowPill } from "../../lib/fieldRow"
+import { toCssVariables } from "../../lib/helpers"
+import { observeTextareaWidth, sizesByContent } from "../../lib/observeTextareaWidth"
 import { type ControlSize, type Variants } from "../../types"
 import { Button, type ButtonProps } from "../Button"
 import s from "@plexui/styles/components/InputGroup/InputGroup.module.css"
@@ -59,6 +65,12 @@ export type InputGroupProps = HTMLAttributes<HTMLDivElement> & {
    */
   size?: ControlSize
   /**
+   * Type size apart from the group's height, with its own line (a textarea's rows), for a dense panel's fields:
+   * `sm` 12/18, `md` 14/20, `lg` 16/24. Under 16px a phone's browser zooms into a focused field.
+   * @default the size's type: sm for 3xs and 2xs, md up to lg, lg from xl; a 20px line
+   */
+  textSize?: "sm" | "md" | "lg"
+  /**
    * Fully rounded group, with pill buttons inside
    * @default false, or true at the end of a `Field row`
    */
@@ -79,6 +91,7 @@ export type InputGroupProps = HTMLAttributes<HTMLDivElement> & {
 const InputGroupRoot = ({
   variant = "outline",
   size = "md",
+  textSize,
   pill: pillProp,
   disabled = false,
   invalid = false,
@@ -113,6 +126,7 @@ const InputGroupRoot = ({
         data-slot="input-group"
         data-variant={variant}
         data-size={size}
+        data-text-size={textSize}
         data-pill={pill ? "" : undefined}
         data-disabled={disabled ? "" : undefined}
         data-invalid={invalid ? "" : undefined}
@@ -150,18 +164,49 @@ const InputGroupInput = ({ type = "text", disabled, className, ref, ...restProps
 
 export type InputGroupTextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   ref?: Ref<HTMLTextAreaElement>
+  /** Grows with its text from `rows` lines to `maxRows`, then scrolls, as Textarea's `autoResize` */
+  autoResize?: boolean
+  /**
+   * The lines an `autoResize` field grows to before its text scrolls.
+   * @default Math.max(rows, 10)
+   */
+  maxRows?: number
 }
 
-const InputGroupTextarea = ({ rows = 3, disabled, className, ref, ...restProps }: InputGroupTextareaProps) => {
+const InputGroupTextarea = ({ rows = 3, autoResize, maxRows, disabled, className, style, onChange, ref, ...restProps }: InputGroupTextareaProps) => {
   const group = useContext(InputGroupContext)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const most = autoResize ? Math.max(maxRows ?? 10, rows) : rows
+  // Where the browser sizes a field by its content (field-sizing) the CSS does it; elsewhere its height follows its
+  // text, as Textarea's
+  const autosize = useCallback(() => {
+    const textarea = textareaRef.current
+    if (!autoResize || !textarea || sizesByContent()) return
+    textarea.style.height = "0px"
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [autoResize])
+  useEffect(() => {
+    if (!autoResize || !textareaRef.current || sizesByContent()) return
+    return observeTextareaWidth(textareaRef.current, autosize)
+  }, [autoResize, autosize])
+  // A value set from outside (a reset, a sent message) sizes it again
+  useEffect(() => {
+    autosize()
+  }, [restProps.value, rows, most, autosize])
   return (
     <textarea
-      ref={ref}
+      ref={mergeRefs([textareaRef, ref])}
       rows={rows}
       data-slot="input-group-control"
+      data-auto-resize={autoResize ? "" : undefined}
       className={clsx(s.Control, className)}
       disabled={disabled ?? group?.disabled}
       aria-invalid={restProps["aria-invalid"] ?? (group?.invalid || undefined)}
+      style={autoResize ? { ...toCssVariables({ "input-group-min-rows": `${rows}`, "input-group-max-rows": `${most}` }), ...style } : style}
+      onChange={(event) => {
+        onChange?.(event)
+        autosize()
+      }}
       {...restProps}
     />
   )

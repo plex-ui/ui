@@ -116,6 +116,8 @@ const cases: Array<[string, Props, Child[]?]> = [
   ["whitespace sibling", {}, [icon, " "]],
   ["nested element", {}, [{ tag: "span", children: ["Count ", { tag: "b", children: ["3"] }] }, "Save"]],
   ["component forwarding text and icon", {}, [{ forward: ["Save", icon] }]],
+  ["dot on its icon", { "dot": true, "aria-label": "Comments, new" }, [icon]],
+  ["dot after a label", { dot: true }, ["Inbox"]],
 ]
 
 describe.each([

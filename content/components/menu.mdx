@@ -434,6 +434,7 @@ return (
   { prop: "onClick", type: "(event: MouseEvent) => void", description: "Called when the item is clicked; also makes the item interactive" },
   { prop: "disabled", type: "boolean", default: "false", description: "Disable the item" },
   { prop: "danger", type: "boolean", default: "false", description: "Destructive action: the item is drawn in the danger color" },
+  { prop: "inset", type: "boolean", default: "false", description: "Keeps a check's room before the label, so its text stands on that of checkbox or radio items with the indicator at the start" },
   { prop: "className", type: "string", description: "Applied to the item" },
 ]} />
 
@@ -494,6 +495,7 @@ Menu reads these component tokens. Override them at any scope to restyle it:
 - `--menu-default-min-width`: default minimum width before a content-level override (300px on desktop, 250px with touch styles)
 - `--menu-horizontal-min-width`: minimum width of a horizontal menu (none on desktop, 250px with touch styles)
 - `--menu-item-press-scale`: pressed surface scale (1 with touch styles; otherwise follows the pointer interaction scale)
+- `--menu-indicator-gap`: gap after a checkbox or radio item's indicator at the start, and an `inset` item's room for it (default `spacing(2)`)
 - `--menu-item-gap`: item gap (default `spacing(1.5)`)
 - `--menu-item-padding`: item padding (default `spacing(1.5) spacing(2)`)
 - `--menu-line-height`: line height (default `var(--font-text-sm-line-height)`)

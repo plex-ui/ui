@@ -79,6 +79,16 @@
   }
 }
 
+/* An item kept in from the start by a check's room (`inset`): its text on a checkbox or radio item's, the item's own
+   padding and highlight kept */
+.MenuItem[data-inset] > .PressableInner {
+  padding-inline-start: calc(var(--menu-checkbox-indicator-size) + var(--menu-indicator-gap));
+}
+
+.MenuItemContent[data-inset] {
+  border-inline-start: calc(var(--menu-checkbox-indicator-size) + var(--menu-indicator-gap)) solid transparent;
+}
+
 .MenuItemContent {
   padding: var(--menu-item-padding);
 
@@ -375,7 +385,7 @@
 }
 
 .RadioItem {
-  gap: spacing(2);
+  gap: var(--menu-indicator-gap);
 
   :where([data-indicator-position="end"]) & {
     justify-content: space-between;
@@ -507,7 +517,7 @@
 }
 
 .CheckboxItem {
-  gap: spacing(2);
+  gap: var(--menu-indicator-gap);
 
   &:where([data-indicator-position="end"]) {
     justify-content: space-between;

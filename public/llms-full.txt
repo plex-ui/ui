@@ -211,7 +211,7 @@ Props:
   - name (string) — Display name; used for text initial when no image/icon
   - imageUrl (string) — Absolute URL for image avatar
   - Icon (React.ComponentType) — Icon component for icon avatar
-  - size (number) — Width and height in pixels
+  - size (number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") — Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale
   - color ("primary" | "secondary" | "success" | "info" | "discovery" | "danger") default: "secondary" — Semantic color for text/icon avatar
   - variant ("soft" | "solid") default: "soft" — Style variant
   - overflowCount (number) — Show overflow count (e.g. +9)
@@ -661,6 +661,7 @@ Props:
   - opticallyAlign ("start" | "end") — Offset gutter for optical alignment
   - gutterSize ("3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl") — Horizontal padding size; defaults from size
   - iconSize ("sm" | "md" | "lg" | "xl" | "2xl") — Size of icons in children; defaults from size
+  - dot (boolean) default: false — Something new for the reader: a dot over the icon's top end corner, a third of the icon cut out of the glyph as FilterBadge's (after a label with no icon before it). Say it in the button's name too
   - type ("button" | "submit" | "reset") default: "button" — Native button type
   - onClick ((event: MouseEvent) => void) — Called on click, unless disabled
   NavigationButton:
@@ -3261,11 +3262,15 @@ Import: import { InputGroup } from "@plexui/ui/components/InputGroup"
 Docs: https://plexui.com/components/input-group
 Props:
   - size ("3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") default: "md" — Control height, on the same scale as Input (22px to 48px)
+  - textSize ("sm" | "md" | "lg") — Type apart from the height, with its own line (a textarea's rows): 12/18, 14/20 or 16/24, for a dense panel's fields. Under 16px a phone's browser zooms into a focused field
   - variant ("outline" | "soft") default: "outline" — Visual style of the frame
   - pill (boolean) default: false — Fully rounded frame, with pill buttons inside
   - disabled (boolean) default: false — Disables the control and the buttons inside
   - invalid (boolean) default: false — Invalid border; sets aria-invalid on the control
   - className (string) — Applied to the root <div>
+  InputGroup.Textarea:
+    - autoResize (boolean) default: false — Grows with its text from rows lines to maxRows, then scrolls, as Textarea's
+    - maxRows (number) default: Math.max(rows, 10) — The lines an autoResize field grows to
   InputGroup.Addon:
     - align ("inline-start" | "inline-end" | "block-start" | "block-end") default: "inline-start" — Before or after the control on its line, or a row above or below it
     - className (string) — Applied to the addon <div>
@@ -3981,6 +3986,7 @@ Props:
     - onClick ((event: MouseEvent) => void) — Called when the item is clicked; also makes the item interactive
     - disabled (boolean) default: false — Disable the item
     - danger (boolean) default: false — Destructive action: the item is drawn in the danger color
+    - inset (boolean) default: false — Keeps a check's room before the label, so its text stands on that of checkbox or radio items with the indicator at the start
     - className (string) — Applied to the item
   Menu.Header:
     - media (ReactNode) — Picture before the title: an image, an icon or an Avatar in a 32px square (40px on a phone). An image or icon fills it; an image gets small rounded corners
