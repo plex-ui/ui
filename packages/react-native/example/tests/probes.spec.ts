@@ -2912,6 +2912,22 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("composer-sheet")).toBeVisible()
   })
 
+  test(`a toast whose action closes the sheet under it leaves once, not drawn again at the app's root (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-composer-sheet").click()
+    await expect(page.getByTestId("composer-sheet-archive-toast")).toBeVisible()
+    await page.waitForTimeout(500)
+    await page.getByTestId("composer-sheet-archive-toast").click()
+    const open = page.getByRole("button", { name: "Open archive" })
+    await expect(open).toBeVisible()
+    await page.waitForTimeout(400)
+    await open.click()
+    await expect(page.getByTestId("composer-sheet")).toHaveCount(0)
+    await page.waitForTimeout(800)
+    await expect(page.getByRole("button", { name: "Open archive" })).toHaveCount(0)
+    await expect(page.getByTestId("composer-sheet-archive")).toHaveText("opened 1, dismissed 1")
+  })
+
   test(`Escape closes a sheet's page, not the sheet (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-paged-sheet").click()
@@ -6262,3 +6278,85 @@ for (const [platform, screen] of [
     await expect.poll(frames).toBeGreaterThan(3)
   })
 }
+
+/** The leaf element of `root` that reads `text`, as a box. */
+const leafBox = (page: Page, root: string, text: string) =>
+  page.getByTestId(root).evaluate((element, wanted) => {
+    const leaf = Array.from(element.querySelectorAll("*")).find((each) => each.textContent === wanted && !each.children.length)!
+    const box = leaf.getBoundingClientRect().toJSON() as DOMRect
+    return { ...box, color: getComputedStyle(leaf).color }
+  }, text)
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a count stands at the end of the line under a section, what the section says at its start (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("foot-count").scrollIntoViewIfNeeded()
+    const side = platform === "ios" ? 20 : 13
+    const line = platform === "ios" ? 16 : 18
+    const section = await box(page, "foot-count")
+    const note = await leafBox(page, "foot-count", "As it shows on your profile, to everyone you match with and to people nearby.")
+    const count = await leafBox(page, "foot-count", "5/15")
+    // The note wraps before the count, 16 from it, and the count keeps its first line, at the footer's side
+    expect(note.height).toBeGreaterThan(line * 1.5)
+    expect(count.left - note.right).toBeGreaterThanOrEqual(16 - 0.5)
+    expect(count.top).toBeCloseTo(note.top, 0)
+    expect(count.height).toBeCloseTo(line, 0)
+    expect(section.right - count.right).toBeCloseTo(side, 0)
+    expect(note.left - section.left).toBeCloseTo(side, 0)
+    // An error takes the note's place in the error color; the count stays as it was
+    const error = await leafBox(page, "foot-count-error", "Keep it under 15 characters.")
+    const over = await leafBox(page, "foot-count-error", "18/15")
+    expect(error.color).not.toBe(over.color)
+    expect(over.color).toBe(count.color)
+    expect(over.top).toBeCloseTo(error.top, 0)
+    // A result (FieldSuccess) at the start, with its check, the count at the end
+    const result = await leafBox(page, "foot-count-success", "Looks good")
+    const kept = await leafBox(page, "foot-count-success", "5/15")
+    expect(await page.getByTestId("foot-count-success").locator("svg").count()).toBeGreaterThan(0)
+    expect(kept.left).toBeGreaterThan(result.right)
+    expect(section.right - kept.right).toBeCloseTo(side, 0)
+  })
+
+  test(`a note under content that is not a list stands as a List footer, a count at its end (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("field-note").scrollIntoViewIfNeeded()
+    const content = await box(page, "field-note-content")
+    const note = await box(page, "field-note")
+    const words = await leafBox(page, "field-note", "Work more than one angle – add at least 4 photos.")
+    const count = await leafBox(page, "field-note", "2/6")
+    expect(words.top - content.bottom).toBeCloseTo(platform === "ios" ? 8 : 11, 0)
+    // The count is one line of the footer's type, at the line's end; the words wrap before it
+    expect(count.height).toBeCloseTo(platform === "ios" ? 16 : 18, 0)
+    expect(count.left - words.right).toBeGreaterThanOrEqual(16 - 0.5)
+    expect(note.right - count.right).toBeCloseTo(0, 0)
+    expect(words.left - note.left).toBeCloseTo(0, 0)
+    expect(count.top).toBeCloseTo(words.top, 0)
+    const success = page.getByTestId("field-note-success")
+    expect(await success.locator("svg").count()).toBeGreaterThan(0)
+    await expect(success).toContainText("4/6 photos added")
+  })
+}
+
+test("a theme nested after the app starts reads Reduce Motion on its first frame", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("mount-nested-theme").scrollIntoViewIfNeeded()
+  await page.getByTestId("mount-nested-theme").click()
+  await expect(page.getByTestId("nested-theme-motion")).toHaveText("reduce")
+  await page.emulateMedia({ reducedMotion: "no-preference" })
+  await page.reload()
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("mount-nested-theme").scrollIntoViewIfNeeded()
+  await page.getByTestId("mount-nested-theme").click()
+  await expect(page.getByTestId("nested-theme-motion")).toHaveText("motion")
+})
+
+test("an avatar's initial in a face a page's variable names takes the variable where the avatar stands", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const face = await page.getByTestId("avatar-scoped-face").evaluate((element) => {
+    document.documentElement.style.setProperty("--probe-face", "serif")
+    ;(element as HTMLElement).style.setProperty("--probe-face", "monospace")
+    return getComputedStyle(element.querySelector("text")!).fontFamily
+  })
+  expect(face).toBe("monospace")
+})

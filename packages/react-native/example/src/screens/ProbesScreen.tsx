@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -41,6 +41,51 @@ const CURRENCIES = [
  * close and a group in clear glass in a bar over a color, a sheet whose bar has a word for its action, and popover
  * tips at floating bars of one side (one at a button by the screen's side), over a page and over a color.
  */
+/**
+ * A count at the end of the line under a section (`footerAction`) whatever the section says at its start, and the same
+ * line under content that is not a list (FieldNote); a theme nested later reads Reduce Motion on its first frame.
+ */
+function FooterCountProbe() {
+  const [nested, setNested] = useState(false)
+  return (
+    <View style={{ gap: 12 }}>
+      <List header="Name" footer="As it shows on your profile, to everyone you match with and to people nearby." footerAction="5/15" testID="foot-count">
+        <ListItem label="Grace" />
+      </List>
+      <List error="Keep it under 15 characters." footerAction="18/15" testID="foot-count-error">
+        <ListItem label="Grace Brewster Hopper" />
+      </List>
+      <List footer={<FieldSuccess>Looks good</FieldSuccess>} footerAction="5/15" testID="foot-count-success">
+        <ListItem label="Grace" />
+      </List>
+      <View style={{ paddingHorizontal: 16 }}>
+        <View style={{ height: 40, borderRadius: 12, backgroundColor: "#d9d9de" }} testID="field-note-content" />
+        <FieldNote action="2/6" testID="field-note">
+          Work more than one angle – add at least 4 photos.
+        </FieldNote>
+        <FieldNote testID="field-note-success">
+          <FieldSuccess>4/6 photos added</FieldSuccess>
+        </FieldNote>
+      </View>
+      <Button variant="soft" color="secondary" onPress={() => setNested(true)} testID="mount-nested-theme">
+        Mount a nested theme
+      </Button>
+      {nested ? (
+        <ThemeProvider scheme="dark">
+          <FirstFrameMotion />
+        </ThemeProvider>
+      ) : null}
+    </View>
+  )
+}
+
+/** What a nested theme says of Reduce Motion on its first frame, kept as it was then. */
+function FirstFrameMotion() {
+  const theme = useTheme()
+  const [first] = useState(theme.reducedMotion)
+  return <Text testID="nested-theme-motion">{first ? "reduce" : "motion"}</Text>
+}
+
 export function ProbesScreen() {
   const [presses, setPresses] = useState(0)
   const [segment, setSegment] = useState("day")
@@ -632,6 +677,10 @@ export function ProbesScreen() {
       </ThemeProvider>
       <ThemeProvider fonts={{ sans: "var(--probe-face)" }}>
         <CapInsetProbe kind="page" />
+        {/* An initial in a face a page's variable names keeps the variable, as its scope sets it */}
+        <View testID="avatar-scoped-face" style={{ alignSelf: "flex-start" }}>
+          <Avatar name="Ada Lovelace" size={40} />
+        </View>
       </ThemeProvider>
       <ThemeProvider fonts={{ sans: "Inter_400Regular, var(--probe-fallback)" }}>
         <CapInsetProbe kind="stack" />
@@ -1209,6 +1258,7 @@ export function ProbesScreen() {
       </ThemeProvider>
       <MediaBarProbe />
       <ComposerSheetProbe />
+      <FooterCountProbe />
       {/* Tabler's filled flame, in the danger color */}
       <View testID="tabler-filled" style={{ alignSelf: "flex-start" }}>
         <TablerFlameFilled size={48} color="#ff0000" />
@@ -1222,8 +1272,11 @@ function ComposerSheetProbe() {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState("")
   const [undone, setUndone] = useState(false)
+  // A toast whose action closes the sheet it stands over: it leaves once, its dismissal told once
+  const [archive, setArchive] = useState({ opened: 0, dismissed: 0 })
   return (
     <>
+      <Text testID="composer-sheet-archive">{`opened ${archive.opened}, dismissed ${archive.dismissed}`}</Text>
       <Button size="sm" onPress={() => setOpen(true)} testID="open-composer-sheet">
         Thread
       </Button>
@@ -1234,6 +1287,19 @@ function ComposerSheetProbe() {
           Resolve
         </Button>
         <Text testID="composer-sheet-undone">{undone ? "Undone" : "Resolved"}</Text>
+        <Button
+          size="sm"
+          onPress={() =>
+            toast("Archived", {
+              duration: Infinity,
+              action: { label: "Open archive", onClick: () => (setOpen(false), setArchive((was) => ({ ...was, opened: was.opened + 1 }))) },
+              onDismiss: () => setArchive((was) => ({ ...was, dismissed: was.dismissed + 1 })),
+            })
+          }
+          testID="composer-sheet-archive-toast"
+        >
+          Archive
+        </Button>
         <BottomSheet.Footer>
           <Composer value={text} onChangeText={setText} testID="composer-sheet-composer" />
         </BottomSheet.Footer>

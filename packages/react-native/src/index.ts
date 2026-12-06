@@ -103,6 +103,7 @@ export { RadioGroup, type RadioGroupItemProps, type RadioGroupProps } from "./co
 export { Input, InputAdornmentButton, TextField, type InputAdornmentButtonProps, type InputProps, type InputVariant, type TextFieldProps } from "./components/Input/Input"
 export { Field, FieldError, type FieldControlProps, type FieldErrorProps, type FieldProps } from "./components/Field/Field"
 export { FieldSuccess, type FieldSuccessProps } from "./components/Field/FieldSuccess"
+export { FieldNote, type FieldNoteProps } from "./components/Field/FieldNote"
 export { Textarea, type TextareaProps } from "./components/Textarea/Textarea"
 export { FloatingLabelInput, type FloatingLabelInputProps } from "./components/FloatingLabelInput/FloatingLabelInput"
 export {

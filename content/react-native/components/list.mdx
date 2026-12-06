@@ -211,6 +211,7 @@ On Android a footer stands 13dp into the card's width, as in the Settings app; a
   { prop: "header", type: "ReactNode", description: "The title over the section; it names the list for screen readers" },
   { prop: "description", type: "ReactNode", description: "A line under the header, in the secondary label" },
   { prop: "footer", type: "ReactNode", description: "A note under the section" },
+  { prop: "footerAction", type: "ReactNode", description: "At the end of the footer's line: a count (\"80/1500\"), on its first line, in the footer's type and the secondary label, as Material's counter. It keeps its place whatever the footer says: the note, the error or a FieldSuccess stands at the line's start and wraps before it" },
   { prop: "error", type: "ReactNode", description: "An error under the section: it takes the footer's place and type (iOS 13/16, Android 14sp), only in the danger color, and is announced when it appears" },
   { prop: "action", type: "ReactNode", description: "Content at the end of the header: a ghost Button is its text action; a string, a number or a Text (a count such as \"2/3\") takes the header's type in the secondary label, on the title's line. Without a header it stands alone at the header's end" },
   { prop: "surface", type: '"grouped" | "plain"', default: '"grouped"', description: "The canvas the section stands on: the grouped background of a settings screen, or a plain screen" },

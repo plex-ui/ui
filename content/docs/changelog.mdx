@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.130.0 (2026-12-06)
+
+### Added
+
+- [`List`](/react-native/components/list) `footerAction`: a count (`"80/1500"`) at the end of the footer's line, on its first line, in the footer's type and the secondary label, as Material's counter. It keeps its place whatever the section says: the footer, the error or a [`FieldSuccess`](/react-native/components/field) stands at the line's start and wraps before it.
+- [`FieldNote`](/react-native/components/field): a line under content that is not a field or a list's rows, such as a grid of photos or a section of chips. It is drawn as a List footer: iOS 13/16 in the secondary label, 8 under the content; Android 14/18, 11 under it. A [`FieldSuccess`](/react-native/components/field) child is the content's result; `error` and `action` (a count at the end) work as on a List's footer.
+
+### Fixed
+
+- [`ThemeProvider`](/react-native/components/text): Reduce Motion is asked of the system once, and every provider keeps its answer. A provider nested later (a sheet's, a screen's) has it on its first frame, where a start is decided; before, it said motion was on until its own answer came.
+- [`Toaster`](/react-native/components/toast): a toast whose action closes the sheet it stands over finishes leaving. Since 0.129.0 it came back at the app's root with its action enabled, and `onDismiss` was never called.
+- [`BottomSheet.Footer`](/react-native/components/bottom-sheet) on Android: a `Composer` in it stays 8 over the keyboard. It keeps only that gap with the keys up, so the sheet now clears the navigation bar under them too; at rest the Composer still stands over the navigation bar by itself.
+- [`Avatar`](/react-native/components/avatar) on the web: an initial in a face named by a CSS variable takes the variable where the avatar stands, as react-native-svg sets the family in CSS. 0.129.0 resolved it at the page's root, so a scoped override was lost.
+
 ## 0.62.30 (2026-12-06)
 
 `@plexui/ui` 0.62.30, `@plexui/vue` 0.42.28 and `@plexui/styles` 0.17.29 (the rules and tokens are in styles 0.17.29; ui and vue need it).

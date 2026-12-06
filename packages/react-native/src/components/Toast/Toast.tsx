@@ -53,6 +53,9 @@ const stamps = new Map<ToastId, number>()
 // has come in, which does not come in again, and when its time ends, which goes on
 const entered = new Map<ToastId, number>()
 const deadlines = new Map<ToastId, number>()
+// The version whose exit has begun: a toast drawn again in another place as it leaves (its action closed the sheet it
+// stood over) finishes leaving there, its action not taken again
+const exiting = new Map<ToastId, number>()
 let stamp = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((listener) => listener())
@@ -88,6 +91,7 @@ function useToasterHost() {
         stamps.clear()
         entered.clear()
         deadlines.clear()
+        exiting.clear()
         emit()
       }, 0)
     }
@@ -101,6 +105,7 @@ function dismiss(id?: ToastId) {
     stamps.delete(toast.id)
     entered.delete(toast.id)
     deadlines.delete(toast.id)
+    exiting.delete(toast.id)
   })
   gone.forEach((toast) => toast.onDismiss?.())
   emit()
@@ -232,7 +237,8 @@ const CARD_FLING = { velocity: 0.76, spring: stiffSpring(100) }
 function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; theme: Theme; hidden: boolean; replaced?: boolean }) {
   // iOS: the banner's slide and fade; Android: the toast card's spring up. A toast drawn again where it has come in
   // stands there at once
-  const [progress] = useState(() => new Animated.Value(entered.get(item.id) === item.version ? 1 : 0))
+  const wasLeaving = exiting.get(item.id) === item.version
+  const [progress] = useState(() => new Animated.Value(entered.get(item.id) === item.version && !wasLeaving ? 1 : 0))
   // iOS: the drag up; Android: the swipe sideways
   const [drag] = useState(() => new Animated.Value(0))
   const android = theme.isAndroid
@@ -244,14 +250,15 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
   // Android: a touch holds the toast card's time, which starts again in full as it ends
   const hold = useRef<{ pause: () => void; resume: () => void } | null>(null)
   // The version that is leaving: an update in place brings the toast back
-  const [leavingVersion, setLeavingVersion] = useState<number | null>(null)
+  const [leavingVersion, setLeavingVersion] = useState<number | null>(wasLeaving ? item.version : null)
   const leaving = leavingVersion === item.version
   const version = useRef(item.version)
   // The version whose exit has begun, at once: its action runs once, however fast it is pressed again
-  const left = useRef<number | null>(null)
+  const left = useRef<number | null>(wasLeaving ? item.version : null)
   const leave = () => {
     if (left.current === version.current) return
     left.current = version.current
+    exiting.set(item.id, version.current)
     setLeavingVersion(version.current)
     // An update stops the exit (the entrance takes the value over), and the toast stays
     const done = ({ finished }: { finished: boolean }) => {
@@ -267,6 +274,7 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
   const swipeAway = (direction: number) => {
     if (left.current === version.current) return
     left.current = version.current
+    exiting.set(item.id, version.current)
     setLeavingVersion(version.current)
     Animated.timing(drag, { toValue: direction * span, duration: theme.reducedMotion ? 0 : 200, easing: curves.accelerate, useNativeDriver: false }).start(({ finished }) => {
       if (finished) dismiss(item.id)
@@ -277,6 +285,7 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
     if (theme.reducedMotion) return swipeAway(Math.sign(velocity))
     if (left.current === version.current) return
     left.current = version.current
+    exiting.set(item.id, version.current)
     setLeavingVersion(version.current)
     const width = span
     let gone = false
@@ -307,6 +316,11 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
   })
   useEffect(() => {
     version.current = item.version
+    // Drawn again in another place as it was leaving: it is gone, its dismissal told
+    if (exiting.get(item.id) === item.version) {
+      dismiss(item.id)
+      return
+    }
     // Drawn again in another place: it has come in and been told, and its time goes on
     const resumed = entered.get(item.id) === item.version
     entered.set(item.id, item.version)

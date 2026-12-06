@@ -943,9 +943,13 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // reaches it, as a view on the keyboard layout guide, so a keyboard on its way moves nothing until it gets there
   // A footer of a part that stands by its own measures (a Composer) is bare: the keyboard's room alone under it
   const bareFooter = footer != null && Children.toArray(footer.props.children).some((child) => isValidElement(child) && OWN_FOOT_PARTS.has(child.type as object))
+  // On Android a Composer at rest stands over the navigation bar by itself; with the keyboard up it keeps only its gap,
+  // so the sheet clears the navigation bar and the keyboard under it
   const footerPad = bareFooter
     ? android
-      ? Math.max(0, androidBottom - insetBottom)
+      ? keyboard > 0
+        ? androidBottom
+        : Math.max(0, androidBottom - insetBottom)
       : Math.max(0, keyboard - floatInset)
     : android
       ? 12 + androidBottom

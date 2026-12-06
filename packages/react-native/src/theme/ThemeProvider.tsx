@@ -1,6 +1,6 @@
 import { createTokenResolver, tokenLayers, type TokenResolver, type TokenContext } from "@plexui/styles/tokens"
 import { PLATFORM_LENGTHS } from "./platformLengths"
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react"
 import { AccessibilityInfo, PixelRatio, Platform, type TextStyle, useColorScheme, useWindowDimensions } from "react-native"
 import { normalizeCssColor } from "./cssColor"
 import { materialColors } from "./material"
@@ -106,20 +106,35 @@ export function defaultPlatform(): PlatformStyle {
   return Platform.OS === "android" ? "android" : "ios"
 }
 
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(false)
-  useEffect(() => {
-    let active = true
+// Reduce Motion is asked of the system once, for every provider, and its answer kept: a provider that mounts later (a
+// nested one, a screen's) has it on its first frame, where a start is decided (a ring's, a fade's), rather than motion
+// on until its own answer comes
+let reduceMotion = false
+let reduceMotionAsked = false
+const reduceMotionListeners = new Set<() => void>()
+const setReduceMotion = (value: boolean) => {
+  if (value === reduceMotion) return
+  reduceMotion = value
+  reduceMotionListeners.forEach((listener) => listener())
+}
+function subscribeReduceMotion(listener: () => void) {
+  reduceMotionListeners.add(listener)
+  if (!reduceMotionAsked) {
+    reduceMotionAsked = true
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((value) => active && setReduced(value))
+      .then(setReduceMotion)
       .catch(() => {})
-    const subscription = AccessibilityInfo.addEventListener?.("reduceMotionChanged", setReduced)
-    return () => {
-      active = false
-      subscription?.remove()
-    }
-  }, [])
-  return reduced
+    AccessibilityInfo.addEventListener?.("reduceMotionChanged", setReduceMotion)
+  }
+  return () => {
+    reduceMotionListeners.delete(listener)
+  }
+}
+const readReduceMotion = () => reduceMotion
+const noReduceMotion = () => false
+
+function useReducedMotion() {
+  return useSyncExternalStore(subscribeReduceMotion, readReduceMotion, noReduceMotion)
 }
 
 /** The token a brand color names: `accent` and `onAccent` by their names, any other by the token's name. */
@@ -224,10 +239,6 @@ function pageStack(family: string | undefined) {
   return resolved
 }
 
-/** A family for an SVG's text on the web: the System stack for none, a page's CSS variables resolved, as an SVG attribute takes none. */
-export function svgFontFamily(family: string | undefined): string {
-  return pageStack(family) ?? webFontFamily(family)
-}
 
 /** In a browser, where the capitals of a line in a stack start, as the browser draws it: the face it takes, measured. */
 function measuredInset(stack: string, fontSize: number, lineHeight: number) {

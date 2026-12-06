@@ -10,6 +10,7 @@ import DotsVertical from "../../icons/plex/DotsVertical"
 import ChevronUpDown from "../../icons/plex/ChevronUpDown"
 import { describedBy, spaceToggles, useDescription, useHint } from "../../internal/a11y"
 import { FieldDescription, FieldRowDescriptionContext } from "../../internal/fieldDescription"
+import { FooterLine } from "../../internal/footerLine"
 import { useRipple } from "../../internal/ripple"
 import { flattenChildren, textOf } from "../../internal/children"
 import { Slider, SliderCellContext } from "../Slider/Slider"
@@ -44,6 +45,12 @@ export type ListProps = {
    * Android 14sp), only in the danger color, while it is set, and is announced when it appears.
    */
   error?: ReactNode
+  /**
+   * At the end of the footer's line: a count (`"80/1500"`, `"3/5"`), on its first line, in the footer's type and the
+   * secondary label, as Material's counter at the end of its supporting row. It keeps its place whatever the footer
+   * says: the note, the error or a FieldSuccess at the line's start, wrapping before it.
+   */
+  footerAction?: ReactNode
   /**
    * The canvas the section stands on. `grouped`: the gray grouped canvas of a settings screen, the section in the
    * grouped secondary surface (white in light). `plain`: a plain canvas; on iOS the section in the plain secondary gray
@@ -132,9 +139,9 @@ const IndentContext = createContext(0)
 /** A block in a ListStack that is not a section, spaced as a section with no header and no footer. */
 const BLOCK: SectionShape = { header: false, footer: false, prominent: false }
 
-const shapeOf = (props: Pick<ListProps, "header" | "description" | "action" | "footer" | "error" | "headerProminence">): SectionShape => ({
+const shapeOf = (props: Pick<ListProps, "header" | "description" | "action" | "footer" | "error" | "footerAction" | "headerProminence">): SectionShape => ({
   header: props.header != null || props.description != null || props.action != null,
-  footer: props.footer != null || props.error != null,
+  footer: props.footer != null || props.error != null || props.footerAction != null,
   prominent: props.headerProminence === "increased",
 })
 const sameShape = (a: SectionShape | null, b: SectionShape | null) =>
@@ -272,6 +279,7 @@ export function List({
   description,
   footer,
   error,
+  footerAction,
   surface = "grouped",
   action,
   headerProminence = "standard",
@@ -285,7 +293,7 @@ export function List({
   const { fontScale } = useWindowDimensions()
   const textScale = Platform.OS === "web" ? 1 : fontScale
   // In a ListStack the section tells its place its shape, so a List inside a component of the app's own is spaced too
-  const shape = shapeOf({ header, description, action, footer, error, headerProminence })
+  const shape = shapeOf({ header, description, action, footer, error, footerAction, headerProminence })
   const host = useRef<ComponentRef<typeof View>>(null)
   const relayout = useStackSlot({ first: shape, last: shape }, host as RefObject<SlotNode | null>)
   // A Button among the rows is an action row, as the web's ghost Button in a `[data-row]`; a Slider is a cell of its
@@ -385,7 +393,17 @@ export function List({
             <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
           </View>
         </View>
-        {error != null ? (
+        {footerAction != null ? (
+          <FooterLine
+            said={error ?? footer}
+            error={error != null}
+            action={footerAction}
+            type={styles.androidFooterType}
+            color={error != null ? dangerText(theme) : theme.colors.labelSecondary}
+            actionColor={theme.colors.labelSecondary}
+            style={[styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}
+          />
+        ) : error != null ? (
           <Text color={dangerText(theme)} accessibilityLiveRegion="polite" style={[styles.androidFooterType, styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}>
             {error}
           </Text>
@@ -469,7 +487,18 @@ export function List({
       >
         <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
       </View>
-      {error != null || footer != null ? (
+      {footerAction != null ? (
+        // A count at the end of the footer's line, what the section says at its start
+        <FooterLine
+          said={error ?? footer}
+          error={error != null}
+          action={footerAction}
+          type={{ fontSize: theme.length("--field-group-footer-font-size", 13), lineHeight: theme.length("--field-group-footer-line-height", 16) }}
+          color={error != null ? errorColor(theme) : theme.colors.labelSecondary}
+          actionColor={theme.colors.labelSecondary}
+          style={{ paddingTop: footerBox.top, paddingEnd: footerBox.right, paddingBottom: footerBox.bottom, paddingStart: footerBox.left }}
+        />
+      ) : error != null || footer != null ? (
         // An error takes the footer's place and type (13/16, 8 under the section), only in the danger color
         <FieldDescription
           color={error != null ? errorColor(theme) : theme.colors.labelSecondary}
