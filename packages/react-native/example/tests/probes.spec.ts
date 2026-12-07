@@ -2863,6 +2863,17 @@ for (const platform of ["ios", "android"] as const) {
     expect(await opacity("button")).toBe("1")
     await page.mouse.move(0, 0)
     await expect(page.getByText("This button reads as a link.")).toHaveCount(0)
+    // A card narrower than its people: hovered at its far end, the pin keeps their size, so it stays open under the pointer
+    const narrow = await box(page, "pin-narrow")
+    await page.mouse.move(narrow.x + narrow.width - 3, narrow.y + narrow.height / 2)
+    await expect(page.getByText("Ok", { exact: true })).toBeVisible()
+    await page.mouse.move(narrow.x + narrow.width - 2, narrow.y + narrow.height / 2)
+    await page.waitForTimeout(200)
+    await expect(page.getByText("Ok", { exact: true })).toBeVisible()
+    const opened = await box(page, "pin-narrow")
+    expect(opened.width).toBeGreaterThanOrEqual(narrow.width - 0.5)
+    expect([opened.x, opened.y + opened.height]).toEqual([narrow.x, narrow.y + narrow.height])
+    await page.mouse.move(0, 0)
     // A pin held open shows its card without a pointer
     await expect(page.getByText("Held open.")).toBeVisible()
     // A press opens another thread: the ring moves

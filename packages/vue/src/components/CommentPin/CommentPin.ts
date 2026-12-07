@@ -50,6 +50,15 @@ function clipOf(node: HTMLElement): Bounds {
   return { left: 0, right: page.clientWidth, top: 0, bottom: page.clientHeight }
 }
 
+/** A card's own size, without the cap a last fitting gave it (measured again, it would seem to fit and lose it) */
+function ownSize(card: HTMLElement): { width: number; height: number } {
+  const cap = card.style.maxWidth
+  card.style.maxWidth = ""
+  const { width, height } = card.getBoundingClientRect()
+  card.style.maxWidth = cap
+  return { width, height }
+}
+
 /**
  * Where an open card stands: its corner on the pin's spot, reaching across and up or down as the pin does, or to the
  * other side where that has more room and its own would cut it; no wider than the room it reaches into.
@@ -116,7 +125,7 @@ const CommentPinComponent = defineComponent({
       () => [opened(), cornerOf()] as const,
       ([open, corner]) => {
         const pin = box.value?.getBoundingClientRect()
-        const shown = cardBox.value?.getBoundingClientRect()
+        const shown = cardBox.value ? ownSize(cardBox.value) : null
         fit.value = open && pin && shown && box.value ? fitCard(corner, pin, shown, clipOf(box.value)) : null
       },
       { flush: "post" },

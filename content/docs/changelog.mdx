@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.67.2 (2026-12-07)
+
+`@plexui/ui` 0.67.2, `@plexui/vue` 0.47.2 and `@plexui/react-native` 0.133.1.
+
+### Fixed
+
+- **A new card while one is open** ([Comment Pin](/components/comment-pin), Vue): the card keeps the width it was fitted to. Since 0.47.1, a `card` that changed while open (its words edited) was measured at its capped width. It then seemed to fit and lost the cap, so it ran past the edge again (Codex on 0.67.1). Both kits now measure a card at its own size.
+- **A card narrower than its people** ([Comment Pin](/react-native/components/comment-pin), React Native): an open pin is never smaller than it was closed. Since 0.133.0, a short card shrank the pin out from under a pointer on its far avatar, and it closed and opened again without end (Codex on 0.133.0).
+- **A pin in a right-to-left app** ([Comment Pin](/react-native/components/comment-pin), React Native): on iOS and Android the pin stands on its spot from the picture's left, its sharp corner where it was set. Since 0.133.0, a layout that swaps left and right mirrored it, so a pin at 20% across stood at 80% (Codex on 0.133.0).
+
+---
+
 ## 0.67.1 (2026-12-07)
 
 `@plexui/ui` 0.67.1, `@plexui/vue` 0.47.1, `@plexui/styles` 0.17.36 and `@plexui/react-native` 0.133.0.

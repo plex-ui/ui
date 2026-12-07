@@ -104,7 +104,7 @@ export const CommentPin = ({
   const [fit, setFit] = useState<CardFit | null>(null)
   useLayoutEffect(() => {
     const pin = box.current?.getBoundingClientRect()
-    const shown = cardBox.current?.getBoundingClientRect()
+    const shown = cardBox.current ? ownSize(cardBox.current) : null
     // eslint-disable-next-line react-hooks/set-state-in-effect -- measured as it opens, before it paints
     setFit(opened && pin && shown && box.current ? fitCard(corner, pin, shown, clipOf(box.current)) : null)
   }, [opened, corner])
@@ -204,6 +204,15 @@ function clipOf(node: HTMLElement): Bounds {
   }
   const page = node.ownerDocument.documentElement
   return { left: 0, right: page.clientWidth, top: 0, bottom: page.clientHeight }
+}
+
+/** A card's own size, without the cap a last fitting gave it (measured again, it would seem to fit and lose it) */
+function ownSize(card: HTMLElement): { width: number; height: number } {
+  const cap = card.style.maxWidth
+  card.style.maxWidth = ""
+  const { width, height } = card.getBoundingClientRect()
+  card.style.maxWidth = cap
+  return { width, height }
 }
 
 /**

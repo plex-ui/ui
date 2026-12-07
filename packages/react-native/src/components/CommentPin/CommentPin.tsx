@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
+import { I18nManager, Platform, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { useFocusRing } from "../../internal/focusRing"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -97,13 +97,23 @@ function pinLook(theme: Theme, tone: CommentPinTone) {
   }
 }
 
-/** Corners of a radius with the sharp one square */
-const cornersOf = (corner: CommentPinCorner, radius: number): ViewStyle => ({
+/**
+ * The spot is physical (x from the box's left): a phone in a right-to-left layout that swaps left and right reads
+ * `left` and a left corner's radius as the start's, so they are given to it the other way round there; the web keeps them.
+ */
+const swapsSides = () => Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
+const MIRRORED: Record<CommentPinCorner, CommentPinCorner> = { "bottom-left": "bottom-right", "bottom-right": "bottom-left", "top-left": "top-right", "top-right": "top-left" }
+
+/** Corners of a radius with the sharp one square, the sharp one physical */
+const cornersOf = (physicalCorner: CommentPinCorner, radius: number): ViewStyle => {
+  const corner = swapsSides() ? MIRRORED[physicalCorner] : physicalCorner
+  return {
   borderTopLeftRadius: corner === "top-left" ? 0 : radius,
   borderTopRightRadius: corner === "top-right" ? 0 : radius,
   borderBottomLeftRadius: corner === "bottom-left" ? 0 : radius,
   borderBottomRightRadius: corner === "bottom-right" ? 0 : radius,
-})
+  }
+}
 
 /**
  * A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the
@@ -135,11 +145,19 @@ export function CommentPin({
   const corner = cornerProp ?? commentPinCorner(x, y)
   const [down, across] = corner.split("-") as ["top" | "bottom", "left" | "right"]
   const opened = !!card && !selected && (expanded || hovered || focused)
+  // Closed, its size: open, it is never smaller, so a pointer on its people stays on it as the card shows (a short card
+  // narrower than the people would leave the pointer outside, and close again)
+  const [footprint, setFootprint] = useState<{ width: number; height: number } | null>(null)
+  const measure = (event: LayoutChangeEvent) => {
+    if (opened) return
+    const { width, height } = event.nativeEvent.layout
+    if (width !== footprint?.width || height !== footprint?.height) setFootprint({ width, height })
+  }
 
   // The sharp corner on the spot: the pin's edges from the box's, no measuring
   const place: ViewStyle = {
     position: "absolute",
-    ...(across === "left" ? { left: `${x * 100}%` } : { right: `${(1 - x) * 100}%` }),
+    ...(across === "left" ? { [swapsSides() ? "right" : "left"]: `${x * 100}%` } : { [swapsSides() ? "left" : "right"]: `${(1 - x) * 100}%` }),
     ...(down === "top" ? { top: `${y * 100}%` } : { bottom: `${(1 - y) * 100}%` }),
     ...(scale !== 1 ? { transform: [{ scale: 1 / scale }], transformOrigin: `${across} ${down}` } : null),
     zIndex: opened ? 1 : undefined,
@@ -152,7 +170,7 @@ export function CommentPin({
     boxShadow: look.shadow,
     flexDirection: "row",
     alignItems: "center",
-    ...(opened ? { maxWidth: look.card.maxWidth } : null),
+    ...(opened ? { maxWidth: Math.max(look.card.maxWidth, footprint?.width ?? 0), minWidth: Math.max(look.size, footprint?.width ?? 0), minHeight: Math.max(look.size, footprint?.height ?? 0) } : null),
     ...cornersOf(corner, look.radius),
   }
   const quiet = { color: look.color, opacity: look.card.quiet }
@@ -202,7 +220,7 @@ export function CommentPin({
       </View>
     )
   return (
-    <View style={[place, style]} pointerEvents="box-none">
+    <View style={[place, style]} pointerEvents="box-none" onLayout={measure}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}

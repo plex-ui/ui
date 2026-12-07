@@ -1342,6 +1342,10 @@ function CommentPinProbe() {
         </CommentPin>
       ))}
       <CommentPin x={0.5} y={0.5} tone="new" accessibilityLabel="The new comment's spot" testID="pin-draft" />
+      {/* A card narrower than its people: open, the pin keeps their size under the pointer */}
+      <CommentPin x={0.55} y={0.3} accessibilityLabel="Comment by Ada Lovelace: Ok" card={{ author: "Al", text: "Ok" }} onPress={() => {}} testID="pin-narrow">
+        <PinPeople people={["Ada Lovelace", "Ben Ito", "Chloé Martin", "Dev Patel", "Eli Moss"]} most={2} />
+      </CommentPin>
       <CommentPin x={0.08} y={0.62} expanded accessibilityLabel="Comment by Dev Patel" card={{ author: "Dev Patel", text: "Held open." }} testID="pin-held">
         <PinPeople people={["Dev Patel"]} />
       </CommentPin>

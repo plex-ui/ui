@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react"
 import { createElement, type ComponentType } from "react"
 import { afterEach, describe, expect, test, vi } from "vitest"
-import { h, type VNode } from "vue"
+import { h, ref, type VNode } from "vue"
 import {
   CommentPin as RCommentPin,
   CommentPinLeader as RCommentPinLeader,
@@ -139,7 +139,11 @@ describe("CommentPin parity", () => {
         const spotY = (parseFloat(this.style.top) / 100) * 420
         return rect(spotX, spotY - 32, 32, 32) as DOMRect
       }
-      if (this.dataset.corner != null) return rect(0, 0, 200, 90) as DOMRect
+      if (this.dataset.corner != null) {
+        // The card at its own size, or at the cap a fitting gave it
+        const cap = /(\d+)px\)$/.exec(this.style.maxWidth)
+        return rect(0, 0, cap ? Math.min(200, Number(cap[1])) : 200, 90) as DOMRect
+      }
       return rect(0, 0, 0, 0) as DOMRect
     })
     const cases: Array<[number, number, number, string, string | null]> = [
@@ -156,15 +160,22 @@ describe("CommentPin parity", () => {
       for (const [width, x, y, corner, maxWidth] of cases) {
         clipWidth = width
         const props = { "x": x, "y": y, "aria-label": "Comment by Ada", card }
-        render(createElement("div", { "data-clip": "", "style": { overflowX: "hidden", overflowY: "hidden" } }, createElement(RPin, props, people(["Ada"]))))
+        // A new card while it is open (its words edited) keeps the fitting: measured again without its cap
+        const pinIn = (pinProps: Props) => createElement("div", { "data-clip": "", "style": { overflowX: "hidden", overflowY: "hidden" } }, createElement(RPin, pinProps, people(["Ada"])))
+        const { rerender } = render(pinIn(props))
         fireEvent.mouseEnter(document.querySelector("button")!)
         await act(async () => {})
+        await act(async () => rerender(pinIn({ ...props, card: { ...card, author: "Ada L." } })))
         const react = read()
         cleanup()
-        const { unmount } = mountVue((): VNode => h("div", { "data-clip": "", "style": { overflowX: "hidden", overflowY: "hidden" } }, [h(CommentPin as never, props, () => vuePeople(["Ada"]))]))
+        const shownCard = ref(card)
+        const { unmount } = mountVue((): VNode => h("div", { "data-clip": "", "style": { overflowX: "hidden", overflowY: "hidden" } }, [h(CommentPin as never, { ...props, card: shownCard.value }, () => vuePeople(["Ada"]))]))
         await flushVue()
         await settle()
         fireEvent.mouseEnter(document.querySelector("button")!)
+        await flushVue()
+        await flushVue()
+        shownCard.value = { ...card, author: "Ada L." }
         await flushVue()
         await flushVue()
         const vue = read()
