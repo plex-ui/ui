@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.153.0 (2026-12-07)
+
+### Changed
+
+- **Android's glass chip is a capsule of its bar's glass** ([Chip](/react-native/components/chip)): asked for by a teammate, the owner found the filters over a feed poor. `appearance="glass"` on Android was Material 3's elevated chip, 32 tall with a level 1 shadow, and a row of them needed a band under it to read. It is now a capsule of the glass of Android's bar circles, as Telegram draws its filters and close to iOS's glass chip: white at 80% over a light blur, its rim, the shadow 2.33 down and 8 soft. It is 46 tall with a Medium 15 label 16 in, as the bar's capsule (`useChipMetrics` says 46). A chosen one is filled in the selection color, its label white. A `tag` chip keeps its 32.
+
+### Fixed
+
+- **An Android menu's label in a menu of mixed groups** ([Menu](/react-native/components/menu)): Codex on 0.152.0. 0.152.0 stood every label at 62 once any item of the menu had an icon, so a group of words alone had its label 44 past its items' words, and an item whose `icon` was `false` counted as one with an icon. Each label now stands on its own group's line of words (the items up to the next label or separator): 62 when they draw icons, else 18.
+- **A sheet turned grouped or plain keeps its content** ([BottomSheet](/react-native/components/bottom-sheet)): asked for by a teammate. BottomSheet wrapped its content in the grouped cards' surface only while `grouped` was set, so turning a sheet grouped or plain mounted its content again: a field lost its text and focus, a list its scroll (a countries search that found nothing lost its query). The surface is now always in place, and the change is only a color.
+
+---
+
 ## @plexui/react-native 0.152.0 (2026-12-07)
 
 ### Changed

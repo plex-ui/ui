@@ -197,12 +197,22 @@ test("Android's words that start a block stand on one line: a menu's label, a li
   await expect(menu).toBeVisible()
   const [label, item] = await Promise.all([left(menu.getByText("Open with", { exact: true })), left(menu.getByText("Gmail", { exact: true }))])
   expect(label).toBeCloseTo(item, 0)
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  // Each label on its own group's words: after a group of icons a group with none (its first icon hidden) keeps 18
+  await page.getByTestId("open-mixed-menu").click()
+  const mixed = page.getByTestId("mixed-menu")
+  await expect(mixed).toBeVisible()
+  const [edit, rename, send, gmail] = await Promise.all(["Edit", "Rename", "Send with", "Gmail"].map((words) => left(mixed.getByText(words, { exact: true }))))
+  expect(edit).toBeCloseTo(rename, 0)
+  expect(send).toBeCloseTo(gmail, 0)
+  expect(rename - gmail).toBeCloseTo(44, 0)
   await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
   await page.getByTestId("open-menu").click()
   const icons = page.getByTestId("menu")
   await expect(icons).toBeVisible()
-  const [heading, rename] = await Promise.all([left(icons.getByText("Document", { exact: true })), left(icons.getByText("Rename", { exact: true }))])
-  expect(heading).toBeCloseTo(rename, 0)
+  const [heading, first] = await Promise.all([left(icons.getByText("Document", { exact: true })), left(icons.getByText("Rename", { exact: true }))])
+  expect(heading).toBeCloseTo(first, 0)
 })
 
 test("Android's card header: Telegram's HeaderCell, its words centered under 7 in a 40 row, their middle 23.5 under the card's top", async ({ page }) => {
@@ -220,4 +230,43 @@ test("Android's card header: Telegram's HeaderCell, its words centered under 7 i
   })
   expect(place.middle).toBeCloseTo(23.5, 0)
   expect(place.row).toBeCloseTo(40, 0)
+})
+
+test("Android's glass chip is a capsule of its bar's glass: 46 tall, Medium 15 16 in, a chosen one in the selection color", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("rows-filters").scrollIntoViewIfNeeded()
+  const look = (id: string) =>
+    page.getByTestId(id).evaluate((node) => {
+      const all = [node as HTMLElement, ...node.querySelectorAll<HTMLElement>("*")]
+      // The capsule: the layer with the bar's glass shadow
+      const glass = all.find((one) => getComputedStyle(one).boxShadow.includes("2.33px 8px"))
+      const leaf = all.find((one) => one.childElementCount === 0 && (one.textContent ?? "").trim().length > 0)!
+      const fills = all.map((one) => getComputedStyle(one).backgroundColor)
+      const words = leaf.getBoundingClientRect()
+      const box = glass?.getBoundingClientRect()
+      return {
+        height: box?.height ?? 0,
+        start: box ? words.left - box.left : 0,
+        size: getComputedStyle(leaf).fontSize,
+        // Medium: the weight, or a face of its own (a per-weight family, Roboto_500Medium)
+        weight: `${getComputedStyle(leaf).fontWeight} ${getComputedStyle(leaf).fontFamily}`,
+        fill: glass ? getComputedStyle(glass).backgroundColor : null,
+        fills,
+      }
+    })
+  const off = await look("rows-chip-1")
+  expect(off.height).toBeCloseTo(46, 0)
+  expect(off.start).toBeCloseTo(16, 0)
+  expect(off.size).toBe("15px")
+  expect(off.weight).toMatch(/^(500|600)|Medium|_500/)
+  // The bar circles' white at 80%
+  expect(off.fill).toMatch(/, 0\.8\)$/)
+  // A chosen one: the selection color (Android's accent, a blue) over the glass, its label white on it
+  const on = await look("rows-chip-0")
+  const blue = on.fills.some((fill) => {
+    const match = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(fill)
+    return match != null && Number(match[3]) > Number(match[1]) + 60
+  })
+  expect(blue).toBe(true)
+  expect(on.height).toBeCloseTo(46, 0)
 })

@@ -745,6 +745,7 @@ export function ProbesScreen() {
       <BarMenusProbe />
       <RestoreProbe />
       <DisabledActionProbe />
+      <GroupedToggleProbe />
       <TextLinesProbe />
       <IconPagesProbe />
       <SheetSearchProbe />
@@ -2668,9 +2669,40 @@ function TextLinesProbe() {
           <Menu.Item onSelect={() => {}}>Outlook</Menu.Item>
         </Menu.Content>
       </Menu>
+      {/* Each label on its own group's words: a group of icons (62), then one with none, its first icon hidden (18) */}
+      <Menu>
+        <Menu.Trigger>
+          <Button color="secondary" variant="soft" testID="open-mixed-menu">Mixed menu</Button>
+        </Menu.Trigger>
+        <Menu.Content aria-label="Mixed menu" testID="mixed-menu">
+          <Menu.Label>Edit</Menu.Label>
+          <Menu.Item icon={<EditPencil />} onSelect={() => {}}>Rename</Menu.Item>
+          <Menu.Separator />
+          <Menu.Label>Send with</Menu.Label>
+          <Menu.Item icon={false} onSelect={() => {}}>Gmail</Menu.Item>
+          <Menu.Item onSelect={() => {}}>Outlook</Menu.Item>
+        </Menu.Content>
+      </Menu>
       <List footer="Footer words" testID="footer-line">
         <ListItem label="Row words" />
       </List>
+    </View>
+  )
+}
+
+/** A sheet turned grouped and back keeps its content: a field's text stays (a color changes, nothing remounts). */
+function GroupedToggleProbe() {
+  const [open, setOpen] = useState(false)
+  const [grouped, setGrouped] = useState(false)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-grouped-toggle">Grouped toggle</Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Countries" grouped={grouped} testID="grouped-toggle-sheet">
+        <Input placeholder="Search" accessibilityLabel="Search countries" testID="grouped-toggle-field" />
+        <Button color="secondary" variant="soft" onPress={() => setGrouped((was) => !was)} testID="grouped-toggle">
+          {grouped ? "Plain" : "Grouped"}
+        </Button>
+      </BottomSheet>
     </View>
   )
 }

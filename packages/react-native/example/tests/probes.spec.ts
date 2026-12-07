@@ -567,7 +567,8 @@ for (const platform of ["ios", "android"] as const) {
       expect(b.top - a.bottom).toBeCloseTo(gap, 1)
     }
     // A chip's height, target and gap: tag, glass, small
-    expect(await read("kit-metrics-chip")).toEqual(ios ? [40, 44, 8, 44, 44, 8, 36, 44, 8] : [32, 48, 8, 32, 48, 8, 32, 48, 8])
+    // Android's glass chip is its bar's capsule, 46
+    expect(await read("kit-metrics-chip")).toEqual(ios ? [40, 44, 8, 44, 44, 8, 36, 44, 8] : [32, 48, 8, 46, 48, 8, 32, 48, 8])
     // A composer's side, bottom, gap, height, radius and accessory gap at rest, its bottom from the screen's edge with the
     // safe area in it (iOS 6 into it, 16 at the least; Android 8 over it), then over the keyboard (8 over its top)
     const [side, gap, height, radius] = ios ? [26, 6, 40, 20] : [8, 8, 56, 28]
@@ -2699,7 +2700,7 @@ for (const platform of ["ios", "android"] as const) {
 }
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`an Android glass chip is Material's elevated chip: surfaceContainerLow with a level 1 shadow (${scheme})`, async ({ page }) => {
+  test(`an Android glass chip is the glass of its bar's circles: the card at 80%, a thin rim, a soft shadow by day (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "probes" })
     // Each painted layer of a chip: its fill and its shadow
     const layers = (id: string) =>
@@ -2709,23 +2710,18 @@ for (const scheme of ["light", "dark"] as const) {
           .filter((style) => style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.boxShadow !== "none")
           .map((style) => ({ fill: style.backgroundColor, shadow: style.boxShadow })),
       )
-    const channels = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number)
-    // Unselected, on white and on the grouped gray: an opaque container of a surface tone (Material's 96 light, 10
-    // dark), no veil of the text color, under Material's level 1 shadow (a 30% key shadow 1px down)
+    // Unselected, on white and on the grouped gray: the bar's glass, its fill at 80% under a 0.55 rim, the shadow 2.33
+    // down and 8 soft by day (none at night), no veil of the text color
     for (const id of ["tint-plain-0", "tint-plain-1"]) {
       const painted = await layers(id)
-      expect(painted.some((layer) => layer.shadow.includes("rgba(0, 0, 0, 0.3) 0px 1px 2px"))).toBe(true)
-      for (const { fill } of painted.filter((layer) => layer.fill !== "rgba(0, 0, 0, 0)")) {
-        const [r, g, b, a = 1] = channels(fill)
-        expect(a).toBe(1)
-        const level = (r + g + b) / 3
-        if (scheme === "light") expect(level).toBeGreaterThan(236)
-        else expect(level).toBeLessThan(40)
-      }
+      const glass = painted.find((layer) => layer.shadow.includes("0.55px"))
+      expect(glass?.fill).toMatch(/, 0\.8\)$/)
+      expect(glass?.shadow.includes("0px 2.33px 8px")).toBe(scheme === "light")
     }
-    // A selected one keeps the Plex primary over the same shadow
+    // A selected one is filled in its color over the same glass
     const chosen = await layers("tint-primary-0")
-    expect(chosen.some((layer) => layer.shadow.includes("0px 1px 2px"))).toBe(true)
+    expect(chosen.some((layer) => layer.shadow.includes("0.55px"))).toBe(true)
+    expect(chosen.some((layer) => /^rgb\(/.test(layer.fill))).toBe(true)
   })
 }
 
@@ -7255,3 +7251,18 @@ test("mention list on a touch screen: no option lit until a key moves through th
   await expect(field).toHaveValue("@\n@Ada Lovelace ")
   await context.close()
 })
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a sheet turned grouped and back keeps its content: a field's text stays (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-grouped-toggle").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-grouped-toggle").click()
+    const field = page.getByRole("textbox", { name: "Search countries" })
+    await field.first().fill("Zanzibar")
+    await page.getByTestId("grouped-toggle").click()
+    await expect(page.getByTestId("grouped-toggle")).toHaveText("Plain")
+    await expect(field.first()).toHaveValue("Zanzibar")
+    await page.getByTestId("grouped-toggle").click()
+    await expect(field.first()).toHaveValue("Zanzibar")
+  })
+}

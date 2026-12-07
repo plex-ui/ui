@@ -210,7 +210,7 @@ type MenuContextValue = {
 const MenuContext = createContext<MenuContextValue | null>(null)
 
 /** Closes the menu once an item is chosen; also used by Select. */
-const SurfaceContext = createContext<{ close: () => void; check: boolean; multiple?: boolean; radio?: boolean; openSub?: (sub: OpenSub) => void; refreshSub?: (owner: object, items: ReactNode) => void; subOpen?: boolean; header?: boolean; icons?: boolean }>({ close: () => {}, check: false })
+const SurfaceContext = createContext<{ close: () => void; check: boolean; multiple?: boolean; radio?: boolean; openSub?: (sub: OpenSub) => void; refreshSub?: (owner: object, items: ReactNode) => void; subOpen?: boolean; header?: boolean }>({ close: () => {}, check: false })
 
 export type MenuProps = {
   children: ReactNode
@@ -490,11 +490,39 @@ export function hasCheckedItems(children: ReactNode): boolean {
 }
 MenuContent.displayName = "Menu.Content"
 
-/** Some item has an icon: on Android the items' words then start after it (62 in), and a label stands there too. */
+/** Some item draws an icon (a row draws one only when its `icon` is truthy): its words then start after it (62 in). */
 function hasIconItems(children: ReactNode): boolean {
   return Children.toArray(children).some((child) =>
-    isValidElement<{ icon?: ReactNode; children?: ReactNode }>(child) ? child.props.icon != null || ((child.type === Fragment || child.type === MenuRadioItems) && hasIconItems(child.props.children)) : false,
+    isValidElement<{ icon?: ReactNode; children?: ReactNode }>(child) ? !!child.props.icon || ((child.type === Fragment || child.type === MenuRadioItems) && hasIconItems(child.props.children)) : false,
   )
+}
+
+/** Whether the items of an Android label's group draw icons, so the label stands on their words' line. */
+const LabelIconsContext = createContext(false)
+
+/**
+ * The items with each Menu.Label told whether its own group, the items up to the next label or separator, draws icons:
+ * on Android a label stands on its items' line of words, 18 in, or 62 after their icons.
+ */
+function groupLabels(children: ReactNode): ReactNode {
+  const items = flattenChildren(children)
+  return items.map((item, index) => {
+    if (!isValidElement(item) || item.type !== MenuLabel) return item
+    let icons = false
+    for (let next = index + 1; next < items.length; next++) {
+      const one = items[next]
+      if (isValidElement(one) && (one.type === MenuLabel || one.type === MenuSeparator)) break
+      if (hasIconItems(one)) {
+        icons = true
+        break
+      }
+    }
+    return (
+      <LabelIconsContext.Provider key={item.key ?? `label-${index}`} value={icons}>
+        {item}
+      </LabelIconsContext.Provider>
+    )
+  })
 }
 
 type SurfaceProps = MenuContentProps & {
@@ -1725,16 +1753,16 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
     })
   })
   const refreshSub = (owner: object, items: ReactNode) => setSub((current) => (current == null || current.owner !== owner || current.items === items ? current : { ...current, items }))
-  const surface = { close: onClose, check, multiple, openSub, refreshSub, subOpen: sub != null, header, icons: hasIconItems(children) }
+  const surface = { close: onClose, check, multiple, openSub, refreshSub, subOpen: sub != null, header }
   // The submenu's page: Back, the 8dp band, the items
   const subItems =
     sub != null ? (
-      <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple, header, icons: hasIconItems(sub.items) }}>
+      <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple, header }}>
         <MenuRow icon={<ArrowLeftLg />} stay={collapse}>
           {sub.backLabel}
         </MenuRow>
         <MenuSeparator />
-        {sub.items}
+        {groupLabels(sub.items)}
       </SurfaceContext.Provider>
     ) : null
   // The web's keyboard, as the WAI-ARIA menu pattern, over the page in front
@@ -1864,7 +1892,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
                   >
                     <CascadeContext.Provider value={cascade}>
                       <AndroidPage key={openings} width={morphing ? size.width : width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={(measured) => setSize(sameSize(measured))} style={header ? styles.androidHeaderPage : undefined}>
-                        <SurfaceContext.Provider value={surface}>{children}</SurfaceContext.Provider>
+                        <SurfaceContext.Provider value={surface}>{groupLabels(children)}</SurfaceContext.Provider>
                       </AndroidPage>
                     </CascadeContext.Provider>
                     {/* The menu darkens behind the submenu, up to 25% black */}
@@ -2284,12 +2312,13 @@ MenuSeparator.displayName = "Menu.Separator"
 export function MenuLabel({ children }: { children: ReactNode }) {
   const theme = useTheme()
   const surface = useContext(SurfaceContext)
+  const icons = useContext(LabelIconsContext)
   if (theme.isAndroid) {
     // Android's text in a popup: the dialog's text color, 8 above and under it, on the items' words' line (18 in, or
     // 62 after their icons)
     return (
       <CascadeRow>
-        <View style={[styles.androidLabel, surface.icons ? styles.androidLabelIcons : null]}>
+        <View style={[styles.androidLabel, icons ? styles.androidLabelIcons : null]}>
           <Text color={theme.material.onSurface} style={{ fontSize: 13, lineHeight: 16 }}>
             {children}
           </Text>

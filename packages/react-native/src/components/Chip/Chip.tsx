@@ -1,3 +1,4 @@
+import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { holdProps } from "../../internal/row"
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
@@ -9,7 +10,7 @@ import { spaceToggles } from "../../internal/a11y"
 import { FocusRing, useFocusRing } from "../../internal/focusRing"
 import { Glass } from "../../internal/Glass"
 import { curves } from "../../internal/motion"
-import { elevationShadow, withAlpha } from "../../theme/material"
+import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialArrowDropDown } from "../Icon/material"
@@ -41,9 +42,10 @@ export type ChipProps = {
   /**
    * iOS: `tag`, a capsule of the gray fill 40pt tall (a tag cloud in a sheet, as Maps' Filters), or `glass`, a glass
    * capsule 44pt tall (a filter in a row over content, as Maps' filters under its search); in a `Toolbar.Row` its label
-   * is the segmented control's there, 15 Medium, so the rows of one bar read alike. Android draws Material's
-   * chip with either; with `glass` it is Material 3's elevated chip (`surfaceContainerLow` with a level 1 shadow),
-   * which stands apart from what is under it.
+   * is the segmented control's there, 15 Medium, so the rows of one bar read alike. Android: `tag` is Material's 32dp
+   * chip; `glass` a capsule of the glass of its bar's circles (Telegram's), 46dp tall with a Medium 15 label 16 in, as
+   * the bar's capsule, so a row of filters over content reads without a band under it; a chosen one in the selection
+   * color.
    * @default "tag"
    */
   appearance?: "tag" | "glass"
@@ -104,19 +106,25 @@ function armToken(disarm: () => void, on: boolean) {
 }
 
 /**
- * A compact choice or action. Android: a chip (a 32dp capsule filled with the text color at 5%, or Material's elevated
- * chip with `glass`, Regular 14; a selected one in the Plex primary). iOS has no chip control: the filter capsules of iOS 26 apps (Maps), measured on
+ * A compact choice or action. Android: a chip (a 32dp capsule filled with the text color at 5%, Regular 14, a selected
+ * one in the Plex primary), or with `glass` a 46dp capsule of the bar's glass, Medium 15, a selected one in the
+ * selection color. iOS has no chip control: the filter capsules of iOS 26 apps (Maps), measured on
  * an iPhone: a `tag` 40pt tall in the gray fill, or a `glass` capsule 44pt tall, the label 17/22 Regular; a selected
  * one in the app's accent (its tint) with a white label. The web has
  * no Chip; the props follow Toggle-like controls (`selected`, `onSelectedChange`) and Badge's `onRemove`.
  */
 /**
- * The chip as drawn and the touch target it stands centered in: Android Material's 32dp chip in a 48dp target; iOS a
- * `tag` of 40, a `glass` capsule of 44 and a small one (`size="sm"`) of 36, in a 44pt target.
+ * The chip as drawn and the touch target it stands centered in: Android Material's 32dp chip and a `glass` capsule of 46
+ * (its bar's capsule) in a 48dp target; iOS a `tag` of 40, a `glass` capsule of 44 and a small one (`size="sm"`) of 36,
+ * in a 44pt target.
  */
 function chipBox(android: boolean, size: ChipProps["size"], appearance: ChipProps["appearance"]) {
-  return { height: android ? 32 : size === "sm" ? 36 : appearance === "glass" ? 44 : 40, target: android ? 48 : 44 }
+  if (android) return { height: appearance === "glass" ? ANDROID_GLASS_CHIP : 32, target: 48 }
+  return { height: size === "sm" ? 36 : appearance === "glass" ? 44 : 40, target: 44 }
 }
+
+/** Android's glass chip: the bar's capsule, 46dp. */
+const ANDROID_GLASS_CHIP = 46
 
 /** A Chip's measures, for a part of the app's own beside one (a tip pointing at a chip, a row of chips): `useChipMetrics`. */
 export type ChipMetrics = {
@@ -197,11 +205,16 @@ export function Chip({
   const glass = !android && appearance === "glass"
   const m = theme.material
   // Android: the label and the fill of either state, which a selection blends between. An off chip is filled with
-  // the text color at 5%; a `glass` one is Material 3's elevated filter chip (ElevatedFilterChip), its container
-  // `surfaceContainerLow`, a surface role (the theme's grays, tinted with them), not a veil of the text color
-  const elevated = android && appearance === "glass"
-  const androidColor = { off: m.onSurface, on: theme.color("--color-text-primary-solid") }
-  const androidFill = { off: elevated ? m.surfaceContainerLow : withAlpha(m.onSurface, 0.05), on: theme.color("--color-background-primary-solid") }
+  // the text color at 5%; a `glass` one is the glass of the bar's circles (Telegram's: white at 80% over a light blur,
+  // its rim and soft shadow) with no fill of its own, and a chosen one the selection color, as iOS's
+  const barGlass = useAndroidGlass("bar")
+  const glassy = android && appearance === "glass"
+  const chosen = selectionColor === "primary" ? "primary" : "accent"
+  const androidColor = { off: m.onSurface, on: glassy ? theme.color(`--color-text-${chosen}-solid`, "#FFFFFF") : theme.color("--color-text-primary-solid") }
+  const androidFill = {
+    off: glassy ? withAlpha(m.onSurface, 0) : withAlpha(m.onSurface, 0.05),
+    on: glassy ? (chosen === "primary" ? theme.color("--color-background-primary-solid") : theme.colors.accent) : theme.color("--color-background-primary-solid"),
+  }
   // Android dims a disabled chip to half, as its other controls
   const color = android
     ? selected
@@ -247,8 +260,9 @@ export function Chip({
   // rows of segments and of filters read alike (owner 01.12); the regular one keeps the row's 44, the small its 36
   const { inRow } = useContext(SegmentedControlRowContext)
   const rowed = !android && inRow
-  const label = android ? { fontSize: 14, lineHeight: 18 } : small || rowed ? { fontSize: 15, lineHeight: 20 } : { fontSize: 17, lineHeight: 22 }
-  const weight = rowed ? "medium" : "regular"
+  const label = glassy || (!android && (small || rowed)) ? { fontSize: 15, lineHeight: 20 } : android ? { fontSize: 14, lineHeight: 18 } : { fontSize: 17, lineHeight: 22 }
+  // Android's glass chip writes as its bar's capsule, Medium 15
+  const weight = rowed || glassy ? "medium" : "regular"
   const leading = icon
   // iOS: a 17pt symbol draws about 20 (the label's size), a 15pt one about 17
   const iconSize = android ? 18 : small ? 17 : 20
@@ -314,11 +328,8 @@ export function Chip({
       ) : null}
     </>
   ) : null
-  // Android's elevated chip (`glass`): Material 3's level 1 shadow under its container, as an elevated card's
-  // (ElevatedFilterChip: 1dp, the same pressed)
-  const androidBacking = elevated ? (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: inset, bottom: inset, borderRadius: radius, backgroundColor: m.surfaceContainerLow, boxShadow: elevationShadow.level1 }]} />
-  ) : null
+  // Android's glass chip: the glass of the bar's circles under the chip's fill (none until chosen)
+  const androidBacking = glassy ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, barGlass, { top: inset, bottom: inset, borderRadius: radius }]} /> : null
   const layer = glassLayer ?? (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { top: inset, bottom: inset, borderRadius: radius, backgroundColor: fillPaint, borderCurve: "continuous" }]}>
       {/* Android's press: the list selector over the chip, 6% black and 5% white at night (the dark theme's); over a
@@ -335,9 +346,10 @@ export function Chip({
     paddingVertical: inset + (height - label.lineHeight) / 2,
     // Android: 12 at the sides, 8 before an icon and 6 after it
     // iOS's glass capsule: 12 at either end, as Maps' filters
-    paddingLeft: symbolOnly ? (height - iconSize) / 2 : leading != null ? (android ? 8 : small ? 10 : 12) : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
+    // Android's glass chip: 16 at the ends, 12 before an icon, as its bar's capsule
+    paddingLeft: symbolOnly ? (height - iconSize) / 2 : leading != null ? (glassy ? 12 : android ? 8 : small ? 10 : 12) : glassy ? 16 : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
     // Android: 8 after a trailing icon (Compose's FilterChip), iOS 12
-    paddingRight: symbolOnly ? (height - iconSize) / 2 : cross ? 0 : trailing != null ? (android ? 8 : small ? 10 : 12) : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
+    paddingRight: symbolOnly ? (height - iconSize) / 2 : cross ? 0 : trailing != null ? (glassy ? 12 : android ? 8 : small ? 10 : 12) : glassy ? 16 : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
     gap: 6,
     // iOS dims a pressed chip; a glass one lifts instead (LIFT)
     opacity: !android && pressed && !owned ? 0.7 : 1,

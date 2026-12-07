@@ -1145,7 +1145,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
         ) : null}
         <SheetScrollContext.Provider value={scrollLink}>
           <SheetViewportContext.Provider value={viewport}>
-            {grouped ? <GroupedSurfaceProvider surface={cards}>{children}</GroupedSurfaceProvider> : children}
+            {/* Always in place, so a sheet turning grouped or plain changes a color and keeps its content (a field's text
+                and focus, a list's scroll), not a remount */}
+            <GroupedSurfaceProvider surface={grouped ? cards : theme.colors.groupedSurface}>{children}</GroupedSurfaceProvider>
           </SheetViewportContext.Provider>
         </SheetScrollContext.Provider>
       </Animated.ScrollView>
