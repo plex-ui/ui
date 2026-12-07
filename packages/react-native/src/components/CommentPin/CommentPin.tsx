@@ -98,20 +98,23 @@ function pinLook(theme: Theme, tone: CommentPinTone) {
 }
 
 /**
- * The spot is physical (x from the box's left): a phone in a right-to-left layout that swaps left and right reads
- * `left` and a left corner's radius as the start's, so they are given to it the other way round there; the web keeps them.
+ * The spot is physical (x from the box's left). A phone in a right-to-left app whose layout swaps left and right reads
+ * `left` and a left corner's radius as the start's, resolved by the direction where they stand, which a pin cannot know
+ * (a canvas may set its own). So there the pin stands in a frame over its box set left to right, where the left is the
+ * left, and its own people and words run right to left again inside it, its corners given that way round. The web keeps
+ * left and right as they are.
  */
 const swapsSides = () => Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
 const MIRRORED: Record<CommentPinCorner, CommentPinCorner> = { "bottom-left": "bottom-right", "bottom-right": "bottom-left", "top-left": "top-right", "top-right": "top-left" }
 
-/** Corners of a radius with the sharp one square, the sharp one physical */
-const cornersOf = (physicalCorner: CommentPinCorner, radius: number): ViewStyle => {
-  const corner = swapsSides() ? MIRRORED[physicalCorner] : physicalCorner
+/** Corners of a radius with the sharp one square: the physical one, given the other way round in a right-to-left pin */
+const cornersOf = (physicalCorner: CommentPinCorner, radius: number, rtl: boolean): ViewStyle => {
+  const corner = rtl ? MIRRORED[physicalCorner] : physicalCorner
   return {
-  borderTopLeftRadius: corner === "top-left" ? 0 : radius,
-  borderTopRightRadius: corner === "top-right" ? 0 : radius,
-  borderBottomLeftRadius: corner === "bottom-left" ? 0 : radius,
-  borderBottomRightRadius: corner === "bottom-right" ? 0 : radius,
+    borderTopLeftRadius: corner === "top-left" ? 0 : radius,
+    borderTopRightRadius: corner === "top-right" ? 0 : radius,
+    borderBottomLeftRadius: corner === "bottom-left" ? 0 : radius,
+    borderBottomRightRadius: corner === "bottom-right" ? 0 : radius,
   }
 }
 
@@ -154,10 +157,12 @@ export function CommentPin({
     if (width !== footprint?.width || height !== footprint?.height) setFootprint({ width, height })
   }
 
-  // The sharp corner on the spot: the pin's edges from the box's, no measuring
+  // The sharp corner on the spot: the pin's edges from the box's, no measuring (in a frame set left to right where a
+  // phone swaps the sides)
+  const swapped = swapsSides()
   const place: ViewStyle = {
     position: "absolute",
-    ...(across === "left" ? { [swapsSides() ? "right" : "left"]: `${x * 100}%` } : { [swapsSides() ? "left" : "right"]: `${(1 - x) * 100}%` }),
+    ...(across === "left" ? { left: `${x * 100}%` } : { right: `${(1 - x) * 100}%` }),
     ...(down === "top" ? { top: `${y * 100}%` } : { bottom: `${(1 - y) * 100}%` }),
     ...(scale !== 1 ? { transform: [{ scale: 1 / scale }], transformOrigin: `${across} ${down}` } : null),
     zIndex: opened ? 1 : undefined,
@@ -171,7 +176,8 @@ export function CommentPin({
     flexDirection: "row",
     alignItems: "center",
     ...(opened ? { maxWidth: Math.max(look.card.maxWidth, footprint?.width ?? 0), minWidth: Math.max(look.size, footprint?.width ?? 0), minHeight: Math.max(look.size, footprint?.height ?? 0) } : null),
-    ...cornersOf(corner, look.radius),
+    ...cornersOf(corner, look.radius, swapped),
+    ...(swapped ? { direction: "rtl" as const } : null),
   }
   const quiet = { color: look.color, opacity: look.card.quiet }
   // Open, the people stay, hidden beside the card: a press that began on them as the card opened under the pointer
@@ -200,7 +206,7 @@ export function CommentPin({
   const ring = (width: number, color: string, gap: number) => (
     <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { margin: -(width + gap), borderWidth: width, borderColor: color }, cornersOf(corner, look.radius + width + gap)]}
+      style={[StyleSheet.absoluteFill, { margin: -(width + gap), borderWidth: width, borderColor: color }, cornersOf(corner, look.radius + width + gap, swapped)]}
     />
   )
   // The people's rings are the pin's fill, which they stand in
@@ -213,13 +219,21 @@ export function CommentPin({
     </AvatarRingContext.Provider>
   )
 
+  const framed = (pin: ReactNode) =>
+    swapped ? (
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { direction: "ltr", zIndex: opened ? 1 : undefined }]}>
+        {pin}
+      </View>
+    ) : (
+      pin
+    )
   if (!onPress && !card)
-    return (
+    return framed(
       <View role="img" accessibilityLabel={accessibilityLabel} testID={testID} style={[place, surface, dimmed ? { opacity: look.dimmed } : null, style]}>
         {shown}
-      </View>
+      </View>,
     )
-  return (
+  return framed(
     <View style={[place, style]} pointerEvents="box-none" onLayout={measure}>
       <Pressable
         accessibilityRole="button"
@@ -243,7 +257,7 @@ export function CommentPin({
       >
         {shown}
       </Pressable>
-    </View>
+    </View>,
   )
 }
 

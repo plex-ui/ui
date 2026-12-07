@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.133.2 (2026-12-07)
+
+### Fixed
+
+- [`CommentPin`](/react-native/components/comment-pin): a pin in a box set left to right inside a right-to-left app stands on its spot. Since 0.133.1, the turn back for a layout that swaps left and right assumed the app's direction. On iOS and Android in a right-to-left app, a pin at 20% across a canvas set to `direction: "ltr"` stood at 80%, its sharp corner the wrong way (Codex on 0.133.1). Where a phone swaps the sides, the pin now stands in its own frame set left to right over its box, and its people and words run right to left inside it.
+
+---
+
 ## 0.67.2 (2026-12-07)
 
 `@plexui/ui` 0.67.2, `@plexui/vue` 0.47.2 and `@plexui/react-native` 0.133.1.
