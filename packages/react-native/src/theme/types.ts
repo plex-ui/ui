@@ -9,6 +9,9 @@ export type PlatformStyle = "ios" | "android"
 /** The on color of Switch, Checkbox and RadioGroup: the Plex primary (the ink, or a brand's) or the platform's accent. */
 export type SelectionColor = "primary" | "accent"
 
+/** The shape of an Android Button with words that sets none of its own: Telegram's 8dp corners or a pill. */
+export type ButtonShape = "square" | "round"
+
 export type FontWeightName = "regular" | "medium" | "semibold" | "bold"
 
 /**
@@ -118,6 +121,8 @@ export type Theme = {
   isAndroid: boolean
   /** The on color of selection controls (`ThemeProvider`'s `selectionColor`). */
   selectionColor: SelectionColor
+  /** The shape of an Android Button with words that sets none (`ThemeProvider`'s `buttonShape`). */
+  buttonShape: ButtonShape
   reducedMotion: boolean
   /** A token resolved for the scheme: a color string, a length in px, a time in ms, a number or text. */
   token(name: string): TokenValue | undefined

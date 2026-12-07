@@ -106,3 +106,57 @@ test("Android's two-digit tab counter grows both ways about the same middle, its
   expect(place.width).toBeGreaterThan(16 + 2 * 1.33)
   expect(place.width).toBeGreaterThanOrEqual(place.text + 8)
 })
+
+test("Android's action sheet is Telegram's sheet of choices: its items in cards 12 in, the title on the words' line", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
+  await page.getByTestId("open-actions").click()
+  await page.waitForTimeout(400)
+  const sheet = (await page.getByRole("dialog", { name: "Photo" }).boundingBox())!
+  // A row's card (its first ancestor with corners), its round icon and its words
+  const row = (id: string, label: string) =>
+    page.getByTestId(id).evaluate((node, label) => {
+      let card = node as HTMLElement
+      while (card && getComputedStyle(card).borderTopLeftRadius !== "16px") card = card.parentElement as HTMLElement
+      const own = node.getBoundingClientRect()
+      const box = card.getBoundingClientRect()
+      const circle = [...node.querySelectorAll("*")].map((one) => one.getBoundingClientRect()).find((rect) => Math.round(rect.width) === 42 && Math.round(rect.height) === 42)!
+      const words = [...node.querySelectorAll("*")].find((one) => one.childElementCount === 0 && (one.textContent ?? "").trim() === label)!.getBoundingClientRect()
+      return { card: { left: box.left, top: box.top, bottom: box.bottom, width: box.width }, height: own.height, circle: circle.left - box.left, words: words.left - box.left }
+    }, label)
+  const share = await row("action-share", "Share")
+  expect(share.card.left - sheet.x).toBeCloseTo(12, 0)
+  expect(share.card.width).toBeCloseTo(sheet.width - 24, 0)
+  // Telegram's choice with a round icon: a 64 row, the 42 circle 16 in, the words at 72
+  expect(share.height).toBeCloseTo(64, 0)
+  expect(share.circle).toBeCloseTo(16, 0)
+  expect(share.words).toBeCloseTo(72, 0)
+  // The destructive item a card of its own, 12 under the other
+  const del = await page.getByRole("dialog", { name: "Photo" }).getByText("Delete", { exact: true }).evaluate((node) => {
+    let card = node as HTMLElement
+    while (card && getComputedStyle(card).borderTopLeftRadius !== "16px") card = card.parentElement as HTMLElement
+    return card.getBoundingClientRect().top
+  })
+  expect(del - share.card.bottom).toBeCloseTo(12, 0)
+  // The big title on the rows' line of words with none: 12 + 20 from the sheet's side
+  const title = (await page.getByRole("heading", { name: "Photo" }).boundingBox())!
+  expect(title.x - sheet.x).toBeCloseTo(32, 0)
+})
+
+test("Android's action sheet with no icons: the words 20 into the card, on the title's line", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("restore-actions-open").scrollIntoViewIfNeeded()
+  await page.getByTestId("restore-actions-open").click()
+  await page.waitForTimeout(400)
+  const words = (await page.getByTestId("restore-actions-redraw").getByText("Español").boundingBox())!
+  const title = (await page.getByRole("heading", { name: "Language" }).boundingBox())!
+  expect(words.x).toBeCloseTo(title.x, 0)
+})
+
+test("Android's buttons take the app's shape: ThemeProvider's buttonShape, a Button's own shape over it", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("button-shape-round").scrollIntoViewIfNeeded()
+  const look = (id: string) => page.getByTestId(id).evaluate((node) => ({ radius: parseFloat(getComputedStyle(node).borderTopLeftRadius), height: node.getBoundingClientRect().height }))
+  const round = await look("button-shape-round")
+  expect(round.radius).toBeGreaterThanOrEqual(round.height / 2 - 0.5)
+  expect((await look("button-shape-own")).radius).toBeCloseTo(8, 0)
+})

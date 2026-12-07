@@ -2062,9 +2062,15 @@ function ActionsMetricsProbe() {
         <Button testID="actions-metrics-first">Continue</Button>
         <Button testID="actions-metrics-second">Not now</Button>
       </BottomActions>
+      {/* An app that chooses pills once (ThemeProvider's buttonShape): a Button with words that sets no shape is round */}
+      <ThemeProvider buttonShape="round">
+        <Button testID="button-shape-round">Continue</Button>
+        <Button shape="square" testID="button-shape-own">Continue</Button>
+      </ThemeProvider>
       {/* A pill where the Button asks for one (Android's round shape; iOS's capsule anyway) */}
       <BottomActions testID="actions-pill">
         <Button pill testID="actions-pill-button">Continue</Button>
+        <Button size="sm" shape="round" variant="solid" testID="actions-pill-small">Later</Button>
       </BottomActions>
       {/* The side on a phone 440pt wide: the kit's 36, and an app's that follows its words' line (40 there) */}
       <ThemeProvider viewportWidth={440}>

@@ -939,6 +939,8 @@ for (const platform of ["ios", "android"] as const) {
     // Telegram's main button at a screen's foot is its square 8; iOS 26's is a capsule (52 tall)
     expect(await radius("actions-metrics-first")).toBeCloseTo(platform === "ios" ? 26 : 8, 1)
     expect(await radius("actions-pill-button")).toBeCloseTo(platform === "ios" ? 26 : 24, 1)
+    // A round one of a smaller size stands the actions' height, a pill of it
+    expect(await radius("actions-pill-small")).toBeCloseTo(platform === "ios" ? 26 : 24, 1)
   })
 
   test(`floating actions' soft edge starts and eases in where their metrics say (${platform})`, async ({ page }) => {

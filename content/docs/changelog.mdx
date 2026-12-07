@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.151.0 (2026-12-07)
+
+### Added
+
+- **An app's button shape on Android** ([ThemeProvider](/react-native/components)): asked for by a teammate. `buttonShape` sets the shape of every Android [Button](/react-native/components/button) with a label that sets none of its own: `"square"` (the default), Telegram's 8dp corners, or `"round"`, a pill. An app that wants pills chooses them once, and a new button cannot come out square. A Button's own `shape` or `pill` still wins; icon, ghost and bar buttons stay round; iOS's buttons are capsules anyway. A nested ThemeProvider takes its parent's.
+
+### Changed
+
+- **Android's action sheet is Telegram's sheet of choices** ([ActionSheet](/react-native/components/action-sheet)): asked for by a teammate. The title stood 21 from the sheet's side and the rows' words 16, in one white sheet, so the two started on different lines. The sheet is now gray, its actions in a white card 12 in with 16 corners, the rows of a List: the words 20 into the card, or with icons a 64 row, each icon in a 42 circle 16 in and its words at 72. A run of destructive actions is a card of its own, 12 under the other. The big title stands over the card on the rows' line of words, 32 from the sheet's side.
+
+### Fixed
+
+- **A round bottom action of a smaller size** ([BottomActions](/react-native/components/bottom-actions)): Codex on 0.150.0. On Android a `pill` or `shape="round"` [Button](/react-native/components/button) of a smaller size took the 48 height of the actions but kept its own size's corners, so it stopped being a pill. A round action is now a pill of the actions' height whatever its size.
+
+---
+
 ## @plexui/react-native 0.150.0 (2026-12-07)
 
 ### Changed

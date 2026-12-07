@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, ty
 import { AccessibilityInfo, PixelRatio, Platform, type TextStyle, useColorScheme, useWindowDimensions } from "react-native"
 import { normalizeCssColor } from "./cssColor"
 import { materialColors } from "./material"
-import type { BrandTheme, ColorScheme, FontFamilies, FontWeightName, PlatformStyle, SelectionColor, Theme, ThemeColors } from "./types"
+import type { BrandTheme, ButtonShape, ColorScheme, FontFamilies, FontWeightName, PlatformStyle, SelectionColor, Theme, ThemeColors } from "./types"
 
 export type ThemeProviderProps = {
   /** `"system"` follows the device. A nested ThemeProvider takes its parent's. @default "system" */
@@ -23,6 +23,13 @@ export type ThemeProviderProps = {
    * @default "primary" on iOS, "accent" on Android (as the web's Android look)
    */
   selectionColor?: SelectionColor
+  /**
+   * The shape of every Android Button with words that sets none of its own (`shape` or `pill`): `square`, Telegram's
+   * main button with 8dp corners, or `round`, a pill as Telegram's pill buttons, so an app chooses pills once. Icon
+   * buttons, ghost buttons and a bar's buttons stay round, and iOS's buttons are capsules anyway. A nested
+   * ThemeProvider takes its parent's. @default "square"
+   */
+  buttonShape?: ButtonShape
   /**
    * The product's brand: colors, faces and radii over the Plex UI defaults. A nested ThemeProvider keeps its
    * parent's brand and lays its own over it; `null` draws its subtree in Plex UI's own colors and radii, not the
@@ -80,6 +87,7 @@ type ThemeSettings = {
   scheme: ColorScheme | "system"
   platform: PlatformStyle
   selectionColor: SelectionColor | undefined
+  buttonShape: ButtonShape | undefined
   overrides: Record<string, string> | undefined
   fonts: FontFamilies | undefined
   viewportWidth: number | undefined
@@ -377,8 +385,9 @@ export function createTheme(options: {
   fonts?: FontFamilies
   reducedMotion?: boolean
   selectionColor?: SelectionColor
+  buttonShape?: ButtonShape
 }): Theme {
-  const { resolver, scheme, platform, fonts, reducedMotion = false, selectionColor = "primary" } = options
+  const { resolver, scheme, platform, fonts, reducedMotion = false, selectionColor = "primary", buttonShape = "square" } = options
   const token = (name: string) => resolver.get(name, scheme)
   const color = (name: string, fallback = "transparent") => {
     const value = token(name)
@@ -397,6 +406,7 @@ export function createTheme(options: {
     isIOS: platform === "ios",
     isAndroid: platform === "android",
     selectionColor,
+    buttonShape,
     reducedMotion,
     token,
     color,
@@ -473,7 +483,7 @@ export function createTheme(options: {
  * Gives its children the Plex UI theme: tokens resolved from @plexui/styles for the scheme, the brand and a phone,
  * and the platform the components draw. Nest one to theme a part of a screen (a dark sheet on a light page).
  */
-export function ThemeProvider({ scheme, platform, selectionColor, brand, fonts: fontsProp, viewportWidth, children }: ThemeProviderProps) {
+export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, brand, fonts: fontsProp, viewportWidth, children }: ThemeProviderProps) {
   // A nested provider starts from its parent: a dark sheet on a light page keeps the page's platform, brand and faces
   const parent = useContext(ThemeSettingsContext)
   const system = useColorScheme()
@@ -506,6 +516,7 @@ export function ThemeProvider({ scheme, platform, selectionColor, brand, fonts: 
   // The color a provider was given (or its parent's); unset, iOS takes the ink and Android its accent
   const chosenSelection = selectionColor ?? parent?.selectionColor
   const selection: SelectionColor = chosenSelection ?? (resolvedPlatform === "android" ? "accent" : "primary")
+  const shape = buttonShape ?? parent?.buttonShape
   const theme = useMemo(
     () =>
       createTheme({
@@ -515,19 +526,21 @@ export function ThemeProvider({ scheme, platform, selectionColor, brand, fonts: 
         fonts: JSON.parse(facesKey) ?? undefined,
         reducedMotion,
         selectionColor: selection,
+        buttonShape: shape,
       }),
-    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection],
+    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape],
   )
   const settings = useMemo<ThemeSettings>(
     () => ({
       scheme: wantedScheme,
       platform: resolvedPlatform,
       selectionColor: chosenSelection,
+      buttonShape: shape,
       overrides: JSON.parse(overridesKey) ?? undefined,
       fonts: JSON.parse(facesKey) ?? undefined,
       viewportWidth: viewportWidth ?? parent?.viewportWidth,
     }),
-    [wantedScheme, resolvedPlatform, chosenSelection, overridesKey, facesKey, viewportWidth, parent?.viewportWidth],
+    [wantedScheme, resolvedPlatform, chosenSelection, shape, overridesKey, facesKey, viewportWidth, parent?.viewportWidth],
   )
   return (
     <ThemeSettingsContext.Provider value={settings}>

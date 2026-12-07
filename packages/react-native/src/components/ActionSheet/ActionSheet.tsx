@@ -5,10 +5,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { Glass } from "../../internal/Glass"
 import { glassOpacity, iosDim, OpenedOnce, Overlay, useRestored } from "../../internal/Overlay"
-import { dangerText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
+import { avatarColors } from "../Avatar/Avatar"
 import { BottomSheetBase } from "../BottomSheet/BottomSheet"
 import { IconDefaultsProvider } from "../Icon/createIcon"
+import { List, ListItem, useListMetrics } from "../List/List"
 import { measure, type MenuAnchor, type Measurable } from "../Menu/Menu"
 import { Text } from "../Text/Text"
 
@@ -44,9 +45,10 @@ export type ActionSheetProps = {
  * UIAlertController's `.actionSheet` on an iPhone: with a `source`, a glass panel at that control (as the web's
  * Popover "Confirmation"), its 48pt capsule actions under the title and message, no Cancel, closed by a tap outside;
  * with no source, the same panel in the middle of the screen, Cancel its last capsule (as the web's alert Dialog with a
- * stacked footer). Android Telegram's sheet of items: the sheet's 36x4 grip 12 under its top, the title Telegram's big one (20
- * Medium in the text color, 21 in, in a 48dp row 6 over and 8 under it) with a message in 14 gray under it, then its
- * items (48dp rows of Regular 16, the icon in a 56dp slot in the ink, gray at night, the text 16 in with no icons).
+ * stacked footer). Android Telegram's sheet of choices: its gray sheet with the 36x4 grip 12 under its top, the items in
+ * a white card 12 in with 16 corners (a destructive run a card of its own, as a screen's groups), List's rows: the words
+ * 20 in, or a 42 round icon 16 in with the words at 72 in a 64 row. The title Telegram's big one (20 Medium in the text
+ * color) over the card on its rows' words' line, with a message in 14 gray under it.
  */
 export function ActionSheet(props: ActionSheetProps) {
   // An action sheet never opened renders nothing of its own: a screen holding several costs none of them until one opens
@@ -90,6 +92,7 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
     close()
   }
   const ids = { title: useId(), message: useId() }
+  const list = useListMetrics()
   // The source's place, measured as the sheet opens (and again when the window turns)
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
   // A source that measures to nothing (no view yet, or one with no size): the sheet stands in the middle instead
@@ -133,22 +136,29 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
   if (theme.isAndroid) {
     const m = theme.material
     const icons = actions.some((action) => action.icon)
+    // The items in cards, as a screen's groups: a run of destructive ones a card of its own
+    const groups: { action: ActionSheetAction; index: number }[][] = []
+    actions.forEach((action, index) => {
+      const last = groups[groups.length - 1]
+      if (last != null && !!last[0].action.destructive === !!action.destructive) last.push({ action, index })
+      else groups.push([{ action, index }])
+    })
     return (
       <BottomSheetBase
         open={open}
         onOpenChange={onOpenChange}
         testID={testID}
-        contentStyle={styles.androidList}
+        grouped
         aria-label={typeof title === "string" ? title : undefined}
         // With reduced motion the exit is at once either way
         exit={quick && !theme.reducedMotion ? ANDROID_PICK_EXIT : undefined}
         onExited={runPicked}
         androidClose={false}
       >
-        {/* Telegram's big sheet title (BottomSheet's bigTitle): 20 Medium in the text color, 21 in, in a 48dp row 6 over and
-            8 under it; a message under it in 14 gray */}
+        {/* Telegram's big sheet title (BottomSheet's bigTitle): 20 Medium in the text color, on the rows' words' line, in
+            a 48dp row 6 under the grip's room and 8 over the card; a message under it in 14 gray */}
         {title != null || message != null ? (
-          <View style={styles.androidHeader}>
+          <View style={[styles.androidHeader, { paddingHorizontal: list.rowInset }]}>
             {title != null ? (
               <Text nativeID={ids.title} accessibilityRole="header" color={m.onSurface} weight="medium" style={styles.androidTitle}>
                 {title}
@@ -161,40 +171,40 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
             ) : null}
           </View>
         ) : null}
-        {actions.map((action, index) => {
-          const color = action.destructive ? dangerText(theme) : m.onSurface
-          return (
-            <Pressable
-              // Two actions may share a label: each keeps its place in `actions`
-              key={index}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !!action.disabled }}
-              disabled={action.disabled}
-              onPress={() => pick(action)}
-              testID={action.testID}
-              style={({ pressed }) => [
-                styles.androidRow,
-                icons ? null : styles.androidRowText,
-                { opacity: action.disabled ? 0.5 : 1 },
-                pressed ? { backgroundColor: theme.scheme === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.06)" } : null,
-              ]}
-            >
-              {icons ? (
-                <View style={styles.androidIcon}>
-                  {action.icon ? (
-                    // A sheet row's icon: the ink (#1A1D21), a gray (#8C8C8C) at night
-                    <IconDefaultsProvider size={24} color={action.destructive ? dangerText(theme) : theme.scheme === "dark" ? theme.colors.labelSecondary : m.onSurface}>
-                      {action.icon}
-                    </IconDefaultsProvider>
-                  ) : null}
-                </View>
-              ) : null}
-              <Text color={color} style={styles.androidLabel}>
-                {action.label}
-              </Text>
-            </Pressable>
-          )
-        })}
+        <View style={{ gap: list.sectionGap }}>
+          {groups.map((group) => (
+            <List key={group[0].index}>
+              {group.map(({ action, index }) => {
+                // Telegram's choice with a round icon: the symbol in a 42 circle of the soft fill (the danger's for a
+                // destructive one); an item with none keeps the circle's room, so the words stay on one line
+                const circle = avatarColors(theme, action.destructive ? "danger" : "secondary", "soft")
+                return (
+                  <ListItem
+                    // Two actions may share a label: each keeps its place in `actions`
+                    key={index}
+                    label={action.label}
+                    destructive={action.destructive}
+                    disabled={action.disabled}
+                    onPress={() => pick(action)}
+                    testID={action.testID}
+                    leadingSize={icons ? ANDROID_ICON_CIRCLE : undefined}
+                    leading={
+                      icons ? (
+                        <View style={[styles.androidCircle, action.icon ? { backgroundColor: circle.background } : null]}>
+                          {action.icon ? (
+                            <IconDefaultsProvider size={24} color={circle.text}>
+                              {action.icon}
+                            </IconDefaultsProvider>
+                          ) : null}
+                        </View>
+                      ) : undefined
+                    }
+                  />
+                )
+              })}
+            </List>
+          ))}
+        </View>
       </BottomSheetBase>
     )
   }
@@ -331,6 +341,9 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
   )
 }
 
+/** Telegram's round icon in a sheet of choices, in dp. */
+const ANDROID_ICON_CIRCLE = 42
+
 /** How fast Android's menu sheet leaves after an item's tap, in ms. */
 const ANDROID_PICK_EXIT = 180
 
@@ -354,14 +367,9 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
   },
   iosLabel: { fontSize: 17, lineHeight: 22, textAlign: "center" },
-  androidList: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 8 },
-  androidHeader: { minHeight: 48, justifyContent: "center", paddingHorizontal: 21, paddingTop: 6, paddingBottom: 8, gap: 4 },
+  // The title's row under the grip's room (the content's 4 and 2 more), 8 over the card
+  androidHeader: { minHeight: 48, justifyContent: "center", paddingTop: 2, paddingBottom: 8, gap: 4 },
   androidTitle: { fontSize: 20, lineHeight: 24 },
   androidMessage: { fontSize: 14, lineHeight: 18 },
-  // Android's sheet row: 48dp, the icon centered in a 56dp slot at the start, the text 16 past it (72 in), or
-  // 16 in with no icons
-  androidRow: { minHeight: 48, flexDirection: "row", alignItems: "center", paddingEnd: 21, paddingVertical: 6 },
-  androidRowText: { paddingStart: 16, paddingEnd: 16 },
-  androidIcon: { width: 56, marginEnd: 16, alignItems: "center" },
-  androidLabel: { flexShrink: 1, fontSize: 16, lineHeight: 20 },
+  androidCircle: { width: ANDROID_ICON_CIRCLE, height: ANDROID_ICON_CIRCLE, borderRadius: ANDROID_ICON_CIRCLE / 2, alignItems: "center", justifyContent: "center" },
 })

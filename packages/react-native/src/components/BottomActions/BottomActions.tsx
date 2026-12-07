@@ -212,9 +212,12 @@ export function BottomActions({ children, floating = false, background = "soft",
     // 27.2's disabled `.glassProminent`
     // A brand's accent button keeps its own height and corners (`--button-accent-height`, `--button-accent-radius`)
     const own = props.color === "accent" && theme.token("--button-accent-height") != null ? theme.length("--button-accent-height") : height
-    // iOS: a capsule. Android: the Button's own shape, Telegram's main button at a screen's foot (8dp corners, a pill
-    // where the Button asks for one); a brand's accent radius is the Button's own there too
-    const corner = android ? null : props.color === "accent" && theme.token("--button-accent-radius") != null ? Math.min(theme.length("--button-accent-radius"), own / 2) : own / 2
+    // iOS: a capsule. Android: the Button's own shape, Telegram's main button at a screen's foot (its 8dp corners), or
+    // a pill where the Button is round (`pill`, `shape="round"`, a ghost, the app's `buttonShape`), a pill of the
+    // actions' height whatever the Button's size. A brand's accent radius stands over both
+    const round = props.shape != null ? props.shape === "round" : !!props.pill || !!props.uniform || (second?.variant ?? props.variant) === "ghost" || theme.buttonShape === "round"
+    const corner =
+      props.color === "accent" && theme.token("--button-accent-radius") != null ? Math.min(theme.length("--button-accent-radius"), own / 2) : !android || round ? own / 2 : null
     // The main floating action on iOS 26 is prominent glass (`.glassProminent`): its color with the glass rim
     const main = !second && floating && !android && (props.variant ?? "solid") === "solid" ? { mobileMaterial: props.mobileMaterial ?? ("glass" as const) } : null
     const button = cloneElement(child as ReactElement<ButtonProps>, {

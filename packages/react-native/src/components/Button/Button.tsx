@@ -43,8 +43,9 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   pill?: boolean
   /**
    * The shape on Android: 8dp corners (`square`), Telegram's main button, or a pill (`round`), as its round screens draw
-   * it. By default a filled, tinted or outlined button with a label is square; an icon button (`uniform`), a text
-   * button (`ghost`) and a `pill` are round, as Telegram's icon buttons and its dialogs' answers.
+   * it. By default a filled, tinted or outlined button with a label takes ThemeProvider's `buttonShape` (`square`
+   * unless the app chooses pills); an icon button (`uniform`), a text button (`ghost`) and a `pill` are round, as
+   * Telegram's icon buttons and its dialogs' answers.
    */
   shape?: "round" | "square"
   /**
@@ -686,7 +687,8 @@ function ButtonBody({
   const bar = useContext(BarItemContext)
   const onGlass = useContext(GlassSurfaceContext)
   // A pill, an icon button and a text button are round on Android; a button with a label and a fill square
-  const shape = shapeProp ?? (pill || uniform || variant === "ghost" ? "round" : "square")
+  // Unset, an icon, a ghost or a pill is round and one with words takes the app's choice (ThemeProvider's `buttonShape`)
+  const shape = shapeProp ?? (pill || uniform || variant === "ghost" ? "round" : theme.buttonShape)
   const sized = buttonMetrics(theme, size, shape, uniform)
   const base: Metrics = {
     ...sized,

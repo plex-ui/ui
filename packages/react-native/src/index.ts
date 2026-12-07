@@ -3,6 +3,7 @@
 export { ThemeProvider, createTheme, defaultPlatform, interFonts, robotoFonts, useTheme, type PlatformFonts, type ThemeProviderProps } from "./theme/ThemeProvider"
 export type {
   BrandTheme,
+  ButtonShape,
   ColorScheme,
   FontFamilies,
   FontWeightName,
