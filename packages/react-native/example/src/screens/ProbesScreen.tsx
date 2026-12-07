@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, CommentPin, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -1295,7 +1295,57 @@ function LateProbes() {
       <FooterCountProbe />
       <ComposerAttachmentProbe />
       <AttachmentProbe />
+      <CommentPinProbe />
     </>
+  )
+}
+
+/** Comment pins on a phone's screen: three threads (one new at its top, one read at its right edge, one resolved), the new comment's spot and a pin held open */
+const PIN_THREADS = [
+  { id: "title", x: 0.3, y: 0.04, tone: "new" as const, people: ["Ada Lovelace", "Ben Ito", "Chloé Martin", "Dev Patel"], text: "The title wraps on a small phone." },
+  { id: "button", x: 0.94, y: 0.5, tone: "read" as const, people: ["Ben Ito"], text: "This button reads as a link." },
+  { id: "list", x: 0.42, y: 0.78, tone: "resolved" as const, people: ["Chloé Martin", "Ada Lovelace"], text: "The list lost its separators." },
+]
+
+function PinPeople({ people, most }: { people: string[]; most?: number }) {
+  const shown = most ? people.slice(0, most) : people
+  const more = people.length - shown.length
+  return (
+    <AvatarGroup size={24}>
+      {shown.map((person) => (
+        <Avatar key={person} name={person} person={person} />
+      ))}
+      {more > 0 ? <Avatar overflowCount={more} /> : null}
+    </AvatarGroup>
+  )
+}
+
+function CommentPinProbe() {
+  const theme = useTheme()
+  const [open, setOpen] = useState<string | null>("title")
+  return (
+    <View testID="pin-box" style={{ width: 240, height: 420, alignSelf: "center", marginVertical: 24, borderRadius: 28, borderWidth: 1, borderColor: theme.colors.border }}>
+      {PIN_THREADS.map((thread) => (
+        <CommentPin
+          key={thread.id}
+          x={thread.x}
+          y={thread.y}
+          tone={thread.tone}
+          selected={open === thread.id}
+          dimmed={open != null && open !== thread.id}
+          accessibilityLabel={`Comment by ${thread.people[0]}: ${thread.text}`}
+          card={{ people: <PinPeople people={thread.people} />, author: thread.people[0], time: "2m", text: thread.text, replies: "1 reply" }}
+          onPress={() => setOpen(open === thread.id ? null : thread.id)}
+          testID={`pin-${thread.id}`}
+        >
+          <PinPeople people={thread.people} most={2} />
+        </CommentPin>
+      ))}
+      <CommentPin x={0.5} y={0.5} tone="new" accessibilityLabel="The new comment's spot" testID="pin-draft" />
+      <CommentPin x={0.08} y={0.62} expanded accessibilityLabel="Comment by Dev Patel" card={{ author: "Dev Patel", text: "Held open." }} testID="pin-held">
+        <PinPeople people={["Dev Patel"]} />
+      </CommentPin>
+    </View>
   )
 }
 

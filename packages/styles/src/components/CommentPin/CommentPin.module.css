@@ -11,6 +11,8 @@
   --comment-pin-shift-x: 0%;
   --comment-pin-shift-y: -100%;
   --comment-pin-origin: left bottom;
+  /* The people's rings are its fill, which they stand in */
+  --avatar-group-cutout-color: var(--comment-pin-background-shown);
 
   position: absolute;
   box-sizing: border-box;
@@ -90,23 +92,64 @@ button.CommentPin[data-selected]:focus-visible {
   opacity: var(--comment-pin-dimmed-opacity);
 }
 
+/* Open, the pin stays where it is under the pointer, empty: its people hidden under the card (a press that began on
+   them still ends on it), its fill and shadow the card's */
 .CommentPin[data-open] {
   z-index: 1;
-  max-width: var(--comment-pin-card-max-width);
+  background: transparent;
+  box-shadow: none;
 }
 
-/* The card it opens into: the people, a name and a time, the words to a few lines, the replies */
+.CommentPin[data-open] > :not(.Card) {
+  visibility: hidden;
+}
+
+button.CommentPin[data-open]:focus-visible {
+  outline: none;
+}
+
+button.CommentPin[data-open]:focus-visible > .Card {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+/* The card it opens into, its sharp corner on the pin's spot: the people, a name and a time, the words to a few lines,
+   the replies. Placed by the pin (over it, or reaching the other way where that has more room) */
 .Card {
+  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: var(--comment-pin-card-gap);
   box-sizing: border-box;
   width: max-content;
-  max-width: 100%;
-  padding: var(--comment-pin-card-padding);
+  min-width: var(--comment-pin-size);
+  min-height: var(--comment-pin-size);
+  max-width: var(--comment-pin-card-max-width);
+  padding: calc(var(--comment-pin-padding) + var(--comment-pin-card-padding));
+  border-radius: var(--comment-pin-radius);
+  background: var(--comment-pin-background-shown);
+  color: var(--comment-pin-color-shown);
+  box-shadow: var(--comment-pin-shadow);
   font-size: var(--font-text-xs-size);
   line-height: var(--font-text-xs-line-height);
+  text-align: start;
+}
+
+.Card[data-corner="bottom-left"] {
+  border-bottom-left-radius: 0;
+}
+
+.Card[data-corner="bottom-right"] {
+  border-bottom-right-radius: 0;
+}
+
+.Card[data-corner="top-left"] {
+  border-top-left-radius: 0;
+}
+
+.Card[data-corner="top-right"] {
+  border-top-right-radius: 0;
 }
 
 .Author {

@@ -116,6 +116,8 @@ describe("CommentPin parity", () => {
 
     expect(vue).toEqual(react)
     expect(react[0]).toContain("data-open")
+    // Open, its people stay in it beside the card's (hidden): a press begun on them still ends on the pin
+    expect(react[0].match(/data-person="Ada"/g)).toHaveLength(2)
     expect(react[0]).toContain("The title wraps on a small phone.")
     expect(react[0]).toContain("3 replies")
     expect(react[0]).toContain('title="7 December, 10:02"')
@@ -123,6 +125,55 @@ describe("CommentPin parity", () => {
     expect(react[2]).toContain("data-open")
     expect(react[3]).not.toContain("data-open")
     expect(react[3]).toContain("data-selected")
+  })
+
+  test("an open card the clipping box would cut turns to the side with more room, across and down, no wider than the room or its token", async () => {
+    // A clipping box 240 by 420 (1000 wide for one), the pin 32 square over its spot and to its right, the card's own size
+    // 200 by 90 (jsdom spreads no overflow shorthand, so both axes are set)
+    let clipWidth = 240
+    const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top, toJSON: () => ({}) })
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.dataset.clip != null) return rect(0, 0, clipWidth, 420) as DOMRect
+      if (this.dataset.tone != null) {
+        const spotX = (parseFloat(this.style.left) / 100) * clipWidth
+        const spotY = (parseFloat(this.style.top) / 100) * 420
+        return rect(spotX, spotY - 32, 32, 32) as DOMRect
+      }
+      if (this.dataset.corner != null) return rect(0, 0, 200, 90) as DOMRect
+      return rect(0, 0, 0, 0) as DOMRect
+    })
+    const cases: Array<[number, number, number, string, string | null]> = [
+      [240, 0.8, 0.5, "bottom-right", "min(var(--comment-pin-card-max-width), 192px)"],
+      [240, 0.3, 0.12, "top-left", "min(var(--comment-pin-card-max-width), 168px)"],
+      [1000, 0.85, 0.5, "bottom-right", null],
+      [1000, 0.3, 0.5, "bottom-left", null],
+    ]
+    const read = () => {
+      const shown = document.querySelector<HTMLElement>("[data-open] > [data-corner]")
+      return shown ? `${shown.dataset.corner} ${shown.style.maxWidth || null}` : "closed"
+    }
+    try {
+      for (const [width, x, y, corner, maxWidth] of cases) {
+        clipWidth = width
+        const props = { "x": x, "y": y, "aria-label": "Comment by Ada", card }
+        render(createElement("div", { "data-clip": "", "style": { overflowX: "hidden", overflowY: "hidden" } }, createElement(RPin, props, people(["Ada"]))))
+        fireEvent.mouseEnter(document.querySelector("button")!)
+        await act(async () => {})
+        const react = read()
+        cleanup()
+        const { unmount } = mountVue((): VNode => h("div", { "data-clip": "", "style": { overflowX: "hidden", overflowY: "hidden" } }, [h(CommentPin as never, props, () => vuePeople(["Ada"]))]))
+        await flushVue()
+        await settle()
+        fireEvent.mouseEnter(document.querySelector("button")!)
+        await flushVue()
+        await flushVue()
+        const vue = read()
+        unmount()
+        expect([react, vue]).toEqual([`${corner} ${maxWidth}`, `${corner} ${maxWidth}`])
+      }
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   test("a press reaches the caller in both", async () => {

@@ -59,6 +59,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'empty-message': () => import('./EmptyMessageDemos'),
   'media-mark': () => import('./MediaMarkDemos'),
   attachment: () => import('./AttachmentDemos'),
+  'comment-pin': () => import('./CommentPinDemos'),
   'image-viewer': () => import('./ImageViewerDemos'),
   'page-control': () => import('./PageControlDemos'),
   pager: () => import('./PagerDemos'),

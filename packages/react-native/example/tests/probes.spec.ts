@@ -2821,6 +2821,59 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
+for (const platform of ["ios", "android"] as const) {
+  test(`comment pins: the sharp corner on the spot, tones, the open thread's ring, the others faded, a card on hover (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const screen = await box(page, "pin-box")
+    // The sharp corner on the spot: the first two turn at the box's top and right edge
+    const spots = { title: [0.3, 0.04, "top-left"], button: [0.94, 0.5, "bottom-right"], list: [0.42, 0.78, "bottom-left"], draft: [0.5, 0.5, "bottom-left"] } as const
+    const inner = { left: screen.x + 1, top: screen.y + 1, width: screen.width - 2, height: screen.height - 2 }
+    for (const [id, [x, y, corner]] of Object.entries(spots)) {
+      const pin = await box(page, `pin-${id}`)
+      const spotX = inner.left + x * inner.width
+      const spotY = inner.top + y * inner.height
+      expect(corner.endsWith("left") ? pin.x : pin.x + pin.width).toBeCloseTo(spotX, 0)
+      expect(corner.startsWith("top") ? pin.y : pin.y + pin.height).toBeCloseTo(spotY, 0)
+      expect(pin.width).toBeGreaterThanOrEqual(32)
+      expect(pin.height).toBe(32)
+    }
+    // The corner on the spot is square, the rest round
+    const radii = await page.getByTestId("pin-button").evaluate((pin) => {
+      const look = getComputedStyle(pin)
+      return [look.borderTopLeftRadius, look.borderTopRightRadius, look.borderBottomLeftRadius, look.borderBottomRightRadius]
+    })
+    expect(radii).toEqual(["16px", "16px", "16px", "0px"])
+    // Tones: new in the info fill, read on the surface, resolved muted; the draft a mark
+    const fill = (id: string) => page.getByTestId(`pin-${id}`).evaluate((pin) => getComputedStyle(pin).backgroundColor)
+    const [fresh, read, resolved] = [await fill("title"), await fill("button"), await fill("list")]
+    expect(new Set([fresh, read, resolved]).size).toBe(3)
+    expect(read).toBe("rgb(255, 255, 255)")
+    await expect(page.getByTestId("pin-draft")).toHaveAttribute("role", "img")
+    // The open thread's ring; the others faded
+    const ringOf = (id: string) => page.getByTestId(`pin-${id}`).evaluate((pin) => [...pin.querySelectorAll("div")].some((part) => getComputedStyle(part).borderTopWidth === "2px" && getComputedStyle(part).position === "absolute"))
+    expect(await ringOf("title")).toBe(true)
+    expect(await ringOf("button")).toBe(false)
+    const opacity = (id: string) => page.getByTestId(`pin-${id}`).evaluate((pin) => getComputedStyle(pin).opacity)
+    expect([await opacity("title"), await opacity("button"), await opacity("list")]).toEqual(["1", "0.5", "0.5"])
+    // Hovered, the read pin opens into its card, whole; away, it closes
+    await expect(page.getByText("This button reads as a link.")).toHaveCount(0)
+    await page.getByTestId("pin-button").hover()
+    await expect(page.getByText("This button reads as a link.")).toBeVisible()
+    expect(await opacity("button")).toBe("1")
+    await page.mouse.move(0, 0)
+    await expect(page.getByText("This button reads as a link.")).toHaveCount(0)
+    // A pin held open shows its card without a pointer
+    await expect(page.getByText("Held open.")).toBeVisible()
+    // A press opens another thread: the ring moves
+    await page.getByTestId("pin-list").click()
+    await page.mouse.move(0, 0)
+    expect(await ringOf("list")).toBe(true)
+    expect(await ringOf("title")).toBe(false)
+    expect([await opacity("title"), await opacity("list")]).toEqual(["0.5", "1"])
+  })
+}
+
 /** A sheet's page, frame by frame from the next frame for `ms`: its offset from the sheet's left, its opacity, and where each confirm stands. */
 const sampleSheetPage = (page: Page, ms = 700) =>
   page.evaluate(

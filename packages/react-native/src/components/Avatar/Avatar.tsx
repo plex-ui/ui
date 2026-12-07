@@ -319,6 +319,9 @@ function LettersText({ text, size, fontSize, color }: { text: string; size: numb
  */
 const AvatarCutContext = createContext<{ x: number; y: number; r: number } | null>(null)
 
+/** The fill a group stands on where it is not the screen's (a comment pin's): its rings' color unless it sets its own */
+export const AvatarRingContext = createContext<string | null>(null)
+
 /**
  * The picture. Android fades it in over `fade` ms, linear, once it has loaded: a device's Image does it itself (its
  * own fade is 300ms), elsewhere the picture's opacity runs. Left out, the platform's own way stays.
@@ -375,6 +378,7 @@ export type AvatarGroupProps = {
  */
 export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: spacingProp, cutoutWidth, accessibilityLabel, testID, style }: AvatarGroupProps) {
   const theme = useTheme()
+  const standsOn = useContext(AvatarRingContext)
   const size = sizeProp ?? theme.length("--avatar-size", 28)
   const cutout = cutoutWidth ?? theme.length("--avatar-group-cutout-width", 3)
   const spacing = spacingProp ?? theme.length("--avatar-group-spacing", -8)
@@ -402,8 +406,8 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: sp
     )
   }
   // The web's `--avatar-group-cutout-color` is its surface, a card's gray at night: on a phone's screen the ring would
-  // draw a gray outline round each avatar, so it is the screen's own background
-  const ring = cutoutColor ?? theme.colors.background
+  // draw a gray outline round each avatar, so it is the screen's own background, or the fill it stands in (a pin's)
+  const ring = cutoutColor ?? standsOn ?? theme.colors.background
   return (
     // The group's box is the avatars' own, as the web's: the rings stand over its edges
     <View accessibilityRole="list" accessibilityLabel={accessibilityLabel} testID={testID} style={[styles.group, style]}>

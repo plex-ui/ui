@@ -1,4 +1,4 @@
-import { defineComponent, h, mergeProps, nextTick, ref, watch, type CSSProperties, type PropType, type VNodeChild } from "vue"
+import { defineComponent, h, mergeProps, ref, watch, type CSSProperties, type PropType, type VNodeChild } from "vue"
 import s from "@plexui/styles/components/CommentPin/CommentPin.module.css"
 
 // Vue port of packages/ui/src/components/CommentPin/CommentPin.tsx: a drop with one sharp corner at a spot on a picture
@@ -31,18 +31,54 @@ export function commentPinCorner(x: number, y: number): CommentPinCorner {
   return `${y < COMMENT_PIN_EDGE.top ? "top" : "bottom"}-${x > COMMENT_PIN_EDGE.right ? "right" : "left"}`
 }
 
+type Bounds = { left: number; right: number; top: number; bottom: number }
+type CardFit = { corner: CommentPinCorner; width?: number }
+
 /** The edges that would cut an open card: the nearest box that clips what overflows it, else the window's */
-function clipOf(node: HTMLElement): { left: number; right: number } {
+function clipOf(node: HTMLElement): Bounds {
   const view = node.ownerDocument.defaultView
   let at = node.parentElement
   while (at && view) {
-    if (view.getComputedStyle(at).overflowX !== "visible") {
-      const { left, right } = at.getBoundingClientRect()
-      return { left, right }
+    const look = view.getComputedStyle(at)
+    if (look.overflowX !== "visible" || look.overflowY !== "visible") {
+      const { left, right, top, bottom } = at.getBoundingClientRect()
+      return { left, right, top, bottom }
     }
     at = at.parentElement
   }
-  return { left: 0, right: node.ownerDocument.documentElement.clientWidth }
+  const page = node.ownerDocument.documentElement
+  return { left: 0, right: page.clientWidth, top: 0, bottom: page.clientHeight }
+}
+
+/**
+ * Where an open card stands: its corner on the pin's spot, reaching across and up or down as the pin does, or to the
+ * other side where that has more room and its own would cut it; no wider than the room it reaches into.
+ */
+function fitCard(corner: CommentPinCorner, pin: Bounds, card: { width: number; height: number }, clip: Bounds): CardFit {
+  const spotX = corner.endsWith("left") ? pin.left : pin.right
+  const spotY = corner.startsWith("bottom") ? pin.bottom : pin.top
+  const room = { right: clip.right - spotX, left: spotX - clip.left, up: spotY - clip.top, down: clip.bottom - spotY }
+  let across: "left" | "right" = corner.endsWith("left") ? "right" : "left"
+  const otherAcross = across === "right" ? "left" : "right"
+  if (card.width > room[across] && room[otherAcross] > room[across]) across = otherAcross
+  let upright: "up" | "down" = corner.startsWith("bottom") ? "up" : "down"
+  const otherUpright = upright === "up" ? "down" : "up"
+  if (card.height > room[upright] && room[otherUpright] > room[upright]) upright = otherUpright
+  return {
+    corner: `${upright === "up" ? "bottom" : "top"}-${across === "right" ? "left" : "right"}`,
+    width: card.width > room[across] ? Math.max(0, Math.floor(room[across])) : undefined,
+  }
+}
+
+/** The card's place in the pin, its corner on the pin's (the spot): over the pin, or reaching out past it the other way */
+function cardPlace(pin: CommentPinCorner, card: CommentPinCorner, width: number | undefined): CSSProperties {
+  const [pinDown, pinAcross] = pin.split("-")
+  const [cardDown, cardAcross] = card.split("-")
+  return {
+    ...(cardAcross === "left" ? { left: pinAcross === "left" ? 0 : "100%" } : { right: pinAcross === "right" ? 0 : "100%" }),
+    ...(cardDown === "top" ? { top: pinDown === "top" ? 0 : "100%" } : { bottom: pinDown === "bottom" ? 0 : "100%" }),
+    ...(width != null ? { maxWidth: `min(var(--comment-pin-card-max-width), ${width}px)` } : null),
+  }
 }
 
 const CommentPinComponent = defineComponent({
@@ -70,37 +106,32 @@ const CommentPinComponent = defineComponent({
   setup(props, { attrs, slots }) {
     const hovered = ref(false)
     const box = ref<HTMLElement | null>(null)
-    const fit = ref<{ left: boolean; width: number } | null>(null)
+    const cardBox = ref<HTMLElement | null>(null)
+    const fit = ref<CardFit | null>(null)
     const opened = () => !!props.card && !props.selected && hovered.value
     const cornerOf = () => props.corner ?? commentPinCorner(props.x, props.y)
-    // An open card the edge of what clips it would cut opens to the side with more room, no wider than that room
+    // The open card stands on the spot too, turned to the side with more room (across and up or down) where the edge
+    // of what clips it would cut it, no wider than that room. The pin stays where it is under the pointer, empty
     watch(
       () => [opened(), cornerOf()] as const,
-      async ([open, corner]) => {
-        fit.value = null
-        if (!open) return
-        await nextTick()
-        const own = box.value?.getBoundingClientRect()
-        const parent = box.value ? clipOf(box.value) : null
-        if (!own || !parent || (own.left >= parent.left && own.right <= parent.right)) return
-        const at = corner.endsWith("right") ? own.right : own.left
-        fit.value = { left: at - parent.left > parent.right - at, width: Math.max(at - parent.left, parent.right - at) }
+      ([open, corner]) => {
+        const pin = box.value?.getBoundingClientRect()
+        const shown = cardBox.value?.getBoundingClientRect()
+        fit.value = open && pin && shown && box.value ? fitCard(corner, pin, shown, clipOf(box.value)) : null
       },
       { flush: "post" },
     )
     return () => {
       const open = opened()
       const corner = cornerOf()
-      const shown = open && fit.value ? (`${corner.split("-")[0]}-${fit.value.left ? "right" : "left"}` as CommentPinCorner) : corner
       const place: CSSProperties = {
         left: `${props.x * 100}%`,
         top: `${props.y * 100}%`,
         ...(props.scale !== 1 ? ({ "--comment-pin-scale": 1 / props.scale } as CSSProperties) : null),
-        ...(open && fit.value ? { maxWidth: `${fit.value.width}px` } : null),
       }
       const data = {
         "data-tone": props.tone,
-        "data-corner": shown,
+        "data-corner": corner,
         "data-selected": props.selected ? "" : undefined,
         "data-dimmed": props.dimmed ? "" : undefined,
         "data-open": open ? "" : undefined,
@@ -108,17 +139,23 @@ const CommentPinComponent = defineComponent({
       const base = { class: s.CommentPin, style: place, ...data }
       if (!props.onClick && !props.card) return h("span", mergeProps(base, attrs, { role: "img" }), slots.default?.())
       const card = props.card
+      const cardCorner = fit.value?.corner ?? corner
+      // Open, the people stay, hidden under the card: a press that began on them as the card opened under the pointer
+      // (a tap's mouseenter) still ends on the pin
       const content: VNodeChild =
         open && card
-          ? h("span", { class: s.Card }, [
-              slots["card-people"]?.(),
-              h("span", null, [
-                h("span", { class: s.Author }, card.author),
-                card.time != null ? [" ", h("span", { class: s.Time, title: card.timeTitle }, card.time)] : null,
+          ? [
+              slots.default?.(),
+              h("span", { "ref": cardBox, "class": s.Card, "data-corner": cardCorner, "style": cardPlace(corner, cardCorner, fit.value?.width) }, [
+                slots["card-people"]?.(),
+                h("span", null, [
+                  h("span", { class: s.Author }, card.author),
+                  card.time != null ? [" ", h("span", { class: s.Time, title: card.timeTitle }, card.time)] : null,
+                ]),
+                h("span", { class: s.Text }, card.text),
+                card.replies != null ? h("span", { class: s.Replies }, card.replies) : null,
               ]),
-              h("span", { class: s.Text }, card.text),
-              card.replies != null ? h("span", { class: s.Replies }, card.replies) : null,
-            ])
+            ]
           : slots.default?.()
       return h(
         "button",

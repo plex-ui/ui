@@ -7,6 +7,29 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.67.1 (2026-12-07)
+
+`@plexui/ui` 0.67.1, `@plexui/vue` 0.47.1, `@plexui/styles` 0.17.36 and `@plexui/react-native` 0.133.0.
+
+### Added
+
+- [`CommentPin`](/react-native/components/comment-pin) (React Native): a comment left on a picture of a screen, as on the web. Asked for by a teammate.
+  - Its sharp corner stands on its spot (`x` and `y`, fractions of its parent) with no measuring. The corner turns near the parent's top or right edge (`commentPinCorner`).
+  - The thread's people sit inside, as an [`AvatarGroup`](/react-native/components/avatar) of 24, ringed in the pin's own fill.
+  - `tone`, `selected` and `dimmed` work as on the web, from the same `--comment-pin-*` tokens.
+  - A pointer over it (an iPad's, a browser's) or a keyboard's focus opens it into its `card`, and `expanded` holds it open.
+  - The pin is 32, like the web's. Its press reaches 44 on iOS and 48 on Android (`COMMENT_PIN`).
+
+### Fixed
+
+- **A tap or a quick press on a pin** ([Comment Pin](/components/comment-pin), React, Vue): it opens the pin's thread at once. Since 0.67.0 the card opening under the finger or pointer took away the people the press began on, so the press was lost and it took a second one (Codex on 0.67.0).
+- **A card turned at the edge** ([Comment Pin](/components/comment-pin), React, Vue): the card now opens on its own from the spot, and the pin stays under the pointer. Since 0.67.0 a card that turned to the other side took the whole pin with it, out from under the pointer, and it closed and opened again without end (Codex on 0.67.0).
+- **A card near the top or bottom of what clips it** ([Comment Pin](/components/comment-pin), React, Vue): it opens down or up, wherever there is more room. Before, only the sides were checked (Codex on 0.67.0).
+- **The people's rings in a pin** ([Comment Pin](/components/comment-pin), React, Vue): the ring that cuts each avatar out of the next is the pin's own fill. Since 0.67.0 it was the page's surface, a white circle round each avatar on a new or resolved pin.
+- **The card's width** ([Comment Pin](/components/comment-pin), React, Vue): an open card is no wider than `--comment-pin-card-max-width` or the room it reaches into, whichever is smaller. Since 0.67.0 a turned card took all the room on its side, past the token (Codex on 0.67.0).
+
+---
+
 ## 0.67.0 (2026-12-07)
 
 `@plexui/ui` 0.67.0, `@plexui/vue` 0.47.0, `@plexui/styles` 0.17.35 and `@plexui/react-native` 0.132.1.

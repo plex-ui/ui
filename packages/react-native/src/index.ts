@@ -131,6 +131,7 @@ export {
   type AttachmentProps,
 } from "./components/Attachment/Attachment"
 export { ImageViewer, type ImageViewerImage, type ImageViewerProps } from "./components/ImageViewer/ImageViewer"
+export { COMMENT_PIN, COMMENT_PIN_EDGE, CommentPin, commentPinCorner, type CommentPinCard, type CommentPinCorner, type CommentPinProps, type CommentPinTone } from "./components/CommentPin/CommentPin"
 export { Menu, type MenuContentProps, type MenuItemProps, type MenuProps } from "./components/Menu/Menu"
 export {
   ACCESSORY_EMOJI_PANEL,

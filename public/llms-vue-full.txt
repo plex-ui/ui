@@ -7693,7 +7693,7 @@ Props:
   - corner ("bottom-left" | "bottom-right" | "top-left" | "top-right") — The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)
   - selected (boolean) default: false — Its thread is open: the ring round it, keeping to its corners
   - dimmed (boolean) default: false — Another thread is open: it fades
-  - card ({ author, time?, timeTitle?, text, replies? }) — What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that
+  - card ({ author, time?, timeTitle?, text, replies? }) — What it opens into, hovered or focused, unless it is selected. It opens from the spot while the pin stays under the pointer. Where the edge of what clips it (or the window's) would cut it, it turns to the side with more room, across or up and down, no wider than that room or --comment-pin-card-max-width
   - scale (number) default: 1 — The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page
   - aria-label (string) — Its name: who left it and what it says
   - click ((event: MouseEvent) => void) — A press, to open its thread

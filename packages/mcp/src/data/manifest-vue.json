@@ -7082,7 +7082,7 @@
         {
           "name": "card",
           "type": "{ author, time?, timeTitle?, text, replies? }",
-          "description": "What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that"
+          "description": "What it opens into, hovered or focused, unless it is selected. It opens from the spot while the pin stays under the pointer. Where the edge of what clips it (or the window's) would cut it, it turns to the side with more room, across or up and down, no wider than that room or --comment-pin-card-max-width"
         },
         {
           "name": "scale",
@@ -8012,5 +8012,5 @@
       "docsUrl": "https://plexui.com/vue/components/table"
     }
   ],
-  "generatedAt": "2026-12-06T23:54:21.448Z"
+  "generatedAt": "2026-12-07T00:18:06.547Z"
 }

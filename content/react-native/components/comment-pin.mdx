@@ -1,0 +1,72 @@
+---
+title: Comment Pin
+description: "A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the thread's people, opening into its card."
+metaDescription: "CommentPin for React Native: a design review's pin on a screen with its sharp corner at the spot, the thread's avatars, new, read and resolved tones, a selected ring, faded pins, and a card opened by a pointer, a keyboard or held open."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Avatar, AvatarGroup, CommentPin } from "@plexui/react-native"
+
+const [open, setOpen] = useState(null)
+
+<View style={{ flex: 1 }}>
+  <ScreenUnderReview />
+  {threads.map((thread) => (
+    <CommentPin
+      key={thread.id}
+      x={thread.x}
+      y={thread.y}
+      tone={thread.tone} // "new" | "read" | "resolved"
+      selected={open === thread.id}
+      dimmed={open != null && open !== thread.id}
+      accessibilityLabel={\`Comment by \${thread.author}: \${thread.text}\`}
+      card={{ people: <People people={thread.people} />, author: thread.author, time: "2m", text: thread.text, replies: "3 replies" }}
+      onPress={() => setOpen(thread.id)}
+    >
+      <AvatarGroup size={24}>
+        <Avatar name="Ada Lovelace" person="Ada Lovelace" />
+        <Avatar name="Ben Ito" person="Ben Ito" />
+        <Avatar overflowCount={2} />
+      </AvatarGroup>
+    </CommentPin>
+  ))}
+</View>`
+
+<UsageBlock>{`import { CommentPin } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>Comments on a screen under review, as a design tool marks them: each pin stands with its sharp corner on its spot (<code>x</code> and <code>y</code>, fractions of its parent), the thread&apos;s people in it, two and a count (an <a href="/react-native/components/avatar">AvatarGroup</a> of 24). It is in the info fill while something in it is new to the reader (<code>tone=&quot;new&quot;</code>), on the surface once read, muted once resolved. Near the box&apos;s top or right edge its corner turns, so the edge does not cut it.</p>
+  <p>The pin whose thread is open has a ring (<code>selected</code>) and the others fade (<code>dimmed</code>). A pointer over it (an iPad&apos;s, a browser&apos;s) or a keyboard&apos;s focus opens it in place into its <code>card</code>: all the people, who left it and when, the words to three lines, the replies; <code>expanded</code> holds it open, as a phone shows a pin held. The pin is 32 like the web&apos;s, its press reaching 44 on iOS and 48 on Android.</p>
+</>} code={overviewCode} previewMinHeight={560}>
+  <RNExample demo="comment-pin/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: a design tool&apos;s comment pin | None: a design tool&apos;s comment pin |
+| Look | The same on both, from Plex UI&apos;s `--comment-pin-*` tokens | The same on both |
+
+## API
+
+<PropsTable data={[
+  { prop: "x", type: "number", description: "Its spot across its parent, a fraction: 0 at the left edge, 1 at the right" },
+  { prop: "y", type: "number", description: "Its spot down its parent, a fraction: 0 at the top, 1 at the bottom" },
+  { prop: "tone", type: '"new" | "read" | "resolved"', default: '"read"', description: "Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)" },
+  { prop: "corner", type: '"bottom-left" | "bottom-right" | "top-left" | "top-right"', description: "The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)" },
+  { prop: "selected", type: "boolean", default: "false", description: "Its thread is open: the ring round it, keeping to its corners" },
+  { prop: "dimmed", type: "boolean", default: "false", description: "Another thread is open: it fades" },
+  { prop: "card", type: "{ people?, author, time?, text, replies? }", description: "What it opens into under a pointer or a keyboard's focus, unless it is selected" },
+  { prop: "expanded", type: "boolean", default: "false", description: "Opens its card without a pointer" },
+  { prop: "scale", type: "number", default: "1", description: "The box's own scale (a phone drawn smaller), which the pin undoes to keep its size" },
+  { prop: "accessibilityLabel", type: "string", description: "Its name: who left it and what it says" },
+  { prop: "onPress", type: "() => void", description: "A press, to open its thread. With neither this nor card it is a mark only (role img): the spot of a comment being written" },
+  { prop: "children", type: "ReactNode", description: "The thread's people, two and a count" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />

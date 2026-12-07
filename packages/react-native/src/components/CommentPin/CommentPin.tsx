@@ -1,0 +1,235 @@
+import { useState, type ReactNode } from "react"
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
+import { useFocusRing } from "../../internal/focusRing"
+import { Pressable } from "../../internal/Pressable"
+import { useTheme } from "../../theme/ThemeProvider"
+import type { Theme } from "../../theme/types"
+import { AvatarRingContext } from "../Avatar/Avatar"
+import { Text } from "../Text/Text"
+
+/** A comment's state for its reader: something in it new, all of it read, or its thread resolved */
+export type CommentPinTone = "new" | "read" | "resolved"
+
+/** The pin's sharp corner, the one at its spot: corners of the picture, physical, as the spot is */
+export type CommentPinCorner = "bottom-left" | "bottom-right" | "top-left" | "top-right"
+
+/** What a pin opens into, hovered or focused (a pointer, a keyboard), or `expanded` */
+export type CommentPinCard = {
+  /** All the thread's people, over the rest */
+  people?: ReactNode
+  /** Who left it */
+  author: string
+  /** When, short ("2h") */
+  time?: string
+  /** The words, to three lines */
+  text: string
+  /** The replies, as you write them ("2 replies") */
+  replies?: string
+}
+
+/** A pin's least size, as the web's `--comment-pin-size` (24 avatars in its padding); its press reaches a phone's touch size */
+export const COMMENT_PIN = { size: 32 } as const
+
+/** Where a pin turns so the box's edge does not cut it, as fractions of the box: past 90% across, above 6% down */
+export const COMMENT_PIN_EDGE = { right: 0.9, top: 0.06 } as const
+
+/** The sharp corner a spot takes: over the spot and to its right, turning under it or to its left near the box's edges */
+export function commentPinCorner(x: number, y: number): CommentPinCorner {
+  return `${y < COMMENT_PIN_EDGE.top ? "top" : "bottom"}-${x > COMMENT_PIN_EDGE.right ? "right" : "left"}`
+}
+
+export type CommentPinProps = {
+  /** Its spot across the box it stands in (its parent), a fraction: 0 its left edge, 1 its right */
+  x: number
+  /** Its spot down the box, a fraction: 0 its top, 1 its bottom */
+  y: number
+  /** @default "read" */
+  tone?: CommentPinTone
+  /** The sharp corner; by default from the spot (`commentPinCorner`) */
+  corner?: CommentPinCorner
+  /** Its thread is open: the ring round it */
+  selected?: boolean
+  /** Another thread is open: it fades */
+  dimmed?: boolean
+  /** What it opens into, hovered or focused (not while it is selected: its thread is open beside it) */
+  card?: CommentPinCard
+  /** Opens its card without a pointer over it, as a phone shows it held */
+  expanded?: boolean
+  /** The box's own scale (a phone drawn smaller), which the pin undoes to keep its size */
+  scale?: number
+  /** Its name: who left it and what it says */
+  accessibilityLabel: string
+  /** A press opens its thread; with neither this nor `card` it is a mark only (the new comment's spot) */
+  onPress?: () => void
+  /** The thread's people, two and a count */
+  children?: ReactNode
+  style?: StyleProp<ViewStyle>
+  testID?: string
+}
+
+/** The pin's measures and colors from Plex UI's `--comment-pin-*` tokens, as the web's */
+function pinLook(theme: Theme, tone: CommentPinTone) {
+  const fill = {
+    new: [theme.color("--comment-pin-new-background", theme.color("--color-background-info-solid")), theme.color("--comment-pin-new-color", theme.color("--color-text-info-solid"))],
+    read: [theme.color("--comment-pin-read-background", theme.colors.surface), theme.color("--comment-pin-read-color", theme.colors.text)],
+    resolved: [theme.color("--comment-pin-resolved-background", theme.color("--color-background-secondary-solid")), theme.color("--comment-pin-resolved-color", theme.color("--color-text-secondary-solid"))],
+  }[tone]
+  const shadow = theme.token("--comment-pin-shadow") ?? theme.token("--shadow-300")
+  return {
+    background: fill[0],
+    color: fill[1],
+    // A mark, not a control: as small as on the web (a 24 avatar in its padding), its press reaching a phone's 44 or 48
+    size: COMMENT_PIN.size,
+    reach: theme.isAndroid ? 48 : 44,
+    padding: theme.length("--comment-pin-padding", 4),
+    radius: theme.length("--comment-pin-radius", 16),
+    shadow: typeof shadow === "string" ? shadow : undefined,
+    dimmed: theme.length("--comment-pin-dimmed-opacity", 0.5),
+    ring: { width: theme.length("--comment-pin-ring-width", 2), color: theme.color("--comment-pin-ring-color", theme.color("--color-ring-info")) },
+    focus: theme.color("--color-ring", theme.colors.accent),
+    card: {
+      maxWidth: theme.length("--comment-pin-card-max-width", 320),
+      padding: theme.length("--comment-pin-card-padding", 12),
+      gap: theme.length("--comment-pin-card-gap", 4),
+      lines: theme.length("--comment-pin-card-lines", 3),
+      quiet: theme.length("--comment-pin-card-quiet-opacity", 0.7),
+    },
+  }
+}
+
+/** Corners of a radius with the sharp one square */
+const cornersOf = (corner: CommentPinCorner, radius: number): ViewStyle => ({
+  borderTopLeftRadius: corner === "top-left" ? 0 : radius,
+  borderTopRightRadius: corner === "top-right" ? 0 : radius,
+  borderBottomLeftRadius: corner === "bottom-left" ? 0 : radius,
+  borderBottomRightRadius: corner === "bottom-right" ? 0 : radius,
+})
+
+/**
+ * A comment left on a picture of a screen, as a design tool's: a drop with one sharp corner at the spot, holding the
+ * thread's people, in the info fill while something in it is new to the reader, on the surface once read, muted once
+ * resolved. A ring while its thread is open, faded while another's is. Hovered or focused (a pointer, a keyboard), or
+ * `expanded`, it opens in place into its card. Its parent is the box its spot is a fraction of.
+ */
+export function CommentPin({
+  x,
+  y,
+  tone = "read",
+  corner: cornerProp,
+  selected,
+  dimmed,
+  card,
+  expanded,
+  scale = 1,
+  accessibilityLabel,
+  onPress,
+  children,
+  style,
+  testID,
+}: CommentPinProps): ReactNode {
+  const theme = useTheme()
+  const focus = useFocusRing()
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const look = pinLook(theme, tone)
+  const corner = cornerProp ?? commentPinCorner(x, y)
+  const [down, across] = corner.split("-") as ["top" | "bottom", "left" | "right"]
+  const opened = !!card && !selected && (expanded || hovered || focused)
+
+  // The sharp corner on the spot: the pin's edges from the box's, no measuring
+  const place: ViewStyle = {
+    position: "absolute",
+    ...(across === "left" ? { left: `${x * 100}%` } : { right: `${(1 - x) * 100}%` }),
+    ...(down === "top" ? { top: `${y * 100}%` } : { bottom: `${(1 - y) * 100}%` }),
+    ...(scale !== 1 ? { transform: [{ scale: 1 / scale }], transformOrigin: `${across} ${down}` } : null),
+    zIndex: opened ? 1 : undefined,
+  }
+  const surface: ViewStyle = {
+    minWidth: look.size,
+    minHeight: look.size,
+    padding: look.padding,
+    backgroundColor: look.background,
+    boxShadow: look.shadow,
+    flexDirection: "row",
+    alignItems: "center",
+    ...(opened ? { maxWidth: look.card.maxWidth } : null),
+    ...cornersOf(corner, look.radius),
+  }
+  const quiet = { color: look.color, opacity: look.card.quiet }
+  // Open, the people stay, hidden beside the card: a press that began on them as the card opened under the pointer
+  // still ends on the pin
+  const people = <View style={opened ? styles.hidden : styles.people}>{children}</View>
+  const content = opened ? (
+    <View style={{ padding: look.card.padding, gap: look.card.gap, alignItems: "flex-start", flexShrink: 1 }}>
+      {card.people}
+      <Text size="xs" style={{ color: look.color }}>
+        <Text size="xs" weight="semibold" style={{ color: look.color }}>
+          {card.author}
+        </Text>
+        {card.time != null ? <Text size="xs" style={quiet}>{` ${card.time}`}</Text> : null}
+      </Text>
+      <Text size="xs" numberOfLines={look.card.lines} style={{ color: look.color }}>
+        {card.text}
+      </Text>
+      {card.replies != null ? (
+        <Text size="xs" style={quiet}>
+          {card.replies}
+        </Text>
+      ) : null}
+    </View>
+  ) : null
+  // The open thread's ring close round it, keeping to its corners, the sharp one too; a keyboard's focus outside it
+  const ring = (width: number, color: string, gap: number) => (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { margin: -(width + gap), borderWidth: width, borderColor: color }, cornersOf(corner, look.radius + width + gap)]}
+    />
+  )
+  // The people's rings are the pin's fill, which they stand in
+  const shown = (
+    <AvatarRingContext.Provider value={look.background}>
+      {people}
+      {content}
+      {selected ? ring(look.ring.width, look.ring.color, 0) : null}
+      {focus.shown ? ring(2, look.focus, 2) : null}
+    </AvatarRingContext.Provider>
+  )
+
+  if (!onPress && !card)
+    return (
+      <View role="img" accessibilityLabel={accessibilityLabel} testID={testID} style={[place, surface, dimmed ? { opacity: look.dimmed } : null, style]}>
+        {shown}
+      </View>
+    )
+  return (
+    <View style={[place, style]} pointerEvents="box-none">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityState={{ selected: !!selected, expanded: card ? opened : undefined }}
+        onPress={onPress}
+        onPressIn={focus.pressIn}
+        hitSlop={Math.max(0, (look.reach - look.size) / 2)}
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        onFocus={(event) => {
+          focus.onFocus(event as never)
+          setFocused(true)
+        }}
+        onBlur={() => {
+          focus.onBlur()
+          setFocused(false)
+        }}
+        testID={testID}
+        style={[surface, dimmed && !opened ? { opacity: look.dimmed } : null, Platform.OS === "web" ? ({ cursor: "pointer" } as ViewStyle) : null]}
+      >
+        {shown}
+      </Pressable>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  people: { flexDirection: "row", alignItems: "center" },
+  hidden: { display: "none" },
+})

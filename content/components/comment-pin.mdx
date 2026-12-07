@@ -52,7 +52,7 @@ import { CommentPinOverviewDemo } from "@/components/docs/CommentPinDemos"
   { prop: "corner", type: '"bottom-left" | "bottom-right" | "top-left" | "top-right"', description: "The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)" },
   { prop: "selected", type: "boolean", default: "false", description: "Its thread is open: the ring round it, keeping to its corners" },
   { prop: "dimmed", type: "boolean", default: "false", description: "Another thread is open: it fades" },
-  { prop: "card", type: "{ people?, author, time?, timeTitle?, text, replies? }", description: "What it opens into, hovered or focused, unless it is selected. Where the edge of what clips it (or the window's) would cut it, it opens to the side with more room, no wider than that" },
+  { prop: "card", type: "{ people?, author, time?, timeTitle?, text, replies? }", description: "What it opens into, hovered or focused, unless it is selected. It opens from the spot while the pin stays under the pointer. Where the edge of what clips it (or the window's) would cut it, it turns to the side with more room, across or up and down, no wider than that room or --comment-pin-card-max-width" },
   { prop: "scale", type: "number", default: "1", description: "The box's own scale (a phone drawn smaller), which the pin undoes to keep its size on the page" },
   { prop: "aria-label", type: "string", description: "Its name: who left it and what it says" },
   { prop: "onClick", type: "(event) => void", description: "A press, to open its thread" },
