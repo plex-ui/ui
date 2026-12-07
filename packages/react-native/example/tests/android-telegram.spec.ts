@@ -89,3 +89,20 @@ test("Android's segmented control is Telegram's filled tabs: a 36 capsule, the c
   expect(look.start).toBeCloseTo(12, 0)
   expect(look.size).toBe("14px")
 })
+
+test("Android's two-digit tab counter grows both ways about the same middle, its count whole", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const tab = page.getByTestId("tab-own-drawn")
+  await tab.scrollIntoViewIfNeeded()
+  const place = await tab.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    const count = [...node.querySelectorAll("*")].find((one) => one.childElementCount === 0 && (one.textContent ?? "").trim() === "12") as HTMLElement
+    let capsule = count as HTMLElement
+    while (capsule && getComputedStyle(capsule).backgroundColor === "rgba(0, 0, 0, 0)") capsule = capsule.parentElement as HTMLElement
+    const rect = capsule.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2 - (box.left + box.width / 2), width: rect.width, text: count.getBoundingClientRect().width }
+  })
+  expect(place.x).toBeCloseTo(11, 0)
+  expect(place.width).toBeGreaterThan(16 + 2 * 1.33)
+  expect(place.width).toBeGreaterThanOrEqual(place.text + 8)
+})

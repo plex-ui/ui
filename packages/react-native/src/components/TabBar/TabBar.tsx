@@ -460,6 +460,11 @@ const ANDROID_ICON_TOP = 4
 /** The middle of a tab's counter: 10 under the tab's top (6 under the icon's), 11 past its middle, Telegram's. */
 const ANDROID_COUNT_MIDDLE = ANDROID_ICON_TOP + 6
 const ANDROID_COUNT_PAST = 11
+/**
+ * The box the counter is centered in, about that middle: room enough for any count, as a box 0 wide would measure the
+ * count's text in no room and cut it (Yoga hands a child its parent's room)
+ */
+const ANDROID_COUNT_BOX = { width: 96, height: 40 }
 
 /** A badge grows from nothing about its point and shrinks back into it: 380ms on an ease-out quint. */
 const BADGE_SCALE = { duration: 380, easing: curves.easeOutQuint }
@@ -506,7 +511,7 @@ function AndroidBadge({ badge, ring, color, lower = 0 }: { badge: ReactNode; rin
   const shown = visible ? badge : last
   const dot = shown === true
   return (
-    <Animated.View pointerEvents="none" style={[dot ? styles.androidBadgeFrame : styles.androidCountFrame, lower ? { top: (dot ? ANDROID_ICON_TOP : ANDROID_COUNT_MIDDLE) + lower } : null]}>
+    <Animated.View pointerEvents="none" style={[dot ? styles.androidBadgeFrame : styles.androidCountFrame, lower ? { top: (dot ? ANDROID_ICON_TOP : ANDROID_COUNT_MIDDLE - ANDROID_COUNT_BOX.height / 2) + lower } : null]}>
       <Animated.View style={[dot ? styles.androidDot : styles.androidBadge, { backgroundColor: color === "danger" ? m.error : m.primary, borderColor: ring, transform: [{ scale }] }]}>
         {dot ? null : <BadgeCount value={shown} color={color === "danger" ? m.onError : m.onPrimary} reduced={reduced} />}
       </Animated.View>
@@ -1713,14 +1718,14 @@ const styles = StyleSheet.create({
   // A frame 0 wide at the 24dp icon's middle and top (4 under the tab's top over a label): the badge stands from it as
   // Material 3's BadgedBox sets one on its anchor
   androidBadgeFrame: { position: "absolute", top: ANDROID_ICON_TOP, start: "50%", width: 0, height: 0, overflow: "visible" },
-  // A point 0 wide and high at the counter's middle, which it is centered on whatever its width
+  // A box about the counter's middle, which it is centered in whatever its width
   androidCountFrame: {
     position: "absolute",
-    top: ANDROID_COUNT_MIDDLE,
+    top: ANDROID_COUNT_MIDDLE - ANDROID_COUNT_BOX.height / 2,
     start: "50%",
-    marginStart: ANDROID_COUNT_PAST,
-    width: 0,
-    height: 0,
+    marginStart: ANDROID_COUNT_PAST - ANDROID_COUNT_BOX.width / 2,
+    width: ANDROID_COUNT_BOX.width,
+    height: ANDROID_COUNT_BOX.height,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
