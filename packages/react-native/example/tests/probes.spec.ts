@@ -451,9 +451,25 @@ for (const platform of ["ios", "android"] as const) {
       })
       expect(glyph.size).toBeCloseTo(24, 0)
       expect(glyph.middle).toBeCloseTo(0, 0)
+      // In the ink, as the tile's own icon
+      const inks = await Promise.all(["tile-plain", "tile-spread"].map((id) =>
+        page.getByTestId(id).first().evaluate((node) => [...node.querySelector("svg")!.querySelectorAll("*")].map((one) => `${getComputedStyle(one).stroke}|${getComputedStyle(one).fill}`).join(" ")),
+      ))
+      expect(inks[1]).toBe(inks[0])
       expect(glyph.top).toBeCloseTo(7, 0)
       expect(glyph.minHeight).toBe("54px")
       expect(glyph.overflow).not.toBe("hidden")
+      // A solid control's fill kept to a 32 disc round its glyph, inside the tile and clear of the label
+      const disc = await page.getByTestId("tile-uplift").first().evaluate((node) => {
+        const tile = node.getBoundingClientRect()
+        const clip = [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).overflow === "hidden" && getComputedStyle(one).borderTopLeftRadius === "16px")!
+        const rect = clip.getBoundingClientRect()
+        return { size: rect.width, top: rect.top - tile.top, bottom: rect.bottom - tile.top }
+      })
+      const upliftLabel = await box("tile-uplift-label")
+      expect(disc.size).toBeCloseTo(32, 0)
+      expect(disc.top).toBeGreaterThanOrEqual(0)
+      expect(disc.bottom + (await box("tile-uplift")).top).toBeLessThanOrEqual(upliftLabel.top + 0.5)
     }
     // The measures, and loading in the same shape: Android's tiles 54 with corners of 16, iOS's circles 50
     await expect(page.getByTestId("tiles-metrics")).toHaveText(android ? "tile 54 16 0 7 0 13" : "circle 50 25 100 0 6 16")

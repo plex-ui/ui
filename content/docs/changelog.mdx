@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.154.2 (2026-12-07)
+
+### Fixed
+
+- **An app's control on an Android action tile** ([ActionTiles](/react-native/components/action-tiles)): Codex on 0.154.1. Given the round button whose glyph is 24, a control with a fill of its own (a brand's solid mark) drew a 48 disc past the tile's top and over its label. Its fill is now kept to a 32 disc round the glyph, inside the tile and clear of the label. The control is given `primary` now, so a ghost one draws its glyph in the ink, as the tile's own icon (`secondary` drew it gray).
+
+---
+
 ## @plexui/react-native 0.154.1 (2026-12-07)
 
 ### Fixed

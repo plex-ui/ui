@@ -25,8 +25,8 @@ export type ActionTileButton = {
   mobileMaterial?: "glass"
   /**
    * Android: the tile itself is the button, and a control stands in its glyph's place, drawn and not pressed: given the
-   * round button whose glyph is 24 (`3xl`, ghost), its box centered on the glyph's; the tile takes the press and reads
-   * the name. Give it no fill of its own there (or a brand mark's).
+   * round button whose glyph is 24 (`3xl`, ghost in `primary`, the ink), its box centered on the glyph's and a fill of its own kept to a 32
+   * disc round it (a brand's solid mark); the tile takes the press and reads the name.
    */
   glyph?: boolean
   /** The label and the count, as "Message, 3", or the item's own. */
@@ -92,7 +92,7 @@ export type ActionTilesMetrics = {
  * Telegram's profile actions on Android (ProfileActionsView): tiles 54 tall sharing the row, 7 apart, corners 16, a 24
  * glyph 7 under the top and the 11 bold label 4 under it, inside the tile.
  */
-const ANDROID_TILE = { height: 54, radius: 16, gap: 7, glyph: 24, glyphTop: 7, labelGap: 4, labelLine: 13 }
+const ANDROID_TILE = { height: 54, radius: 16, gap: 7, glyph: 24, glyphTop: 7, labelGap: 4, labelLine: 13, controlClip: 32 }
 
 /** The measures of a profile's actions on this platform (ActionTiles' own), as `useActionTilesMetrics` gives them. */
 function actionTilesMetrics(theme: Theme): ActionTilesMetrics {
@@ -261,18 +261,24 @@ function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
     ? item.control({
         size: "3xl",
         variant: "ghost",
-        color: "secondary",
+        // The text color's ghost: the glyph in the ink, as the tile's own icon
+        color: "primary",
         glyph: true,
         accessibilityLabel: name,
         // Drawn only: no press, no name and no tab stop of its own, the tile has them
         ...({ accessible: false, focusable: false, ...NO_TAB } as object),
       })
     : null
-  const offset = (ANDROID_TILE.glyph - look.controlBox) / 2
+  // Its fill, if it draws one (a brand's solid mark), kept to a 32 disc round the glyph, clear of the label and the
+  // tile's edge
+  const clip = ANDROID_TILE.controlClip
+  const inClip = (clip - look.controlBox) / 2
   const glyph =
     item.icon ??
     (control != null ? (
-      <View style={[styles.control, { width: look.controlBox, height: look.controlBox, left: offset, top: offset }]}>{control}</View>
+      <View style={[styles.controlClip, { width: clip, height: clip, borderRadius: clip / 2, left: (ANDROID_TILE.glyph - clip) / 2, top: (ANDROID_TILE.glyph - clip) / 2 }]}>
+        <View style={[styles.control, { width: look.controlBox, height: look.controlBox, left: inClip, top: inClip }]}>{control}</View>
+      </View>
     ) : null)
   return (
     <View ref={ref} style={styles.shared}>
@@ -338,6 +344,7 @@ const styles = StyleSheet.create({
   words: { textAlign: "center" },
   androidTile: { flexGrow: 1, alignItems: "center", paddingBottom: ANDROID_TILE.height - ANDROID_TILE.glyphTop - ANDROID_TILE.glyph - ANDROID_TILE.labelGap - ANDROID_TILE.labelLine },
   control: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  controlClip: { position: "absolute", overflow: "hidden" },
   glyph: { width: ANDROID_TILE.glyph, height: ANDROID_TILE.glyph, alignItems: "center", justifyContent: "center", overflow: "visible" },
   // Telegram's label reaches 1 from each side of its tile
   androidWords: { alignSelf: "stretch", paddingHorizontal: 1 },
