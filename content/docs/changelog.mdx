@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.154.1 (2026-12-07)
+
+### Fixed
+
+- **Action tiles: three findings of Codex on 0.154.0** ([ActionTiles](/react-native/components/action-tiles)). An Android tile was 54 tall at any text size and clipped what stood past it, so a larger system text size cut its label: it is now at least 54 and grows with its words, its label's line 6 over its foot, the row's tiles as tall as the tallest. On iOS a brand's `--action-tiles-pitch` of 0 no longer shared the row's width (the tiles fell to the button's width): it shares it again, for the loading places too. An app's `control` in an Android tile's glyph was given the smallest button, an 18 glyph in a 32 box that stood off the glyph's place: it is now given the round button whose glyph is 24 (`3xl`, ghost), its box centered on the glyph's.
+
+---
+
 ## @plexui/react-native 0.154.0 (2026-12-07)
 
 ### Added

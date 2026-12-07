@@ -435,6 +435,26 @@ for (const platform of ["ios", "android"] as const) {
     const [rtlMessage, rtlCall, rtlCount] = await Promise.all(["tile-rtl-message", "tile-rtl-call", "tile-rtl-message-count"].map(box))
     expect(rtlMessage.left).toBeGreaterThan(rtlCall.left)
     expect(rtlCount.left).toBeCloseTo(rtlMessage.left - (android ? 4 : 8), 0)
+    // A pitch of 0 shares the row's width on iOS as on Android: each about a half
+    const [shared, sharedMessage] = await Promise.all(["tiles-shared", "tile-shared-message"].map(box))
+    const sharedTile = await page.getByTestId("tiles-shared").evaluate((node) => node.firstElementChild!.getBoundingClientRect().width)
+    expect(sharedTile).toBeCloseTo(android ? (shared.width - 7) / 2 : shared.width / 2, 0)
+    expect(sharedMessage.left).toBeGreaterThanOrEqual(shared.left - 0.5)
+    if (android) {
+      // An app's control in an Android tile's glyph: its glyph 24, centered, 7 under the top; the tile at least 54 and
+      // growing with its words, nothing clipped
+      const glyph = await page.getByTestId("tile-spread").first().evaluate((node) => {
+        const tile = node.getBoundingClientRect()
+        const svg = node.querySelector("svg")!.getBoundingClientRect()
+        const style = getComputedStyle(node)
+        return { size: svg.width, middle: svg.left + svg.width / 2 - (tile.left + tile.width / 2), top: svg.top - tile.top, minHeight: style.minHeight, overflow: style.overflow }
+      })
+      expect(glyph.size).toBeCloseTo(24, 0)
+      expect(glyph.middle).toBeCloseTo(0, 0)
+      expect(glyph.top).toBeCloseTo(7, 0)
+      expect(glyph.minHeight).toBe("54px")
+      expect(glyph.overflow).not.toBe("hidden")
+    }
     // The measures, and loading in the same shape: Android's tiles 54 with corners of 16, iOS's circles 50
     await expect(page.getByTestId("tiles-metrics")).toHaveText(android ? "tile 54 16 0 7 0 13" : "circle 50 25 100 0 6 16")
     const places = await page.getByTestId("tiles-loading").evaluate((node) =>

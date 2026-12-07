@@ -2239,6 +2239,16 @@ function ActionTilesProbe() {
           ]}
         />
       </View>
+      {/* A brand's pitch of 0: the row's width shared, on iOS too */}
+      <ThemeProvider brand={{ tokens: { "--action-tiles-pitch": "0px" } }}>
+        <ActionTiles
+          testID="tiles-shared"
+          items={[
+            { key: "message", label: "Message", icon: <Chat />, testID: "tile-shared-message" },
+            { key: "call", label: "Call", icon: <Phone />, testID: "tile-shared-call" },
+          ]}
+        />
+      </ThemeProvider>
       {/* Loading: each place in the tiles' own shape, and the measures a screen of its own reads */}
       <ActionTiles testID="tiles-loading" loading items={["one", "two", "three"].map((key) => ({ key, label: "" }))} />
       <TilesMetricsLine />
