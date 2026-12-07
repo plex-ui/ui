@@ -45,6 +45,13 @@
      press ripple, at the end of this file) over its glass, which keeps its color. */
   :root[data-platform="android"] {
     --android-bar-glass: color-mix(in srgb, var(--android-card) 80%, transparent);
+    /* The clear material (mobileMaterial="clear", a control over a photo or a video): Android has no glass to adapt to
+       what is under it, so a dark circle the #f5f5f5 label reads on over any frame, a white one too (3.6:1): black at
+       50%, 60% held. A control on a plain screen keeps its own fill. */
+    --android-clear-background: rgb(0 0 0 / 50%);
+    --android-clear-background-active: rgb(0 0 0 / 60%);
+    --mobile-glass-clear-background: var(--android-clear-background);
+    --mobile-glass-clear-background-active: var(--android-clear-background-active);
     --android-bar-shadow: 0 2.33px 8px light-dark(rgb(51 51 51 / 8.6%), transparent), inset 0 0.55px 0 light-dark(#fff, rgb(255 255 255 / 12.5%)), inset 0 -0.55px 0 light-dark(#fff, rgb(255 255 255 / 7.8%));
     --android-tabs-glass: light-dark(rgb(255 255 255 / 76%), color-mix(in srgb, var(--gray-300) 76%, transparent));
     --android-tabs-shadow: 0 0.85px 2.67px light-dark(rgb(0 0 0 / 12.5%), rgb(255 255 255 / 1.6%)), inset 0 0.4px 0 light-dark(rgb(0 0 0 / 6.7%), rgb(255 255 255 / 2.4%)), inset 0 -0.4px 0 light-dark(rgb(0 0 0 / 12.5%), rgb(255 255 255 / 6.7%));

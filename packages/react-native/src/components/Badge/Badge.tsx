@@ -10,7 +10,7 @@ import { mirrored, useRTL } from "../../internal/direction"
 import { Glass, useAndroidClear } from "../../internal/Glass"
 import { Glint, type GlintOptions } from "../../internal/Glint"
 import { curves } from "../../internal/motion"
-import { withAlpha } from "../../theme/material"
+import { androidClearFill, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { FontWeightName, Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -58,7 +58,7 @@ export type BadgeProps = {
    * A `label` over a picture, a video or a color: `glass`, the platform's glass at the label's size, the label in the
    * primary label color (a colored label tints it, as a chosen glass filter); `clear`, iOS 26's clear glass with the
    * kit's #f5f5f5 label in both themes. Android has no glass: `glass` stands on the glass of its bar circles (a
-   * see-through card with a rim), `clear` on a translucent gray. @default "flat"
+   * see-through card with a rim), `clear` on a dark fill, black at 50%. @default "flat"
    */
   mobileMaterial?: "flat" | "glass" | "clear"
   /**
@@ -138,7 +138,11 @@ export function labelBadgeColors(theme: Theme, color: BadgeColor, material: Badg
   const quiet = color === "secondary"
   const solid = quiet ? null : { background: theme.color(`--color-background-${color}-solid`), text: theme.color(`--color-text-${color}-solid`, "#FFFFFF") }
   if (material === "clear" && quiet) {
-    return { background: theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"), text: theme.color("--mobile-glass-clear-label", "#f5f5f5"), border: undefined }
+    return {
+      background: theme.isAndroid ? androidClearFill(theme) : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"),
+      text: theme.color("--mobile-glass-clear-label", "#f5f5f5"),
+      border: undefined,
+    }
   }
   if (material !== "flat") return solid ? { ...solid, border: undefined } : { background: "transparent", text: theme.colors.text, border: undefined }
   if (solid) return { ...solid, border: undefined }

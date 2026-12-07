@@ -1316,6 +1316,7 @@ function LateProbes() {
         <ComposerAddOffProbe />
         <MessageRowsProbe />
         <UnreadRowsProbe />
+        <PlainListProbe />
         <EdgeSheetProbe top={0} />
         <EdgeSheetProbe top={47} />
     </>
@@ -1373,6 +1374,23 @@ function UnreadRowsProbe() {
   )
 }
 
+/** iOS's plain list across the screen (Mail's, Messages'), and the inset card on a plain screen (Health's) */
+function PlainListProbe() {
+  return (
+    <View style={{ marginVertical: 24 }} testID="plain-lists">
+      <List surface="plain" header="Today" footer="Three comments" testID="plain-list">
+        <ListItem leading={<Avatar name="Ada Lovelace" person={0} variant="solid" size={40} />} leadingSize={40} label="Ada Lovelace" description="Could the title take a step down?" onPress={() => undefined} testID="plain-row-1" />
+        <ListItem label="Ben Ito" value="1h" onPress={() => undefined} testID="plain-row-2" />
+        <ListItem label="Chloé Martin" value="2h" onPress={() => undefined} testID="plain-row-3" />
+      </List>
+      <List surface="inset" header="Common Forms" testID="inset-list">
+        <ListItem label="Capsule" onPress={() => undefined} />
+        <ListItem label="Tablet" onPress={() => undefined} />
+      </List>
+    </View>
+  )
+}
+
 /** Unread rows a screen reader reaches through their control, or as words only, and a row that turns unread later */
 function UnreadLaterProbe() {
   const [later, setLater] = useState(false)
@@ -1384,6 +1402,7 @@ function UnreadLaterProbe() {
       <List>
         <ListItem unread={later} label="Eve Adams" value="1h" onPress={() => undefined} testID="unread-later" />
         <ListItem unread layout="message" label="Fay Ng" value="3m" description="A message with a box to tick." trailing={<Checkbox />} testID="unread-message-check" />
+        <ListItem layout="message" label="Ivo Pak" value="2m" description="Words that stay clear of the box." trailing={<Checkbox label="Keep" description="Pinned on top" />} testID="message-tall-check" />
         <ListItem unread label="Gil Roy" selection={{ defaultChecked: false }} testID="unread-select" />
         <ListItem unread label="Hana Ko" value="Yesterday" testID="unread-still" />
       </List>

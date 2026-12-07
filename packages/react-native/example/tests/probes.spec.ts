@@ -143,14 +143,15 @@ for (const platform of ["ios", "android"] as const) {
   })
 
   // iOS: the light blur with the veil in its filters and the saturation after it, then the glow, the rim's two layers
-  // and the sides' lines, each its filters seen through a mask; Android: the light blur under a gray
+  // and the sides' lines, each its filters seen through a mask; Android: the light blur under black at 50%, a dark
+  // circle the label reads on over a white photo too
   const isClearGlass = (layers: string[]) =>
     platform === "ios"
       ? layers.some((layer) => layer.includes("blur(4px) contrast(0.794) brightness(1.212) saturate(1.1)")) &&
         ["contrast(0.787) brightness(1.583) saturate(1.05)", "contrast(0.853) brightness(1.505)", "contrast(0.918) brightness(1.231)", "brightness(0.627) contrast(1.594)"].every((light) =>
           layers.some((layer) => layer.startsWith(light) && layer.endsWith("mask")),
         )
-      : layers.some((layer) => layer.includes("blur(4px)") && layer.includes("rgba(153, 153, 153, 0.17)"))
+      : layers.some((layer) => layer.includes("blur(4px)") && layer.includes("rgba(0, 0, 0, 0.5)"))
 
   test(`a close in a bar and a label take the clear glass, its light blur in a browser (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
@@ -3183,6 +3184,11 @@ for (const platform of ["ios", "android"] as const) {
     const frame = (await row.boundingBox())!
     await row.click({ position: { x: frame.width / 2, y: 12 } })
     await expect(box).toHaveAttribute("aria-checked", "true")
+    // A taller control there (a box with its own label and description) keeps the message's words under it clear of it
+    const tall = page.getByTestId("message-tall-check")
+    const bottom = (await tall.getByText("Pinned on top", { exact: true }).boundingBox())!
+    const words = (await tall.getByText("Words that stay clear of the box.", { exact: true }).boundingBox())!
+    expect(words.y).toBeGreaterThanOrEqual(bottom.y + bottom.height - 1)
     // A selection circle takes the row's focus, and says unread
     await expect(page.getByTestId("unread-select").getByRole("checkbox", { name: "Unread, Gil Roy" })).toHaveCount(1)
     // A row that only shows reads the word before its own, unseen
@@ -3205,6 +3211,56 @@ for (const platform of ["ios", "android"] as const) {
     await page.getByTestId("unread-later-on").click()
     await expect.poll(dot).toBe("1")
     await expect(page.getByTestId("unread-later")).toHaveAttribute("aria-label", "Unread, Eve Adams, 1h")
+  })
+  test(`a plain list stands across the screen with no card, its text and header at the margin and its hairlines to the edge; inset keeps the card (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("plain-list").scrollIntoViewIfNeeded()
+    const read = (id: string) =>
+      page.getByTestId(id).evaluate((root: HTMLElement) => {
+        const frame = root.getBoundingClientRect()
+        const list = root.querySelector<HTMLElement>("[role=list]")!
+        // The card: the list itself on iOS, round its header and rows on Android
+        const style = getComputedStyle([list, list.parentElement!].find((node) => getComputedStyle(node).borderTopLeftRadius !== "0px") ?? list)
+        const leaf = (text: string) => [...root.querySelectorAll<HTMLElement>("div, span")].find((node) => node.childElementCount === 0 && node.textContent === text)
+        const from = (text: string) => (leaf(text) ? leaf(text)!.getBoundingClientRect().left - frame.left : null)
+        // The hairline under a row: a line a pixel or less tall in the separator's gray
+        const lines = [...list.querySelectorAll<HTMLElement>("div")]
+          .filter((node) => node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().height <= 1 && node.childElementCount === 0)
+          .map((node) => ({ left: node.getBoundingClientRect().left - frame.left, right: frame.right - node.getBoundingClientRect().right }))
+        return { fill: style.backgroundColor, radius: style.borderTopLeftRadius, width: list.getBoundingClientRect().width - frame.width, lines, from }
+      })
+    const plain = await read("plain-list")
+    const texts = await page.getByTestId("plain-list").evaluate((root: HTMLElement) => {
+      const frame = root.getBoundingClientRect()
+      // Where the words start: the text's box and its own padding (a footer pads its text)
+      const at = (text: string) => {
+        const node = [...root.querySelectorAll<HTMLElement>("*")].find((each) => each.childElementCount === 0 && each.textContent === text)!
+        return node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft) - frame.left
+      }
+      return { header: at("Today"), ben: at("Ben Ito"), footer: at("Three comments") }
+    })
+    const inset = await read("inset-list")
+    if (platform === "ios") {
+      // No card: the screen's own background, square, as wide as the list
+      expect(plain.fill).toBe("rgba(0, 0, 0, 0)")
+      expect(plain.radius).toBe("0px")
+      expect(plain.width).toBeCloseTo(0, 0)
+      // The text, the header and the footer at the screen's margin, 16
+      for (const at of [texts.header, texts.ben, texts.footer]) expect(at).toBeCloseTo(16, 0)
+      // Two hairlines, from the text to the screen's edge
+      expect(plain.lines.length).toBe(2)
+      for (const line of plain.lines) expect(line.right).toBeCloseTo(0, 0)
+      expect(plain.lines[1].left).toBeCloseTo(16, 0)
+      // Inset: today's card in the plain secondary gray, 26 round, its text 20 in
+      expect(inset.fill).not.toBe("rgba(0, 0, 0, 0)")
+      expect(inset.radius).toBe("26px")
+    } else {
+      // Android's plain list as before: no card, its text 21 in; inset a 16dp card
+      expect(plain.radius).toBe("0px")
+      expect(texts.ben).toBeCloseTo(21, 0)
+      expect(inset.radius).toBe("16px")
+    }
   })
   test(`a large sheet whose top meets the window's draws its top corners square, round to square on its way up; over a status bar they stay round (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })

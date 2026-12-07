@@ -10,7 +10,7 @@ export const overviewCode = `import { List, ListItem, Switch, Toolbar, useTheme 
 import { Calendar, Clock, Globe } from "@plexui/react-native/icons"
 import { ScrollView } from "react-native"
 
-const [surface, setSurface] = useState<"grouped" | "plain">("grouped")
+const [surface, setSurface] = useState<"grouped" | "plain" | "inset">("grouped")
 const [header, setHeader] = useState(false)
 const [footer, setFooter] = useState(false)
 const [leading, setLeading] = useState(false)
@@ -204,7 +204,8 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
 | --- | --- | --- |
 | Native component | Inset grouped list | List (a Settings preference group) |
 | Look | A section with 26pt corners, 52pt rows 20pt in from its edges, hairlines from the text's start, the value at the end and a chevron on a row that opens a page | One card of the section's rows with 16dp corners: rows 50dp tall at least, the label 16sp, the value 16sp in the accent 17dp from the end, a divider from the text's start (none under a row with a tile); no chevron |
-| `surface="plain"` | The section in the secondary gray on a white screen | A plain list: no card, the rows across the screen, the header a 32dp gray band |
+| `surface="plain"` | A plain list, as Mail's and Messages': no card, the rows across the screen on its own background, their text, the header and the footer 16pt in (the screen's margin), hairlines from the text's start to the screen's edge | A plain list: no card, the rows across the screen, the header a 32dp gray band |
+| `surface="inset"` | The section in the secondary gray on a white screen, as Health's lists of choices | The 16dp card in the secondary gray on a plain screen |
 
 On Android a footer stands 13dp into the card's width, as in the Settings app; a screen that keeps text outside a card at the card's edge sets `--list-android-footer-inset` to 0. On iOS a picture wider than the 28pt tile, such as a 40pt avatar or a photo, keeps its own size: it starts at the row's 20pt inset, where the header and the footer stand, and the text follows 14pt past it.
 
@@ -220,7 +221,7 @@ On Android a footer stands 13dp into the card's width, as in the Settings app; a
   { prop: "footerAction", type: "ReactNode", description: "At the end of the footer's line: a count (\"80/1500\"), on its first line, in the footer's type and the secondary label, as Material's counter. It keeps its place whatever the footer says: the note, the error or a FieldSuccess stands at the line's start and wraps before it" },
   { prop: "error", type: "ReactNode", description: "An error under the section: it takes the footer's place and type (iOS 13/16, Android 14sp), only in the danger color, and is announced when it appears" },
   { prop: "action", type: "ReactNode", description: "Content at the end of the header: a ghost Button is its text action; a string, a number or a Text (a count such as \"2/3\") takes the header's type in the secondary label, on the title's line. Without a header it stands alone at the header's end" },
-  { prop: "surface", type: '"grouped" | "plain"', default: '"grouped"', description: "The canvas the section stands on: the grouped background of a settings screen, or a plain screen" },
+  { prop: "surface", type: '"grouped" | "plain" | "inset"', default: '"grouped"', description: "The canvas the section stands on. grouped: the grouped background of a settings screen, the section a card. plain: a plain list across a plain screen, no card (the screen sets it at its edges). inset: a plain screen with the section as a card in the secondary gray" },
   { prop: "aria-label", type: "string", description: "Name of the list for screen readers; defaults to the header's text" },
   { prop: "testID", type: "string", description: "Test id" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the section" },

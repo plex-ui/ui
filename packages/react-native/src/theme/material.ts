@@ -177,6 +177,18 @@ export function accentText(theme: Theme): string {
 }
 
 /**
+ * Android's clear material, for a control over a photo or a video (`mobileMaterial="clear"`): no glass to adapt to
+ * what is under it, so a dark circle the #f5f5f5 label reads on over any frame, a white one too (3.6:1 there): black
+ * at 50%, 60% held (`--android-clear-background`, `--android-clear-background-active`). iOS keeps its clear glass; a
+ * control on a plain screen keeps its own fill.
+ */
+export function androidClearFill(theme: Theme, active = false): string {
+  return active
+    ? theme.color("--android-clear-background-active", "rgba(0, 0, 0, 0.6)")
+    : theme.color("--android-clear-background", "rgba(0, 0, 0, 0.5)")
+}
+
+/**
  * Red text on Android, as destructive and error text (regular and bold): the Plex danger color over a light card
  * (#CC2929 on white), and a lighter red at night (#EE686F in the dark themes): the Plex danger soft text
  * (`--color-text-danger-soft`, its 200 step at night), as `accentText` takes the accent's.

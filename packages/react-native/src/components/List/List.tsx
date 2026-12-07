@@ -17,7 +17,7 @@ import { Slider, SliderCellContext } from "../Slider/Slider"
 import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } from "../../internal/stackSlot"
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
-import { LiftedCopyContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, type RowEnd, type RowFrame } from "../../internal/row"
+import { LiftedCopyContext, PlainRowsContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, iosRowInset, usePlainRows, type RowEnd, type RowFrame } from "../../internal/row"
 import { accentText, controlHighlight, dangerText, divider, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -53,11 +53,13 @@ export type ListProps = {
   footerAction?: ReactNode
   /**
    * The canvas the section stands on. `grouped`: the gray grouped canvas of a settings screen, the section in the
-   * grouped secondary surface (white in light). `plain`: a plain canvas; on iOS the section in the plain secondary gray
-   * (`--field-group-background`), on Android a plain list: no card, the rows across the canvas (the screen sets such a
-   * list at its edges) in the cards' color, the header a 32dp band of the grouped gray. @default "grouped"
+   * grouped secondary surface (white in light). `plain`: a plain list, no card, the rows across the canvas (the screen
+   * sets such a list at its edges): on iOS on the screen's own background, their text at the screen's margin (16) and
+   * their hairlines to its edge, as Mail's and Messages' lists; on Android in the cards' color, the header a 32dp band
+   * of the grouped gray. `inset`: a plain canvas with the section as a card in the plain secondary gray
+   * (`--field-group-background`), as Health's lists of choices. @default "grouped"
    */
-  surface?: "grouped" | "plain"
+  surface?: "grouped" | "plain" | "inset"
   /**
    * Content at the end of the header, as the web's FieldGroup `action`: a ghost Button there is the list header's text
    * action (iOS: tinted 17/22 text on the title's line with a 44pt target; Android: 14sp Medium in its color). A string,
@@ -315,10 +317,13 @@ export function List({
   const increased = headerProminence === "increased"
   // Android's footer 13 into the card's width, as the Settings app; a token for a screen that keeps text at its gutter
   const footerInset = theme.length("--list-android-footer-inset", 13)
-  const fill = surface === "plain" ? theme.color("--field-group-background", theme.colors.surfaceSecondary) : theme.colors.groupedSurface
-  // The card's corners: Android's 16dp card (a header or description inside it stands over the first row), iOS's group
-  const corner = surface === "plain" && theme.isAndroid ? 0 : theme.isAndroid ? ANDROID_CARD_RADIUS : theme.length("--field-group-radius", 26)
+  const fill = surface === "grouped" ? theme.colors.groupedSurface : theme.color("--field-group-background", theme.colors.surfaceSecondary)
+  // The card's corners: Android's 16dp card (a header or description inside it stands over the first row), iOS's group;
+  // a plain list has no card
+  const corner = surface === "plain" ? 0 : theme.isAndroid ? ANDROID_CARD_RADIUS : theme.length("--field-group-radius", 26)
   const opensCard = theme.isAndroid ? header == null && description == null : true
+  // iOS's plain list tells its rows (and a nested list's rows hear their own list's)
+  const plainRows = surface === "plain" && !theme.isAndroid
   const body = rows.map((row, index) => (
     <PlaceContext.Provider
       key={row.key ?? index}
@@ -390,7 +395,9 @@ export function List({
             </Text>
           ) : null}
           <View accessibilityRole="list" aria-label={label}>
-            <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+            <PlainRowsContext.Provider value={false}>
+              <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+            </PlainRowsContext.Provider>
           </View>
         </View>
         {footerAction != null ? (
@@ -420,8 +427,10 @@ export function List({
       </IndentContext.Provider>
     )
   }
-  const inset = theme.length("--list-row-inset", 20)
-  const footerBox = cssBox(theme, "--field-group-footer-padding", [8, inset, 6, inset])
+  const inset = iosRowInset(theme, plainRows)
+  // A plain list's header and footer at its rows' text, the screen's margin
+  const footerSides = cssBox(theme, "--field-group-footer-padding", [8, inset, 6, inset])
+  const footerBox = plainRows ? { ...footerSides, left: inset, right: inset } : footerSides
   const groupTitleType = increased
     ? { fontSize: 20, lineHeight: 25 }
     : { fontSize: theme.length("--field-group-title-font-size", 17), lineHeight: theme.length("--field-group-title-line-height", 22) }
@@ -439,7 +448,7 @@ export function List({
             justifyContent: "flex-end",
             paddingTop: increased ? 10 : theme.length("--field-group-header-padding-top", 11),
             paddingBottom: increased ? 10 : theme.length("--field-group-header-padding-bottom", 6),
-            paddingHorizontal: theme.length("--field-group-title-padding-inline", inset),
+            paddingHorizontal: plainRows ? inset : theme.length("--field-group-title-padding-inline", inset),
           }}
         >
           {header != null || action != null ? (
@@ -483,9 +492,12 @@ export function List({
       <View
         accessibilityRole="list"
         aria-label={label}
-        style={[styles.iosGroup, { borderRadius: theme.length("--field-group-radius", 26), backgroundColor: surface === "plain" ? theme.color("--field-group-background", theme.colors.surfaceSecondary) : theme.colors.groupedSurface }]}
+        // A plain list's rows on the screen's own background, no card
+        style={plainRows ? null : [styles.iosGroup, { borderRadius: corner, backgroundColor: fill }]}
       >
-        <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+        <PlainRowsContext.Provider value={plainRows}>
+          <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+        </PlainRowsContext.Provider>
       </View>
       {footerAction != null ? (
         // A count at the end of the footer's line, what the section says at its start
@@ -1054,14 +1066,11 @@ export function ListItem({
   // A message row's own `trailing` (its pictures), measured: centred on the head's line, what overhangs the line is
   // room the words under it keep clear of
   const [trailingHeight, setTrailingHeight] = useState(0)
-  // A control there stays itself, so the row still finds it (its press toggles it, its label names it)
+  const measureEnd = (event: LayoutChangeEvent) => setTrailingHeight(event.nativeEvent.layout.height)
+  // A control there stays itself, so the row still finds it (its press toggles it, its label names it): it is measured
+  // where it is drawn, once found
   const endIsControl = isValidElement(trailingProp) && (trailingProp.type === Switch || trailingProp.type === Checkbox || trailingProp.type === RadioGroup.Item)
-  const messageTrailing =
-    message && trailingProp != null && !endIsControl ? (
-      <View onLayout={(event) => setTrailingHeight(event.nativeEvent.layout.height)}>{trailingProp}</View>
-    ) : (
-      trailingProp
-    )
+  const messageTrailing = message && trailingProp != null && !endIsControl ? <View onLayout={measureEnd}>{trailingProp}</View> : trailingProp
   // A message row's More stands after its `trailing` (the message's pictures); elsewhere a `trailing` takes its place
   const trailingOwn =
     message && trailingProp != null && more != null ? (
@@ -1157,11 +1166,12 @@ export function ListItem({
   const nativeRipple = theme.isAndroid && Platform.OS === "android"
   // iOS lights a held choice row, not a switch row, as the web's phone rows
   const lit = !switchRow && control?.kind !== "switch"
+  const plainRows = usePlainRows()
   const row = message
-    ? messageRow(theme, last, indent)
+    ? messageRow(theme, last, indent, plainRows)
     : theme.isAndroid
       ? styles.androidRow
-      : iosRow(theme, last, description != null || error != null, indent)
+      : iosRow(theme, last, description != null || error != null, indent, plainRows)
   // A finger on the control at the end holds the row, as one on the row's text does
   const [held, setHeld] = useState(false)
   // Android's press is the list selector's ripple from the touch point, clipped to the row (and the card's corners):
@@ -1176,8 +1186,12 @@ export function ListItem({
   const content = (pressed: boolean) => {
     // The row's switch is drawn only: the row is the control
     const track = <SwitchTrack checked={checked} disabled={disabled} pressed={pressed} />
+    const ownEnd = control?.node ?? trailing
+    // A message row's control at its end, measured as its pictures are: a taller one (a box with its own label and
+    // description) keeps the words under the head clear of it
+    const shownEnd = message && endIsControl && ownEnd != null ? <View onLayout={measureEnd}>{ownEnd}</View> : ownEnd
     const end = !switchRow ? (
-      atStart || leadSelection ? trailing : checkLeads ? null : (control?.node ?? trailing)
+      atStart || leadSelection ? trailing : checkLeads ? null : shownEnd
     ) : trailing != null ? (
       <View style={[styles.pair, { gap: theme.isAndroid ? 16 : theme.length("--field-row-disclosure-gap", 8) }]}>
         {trailing}
@@ -1216,7 +1230,7 @@ export function ListItem({
     if (message)
       return (
         <RowFrameContext.Provider value={frame}>
-          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} mark={mark} leading={start} end={theme.isAndroid ? androidEnd : ends} endHeight={trailingProp != null && !endIsControl ? trailingHeight : 0} footer={footer} last={last} quiet={apart} disabled={disabled} fresh={fresh} indent={indent} />
+          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} mark={mark} leading={start} end={theme.isAndroid ? androidEnd : ends} endHeight={trailingProp != null ? trailingHeight : 0} footer={footer} last={last} quiet={apart} disabled={disabled} fresh={fresh} indent={indent} />
         </RowFrameContext.Provider>
       )
     return (
@@ -1377,10 +1391,11 @@ function CheckSlot({ selected }: { selected: boolean }) {
 function RowLine() {
   const theme = useTheme()
   const { last } = useContext(PlaceContext)
+  const plain = usePlainRows()
   return last ? null : (
     <View
       pointerEvents="none"
-      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_INSET } : { start: theme.length("--list-row-inset", 20), end: theme.length("--list-row-inset", 20) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
+      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_INSET } : { start: iosRowInset(theme, plain), end: plain ? 0 : iosRowInset(theme, plain) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
     />
   )
 }
@@ -1445,7 +1460,8 @@ export function ListStackedRow({ label, description, error, disabled = false, ac
   // Android: a field alone in its row (no label, no words under it) is the reference's card input, 17 above and below
   // and 22 in; with words under it 15 above and below
   const alone = android && hidden && !texted
-  const inset = android ? (alone ? 22 : ANDROID_INSET) : theme.length("--list-row-inset", 20)
+  const plain = usePlainRows()
+  const inset = android ? (alone ? 22 : ANDROID_INSET) : iosRowInset(theme, plain)
   const padding = android
     ? alone ? 17 : hidden ? 15 : 10
     : texted ? theme.length("--field-row-text-padding-block", 12) : hidden ? (theme.length("--field-row-min-height", 52) - rowLine) / 2 : theme.length("--field-row-above-padding-block", 13)
@@ -1465,7 +1481,7 @@ export function ListStackedRow({ label, description, error, disabled = false, ac
     <View testID={testID} style={[styles.stackedRow, { paddingStart: inset }]}>
       <View style={[styles.stackedColumn, { paddingEnd: inset, paddingVertical: padding, gap: android ? 4 : 0 }]}>
         {/* iOS stops the line 20 before the group's end, as its rows' text (Settings, iOS 26 and 27) */}
-        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator }, android ? null : { end: inset }]} />}
+        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator }, android ? null : { end: plain ? 0 : inset }]} />}
         {labelText != null && action != null ? (
           <View style={[styles.pair, { gap: 8 }, !android && error != null ? { marginBottom: theme.length("--mobile-field-error-offset", 4) } : null]}>
             {labelText}
@@ -1564,8 +1580,9 @@ function endControl(
 const iosMinHeight = (theme: Theme, described: boolean) =>
   described ? theme.length("--field-row-description-min-height", 62) : theme.length("--field-row-min-height", 52)
 
-function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): ViewStyle {
-  const inset = theme.length("--list-row-inset", 20)
+function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0, plain = false): ViewStyle {
+  const inset = iosRowInset(theme, plain)
+  const radius = last && !plain ? theme.length("--field-group-radius", 26) : 0
   return {
     flexDirection: "row",
     alignItems: "center",
@@ -1573,8 +1590,8 @@ function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): Vi
     // A disclosure group's rows stand further in, their hairline with them
     paddingStart: inset + indent,
     // The press is RowHighlight's, under the content; the row's rounded end clips it to the group's
-    borderBottomLeftRadius: last ? theme.length("--field-group-radius", 26) : 0,
-    borderBottomRightRadius: last ? theme.length("--field-group-radius", 26) : 0,
+    borderBottomLeftRadius: radius,
+    borderBottomRightRadius: radius,
   }
 }
 
@@ -1590,9 +1607,9 @@ function UnreadDot({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** A message row's frame: the picture and the text from the row's top, its press and its corners as a row's */
-function messageRow(theme: Theme, last: boolean, indent = 0): ViewStyle {
-  const inset = theme.isAndroid ? ANDROID_INSET : theme.length("--list-row-inset", 20)
-  const radius = !theme.isAndroid && last ? theme.length("--field-group-radius", 26) : 0
+function messageRow(theme: Theme, last: boolean, indent = 0, plain = false): ViewStyle {
+  const inset = theme.isAndroid ? ANDROID_INSET : iosRowInset(theme, plain)
+  const radius = !theme.isAndroid && last && !plain ? theme.length("--field-group-radius", 26) : 0
   return { flexDirection: "row", alignItems: "flex-start", paddingStart: inset + indent, borderBottomLeftRadius: radius, borderBottomRightRadius: radius }
 }
 
@@ -1625,7 +1642,8 @@ type MessageContentProps = {
 function MessageContent({ theme, label, value, description, descriptionId, mark, leading, end, endHeight = 0, footer, last, quiet, disabled, fresh = false, indent = 0 }: MessageContentProps) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const android = theme.isAndroid
-  const inset = android ? ANDROID_INSET : theme.length("--list-row-inset", 20)
+  const plain = usePlainRows()
+  const inset = android ? ANDROID_INSET : iosRowInset(theme, plain)
   const type = android ? { fontSize: 14, lineHeight: 20 } : { fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: theme.length("--field-row-description-line-height", 20) }
   const when = android ? { fontSize: 12, lineHeight: 16 } : type
   const padding = android ? 12 : theme.length("--field-row-description-padding-block", 10)
@@ -1654,7 +1672,7 @@ function MessageContent({ theme, label, value, description, descriptionId, mark,
       ) : null}
       <View style={[styles.messageText, { paddingVertical: padding, paddingEnd: inset }]}>
         {/* From the text's start to the row's inset on iOS, to its edge on Android, as the rows' own */}
-        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator, end: android ? 0 : inset }]} />}
+        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator, end: android || plain ? 0 : inset }]} />}
         <View style={[styles.messageHead, { gap, marginBottom: Math.max(0, (endHeight - type.lineHeight) / 2) }]}>
           <View {...unread(quiet)} style={styles.messageWho}>
             <Text color={ink} weight={android && !fresh ? "medium" : "semibold"} numberOfLines={1} style={[type, styles.shrink]}>
@@ -1706,7 +1724,9 @@ export function RowHighlight({ on, last, color }: { on: boolean; last: boolean; 
     fade.start()
     return () => fade.stop()
   }, [on, opacity, theme.reducedMotion])
-  const radius = last ? theme.length("--field-group-radius", 26) : 0
+  // A plain list's row has no card's corner to keep to
+  const plain = usePlainRows()
+  const radius = last && !plain ? theme.length("--field-group-radius", 26) : 0
   return (
     <Animated.View
       pointerEvents="none"
@@ -1793,7 +1813,9 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
 function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0 }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const chevron = drillIn || turn != null
-  const inset = theme.length("--list-row-inset", 20)
+  // A plain list's rows: the text at the screen's margin, the hairline to the screen's edge
+  const plain = usePlainRows()
+  const inset = iosRowInset(theme, plain)
   const tile = theme.length("--field-row-icon-size", 28)
   const gap = theme.length("--field-row-gap", 16)
   const disclosureGap = theme.length("--field-row-disclosure-gap", 8)
@@ -1935,7 +1957,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
       >
         {/* Over the row's bottom edge, not under it: the row keeps its height, as the web's separator. It runs from the
             text to 20 before the group's end (the row's end inset), as Settings draws it on iOS 26 and 27 */}
-        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: theme.colors.separator, end: inset }]} />}
+        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: theme.colors.separator, end: plain ? 0 : inset }]} />}
         {probe}
         {line(
           <>

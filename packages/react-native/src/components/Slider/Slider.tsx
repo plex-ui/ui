@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import Reload from "../../icons/plex/Reload"
+import { iosRowInset, usePlainRows } from "../../internal/row"
 import { textOf } from "../../internal/children"
 import { isRTL } from "../../internal/direction"
 import { withAlpha } from "../../theme/material"
@@ -419,6 +420,8 @@ export function Slider(props: SliderProps) {
       : {}
   // A slider that is a List's only row takes the list's header for its name
   const cell = useContext(SliderCellContext)
+  // In iOS's plain list the cell's text starts at the screen's margin
+  const plainRows = usePlainRows()
   const name = ariaLabel ?? (textOf(label) || cell?.name || undefined)
   // Each thumb is adjustable for a screen reader: swipe up or down for a tenth of the range
   const adjustable = (index: number) => {
@@ -577,7 +580,7 @@ export function Slider(props: SliderProps) {
     cell == null || vertical
       ? null
       : {
-          paddingHorizontal: android ? 16 : theme.length("--list-row-inset", 20),
+          paddingHorizontal: android ? 16 : iosRowInset(theme, plainRows),
           minHeight: theme.length("--field-row-min-height", 52),
           justifyContent: "center",
           ...(balance ? { paddingTop: CELL_MARKS_BASELINE - baselineIn(markType.fontSize, markType.lineHeight), paddingBottom: Math.max(0, CELL_TRACK_BOTTOM - control / 2) } : null),

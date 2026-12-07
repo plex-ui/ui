@@ -7,6 +7,31 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.70.1 (2026-12-07)
+
+`@plexui/ui` 0.70.1, `@plexui/vue` 0.50.1, `@plexui/styles` 0.17.41 and `@plexui/react-native` 0.140.0.
+
+### Added
+
+- **The inset list** ([List](/react-native/components/list), React Native): `surface="inset"` is a plain screen with the section as a card in the secondary gray, as Health's lists of choices. Until now this was iOS's `plain`.
+
+### Changed
+
+- **iOS's plain list** ([List](/react-native/components/list), React Native): `surface="plain"` on iOS is now iOS's plain list, as Mail's and Messages' lists stand. Asked for by a teammate; the owner agreed.
+  - There is no card: the rows run across the screen on its own background. The screen sets the list at its edges, as Android's plain list.
+  - The text, the header and the footer stand at the screen's margin (16, `--mobile-layout-margin`). The hairlines run from the text to the screen's edge, and a pressed last row is square.
+  - Android's plain list is unchanged. A list that wants the card on a plain screen takes `surface="inset"`.
+- **A block row's buttons** ([InputGroup](/components/input-group), React, Vue): a button in a `block-start` or `block-end` row stands 4px from the field's side and from its top or foot, as an inline one does. Its corners are concentric with the field's: the field's radius less 4px, unless the button is rounder. The owner asked for it as the default.
+- **A block layout's textarea** ([InputGroup](/components/input-group), React, Vue): with a block row, the text stands as far from the field's top as from its side, the gutter above and under it. The owner asked for it.
+- **Android's clear material** ([Button](/react-native/components/button), [Toolbar](/react-native/components/toolbar), [Badge](/react-native/components/badge), React Native; the web's Android phone look): `mobileMaterial="clear"` on Android is a dark circle, black at 50% (60% held, `--android-clear-background`), so its label reads over a white photo too (3.6:1). The owner asked for it, over photos and media only.
+  - iOS keeps its clear glass. A control on a plain screen keeps its own fill.
+
+### Fixed
+
+- **A message row's control** ([List](/react-native/components/list), React Native): a Switch or a [Checkbox](/react-native/components/checkbox) at the end of a `layout="message"` row is measured again, so a taller one, with its own label and description, keeps the message's text under it clear of it. Since 0.139.0 the text could run under it.
+
+---
+
 ## 0.70.0 (2026-12-07)
 
 `@plexui/ui` 0.70.0, `@plexui/vue` 0.50.0, `@plexui/styles` 0.17.40 and `@plexui/react-native` 0.139.0.

@@ -155,10 +155,10 @@ function MedicationType() {
     >
       <View style={{ marginTop: -8 }}>
         <IntroHeader media={<Health />} title="Choose the Medication Type" align="text" style={{ marginBottom: 8 }} />
-        <List surface="plain" header="Common Forms">
+        <List surface="inset" header="Common Forms">
           {COMMON_FORMS.map(row)}
         </List>
-        <List surface="plain" header="More Forms" style={{ marginTop: 16 }}>
+        <List surface="inset" header="More Forms" style={{ marginTop: 16 }}>
           {MORE_FORMS.map(row)}
         </List>
       </View>

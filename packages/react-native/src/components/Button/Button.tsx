@@ -9,7 +9,7 @@ import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { curves } from "../../internal/motion"
-import { accentText, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
+import { accentText, androidClearFill, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -46,8 +46,8 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * The glass of iOS 26 for a soft or ghost button (a colored one's label in its color, as `.glass` under a tint), or
    * its clear glass over a photo, a video or a color, in a bar or outside it (a
    * light frost and a #f5f5f5 label, in both themes); `clear-light` is the clear glass over a bright color, a white
-   * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a translucent
-   * gray with the same label. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
+   * frost and a dark label, as iOS 26 turns its glyph dark over a light background. Android has no glass: a clear button there is a dark circle
+   * (black at 50%) with the same label, which reads over a white photo too. On a solid button outside a bar, `glass` is iOS 26's prominent glass (`.glassProminent`):
    * on iOS 26 the system's own Liquid Glass tinted with the button's color; elsewhere the button's color as a tinted
    * glass over a blur, as iOS 27.2 draws it: on the web a tenth of what is under it shows
    * through in light (3% in dark, its near-white fill), with the glass rim and sheen of a bar's prominent action
@@ -736,7 +736,7 @@ function ButtonBody({
   const inGlass = theme.isIOS && !bar && mobileMaterial === "glass" && (variant === "soft" || variant === "ghost")
   const barred = barColors(theme, buttonColors(theme, color, variant, disabled, selected && !inGlass), { bar, prominent: accentAction, neutral, disabled, selected, flat: mobileMaterial === "flat" })
   // Clear glass over a photo, a video or a color: the kit's #f5f5f5 label in both themes, on iOS clear glass and on
-  // Android (no glass) its gray at 17%, a little more when pressed. A bar's circle or capsule takes it too (a close
+  // Android (no glass) a dark circle, black at 50% (60% pressed). A bar's circle or capsule takes it too (a close
   // over a glow, as the Camera's controls stand in clear glass), not an item in a group's capsule, which is the glass
   const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar?.inGroup
   // In a group's capsule of clear glass (Toolbar.Group's `mobileMaterial`) a neutral item takes the clear label, its
@@ -778,10 +778,17 @@ function ButtonBody({
         ...barred,
         text: disabled ? withAlpha(clearLabel, 0.4) : clearLabel,
         pressedText: undefined,
-        background: bright ? theme.color("--mobile-glass-clear-light-background", "rgba(255, 255, 255, 0.42)") : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"),
+        // Android has no glass: over a photo its circle is dark, so the label reads on a white frame too
+        background: bright
+          ? theme.color("--mobile-glass-clear-light-background", "rgba(255, 255, 255, 0.42)")
+          : theme.isAndroid
+            ? androidClearFill(theme)
+            : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"),
         pressed: bright
           ? theme.color("--mobile-glass-clear-light-background-active", "rgba(255, 255, 255, 0.6)")
-          : theme.color("--mobile-glass-clear-background-active", "rgba(153, 153, 153, 0.28)"),
+          : theme.isAndroid
+            ? androidClearFill(theme, true)
+            : theme.color("--mobile-glass-clear-background-active", "rgba(153, 153, 153, 0.28)"),
         border: undefined,
       }
     : barred

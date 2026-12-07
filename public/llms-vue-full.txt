@@ -2498,7 +2498,7 @@ const unit = ref("kg")
 ```
 
 ### Textarea
-With InputGroupTextarea, use block-start and block-end addons for a header and a footer. Utility classes such as ml-auto push a button to the far side.
+With InputGroupTextarea, use block-start and block-end addons for a header and a footer. The text then stands as far from the field&apos;s top as from its side, the gutter. A button in a block row stands 4px from the field&apos;s side and its top or foot, as an inline one does, its corners concentric with the field&apos;s (the field&apos;s radius less 4px, unless the button is rounder). Utility classes such as ml-auto push a button to the far side.
 ```vue
 <!-- Desktop -->
 <div class="w-full min-w-0 max-w-[400px]">

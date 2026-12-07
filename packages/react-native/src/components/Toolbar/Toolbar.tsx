@@ -26,7 +26,7 @@ import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { curves } from "../../internal/motion"
-import { divider, withAlpha } from "../../theme/material"
+import { androidClearFill, divider, withAlpha } from "../../theme/material"
 import { textOf } from "../../internal/children"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -244,7 +244,7 @@ const GROUP_PADDING = 4
 function AndroidGroup({ item, children, style, onLayout, ...rest }: ViewProps & { item: BarItemStyle }) {
   const theme = useTheme()
   const barGlass = useAndroidGlass("bar", item.canvas)
-  // Clear, Android has no glass: the clear button's translucent gray (over a light blur on the web)
+  // Clear, Android has no glass: the clear button's dark fill, black at 50% (over a light blur on the web)
   const clearStyle = useAndroidClear(item.material != null, item.material === "clear-light")
   const glass = item.material ? [{ backgroundColor: clearFill(theme, item.material) }, clearStyle] : barGlass
   const [width] = useState(() => new Animated.Value(0))
@@ -282,17 +282,19 @@ function AndroidGroup({ item, children, style, onLayout, ...rest }: ViewProps & 
   )
 }
 
-/** The clear glass's fill: gray 153 at 17%, a white frost over a bright color. */
+/** The clear glass's fill: gray 153 at 17%, a white frost over a bright color; on Android (no glass) a dark one. */
 const clearFill = (theme: Theme, material: NonNullable<BarItemStyle["material"]>) =>
   material === "clear-light"
     ? theme.color("--mobile-glass-clear-light-background", "rgba(255, 255, 255, 0.42)")
-    : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)")
+    : theme.isAndroid
+      ? androidClearFill(theme)
+      : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)")
 
 export type ToolbarGroupProps = ViewProps & {
   /**
    * The capsule's material. `clear` is iOS 26's clear glass over a photo, a video or a color, as a bar's circle in
    * `mobileMaterial="clear"`: a light frost, its items' labels #f5f5f5 in both themes; `clear-light` the clear glass
-   * over a bright color, a white frost and dark labels. Android has no glass: the clear button's translucent gray.
+   * over a bright color, a white frost and dark labels. Android has no glass: the clear button's dark fill, black at 50%.
    * An opaque Android bar keeps its plain icons. @default "glass"
    */
   mobileMaterial?: "glass" | "clear" | "clear-light"

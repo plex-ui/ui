@@ -1,5 +1,6 @@
-import { createContext } from "react"
+import { createContext, useContext } from "react"
 import { Platform, type GestureResponderEvent } from "react-native"
+import type { Theme } from "../theme/types"
 
 /** The end of a List row, as its control sees it. */
 export type RowEnd = {
@@ -128,3 +129,22 @@ export function rowHint(row: RowAction | null, described: { id?: string; props: 
  * takes no press), so its words may take a line fewer; it draws no separator either.
  */
 export const LiftedCopyContext = createContext<((row: boolean) => void) | null>(null)
+
+/**
+ * Rows in iOS's plain list (`List surface="plain"`): across the screen on its background, no card, as Mail's and
+ * Messages' lists stand. Their text starts at the screen's margin and their hairlines run to the screen's edge.
+ */
+export const PlainRowsContext = createContext(false)
+
+/** Whether the rows stand in iOS's plain list. */
+export function usePlainRows(): boolean {
+  return useContext(PlainRowsContext)
+}
+
+/**
+ * Where an iOS row's text starts: 20 into a card (`--list-row-inset`), or at the screen's margin in a plain list
+ * (`--mobile-layout-margin`, 16, UIKit's layout margin on a phone).
+ */
+export function iosRowInset(theme: Theme, plain: boolean): number {
+  return plain ? theme.length("--mobile-layout-margin", 16) : theme.length("--list-row-inset", 20)
+}

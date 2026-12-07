@@ -1743,7 +1743,7 @@
         {
           "name": "Textarea",
           "code": "<!-- Desktop -->\n<div class=\"w-full min-w-0 max-w-[400px]\">\n  <InputGroup>\n    <InputGroupTextarea placeholder=\"console.log('Hello, world!');\" :rows=\"4\" class=\"font-mono\" />\n    <InputGroupAddon align=\"block-start\">\n      <InputGroupText>\n        <FileCode />script.js\n      </InputGroupText>\n      <InputGroupButton uniform aria-label=\"Copy\" class=\"ml-auto\">\n        <Copy />\n      </InputGroupButton>\n    </InputGroupAddon>\n    <InputGroupAddon align=\"block-end\">\n      <InputGroupText>Line 1, Column 1</InputGroupText>\n      <InputGroupButton variant=\"solid\" color=\"primary\" class=\"ml-auto\">\n        Run<Play />\n      </InputGroupButton>\n    </InputGroupAddon>\n  </InputGroup>\n</div>\n\n<!-- Phone: the header is the row's label, the status line the group's footer. -->\n<FieldGroup>\n  <template #footer>Line 1, Column 1</template>\n  <Field row orientation=\"vertical\" label=\"script.js\">\n    <Textarea variant=\"ghost\" placeholder=\"console.log('Hello, world!');\" :rows=\"4\" class=\"font-mono\" autocapitalize=\"none\" spellcheck=\"false\" />\n  </Field>\n</FieldGroup>\n<Button color=\"primary\" size=\"3xl\" pill block>Run</Button>",
-          "details": "With InputGroupTextarea, use block-start and block-end addons for a header and a footer. Utility classes such as ml-auto push a button to the far side."
+          "details": "With InputGroupTextarea, use block-start and block-end addons for a header and a footer. The text then stands as far from the field&apos;s top as from its side, the gutter. A button in a block row stands 4px from the field&apos;s side and its top or foot, as an inline one does, its corners concentric with the field&apos;s (the field&apos;s radius less 4px, unless the button is rounder). Utility classes such as ml-auto push a button to the far side."
         }
       ],
       "subComponents": [
@@ -8059,5 +8059,5 @@
       "docsUrl": "https://plexui.com/vue/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-07T06:57:37.049Z"
+  "generatedAt": "2026-12-07T07:37:35.469Z"
 }

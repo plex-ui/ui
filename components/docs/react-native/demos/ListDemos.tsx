@@ -24,7 +24,7 @@ const EVENT_ROWS: Row[] = [
 const ROWS = [...GENERAL_ROWS, ...EVENT_ROWS];
 const FIRST_CHOICES = Object.fromEntries(ROWS.map((row) => [row.id, row.choices[0]])) as Record<string, string>;
 
-const SURFACES = ['grouped', 'plain'] as const;
+const SURFACES = ['grouped', 'plain', 'inset'] as const;
 
 /**
  * The space between two sections on iOS, as the React FieldGroup stacks its groups on a phone (FieldGroup.module.css,
@@ -65,9 +65,9 @@ export const Overview = docsDemo(function Overview() {
     weekStart: { icon: <Calendar />, color: theme.color('--color-background-danger-solid') },
     dayStart: { icon: <Clock />, color: theme.color('--color-background-success-solid') },
   };
-  // Android's plain list runs across the screen, and the space between its sections is gray
-  const plainList = android && surface === 'plain';
-  const gapFill = plainList ? theme.colors.groupedBackground : undefined;
+  // A plain list runs across the screen; on Android the space between its sections is gray
+  const plainList = surface === 'plain';
+  const gapFill = plainList && android ? theme.colors.groupedBackground : undefined;
   const item = ({ id, label, description: note, disabled: off, placement }: Row) => (
     <ListItem
       key={id}

@@ -90,10 +90,10 @@ function MedicationType({ second, floating, background, hideOnScroll }: { second
       <Text variant="title2" weight="bold" style={{ marginHorizontal: 20, marginBottom: 8 }}>
         Choose the Medication Type
       </Text>
-      <List surface="plain" header="Common Forms">
+      <List surface="inset" header="Common Forms">
         {COMMON_FORMS.map(row)}
       </List>
-      <List surface="plain" header="More Forms" style={{ marginTop: 16 }}>
+      <List surface="inset" header="More Forms" style={{ marginTop: 16 }}>
         {MORE_FORMS.map(row)}
       </List>
     </PhonePage>
