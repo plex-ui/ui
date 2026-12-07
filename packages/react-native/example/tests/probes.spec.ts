@@ -3313,7 +3313,7 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("show-late-probes").click()
     const corners = (name: string) => page.getByRole("dialog", { name }).evaluate((sheet) => [getComputedStyle(sheet).borderTopLeftRadius, getComputedStyle(sheet).borderTopRightRadius, Math.round(sheet.getBoundingClientRect().top)])
-    const round = platform === "ios" ? "38px" : "35px"
+    const round = platform === "ios" ? "38px" : "24px"
     // Over a status bar's room: round, as before
     await page.getByTestId("open-edge-sheet-47").scrollIntoViewIfNeeded()
     await page.getByTestId("open-edge-sheet-47").click()

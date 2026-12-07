@@ -1278,9 +1278,9 @@ export function BottomSheetBase({
   // Android's sheet stands over its navigation bar, and over the keyboard while it is up: the drawn one's whole height
   // too, through the last of its way down, when its inset has passed under the navigation bar
   const androidBottom = Math.max(insets.bottom + keyboard, open ? drawnKeyboard : 0)
-  // Android's sheet: 35dp top corners, concentric with its bar's 46dp circles 12 in from its top and sides (23 + 12),
-  // the dialog's background (white, near-black in dark mode)
-  const radius = android ? 35 : theme.length("--dialog-sheet-radius", 38)
+  // Android's sheet: Telegram's 24dp top corners (`--bottom-sheet-android-radius`), the dialog's background (white,
+  // near-black in dark mode)
+  const radius = android ? theme.length("--bottom-sheet-android-radius", 24) : theme.length("--dialog-sheet-radius", 38)
   const { background } = sheetColors(theme, grouped)
   // Android's sheet title: 17/22 Medium, centered in its bar, as iOS's
   const titleType = android ? { fontSize: 17, lineHeight: 22 } : { fontSize: theme.length("--toolbar-title-font-size", 17), lineHeight: theme.length("--toolbar-title-line-height", 22) }

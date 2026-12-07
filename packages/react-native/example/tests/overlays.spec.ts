@@ -52,6 +52,21 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("sheet")).toHaveCount(0)
 
     await page.getByTestId("open-actions").click()
+    if (platform === "android") {
+      // Telegram's sheet of items: a 36x4 grip 12 under the top, in its middle; the big title, 20 in the text color 21 in,
+      // not the gray of the message under it; the sheet's corners 24
+      await page.waitForTimeout(400)
+      const sheet = page.getByRole("dialog", { name: "Photo" })
+      const frame = (await sheet.boundingBox())!
+      const grip = (await page.getByTestId("actions-grip").locator("div").first().boundingBox())!
+      expect([Math.round(grip.width), Math.round(grip.height), Math.round(grip.y - frame.y)]).toEqual([36, 4, 12])
+      expect(Math.round(grip.x + grip.width / 2)).toBe(Math.round(PHONE.width / 2))
+      expect(await sheet.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("24px")
+      const title = await page.getByRole("heading", { name: "Photo" }).evaluate((node) => ({ size: getComputedStyle(node).fontSize, color: getComputedStyle(node).color, left: node.getBoundingClientRect().left }))
+      const message = await page.getByText("What would you like to do with it?").evaluate((node) => getComputedStyle(node).color)
+      expect([title.size, Math.round(title.left)]).toEqual(["20px", 21])
+      expect(title.color).not.toBe(message)
+    }
     await expectOverlay(page, `action-sheet-${platform}-light.png`)
     await page.getByTestId("action-share").click()
     await expect(page.getByTestId("actions")).toHaveCount(0)

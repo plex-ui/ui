@@ -594,11 +594,11 @@ function ListActionButton({
             theme.color("--color-text-info", theme.colors.accent)
         : buttonColors(theme, color, "ghost", false, false).text
   const ink = disabled ? (android ? withAlpha(base, 0.5) : disabledLabel(theme)) : !row && pressed && !android ? lighten(theme, base) : base
-  // Android: a row's words 16/20, a header's 15/20 Medium (the web's FieldGroup header action)
+  // Android: a row's words 16/20, a header's 13/20 Medium (the second text at the end of Telegram's HeaderCell)
   const type = android
     ? row
       ? { fontSize: 16, lineHeight: 20 }
-      : { fontSize: 15, lineHeight: 20 }
+      : { fontSize: 13, lineHeight: 20 }
     : row
       ? { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
       : { fontSize: theme.length("--field-group-title-font-size", 17), lineHeight: theme.length("--field-group-title-line-height", 22) }

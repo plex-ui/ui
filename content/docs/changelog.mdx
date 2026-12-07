@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.145.0 (2026-12-07)
+
+### Changed
+
+- **Android's action sheet with Telegram's big title** ([ActionSheet](/react-native/components/action-sheet)): the owner asked for a heading, not a gray line. Asked for by a teammate.
+  - The title is Telegram's big sheet title ([`BottomSheet`](/react-native/components/bottom-sheet)'s `bigTitle`): 20 Medium in the text color, 21 in, in a 48 row with 6 over and 8 under it. The message stays 14 gray under it. It was a gray 16.
+  - A 36x4 grip stands 12 under the sheet's top, as the whole sheet takes the drag.
+  - The rows are unchanged: 48 tall, 16, the icon in a 56 slot.
+- **Android sheets' corners 24** ([BottomSheet](/react-native/components/bottom-sheet)): Telegram's, part 3 of its look (`--bottom-sheet-android-radius`). They were 35.
+
+### Fixed
+
+- **A section header's action on Android** ([List](/react-native/components/list)): a ghost [Button](/react-native/components/button) as `action` is 13, as a header's action text is since 0.143.0. It stayed 15.
+
+---
+
 ## @plexui/react-native 0.144.0 (2026-12-07)
 
 ### Changed
