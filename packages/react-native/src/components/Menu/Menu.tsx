@@ -493,7 +493,12 @@ MenuContent.displayName = "Menu.Content"
 /** Some item draws an icon (a row draws one only when its `icon` is truthy): its words then start after it (62 in). */
 function hasIconItems(children: ReactNode): boolean {
   return Children.toArray(children).some((child) =>
-    isValidElement<{ icon?: ReactNode; children?: ReactNode }>(child) ? !!child.props.icon || ((child.type === Fragment || child.type === MenuRadioItems) && hasIconItems(child.props.children)) : false,
+    isValidElement<{ icon?: ReactNode; children?: ReactNode }>(child)
+      ? !!child.props.icon ||
+        ((child.type === Fragment || child.type === MenuRadioItems) && hasIconItems(child.props.children)) ||
+        // A submenu's row is its trigger; its content opens apart
+        (child.type === MenuSub && hasIconItems(Children.toArray(child.props.children).filter((part) => !isValidElement(part) || part.type !== MenuSubContent)))
+      : false,
   )
 }
 

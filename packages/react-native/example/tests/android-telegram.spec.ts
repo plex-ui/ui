@@ -207,6 +207,10 @@ test("Android's words that start a block stand on one line: a menu's label, a li
   expect(edit).toBeCloseTo(rename, 0)
   expect(send).toBeCloseTo(gmail, 0)
   expect(rename - gmail).toBeCloseTo(44, 0)
+  // A group of a submenu's row with an icon: its label on the row's words, after the icon
+  const [organize, move] = await Promise.all(["Organize", "Move to"].map((words) => left(mixed.getByText(words, { exact: true }))))
+  expect(organize).toBeCloseTo(move, 0)
+  expect(move).toBeCloseTo(rename, 0)
   await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
   await page.getByTestId("open-menu").click()
   const icons = page.getByTestId("menu")

@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -2036,6 +2036,8 @@ function IntroHeaderProbe() {
       >
         <Text testID="intro-own-hint" variant="footnote" color="secondary">You can change it later.</Text>
       </IntroHeader>
+      {/* Media in the middle on either platform, a kit icon at its size there, its color the one it sets */}
+      <IntroHeader testID="intro-center" mediaAlign="center" media={<EditPencil color="#ff2d55" />} title={<Text testID="intro-center-title">Two-step verification</Text>} />
       <ThemeProvider brand={{ tokens: { "--intro-header-media-gap": "40px", "--intro-header-media-gap-android": "40px", "--intro-header-steps-gap": "12px" } }}>
         <IntroHeader
           testID="intro-brand"
@@ -2237,9 +2239,17 @@ function ActionTilesProbe() {
           ]}
         />
       </View>
+      {/* Loading: each place in the tiles' own shape, and the measures a screen of its own reads */}
+      <ActionTiles testID="tiles-loading" loading items={["one", "two", "three"].map((key) => ({ key, label: "" }))} />
+      <TilesMetricsLine />
       <Text testID="tiles-pressed">{pressed.join(" ")}</Text>
     </View>
   )
+}
+
+function TilesMetricsLine() {
+  const metrics = useActionTilesMetrics()
+  return <Text testID="tiles-metrics">{[metrics.shape, metrics.height, metrics.radius, metrics.pitch, metrics.gap, metrics.labelGap, metrics.labelLine].join(" ")}</Text>
 }
 
 /**
@@ -2681,6 +2691,14 @@ function TextLinesProbe() {
           <Menu.Label>Send with</Menu.Label>
           <Menu.Item icon={false} onSelect={() => {}}>Gmail</Menu.Item>
           <Menu.Item onSelect={() => {}}>Outlook</Menu.Item>
+          <Menu.Separator />
+          <Menu.Label>Organize</Menu.Label>
+          <Menu.Sub>
+            <Menu.SubTrigger icon={<Folder />}>Move to</Menu.SubTrigger>
+            <Menu.SubContent>
+              <Menu.Item onSelect={() => {}}>Archive</Menu.Item>
+            </Menu.SubContent>
+          </Menu.Sub>
         </Menu.Content>
       </Menu>
       <List footer="Footer words" testID="footer-line">

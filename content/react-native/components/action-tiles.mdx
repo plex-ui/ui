@@ -1,7 +1,7 @@
 ---
 title: Action Tiles
 description: A profile's actions as a contact card's message, call, video and mail, round buttons with their labels under them.
-metaDescription: React Native action tiles for a profile or a contact card, iOS 26 glass buttons or Material 3 tonal icon buttons with labels, counters and a slot for a brand's own button.
+metaDescription: React Native action tiles for a profile or a contact card, iOS 26 glass buttons or Telegram's tiles on Android, with labels, counters, a loading look and a slot for a brand's own button.
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
@@ -31,10 +31,11 @@ import { Bolt, Chat, Phone, Video } from "@plexui/react-native/icons"
 
 <ComponentPreview details={<>
   <p>A profile&apos;s actions stand under its name as a contact card&apos;s do: a row of round buttons, each with its label under it. On iOS 26 there is no card. Each action is the glass <code>IconButton</code> at <code>3xl</code> (50pt), and its label is Caption 1 medium, centered, in up to two lines. The tiles stand together in the middle of the row, their centers <code>--action-tiles-pitch</code> apart (100pt), and come closer when more would not fit, as the contact card&apos;s four share its width. The label is <code>--action-tiles-label-gap</code> (6pt) under the button.</p>
-  <p>On Android each action is Material 3&apos;s tonal icon button: a 48dp circle in <code>secondaryContainer</code> with its icon in <code>onSecondaryContainer</code>. The label is labelMedium, 8dp under it, and the row shares its width (a pitch of 0).</p>
+  <p>On Android each action is a tile of Telegram&apos;s profile actions, the button itself: the tiles share the row&apos;s width 7dp apart, each 54dp tall with corners of 16, in the cards&apos; color (white on the page&apos;s gray, a lifted gray at night) under the text color. Its 24dp glyph stands 7dp under its top and the label, 11 bold, 4dp under the glyph, inside the tile.</p>
   <p><code>count</code> puts the platform&apos;s counter badge at the button&apos;s top-trailing edge. It stands <code>--action-tiles-badge-rise</code> over the button&apos;s top and <code>--action-tiles-badge-overhang</code> past its edge: 4 and 8 on iOS, 2 and 4 on Android.</p>
   <p>The button alone is read by assistive technology, as the label and the count (&quot;Message, 3&quot;). The label takes a press too, and is hidden from assistive technology, as the counter is.</p>
-  <p><code>control</code> puts a button of your own in a tile&apos;s place, such as a brand-tinted one. It receives the props the tile would give its own button: the size, the look, the name, the press and the test id. A button that spreads them stands at the same size and place and is read the same way. On Android it is drawn in the tonal colors, unless it sets a look of its own, such as an accent or a solid fill.</p>
+  <p><code>control</code> puts a button of your own in a tile&apos;s place, such as a brand-tinted one. It receives the props the tile would give its own button: the size, the look, the name, the press and the test id. A button that spreads them stands at the same size and place and is read the same way. On Android, where the tile is the button, the tile draws <code>icon</code> when there is one; else the control stands in the glyph&apos;s place, given <code>glyph: true</code>, drawn and not pressed (the tile takes the press and reads the name).</p>
+  <p><code>loading</code> draws each item&apos;s place in the tiles&apos; own shape while the actions load: iOS&apos;s circle over its label&apos;s line, Android&apos;s tile. <code>useActionTilesMetrics()</code> gives the shape and measures for a screen that sets their place itself.</p>
   <p>Right to left, the tiles and the counter mirror. With a larger text size the labels wrap to two lines and the row grows to fit them instead of cutting them off.</p>
 </>} code={overviewCode} previewMinHeight={240}>
   <RNExample demo="action-tiles/Overview" />
@@ -44,13 +45,14 @@ import { Bolt, Chat, Phone, Video } from "@plexui/react-native/icons"
 
 | | iOS 26 | Android |
 | --- | --- | --- |
-| Native component | None: a contact card&apos;s actions, drawn with the kit&apos;s glass `IconButton` | None: Material 3&apos;s tonal icon buttons with labels |
-| Look | 50pt glass circles 100pt apart in the middle, Caption 1 medium labels 6pt under them | 48dp circles in `secondaryContainer`, sharing the row, labelMedium labels 8dp under them |
+| Native component | None: a contact card&apos;s actions, drawn with the kit&apos;s glass `IconButton` | None: Telegram&apos;s profile actions (ProfileActionsView) |
+| Look | 50pt glass circles 100pt apart in the middle, Caption 1 medium labels 6pt under them | 54dp tiles with corners of 16 sharing the row 7dp apart, in the cards&apos; color, a 24dp glyph over an 11 bold label inside |
 
 ## API
 
 <PropsTable data={[
   { prop: "items", type: "ActionTile[]", description: "The actions, in order" },
+  { prop: "loading", type: "boolean", default: "false", description: "Each item's place in the tiles' own shape while the actions load, nothing pressed or read" },
   { prop: "testID", type: "string", description: "Test id of the row" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the row" },
 ]} />
@@ -60,7 +62,7 @@ import { Bolt, Chat, Phone, Video } from "@plexui/react-native/icons"
 <PropsTable data={[
   { prop: "key", type: "string", description: "The item's key in the row" },
   { prop: "label", type: "string", description: "The words under the button, in up to two lines" },
-  { prop: "icon", type: "ReactElement<IconProps>", description: "The button's icon" },
+  { prop: "icon", type: "ReactElement<IconProps>", description: "The button's icon; on Android the tile's 24dp glyph" },
   { prop: "control", type: "(button: ActionTileButton) => ReactNode", description: "A button of your own in the tile's place, given the size, the look, the name, the press and the test id the tile gives its own" },
   { prop: "count", type: "number", description: "A counter at the button's top-trailing edge, read with the label" },
   { prop: "onPress", type: "() => void", description: "Called on a press of the button or the label" },
@@ -74,7 +76,10 @@ import { Bolt, Chat, Phone, Video } from "@plexui/react-native/icons"
 | Token | iOS | Android | |
 | --- | --- | --- | --- |
 | `--action-tiles-pitch` | 100 | 0 | The distance between the tiles' centers; 0 shares the row&apos;s width |
-| `--action-tiles-label-gap` | 6 | 8 | The label under the button |
+| `--action-tiles-label-gap` | 6 | | The label under the button |
+| `--action-tiles-tile-height` | | 54 | A tile&apos;s height |
+| `--action-tiles-tile-radius` | | 16 | A tile&apos;s corners |
+| `--action-tiles-tile-gap` | | 7 | Between the tiles |
 | `--action-tiles-badge-rise` | 4 | 2 | The counter over the button&apos;s top |
 | `--action-tiles-badge-overhang` | 8 | 4 | The counter past the button&apos;s trailing edge |
 

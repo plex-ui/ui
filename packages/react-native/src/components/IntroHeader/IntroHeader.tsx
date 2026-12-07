@@ -12,6 +12,9 @@ export type IntroHeaderAlign = "cells" | "text"
 /** The description's text style: iOS's steps' Title 2, or body (iOS 17/22, Android's Body Large 16/24). */
 export type IntroHeaderDescriptionVariant = "title2" | "body"
 
+/** Where an intro header's media stands: in the middle, large, or at the title's start, small. */
+export type IntroHeaderMediaAlign = "center" | "start"
+
 export type IntroHeaderProps = {
   /** The step's title: Title 2 bold on iOS (22/28), Headline Small on Android (24/32). Read as a header. */
   title: ReactNode
@@ -33,12 +36,18 @@ export type IntroHeaderProps = {
    */
   children?: ReactNode
   /**
-   * An optional symbol or picture over the title, in the middle on iOS, at the start on Android. A kit icon takes
-   * the accent and 80pt on iOS (its drawing about 67), 40dp in the primary on Android, unless it sets its own. Its box
-   * stands `--intro-header-media-gap` over the title (24 on iOS, its drawing about 31 over the title's line) and
-   * `--intro-header-media-gap-android` on Android (16).
+   * An optional symbol or picture over the title, in the middle on iOS, at the start on Android (`mediaAlign`). A kit
+   * icon takes the accent on iOS and the primary on Android, unless it sets its own color; in the middle it is 80 (its
+   * drawing about 67) and its box stands `--intro-header-media-gap` over the title (24, the drawing about 31 over the
+   * title's line), at the start 40 and `--intro-header-media-gap-android` (16) over it.
    */
   media?: ReactNode
+  /**
+   * Where the media stands. `center`: in the middle over the title, large, as iOS's steps and Telegram's own intro pages
+   * on Android (Two-Step Verification, Passcode Lock) stand their artwork; `start`: at the title's start, small, as
+   * Android's setup wizard. @default "center" on iOS, "start" on Android
+   */
+  mediaAlign?: IntroHeaderMediaAlign
   /**
    * What the title and description line up with. `cells`: the column the content under them stands on, the edge of
    * the fields, cards and buttons (a step with a field or a few rows, as Apple Account or Set Up eSIM); `text`: the text
@@ -69,6 +78,7 @@ export function IntroHeader({
   steps,
   children,
   media,
+  mediaAlign,
   align = "cells",
   testID,
   style,
@@ -89,7 +99,8 @@ export function IntroHeader({
           : 0
         : titleDescriptionGap(theme, typeStyle(theme.platform, "title2"), line)
   const childrenGap = theme.length("--intro-header-children-gap", descriptionGap)
-  const mediaGap = android ? theme.length("--intro-header-media-gap-android", 16) : theme.length("--intro-header-media-gap", 24)
+  const centered = (mediaAlign ?? (android ? "start" : "center")) === "center"
+  const mediaGap = centered ? theme.length("--intro-header-media-gap", 24) : theme.length("--intro-header-media-gap-android", 16)
   // On the rows' text: Android's list rows keep their text 20 in (List's ANDROID_TEXT_INSET), iOS's the row inset
   const inset = align === "text" ? (android ? 20 : theme.length("--list-row-inset", 20)) : 0
   // The text at the start: React Native turns `left` to the right in a right-to-left layout on a phone, the web keeps
@@ -105,9 +116,9 @@ export function IntroHeader({
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           // A symbol's box keeps about 7 round its drawing at 80: 24 under the box is the drawing's 31 over the title
-          style={[styles.media, { alignSelf: android ? "flex-start" : "center", marginBottom: mediaGap }]}
+          style={[styles.media, { alignSelf: centered ? "center" : "flex-start", marginBottom: mediaGap }]}
         >
-          <IconDefaultsProvider size={android ? 40 : 80} color={android ? theme.material.primary : theme.colors.accent}>
+          <IconDefaultsProvider size={centered ? 80 : 40} color={android ? theme.material.primary : theme.colors.accent}>
             {media}
           </IconDefaultsProvider>
         </View>

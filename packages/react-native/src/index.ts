@@ -160,7 +160,7 @@ export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"
 
 export { AVATAR_PERSON_HUES, Avatar, AvatarGroup, avatarGradient, avatarInitials, avatarPersonHue, type AvatarColor, type AvatarGroupProps, type AvatarProps, type AvatarVariant } from "./components/Avatar/Avatar"
-export { ActionTiles, type ActionTile, type ActionTileButton, type ActionTilesProps } from "./components/ActionTiles/ActionTiles"
+export { ActionTiles, useActionTilesMetrics, type ActionTile, type ActionTileButton, type ActionTilesMetrics, type ActionTilesProps } from "./components/ActionTiles/ActionTiles"
 export { AVATAR_STRIP, AvatarStrip, type AvatarStripItem, type AvatarStripProps, type AvatarStripSize } from "./components/AvatarStrip/AvatarStrip"
 export {
   CONVERSATION_LIST,
@@ -172,7 +172,7 @@ export {
 } from "./components/ConversationList/ConversationList"
 export { Badge, type BadgeColor, type BadgeGlint, type BadgeProps, type BadgeSize, type BadgeVariant } from "./components/Badge/Badge"
 export { BottomActions, useBottomActionsMetrics, useHideOnScroll, type BottomActionsBackground, type BottomActionsMetrics, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
-export { IntroHeader, type IntroHeaderAlign, type IntroHeaderDescriptionVariant, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
+export { IntroHeader, type IntroHeaderAlign, type IntroHeaderDescriptionVariant, type IntroHeaderMediaAlign, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
 export { Card, type CardGroupProps, type CardHeaderProps, cardColors, cardMetrics, useCardMetrics, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
 export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
 export { Chip, useChipMetrics, type ChipMetrics, type ChipProps } from "./components/Chip/Chip"

@@ -33,8 +33,8 @@ const HERO = {
 
 /**
  * A profile's actions (ActionTiles): on iOS the contact card's, tiles 100 apart in the middle, the label 6 under the
- * 50pt glass button, the badge 4 over its top and 8 past its edge; on Android the row's width shared (a pitch of 0),
- * the label 8 under the 48dp tonal button, the badge 2 over and 4 past.
+ * 50pt glass button, the badge 4 over its top and 8 past its edge; on Android Telegram's tiles sharing the row's width
+ * (a pitch of 0), the label inside (ActionTiles' `--action-tiles-tile-*`), the badge 2 over and 4 past.
  */
 const ACTION_TILES = {
   ios: { "--action-tiles-pitch": 100, "--action-tiles-label-gap": 6, "--action-tiles-badge-rise": 4, "--action-tiles-badge-overhang": 8 },

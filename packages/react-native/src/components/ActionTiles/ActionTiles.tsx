@@ -1,14 +1,16 @@
-import { useMemo, type ComponentRef, type ReactElement, type ReactNode } from "react"
+import { type ComponentRef, type ReactElement, type ReactNode } from "react"
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { mix, withAlpha } from "../../theme/material"
-import { ThemeProvider, useTheme } from "../../theme/ThemeProvider"
-import type { BrandTheme } from "../../theme/types"
+import { useTheme } from "../../theme/ThemeProvider"
+import type { Theme } from "../../theme/types"
+import { typeStyle } from "../../theme/typography"
 import { Badge } from "../Badge/Badge"
 import { buttonMetrics, type ButtonColor, type ButtonVariant, type ControlSize } from "../Button/Button"
-import type { IconProps } from "../Icon/createIcon"
+import { IconDefaultsProvider, type IconProps } from "../Icon/createIcon"
 import { IconButton } from "../IconButton/IconButton"
+import { Skeleton } from "../Skeleton/Skeleton"
 import { Text } from "../Text/Text"
 
 /**
@@ -21,6 +23,11 @@ export type ActionTileButton = {
   color: ButtonColor
   /** iOS's glass; unset on Android. */
   mobileMaterial?: "glass"
+  /**
+   * Android: the tile itself is the button, and a control stands in its glyph's place (24), drawn and not pressed: the
+   * tile takes the press and reads the name. Give it no fill of its own there (or a brand mark's).
+   */
+  glyph?: boolean
   /** The label and the count, as "Message, 3", or the item's own. */
   accessibilityLabel: string
   onPress?: () => void
@@ -33,11 +40,12 @@ export type ActionTile = {
   key: string
   /** The words under the button, in up to two lines. */
   label: string
-  /** The button's icon, an element of `@plexui/react-native/icons` (or another set). */
+  /** The button's icon, an element of `@plexui/react-native/icons` (or another set). On Android the tile's glyph, 24. */
   icon?: ReactElement<IconProps>
   /**
    * A control of your own in the button's place (a brand-tinted button), given the props the tile gives its own:
-   * `(button) => <IconButton {...button} icon={<Bolt />} color="accent" variant="solid" />`.
+   * `(button) => <IconButton {...button} icon={<Bolt />} color="accent" variant="solid" />`. On Android, where the tile
+   * is the button, `icon` is drawn when there is one; else the control stands in the glyph's place (`button.glyph`).
    */
   control?: (button: ActionTileButton) => ReactNode
   /** A counter at the button's top-trailing edge; read with the label. */
@@ -52,8 +60,67 @@ export type ActionTile = {
 
 export type ActionTilesProps = {
   items: ActionTile[]
+  /**
+   * The actions still loading: each item's place in the tiles' own shape, a placeholder of the platform's (iOS's circle
+   * and its label's line, Android's tile), nothing pressed or read. The items give the count. @default false
+   */
+  loading?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
+}
+
+/** The shape and measures of a profile's actions, for a screen that sets their place before they come. */
+export type ActionTilesMetrics = {
+  /** `circle`: iOS's round button with its label under it; `tile`: Android's (Telegram's) tile, its glyph and label inside. */
+  shape: "circle" | "tile"
+  /** The button's height (iOS's circle, Android's tile). */
+  height: number
+  /** Its corners: half the circle, the tile's 16. */
+  radius: number
+  /** Each tile's width on iOS (`--action-tiles-pitch`, closer when more would not fit); 0 on Android, where they share the row. */
+  pitch: number
+  /** Between tiles sharing the row: Android's 7; 0 on iOS. */
+  gap: number
+  /** The label under the button on iOS (6); 0 on Android, where it is inside the tile. */
+  labelGap: number
+  /** The label's line: iOS's Caption 1 (16), Android's 11 bold on 13. */
+  labelLine: number
+}
+
+/**
+ * Telegram's profile actions on Android (ProfileActionsView): tiles 54 tall sharing the row, 7 apart, corners 16, a 24
+ * glyph 7 under the top and the 11 bold label 4 under it, inside the tile.
+ */
+const ANDROID_TILE = { height: 54, radius: 16, gap: 7, glyph: 24, glyphTop: 7, labelGap: 4, labelLine: 13 }
+
+/** The measures of a profile's actions on this platform (ActionTiles' own), as `useActionTilesMetrics` gives them. */
+function actionTilesMetrics(theme: Theme): ActionTilesMetrics {
+  if (theme.isAndroid) {
+    return {
+      shape: "tile",
+      height: theme.length("--action-tiles-tile-height", ANDROID_TILE.height),
+      radius: theme.length("--action-tiles-tile-radius", ANDROID_TILE.radius),
+      pitch: 0,
+      gap: theme.length("--action-tiles-tile-gap", ANDROID_TILE.gap),
+      labelGap: 0,
+      labelLine: ANDROID_TILE.labelLine,
+    }
+  }
+  const height = buttonMetrics(theme, "3xl", "round", true).height
+  return {
+    shape: "circle",
+    height,
+    radius: height / 2,
+    pitch: theme.length("--action-tiles-pitch"),
+    gap: 0,
+    labelGap: theme.length("--action-tiles-label-gap"),
+    labelLine: typeStyle(theme.platform, "caption1").lineHeight,
+  }
+}
+
+/** The shape and measures of ActionTiles on this platform: a loading screen's placeholders, a header's height. */
+export function useActionTilesMetrics(): ActionTilesMetrics {
+  return actionTilesMetrics(useTheme())
 }
 
 /** The counter and the label's second copy of the words: the button carries both in its name. */
@@ -67,91 +134,92 @@ const UNSEEN = {
 const NO_TAB = (Platform.OS === "web" ? { tabIndex: -1 } : {}) as object
 
 /**
- * A profile's actions, as a contact card's message, call, video and mail: a row of round buttons, each with its label
- * under it. On iOS 26 the glass `IconButton` at `3xl` (50pt) with no card, the label in Caption 1 medium up to two
- * lines, the tiles together in the middle a pitch apart (`--action-tiles-pitch`, 100), closer when more would not fit;
- * on Android Material's tonal icon button, 48dp in `secondaryContainer` under `onSecondaryContainer`, the label in
- * labelMedium, the row sharing its width. The label sits `--action-tiles-label-gap` under the button (6, 8 on Android)
- * and takes a press too; a counter is the platform's badge at the button's top-trailing edge,
- * `--action-tiles-badge-rise` over its top and `--action-tiles-badge-overhang` past its edge (4 and 8; 2 and 4 on
- * Android). The button alone is read, as "label, count".
+ * A profile's actions, as a contact card's message, call, video and mail. On iOS 26 a row of round buttons, each with
+ * its label under it: the glass `IconButton` at `3xl` (50pt) with no card, the label in Caption 1 medium up to two
+ * lines, the tiles together in the middle a pitch apart (`--action-tiles-pitch`, 100), closer when more would not fit,
+ * the label `--action-tiles-label-gap` (6) under the button. On Android Telegram's profile actions (ProfileActionsView):
+ * tiles sharing the row's width 7 apart (`--action-tiles-tile-gap`), 54 tall (`--action-tiles-tile-height`) with
+ * corners of 16 (`--action-tiles-tile-radius`), each the button itself, in the cards' color (white on the page's gray,
+ * a lifted gray at night) under the text color: a 24 glyph 7 under its top and the label in 11 bold 4 under it. A
+ * counter is the platform's badge at the button's top-trailing edge, `--action-tiles-badge-rise` over its top and
+ * `--action-tiles-badge-overhang` past its edge (4 and 8; 2 and 4 on Android). The button alone is read, as "label,
+ * count". `loading` draws each place in the same shape; `useActionTilesMetrics` gives the measures.
  */
-export function ActionTiles({ items, style, testID }: ActionTilesProps) {
+export function ActionTiles({ items, loading = false, style, testID }: ActionTilesProps) {
   const theme = useTheme()
-  const android = theme.isAndroid
-  const m = theme.material
-  // Material's tonal icon button: the kit's soft secondary button in secondaryContainer under onSecondaryContainer,
-  // pressed with its 10% state layer
-  const tonal = useMemo<BrandTheme | null>(
-    () =>
-      android
-        ? {
-            tokens: {
-              "--color-background-secondary-soft": m.secondaryContainer,
-              "--color-background-secondary-soft-active": mix(m.onSecondaryContainer, m.secondaryContainer, 0.1),
-              "--color-text-secondary-soft": m.onSecondaryContainer,
-            },
-          }
-        : null,
-    [android, m.secondaryContainer, m.onSecondaryContainer],
-  )
-  const look = {
-    pitch: theme.length("--action-tiles-pitch"),
-    gap: theme.length("--action-tiles-label-gap"),
+  const metrics = actionTilesMetrics(theme)
+  const look: Look = {
+    metrics,
     rise: theme.length("--action-tiles-badge-rise"),
     overhang: theme.length("--action-tiles-badge-overhang"),
-    size: buttonMetrics(theme, "3xl", "round", true).height,
-    ink: android ? m.onSurface : theme.colors.text,
+    ink: theme.isAndroid ? theme.material.onSurface : theme.colors.text,
     // Material's disabled text, the on-surface color at 38%; iOS's secondary label
-    quiet: android ? withAlpha(m.onSurface, 0.38) : theme.colors.labelSecondary,
+    quiet: theme.isAndroid ? withAlpha(theme.material.onSurface, 0.38) : theme.colors.labelSecondary,
+    fill: theme.colors.groupedSurface,
+    // Pressed: the text color's 10% state layer over the tile
+    pressed: mix(theme.material.onSurface, theme.colors.groupedSurface, 0.1),
   }
+  const tile = metrics.shape === "tile"
   return (
-    <View testID={testID} style={[styles.row, style]}>
-      {items.map((item) => (
-        <Tile key={item.key} item={item} look={look} android={android} tonal={tonal} />
-      ))}
+    <View
+      testID={testID}
+      aria-busy={loading || undefined}
+      style={[styles.row, tile ? { gap: metrics.gap } : null, style]}
+    >
+      {items.map((item) =>
+        loading ? (
+          <Placeholder key={item.key} metrics={metrics} />
+        ) : tile ? (
+          <AndroidTile key={item.key} item={item} look={look} />
+        ) : (
+          <Tile key={item.key} item={item} look={look} />
+        ),
+      )}
     </View>
   )
 }
 
-type Look = { pitch: number; gap: number; rise: number; overhang: number; size: number; ink: string; quiet: string }
+type Look = { metrics: ActionTilesMetrics; rise: number; overhang: number; ink: string; quiet: string; fill: string; pressed: string }
 
-function Tile({ item, look, android, tonal }: { item: ActionTile; look: Look; android: boolean; tonal: BrandTheme | null }) {
+/** The name read for the button: the item's own, or its label and the count ("Message, 3"). */
+function nameOf(item: ActionTile) {
   const counted = item.count != null && item.count > 0
-  // The counter past the button's trailing edge: a phone turns `end` over itself, a browser by the CSS direction
-  const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
+  return item.accessibilityLabel ?? (counted ? `${item.label}, ${item.count}` : item.label)
+}
+
+/** The counter past the button's top-trailing edge: a phone turns `end` over itself, a browser by the CSS direction. */
+function Counter({ item, look, rtl }: { item: ActionTile; look: Look; rtl: boolean }) {
+  if (item.count == null || item.count <= 0) return null
   const trailing = Platform.OS !== "web" ? { end: -look.overhang } : rtl ? { left: -look.overhang } : { right: -look.overhang }
-  const name = item.accessibilityLabel ?? (counted ? `${item.label}, ${item.count}` : item.label)
+  return (
+    <View {...UNSEEN} pointerEvents="none" testID={item.testID ? `${item.testID}-count` : undefined} style={[styles.badge, { top: -look.rise }, trailing]}>
+      <Badge variant="counter">{String(item.count)}</Badge>
+    </View>
+  )
+}
+
+/** iOS: the round glass button, its label under it. */
+function Tile({ item, look }: { item: ActionTile; look: Look }) {
+  const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
+  const { metrics } = look
   const button: ActionTileButton = {
     size: "3xl",
     variant: "soft",
-    color: android ? "secondary" : "primary",
-    ...(android ? null : { mobileMaterial: "glass" as const }),
-    accessibilityLabel: name,
+    color: "primary",
+    mobileMaterial: "glass",
+    accessibilityLabel: nameOf(item),
     onPress: item.onPress,
     disabled: item.disabled,
     testID: item.testID,
   }
-  // The tile's own button, or one of the app's given its props: either in Android's tonal colors, which a control that
-  // keeps the given look takes too and one of its own (an accent, a solid fill) does not read
+  // The tile's own button, or one of the app's given its props
   const own = item.control ? item.control(button) : item.icon ? <IconButton {...button} icon={item.icon} /> : null
-  const face = tonal && own != null ? <ThemeProvider brand={tonal}>{own}</ThemeProvider> : own
   return (
-    // Each tile a pitch wide, all of them closer when they would not fit (no narrower than the button); on Android
-    // (a pitch of 0) the row's width shared
-    <View style={[styles.tile, look.pitch > 0 ? { flexBasis: look.pitch, flexShrink: 1 } : styles.shared, { minWidth: look.size }]}>
-      <View ref={ref} style={{ width: look.size, height: look.size }}>
-        {face}
-        {counted ? (
-          <View
-            {...UNSEEN}
-            pointerEvents="none"
-            testID={item.testID ? `${item.testID}-count` : undefined}
-            style={[styles.badge, { top: -look.rise }, trailing]}
-          >
-            <Badge variant="counter">{String(item.count)}</Badge>
-          </View>
-        ) : null}
+    // Each tile a pitch wide, all of them closer when they would not fit (no narrower than the button)
+    <View style={[styles.tile, { flexBasis: metrics.pitch, flexShrink: 1, minWidth: metrics.height }]}>
+      <View ref={ref} style={{ width: metrics.height, height: metrics.height }}>
+        {own}
+        <Counter item={item} look={look} rtl={rtl} />
       </View>
       {/* The label takes a press too; the button carries its words for assistive technologies */}
       <Pressable
@@ -162,12 +230,86 @@ function Tile({ item, look, android, tonal }: { item: ActionTile; look: Look; an
         disabled={item.disabled}
         onPress={item.onPress}
         testID={item.testID ? `${item.testID}-label` : undefined}
-        style={[styles.label, { marginTop: look.gap }]}
+        style={[styles.label, { marginTop: metrics.labelGap }]}
       >
         <Text variant="caption1" weight="medium" numberOfLines={2} style={[styles.words, { color: item.disabled ? look.quiet : look.ink }]}>
           {item.label}
         </Text>
       </Pressable>
+    </View>
+  )
+}
+
+/** Android: Telegram's tile, the button itself, its glyph and label inside. */
+function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
+  const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
+  const { metrics } = look
+  const name = nameOf(item)
+  const color = item.disabled ? look.quiet : look.ink
+  // The glyph: the item's icon, or the app's control standing in its place, drawn and not pressed
+  const glyph =
+    item.icon ??
+    (item.control
+      ? item.control({
+          size: "3xs",
+          variant: "ghost",
+          color: "secondary",
+          glyph: true,
+          accessibilityLabel: name,
+          // Drawn only: no press, no name and no tab stop of its own, the tile has them
+          ...({ accessible: false, focusable: false, ...NO_TAB } as object),
+        })
+      : null)
+  return (
+    <View ref={ref} style={styles.shared}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name}
+        accessibilityState={item.disabled ? { disabled: true } : undefined}
+        disabled={item.disabled}
+        onPress={item.onPress}
+        testID={item.testID}
+        style={({ pressed }) => [
+          styles.androidTile,
+          { height: metrics.height, borderRadius: metrics.radius, backgroundColor: pressed && !item.disabled ? look.pressed : look.fill },
+        ]}
+      >
+        <View {...UNSEEN} pointerEvents="none" style={[styles.glyph, { marginTop: ANDROID_TILE.glyphTop, opacity: item.disabled ? 0.38 : 1 }]}>
+          <IconDefaultsProvider size={ANDROID_TILE.glyph} color={look.ink}>
+            {glyph}
+          </IconDefaultsProvider>
+        </View>
+        <Text
+          {...UNSEEN}
+          variant="caption2"
+          weight="medium"
+          numberOfLines={1}
+          testID={item.testID ? `${item.testID}-label` : undefined}
+          style={[styles.words, styles.androidWords, { marginTop: ANDROID_TILE.labelGap, lineHeight: metrics.labelLine, color }]}
+        >
+          {item.label}
+        </Text>
+      </Pressable>
+      <Counter item={item} look={look} rtl={rtl} />
+    </View>
+  )
+}
+
+/** A loading action's place in the tiles' shape: iOS's circle over its label's line, Android's tile. */
+function Placeholder({ metrics }: { metrics: ActionTilesMetrics }) {
+  if (metrics.shape === "tile") {
+    return (
+      <View style={styles.shared}>
+        <Skeleton height={metrics.height} style={{ borderRadius: metrics.radius }} />
+      </View>
+    )
+  }
+  return (
+    <View style={[styles.tile, { flexBasis: metrics.pitch, flexShrink: 1, minWidth: metrics.height }]}>
+      <Skeleton circle width={metrics.height} height={metrics.height} />
+      <View style={{ marginTop: metrics.labelGap + metrics.labelLine * 0.2 }}>
+        <Skeleton width={metrics.height} height={metrics.labelLine * 0.6} />
+      </View>
     </View>
   )
 }
@@ -179,4 +321,8 @@ const styles = StyleSheet.create({
   badge: { position: "absolute" },
   label: { alignSelf: "stretch", paddingHorizontal: 2 },
   words: { textAlign: "center" },
+  androidTile: { alignItems: "center", overflow: "hidden" },
+  glyph: { width: ANDROID_TILE.glyph, height: ANDROID_TILE.glyph, alignItems: "center", justifyContent: "center", overflow: "visible" },
+  // Telegram's label reaches 1 from each side of its tile
+  androidWords: { alignSelf: "stretch", paddingHorizontal: 1 },
 })

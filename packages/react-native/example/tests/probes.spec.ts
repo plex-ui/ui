@@ -345,8 +345,9 @@ for (const platform of ["ios", "android"] as const) {
 
   /**
    * A profile's actions: round buttons with their labels under them, together in the middle a pitch apart on iOS (closer
-   * when more would not fit), sharing the row on Android; a counter at the button's top-trailing edge; the button alone
-   * read, as "label, count", the label taking a press too; a brand's own button in the same place; right to left.
+   * when more would not fit); on Android Telegram's tiles sharing the row 7 apart, 54 tall, the glyph and label inside; a
+   * counter at the button's top-trailing edge; the button alone read, as "label, count", the label taking a press too; a
+   * brand's own button in the same place; right to left.
    */
   test(`action tiles stand a pitch apart, their labels and counters in place (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
@@ -354,23 +355,33 @@ for (const platform of ["ios", "android"] as const) {
     await page.getByTestId("tiles-pressed").scrollIntoViewIfNeeded()
     const box = (id: string) => page.getByTestId(id).first().evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
     const android = platform === "android"
-    const size = android ? 48 : 50
-    const gap = android ? 8 : 6
     const [row, message, call, label, count] = await Promise.all(["tiles-two", "tile-message", "tile-call", "tile-message-label", "tile-message-count"].map(box))
-    expect(message.width).toBeCloseTo(size, 0)
-    expect(message.height).toBeCloseTo(size, 0)
+    expect(message.height).toBeCloseTo(android ? 54 : 50, 0)
     const middle = (r: DOMRect) => r.left + r.width / 2
     if (android) {
-      // The row's width shared: each a half
-      expect(middle(message)).toBeCloseTo(row.left + row.width / 4, 0)
-      expect(middle(call)).toBeCloseTo(row.left + (row.width * 3) / 4, 0)
+      // The row's width shared, 7 apart: each a half less 3.5
+      expect(message.width).toBeCloseTo((row.width - 7) / 2, 0)
+      expect(call.left - message.right).toBeCloseTo(7, 0)
+      expect(message.left).toBeCloseTo(row.left, 0)
     } else {
+      expect(message.width).toBeCloseTo(50, 0)
       // Together in the middle, 100 apart
       expect(middle(call) - middle(message)).toBeCloseTo(100, 0)
       expect((middle(message) + middle(call)) / 2).toBeCloseTo(row.left + row.width / 2, 0)
     }
-    // The label under the button, the counter over its top-trailing edge
-    expect(label.top - message.bottom).toBeCloseTo(gap, 0)
+    // The label under the button (on Android inside the tile: the glyph 7 under its top, the label's line 4 under the
+    // glyph), the counter over its top-trailing edge
+    if (android) {
+      const glyph = await page.getByTestId("tile-message").first().evaluate((node) => node.querySelector("svg")!.getBoundingClientRect().toJSON() as DOMRect)
+      expect(glyph.top - message.top).toBeCloseTo(7, 0)
+      expect(glyph.height).toBeCloseTo(24, 0)
+      expect(middle(glyph)).toBeCloseTo(middle(message), 0)
+      expect(label.top - glyph.bottom).toBeCloseTo(4, 0)
+      expect(label.height).toBeCloseTo(13, 0)
+      // The cards' color, white on the page's gray
+      const fill = await page.getByTestId("tile-message").first().evaluate((node) => getComputedStyle(node).backgroundColor)
+      expect(fill).toBe("rgb(255, 255, 255)")
+    } else expect(label.top - message.bottom).toBeCloseTo(6, 0)
     expect(count.top).toBeCloseTo(message.top - (android ? 2 : 4), 0)
     expect(count.right).toBeCloseTo(message.right + (android ? 4 : 8), 0)
     // Read as one: the button, "label, count"; the label and the counter hidden, the label taking a press
@@ -403,20 +414,43 @@ for (const platform of ["ios", "android"] as const) {
     expect(stops).toEqual(["tile-plain", "tile-uplift", "tile-spread"])
     await page.getByTestId("tile-uplift-label").click()
     await expect(page.getByTestId("tiles-pressed")).toHaveText("message message uplift")
-    // A long label in two lines, not cut, the row as tall as it
-    const words = await page.getByTestId("tile-long-label").evaluate((node) => {
-      const text = node.querySelector("div, span") as HTMLElement
-      const range = document.createRange()
-      range.selectNodeContents(text)
-      return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, cut: text.scrollHeight > text.clientHeight + 1, bottom: node.getBoundingClientRect().bottom }
-    })
-    expect(words.lines).toBe(2)
-    expect(words.cut).toBe(false)
-    expect((await box("tiles-long")).bottom).toBeGreaterThanOrEqual(words.bottom - 0.5)
+    // A long label in two lines, not cut, the row as tall as it; on Android one line in the tile, which keeps its 54
+    if (android) {
+      const long = await box("tile-long-label")
+      expect(long.height).toBeCloseTo(13, 0)
+      expect((await box("tile-long")).height).toBeCloseTo(54, 0)
+    }
+    if (!android) {
+      const words = await page.getByTestId("tile-long-label").evaluate((node) => {
+        const text = node.querySelector("div, span") as HTMLElement
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        return { lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size, cut: text.scrollHeight > text.clientHeight + 1, bottom: node.getBoundingClientRect().bottom }
+      })
+      expect(words.lines).toBe(2)
+      expect(words.cut).toBe(false)
+      expect((await box("tiles-long")).bottom).toBeGreaterThanOrEqual(words.bottom - 0.5)
+    }
     // Right to left: the first at the right, its counter over the button's left edge
     const [rtlMessage, rtlCall, rtlCount] = await Promise.all(["tile-rtl-message", "tile-rtl-call", "tile-rtl-message-count"].map(box))
     expect(rtlMessage.left).toBeGreaterThan(rtlCall.left)
     expect(rtlCount.left).toBeCloseTo(rtlMessage.left - (android ? 4 : 8), 0)
+    // The measures, and loading in the same shape: Android's tiles 54 with corners of 16, iOS's circles 50
+    await expect(page.getByTestId("tiles-metrics")).toHaveText(android ? "tile 54 16 0 7 0 13" : "circle 50 25 100 0 6 16")
+    const places = await page.getByTestId("tiles-loading").evaluate((node) =>
+      [...node.children].map((child) => {
+        const shape = child.firstElementChild as HTMLElement
+        const rect = shape.getBoundingClientRect()
+        return { width: rect.width, height: rect.height, radius: getComputedStyle(shape).borderTopLeftRadius }
+      }),
+    )
+    expect(places.length).toBe(3)
+    for (const place of places) {
+      expect(place.height).toBeCloseTo(android ? 54 : 50, 0)
+      if (android) expect(place.radius).toBe("16px")
+      else expect(place.width).toBeCloseTo(50, 0)
+    }
+    await expect(page.getByTestId("tiles-loading")).toHaveAttribute("aria-busy", "true")
   })
 
   /**
@@ -985,6 +1019,18 @@ for (const platform of ["ios", "android"] as const) {
     expect(own[2].top - own[1].bottom).toBeCloseTo(pair, 1)
     expect(own[2].bottom - own[2].top).toBeCloseTo(ios ? 22 : 24, 1)
     expect(own[3].top - own[2].bottom).toBeCloseTo(pair, 1)
+    // Media in the middle on either platform: a kit icon 80 in the middle, 24 over the title, in the color it sets
+    const center = await page.getByTestId("intro-center").evaluate((node) => {
+      const frame = node.getBoundingClientRect()
+      const media = node.children[0].getBoundingClientRect()
+      const svg = node.querySelector("svg")!
+      const drawn = [...svg.querySelectorAll("*")].map((one) => `${getComputedStyle(one).stroke} ${getComputedStyle(one).fill}`).join(" ") + getComputedStyle(svg).color
+      return { middle: media.left + media.width / 2 - (frame.left + frame.width / 2), size: svg.getBoundingClientRect().width, gap: node.children[1].getBoundingClientRect().top - media.bottom, drawn }
+    })
+    expect(center.middle).toBeCloseTo(0, 0)
+    expect(center.size).toBeCloseTo(80, 0)
+    expect(center.gap).toBeCloseTo(24, 1)
+    expect(center.drawn).toContain("rgb(255, 45, 85)")
     // A brand's gaps: the steps 12 over the symbol, the symbol 40 over the title
     const brand = await rows("intro-brand")
     expect(brand[1].top - brand[0].bottom).toBeCloseTo(12, 1)

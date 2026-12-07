@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.154.0 (2026-12-07)
+
+### Added
+
+- **An intro header's media in the middle on Android** ([IntroHeader](/react-native/components/intro-header)): asked for by a teammate. `mediaAlign` sets where the media stands: `center`, in the middle and large, as iOS's steps and Telegram's own intro pages (Two-Step Verification, Passcode Lock) stand their artwork, a kit icon 80 with its box 24 over the title; `start`, at the title's start, a kit icon 40 and 16 over it, Android's setup wizard. It is `center` on iOS and `start` on Android, as before. A kit icon that sets its own color keeps it.
+- **A loading look and metrics of the action tiles** ([ActionTiles](/react-native/components/action-tiles)): asked for by a teammate. `loading` draws each item's place in the tiles' own shape (iOS's circle over its label's line, Android's tile), and `useActionTilesMetrics()` gives the shape, height, corners, pitch, gap, label gap and label line, so a screen that loads draws its placeholders as the tiles that replace them.
+
+### Changed
+
+- **Android's action tiles are Telegram's** ([ActionTiles](/react-native/components/action-tiles)): asked for by a teammate, the owner asked whether a profile's actions were right on Android. They were Material 3's tonal icon buttons, 48 circles in `secondaryContainer` with the label under them. Each is now a tile of Telegram's profile actions (ProfileActionsView), the button itself: 54 tall with corners of 16, sharing the row 7 apart, in the cards' color (white on the page's gray, a lifted gray at night), a 24 glyph 7 under its top and the label in 11 bold 4 under the glyph, inside the tile. The counter keeps its place at the top-trailing edge. A `control` stands in the glyph's place there (`button.glyph`), drawn only; the tile takes the press and reads the name. `--action-tiles-tile-height`, `--action-tiles-tile-radius` and `--action-tiles-tile-gap` set them.
+
+### Fixed
+
+- **An Android menu's label over a submenu's row** ([Menu](/react-native/components/menu)): Codex on 0.153.0. A label's group with a `Menu.SubTrigger` that has an icon was read as a group of words alone, so its label stood at 18 while the row's words stood at 62. A submenu's trigger now counts, its content apart.
+
+---
+
 ## @plexui/react-native 0.153.0 (2026-12-07)
 
 ### Changed
