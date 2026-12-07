@@ -1814,7 +1814,7 @@ for (const scale of [1, 0.5]) {
  * from its end) and 14 of it over the icon (its top 2 above the icon's); the 6dp dot 6 in from the icon's end, level
  * with its top. The kit's 1.33 ring stands outside them.
  */
-test("a tab's badge stands on its icon's top end corner as Material's (android)", async ({ page }) => {
+test("a tab's badge stands on its icon's top end corner as Telegram's counter, the dot as Material's (android)", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   const read = (id: string) =>
     page.getByTestId(id).evaluate((tab) => {
@@ -1827,7 +1827,8 @@ test("a tab's badge stands on its icon's top end corner as Material's (android)"
     })
   const count = await read("tab-alerts-visible")
   expect(count.icon.width).toBeCloseTo(24, 0)
-  expect(count.body.left - count.icon.left).toBeCloseTo(12, 0)
+  // Its middle 11 past the icon's (23 from its start), 6 under its top
+  expect(count.body.left + count.body.width / 2 - count.icon.left).toBeCloseTo(23, 0)
   expect(count.body.top - count.icon.top).toBeCloseTo(-2, 0)
   expect(count.body.height).toBeCloseTo(16, 0)
   const dot = await read("tab-own-dot")

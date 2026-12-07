@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.149.0 (2026-12-07)
+
+### Changed
+
+- **Android's bottom tabs and segmented control as Telegram's**: parts 7 and 8 of Telegram Android's look, the owner's call. Plex's Android tab bar and segmented capsule were Telegram's already (a 56 glass pill 8 over the gesture bar, 48 tabs 4 inside it on a 9% lens; a 36 capsule, its chosen pill 4 inside, labels 14 Medium); these are the numbers that were not. Asked for by a teammate.
+  - [TabBar](/react-native/components/tab-bar): the capsule keeps 8 from the screen's sides, Telegram's (it was 12). A chosen tab's label is ExtraBold where the face draws by weight (the system's, a variable family); a family with a face per weight keeps its Bold. A tab's counter stands as Telegram's: its middle 11 past the tab's and 10 under its top, a longer count growing both ways (it started at the icon's middle, Material's BadgedBox).
+  - [SegmentedControl](/react-native/components/segmented-control): a segment's label stands 12 in from its pill's sides, Telegram's (it was 12.5).
+
+### Fixed
+
+- **Android buttons that 0.148.0 squared by mistake** ([Button](/react-native/components/button)): Codex on 0.148.0, and a look over the kit's own buttons.
+  - A selected button in a bar kept the square corners; it keeps the bar's circle or capsule again.
+  - With no `shape`, an icon button (`uniform`, IconButton) and a `ghost` text button are round again, as Telegram's icon buttons and its dialogs' answers. Only a filled, tinted or outlined button with a label takes the main button's 8 corners.
+
+---
+
 ## @plexui/react-native 0.148.0 (2026-12-07)
 
 ### Changed

@@ -1085,6 +1085,7 @@ const styles = StyleSheet.create({
   tabLabel: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%" },
   tabsLine: { position: "absolute", bottom: 0 },
   androidPill: { position: "absolute", top: 4 },
-  androidOption: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12.5, minWidth: 0 },
+  // Telegram's segments: their label 12 in from either side of its pill
+  androidOption: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12, minWidth: 0 },
   share: { flexGrow: 1, flexShrink: 1, flexBasis: "auto" },
 })

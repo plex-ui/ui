@@ -119,7 +119,7 @@ export function ContentScreen() {
       <Section title="Gradient avatars, counters" note={'variant="gradient": two initials; variant="counter": an unread count'}>
         <Row gap={10} style={styles.center}>
           {PEOPLE.map(({ name }) => (
-            <Avatar key={name} name={name} variant="gradient" size={40} />
+            <Avatar key={name} name={name} variant="gradient" initials={2} size={40} />
           ))}
         </Row>
         <Row gap={6} style={styles.center}>

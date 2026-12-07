@@ -41,7 +41,11 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   size?: ControlSize
   /** A capsule, as @plexui/ui's: iOS's phone buttons are capsules anyway; on Android it is `shape="round"`. */
   pill?: boolean
-  /** The shape on Android: 8dp corners (default), Telegram's main button, or a pill (`round`), as its round screens draw it. */
+  /**
+   * The shape on Android: 8dp corners (`square`), Telegram's main button, or a pill (`round`), as its round screens draw
+   * it. By default a filled, tinted or outlined button with a label is square; an icon button (`uniform`), a text
+   * button (`ghost`) and a `pill` are round, as Telegram's icon buttons and its dialogs' answers.
+   */
   shape?: "round" | "square"
   /**
    * The glass of iOS 26 for a soft or ghost button (a colored one's label in its color, as `.glass` under a tint), or
@@ -657,7 +661,7 @@ function ButtonBody({
   color = "primary",
   variant = "solid",
   size = "md",
-  shape: shapeProp = "square",
+  shape: shapeProp,
   pill = false,
   mobileMaterial,
   uniform = false,
@@ -681,8 +685,8 @@ function ButtonBody({
   const overrides = useThemeOverrides()
   const bar = useContext(BarItemContext)
   const onGlass = useContext(GlassSurfaceContext)
-  // A pill is Android's round shape
-  const shape = pill ? "round" : shapeProp
+  // A pill, an icon button and a text button are round on Android; a button with a label and a fill square
+  const shape = shapeProp ?? (pill || uniform || variant === "ghost" ? "round" : "square")
   const sized = buttonMetrics(theme, size, shape, uniform)
   const base: Metrics = {
     ...sized,
@@ -709,6 +713,7 @@ function ButtonBody({
           iconSize: iconSize === "sm" && theme.isIOS ? theme.length("--toolbar-icon-size-sm", 23.56) : bar.iconSize,
           radius: bar.height / 2,
           pressedRadius: bar.height / 2,
+          selectedRadius: bar.height / 2,
         }
       : {
           ...base,

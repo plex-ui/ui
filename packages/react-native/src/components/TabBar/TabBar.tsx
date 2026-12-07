@@ -1,5 +1,5 @@
 import { cloneElement, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, isValidElement, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewProps, type ViewStyle } from "react-native"
+import { Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import SearchLg from "../../icons/plex/SearchLg"
@@ -457,6 +457,9 @@ const iosBadgeText = (theme: Theme) => ({
 
 /** The 24dp icon's top in an Android tab over a label: the icon and the 16dp label line, 40 together, in the 48dp tab's middle. */
 const ANDROID_ICON_TOP = 4
+/** The middle of a tab's counter: 10 under the tab's top (6 under the icon's), 11 past its middle, Telegram's. */
+const ANDROID_COUNT_MIDDLE = ANDROID_ICON_TOP + 6
+const ANDROID_COUNT_PAST = 11
 
 /** A badge grows from nothing about its point and shrinks back into it: 380ms on an ease-out quint. */
 const BADGE_SCALE = { duration: 380, easing: curves.easeOutQuint }
@@ -466,10 +469,9 @@ const COUNT_SLIDE = 3
 
 /**
  * Android's counter on a tab: a 16dp capsule in the accent, at least 16 wide and 8 wider than its
- * count, its text 10 Medium in white, on the icon's top end corner as Material 3's BadgedBox sets it (Compose): its start
- * 12 in from the 24dp icon's end (the icon's middle), 14 of its height over the icon (2 above its top); a wider one
- * keeps that start and grows toward the end. `true` draws Material's 6dp dot inside that corner, 6 in from the end and
- * level with the icon's top. Either is cut out of the symbol by a 1.33dp ring (here the ring takes the color behind it),
+ * count, its text 10 Medium in white, on the icon's top end corner as Telegram's tabs set it: its middle 11 past the
+ * tab's and 6 under the icon's top (10 under the tab's), a wider one growing both ways. `true` draws Material's 6dp
+ * dot inside that corner, 6 in from the end and level with the icon's top. Either is cut out of the symbol by a 1.33dp ring (here the ring takes the color behind it),
  * and scales in and out about its own middle, staying drawn as it shrinks away.
  */
 function AndroidBadge({ badge, ring, color, lower = 0 }: { badge: ReactNode; ring: string | Animated.AnimatedInterpolation<string>; color?: TabBarBadgeColor; lower?: number }) {
@@ -504,7 +506,7 @@ function AndroidBadge({ badge, ring, color, lower = 0 }: { badge: ReactNode; rin
   const shown = visible ? badge : last
   const dot = shown === true
   return (
-    <Animated.View pointerEvents="none" style={[styles.androidBadgeFrame, lower ? { top: ANDROID_ICON_TOP + lower } : null]}>
+    <Animated.View pointerEvents="none" style={[dot ? styles.androidBadgeFrame : styles.androidCountFrame, lower ? { top: (dot ? ANDROID_ICON_TOP : ANDROID_COUNT_MIDDLE) + lower } : null]}>
       <Animated.View style={[dot ? styles.androidDot : styles.androidBadge, { backgroundColor: color === "danger" ? m.error : m.primary, borderColor: ring, transform: [{ scale }] }]}>
         {dot ? null : <BadgeCount value={shown} color={color === "danger" ? m.onError : m.onPrimary} reduced={reduced} />}
       </Animated.View>
@@ -631,7 +633,8 @@ function AndroidTabIcon({ icon, shown, selected, from, to }: { icon: ReactNode; 
 }
 
 /**
- * A destination of the Android tab bar: its 24dp symbol over its label (Medium 12, ExtraBold
+ * A destination of the Android tab bar: its 24dp symbol over its label (Medium 12, ExtraBold (Bold in a face with no
+ * ExtraBold of its own)
  * when selected) in a 48dp pill of the width the bar gives it. Selected, the symbol takes the accent and the label its
  * darker text, both blending there with the tab's own pill of the accent at 9%, which fades in and grows from 0.6
  * over 320ms, decelerating. No ripple on a press, as the Android tab bar draws none.
@@ -698,7 +701,7 @@ function AndroidTab({
       {showLabel ? (
         <Animated.Text
           numberOfLines={1}
-          style={[textStyle(theme, { weight: selected ? "bold" : "medium" }), { fontSize, lineHeight: 16, letterSpacing: theme.tracking(fontSize), maxWidth: "100%", color: text }]}
+          style={[textStyle(theme, { weight: selected ? "bold" : "medium" }), selected ? extraBold(theme) : null, { fontSize, lineHeight: 16, letterSpacing: theme.tracking(fontSize), maxWidth: "100%", color: text }]}
         >
           {label}
         </Animated.Text>
@@ -708,6 +711,15 @@ function AndroidTab({
       <AndroidBadge badge={badge} color={badgeColor ?? context.badgeColor} lower={showLabel ? 0 : 8} ring={shown.interpolate({ inputRange: [0, 1], outputRange: [card, mix(m.primary, card, 0.09)], easing: DECELERATE })} />
     </Pressable>
   )
+}
+
+/**
+ * Telegram's chosen tab: Roboto ExtraBold. A face drawn by weight (the system's, a variable family) takes 800; a family
+ * per weight (Inter_700Bold) has no ExtraBold and keeps its Bold.
+ */
+function extraBold(theme: Theme): TextStyle | null {
+  const bold = theme.font("bold") as TextStyle
+  return bold.fontWeight != null ? { fontWeight: "800" } : null
 }
 
 /**
@@ -766,8 +778,8 @@ function androidTabWidths(labels: number[], room: number): { fontSize: number; w
   return { fontSize: pass.fontSize, widths: out.map(Math.round) }
 }
 
-/** The room on either side of the Android capsule and the gap to the circle beside it. */
-const ANDROID_SIDE = 12
+/** The room on either side of the Android capsule (Telegram's 8, as under it) and the gap to the circle beside it. */
+const ANDROID_SIDE = 8
 const ANDROID_GAP = 8
 
 /**
@@ -1701,12 +1713,21 @@ const styles = StyleSheet.create({
   // A frame 0 wide at the 24dp icon's middle and top (4 under the tab's top over a label): the badge stands from it as
   // Material 3's BadgedBox sets one on its anchor
   androidBadgeFrame: { position: "absolute", top: ANDROID_ICON_TOP, start: "50%", width: 0, height: 0, overflow: "visible" },
-  androidBadge: {
+  // A point 0 wide and high at the counter's middle, which it is centered on whatever its width
+  androidCountFrame: {
     position: "absolute",
-    // Its start at the icon's middle (12 in from its 24dp end), 14 of its 16 over the icon: its top 2 above the icon's,
-    // the ring outside both
-    start: -1.33,
-    top: -2 - 1.33,
+    top: ANDROID_COUNT_MIDDLE,
+    start: "50%",
+    marginStart: ANDROID_COUNT_PAST,
+    width: 0,
+    height: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  androidBadge: {
+    // The ring outside the 16dp capsule
     minWidth: 16 + 2 * 1.33,
     height: 16 + 2 * 1.33,
     paddingHorizontal: 4 + 1.33,
