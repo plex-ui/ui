@@ -1311,7 +1311,96 @@ function LateProbes() {
         <ReactionChipProbe />
         <MentionListProbe />
         <AvatarPersonGradientProbe />
+        <LiftedRowProbe />
+        <ComposerAddOffProbe />
+        <MessageRowsProbe />
     </>
+  )
+}
+
+/** A comment's row held in a list: its copy lifts without its chevron, a card as tall as the copy, no separator in it */
+function LiftedRowProbe() {
+  const [said, setSaid] = useState("")
+  return (
+    <View style={{ marginVertical: 24 }}>
+      <List>
+        <ListItem label="Ada Lovelace" description="The title wraps on a small phone." onPress={() => setSaid("Ada")} testID="lift-row-first" />
+        <ContextMenu>
+          <ContextMenu.Trigger>
+            <ListItem
+              label="Ben Ito"
+              // Two lines beside the chevron on an iPhone 393 wide, one without it
+              description="This button reads as a link; could it be a filled one, as on the settings screen, with the words a step"
+              onPress={() => setSaid("Ben")}
+              testID="lift-row"
+            />
+          </ContextMenu.Trigger>
+          <ContextMenu.Content aria-label="Ben Ito">
+            <ContextMenu.Item onSelect={() => setSaid("Resolve")}>Resolve</ContextMenu.Item>
+          </ContextMenu.Content>
+        </ContextMenu>
+        <ListItem label="Chloé Martin" description="The list lost its separators." onPress={() => setSaid("Chloé")} testID="lift-row-last" />
+      </List>
+      <Text size="sm" color="secondary" testID="lift-row-said">{said}</Text>
+    </View>
+  )
+}
+
+/** A thread's messages as rows: the name and when, the words at full length, the picture and the More at the head */
+function MessageRowsProbe() {
+  const [said, setSaid] = useState("")
+  const more = (
+    <Menu.Content>
+      <Menu.Item onSelect={() => setSaid("Edit")}>Edit</Menu.Item>
+      <Menu.Item onSelect={() => setSaid("Delete")}>Delete</Menu.Item>
+    </Menu.Content>
+  )
+  return (
+    <View style={{ marginVertical: 24 }}>
+      <List>
+        <ListItem
+          layout="message"
+          leading={<Avatar name="Ada Lovelace" person={0} variant="gradient" size={32} testID="msg-avatar" />}
+          label="Ada Lovelace"
+          value="2m"
+          description="The title wraps on a small phone. Could it take a step down before it wraps, as the settings screen does, and keep its weight?"
+          menu={more}
+          footer={
+            <ReactionChip.Group>
+              <ReactionChip emoji="👍" count={2} testID="msg-reaction" />
+            </ReactionChip.Group>
+          }
+          testID="msg-row"
+        />
+        <ListItem
+          layout="message"
+          leading={<Avatar name="Ben Ito" person={1} variant="gradient" size={32} />}
+          label="Ben Ito"
+          value="1h"
+          description="Two pictures of it."
+          trailing={<View style={{ width: 32, height: 32, borderRadius: 6, backgroundColor: "#8e8e93" }} testID="msg-pictures" />}
+          menu={more}
+          testID="msg-row-pictures"
+        />
+      </List>
+      <Text size="sm" color="secondary" testID="msg-said">{said}</Text>
+    </View>
+  )
+}
+
+/** A reply that holds four pictures: its add off alone, the field keeping its width */
+function ComposerAddOffProbe() {
+  const [text, setText] = useState("")
+  const [full, setFull] = useState(false)
+  const [added, setAdded] = useState(0)
+  return (
+    <View style={{ gap: 8, marginVertical: 24 }}>
+      <Composer value={text} onChangeText={setText} onSend={() => undefined} onAdd={() => setAdded((count) => count + 1)} addLabel="Attach images" addDisabled={full} testID="add-off" />
+      <Button size="sm" variant="ghost" onPress={() => setFull((was) => !was)} testID="add-off-toggle">
+        {full ? "Three pictures" : "Four pictures"}
+      </Button>
+      <Text size="sm" color="secondary" testID="add-off-added">{`Added ${added}`}</Text>
+    </View>
   )
 }
 
@@ -1355,6 +1444,10 @@ function AvatarPersonGradientProbe() {
       {[0, 1, 2, 7].map((person) => (
         <Avatar key={person} name="Ann Lee" person={person} variant="gradient" size={40} testID={`person-gradient-${person}`} />
       ))}
+      {/* A brand that gives red iOS's own ends keeps them on Android too */}
+      <ThemeProvider brand={{ tokens: { "--avatar-gradient-red-top": "#FF885E", "--avatar-gradient-red-bottom": "#FF516A" } }}>
+        <Avatar name="Ann Lee" person={0} variant="gradient" size={40} testID="person-gradient-brand" />
+      </ThemeProvider>
     </View>
   )
 }
@@ -1365,9 +1458,15 @@ function MentionListProbe() {
   const [message, setMessage] = useState("")
   const [taken, setTaken] = useState<string[]>([])
   const [sent, setSent] = useState(0)
+  const [short, setShort] = useState("")
+  const [locked, setLocked] = useState(false)
   return (
     <View style={{ gap: 16, marginVertical: 24 }}>
-      <View style={{ marginHorizontal: 16 }}>
+      <View style={{ marginHorizontal: 16, gap: 16 }}>
+        {/* A field that takes 12 at most: an option's text is cut to the room left */}
+        <MentionList items={MENTION_PEOPLE} testID="mention-short-list">
+          <Input value={short} onChangeText={setShort} maxLength={12} placeholder="Short" testID="mention-short" />
+        </MentionList>
         <MentionList items={MENTION_PEOPLE} onSelect={(item) => setTaken((was) => [...was, item.id])} testID="mention-people">
           <MentionList trigger="#" items={MENTION_CHANNELS} accessibilityLabel="Channels" testID="mention-channels">
             <Textarea value={note} onChangeText={setNote} placeholder="Add a comment" testID="mention-note" />
@@ -1376,8 +1475,11 @@ function MentionListProbe() {
       </View>
       <Text variant="footnote" color="secondary" style={{ marginHorizontal: 16 }} testID="mention-taken">{`Taken ${taken.join(" ")}`}</Text>
       <MentionList items={MENTION_PEOPLE} testID="mention-composer-list">
-        <Composer value={message} onChangeText={setMessage} onSend={() => setSent((count) => count + 1)} onVoice={() => {}} testID="mention-composer" />
+        <Composer value={message} onChangeText={setMessage} onSend={() => setSent((count) => count + 1)} onVoice={() => {}} disabled={locked} testID="mention-composer" />
       </MentionList>
+      <Button size="sm" variant="ghost" onPress={() => setLocked((was) => !was)} testID="mention-composer-lock">
+        {locked ? "Unlock" : "Lock"}
+      </Button>
       <Text variant="footnote" color="secondary" style={{ marginHorizontal: 16 }} testID="mention-sent">{`Sent ${sent}`}</Text>
     </View>
   )

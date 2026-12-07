@@ -2908,6 +2908,8 @@ for (const platform of ["ios", "android"] as const) {
         ? [["#ff885e", "#ff516a"], ["#ffcd6a", "#ffa85c"], ["#82b1ff", "#665fff"]]
         : [["#ff845e", "#d45246"], ["#febb5b", "#f68136"], ["#b694f9", "#6c61df"]]
     expect([await ends(0), await ends(1), await ends(2), await ends(7)]).toEqual([...expected, expected[0]])
+    // A brand's ends are its own on either platform, iOS's too
+    expect(await page.getByTestId("person-gradient-brand").locator("stop").evaluateAll((stops) => stops.slice(0, 2).map((stop) => (stop.getAttribute("stop-color") ?? "").toLowerCase()))).toEqual(["#ff885e", "#ff516a"])
   })
   test(`mention list: the people over a field as @ is typed, a press putting the name in at the caret, the field keeping the focus (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
@@ -2961,6 +2963,169 @@ for (const platform of ["ios", "android"] as const) {
     await input.press("Enter")
     await expect(input).toHaveValue("@Chloé Martin ")
     await expect(page.getByTestId("mention-sent")).toHaveText("Sent 0")
+  })
+  test(`a held row's lifted copy: its card as tall as the copy, at the row's top, no separator in it (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const row = page.getByTestId("lift-row")
+    await row.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(300)
+    const rowBox = await box(page, "lift-row")
+    await row.click({ button: "right" })
+    await expect(page.getByRole("menu")).toBeVisible()
+    await page.waitForTimeout(600)
+    const copies = await page.getByTestId("lift-row").count()
+    if (platform === "android" && copies < 2) return
+    expect(copies).toBe(2)
+    const lifted = await page.getByTestId("lift-row").nth(1).evaluate((copy: HTMLElement) => {
+      const card = copy.parentElement!.parentElement!
+      const hairlines = [...card.querySelectorAll<HTMLElement>("*")].filter((node) => {
+        const style = getComputedStyle(node)
+        return style.position === "absolute" && node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().height <= 1 && style.backgroundColor !== "rgba(0, 0, 0, 0)"
+      })
+      const [c, k] = [card.getBoundingClientRect(), copy.getBoundingClientRect()]
+      // A preview wider than the screen less 16 a side is drawn smaller about its middle
+      const scale = new DOMMatrix(getComputedStyle(card).transform).a
+      return { cardTop: c.top, cardHeight: card.offsetHeight, copyHeight: copy.offsetHeight, hairlines: hairlines.length, scale, seenHeight: c.height, k: k.height }
+    })
+    expect(lifted.hairlines).toBe(0)
+    expect(Math.abs(lifted.cardHeight - lifted.copyHeight)).toBeLessThan(0.5)
+    // Without its chevron the copy's words take a line fewer on iOS: the card leaves no room at its foot
+    if (platform === "ios") expect(rowBox.height - lifted.copyHeight).toBeGreaterThan(15)
+    // At the row's top as it is seen, the copy's words where the row's were
+    expect(Math.abs(lifted.cardTop - (rowBox.y + (rowBox.height * (1 - lifted.scale)) / 2))).toBeLessThan(0.5)
+    // The menu 16 under the card, or over it
+    const menu = (await page.getByRole("menu").boundingBox())!
+    const under = menu.y - (lifted.cardTop + lifted.seenHeight)
+    const over = lifted.cardTop - (menu.y + menu.height)
+    expect(Math.min(Math.abs(under - 16), Math.abs(over - 16))).toBeLessThan(1)
+  })
+  test(`a message row: the name semibold and when after it, the words in full under them, the picture and the More on the head's line (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const row = page.getByTestId("msg-row")
+    await row.scrollIntoViewIfNeeded()
+    const look = await row.evaluate((element: HTMLElement) => {
+      const texts = [...element.querySelectorAll<HTMLElement>("div[dir], span, div")].filter((node) => node.childElementCount === 0 && node.textContent)
+      const of = (words: string) => texts.find((node) => node.textContent!.startsWith(words))!
+      const [name, when, said] = [of("Ada Lovelace"), of("2m"), of("The title wraps")]
+      const top = element.getBoundingClientRect().top
+      // The More's dots: the drawing furthest to the end
+      const dots = [...element.querySelectorAll("svg")].map((svg) => svg.getBoundingClientRect()).sort((a, b) => b.right - a.right)[0]
+      const head = name.getBoundingClientRect()
+      return {
+        nameWeight: `${getComputedStyle(name).fontFamily} ${getComputedStyle(name).fontWeight}`,
+        saidWeight: `${getComputedStyle(said).fontFamily} ${getComputedStyle(said).fontWeight}`,
+        whenColor: getComputedStyle(when).color,
+        saidColor: getComputedStyle(said).color,
+        nameColor: getComputedStyle(name).color,
+        saidLines: Math.round(said.getBoundingClientRect().height / parseFloat(getComputedStyle(said).lineHeight)),
+        whenAfter: when.getBoundingClientRect().left - head.right,
+        headTop: head.top - top,
+        avatarTop: (element.querySelector('[data-testid="msg-avatar"]') as HTMLElement).getBoundingClientRect().top - top,
+        dotsMiddle: dots.top + dots.height / 2 - (head.top + head.height / 2),
+        saidUnder: said.getBoundingClientRect().top - head.bottom,
+        reactionUnder: (element.querySelector('[data-testid="msg-reaction"]') as HTMLElement).getBoundingClientRect().top - said.getBoundingClientRect().bottom,
+      }
+    })
+    const padding = platform === "ios" ? 10 : 12
+    // The gallery's faces carry their weights: semibold on iOS, Material's medium on Android, the words regular
+    expect(look.nameWeight.split(" ")[0]).toBe(platform === "ios" ? "Inter_600SemiBold" : "Inter_500Medium")
+    expect(look.saidWeight.split(" ")[0]).toBe("Inter_400Regular")
+    // The words in the name's ink, at full length; when in the secondary label after the name
+    expect(look.saidColor).toBe(look.nameColor)
+    expect(look.whenColor).not.toBe(look.nameColor)
+    expect(look.saidLines).toBeGreaterThan(1)
+    expect(look.whenAfter).toBeCloseTo(6, 0)
+    // The picture and the text from the row's top, the More on the head's line
+    expect(look.headTop).toBeCloseTo(padding, 0)
+    expect(look.avatarTop).toBeCloseTo(padding, 0)
+    expect(Math.abs(look.dotsMiddle)).toBeLessThan(1)
+    expect(look.saidUnder).toBeCloseTo(0, 0)
+    expect(look.reactionUnder).toBeCloseTo(8, 0)
+    // The row's press opens its menu
+    await row.click({ position: { x: 100, y: 20 } })
+    await expect(page.getByRole("menu")).toBeVisible()
+    await page.getByRole("menuitem", { name: "Edit" }).click()
+    await expect(page.getByTestId("msg-said")).toHaveText("Edit")
+    // The More after a row's pictures, both on the head's line
+    const [pictures, rowBox] = [await box(page, "msg-pictures"), await box(page, "msg-row-pictures")]
+    const dots = await page.getByTestId("msg-row-pictures").evaluate((element) => {
+      const svgs = [...element.querySelectorAll("svg")]
+      return svgs[svgs.length - 1].getBoundingClientRect().toJSON() as DOMRect
+    })
+    expect(dots.left).toBeGreaterThan(pictures.right)
+    expect(Math.abs(dots.top + dots.height / 2 - (pictures.top + pictures.height / 2))).toBeLessThan(1)
+    expect(pictures.top - rowBox.top).toBeLessThan(padding)
+  })
+  test(`a composer's add off alone: drawn off in its place, the field keeping its width, a press taking nothing (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const add = page.getByTestId("add-off-add")
+    await add.scrollIntoViewIfNeeded()
+    await add.click()
+    await expect(page.getByTestId("add-off-added")).toHaveText("Added 1")
+    const field = async () => {
+      const one = await page.getByTestId("add-off-input").boundingBox()
+      return [Math.round(one!.x), Math.round(one!.width)]
+    }
+    const before = [await box(page, "add-off-add"), await field()]
+    await page.getByTestId("add-off-toggle").click()
+    await expect(add).toHaveAttribute("aria-disabled", "true")
+    expect([await box(page, "add-off-add"), await field()]).toEqual(before)
+    await add.click({ force: true })
+    await expect(page.getByTestId("add-off-added")).toHaveText("Added 1")
+    await page.getByTestId("add-off-toggle").click()
+    await expect(add).not.toHaveAttribute("aria-disabled", "true")
+  })
+  test(`mention list: the room a field has, a disabled composer, held keys, a field left, the keys' option in view and named (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    // A field that takes 12 at most gets what fits of the name
+    const short = page.getByTestId("mention-short").locator("input")
+    await short.scrollIntoViewIfNeeded()
+    await short.click()
+    await short.pressSequentially("@a")
+    await page.getByTestId("mention-short-list-option-0").click()
+    await expect(short).toHaveValue("@Ada Lovelac")
+    // The field names the list and the option the keys are on
+    const note = page.getByTestId("mention-note").locator("textarea")
+    const people = page.getByTestId("mention-people")
+    await note.click()
+    await note.pressSequentially("@")
+    await expect(people).toBeVisible()
+    const named = async () => {
+      const [controls, activeOption, expanded] = await note.evaluate((one) => [one.getAttribute("aria-controls"), one.getAttribute("aria-activedescendant"), one.getAttribute("aria-expanded")])
+      const list = await people.getAttribute("id")
+      const option = activeOption ? await page.locator(`[id="${activeOption}"]`).getAttribute("data-testid") : null
+      return [controls === list, option, expanded]
+    }
+    expect(await named()).toEqual([true, "mention-people-option-0", "true"])
+    // ↓ to the fifth, past the four and a half shown: the list scrolls to it
+    for (let at = 0; at < 4; at++) await note.press("ArrowDown")
+    expect(await named()).toEqual([true, "mention-people-option-4", "true"])
+    const [list, last] = [await box(page, "mention-people"), await box(page, "mention-people-option-4")]
+    expect(last.y + last.height).toBeLessThanOrEqual(list.y + list.height + 0.5)
+    expect(last.y).toBeGreaterThanOrEqual(list.y - 0.5)
+    // ⇧↩ is a new line, no option taken
+    await note.press("Shift+Enter")
+    await expect(note).toHaveValue("@\n")
+    await expect(people).toHaveCount(0)
+    expect(await note.getAttribute("aria-expanded")).toBe("false")
+    // Left, the field's list goes
+    await note.pressSequentially("@")
+    await expect(people).toBeVisible()
+    await page.getByTestId("mention-taken").click()
+    await expect(people).toHaveCount(0)
+    // A composer disabled with its list open: the list goes and nothing reaches its text
+    const input = page.getByTestId("mention-composer-input")
+    await input.scrollIntoViewIfNeeded()
+    await input.click()
+    await input.pressSequentially("@a")
+    await expect(page.getByTestId("mention-composer-list")).toBeVisible()
+    await page.getByTestId("mention-composer-lock").evaluate((button: HTMLElement) => button.click())
+    await expect(page.getByTestId("mention-composer-list")).toHaveCount(0)
+    await expect(input).toHaveValue("@a")
   })
   test(`reaction chips: the count a messenger's, one's own in the accent, a press toggling it, who gave it held (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })

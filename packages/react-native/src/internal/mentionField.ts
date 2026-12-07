@@ -11,7 +11,12 @@ export type MentionFieldHandle = {
   input: () => unknown
   /** The field draws the list itself, over what it holds (a Composer, over its reply); else the MentionList does */
   hostsPanel: boolean
+  /** The most the field takes (`maxLength`): an option's text is cut to the room left, as a paste is */
+  maxLength?: () => number | undefined
 }
+
+/** The keys held with one typed: ↩ and ⇥ take an option only alone (⇧↩ is a new line, ⇧⇥ goes back) */
+export type KeyModifiers = { shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }
 
 /**
  * A MentionList round a field: the field (a Composer, an Input, a Textarea) tells it its text, its caret and the keys
@@ -25,7 +30,9 @@ export type MentionFieldHooks = {
   /** The field's caret or selection, after each change */
   select: (selection: FieldSelection) => void
   /** A key typed in the field (a browser's): true when the list took it (↑ ↓ ↩ ⇥ Esc while it is open) */
-  keyDown: (key: string) => boolean
+  keyDown: (key: string, modifiers?: KeyModifiers) => boolean
+  /** The field took or lost the focus, or can be edited or not (disabled): the list shows only while both */
+  state: (state: { focused?: boolean; editable?: boolean }) => void
   /** The list, for a field that draws it (`hostsPanel`); null while it is closed */
   panel: ReactNode
 }

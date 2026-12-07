@@ -515,6 +515,7 @@ VoiceOver and TalkBack read a named or pressable bubble as one element, so the b
   { prop: "addMenuOpen", type: "boolean", description: "The \"+\"'s menu open, held by the app (controlled); without it the menu opens and closes on its own" },
   { prop: "onAddMenuOpenChange", type: "(open: boolean) => void", description: "Called as the \"+\"'s menu opens or closes: a press on the \"+\", an item chosen, a press outside" },
   { prop: "addLabel", type: "string", default: '"Add"', description: "The \"+\"'s name for assistive technologies" },
+  { prop: "addDisabled", type: "boolean", default: "false", description: "The \"+\" off alone, drawn as the kit's disabled button in its place, the field keeping its width (a message that holds as many pictures as it can). disabled turns the whole composer off" },
   { prop: "addIcon", type: "ReactNode", description: "The add button's icon in place of the plus: a paperclip, as a messenger attaches; at the composer's icon size" },
   { prop: "onVoice", type: "() => void", description: "Records a voice message: a microphone at the end while the field is empty (a glass circle after the field on iOS, gone with text, the send in the field; the end circle in the primary container on Android, send once there is text)" },
   { prop: "voiceLabel", type: "string", default: '"Record Audio"', description: "The microphone's name for assistive technologies" },

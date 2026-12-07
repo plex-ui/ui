@@ -17,7 +17,7 @@ import { Slider, SliderCellContext } from "../Slider/Slider"
 import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } from "../../internal/stackSlot"
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
-import { RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, type RowEnd, type RowFrame } from "../../internal/row"
+import { LiftedCopyContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, type RowEnd, type RowFrame } from "../../internal/row"
 import { accentText, controlHighlight, dangerText, divider, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -945,6 +945,16 @@ export type ListItemProps = {
   disabled?: boolean
   /** A row in red, as a destructive action row. */
   destructive?: boolean
+  /**
+   * `message`: a message's row, as a thread lists them (a design tool's comments, Mail): the writer's name (`label`)
+   * semibold with when (`value`) after it in the secondary label, the words (`description`) at full length in the
+   * primary label under them, `footer` under the words. The picture (`leading`) and what ends the row (`trailing`,
+   * `action`, the `menu`'s More, which stands after a `trailing` here) keep to the head's line, so a long message leaves
+   * them at its top. @default "row"
+   */
+  layout?: "row" | "message"
+  /** Under a message row's words: the message's reactions (a ReactionChip.Group), its pictures. */
+  footer?: ReactNode
   accessibilityLabel?: string
   /** What a press does, read after the name ("Edit date of birth"): on the row, or on the control that takes its focus. */
   accessibilityHint?: string
@@ -989,6 +999,8 @@ export function ListItem({
   longPressLabel,
   disabled = false,
   destructive = false,
+  layout = "row",
+  footer,
   accessibilityLabel,
   accessibilityHint,
   testID,
@@ -1003,7 +1015,16 @@ export function ListItem({
   const leadSelection = selectionBox != null && !theme.isAndroid
   const onPress = selectionBox != null ? undefined : onPressProp
   const menu = selectionBox != null ? undefined : menuProp
-  const { last, top, bottom } = useContext(PlaceContext)
+  const place = useContext(PlaceContext)
+  const { top, bottom } = place
+  // A context menu's lifted copy of the row: its card as tall as the copy, no separator across it
+  const lifted = useContext(LiftedCopyContext)
+  useLayoutEffect(() => {
+    if (!lifted) return
+    lifted(true)
+    return () => lifted(false)
+  }, [lifted])
+  const last = place.last || lifted != null
   // The row of a ListDisclosure opens and closes its group, and says so to a screen reader as its state
   const disclosureRow = useContext(DisclosureRowContext)
   const indent = useContext(IndentContext)
@@ -1019,7 +1040,17 @@ export function ListItem({
   }
   // A menu of options is a picker, marked as a Select at the row's end; a menu of actions draws More
   const more = menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} />
-  const trailingOwn = (selectionBox != null && theme.isAndroid ? selectionBox : trailingProp) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />)
+  const message = layout === "message"
+  // A message row's More stands after its `trailing` (the message's pictures); elsewhere a `trailing` takes its place
+  const trailingOwn =
+    message && trailingProp != null && more != null ? (
+      <View style={[styles.pair, { gap: theme.isAndroid ? 16 : theme.length("--field-row-disclosure-gap", 8) }]}>
+        {trailingProp}
+        {more}
+      </View>
+    ) : (
+      ((selectionBox != null && theme.isAndroid ? selectionBox : trailingProp) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />))
+    )
   const trailing =
     menu != null ? (
       <Menu open={menuShown} onOpenChange={showMenu}>
@@ -1097,8 +1128,11 @@ export function ListItem({
   const nativeRipple = theme.isAndroid && Platform.OS === "android"
   // iOS lights a held choice row, not a switch row, as the web's phone rows
   const lit = !switchRow && control?.kind !== "switch"
-  const row =
-    theme.isAndroid ? styles.androidRow : iosRow(theme, last, description != null || error != null, indent)
+  const row = message
+    ? messageRow(theme, last, indent)
+    : theme.isAndroid
+      ? styles.androidRow
+      : iosRow(theme, last, description != null || error != null, indent)
   // A finger on the control at the end holds the row, as one on the row's text does
   const [held, setHeld] = useState(false)
   // Android's press is the list selector's ripple from the touch point, clipped to the row (and the card's corners):
@@ -1136,6 +1170,12 @@ export function ListItem({
     const startColor = atStart || checkLeads ? undefined : leadingColor
     // iOS's selection circle, before the row's own picture
     const mark = leadSelection && control ? <RowStartContext.Provider value>{control.node}</RowStartContext.Provider> : undefined
+    if (message)
+      return (
+        <RowFrameContext.Provider value={frame}>
+          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} leading={start} end={ends} footer={footer} last={last} quiet={apart} disabled={disabled} />
+        </RowFrameContext.Provider>
+      )
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
@@ -1479,6 +1519,79 @@ function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): Vi
     borderBottomLeftRadius: last ? theme.length("--field-group-radius", 26) : 0,
     borderBottomRightRadius: last ? theme.length("--field-group-radius", 26) : 0,
   }
+}
+
+/** A message row's frame: the picture and the text from the row's top, its press and its corners as a row's */
+function messageRow(theme: Theme, last: boolean, indent = 0): ViewStyle {
+  const inset = theme.isAndroid ? ANDROID_INSET : theme.length("--list-row-inset", 20)
+  const radius = !theme.isAndroid && last ? theme.length("--field-group-radius", 26) : 0
+  return { flexDirection: "row", alignItems: "flex-start", paddingStart: inset + indent, borderBottomLeftRadius: radius, borderBottomRightRadius: radius }
+}
+
+type MessageContentProps = {
+  theme: Theme
+  label: ReactNode
+  value?: ReactNode
+  description?: ReactNode
+  descriptionId?: string
+  leading?: ReactNode
+  end?: ReactNode
+  footer?: ReactNode
+  last: boolean
+  quiet: boolean
+  disabled: boolean
+}
+
+/**
+ * A message's row: the picture at the row's top, then the head (the name semibold, when after it in the secondary
+ * label, what ends the row on its line), the words in the primary label at full length, what goes under them. On iOS
+ * the description's 15/20 and the row's 10 over and under its text; on Android 14/20 (Material's body medium), 12.
+ */
+function MessageContent({ theme, label, value, description, descriptionId, leading, end, footer, last, quiet, disabled }: MessageContentProps) {
+  const fieldDescription = useContext(FieldRowDescriptionContext)
+  const android = theme.isAndroid
+  const inset = android ? ANDROID_INSET : theme.length("--list-row-inset", 20)
+  const type = android ? { fontSize: 14, lineHeight: 20 } : { fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: theme.length("--field-row-description-line-height", 20) }
+  const when = android ? { fontSize: 12, lineHeight: 16 } : type
+  const padding = android ? 12 : theme.length("--field-row-description-padding-block", 10)
+  const ink = disabled ? theme.colors.labelTertiary : android ? theme.material.onSurface : theme.colors.text
+  const secondary = disabled ? theme.colors.labelTertiary : android ? theme.material.onSurfaceVariant : theme.colors.labelSecondary
+  const gap = android ? 16 : theme.length("--field-row-disclosure-gap", 8)
+  return (
+    <>
+      {leading != null ? (
+        <View {...unread(quiet)} style={{ marginTop: padding, marginEnd: android ? 16 : theme.length("--field-row-icon-gap", 14) }}>
+          <IconDefaultsProvider size={24} color={disabled ? theme.colors.labelTertiary : theme.colors.accent}>
+            {leading}
+          </IconDefaultsProvider>
+        </View>
+      ) : null}
+      <View style={[styles.messageText, { paddingVertical: padding, paddingEnd: inset }]}>
+        {/* From the text's start to the row's inset on iOS, to its edge on Android, as the rows' own */}
+        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator, end: android ? 0 : inset }]} />}
+        <View style={[styles.messageHead, { gap }]}>
+          <View {...unread(quiet)} style={styles.messageWho}>
+            <Text color={ink} weight={android ? "medium" : "semibold"} numberOfLines={1} style={[type, styles.shrink]}>
+              {label}
+            </Text>
+            {value != null ? (
+              <Text color={secondary} numberOfLines={1} style={when}>
+                {value}
+              </Text>
+            ) : null}
+          </View>
+          {/* On the head's line, whatever its height: a More's box reaches over and under the line */}
+          {end != null ? <View style={[styles.messageEnd, { height: type.lineHeight }]}>{end}</View> : null}
+        </View>
+        {description != null ? (
+          <FieldDescription nativeID={fieldDescription?.descriptionId ?? descriptionId} color={ink} style={type} containerStyle={{ opacity: disabled ? 0.5 : 1 }}>
+            {description}
+          </FieldDescription>
+        ) : null}
+        {footer != null ? <View style={{ marginTop: 8 }}>{footer}</View> : null}
+      </View>
+    </>
+  )
 }
 
 /**
@@ -1973,6 +2086,12 @@ const styles = StyleSheet.create({
   iosLine: { flexDirection: "row", alignItems: "center" },
   iosError: { flexDirection: "row", alignItems: "flex-start" },
   iosSeparator: { position: "absolute", start: 0, end: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  messageText: { flex: 1, minWidth: 0, alignSelf: "stretch" },
+  messageHead: { flexDirection: "row", alignItems: "flex-start" },
+  messageWho: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "baseline", gap: 6 },
+  // A column the head line's height, centring what ends the row along it: a taller box (a More's, a menu's anchor that
+  // keeps to its own start) reaches as far over the line as under it
+  messageEnd: { justifyContent: "center" },
   tile: { alignItems: "center", justifyContent: "center" },
   end: { flexDirection: "row", alignItems: "center", flexShrink: 1, maxWidth: "60%" },
   endFill: { flexDirection: "row", alignItems: "center", flex: 1, minWidth: 0 },

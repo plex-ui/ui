@@ -651,16 +651,22 @@ export function InputField({
   }
   const changeRef = useRef(change)
   changeRef.current = change
+  const mostRef = useRef(rest.maxLength)
+  mostRef.current = rest.maxLength
   const attachMention = mention?.attach
   useEffect(() => {
     if (!attachMention) return
-    attachMention({ setText: (next) => changeRef.current(next), input: () => input.current, hostsPanel: false })
+    attachMention({ setText: (next) => changeRef.current(next), input: () => input.current, hostsPanel: false, maxLength: () => mostRef.current })
     return () => attachMention(null)
   }, [attachMention])
   const tellMention = mention?.text
   useEffect(() => {
     tellMention?.(text)
   }, [tellMention, text])
+  const stateMention = mention?.state
+  useEffect(() => {
+    stateMention?.({ editable: !locked })
+  }, [stateMention, locked])
   useEffect(() => {
     if (!fillsRow || rowEnd == null) return
     rowEnd.fill(true)
@@ -876,8 +882,8 @@ export function InputField({
               ? (event) => {
                   // An open mention list takes its keys (↑ ↓ ↩ ⇥ Esc) in a browser; the return that ends an input
                   // method's composition picks its word
-                  const native = event.nativeEvent as unknown as { key: string; isComposing?: boolean; keyCode?: number }
-                  if (!native.isComposing && native.keyCode !== 229 && mention.keyDown(native.key)) {
+                  const native = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; isComposing?: boolean; keyCode?: number }
+                  if (!native.isComposing && native.keyCode !== 229 && mention.keyDown(native.key, native)) {
                     ;(event as unknown as { preventDefault: () => void }).preventDefault()
                     return
                   }
@@ -887,10 +893,12 @@ export function InputField({
           }
           onFocus={(event) => {
             setFocused(true)
+            mention?.state({ focused: true })
             onFocus?.(event)
           }}
           onBlur={(event) => {
             setFocused(false)
+            mention?.state({ focused: false })
             onBlur?.(event)
           }}
           editable={!locked}

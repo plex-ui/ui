@@ -121,3 +121,10 @@ export function rowHint(row: RowAction | null, described: { id?: string; props: 
   const own = described.props.accessibilityHint
   return { accessibilityHint: own ? `${own}. ${row.hint}` : row.hint }
 }
+
+/**
+ * Round a context menu's lifted copy of what was held: a row drawn in it calls this with true as it mounts (false as it
+ * goes), and the preview's card takes the copy's own height, not the row's measured one. The copy has no chevron (it
+ * takes no press), so its words may take a line fewer; it draws no separator either.
+ */
+export const LiftedCopyContext = createContext<((row: boolean) => void) | null>(null)

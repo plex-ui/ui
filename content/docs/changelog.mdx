@@ -7,6 +7,33 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.137.0 (2026-12-07)
+
+### Added
+
+- **A thread's messages as rows** ([`ListItem`](/react-native/components/list)): `layout="message"` lists a thread's messages, as a design tool's comments and Mail's rows. Asked for by a teammate.
+  - The writer's name (`label`) is semibold with when (`value`) after it in the secondary label; the words (`description`) stand at full length in the primary label under them, and `footer` holds what goes under the words (the message's reactions).
+  - The picture and what ends the row (`trailing`, `action`, the `menu`'s More) keep to the head's line, so a long message leaves them at its top.
+  - A `menu`'s More stands after a `trailing` (the message's pictures) instead of giving way to it.
+- **A composer's add off alone** ([`Composer`](/react-native/components/message)): `addDisabled` turns off only the "+" (or the `addIcon` in its place). It is drawn as the kit's disabled button and keeps its place, so the field keeps its width: a reply that holds four pictures, its paperclip off. `disabled` still turns the whole composer off. Asked for by a teammate.
+
+### Fixed
+
+- **A brand's gradient ends on Android** ([`Avatar`](/react-native/components/avatar)): a brand that gives `--avatar-gradient-*` iOS's own colors keeps them on Android. Android took its own ends whenever a token's value matched iOS's; it now does so only where no brand sets the token. From a review of 0.136.0.
+- **A held row's lifted copy** ([`ContextMenu`](/react-native/components/context-menu), [`ListItem`](/react-native/components/list)): the preview's card is as tall as the copy drawn in it, with the row's own padding above and below, and has no separator across it. Asked for by a teammate.
+  - The copy takes no press, so it has no chevron and its words may take a line fewer. The card kept the row's measured height, which left room at its foot under the row's hairline.
+  - The card now stands at the row's top, so the copy's words stand where the row's were, and the menu stands 16 from the card.
+- **A mention list's field and keys** ([`MentionList`](/react-native/components/mention-list)), from a review of 0.135.0:
+  - A field with `maxLength` gets what fits of an option's text, as a paste does. It took the whole name past its most.
+  - A Composer disabled with its list open hides the list and takes no option's text.
+  - ⇧↩ stays a new line and ⇧⇥ goes back, a held ⌥, ⌃ or ⌘ arrow moves the caret: only ↩, ⇥, ↑ and ↓ alone work the list.
+  - A field that loses the focus closes its list, and its query is none (`onQueryChange(null)`). A press on an option keeps the focus in the field, in a browser too.
+  - ↑ and ↓ scroll the list to their option when it is past the four and a half shown.
+  - In a browser the field names the list and the option the keys are on (`aria-controls`, `aria-activedescendant`, `aria-expanded`), so a screen reader reads it as the keys move.
+  - A list that comes in under a still pointer leaves the keys' option at the first. Only a pointer's move over an option makes it the keys' one.
+
+---
+
 ## 0.68.0 (2026-12-07)
 
 `@plexui/ui` 0.68.0, `@plexui/vue` 0.48.0, `@plexui/styles` 0.17.38 and `@plexui/react-native` 0.136.0.

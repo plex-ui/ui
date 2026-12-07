@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Avatar, Button, Checkbox, List, ListDisclosure, ListItem, NavigationButton, Switch, Toolbar, useTheme } from '@plexui/react-native';
+import { Avatar, Button, Checkbox, List, ListDisclosure, ListItem, Menu, NavigationButton, ReactionChip, Switch, Toolbar, useTheme } from '@plexui/react-native';
 import { Calendar, Clock, Globe } from '@plexui/react-native/icons';
 import { View } from 'react-native';
 import { DemoControlBoolean, Segments, controlsTableStyle } from '../../ButtonDemos';
@@ -284,3 +284,51 @@ export const RowAction = docsDemo(function RowAction() {
   );
 });
 
+/** A thread's messages: the name and when, the words at full length, the picture and the More on the head's line */
+const THREAD = [
+  { name: 'Ada Lovelace', person: 0, when: '2m', words: 'The title wraps on a small phone. Could it take a step down before it wraps, as the settings screen does?', likes: 2 },
+  { name: 'Ben Ito', person: 1, when: '1h', words: 'Agreed. The button under it reads as a link too.', likes: 0 },
+];
+
+export const MessageRows = docsDemo(function MessageRows() {
+  const [liked, setLiked] = useState<string[]>([]);
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <RNScreen grouped headerFirst minHeight={300}>
+      <List header="Thread" footer={done ?? 'A message\'s More edits or deletes it'}>
+        {THREAD.map((message) => {
+          const mine = liked.includes(message.name);
+          const count = message.likes + (mine ? 1 : 0);
+          return (
+            <ListItem
+              key={message.name}
+              layout="message"
+              leading={<Avatar name={message.name} person={message.person} variant="gradient" size={32} />}
+              label={message.name}
+              value={message.when}
+              description={message.words}
+              menu={
+                <Menu.Content>
+                  <Menu.Item onSelect={() => setDone(`Editing ${message.name}'s message`)}>Edit</Menu.Item>
+                  <Menu.Item danger onSelect={() => setDone(`Deleted ${message.name}'s message`)}>Delete</Menu.Item>
+                </Menu.Content>
+              }
+              footer={
+                count > 0 ? (
+                  <ReactionChip.Group>
+                    <ReactionChip
+                      emoji="👍"
+                      count={count}
+                      pressed={mine}
+                      onPressedChange={(pressed: boolean) => setLiked((old) => (pressed ? [...old, message.name] : old.filter((name) => name !== message.name)))}
+                    />
+                  </ReactionChip.Group>
+                ) : undefined
+              }
+            />
+          );
+        })}
+      </List>
+    </RNScreen>
+  );
+});

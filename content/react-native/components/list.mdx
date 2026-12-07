@@ -192,6 +192,12 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
   <RNExample demo="list/RowAction" />
 </ComponentPreview>
 
+### Message rows
+
+<ComponentPreview details={<><code>layout=&quot;message&quot;</code> lists a thread&apos;s messages, as a design tool&apos;s comments and Mail&apos;s rows: the writer&apos;s name (<code>label</code>) semibold with when (<code>value</code>) after it in the secondary label, the words (<code>description</code>) at full length in the primary label under them, and <code>footer</code> under the words (the message&apos;s reactions). The picture and what ends the row keep to the head&apos;s line, so a long message leaves them at its top. A <code>menu</code>&apos;s More stands after a <code>trailing</code> (the message&apos;s pictures) instead of giving way to it.</>}>
+  <RNExample demo="list/MessageRows" />
+</ComponentPreview>
+
 ## Platforms
 
 | | iOS 26 | Android |
@@ -298,6 +304,8 @@ An app's own numbers go in its brand's tokens, for example `--page-content-paddi
   { prop: "onLongPress", type: "() => void", description: "A touch and hold on the row (half a second), also a named action for screen readers. A control at the row's end that takes the row's focus (a Checkbox, a Switch, a RadioGroup choice) carries it too" },
   { prop: "longPressLabel", type: "string", description: "The name of the touch and hold for screen readers" },
   { prop: "disabled", type: "boolean", default: "false", description: "Dims the row and takes no presses" },
+  { prop: "layout", type: '"row" | "message"', default: '"row"', description: "message: a message's row, the name semibold with value (when) after it, the description (the words) at full length in the primary label under them, the picture and the end on the head's line, a menu's More after trailing" },
+  { prop: "footer", type: "ReactNode", description: "Under a message row's words: its reactions (a ReactionChip.Group), its pictures" },
   { prop: "destructive", type: "boolean", default: "false", description: "A row in red, as a destructive action" },
   { prop: "accessibilityLabel", type: "string", description: "Name of the row for screen readers; defaults to the label and the value" },
   { prop: "accessibilityHint", type: "string", description: "What a press does, read after the name (\"Edit date of birth\"); on a control at the row's end that takes the row's focus it goes to the control" },

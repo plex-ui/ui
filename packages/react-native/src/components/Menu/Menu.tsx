@@ -15,7 +15,7 @@ import { flattenChildren, textOf } from "../../internal/children"
 import { isRTL, mirrored, previousKey } from "../../internal/direction"
 import { curves, springEasing, springKickEasing, type Spring } from "../../internal/motion"
 import { useRipple } from "../../internal/ripple"
-import { RowFrameContext, type RowFrame } from "../../internal/row"
+import { LiftedCopyContext, RowFrameContext, type RowFrame } from "../../internal/row"
 import { useStillCopy } from "../../internal/stillCopy"
 import { Glass } from "../../internal/Glass"
 import { ACCELERATE_DECELERATE, canTransformGlass, glassOpacity, OpenedOnce, Overlay, useRestored } from "../../internal/Overlay"
@@ -637,6 +637,12 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const [clock] = useState(() => new Animated.Value(0))
   const [back] = useState(() => new Animated.Value(0))
   const [closing, setClosing] = useState<MorphFrom | null>(null)
+  // A row lifted as the preview: its card is the copy's own height (drawn without the row's chevron, its words may take
+  // a line fewer), standing from the row's top, so the copy's words stand where the row's were
+  const [copyRows, setCopyRows] = useState(0)
+  const [copyHeight, setCopyHeight] = useState<number | null>(null)
+  const liftRow = useCallback((row: boolean) => setCopyRows((count) => count + (row ? 1 : -1)), [])
+  const fitsCopy = context != null && !context.bare && copyRows > 0
   const [wasOpen, setWasOpen] = useState(open)
   // Each opening lays the panel out anew: a menu opened again while it still leaves keeps its view, whose size does
   // not change, so it would report no layout and stay where it is measured, off the screen
@@ -701,11 +707,14 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   const fit = 16
   const fitScale = context && box.width > window.width - fit * 2 ? (window.width - fit * 2) / box.width : 1
   const seenWidth = box.width * fitScale
-  const seenHeight = box.height * fitScale
+  // The card's own height: the row's, or a lifted row copy's once it is drawn
+  const cardHeight = fitsCopy && copyHeight != null ? copyHeight : box.height
+  const seenHeight = cardHeight * fitScale
   const staysPut = fitScale === 1 && box.x >= 0 && box.x + box.width <= window.width
   const seen = {
     x: context && box.width > 0 && !staysPut ? Math.max(fit, Math.min(box.x + (box.width - seenWidth) / 2, window.width - fit - seenWidth)) : box.x,
-    y: box.y + (box.height - seenHeight) / 2,
+    // At the row's top as it is seen: a row copy's card shorter than the row keeps its words where the row's were
+    y: box.y + (box.height - box.height * fitScale) / 2,
     width: seenWidth,
     height: seenHeight,
   }
@@ -1031,10 +1040,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                     {
                       top:
                         expanded && barLift < 0
-                          ? grow.interpolate({ inputRange: [0, 1], outputRange: [previewTop + (seen.height - box.height) / 2, previewTop + (seen.height - box.height) / 2 + barLift] })
-                          : previewTop + (seen.height - box.height) / 2,
+                          ? grow.interpolate({ inputRange: [0, 1], outputRange: [previewTop + (seen.height - cardHeight) / 2, previewTop + (seen.height - cardHeight) / 2 + barLift] })
+                          : previewTop + (seen.height - cardHeight) / 2,
                       width: box.width,
-                      height: box.height,
+                      // A row copy's card wraps the copy, from its first frame
+                      height: fitsCopy ? undefined : box.height,
                       transform: fitScale < 1 ? [{ scale: fitScale }] : undefined,
                       borderRadius: context.radius,
                       // An element that draws its own shape lifts as it is, as the messenger lifts a message: no card behind
@@ -1049,7 +1059,9 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                     },
                   ]}
                 >
-                  {context.preview}
+                  <LiftedCopyContext.Provider value={liftRow}>
+                    <View onLayout={(event) => setCopyHeight(event.nativeEvent.layout.height)}>{context.preview}</View>
+                  </LiftedCopyContext.Provider>
                 </Animated.View>
                 {accessory ? (
                   <AccessoryBar

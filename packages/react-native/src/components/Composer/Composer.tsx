@@ -65,6 +65,11 @@ export type ComposerProps = {
   /** The name of the "+" for assistive technologies. @default "Add" */
   addLabel?: string
   /**
+   * The "+" off alone, the rest of the composer on: drawn as the kit's disabled button, in its place, the field keeping
+   * its width (a message that holds as many pictures as it can). `disabled` turns the whole composer off.
+   */
+  addDisabled?: boolean
+  /**
    * The add button's icon instead of the plus: a paperclip, as a messenger attaches, at the composer's one icon size
    * (`--composer-icon-size`: 20 on iOS, 24 on Android), so it matches the plus and the microphone in size and stroke;
    * on iOS it is the kit's glass Button, as a bar's.
@@ -234,6 +239,7 @@ function ComposerRoot({
   addMenuOpen,
   onAddMenuOpenChange,
   addLabel = "Add",
+  addDisabled = false,
   addIcon,
   onVoice,
   voiceLabel = "Record Audio",
@@ -263,16 +269,23 @@ function ComposerRoot({
   }
   const changeText = useRef(onChangeText)
   changeText.current = onChangeText
+  // A disabled composer takes no option's text, whatever reaches it
+  const locked = useRef(disabled)
+  locked.current = disabled
   const attachMention = mention?.attach
   useEffect(() => {
     if (!attachMention) return
-    attachMention({ setText: (next) => changeText.current(next), input: () => ownInput.current, hostsPanel: true })
+    attachMention({ setText: (next) => (locked.current ? undefined : changeText.current(next)), input: () => ownInput.current, hostsPanel: true })
     return () => attachMention(null)
   }, [attachMention])
   const tellMention = mention?.text
   useEffect(() => {
     tellMention?.(value)
   }, [tellMention, value])
+  const stateMention = mention?.state
+  useEffect(() => {
+    stateMention?.({ editable: !disabled })
+  }, [stateMention, disabled])
   const insets = useSafeAreaInsets()
   // The keyboard: up, it moves the composer in to its own sides; a floating composer stands over it
   const keyboardHeight = useKeyboardHeight(true)
@@ -423,21 +436,24 @@ function ComposerRoot({
 
   const addButton = (() => {
     if (!onAdd && addMenu == null) return null
+    const addOff = disabled || addDisabled
+    const addColor = addOff ? dimmed : iconColor
     const button = android ? (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={addLabel}
+        accessibilityState={{ disabled: addOff }}
         onPress={addMenu == null ? onAdd : undefined}
-        disabled={disabled}
+        disabled={addOff}
         style={[styles.androidAdd, { height: m.height }]}
         testID={testID ? `${testID}-add` : undefined}
       >
         {addIcon != null ? (
-          <IconDefaultsProvider size={icon} color={iconColor}>
+          <IconDefaultsProvider size={icon} color={addColor}>
             {addIcon}
           </IconDefaultsProvider>
         ) : (
-          <PlusCircle size={icon} color={iconColor} />
+          <PlusCircle size={icon} color={addColor} />
         )}
       </Pressable>
     ) : (
@@ -447,7 +463,7 @@ function ComposerRoot({
         variant="ghost"
         accessibilityLabel={addLabel}
         onPress={addMenu == null ? onAdd : undefined}
-        disabled={disabled}
+        disabled={addOff}
         style={styles.end}
         testID={testID ? `${testID}-add` : undefined}
       >
@@ -503,17 +519,21 @@ function ComposerRoot({
         multiline
         editable={!disabled}
         autoFocus={autoFocus}
-        onFocus={onFocus}
+        onFocus={() => {
+          mention?.state({ focused: true })
+          onFocus?.()
+        }}
+        onBlur={mention ? () => mention.state({ focused: false }) : undefined}
         accessibilityLabel={placeholder}
         // The web's return sends, as a desktop chat's; a phone's return is a new line
         onKeyPress={
           Platform.OS === "web"
             ? (event) => {
-                const native = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }
+                const native = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; isComposing?: boolean; keyCode?: number }
                 // The return that ends an input method's composition picks its word; it does not send
                 if (native.isComposing || native.keyCode === 229) return
                 // An open mention list takes its keys (↑ ↓ ↩ ⇥ Esc): ↩ takes an option, it does not send
-                if (mention?.keyDown(native.key)) {
+                if (mention?.keyDown(native.key, native)) {
                   ;(event as unknown as { preventDefault: () => void }).preventDefault()
                   return
                 }
@@ -648,7 +668,7 @@ function ComposerRoot({
         // fills it whole, as a messenger's composer stands on its keys with nothing of the transcript under it
         <View pointerEvents="none" style={[styles.under, { height: lift, backgroundColor: canvasColor ?? theme.colors.background }]} />
       ) : null}
-      {mention?.panel != null ? (
+      {mention?.panel != null && !disabled ? (
         <View pointerEvents="box-none" style={styles.accessory}>
           {mention.panel}
         </View>

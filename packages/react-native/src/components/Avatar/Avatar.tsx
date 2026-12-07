@@ -3,7 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type
 import { Pressable } from "../../internal/Pressable"
 import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Mask, Rect, Stop, Text as SvgText } from "react-native-svg"
 import { isRTL } from "../../internal/direction"
-import { useTheme, webFontFamily } from "../../theme/ThemeProvider"
+import { useTheme, useThemeOverrides, webFontFamily } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import type { IconProps } from "../Icon/createIcon"
 
@@ -118,16 +118,12 @@ function gradientIndex(person: number | string | undefined, name: string, color:
 }
 
 /** One of the seven for a person, a color or a name, as its tokens give it on the platform. */
-function gradientFor(theme: Theme, name: string, color: AvatarColor, person?: number | string): readonly [string, string] {
+function gradientFor(theme: Theme, name: string, color: AvatarColor, person: number | string | undefined, overrides: Readonly<Record<string, string>> | undefined): readonly [string, string] {
   const index = gradientIndex(person, name, color)
   const own = GRADIENTS[theme.isAndroid ? "android" : "ios"][index]!
-  const ios = GRADIENTS.ios[index]!
   const token = `--avatar-gradient-${GRADIENT_NAMES[index]}`
-  // The CSS sets iOS's ends (the web's and the mail's); Android keeps its own unless a brand gives one of its own
-  const end = (name: string, at: 0 | 1) => {
-    const value = theme.color(name, own[at])
-    return theme.isAndroid && value.toLowerCase() === ios[at].toLowerCase() ? own[at] : value
-  }
+  // The CSS sets iOS's ends (the web's and the mail's); Android keeps its own unless a brand gives one, whatever it is
+  const end = (name: string, at: 0 | 1) => (theme.isAndroid && overrides?.[name] == null ? own[at] : theme.color(name, own[at]))
   return [end(`${token}-top`, 0), end(`${token}-bottom`, 1)]
 }
 
@@ -193,6 +189,7 @@ export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" |
  */
 export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", person, size: sizeProp, Icon, iconSize, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
   const theme = useTheme()
+  const overrides = useThemeOverrides()
   const [failed, setFailed] = useState(false)
   const source: ImageSourcePropType | undefined = sourceProp ?? (imageUrl ? { uri: imageUrl } : undefined)
   // A new picture gets its own try, even one that failed before
@@ -206,7 +203,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   const label = overflowCount ? overflowText(overflowCount) : null
   // The gradient draws a person, not a count: `+N` keeps the Plex fill
   const gradient = variant === "gradient" && !label
-  const fill = gradient ? gradientFor(theme, name ?? "", color, person) : null
+  const fill = gradient ? gradientFor(theme, name ?? "", color, person, overrides) : null
   const plain = variant === "gradient" ? "soft" : variant
   const colors = fill
     ? { background: "transparent", text: theme.color("--avatar-gradient-ink", "#FFFFFF") }

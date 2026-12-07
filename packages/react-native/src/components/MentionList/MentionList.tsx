@@ -1,6 +1,6 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react"
 import { Platform, ScrollView, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
-import { MentionFieldContext, type FieldSelection, type MentionFieldHandle, type MentionFieldHooks } from "../../internal/mentionField"
+import { MentionFieldContext, type FieldSelection, type KeyModifiers, type MentionFieldHandle, type MentionFieldHooks } from "../../internal/mentionField"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import { Avatar, type AvatarColor, type AvatarVariant } from "../Avatar/Avatar"
@@ -116,10 +116,14 @@ export function MentionList({
   const [caretTo, setCaretTo] = useState<{ at: number } | null>(null)
   // An option's height as drawn (one line or two): the list shows four and a half, the half telling it scrolls
   const [rowHeight, setRowHeight] = useState<number | null>(null)
+  // The field has the focus and takes text: a list over a field one left, or a disabled one, is gone
+  const [focused, setFocused] = useState(false)
+  const [editable, setEditable] = useState(true)
 
-  const match = useMemo(() => (selection && selection.start === selection.end ? mentionMatch(text, selection.start, trigger) : null), [text, selection, trigger])
+  // While the field is left, the query is no one's: none for onQueryChange
+  const match = useMemo(() => (focused && selection && selection.start === selection.end ? mentionMatch(text, selection.start, trigger) : null), [focused, text, selection, trigger])
   const shown = useMemo(() => (match ? (filter ? mentionListFilter(items, match.query) : [...items]).slice(0, limit) : []), [match, items, filter, limit])
-  const open = match != null && match.start !== dismissed && shown.length > 0
+  const open = match != null && editable && match.start !== dismissed && shown.length > 0
   const current = Math.min(active, Math.max(shown.length - 1, 0))
 
   const query = match?.query ?? null
@@ -153,8 +157,14 @@ export function MentionList({
 
   const take = (item: MentionListItem) => {
     const handle = field.current
-    if (!handle || !match || item.disabled) return
-    const put = insert(item, trigger)
+    if (!handle || !match || item.disabled || !editable) return
+    let put = insert(item, trigger)
+    // A field with a most it takes gets what fits of the option's text, as a paste does
+    const most = handle.maxLength?.()
+    if (most != null) {
+      const room = most - (text.length - (match.end - match.start))
+      if (room < put.length) put = put.slice(0, Math.max(0, room))
+    }
     const next = `${text.slice(0, match.start)}${put}${text.slice(match.end)}`
     const at = match.start + put.length
     handle.setText(next)
@@ -168,16 +178,59 @@ export function MentionList({
   // The field's hooks read the list as it is now
   const latest = useRef({ open, shown, current, match, take })
   latest.current = { open, shown, current, match, take }
-  const keyDown = (key: string) => {
+  const keyDown = (key: string, held: KeyModifiers = {}) => {
     const now = latest.current
     if (!now.open || !now.match) return false
-    if (key === "ArrowDown") setActive((now.current + 1) % now.shown.length)
-    else if (key === "ArrowUp") setActive((now.current - 1 + now.shown.length) % now.shown.length)
+    // ⇧↩ stays a new line and ⇧⇥ goes back; a held ⌥ or ⌘ arrow moves the caret
+    const alone = !held.shiftKey && !held.altKey && !held.ctrlKey && !held.metaKey
+    if (!alone && key !== "Escape") return false
+    if (key === "ArrowDown") step((now.current + 1) % now.shown.length)
+    else if (key === "ArrowUp") step((now.current - 1 + now.shown.length) % now.shown.length)
     else if (key === "Enter" || key === "Tab") now.take(now.shown[now.current])
     else if (key === "Escape") setDismissed(now.match.start)
     else return false
     return true
   }
+
+  // The keys' option stays in the list's view: the list scrolls to it as ↑ and ↓ move it past an edge
+  const scroll = useRef<ComponentRef<typeof ScrollView> | null>(null)
+  const rows = useRef<{ y: number; height: number }[]>([])
+  const view = useRef({ top: 0, height: 0 })
+  const stepped = useRef(false)
+  const step = (index: number) => {
+    stepped.current = true
+    setActive(index)
+  }
+  useEffect(() => {
+    if (!stepped.current) return
+    stepped.current = false
+    const row = rows.current[current]
+    const { top, height } = view.current
+    if (!row || !height) return
+    if (row.y < top) scroll.current?.scrollTo({ y: row.y, animated: false })
+    else if (row.y + row.height > top + height) scroll.current?.scrollTo({ y: row.y + row.height - height, animated: false })
+  }, [current])
+
+  // In a browser the field names the list and the option the keys are on, as the web's does (aria-activedescendant)
+  const id = `mention${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
+  const optionId = (index: number) => `${id}-option-${index}`
+  useLayoutEffect(() => {
+    const node = field.current?.input() as { setAttribute: (name: string, value: string) => void; getAttribute: (name: string) => string | null; removeAttribute: (name: string) => void; tagName?: string } | null | undefined
+    if (Platform.OS !== "web" || !open || typeof node?.setAttribute !== "function") return
+    node.setAttribute("aria-autocomplete", "list")
+    if (node.tagName === "INPUT") node.setAttribute("role", "combobox")
+    node.setAttribute("aria-expanded", "true")
+    node.setAttribute("aria-controls", `${id}-list`)
+    node.setAttribute("aria-activedescendant", optionId(current))
+    return () => {
+      // Another list round the field may name its own by now
+      if (node.getAttribute("aria-controls") !== `${id}-list`) return
+      node.setAttribute("aria-expanded", "false")
+      node.removeAttribute("aria-controls")
+      node.removeAttribute("aria-activedescendant")
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, current, id])
 
   // The menu's surface and rows, as the web's list draws its menu
   const gutter = theme.length("--menu-gutter", 6)
@@ -187,11 +240,26 @@ export function MentionList({
   const panel = open ? (
     <View
       role={web ? ("listbox" as never) : "list"}
+      nativeID={`${id}-list`}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
+      // A browser's press on the list takes no focus from the field: it stays where the typing is, the list open
+      {...((web ? { onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() } : null) as object)}
       style={[{ padding: gutter, borderRadius: radius, backgroundColor: theme.colors.surfaceElevated, boxShadow: theme.token("--shadow-300") as string | undefined }, style]}
     >
-      <ScrollView keyboardShouldPersistTaps="always" bounces={false} style={{ maxHeight: (rowHeight ?? row) * 4.5 }}>
+      <ScrollView
+        ref={scroll}
+        keyboardShouldPersistTaps="always"
+        bounces={false}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          view.current.top = event.nativeEvent.contentOffset.y
+        }}
+        onLayout={(event) => {
+          view.current.height = event.nativeEvent.layout.height
+        }}
+        style={{ maxHeight: (rowHeight ?? row) * 4.5 }}
+      >
         {shown.map((item, index) => (
           <Pressable
             key={item.id}
@@ -203,8 +271,14 @@ export function MentionList({
             // The field keeps the focus: a press on an option takes none from it
             focusable={false}
             onPress={() => take(item)}
-            onLayout={index === 0 ? (event) => setRowHeight(event.nativeEvent.layout.height) : undefined}
-            onHoverIn={() => setActive(index)}
+            nativeID={optionId(index)}
+            onLayout={(event) => {
+              const { y, height } = event.nativeEvent.layout
+              rows.current[index] = { y, height }
+              if (index === 0) setRowHeight(height)
+            }}
+            // A pointer moved over an option makes it the keys' one; a list that comes in under a still pointer does not
+            {...((web ? { onMouseMove: () => (index === latest.current.current ? undefined : setActive(index)) } : null) as object)}
             testID={testID ? `${testID}-option-${index}` : undefined}
             style={({ pressed }) => [
               {
@@ -253,7 +327,14 @@ export function MentionList({
       attach: (handle: MentionFieldHandle | null) => {
         field.current = handle
         setHosted(!!handle?.hostsPanel)
+        // A field that has the focus as the list comes round it
+        setFocused(!!(handle?.input() as { isFocused?: () => boolean } | null | undefined)?.isFocused?.())
         outerRef.current?.attach(handle)
+      },
+      state: (next: { focused?: boolean; editable?: boolean }) => {
+        if (next.focused != null) setFocused(next.focused)
+        if (next.editable != null) setEditable(next.editable)
+        outerRef.current?.state(next)
       },
       text: (next: string) => {
         setText(next)
@@ -263,7 +344,7 @@ export function MentionList({
         setSelection((was) => (was && was.start === next.start && was.end === next.end ? was : next))
         outerRef.current?.select(next)
       },
-      keyDown: (key: string) => keyDownRef.current(key) || (outerRef.current?.keyDown(key) ?? false),
+      keyDown: (key: string, held?: KeyModifiers) => keyDownRef.current(key, held) || (outerRef.current?.keyDown(key, held) ?? false),
     }),
     [],
   )
