@@ -100,6 +100,9 @@ const ANDROID_INSET = 21
  * card's edge, Telegram's TextCell and HeaderCell (`leftPadding`, `padding`).
  */
 const ANDROID_TEXT_INSET = 20
+// A picture (an avatar, a round icon) 16 in, the words 14 past it: Telegram's choice row in a sheet (a 42 at 16, words at 72)
+const ANDROID_PICTURE_INSET = 16
+const ANDROID_PICTURE_GAP = 14
 
 /**
  * Rows to rows between two sections, as a ListStack spaces them: iOS `--field-group-gap` (35, SwiftUI's Form and the
@@ -2095,12 +2098,12 @@ function AndroidContent({
   // Android's row symbols are the text's ink over a light card and a gray over a dark one
   const symbol = dim(destructive ? danger : theme.scheme === "dark" ? theme.colors.labelSecondary : theme.colors.text)
   const tile = leading != null && !!leadingColor
-  // A picture wider than the symbol's 24 (a photo, an avatar) keeps its own size from the rows' inset (21, where the
-  // header and the footer stand), the text 16 past it, as Material's list item with a leading avatar; 0 for a symbol
+  // A picture wider than the symbol's 24 (a photo, an avatar) keeps its own size 16 in, the text 14 past it, as
+  // Telegram's choice row with a round icon (a 42 at 16, the words at 72); 0 for a symbol
   const [wide, setWide] = useState(() => (!tile && leadingSize != null && leadingSize > 24.5 ? leadingSize : 0))
-  // A picture taller than the symbol's 24 (a 40 avatar) keeps 8 over and under it, Material's list item with a leading
-  // avatar: a 40 photo makes a 56 row
-  const [tall, setTall] = useState(() => !tile && leadingSize != null && leadingSize > 24.5)
+  // A picture taller than the symbol's 24 keeps 8 over and under it; one of 40 or more (an avatar) makes Telegram's 64
+  // row, centred in it (a 42 with 11 over and under)
+  const [tall, setTall] = useState(() => (!tile && leadingSize != null && leadingSize > 24.5 ? leadingSize : 0))
   const picture = usePictureFrame(
     tile || leadingMark ? null : leading,
     useCallback((width: number, height: number) => {
@@ -2108,12 +2111,15 @@ function AndroidContent({
         const next = width > 24.5 ? width : 0
         return Math.abs(next - was) > 0.5 ? next : was
       })
-      setTall(height > 24.5)
+      setTall((was) => {
+        const next = height > 24.5 ? height : 0
+        return Math.abs(next - was) > 0.5 ? next : was
+      })
     }, []),
   )
-  // The text (and the divider) 20 in, or 71 after a symbol (at 21), 65 after a tile (at 18), as Telegram's TextCell, or
-  // 64 after a choice's mark (its 20dp circle 22 in)
-  const textStart = leading == null ? ANDROID_TEXT_INSET : wide > 0 && !tile && !leadingMark ? ANDROID_TEXT_INSET + wide + 16 : tile ? 65 : leadingMark ? 64 : 71
+  // The text (and the divider) 20 in, or 71 after a symbol (at 21), 65 after a tile (at 18), as Telegram's TextCell, 14
+  // after a picture (at 16), or 64 after a choice's mark (its 20dp circle 22 in)
+  const textStart = leading == null ? ANDROID_TEXT_INSET : wide > 0 && !tile && !leadingMark ? ANDROID_PICTURE_INSET + wide + ANDROID_PICTURE_GAP : tile ? 65 : leadingMark ? 64 : 71
   // A value that ends the row stands 14 from the end, Telegram's (its row's start less 6)
   const valueEnd = 14
   // At the end the value takes half the row at most, 16 from the label and from a control
@@ -2134,7 +2140,7 @@ function AndroidContent({
         <View
           {...unread(quiet)}
           ref={tile ? undefined : picture}
-          style={tile ? [styles.androidTile, { backgroundColor: leadingColor, opacity: disabled ? 0.5 : 1 }] : [styles.androidIcon, wide > 0 ? styles.androidWide : null, tall ? styles.androidTall : null]}
+          style={tile ? [styles.androidTile, { backgroundColor: leadingColor, opacity: disabled ? 0.5 : 1 }] : [styles.androidIcon, wide > 0 ? styles.androidWide : null, tall > 0 ? { marginVertical: tall >= 40 ? Math.max(8, (64 - tall) / 2) : 8 } : null]}
           onLayout={
             tile
               ? undefined
@@ -2142,8 +2148,9 @@ function AndroidContent({
                   const width = event.nativeEvent.layout.width
                   const next = width > 24.5 ? width : 0
                   if (Math.abs(next - wide) > 0.5) setWide(next)
-                  const taller = event.nativeEvent.layout.height > 24.5
-                  if (taller !== tall) setTall(taller)
+                  const height = event.nativeEvent.layout.height
+                  const taller = height > 24.5 ? height : 0
+                  if (Math.abs(taller - tall) > 0.5) setTall(taller)
                 }
           }
         >
@@ -2276,9 +2283,8 @@ const styles = StyleSheet.create({
   androidFooterPlain: { paddingHorizontal: ANDROID_TEXT_INSET },
   androidRow: { flexDirection: "row", alignItems: "center", minHeight: 50, paddingStart: ANDROID_TEXT_INSET, paddingEnd: ANDROID_INSET },
   // A 24dp symbol at 20, a 28dp tile at 18 with a 24dp symbol, or a choice's 20dp mark at 22: the text at 64
-  androidTall: { marginVertical: 8 },
   androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 26 },
-  androidWide: { marginStart: 0, marginEnd: 16 },
+  androidWide: { marginStart: ANDROID_PICTURE_INSET - ANDROID_TEXT_INSET, marginEnd: ANDROID_PICTURE_GAP },
   androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 22 },
   androidTile: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center", marginStart: -2, marginEnd: 19 },
   androidText: { flex: 1, minWidth: 0, gap: 4 },

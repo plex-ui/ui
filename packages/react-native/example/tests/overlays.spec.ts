@@ -45,6 +45,11 @@ for (const platform of ["ios", "android"] as const) {
       const avatar = (await page.getByTestId("sheet").getByRole("button").filter({ hasNotText: /Copy|Mail|Close/ }).first().boundingBox())!
       const ring = close.y + close.height / 2 + 23
       expect(Math.round(Math.min(avatar.y, first.y) - ring)).toBe(24)
+      // Telegram's grip over the bar: 36x4, 12 under the sheet's top, in its middle
+      const frame = (await page.getByRole("dialog", { name: "Share" }).boundingBox())!
+      const grip = (await page.getByTestId("sheet-grip").locator("div").first().boundingBox())!
+      expect([Math.round(grip.width), Math.round(grip.height), Math.round(grip.y - frame.y)]).toEqual([36, 4, 12])
+      expect(Math.round(grip.x + grip.width / 2)).toBe(Math.round(frame.x + frame.width / 2))
     }
     await expectOverlay(page, `sheet-${platform}-light.png`)
     // A tap on the dim closes it

@@ -1325,6 +1325,7 @@ function LateProbes() {
         <ReactionChipProbe />
         <MentionListProbe />
         <MentionSheetProbe />
+        <MentionRowSheetProbe />
         <AvatarPersonGradientProbe />
         <AvatarFillsProbe />
         <LiftedRowProbe />
@@ -1632,6 +1633,29 @@ function MentionSheetProbe() {
             <Composer value={text} onChangeText={setText} testID="mention-sheet-composer" />
           </MentionList>
         </BottomSheet.Footer>
+      </BottomSheet>
+    </>
+  )
+}
+
+/** A new comment as a grouped sheet at the medium detent, its field the first row of a list under the bar */
+function MentionRowSheetProbe() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState("")
+  return (
+    <>
+      <Button size="sm" onPress={() => setOpen(true)} testID="open-mention-row-sheet">
+        New comment
+      </Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="New comment" detent="medium" grouped testID="mention-row-sheet">
+        <List>
+          <MentionList items={MENTION_PEOPLE} testID="mention-row-list">
+            <Textarea variant="ghost" value={text} onChangeText={setText} placeholder="Add a comment" testID="mention-row-field" />
+          </MentionList>
+        </List>
+        <List header="In this thread">
+          <ListItem label="Ada Lovelace" value="2m" />
+        </List>
       </BottomSheet>
     </>
   )

@@ -1,10 +1,11 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react"
-import { Platform, ScrollView, StyleSheet, View, type ImageSourcePropType, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ImageSourcePropType, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useKeyboardHeight } from "../../internal/keyboard"
 import { Glass } from "../../internal/Glass"
 import { MentionFieldContext, type FieldSelection, type KeyModifiers, type MentionFieldHandle, type MentionFieldHooks } from "../../internal/mentionField"
 import { ListLiftContext } from "../../internal/row"
-import { FOOT_WRAPPERS } from "../BottomSheet/context"
+import { FOOT_WRAPPERS, SheetViewportContext, type SheetRoom } from "../BottomSheet/context"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import { Avatar, type AvatarColor, type AvatarVariant } from "../Avatar/Avatar"
@@ -268,24 +269,39 @@ export function MentionList({
     lift(true)
     return () => lift(false)
   }, [over, lift])
-  // A field with no room over it on the screen (the first of a scroll view, under a bar): the list stands in the flow
-  // over it instead, the field moving down, so a scroll reaches all of it. Decided once as it opens
+  // Over the field, or under it where the room over it is short (a sheet's first row under its bar, the first field of
+  // a screen) and under it there is room, as a popover flips; with too little room either side, on the side with more,
+  // as tall as the room. The room is a sheet's screen's, under its bar and over its footer, else the screen's over the
+  // keyboard. Decided once as it opens, the list unseen till then
   const offset = theme.length("--mention-list-offset", 4)
   const insets = useSafeAreaInsets()
+  const keyboard = useKeyboardHeight(over)
+  const { height: windowHeight } = useWindowDimensions()
+  const sheet = useContext(SheetViewportContext)
   const around = useRef<ComponentRef<typeof View> | null>(null)
   const placed = useRef(false)
-  const [inFlow, setInFlow] = useState(false)
+  const [side, setSide] = useState<Side>(UNPLACED)
   useEffect(() => {
     if (over) return
     placed.current = false
-    setInFlow(false)
+    setSide(UNPLACED)
   }, [over])
   const place = (event: LayoutChangeEvent) => {
     if (placed.current) return
     placed.current = true
     const height = event.nativeEvent.layout.height
-    around.current?.measureInWindow((_x, y) => {
-      if (y - insets.top < height + offset) setInFlow(true)
+    const field = around.current
+    if (!field?.measureInWindow) return setSide(SHOWN_OVER)
+    field.measureInWindow((_x, y, _width, fieldHeight) => {
+      const decide = (room: SheetRoom | null) => {
+        const above = y - (room?.top ?? insets.top) - offset
+        const below = (room?.bottom ?? windowHeight - Math.max(insets.bottom, keyboard)) - (y + fieldHeight) - offset
+        if (above >= height - 0.5) setSide(SHOWN_OVER)
+        else if (below >= height - 0.5) setSide({ under: true, cap: null, shown: true })
+        else setSide({ under: below > above, cap: Math.max(rowHeight ?? (android ? 56 : 44), below > above ? below : above), shown: true })
+      }
+      if (sheet) sheet.room(decide)
+      else decide(null)
     })
   }
 
@@ -329,7 +345,7 @@ export function MentionList({
         onLayout={(event) => {
           view.current.height = event.nativeEvent.layout.height
         }}
-        style={{ maxHeight: (rowHeight ?? row) * 4.5, borderRadius: radius, overflow: "hidden" }}
+        style={{ maxHeight: side.cap == null ? (rowHeight ?? row) * 4.5 : Math.min((rowHeight ?? row) * 4.5, side.cap), borderRadius: radius, overflow: "hidden" }}
       >
         {shown.map((item, index) => (
           <Pressable
@@ -426,13 +442,12 @@ export function MentionList({
       {hosted ? (
         children
       ) : (
-        // Over the field, the field staying where it is: the list stands on the field's top, past what holds it (in the
-        // flow over it where the screen has no room over the field). The field keeps its place among the children
+        // Over the field, the field staying where it is: the list stands on the field's top (or under its foot), past what
+        // holds it. The field keeps its place among the children
         <View ref={around} style={styles.around}>
-          {inFlow && panel != null ? <View style={{ marginBottom: offset }}>{panel}</View> : null}
           {children}
-          {!inFlow && panel != null ? (
-            <View onLayout={place} style={[styles.over, { marginBottom: offset }]}>
+          {panel != null ? (
+            <View onLayout={place} style={[side.under ? [styles.under, { marginTop: offset }] : [styles.over, { marginBottom: offset }], side.shown ? null : styles.unplaced]}>
               {panel}
             </View>
           ) : null}
@@ -442,10 +457,17 @@ export function MentionList({
   )
 }
 
+/** Where the list over a field stands: under it or over it, its scroll as tall as the room (`cap`), seen once decided. */
+type Side = { under: boolean; cap: number | null; shown: boolean }
+const UNPLACED: Side = { under: false, cap: null, shown: false }
+const SHOWN_OVER: Side = { under: false, cap: null, shown: true }
+
 const styles = StyleSheet.create({
   start: { alignItems: "center", justifyContent: "center" },
   around: { position: "relative", zIndex: 1 },
   over: { position: "absolute", left: 0, right: 0, bottom: "100%", zIndex: 1 },
+  under: { position: "absolute", left: 0, right: 0, top: "100%", zIndex: 1 },
+  unplaced: { opacity: 0 },
 })
 
 // Round a Composer in a sheet's Footer it counts as the Composer: the footer bare, the Composer laid out by its own measures

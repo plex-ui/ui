@@ -136,6 +136,9 @@ export function useSheetScroll() {
  * own scroll, so it scrolls as the sheet's content does (its bar's edge, the keyboard, Android's drag) while drawing a
  * few hundred cells of thousands.
  */
+/** The window's room a sheet's screen gives what is drawn past a field in it: from under its bar to over its footer. */
+export type SheetRoom = { top: number; bottom: number }
+
 export type SheetViewport = {
   offset: number
   height: number
@@ -145,11 +148,16 @@ export type SheetViewport = {
   scrollTo: (offset: number) => void
   /** Gives the store what moves the sheet's scroll view, for `scrollTo` (the sheet's, as its view mounts). */
   scrollWith: (scroller: ((offset: number) => void) | null) => void
+  /** Measures the screen's room in the window, for a list over or under a field in it (null where none measures it). */
+  room: (done: (room: SheetRoom | null) => void) => void
+  /** Gives the store what measures the room (the sheet's screen, as its view mounts). */
+  roomWith: (measure: ((done: (room: SheetRoom | null) => void) => void) | null) => void
 }
 
 export function createSheetViewport(): SheetViewport {
   const listeners = new Set<() => void>()
   let scroller: ((offset: number) => void) | null = null
+  let measurer: ((done: (room: SheetRoom | null) => void) => void) | null = null
   const viewport: SheetViewport = {
     offset: 0,
     height: 0,
@@ -173,6 +181,10 @@ export function createSheetViewport(): SheetViewport {
     },
     scrollWith: (next) => {
       scroller = next
+    },
+    room: (done) => (measurer ? measurer(done) : done(null)),
+    roomWith: (next) => {
+      measurer = next
     },
   }
   return viewport

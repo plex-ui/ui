@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.147.0 (2026-12-07)
+
+### Changed
+
+- **Android's sheets as Telegram's** ([BottomSheet](/react-native/components/bottom-sheet)): part 3 of Telegram Android's look, the owner's call. Asked for by a teammate.
+  - Every sheet has Telegram's 36x4 grip 12 under its top, over its bar. It goes as a large sheet's top meets the window's, and over a hero's media. A sheet with no bar keeps 20 of room for it, so its content starts 24 under the top (it was 12). They had no grip.
+  - A `grouped` sheet is Telegram's gray one under white cards: by day the gray of a screen of lists (it was Material's container surface). At night it is unchanged. Its cards stand 12 in with 16 corners, as before.
+  - The [ActionSheet](/react-native/components/action-sheet) takes the sheet's grip in place of its own, in the same place.
+- **Android's picture rows as Telegram's** ([List](/react-native/components/list)): a picture (an avatar, a round icon) stands 16 in, the words 14 past it, and one of 40 or more makes a 64 row, centered in it. Telegram's choice row in a sheet, a 42 round icon, has its words at 72. It was 20 in, 16 past it and 8 over and under (a 56 row for a 40 avatar).
+
+### Fixed
+
+- **A mention list over a sheet's first row** ([MentionList](/react-native/components/mention-list)): where the room over the field is short, the list now stands under the field, as a popover flips. With too little room on both sides it takes the side with more, as tall as the room. In a sheet the room is the sheet's, under its bar and over its footer. Over a sheet's first row, the list rose past the sheet's top, its first people cut off. Since 0.144.0 a field at the screen's top had the list in the flow over it; it now stands under the field too. Asked for by a teammate.
+
+---
+
 ## 0.71.2 (2026-12-07)
 
 `@plexui/ui` 0.71.2, `@plexui/vue` 0.51.2, `@plexui/styles` 0.17.44 and `@plexui/react-native` 0.146.0.

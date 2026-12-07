@@ -134,8 +134,9 @@ export type BottomSheetProps = {
   action?: ReactNode
   /**
    * The sheet holds grouped Lists, as a settings sheet: on iOS the elevated grouped background (light gray, the
-   * elevated dark gray at night) under white cards (a lighter gray at night); on Android the container surface under
-   * the lowest one's cards (a higher one at night).
+   * elevated dark gray at night) under white cards (a lighter gray at night); on Android Telegram's gray sheet under
+   * white cards, 12 in with 16 corners: by day the gray of a screen of lists, at night the container surface under a
+   * higher one's cards.
    * @default false
    */
   grouped?: boolean
@@ -680,9 +681,12 @@ function sheetColors(theme: ReturnType<typeof useTheme>, grouped: boolean) {
   const m = theme.material
   // iOS: the panel of the phone layer, --mobile-surface-elevated-plain-primary (Dialog.module.css), white in light and
   // the elevated near-black in dark
+  // Android's grouped sheet is Telegram's gray one under white cards: by day the gray of a screen of lists (its page)
   const background = grouped
     ? android
-      ? m.surfaceContainer
+      ? theme.scheme === "dark"
+        ? m.surfaceContainer
+        : theme.colors.groupedBackground
       : theme.color("--mobile-surface-elevated-grouped-primary", theme.colors.groupedBackground)
     : android
       ? theme.scheme === "dark"
@@ -732,6 +736,8 @@ type SheetScreenProps = {
   frame: SheetFrame
   /** The hero's media's test id. */
   mediaTestID?: string
+  /** Android's grip's test id. */
+  gripTestID?: string
   /** The screen's key: the root's, or a page's. */
   screen: string
   title?: ReactNode
@@ -764,7 +770,7 @@ type SheetScreenProps = {
  * One screen of a sheet, its root or a page: the bar (iOS's over the content, Android's after it), the content that
  * scrolls, and a footer pinned under it. Each keeps its own scroll, its bar's measures and its footer's height.
  */
-function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
+function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
   const theme = useTheme()
   const m = theme.material
   const { android, androidInline, closeSize, titleType, floatInset, keyboard, drawnKeyboard, androidBottom, insetBottom, fixedHeight, topRadius } = frame
@@ -839,6 +845,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // react-native-web's ScrollView hands its node to the first ref it was given only, never to a later one: its inert
   // follows `hidden` from an effect, so a root first drawn under a page (a sheet that opens on one) is live once back
   const scrollNode = useRef<unknown>(null)
+  const cover = useRef({ top: 0, bottom: 0 })
   const hiddenNow = useRef(hidden)
   hiddenNow.current = hidden
   const scrollRef = useCallback(
@@ -847,6 +854,16 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
       ;(hiddenNow.current ? INERT : LIVE)(node)
       const view = node as { scrollTo?: (to: { y: number; animated: boolean }) => void } | null
       viewport.scrollWith(view?.scrollTo ? (offset) => view.scrollTo?.({ y: offset, animated: false }) : null)
+      // The room a list over or under a field takes: the scroll view's frame in the window, less the bar over its top
+      // and the footer over its bottom
+      type Measured = { measureInWindow?: (done: (x: number, y: number, width: number, height: number) => void) => void }
+      const host = node as (Measured & { getNativeScrollRef?: () => unknown; getScrollableNode?: () => unknown }) | null
+      const target = (host?.measureInWindow ? host : (host?.getNativeScrollRef?.() ?? host?.getScrollableNode?.())) as Measured | null | undefined
+      viewport.roomWith(
+        target?.measureInWindow
+          ? (done) => target.measureInWindow?.((_x, y, _width, height) => done({ top: y + cover.current.top, bottom: y + height - cover.current.bottom }))
+          : null,
+      )
     },
     [viewport],
   )
@@ -971,6 +988,13 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
       ? 12 + androidBottom
       : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
   const footerHeight = footerTop + footerPad
+  // What stands over the scroll view's ends: the bar over its top, the footer (its own height and 12 over it) over its
+  // bottom
+  const coverTop = android ? (bar ? androidBarHeight : 0) : bar ? iosBarHeight : 0
+  const coverBottom = footer ? footerTop + 12 : 0
+  useLayoutEffect(() => {
+    cover.current = { top: coverTop, bottom: coverBottom }
+  }, [coverTop, coverBottom])
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
   // How far under the sheet's top the content starts over a backdrop, the top the backdrop reaches over: an app's own
   // paddingTop (a percentage resolved, as the content would), or the sheet's (Android with no bar: its content's top
@@ -1127,6 +1151,21 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
       </Animated.ScrollView>
       {/* Android's bar stands over the content, which scrolls under it */}
       {android && bar ? header : null}
+      {/* Telegram's grip: 36x4, 12 under the sheet's top, over its bar; it goes as a large sheet's top meets the window's
+          (its corners going square), and over a hero's media */}
+      {android && !bleed ? (
+        <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={gripTestID} style={[styles.androidGripOver, motion]}>
+          <Animated.View
+            style={[
+              styles.androidGripPill,
+              {
+                backgroundColor: m.outlineVariant,
+                opacity: typeof topRadius === "number" ? 1 : topRadius.interpolate({ inputRange: [0, theme.length("--bottom-sheet-android-radius", 24)], outputRange: [0, 1], extrapolate: "clamp" }),
+              },
+            ]}
+          />
+        </Animated.View>
+      ) : null}
       {footToolbar && !android ? (
         // The bottom Toolbar over the content's end, on the keyboard while it is up (the sheet stands on it, less its
         // float); over it the field stands 8 from the sides and 7 over the keyboard (iOS 27.2's searchable sheet)
@@ -1709,6 +1748,7 @@ export function BottomSheetBase({
             <SheetScreen
               frame={meetsTop ? { ...frame, topRadius: cornerAt(progress) } : frame}
               mediaTestID={testID ? `${testID}-hero-media` : undefined}
+              gripTestID={testID ? `${testID}-grip` : undefined}
               screen={ROOT}
               title={title}
               hero={hero}
@@ -2160,7 +2200,10 @@ const styles = StyleSheet.create({
   androidCircle: { width: 46, height: 46 },
   androidTrailing: { minWidth: 46, height: 46, alignItems: "flex-end", justifyContent: "center" },
   androidHeading: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
-  androidGrip: { height: 8 },
+  // The grip's room over a sheet's content with no bar: 12 over it, its 4 and 4 under it
+  androidGrip: { height: 20 },
+  androidGripOver: { position: "absolute", top: 12, start: 0, end: 0, alignItems: "center", zIndex: 2 },
+  androidGripPill: { width: 36, height: 4, borderRadius: 2 },
   hero: { alignItems: "center" },
   // At the start: the text across the content, so its lines start there in either direction
   heroLeading: { alignItems: "stretch" },

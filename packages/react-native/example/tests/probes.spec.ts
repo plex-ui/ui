@@ -7148,11 +7148,11 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
-test("mention list over a field with no room over it on the screen stands in the flow over it, all of it in reach", async ({ page }) => {
+test("mention list over a field with no room over it on the screen stands under it, all of it in reach", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("show-late-probes").click()
   const field = page.getByTestId("mention-card-field").locator("textarea")
-  // The field at the top of what the screen shows, under the gallery's bar: no room over it for the list
+  // The field at the top of what the screen shows: no room over it for the list
   await field.evaluate((node) => node.scrollIntoView({ block: "start" }))
   const before = await box(page, "mention-card-field")
   expect(before.y).toBeLessThan(200)
@@ -7161,13 +7161,44 @@ test("mention list over a field with no room over it on the screen stands in the
   const list = page.getByTestId("mention-card")
   await expect(list).toBeVisible()
   await page.waitForTimeout(200)
-  // In the flow over the field (not laid over what is above it), so a scroll reaches all of it
-  expect(await list.evaluate((node) => getComputedStyle(node.parentElement!).position)).not.toBe("absolute")
-  await list.scrollIntoViewIfNeeded()
+  // Under the field, as a popover flips, the field staying where it is
   const [panel, after] = [await box(page, "mention-card"), await box(page, "mention-card-field")]
-  expect(panel.y).toBeGreaterThanOrEqual(0)
-  expect(panel.y + panel.height).toBeLessThanOrEqual(after.y + 0.5)
+  expect(after.y).toBeCloseTo(before.y, 0)
+  expect(panel.y).toBeGreaterThanOrEqual(after.y + after.height)
 })
+
+for (const platform of ["ios", "android"] as const) {
+  test(`mention list over a sheet's first row stands under it, in the sheet's room under its bar (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("open-mention-row-sheet").click()
+    const sheet = page.getByRole("dialog", { name: "New comment" })
+    await expect(sheet).toBeVisible()
+    await page.waitForTimeout(500)
+    if (platform === "android") {
+      // A grouped sheet is Telegram's gray one, by day the gray of a screen of lists
+      const fill = await sheet.evaluate((node) => getComputedStyle(node).backgroundColor)
+      const card = await page.getByTestId("mention-row-field").evaluate((node) => {
+        let at: HTMLElement | null = node
+        while (at && getComputedStyle(at).borderTopLeftRadius !== "16px") at = at.parentElement
+        return at ? getComputedStyle(at).backgroundColor : null
+      })
+      expect(fill).not.toBe(card)
+      expect(card).toBe("rgb(255, 255, 255)")
+    }
+    const field = page.getByTestId("mention-row-field").locator("textarea")
+    await field.focus()
+    await field.pressSequentially("@")
+    const list = page.getByTestId("mention-row-list")
+    await expect(list).toBeVisible()
+    await page.waitForTimeout(300)
+    const [panel, input, frame] = [await box(page, "mention-row-list"), await box(page, "mention-row-field"), (await sheet.boundingBox())!]
+    // Under the field, never past the sheet's top or over its bar
+    expect(panel.y).toBeGreaterThanOrEqual(input.y + input.height)
+    expect(panel.y).toBeGreaterThan(frame.y)
+    expect(await list.evaluate((node) => getComputedStyle(node).opacity)).toBe("1")
+  })
+}
 
 test("mention list on a touch screen: no option lit until a key moves through them, ↩ the field's till then", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })

@@ -44,7 +44,7 @@ export type ActionSheetProps = {
  * UIAlertController's `.actionSheet` on an iPhone: with a `source`, a glass panel at that control (as the web's
  * Popover "Confirmation"), its 48pt capsule actions under the title and message, no Cancel, closed by a tap outside;
  * with no source, the same panel in the middle of the screen, Cancel its last capsule (as the web's alert Dialog with a
- * stacked footer). Android Telegram's sheet of items: a 36x4 grip 12 under its top, the title Telegram's big one (20
+ * stacked footer). Android Telegram's sheet of items: the sheet's 36x4 grip 12 under its top, the title Telegram's big one (20
  * Medium in the text color, 21 in, in a 48dp row 6 over and 8 under it) with a message in 14 gray under it, then its
  * items (48dp rows of Regular 16, the icon in a 56dp slot in the ink, gray at night, the text 16 in with no icons).
  */
@@ -145,10 +145,6 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
         onExited={runPicked}
         androidClose={false}
       >
-        {/* The grip: 36x4, 12 under the sheet's top, as the whole sheet takes the drag */}
-        <View style={styles.androidGripRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={testID ? `${testID}-grip` : undefined}>
-          <View style={[styles.androidGrip, { backgroundColor: m.outlineVariant }]} />
-        </View>
         {/* Telegram's big sheet title (BottomSheet's bigTitle): 20 Medium in the text color, 21 in, in a 48dp row 6 over and
             8 under it; a message under it in 14 gray */}
         {title != null || message != null ? (
@@ -359,9 +355,6 @@ const styles = StyleSheet.create({
   },
   iosLabel: { fontSize: 17, lineHeight: 22, textAlign: "center" },
   androidList: { paddingHorizontal: 0, paddingTop: 0, paddingBottom: 8 },
-  // Under the sheet's own 8 of grip room: 4 more to the grip, 12 under the sheet's top
-  androidGripRow: { height: 12, paddingTop: 4, alignItems: "center" },
-  androidGrip: { width: 36, height: 4, borderRadius: 2 },
   androidHeader: { minHeight: 48, justifyContent: "center", paddingHorizontal: 21, paddingTop: 6, paddingBottom: 8, gap: 4 },
   androidTitle: { fontSize: 20, lineHeight: 24 },
   androidMessage: { fontSize: 14, lineHeight: 18 },
