@@ -2062,6 +2062,10 @@ function ActionsMetricsProbe() {
         <Button testID="actions-metrics-first">Continue</Button>
         <Button testID="actions-metrics-second">Not now</Button>
       </BottomActions>
+      {/* A pill where the Button asks for one (Android's round shape; iOS's capsule anyway) */}
+      <BottomActions testID="actions-pill">
+        <Button pill testID="actions-pill-button">Continue</Button>
+      </BottomActions>
       {/* The side on a phone 440pt wide: the kit's 36, and an app's that follows its words' line (40 there) */}
       <ThemeProvider viewportWidth={440}>
         <ActionsSideLine testID="actions-side-wide" />

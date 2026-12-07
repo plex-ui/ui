@@ -212,7 +212,9 @@ export function BottomActions({ children, floating = false, background = "soft",
     // 27.2's disabled `.glassProminent`
     // A brand's accent button keeps its own height and corners (`--button-accent-height`, `--button-accent-radius`)
     const own = props.color === "accent" && theme.token("--button-accent-height") != null ? theme.length("--button-accent-height") : height
-    const corner = props.color === "accent" && theme.token("--button-accent-radius") != null ? Math.min(theme.length("--button-accent-radius"), own / 2) : own / 2
+    // iOS: a capsule. Android: the Button's own shape, Telegram's main button at a screen's foot (8dp corners, a pill
+    // where the Button asks for one); a brand's accent radius is the Button's own there too
+    const corner = android ? null : props.color === "accent" && theme.token("--button-accent-radius") != null ? Math.min(theme.length("--button-accent-radius"), own / 2) : own / 2
     // The main floating action on iOS 26 is prominent glass (`.glassProminent`): its color with the glass rim
     const main = !second && floating && !android && (props.variant ?? "solid") === "solid" ? { mobileMaterial: props.mobileMaterial ?? ("glass" as const) } : null
     const button = cloneElement(child as ReactElement<ButtonProps>, {
@@ -220,7 +222,7 @@ export function BottomActions({ children, floating = false, background = "soft",
       ...main,
       block: props.block ?? true,
       size: props.size ?? "3xl",
-      style: [{ minHeight: own, borderRadius: corner }, props.style],
+      style: [corner == null ? { minHeight: own } : { minHeight: own, borderRadius: corner }, props.style],
     })
     // A disabled one is see-through gray glass: the rows under it show through, softened, as native's do
     return button

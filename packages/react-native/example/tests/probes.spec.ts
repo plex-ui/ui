@@ -932,6 +932,15 @@ for (const platform of ["ios", "android"] as const) {
     expect(frame.height).toBeCloseTo(top, 1)
   })
 
+  test(`a screen's bottom actions: iOS's capsule, Android's Button shape (8 corners, a pill where asked) (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("actions-pill").scrollIntoViewIfNeeded()
+    const radius = (id: string) => page.getByTestId(id).evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius))
+    // Telegram's main button at a screen's foot is its square 8; iOS 26's is a capsule (52 tall)
+    expect(await radius("actions-metrics-first")).toBeCloseTo(platform === "ios" ? 26 : 8, 1)
+    expect(await radius("actions-pill-button")).toBeCloseTo(platform === "ios" ? 26 : 24, 1)
+  })
+
   test(`floating actions' soft edge starts and eases in where their metrics say (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("actions-edge-frame").scrollIntoViewIfNeeded()

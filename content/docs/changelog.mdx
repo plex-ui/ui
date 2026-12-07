@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.150.0 (2026-12-07)
+
+### Changed
+
+- **A screen's main action on Android takes the [Button](/react-native/components/button)'s shape** ([BottomActions](/react-native/components/bottom-actions)): asked for by a teammate. BottomActions gave its buttons a 24 pill on every platform, so on Android a screen's Continue stood round while a Button in the content was Telegram's square 8. On Android it now keeps the Button's own shape: Telegram's main button at a screen's foot, 8dp corners, or a pill where the Button sets `pill` or `shape="round"`. A second action stays Android's ghost button. iOS keeps its capsule.
+
+---
+
 ## @plexui/react-native 0.149.1 (2026-12-07)
 
 ### Fixed
