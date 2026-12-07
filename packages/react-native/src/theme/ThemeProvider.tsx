@@ -543,6 +543,8 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
   const chosenSelection = selectionColor ?? parent?.selectionColor
   const selection: SelectionColor = chosenSelection ?? (resolvedPlatform === "android" ? "accent" : "primary")
   const shape = buttonShape ?? parent?.buttonShape
+  // A tracking a brand sets is its own even when it is the kit's expression (an app that keeps Inter's on Roboto)
+  const ownTracking = overrides?.["--font-sans-tracking"] != null ? true : undefined
   const theme = useMemo(
     () =>
       createTheme({
@@ -553,8 +555,9 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
         reducedMotion,
         selectionColor: selection,
         buttonShape: shape,
+        ownTracking,
       }),
-    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape],
+    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape, ownTracking],
   )
   const settings = useMemo<ThemeSettings>(
     () => ({

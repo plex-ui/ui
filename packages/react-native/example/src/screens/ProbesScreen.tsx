@@ -3,13 +3,16 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
 import { createTokenResolver, tokenLayers } from "@plexui/styles/tokens"
+
+/** The kit's own tracking expression, as a brand may set it again to keep it on Roboto. */
+const KIT_TRACKING = String(createTokenResolver(tokenLayers, { width: 393, highDensity: true, reducedMotion: false }).get("--font-sans-tracking", "light"))
 
 /** Android's tracking under Roboto in a theme made by hand whose resolver sets its own (-0.02em, at 16). */
 const FACTORY_TRACKING = createTheme({
@@ -711,6 +714,10 @@ export function ProbesScreen() {
       <ThemeProvider platform="android" fonts={{ sans: "Inter_400Regular, Roboto, sans-serif" }}>
         <Text testID="track-stack">Stacked words</Text>
       </ThemeProvider>
+      {/* A brand that sets the kit's own tracking keeps it under Roboto */}
+      <ThemeProvider platform="android" fonts={robotoFonts} brand={{ tokens: { "--font-sans-tracking": KIT_TRACKING } }}>
+        <Text testID="track-kit">Kit-tracked words</Text>
+      </ThemeProvider>
       {/* A theme made by hand with a tracking of its own keeps it under Roboto */}
       <Text testID="track-factory">{String(FACTORY_TRACKING)}</Text>
       <ListActionProbe />
@@ -775,6 +782,7 @@ export function ProbesScreen() {
       <DisabledActionProbe />
       <GroupedToggleProbe />
       <SystemPromptProbe />
+      <RowEndsProbe />
       <Card variant="elevated" testID="elevated-card">
         <Card.Header>
           <Card.Title>Lifted card</Card.Title>
@@ -2751,6 +2759,23 @@ function TextLinesProbe() {
         <ListItem label="Row words" />
       </List>
     </View>
+  )
+}
+
+/** What stands at a row's end (a value, a badge after a value, a select's value, a switch): on Android on one line. */
+function RowEndsProbe() {
+  const [role, setRole] = useState("admin")
+  return (
+    <List testID="row-ends">
+      <ListItem label="Distance" value="50 km" testID="end-value" />
+      <ListItem label="Plan" value="Free" trailing={<Badge testID="end-badge">New</Badge>} />
+      <Field row label="Role">
+        <Select value={role} options={[{ label: "Admin", value: "admin" }, { label: "Editor", value: "editor" }]} onChange={(option) => setRole(option.value)} testID="end-select" />
+      </Field>
+      <Field row label="Alerts">
+        <Switch defaultChecked testID="end-switch" />
+      </Field>
+    </List>
   )
 }
 

@@ -2135,8 +2135,9 @@ function AndroidContent({
   // The text (and the divider) 20 in, or 71 after a symbol (at 21), 65 after a tile (at 18), as Telegram's TextCell, 14
   // after a picture (at 16), or 64 after a choice's mark (its 20dp circle 22 in)
   const textStart = leading == null ? ANDROID_TEXT_INSET : wide > 0 && !tile && !leadingMark ? ANDROID_PICTURE_INSET + wide + ANDROID_PICTURE_GAP : tile ? 65 : leadingMark ? 64 : 71
-  // A value that ends the row stands 14 from the end, Telegram's (its row's start less 6)
-  const valueEnd = 14
+  // A value that ends the row ends on the row's end line, 21 in, as a select's value, a badge and a switch's track do
+  // (Telegram's value at 17 and its switch at 22 differ; one line for all of them reads as one column)
+  const valueEnd = ANDROID_INSET
   // At the end the value takes half the row at most, 16 from the label and from a control
   const { below, probe, onRowLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: styles.androidLabel, value: styles.androidLabel }, (widths) => {
     const end = 16 + widths.value + (trailing != null ? 16 + widths.trailing : 0)

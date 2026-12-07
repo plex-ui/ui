@@ -8,7 +8,8 @@ import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
-import { accentText, barSurface, controlHighlight, dangerText, elevationShadow } from "../../theme/material"
+import { accentText, controlHighlight, dangerText } from "../../theme/material"
+import { cardAction } from "../Toast/Toast"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
@@ -89,7 +90,27 @@ export type TipProps = TipContentProps & {
 /** The kit's arrow (47 by 13), pointing down: the same path as the web's clip-path. */
 const ARROW_PATH =
   "M0 0C1.71 0 3.42 -.01 5.14 .01C6.78 .03 8.61 .06 10.21 .66C11.93 1.31 13.07 2.44 14.22 3.78C15.04 4.74 16.67 6.8 17.46 7.79C18.1 8.6 19.37 10.21 20.06 10.98C20.93 11.96 22.01 13 23.5 13C24.99 13 26.07 11.96 26.94 10.98C27.63 10.21 28.9 8.6 29.54 7.79C30.33 6.8 31.96 4.74 32.78 3.78C33.93 2.44 35.07 1.31 36.79 .66C38.39 .06 40.22 .03 41.86 .01C43.58 -.01 45.29 0 47 0Z"
-/** Material 3's rich tooltip caret, 16 by 8, pointing down. */
+/**
+ * Android's popover tip: Telegram's HintView2. #282828 at 90% in both themes, no shadow, corners 8, the words 14 in
+ * white 11 from the sides, 6 over and 7 under a line (15 and 8 round several lines), the arrow 6 high and 18 across
+ * its foot (7 each side of a 2 tip, the foot running 2 on along the edge), its joins rounded as the outline's corners
+ * (a CornerPathEffect), the arrow's middle at least 15 from the hint's side; Close a 16 cross in white at 49%, 15 from
+ * the end.
+ */
+const HINT = {
+  fill: "rgba(40, 40, 40, 0.9)",
+  radius: 8,
+  type: { fontSize: 14, lineHeight: 16.4 },
+  single: { inline: 11, top: 6, bottom: 7, closeGap: 2 },
+  multi: { inline: 15, top: 8, bottom: 8, closeGap: 6 },
+  /** Close: a 16 cross, 15 from the end, 2 after the words (6 round several lines) */
+  close: 16,
+  closeEnd: 15,
+  nearest: 15,
+}
+/** The hint's arrow, 18 by 6, pointing down: its foot eased into the edge and its 2 tip rounded. */
+const HINT_ARROW = { width: 18, height: 6, path: "M0 0C1.9 0 3 .5 4.1 1.7L7.4 5.4C8.4 6.2 9.6 6.2 10.6 5.4L13.9 1.7C15 .5 16.1 0 18 0Z" }
+/** Material 3's rich tooltip caret, 16 by 8, pointing down (an inline tip's on Android). */
 const CARET_PATH = "M0 0L8 8L16 0Z"
 
 /**
@@ -631,6 +652,72 @@ function TipBody({ title, description, icon, iconSize = "small", actions, mobile
 }
 
 /**
+ * Android's popover tip, Telegram's HintView2: its words 14 in white (the title Medium over them, on the next line),
+ * the icon white before them, the actions text buttons in the light accent Telegram's bulletins take, Close at the end.
+ */
+function HintBody({ title, description, icon, actions, onClose, closeLabel }: TipBodyProps) {
+  const theme = useTheme()
+  const items = flattenChildren(actions).filter(isRenderable)
+  const pad = isRenderable(description) || items.length > 0 ? HINT.multi : HINT.single
+  const link = cardAction(theme)
+  return (
+    <View style={[styles.hint, { paddingStart: pad.inline, paddingEnd: onClose ? HINT.closeEnd : pad.inline, paddingTop: pad.top, paddingBottom: pad.bottom }]}>
+      {isRenderable(icon) ? (
+        <View style={styles.hintIcon}>
+          <IconDefaultsProvider size={20} color="#FFFFFF">
+            {icon}
+          </IconDefaultsProvider>
+        </View>
+      ) : null}
+      <View style={styles.column}>
+        <TextColorProvider value="#FFFFFF">
+          {isRenderable(title) ? (
+            <Text color="#FFFFFF" style={[HINT.type, isRenderable(description) ? theme.font("medium") : null]}>
+              {title}
+            </Text>
+          ) : null}
+          {isRenderable(description) ? (
+            <Text color="#FFFFFF" style={HINT.type}>
+              {description}
+            </Text>
+          ) : null}
+        </TextColorProvider>
+        {items.length > 0 ? (
+          <View style={styles.hintActions}>
+            {items.map((item, index) => {
+              if (!isValidElement(item) || item.type !== Button) return <View key={index}>{item}</View>
+              const { children, onPress, disabled, accessibilityLabel, testID } = (item as ReactElement<ButtonProps>).props
+              return (
+                <Pressable
+                  key={index}
+                  accessibilityRole="button"
+                  accessibilityLabel={accessibilityLabel}
+                  accessibilityState={{ disabled: !!disabled }}
+                  disabled={disabled ?? undefined}
+                  onPress={onPress as ((event: GestureResponderEvent) => void) | undefined}
+                  testID={testID}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.hintAction, pressed ? { backgroundColor: "rgba(255, 255, 255, 0.12)" } : null]}
+                >
+                  <Text color={disabled ? "rgba(255, 255, 255, 0.4)" : link} style={[HINT.type, theme.font("medium")]}>
+                    {children as ReactNode}
+                  </Text>
+                </Pressable>
+              )
+            })}
+          </View>
+        ) : null}
+      </View>
+      {onClose ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} onPress={onClose} hitSlop={14} style={[styles.hintClose, { marginStart: pad.closeGap }]}>
+          <X size={HINT.close} color="rgba(255, 255, 255, 0.49)" />
+        </Pressable>
+      ) : null}
+    </View>
+  )
+}
+
+/**
  * An action as a capsule, its Button's own color and variant. On iOS TipKit's actions (TipView on iOS 26 and 27.2,
  * measured on the simulator): capsules side by side, 8 apart, 48 tall with a 17/22 label, two lines at most; TipKit's
  * own look is an accent one (`color="accent"`) beside iOS's Gray (`variant="outline"`, or `color="secondary"
@@ -894,18 +981,20 @@ function TipPopover({
   }
   const { anchor, place, setTrigger } = useMenuAnchor(open)
   const android = theme.isAndroid
-  const { arrow } = metricsOf(theme)
+  const arrow = android ? HINT_ARROW : metricsOf(theme).arrow
   const padding = 16
   const width = Math.min(theme.length("--tip-popover-width", 300), window.width - padding * 2)
-  const fill = android ? barSurface(theme.material, theme.scheme) : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
+  const fill = android ? HINT.fill : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
   const under = useOpaqueGlass()
   const solid = !android && material === "solid"
   const solidFill = theme.color("--tip-popover-background", theme.colors.surfaceElevated)
   // In a browser the tip and its arrow are one glass (or one solid shape); elsewhere the glass and the arrow in its
   // fill (iOS 26's own glass on the tip), and where nothing blurs both on the glass's opaque surface
   const webGlass = !android && Platform.OS === "web" && (solid || under == null)
-  const body = (
-    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!android && !solid} />
+  const body = android ? (
+    <HintBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} />
+  ) : (
+    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!solid} />
   )
   const solidShadow = theme.token("--tip-popover-shadow")
   return (
@@ -923,13 +1012,14 @@ function TipPopover({
         // Radix adds the arrow's height to the offset: the distance is to the arrow's point
         sideOffset={sideOffset + arrow.height}
         collisionPadding={padding}
-        arrow={{ width: arrow.width, padding: arrowNearest(theme, arrow, keepCorners ? metricsOf(theme).radius : undefined) - arrow.width / 2 }}
+        arrow={{ width: arrow.width, padding: (android ? HINT.nearest : arrowNearest(theme, arrow, keepCorners ? metricsOf(theme).radius : undefined)) - arrow.width / 2 }}
         glass={!android && !solid}
         autoFocus={false}
         role="dialog"
         aria-label={textOf(content.title) || undefined}
         testID={testID}
-        style={[{ width }, style]}
+        // Android's hint is as wide as its words, up to the tip's width
+        style={[android ? { maxWidth: width } : { width }, style]}
       >
         {(placement) => {
           const edge = opposite[placement.side]
@@ -937,11 +1027,15 @@ function TipPopover({
           const length = placement.size ? (edge === "top" || edge === "bottom" ? placement.size.width : placement.size.height) : null
           const corners = placement.size && length != null ? tipCorners(theme, edge, placement.arrow, length, radius, arrow, keepCorners) : undefined
           if (android) {
+            // The hint and its arrow one shape in one see-through fill, no shadow; the plain rounded fill until it is
+            // laid out
             return (
-              <>
-                <View style={[styles.popupSurface, { backgroundColor: fill, boxShadow: elevationShadow.level2 }]}>{body}</View>
-                <TipArrow edge={edge} color={fill} offset={placement.size ? placement.arrow : undefined} />
-              </>
+              <View style={placement.size ? null : { backgroundColor: fill, borderRadius: HINT.radius }}>
+                {placement.size ? (
+                  <TipShape size={placement.size} edge={edge} at={placement.arrow} corners={{ topLeft: HINT.radius, topRight: HINT.radius, bottomLeft: HINT.radius, bottomRight: HINT.radius }} arrow={arrow} fill={fill} rim="transparent" />
+                ) : null}
+                {body}
+              </View>
             )
           }
           if (webGlass) {
@@ -1279,7 +1373,11 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.5 },
   arrow: { position: "absolute" },
   layer: { position: "absolute" },
-  popupSurface: { borderRadius: 12, borderCurve: "continuous" },
+  hint: { flexDirection: "row", alignItems: "flex-start" },
+  hintIcon: { marginEnd: 8, marginTop: -1.8 },
+  hintActions: { flexDirection: "row", flexWrap: "wrap", marginTop: 6, marginStart: -6, gap: 4 },
+  hintAction: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  hintClose: { width: HINT.close, height: HINT.type.lineHeight, alignItems: "center", justifyContent: "center" },
   group: { alignSelf: "stretch" },
   groupCard: { position: "absolute", top: 0, left: 0, right: 0, borderCurve: "continuous" },
   groupLeaving: { position: "absolute", top: 0, left: 0, right: 0 },

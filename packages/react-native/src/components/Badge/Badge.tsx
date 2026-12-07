@@ -10,7 +10,7 @@ import { mirrored, useRTL } from "../../internal/direction"
 import { Glass, useAndroidClear } from "../../internal/Glass"
 import { Glint, type GlintOptions } from "../../internal/Glint"
 import { curves } from "../../internal/motion"
-import { androidClearFill, withAlpha } from "../../theme/material"
+import { androidClearFill, barSurface, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { FontWeightName, Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -121,6 +121,15 @@ const LABEL: Record<BadgeSize, { height: number; padding: number; fontSize: numb
   md: { height: 24, padding: 10, fontSize: 13, lineHeight: 18 },
   lg: { height: 28, padding: 12, fontSize: 15, lineHeight: 20 },
   xl: { height: 32, padding: 14, fontSize: 17, lineHeight: 22 },
+}
+
+/**
+ * The quiet label's glass on iOS over a picture: dense, so its words read over a light photo as over a dark one, as
+ * Android's label on its bar circles' card: the card's color at 80% (white in light, the dark card at night). An app
+ * gives its own through `--badge-label-glass-background`.
+ */
+export function labelGlassTint(theme: Theme): string {
+  return theme.color("--badge-label-glass-background", withAlpha(barSurface(theme.material, theme.scheme), 0.8))
 }
 
 /** A badge's material: a label's glass over a picture, else its flat fill. */
@@ -422,7 +431,7 @@ function BadgeView({
   const quietGlass = labelBadge && quiet && material === "glass"
   // The quiet label's rim, a hairline (0.5) laid over its edge, so the label keeps its 10 from the ends
   const layer = iosGlass ? (
-    <Glass pointerEvents="none" radius={radius} clear={material === "clear" && quiet} tint={quiet ? undefined : own.background} style={StyleSheet.absoluteFill} />
+    <Glass pointerEvents="none" radius={radius} clear={material === "clear" && quiet} tint={quiet ? (material === "glass" ? labelGlassTint(theme) : undefined) : own.background} style={StyleSheet.absoluteFill} />
   ) : theme.isAndroid && quietGlass ? (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, androidGlass, { borderRadius: radius }]} />
   ) : labelBadge && colors.border ? (

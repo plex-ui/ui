@@ -63,8 +63,6 @@ export const androidEaseInOut = Easing.inOut(Easing.sin)
 
 /** A List row on Android ends 21dp in from the card's edge (`--list-row-inset`): a control at its end moves in from there. */
 export const ANDROID_ROW_END = 21
-/** A switch row: the switch's 37dp view stands 22dp in from the row's end. */
-const ANDROID_SWITCH_END = 22
 
 /**
  * The switch's place along its track, 0 off to 1 on: Android's 200ms ease-in-out, iOS's 200ms ease-out. It moves only
@@ -108,7 +106,8 @@ export function Switch({
   const [own, setOwn] = useState(defaultChecked)
   const checked = checkedProp ?? own
   const progress = useSwitchProgress(theme, checked)
-  // At the end of an Android List row with no text of its own: Android's switch stands 22dp from the row's end
+  // At the end of an Android List row with no text of its own: Android's switch's track ends on the row's end line,
+  // 21 in, with a value, a select's value and a badge (Telegram's 37dp view holds its track 3 in from its ends)
   const rowEnd = useContext(RowEndContext) != null
   const hold = useContext(RowHoldContext)
   // A row's touch and hold, held here, where the row's touches and its screen reader focus are
@@ -124,7 +123,7 @@ export function Switch({
   // Disabled, the switch and its text fade to half (as a switch row's), each on its own
   const control = (pressed: boolean) =>
     theme.isAndroid ? (
-      <View style={[disabled ? styles.dim : null, rowEnd && !hasText ? styles.androidRowEnd : null]}>
+      <View style={[disabled ? styles.dim : null, rowEnd && !hasText ? androidRowEnd(theme) : null]}>
         <AndroidTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} held={pressed && !disabled} />
       </View>
     ) : (
@@ -170,7 +169,7 @@ export function SwitchTrack({ checked, disabled = false, pressed = false, color 
   const progress = useSwitchProgress(theme, checked)
   const rowEnd = useContext(RowEndContext) != null
   return theme.isAndroid ? (
-    <View style={[disabled ? styles.dim : null, rowEnd ? styles.androidRowEnd : null]}>
+    <View style={[disabled ? styles.dim : null, rowEnd ? androidRowEnd(theme) : null]}>
       {/* A held row holds its switch too, as Android passes a press to a child that takes none of its own */}
       <AndroidTrack theme={theme} checked={checked} disabled={disabled} color={color} progress={progress} held={pressed && !disabled} />
     </View>
@@ -255,6 +254,9 @@ const ANDROID_TRAVEL = 17
 /** The press round a held switch's thumb: 36 across. */
 const ANDROID_PRESS = 36
 
+/** At a List row's end the track ends on the row's end line: Telegram's 37dp view holds its track 3 in from its ends. */
+const androidRowEnd = (theme: Theme): ViewStyle => ({ marginEnd: theme.token("--switch-android-style") === "material3" ? 0 : -ANDROID_START })
+
 function AndroidTrack(props: TrackProps) {
   // An app on Material 3's switch sets it once in its brand: `tokens: { "--switch-android-style": "material3" }`
   return props.theme.token("--switch-android-style") === "material3" ? <Material3Track {...props} /> : <CompactTrack {...props} />
@@ -321,7 +323,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1, minWidth: 0 },
   dim: { opacity: 0.5 },
   // The row ends 21dp in; Android's switch stands 22dp in
-  androidRowEnd: { marginEnd: ANDROID_SWITCH_END - ANDROID_ROW_END },
   m3Track: { width: M3_SWITCH.width, height: M3_SWITCH.height, borderRadius: M3_SWITCH.height / 2, borderWidth: M3_SWITCH.outline },
   androidView: { width: ANDROID_VIEW.width, height: ANDROID_VIEW.height, justifyContent: "center" },
   androidTrack: { position: "absolute", start: ANDROID_START, top: (ANDROID_VIEW.height - ANDROID_TRACK.height) / 2, width: ANDROID_TRACK.width, height: ANDROID_TRACK.height, borderRadius: ANDROID_TRACK.height / 2 },

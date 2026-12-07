@@ -219,7 +219,7 @@ const ICONS = {
 /** The toast card: slate at 92%, near-black at 96% in dark mode. */
 const cardFill = (scheme: "light" | "dark") => (scheme === "dark" ? "rgba(24, 24, 24, 0.96)" : "rgba(39, 47, 56, 0.92)")
 /** The toast card's action (#85CAFF / #6CB7FF): the accent half white, 40% in dark mode. */
-const cardAction = (theme: Theme) => mix("#FFFFFF", theme.material.primary, theme.scheme === "dark" ? 0.4 : 0.5)
+export const cardAction = (theme: Theme) => mix("#FFFFFF", theme.material.primary, theme.scheme === "dark" ? 0.4 : 0.5)
 /**
  * Android's toast card rises from under its place (its height and the 8 above and under it) on a spring of damping
  * ratio 0.8 and stiffness 400, and drops back over 175ms on an ease-in quad, with no fade.

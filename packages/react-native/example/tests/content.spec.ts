@@ -152,6 +152,11 @@ for (const platform of ["ios", "android"] as const) {
     })
     expect(glassLook.fill).toBe("rgba(0, 0, 0, 0)")
     expect(glassLook.layer).toBe(true)
+    if (platform === "ios") {
+      // iOS's glass dense under a quiet label, so it reads over a light picture as Android's: white at 80% in light
+      const fills = await glass.evaluate((badge) => [...badge.querySelectorAll<HTMLElement>("*")].map((one) => getComputedStyle(one).backgroundColor))
+      expect(fills).toContain("rgba(255, 255, 255, 0.8)")
+    }
     // Clear glass: the kit's #f5f5f5 label in both themes
     const clearText = await page.getByTestId("label-clear").evaluate((badge) => getComputedStyle([...badge.querySelectorAll("*")].find((node) => node.childElementCount === 0 && node.textContent === "1/6")!).color)
     expect(clearText).toBe("rgb(245, 245, 245)")

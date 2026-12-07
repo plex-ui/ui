@@ -385,3 +385,64 @@ test("Android's date wheels are Telegram's: five rows of 54 in 18, the middle be
   const [r, g, b] = look.line.color.match(/[\d.]+/g)!.map(Number)
   expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeGreaterThan(60)
 })
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's popover tip is Telegram's hint: #282828 at 90%, no shadow, 8 corners, white 14 words, the arrow one shape with it (${scheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    await openGallery(page, { platform: "android", scheme, screen: "messages" })
+    await page.getByTestId("open-tip-popover").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-tip-popover").click()
+    const tip = page.getByTestId("tip-popover").getByRole("dialog", { name: "Filter the list" })
+    await expect(tip).toBeVisible()
+    await page.waitForTimeout(400)
+    const look = await tip.evaluate((panel) => {
+      const rect = panel.getBoundingClientRect()
+      const shape = [...panel.querySelectorAll("svg path")].find((path) => (path.getAttribute("fill") ?? "none") !== "none")!
+      const svg = shape.closest("svg")!.getBoundingClientRect()
+      const shadows = [panel, ...panel.querySelectorAll<HTMLElement>("*")].map((one) => getComputedStyle(one).boxShadow).filter((shadow) => shadow !== "none")
+      const title = [...panel.querySelectorAll<HTMLElement>("*")].find((one) => one.childElementCount === 0 && one.textContent === "Filter the list")!
+      const range = document.createRange()
+      range.selectNodeContents(title)
+      const words = range.getBoundingClientRect()
+      const style = getComputedStyle(title)
+      return { fill: shape.getAttribute("fill"), shadows, arrow: rect.top - svg.top, start: words.left - rect.left, top: title.getBoundingClientRect().top - rect.top, size: style.fontSize, weight: /Medium|500/.test(style.fontFamily) || style.fontWeight === "500", color: style.color }
+    })
+    expect(look.fill).toBe("rgba(40, 40, 40, 0.9)")
+    expect(look.shadows).toEqual([])
+    // The arrow 6 over the hint's top, part of its outline
+    expect(look.arrow).toBeCloseTo(6, 0)
+    // Several lines: 15 from the side, 8 over the first; the title Medium 14 in white
+    expect(look.start).toBeCloseTo(15, 0)
+    expect(look.top).toBeCloseTo(8, 0)
+    expect(look.size).toBe("14px")
+    expect(look.weight).toBe(true)
+    expect(look.color).toBe("rgb(255, 255, 255)")
+  })
+}
+
+test("on Android what stands at a row's end ends on one line, 21 from the card's edge: a value, a badge, a select's value, a switch's track", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const card = page.getByTestId("row-ends")
+  await card.scrollIntoViewIfNeeded()
+  const edge = await card.evaluate((node) => node.getBoundingClientRect().right)
+  const wordsEnd = (words: string) =>
+    card.getByText(words, { exact: true }).first().evaluate((node) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      range.selectNodeContents(walker.nextNode()!)
+      return range.getBoundingClientRect().right
+    })
+  const [value, badge, select, track] = await Promise.all([
+    wordsEnd("50 km"),
+    page.getByTestId("end-badge").evaluate((node) => node.getBoundingClientRect().right),
+    wordsEnd("Admin"),
+    page.getByTestId("end-switch").evaluate((node) => {
+      const track = [...node.querySelectorAll<HTMLElement>("*")].find((one) => {
+        const rect = one.getBoundingClientRect()
+        return Math.round(rect.width) === 31 && Math.round(rect.height) === 14
+      })!
+      return track.getBoundingClientRect().right
+    }),
+  ])
+  for (const end of [value, badge, select, track]) expect(edge - end).toBeCloseTo(21, 0)
+})

@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.156.0 (2026-12-07)
+
+### Changed
+
+- **A glass label over a picture on iOS** ([Badge](/react-native/components/badge)): asked for by the owner through a teammate. iOS's quiet label in `mobileMaterial="glass"` was the regular glass, gray 190 at 9% under a light blur, so over a light photo its white words stood on almost nothing, where Android's stands on its bar circles' card. Its glass is now tinted dense: the card's color at 80% (white in light, the dark card at night), as Android's. An app gives its own color through `--badge-label-glass-background`.
+- **What stands at an Android row's end, on one line** ([List](/react-native/components/list)): asked for by the owner through a teammate. A value alone ended 14 from the card's edge, a select's value and a badge after a value 21, a switch's track 25 (its 37 view 22 in). All now end 21 from the card's edge, the row's end: a value, a badge, a select's value and a switch's track (Material 3's switch, `--switch-android-style: material3`, its 52 track there too).
+- **Android's popover tip is Telegram's hint** ([Tip](/react-native/components/tip)): asked for by the owner through a teammate. `Tip.Popover` on Android was Material 3's rich tooltip, a white card with 12 corners and Material's level 2 shadow, which read as a gray rim on a tinted page, its caret apart from the card. It is now Telegram's HintView2: #282828 at 90% in both themes, no shadow, 8 corners, the words 14 in white (a title in Medium over them), 11 from the sides and 6 over and 7 under a line (15 and 8 round several lines), the actions text buttons in the light accent of Telegram's bulletins, Close a 16 cross in white at half 15 from the end; the arrow, 6 high and 18 across its foot with its joins rounded, is one shape with the hint, and the hint is as wide as its words, up to the tip's 300. The inline tip keeps its card.
+
+### Fixed
+
+- **A brand's tracking that is the kit's own, kept on Roboto** ([Text](/react-native/components/text)): Codex on 0.155.1. ThemeProvider left it to `createTheme` to tell a tracking of the brand's own by its value, so a brand that set the kit's own expression in `brand.tokens` (to keep Inter's tracking on every face) lost it under Roboto. A tracking a brand sets is its own again, whatever its value; a theme made with `createTheme` alone still tells it by its value.
+
+---
+
 ## @plexui/react-native 0.155.1 (2026-12-07)
 
 ### Fixed
