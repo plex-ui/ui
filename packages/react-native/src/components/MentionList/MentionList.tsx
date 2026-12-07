@@ -291,14 +291,14 @@ export function MentionList({
     placed.current = true
     const height = event.nativeEvent.layout.height
     const field = around.current
-    if (!field?.measureInWindow) return setSide(SHOWN_OVER)
+    if (!field?.measureInWindow) return setSide({ under: false, cap: null, shown: true })
     field.measureInWindow((_x, y, _width, fieldHeight) => {
       const decide = (room: SheetRoom | null) => {
         const above = y - (room?.top ?? insets.top) - offset
         const below = (room?.bottom ?? windowHeight - Math.max(insets.bottom, keyboard)) - (y + fieldHeight) - offset
-        if (above >= height - 0.5) setSide(SHOWN_OVER)
-        else if (below >= height - 0.5) setSide({ under: true, cap: null, shown: true })
-        else setSide({ under: below > above, cap: Math.max(rowHeight ?? (android ? 56 : 44), below > above ? below : above), shown: true })
+        // The side's room caps the list's scroll, so a list that grows later (more results) stays in it too
+        const under = above < height - 0.5 && (below >= height - 0.5 || below > above)
+        setSide({ under, cap: Math.max(0, under ? below : above), shown: true })
       }
       if (sheet) sheet.room(decide)
       else decide(null)
@@ -460,7 +460,6 @@ export function MentionList({
 /** Where the list over a field stands: under it or over it, its scroll as tall as the room (`cap`), seen once decided. */
 type Side = { under: boolean; cap: number | null; shown: boolean }
 const UNPLACED: Side = { under: false, cap: null, shown: false }
-const SHOWN_OVER: Side = { under: false, cap: null, shown: true }
 
 const styles = StyleSheet.create({
   start: { alignItems: "center", justifyContent: "center" },

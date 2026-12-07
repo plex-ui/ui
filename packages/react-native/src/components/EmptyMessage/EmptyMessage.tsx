@@ -241,8 +241,10 @@ function EmptyMessageActionRow({ children }: { children: ReactNode }) {
   const sizeOf = (child: ReactElement<ButtonProps>) => child.props.size ?? (prominent ? "xl" : "md")
   const action = (child: ReactNode) => {
     if (!isValidElement<ButtonProps>(child) || child.type !== Button) return child
-    if (wide) return cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl" })
-    return prominent && child.props.size == null ? cloneElement(child, { size: "xl" }) : child
+    // Android: Telegram's empty state's button is its main button, round
+    const round = theme.isAndroid && child.props.shape == null && child.props.pill == null ? { shape: "round" as const } : null
+    if (wide) return cloneElement(child, { block: child.props.block ?? true, size: child.props.size ?? "xl", ...round })
+    return prominent && child.props.size == null ? cloneElement(child, { size: "xl", ...round }) : round ? cloneElement(child, round) : child
   }
   // iOS: ContentUnavailableView's actions are plain buttons (iOS 27.2 on the simulator): the words of the first 28
   // under the description, where a capsule's top stands, and the words of the next 32.67 under the words before.

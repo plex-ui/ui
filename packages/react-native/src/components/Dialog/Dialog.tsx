@@ -625,10 +625,10 @@ const styles = StyleSheet.create({
   centered: { textAlign: "center" },
   iosAction: { alignItems: "center", justifyContent: "center", paddingVertical: 13, paddingHorizontal: IOS_ACTION_INSET, borderCurve: "continuous" },
   measure: { position: "absolute", top: 0, left: 0, width: 2000, alignItems: "flex-start", opacity: 0 },
-  // Android's alert: 21dp corners (the catalog's); the text 24 in. Measured on the reference's alerts: the title's
+  // Android's alert: Telegram's 20dp corners (AlertDialog's outline); the text 24 in. Measured on the reference's alerts: the title's
   // baseline 40 under the top, the message's first 33 under it in lines 18.75 apart (16sp Roboto's), its last 59
   // over the buttons' (Roboto's font padding sets these 2 to 3 lower than the layout's 19, 10 and 20 would)
-  android: { flexShrink: 1, borderRadius: 21, overflow: "hidden" },
+  android: { flexShrink: 1, borderRadius: 20, overflow: "hidden" },
   androidText: { paddingHorizontal: 24, paddingTop: 21, paddingBottom: 21, gap: 13 },
   androidImage: { alignSelf: "flex-start", marginBottom: 3 },
   alertImage: { flexShrink: 0, overflow: "hidden", borderCurve: "continuous", alignItems: "center", justifyContent: "center" },

@@ -72,8 +72,8 @@ const IOS_FIELD: Record<ControlSize, { height: ControlSize; radius: "sm" | "md" 
 const IOS_RADIUS = { sm: 6, md: 8, lg: 10, xl: 12 }
 const IOS_GAP = { md: 8, lg: 10 }
 
-/** Android's outlined line with focus: 1.5dp (the reference's focused field). */
-const FOCUS_LINE = 1.5
+/** Android's outlined line with focus: Telegram's 1.67dp (OutlineTextContainerView's selected stroke). */
+const FOCUS_LINE = 1.6667
 
 /** Android's idle outlined line: 0.5dp, at least 2 device pixels (1 on a 1x screen). */
 function hairline() {
@@ -190,7 +190,7 @@ export function fieldLook(
         gutter: 18,
       }
     }
-    // Android's fields: `outline` is the outlined field (radius 8, a hairline in Material's outline that thickens to 1.5dp in
+    // Android's fields: `outline` is the outlined field (radius 8, a hairline in Material's outline that thickens to 1.67dp in
     // the accent on focus, the label floating on the top line, the text 16), `soft` a field filled with the text color
     // at 5% (the chips' and sheets' search fields), `ghost` the bare field of a card (the text 17, 22 in). The hint is
     // a light gray (#A8A8A8, #7D7D7D at night); a field is 50dp (a row's height), 56 with a label; disabled dims it to

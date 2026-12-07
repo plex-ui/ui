@@ -39,9 +39,9 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * @default "md"
    */
   size?: ControlSize
-  /** Kept for the API of @plexui/ui: phone buttons are capsules on iOS and round on Android, as their platforms draw them. */
+  /** A capsule, as @plexui/ui's: iOS's phone buttons are capsules anyway; on Android it is `shape="round"`. */
   pill?: boolean
-  /** The shape on Android: a pill (default), as newer Android screens draw a button, or 8dp corners. */
+  /** The shape on Android: 8dp corners (default), Telegram's main button, or a pill (`round`), as its round screens draw it. */
   shape?: "round" | "square"
   /**
    * The glass of iOS 26 for a soft or ghost button (a colored one's label in its color, as `.glass` under a tint), or
@@ -184,18 +184,18 @@ const CONTROL_ICON: Record<ControlSize, string> = { "3xs": "xs", "2xs": "sm", xs
  */
 const ANDROID_SIZE = (size: ControlSize) => (["3xs", "2xs", "xs", "sm"].includes(size) ? "XS" : size === "md" || size === "lg" ? "S" : "M")
 
-export function buttonMetrics(theme: Theme, size: ControlSize, shape: "round" | "square" = "round", uniform = false): Metrics {
+export function buttonMetrics(theme: Theme, size: ControlSize, shape: "round" | "square" = "square", uniform = false): Metrics {
   if (theme.isAndroid) {
-    // Android's buttons: the big one 48dp with a 15 Medium label, a pill in the redesigned screens (round) or 8dp
-    // corners (square); the steps under it keep the shape and a 14 label. No shape morphs on a press or a selection,
-    // as the Android look has none
+    // Android's buttons: Telegram's main button, 48dp with a 14 Medium label and 8dp corners (square), or a pill where
+    // round (its 24); the steps under it keep the shape and the label. No shape morphs on a press or a selection, as
+    // the Android look has none
     const step = ANDROID_SIZE(size)
     const height = step === "XS" ? 32 : step === "S" ? 40 : 48
     const corner = shape === "round" ? height / 2 : step === "XS" ? 6 : 8
     return {
       height,
       gutter: step === "XS" ? 12 : step === "S" ? 16 : 20,
-      fontSize: step === "M" ? 15 : 14,
+      fontSize: 14,
       lineHeight: 20,
       iconSize: uniform ? (step === "XS" ? 18 : step === "S" ? 20 : 24) : step === "XS" ? 16 : 20,
       gap: step === "XS" ? 4 : 6,
@@ -541,8 +541,8 @@ function renderChildren(children: ReactNode, metrics: Metrics, lines = 1, yields
 
 /**
  * A button after the platform: an iOS 26 capsule (the native sizes of the Plex UI phone layer, its colors and glass)
- * or the Android button (a pill, 14 Medium, the Plex colors; a disabled one keeps its fill and dims its label to
- * half). Props follow @plexui/ui. A ghost Button in a List's header or among its rows is drawn as the list's text action
+ * or the Android button (Telegram's main button: 8dp corners, or a pill with `shape="round"`, 14 Medium, the Plex
+ * colors; a disabled one keeps its fill and dims its label to half). Props follow @plexui/ui. A ghost Button in a List's header or among its rows is drawn as the list's text action
  * (`ListActionContext`).
  */
 export function Button(props: ButtonProps) {
@@ -657,7 +657,8 @@ function ButtonBody({
   color = "primary",
   variant = "solid",
   size = "md",
-  shape = "round",
+  shape: shapeProp = "square",
+  pill = false,
   mobileMaterial,
   uniform = false,
   block = false,
@@ -680,6 +681,8 @@ function ButtonBody({
   const overrides = useThemeOverrides()
   const bar = useContext(BarItemContext)
   const onGlass = useContext(GlassSurfaceContext)
+  // A pill is Android's round shape
+  const shape = pill ? "round" : shapeProp
   const sized = buttonMetrics(theme, size, shape, uniform)
   const base: Metrics = {
     ...sized,

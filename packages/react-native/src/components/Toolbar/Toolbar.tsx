@@ -1163,6 +1163,9 @@ function ToolbarRoot({
   const [sideWidths, setSideWidths] = useState({ leading: 0, trailing: 0 })
   // The room the middle can take: the bar's row less its padding and its sides' items with their gaps (a side's
   // least width), the most a conversation's capsule may ask for its least width
+  // Android's centered title keeps 12 from a side's items, Telegram's 64 of side room beside a back (6 + 46 + 12); its
+  // items and a search field 6
+  const middleGap = android && top && !plain && !content && title != null && (!large || collapsing) ? 12 : slotGap(theme, bar)
   const titleRoom =
     frame && sideStyle
       ? Math.max(
@@ -1170,12 +1173,12 @@ function ToolbarRoot({
           frame.width -
             gutter * 2 -
             (safeArea ? insets.left + insets.right : 0) -
-            (sideWidths.leading ? sideWidths.leading + slotGap(theme, bar) : 0) -
-            (sideWidths.trailing ? sideWidths.trailing + slotGap(theme, bar) : 0),
+            (sideWidths.leading ? sideWidths.leading + middleGap : 0) -
+            (sideWidths.trailing ? sideWidths.trailing + middleGap : 0),
         )
       : undefined
   const sideMin = (width: number, other: number) =>
-    sideStyle ? { minWidth: width ? width + (middleKey !== "none" || other > 0 ? slotGap(theme, bar) : 0) : 0 } : null
+    sideStyle ? { minWidth: width ? width + (middleKey !== "none" || other > 0 ? middleGap : 0) : 0 } : null
   const measured = (key: keyof typeof sideWidths, element?: ReactElement) =>
     element && sideStyle
       ? cloneElement(element as ReactElement<ViewProps>, {
@@ -1391,7 +1394,8 @@ function ToolbarRoot({
                   pointerEvents="box-none"
                   over
                   style={[
-                    { marginTop: android ? 8 : index === 0 && large && title ? rowUnderTitle(theme, title.props.subtitle != null) : theme.length("--toolbar-row-gap", 10) },
+                    // Android: Telegram's pill under the bar (tabs, a player), 7 under the circles' glass
+                    { marginTop: android ? 7 : index === 0 && large && title ? rowUnderTitle(theme, title.props.subtitle != null) : theme.length("--toolbar-row-gap", 10) },
                   ]}
                 >
                   <Animated.View {...unseen(layer.screen)} ref={inertIf(!layer.screen)} style={[motion?.screen, unseenStyle(layer.screen)]}>

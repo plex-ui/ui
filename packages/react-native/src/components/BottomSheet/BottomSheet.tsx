@@ -988,10 +988,10 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
       ? 12 + androidBottom
       : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
   const footerHeight = footerTop + footerPad
-  // What stands over the scroll view's ends: the bar over its top, the footer (its own height and 12 over it) over its
-  // bottom
+  // What stands over the scroll view's ends: the bar over its top, the footer over its bottom (less the sheet's own
+  // padding under the scroll view, the keyboard's or Android's navigation bar's, which the footer's takes in)
   const coverTop = android ? (bar ? androidBarHeight : 0) : bar ? iosBarHeight : 0
-  const coverBottom = footer ? footerTop + 12 : 0
+  const coverBottom = footer ? Math.max(0, footerHeight - (android ? androidBottom : Math.max(0, keyboard - floatInset))) : 0
   useLayoutEffect(() => {
     cover.current = { top: coverTop, bottom: coverBottom }
   }, [coverTop, coverBottom])

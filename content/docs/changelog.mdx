@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.148.0 (2026-12-07)
+
+### Changed
+
+- **Android's bar, dialog, buttons and fields as Telegram's**: parts 4 to 6 of Telegram Android's look, the owner's call. Plex's Android bar, dialog and field were Telegram's already; these are the numbers that were not. Asked for by a teammate.
+  - [Toolbar](/react-native/components/toolbar): a centered title keeps 12 from the circles beside it, Telegram's 64 of side room beside Back (it was 6). A row under the bar (tabs, a search) stands 7 under the circles' glass (it was 8).
+  - [Dialog](/react-native/components/dialog): its corners are Telegram's 20 (they were 21).
+  - [Button](/react-native/components/button): Telegram's main button. `shape` is `square` by default, 8 corners (6 at the small step), and `round` is the pill (Telegram's 24). `pill` is `round` on Android. The big step's label is 14 (it was 15). They were pills by default.
+  - [EmptyMessage](/react-native/components/empty-message): its buttons stay pills, as Telegram's empty state's main button is round.
+  - [Input](/react-native/components/input): an outlined field's line in focus is Telegram's 1.67 (it was 1.5).
+
+### Fixed
+
+- **A mention list's room** ([MentionList](/react-native/components/mention-list)): Codex on 0.147.0.
+  - The side's room now caps the list even when it fits as it opens, so more results later stay in it.
+  - With less than a row of room on both sides, the list is clamped to the room. It was given a row and ran past the room.
+  - In a sheet with a footer on iOS, the room ends over the whole footer. It took in 24 of the footer's padding.
+
+---
+
 ## @plexui/react-native 0.147.0 (2026-12-07)
 
 ### Changed
