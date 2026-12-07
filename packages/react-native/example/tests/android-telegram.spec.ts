@@ -486,8 +486,13 @@ test("Android's search field is Telegram's glass pill: 40 tall with words in it,
   expect(empty.fill).not.toMatch(/rgba\(.*, 0\.0\d+\)/)
   expect(empty.shadow).toContain("2.33px 8px")
   await field.locator("input").fill("Lis")
-  await expect(page.getByRole("button", { name: "Clear" }).first()).toBeVisible()
+  // The field's own clear button: in the field's box, after its words
+  const clear = field.locator('xpath=ancestor::*[.//*[@role="button" and @aria-label="Clear"]][1]//*[@role="button" and @aria-label="Clear"]').first()
+  await expect(clear).toBeVisible()
   expect((await pill()).height).toBeCloseTo(40, 0)
+  // Its target is 48 square, reaching over and under the 40 (a press has no slop past its box on the web)
+  const target = (await clear.boundingBox())!
+  expect([Math.round(target.width), Math.round(target.height)]).toEqual([48, 48])
 })
 
 test("Android's hint opened from a bar's slot keeps its actions in the hint's look, not the bar's", async ({ page }) => {
@@ -498,4 +503,27 @@ test("Android's hint opened from a bar's slot keeps its actions in the hint's lo
   // A small ghost button, as in a hint opened elsewhere (a bar's item would stand 48 tall)
   const height = await page.getByTestId("hint-bar-go").evaluate((node) => node.getBoundingClientRect().height)
   expect(height).toBeLessThan(40)
+})
+
+test("Android's card field is Telegram's EditTextCell even in an app's wrapper: words 17, the row's height kept with its clear button, the footer 14 in #808080", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const card = page.getByTestId("card-field")
+  await card.scrollIntoViewIfNeeded()
+  const input = card.locator("input").first()
+  expect(await input.evaluate((node) => getComputedStyle(node).fontSize)).toBe("17px")
+  const card0 = (await card.boundingBox())!.height
+  await input.fill("Coffee")
+  await expect(card.getByRole("button", { name: "Clear" })).toBeVisible()
+  expect((await card.boundingBox())!.height).toBeCloseTo(card0, 0)
+  const footer = await page.getByText("Shown on your profile.").evaluate((node) => ({ size: getComputedStyle(node).fontSize, color: getComputedStyle(node).color }))
+  expect(footer).toEqual({ size: "14px", color: "rgb(128, 128, 128)" })
+})
+
+test("Android's action sheet stands its card 24 under its title and message, as a sheet's first block", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
+  await page.getByTestId("open-actions").click()
+  await page.waitForTimeout(400)
+  const message = (await page.getByText("What would you like to do with it?").boundingBox())!
+  const first = (await page.getByTestId("action-share").boundingBox())!
+  expect(Math.round(first.y - (message.y + message.height))).toBe(24)
 })

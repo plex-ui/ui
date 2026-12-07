@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.158.0 (2026-12-08)
+
+### Changed
+
+- **A card's field on Android** ([Input](/react-native/components/input), [Field](/react-native/components/field)): asked for by a teammate, from the owner's review against Telegram. A field on a line of its own in a card's row took the card's look only when it was Plex UI's Input itself, so an app's own wrapper of it stayed an outlined field's 16 words; it is the card's edit row whatever its variant (Telegram's EditTextCell), its words 17. Its clear button grew the row by 28 (94 to 122) on focus; its 48 target now reaches over and under the words' line, so the row keeps its height.
+- **The words under a card on Android** ([List](/react-native/components/list)): asked for by a teammate. A footer, a count and a [FieldNote](/react-native/components/field) take Telegram's gray (#808080; the secondary label at night), 14 and 10 under the card as before.
+- **Android's action sheet gives its title room** ([ActionSheet](/react-native/components/action-sheet)): asked for by a teammate, from the owner's review. The card stood 8 under the title and the message, and read as glued to a two-line title; it stands 24 under them, as a sheet's first block.
+
+### Fixed
+
+- **The clear button of Android's search field on the web** ([Input](/react-native/components/input)): Codex on 0.157.0. 0.157.0 kept the 40 pill's height by making its clear button 40 and reaching 48 with `hitSlop`, which react-native-web ignores, so on the web its target was 40. It is 48 again, reaching over and under the pill, which keeps its 40.
+
+---
+
 ## @plexui/react-native 0.157.0 (2026-12-07)
 
 ### Changed

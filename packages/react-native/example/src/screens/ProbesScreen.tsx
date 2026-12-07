@@ -783,6 +783,7 @@ export function ProbesScreen() {
       <GroupedToggleProbe />
       <SystemPromptProbe />
       <RowEndsProbe />
+      <CardFieldProbe />
       <HintActionsProbe />
       <Card variant="elevated" testID="elevated-card">
         <Card.Header>
@@ -2775,6 +2776,22 @@ function RowEndsProbe() {
       </Field>
       <Field row label="Alerts">
         <Switch defaultChecked testID="end-switch" />
+      </Field>
+    </List>
+  )
+}
+
+/** An app's own wrapper of Input in a card's row (not Plex UI's Input itself), with a clear button and a footer. */
+function WrappedField(props: ComponentProps<typeof Input>) {
+  return <Input {...props} />
+}
+
+function CardFieldProbe() {
+  const [text, setText] = useState("")
+  return (
+    <List footer="Shown on your profile." testID="card-field">
+      <Field row hideLabel label="Bio">
+        <WrappedField value={text} onChangeText={setText} onClear={() => setText("")} placeholder="Bio" testID="card-field-input" />
       </Field>
     </List>
   )

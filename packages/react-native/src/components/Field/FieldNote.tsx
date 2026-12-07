@@ -2,7 +2,7 @@ import { type ReactNode } from "react"
 import { type StyleProp, type ViewStyle } from "react-native"
 import { cssBox } from "../../internal/cssBox"
 import { FooterLine } from "../../internal/footerLine"
-import { dangerText } from "../../theme/material"
+import { androidGray, dangerText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 
 export type FieldNoteProps = {
@@ -38,8 +38,8 @@ export function FieldNote({ children, error = false, action, style, nativeID, te
       error={error}
       action={action}
       type={type}
-      color={error ? danger : theme.colors.labelSecondary}
-      actionColor={theme.colors.labelSecondary}
+      color={error ? danger : theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
+      actionColor={theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
       style={[{ paddingTop: top }, style]}
       nativeID={nativeID}
       testID={testID}

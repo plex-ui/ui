@@ -147,7 +147,7 @@ export function fieldLook(
     if (search) {
       // Android's search field: Telegram's search under a bar (FragmentSearchField), a 40dp pill of the bar circles'
       // glass (laid on in the field), a 24dp magnifier 12dp in and the text 48dp in, Regular 15, the hint at 50%, the
-      // icons at 60%, the caret in the accent; its clear button inside the 40, reaching 48 past it
+      // icons at 60%, the caret in the accent; its clear button's 48 target reaching over and under the 40
       const off = withAlpha(m.onSurface, 0.38)
       const icon = state.disabled ? off : withAlpha(m.onSurface, 0.6)
       return {
@@ -162,7 +162,7 @@ export function fieldLook(
         caret: m.primary,
         iconSize: 24,
         clearSize: 24,
-        clearTarget: 40,
+        clearTarget: 48,
         adornmentOffset: 0,
         height: 40,
         gutter: 12,
@@ -441,8 +441,6 @@ function AndroidClear({
       aria-hidden={visible ? undefined : true}
       focusable={visible}
       onPress={visible ? onPress : onHiddenPress}
-      // A target smaller than Android's 48 reaches it past its box, so the field keeps its height
-      hitSlop={target < 48 ? (48 - target) / 2 : undefined}
       style={[styles.clear, styles.clearStretch, { width: target, minHeight: target }, style]}
     >
       <Animated.View style={{ opacity: shown, transform: [{ scale }, { rotate }] }}>
@@ -680,9 +678,11 @@ export function InputField({
   const search = theme.isAndroid && !barField && variant === "soft" && !!startAdornment && label == null
   const barSearch = theme.isAndroid && !!barField
   const androidGlass = useAndroidGlass("bar", barField?.canvas)
+  // Android's field on a line of its own in a card is the card's edit row (Telegram's EditTextCell, its words 17) whatever
+  // its variant, as a Field row makes its own Input: an app's own wrapper of the field reaches it too
   const fieldLookOf = fieldLook(
     theme,
-    { variant, size, pill, startAdornment: !!startAdornment, bar: barField, label: label != null, search, inSheet, fixedHeight },
+    { variant: theme.isAndroid && stacked ? "ghost" : variant, size, pill, startAdornment: !!startAdornment, bar: barField, label: label != null, search, inSheet, fixedHeight },
     { focused, filled, disabled, invalid },
   )
   // A bar's search and a screen's search on Android stand in the bar circles' glass, as Telegram's
@@ -774,7 +774,12 @@ export function InputField({
   // slot stood (12 over either side); iOS stands its circle half the field's height from the end, concentric with a
   // round end (Input.module.css), or keeps its box beside an end adornment
   const clearMargin: ViewStyle = theme.isAndroid
-    ? { marginHorizontal: -(look.clearTarget - look.clearSize) / 2 }
+    ? bare
+      ? // A card's field: the 48 target reaches over and under the words' line, so the row keeps its height
+        { marginHorizontal: -(look.clearTarget - look.clearSize) / 2, marginVertical: -(look.clearTarget - look.text.lineHeight) / 2 }
+      : // A target taller than the field (48 in the 40 search pill) reaches over and under it, so the field keeps its
+        // height; on the web too, where a press has no slop past its box
+        { marginHorizontal: -(look.clearTarget - look.clearSize) / 2, marginVertical: -Math.max(0, look.clearTarget - look.height) / 2 }
     : bare
       ? // In a List row the target reaches over and under the row's line, so the row keeps its height, and its circle
         // ends at the row's end inset, as a form row's clear button

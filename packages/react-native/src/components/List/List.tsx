@@ -18,7 +18,7 @@ import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } fro
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
 import { LiftedCopyContext, ListLiftContext, PlainRowsContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, iosRowInset, usePlainRows, type RowEnd, type RowFrame } from "../../internal/row"
-import { accentText, controlHighlight, dangerText, divider, withAlpha } from "../../theme/material"
+import { accentText, androidGray, controlHighlight, dangerText, divider, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Button, ListActionContext, buttonColors, buttonMetrics } from "../Button/Button"
@@ -429,8 +429,8 @@ export function List({
             error={error != null}
             action={footerAction}
             type={styles.androidFooterType}
-            color={error != null ? dangerText(theme) : theme.colors.labelSecondary}
-            actionColor={theme.colors.labelSecondary}
+            color={error != null ? dangerText(theme) : androidGray(theme, "footer")}
+            actionColor={androidGray(theme, "footer")}
             style={[styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}
           />
         ) : error != null ? (
@@ -439,7 +439,7 @@ export function List({
           </Text>
         ) : footer != null ? (
           <FieldDescription
-            color={theme.colors.labelSecondary}
+            color={androidGray(theme, "footer")}
             style={[styles.androidFooterType, styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}
             containerStyle={[styles.androidFooterLayout, { paddingHorizontal: footerInset }, plain ? [styles.androidFooterPlain, { backgroundColor: band }] : null]}
           >

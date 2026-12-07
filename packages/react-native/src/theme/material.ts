@@ -212,9 +212,10 @@ export function divider(theme: Theme): string {
  * switch's track (`--android-switch-off`: #A7ADB2, `--gray-500` at night), an empty checkbox's ring
  * (`--android-checkbox-ring`: #B0B9C2, `--gray-500`), a field's idle line (`--android-field-line`: #DBDBDB, the text
  * at 24%), a field's hint (`--android-hint`: #A8A8A8, #7D7D7D), the gap between a row menu's groups
- * (`--android-popup-gap`: #F5F5F5, #262626) and a header menu's (`--android-menu-band`: the text at 6%).
+ * (`--android-popup-gap`: #F5F5F5, #262626), a header menu's (`--android-menu-band`: the text at 6%) and the words
+ * under a card (Telegram's TextInfoPrivacyCell: #808080, the secondary label at night).
  */
-export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "fieldLine" | "hint" | "popupGap" | "menuBand"): string {
+export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "fieldLine" | "hint" | "popupGap" | "menuBand" | "footer"): string {
   const dark = theme.scheme === "dark"
   switch (role) {
     case "switchOff":
@@ -229,6 +230,8 @@ export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "
       return dark ? "#262626" : "#F5F5F5"
     case "menuBand":
       return withAlpha(theme.colors.text, 0.06)
+    case "footer":
+      return dark ? theme.colors.labelSecondary : "#808080"
   }
 }
 

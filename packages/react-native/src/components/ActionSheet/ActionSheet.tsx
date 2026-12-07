@@ -156,7 +156,7 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
         androidClose={false}
       >
         {/* Telegram's big sheet title (BottomSheet's bigTitle): 20 Medium in the text color, on the rows' words' line, in
-            a 48dp row 6 under the grip's room and 8 over the card; a message under it in 14 gray */}
+            a 48dp row 6 under the grip's room; a message under it in 14 gray; the card 24 under them, as a sheet's first block */}
         {title != null || message != null ? (
           <View style={[styles.androidHeader, { paddingHorizontal: list.rowInset }]}>
             {title != null ? (
@@ -369,7 +369,7 @@ const styles = StyleSheet.create({
   },
   iosLabel: { fontSize: 17, lineHeight: 22, textAlign: "center" },
   // The title's row under the grip's room (the content's 4 and 2 more), 8 over the card
-  androidHeader: { minHeight: 48, justifyContent: "center", paddingTop: 2, paddingBottom: 8, gap: 4 },
+  androidHeader: { minHeight: 48, justifyContent: "center", paddingTop: 2, paddingBottom: 24, gap: 4 },
   androidTitle: { fontSize: 20, lineHeight: 24 },
   androidMessage: { fontSize: 14, lineHeight: 18 },
   androidCircle: { width: ANDROID_ICON_CIRCLE, height: ANDROID_ICON_CIRCLE, borderRadius: ANDROID_ICON_CIRCLE / 2, alignItems: "center", justifyContent: "center" },
