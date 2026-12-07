@@ -3562,7 +3562,7 @@
         {
           "name": "Textarea",
           "code": "// Desktop\n<InputGroup>\n<InputGroup.Textarea placeholder=\"console.log('Hello, world!');\" rows={4} className=\"font-mono\" />\n<InputGroup.Addon align=\"block-start\">\n  <InputGroup.Text>\n    <FileCode />\n    script.js\n  </InputGroup.Text>\n  <InputGroup.Button uniform aria-label=\"Copy\" className=\"ml-auto\">\n    <Copy />\n  </InputGroup.Button>\n</InputGroup.Addon>\n<InputGroup.Addon align=\"block-end\">\n  <InputGroup.Text>Line 1, Column 1</InputGroup.Text>\n  <InputGroup.Button variant=\"solid\" color=\"primary\" className=\"ml-auto\">\n    Run\n    <Play />\n  </InputGroup.Button>\n</InputGroup.Addon>\n</InputGroup>\n\n// Phone: the header is the row's label, the status line the group's footer.\n<FieldGroup footer=\"Line 1, Column 1\">\n<Field row orientation=\"vertical\" label=\"script.js\">\n  <Textarea variant=\"ghost\" placeholder=\"console.log('Hello, world!');\" rows={4} className=\"font-mono\" />\n</Field>\n</FieldGroup>\n<Button color=\"primary\" size=\"3xl\" pill block>Run</Button>",
-          "details": "With InputGroup.Textarea, use block-start and block-end addons for a header and a footer. The text then stands as far from the field&apos;s top as from its side, the gutter. A button in a block row stands 4px from the field&apos;s side and its top or foot, as an inline one does, its corners concentric with the field&apos;s (the field&apos;s radius less 4px, unless the button is rounder). Utility classes such as ml-auto push a button to the far side."
+          "details": "With InputGroup.Textarea, use block-start and block-end addons for a header and a footer. The text then stands as far from the field&apos;s top as from its side, the gutter. A button in a block row stands 4px from the field&apos;s side and its top or foot, as an inline one does, its corners concentric with the field&apos;s (the field&apos;s radius less 4px, unless the button is rounder). --input-group-block-button-inset sets the 4px, for example 8px for a composer&apos;s tools. Utility classes such as ml-auto push a button to the far side."
         }
       ],
       "subComponents": [
@@ -8257,5 +8257,5 @@
       "docsUrl": "https://plexui.com/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-07T09:00:37.076Z"
+  "generatedAt": "2026-12-07T10:47:22.956Z"
 }

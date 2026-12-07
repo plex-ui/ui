@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.71.2 (2026-12-07)
+
+`@plexui/ui` 0.71.2, `@plexui/vue` 0.51.2, `@plexui/styles` 0.17.44 and `@plexui/react-native` 0.146.0.
+
+### Added
+
+- **A block row's button inset** ([Input Group](/components/input-group), React, Vue): `--input-group-block-button-inset` sets how far a block row's buttons stand from the field's side and its top or foot, 4px by default, their corners concentric at it. A composer whose tools stand 8px in sets 8px, with no margins of its own to undo. Asked for by a teammate.
+- **A screen of lists' gutter** ([List](/react-native/components/list), React Native): `usePageMetrics().listGutter`, from the screen's sides to the section cards of a settings screen. On Android it is Telegram's 12 (`--page-list-gutter-android`), the footers 12 beyond the cards, 24 from the screen's sides. On iOS it is the gutter. The page gutter stays 16 for everything else. Asked for by a teammate.
+- **Android's accent and danger text, exported** (React Native): `accentText(theme)` and `dangerText(theme)`, for an app's own text beside the kit's, such as a count as a [List](/react-native/components/list) header's `action` in the header's color. Asked for by a teammate.
+
+---
+
 ## @plexui/react-native 0.145.0 (2026-12-07)
 
 ### Changed

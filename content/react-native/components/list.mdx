@@ -170,7 +170,7 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
 
 ### Count in the header
 
-<ComponentPreview details={<><code>action</code> puts content at the end of the header. A string, a number or a Text, such as the count of steps done here, takes the header's type in the secondary label, on the title's line; a ghost Button there is the header's text action. With no <code>header</code> the action stands alone at the header's end.</>} code={countCode} previewMinHeight={168}>
+<ComponentPreview details={<><code>action</code> puts content at the end of the header. A string, a number or a Text, such as the count of steps done here, takes the header's type in the secondary label, on the title's line; a ghost Button there is the header's text action. With no <code>header</code> the action stands alone at the header's end. For a Text in the header's own color on Android, give it <code>color={"{"}accentText(theme){"}"}</code>: <code>accentText</code> and <code>dangerText</code>, exported from the kit, are Android's accent and danger text.</>} code={countCode} previewMinHeight={168}>
   <RNExample demo="list/CountInHeader" headerFirst grouped />
 </ComponentPreview>
 
@@ -207,7 +207,7 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
 | `surface="plain"` | A plain list, as Mail's and Messages': no card, the rows across the screen on its own background, their text, the header and the footer 16pt in (the screen's margin), hairlines from the text's start to the screen's edge | A plain list: no card, the rows across the screen, the header a 32dp gray band |
 | `surface="inset"` | The section in the secondary gray on a white screen, as Health's lists of choices | The 16dp card in the secondary gray on a plain screen |
 
-On Android a footer stands 12dp into the card's width (24dp from the screen's edge), 10dp under the card and 17dp over what follows, as Telegram's; a screen that keeps text outside a card at the card's edge sets `--list-android-footer-inset` to 0. On iOS a picture wider than the 28pt tile, such as a 40pt avatar or a photo, keeps its own size: it starts at the row's 20pt inset, where the header and the footer stand, and the text follows 14pt past it.
+On Android the cards stand 12dp from the screen's sides on a screen of lists that pads them by `usePageMetrics().listGutter`, as Telegram's. A footer stands 12dp into the card's width (24dp from the screen's edge), 10dp under the card and 17dp over what follows, as Telegram's; a screen that keeps text outside a card at the card's edge sets `--list-android-footer-inset` to 0. On iOS a picture wider than the 28pt tile, such as a 40pt avatar or a photo, keeps its own size: it starts at the row's 20pt inset, where the header and the footer stand, and the text follows 14pt past it.
 
 ## API
 
@@ -265,9 +265,10 @@ Returns `{ rowInset, radius, sectionGap, top, headerTop }`: where a row's text s
 
 ### usePageMetrics
 
-`usePageMetrics({ tabBar, actions })` returns `{ gutter, contentTop, headingTop, introTop, introEnd, contentEnd, bottom, floatGap, floatBottom }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
+`usePageMetrics({ tabBar, actions })` returns `{ gutter, listGutter, contentTop, headingTop, introTop, introEnd, contentEnd, bottom, floatGap, floatBottom }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
 
 - `gutter`: from the screen's sides to the blocks. On iOS it is `--page-gutter`: 16, or 20 from 414pt wide, iOS's layout margin. On Android it is `--page-gutter-android`: 16, Material's compact margin.
+- `listGutter`: from the screen's sides to the section cards of a screen of lists, such as a settings screen. On Android it is `--page-list-gutter-android`: 12, Telegram's settings cards, their footers 12 beyond them. On iOS it is the gutter, where an inset grouped list stands.
 - `contentTop`: from a bar's bottom to the first block, `--page-content-padding-top` (16).
 - `headingTop`: from a compact bar's bottom to a screen's first heading (its title's line box) when the content scrolls under the bar, `--page-heading-top` (16 on both platforms). It is deeper than a brand's `contentTop` often is, so the heading stands clear of the bar's soft edge.
 - `introTop`: from a bar's bottom (or the page's top) to an [Intro Header](/react-native/components/intro-header) that opens with its symbol, to the symbol's box, `--page-intro-top` (8). The symbol's drawing then stands about 24 under the bar's buttons.

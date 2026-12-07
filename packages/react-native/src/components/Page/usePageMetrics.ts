@@ -7,6 +7,11 @@ import { useTabBarMetrics, type TabBarMetricsOptions } from "../TabBar/TabBar"
 export type PageMetrics = {
   /** From the screen's sides to a card's, a list's or a field's. */
   gutter: number
+  /**
+   * From the screen's sides to the section cards of a screen of lists (a settings screen): Android Telegram's 12
+   * (`--page-list-gutter-android`), its footers 12 beyond them; iOS the gutter, where an inset grouped list stands.
+   */
+  listGutter: number
   /** From a bar's bottom to the first block. */
   contentTop: number
   /**
@@ -38,7 +43,8 @@ export type PageMetricsOptions = {
 /**
  * Where a screen of an app's own stands its blocks, by the kit's page tokens (the web Page's), each a brand can set:
  * `gutter` iOS `--page-gutter` (16, 20 from 414pt, iOS's layout margin) and Android `--page-gutter-android` (16,
- * Material's compact margin); `contentTop` `--page-content-padding-top` (16); `headingTop` `--page-heading-top` (16 on
+ * Material's compact margin); `listGutter` a screen of lists' cards, Android `--page-list-gutter-android` (12, Telegram's
+ * settings cards), iOS the gutter; `contentTop` `--page-content-padding-top` (16); `headingTop` `--page-heading-top` (16 on
  * both, a screen's first heading under a compact bar); `introTop` `--page-intro-top` (8, an IntroHeader's symbol's
  * drawing about 24 under the bar's buttons) and `introEnd` `--page-intro-end` (24, the content under the header);
  * `contentEnd` over nothing
@@ -64,6 +70,7 @@ export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): Pa
   const base = tabBar ? tab.top : Math.max(0, insets.bottom)
   return {
     gutter: android ? theme.length("--page-gutter-android", 16) : theme.length("--page-gutter", 16),
+    listGutter: android ? theme.length("--page-list-gutter-android", 12) : theme.length("--page-gutter", 16),
     contentTop: theme.length("--page-content-padding-top", 16),
     headingTop: theme.length("--page-heading-top", 16),
     introTop: theme.length("--page-intro-top", 8),

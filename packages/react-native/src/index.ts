@@ -14,7 +14,7 @@ export type {
   ThemeColors,
   TokenValue,
 } from "./theme/types"
-export { materialColors, stateLayer, withAlpha } from "./theme/material"
+export { accentText, dangerText, materialColors, stateLayer, withAlpha } from "./theme/material"
 export { materialType, typeStyle, type HeadingSize, type TextSize, type TextVariant, type TypeStyle } from "./theme/typography"
 
 export { Text, Heading, textColor, textStyle, TextColorProvider, type TextProps, type HeadingProps, type TextColor } from "./components/Text/Text"

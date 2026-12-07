@@ -534,15 +534,16 @@ for (const platform of ["ios", "android"] as const) {
     const [alone, tab, actions, [barTop, barGap, actionsTop], brand, brandTab] = await Promise.all(
       ["page-metrics", "page-metrics-tab", "page-metrics-actions", "page-metrics-under", "page-metrics-brand", "page-metrics-brand-tab"].map(read),
     )
-    // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom, headingTop, introTop, introEnd
-    const [gap, end] = platform === "ios" ? [8, 34] : [16, 16]
-    expect(alone).toEqual([16, 16, 48, 48, gap, gap, 16, 8, 24])
+    // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom, headingTop, introTop, introEnd,
+    // listGutter (Android Telegram's settings cards 12 from the screen's sides, iOS the gutter)
+    const [gap, end, lists] = platform === "ios" ? [8, 34, 16] : [16, 16, 12]
+    expect(alone).toEqual([16, 16, 48, 48, gap, gap, 16, 8, 24, lists])
     expect(barGap).toBe(gap)
-    expect(tab).toEqual([16, 16, end, barTop + end, gap, barTop + gap, 16, 8, 24])
+    expect(tab).toEqual([16, 16, end, barTop + end, gap, barTop + gap, 16, 8, 24, lists])
     // Two floating actions win over nothing: the content ends over their top
     expect(actions.slice(2, 4)).toEqual([end, actionsTop + end])
     // An app's own numbers through its brand tokens
-    expect(brand).toEqual(platform === "ios" ? [16, 8, 24, 24, 12, 12, 20, 28, 20] : [12, 8, 24, 24, 20, 20, 20, 28, 20])
+    expect(brand).toEqual(platform === "ios" ? [16, 8, 24, 24, 12, 12, 20, 28, 20, 16] : [12, 8, 24, 24, 20, 20, 20, 28, 20, 10])
     expect(brandTab[5]).toBe(barTop + (platform === "ios" ? 12 : 20))
   })
 

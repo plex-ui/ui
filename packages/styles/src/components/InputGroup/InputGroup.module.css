@@ -334,25 +334,26 @@ textarea.Control[data-auto-resize] {
 
   /* A block row's buttons stand from the field's edges as inline ones do, spacing(1) = 4px from its side and from its
      top (block-start) or its foot (block-end), their corners concentric with the field's: its radius less the 4px,
-     unless the button is rounder (a pill keeps its ends) */
+     unless the button is rounder (a pill keeps its ends). --input-group-block-button-inset sets that 4px, a composer's
+     8 for its tools */
   &[data-align^="block"] > .Button {
-    border-radius: max(var(--button-radius), calc(var(--input-group-radius) - spacing(1)));
+    border-radius: max(var(--button-radius), calc(var(--input-group-radius) - var(--input-group-block-button-inset, spacing(1))));
   }
 
   &[data-align^="block"] > .Button:first-child {
-    margin-inline-start: calc(spacing(1) - var(--input-group-gutter-x));
+    margin-inline-start: calc(var(--input-group-block-button-inset, spacing(1)) - var(--input-group-gutter-x));
   }
 
   &[data-align^="block"] > .Button:last-child {
-    margin-inline-end: calc(spacing(1) - var(--input-group-gutter-x));
+    margin-inline-end: calc(var(--input-group-block-button-inset, spacing(1)) - var(--input-group-gutter-x));
   }
 
   &[data-align="block-start"]:has(> .Button) {
-    padding-block-start: spacing(1);
+    padding-block-start: var(--input-group-block-button-inset, spacing(1));
   }
 
   &[data-align="block-end"]:has(> .Button) {
-    padding-block-end: spacing(1);
+    padding-block-end: var(--input-group-block-button-inset, spacing(1));
   }
 }
 

@@ -168,7 +168,8 @@ export const controlHighlight = (scheme: "light" | "dark") => (scheme === "dark"
 export const androidSelector = (scheme: "light" | "dark") => (scheme === "dark" ? "rgba(255, 255, 255, 0.051)" : "rgba(0, 0, 0, 0.059)")
 
 /**
- * Text in the accent on Android, as the blue text over a card (a section header, a row's value). Light: #298ACF,
+ * Text in the accent on Android, as the blue text over a card (a section header, a row's value), for an app's own
+ * text beside them (a count as a List header's `action`). Light: #298ACF,
  * which the bright Plex accent (`primary`) is closest to. At night the blues get lighter (#79C4FC in the dark theme):
  * the Plex accent text (`--color-text-accent`, its 200 step at night).
  */

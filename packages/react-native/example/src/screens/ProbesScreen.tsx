@@ -1252,6 +1252,7 @@ export function ProbesScreen() {
             "--page-intro-end": "20px",
             "--tab-bar-float-gap": "12px",
             "--page-gutter-android": "12px",
+            "--page-list-gutter-android": "10px",
             "--tab-bar-float-gap-android": "20px",
           },
         }}
@@ -2729,7 +2730,7 @@ function PageMetricsLine({ testID }: { testID: string }) {
   const actions = usePageMetrics({ actions: 2 })
   const bar = useTabBarMetrics()
   const two = useBottomActionsMetrics({ count: 2 })
-  const line = (m: ReturnType<typeof usePageMetrics>) => `${m.gutter} ${m.contentTop} ${m.contentEnd} ${m.bottom} ${m.floatGap} ${m.floatBottom} ${m.headingTop} ${m.introTop} ${m.introEnd}`
+  const line = (m: ReturnType<typeof usePageMetrics>) => `${m.gutter} ${m.contentTop} ${m.contentEnd} ${m.bottom} ${m.floatGap} ${m.floatBottom} ${m.headingTop} ${m.introTop} ${m.introEnd} ${m.listGutter}`
   return (
     <View>
       <Text testID={testID}>{line(alone)}</Text>
