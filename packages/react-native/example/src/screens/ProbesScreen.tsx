@@ -783,6 +783,7 @@ export function ProbesScreen() {
       <GroupedToggleProbe />
       <SystemPromptProbe />
       <RowEndsProbe />
+      <HintActionsProbe />
       <Card variant="elevated" testID="elevated-card">
         <Card.Header>
           <Card.Title>Lifted card</Card.Title>
@@ -2776,6 +2777,41 @@ function RowEndsProbe() {
         <Switch defaultChecked testID="end-switch" />
       </Field>
     </List>
+  )
+}
+
+/** Android's hint with the app's Buttons (one loading) and a symbol-sized picture. */
+function HintActionsProbe() {
+  const [open, setOpen] = useState(false)
+  const [went, setWent] = useState(0)
+  return (
+    <View style={{ alignItems: "flex-start" }}>
+      <Tip.Popover
+        open={open}
+        onOpenChange={setOpen}
+        side="bottom"
+        icon={<Bell />}
+        iconSize="symbol"
+        title="Turn on alerts"
+        description="Hear about replies at once."
+        actions={
+          <>
+            <Button loading onPress={() => setWent((count) => count + 100)} testID="hint-loading">
+              Saving
+            </Button>
+            <Button onPress={() => setWent((count) => count + 1)} testID="hint-go">
+              Go
+            </Button>
+          </>
+        }
+        testID="tip-hint-actions"
+      >
+        <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-hint-actions">
+          Hint actions
+        </Button>
+      </Tip.Popover>
+      <Text testID="hint-went">{`went ${went}`}</Text>
+    </View>
   )
 }
 

@@ -446,3 +446,24 @@ test("on Android what stands at a row's end ends on one line, 21 from the card's
   ])
   for (const end of [value, badge, select, track]) expect(edge - end).toBeCloseTo(21, 0)
 })
+
+test("Android's hint keeps the app's Buttons (a loading one takes no press) and a larger picture in its frame", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-hint-actions").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-hint-actions").click()
+  const tip = page.getByTestId("tip-hint-actions").getByRole("dialog", { name: "Turn on alerts" })
+  await expect(tip).toBeVisible()
+  await expect(page.getByTestId("hint-loading")).toHaveAttribute("aria-busy", "true")
+  await page.getByTestId("hint-loading").click({ force: true })
+  await page.getByTestId("hint-go").click()
+  await expect(page.getByTestId("hint-went")).toHaveText("went 1")
+  // The symbol in a frame of its own size, not collapsed
+  const frame = await tip.evaluate((panel) => {
+    // Not the hint's own shape, nor a button's glyph: the picture's
+    const svg = [...panel.querySelectorAll("svg")].find((one) => !one.querySelector('path[fill="rgba(40, 40, 40, 0.9)"]') && !one.closest('[role="button"]'))!
+    const rect = svg.parentElement!.getBoundingClientRect()
+    return { width: rect.width, height: rect.height }
+  })
+  expect(frame.width).toBeGreaterThan(20)
+  expect(frame.height).toBeGreaterThan(20)
+})

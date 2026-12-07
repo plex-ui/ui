@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.156.1 (2026-12-07)
+
+### Fixed
+
+- **Android's hint on a phone** ([Tip](/react-native/components/tip)): Codex on 0.156.0. The hint is as wide as its words, but its words' column took `flex: 1`, which a phone's layout measures as nothing, so a hint with a title alone stood 44 wide with no words. The column keeps its words' own width and shrinks to the hint's.
+- **The app's actions in Android's hint** ([Tip](/react-native/components/tip)): Codex on 0.156.0. The hint drew its actions as text of its own, keeping only `disabled`, so a `loading` or `inert` [Button](/react-native/components/button) still took presses and lost its busy state. They are the app's Buttons again, ghost in the dark scheme's light accent (a danger one in its red).
+- **A larger picture in Android's hint** ([Tip](/react-native/components/tip)): Codex on 0.156.0. `iconSize="symbol"` or `"image"` lost its sized frame, so a picture laid out absolutely in it vanished; it stands in its frame of the tip's size again.
+
+---
+
 ## @plexui/react-native 0.156.0 (2026-12-07)
 
 ### Changed

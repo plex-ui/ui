@@ -9,8 +9,7 @@ import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
 import { accentText, controlHighlight, dangerText } from "../../theme/material"
-import { cardAction } from "../Toast/Toast"
-import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
+import { ThemeProvider, useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -653,23 +652,31 @@ function TipBody({ title, description, icon, iconSize = "small", actions, mobile
 
 /**
  * Android's popover tip, Telegram's HintView2: its words 14 in white (the title Medium over them, on the next line),
- * the icon white before them, the actions text buttons in the light accent Telegram's bulletins take, Close at the end.
+ * the icon white before them (a larger picture in its own sized frame), the actions the app's Buttons as ghost buttons in
+ * the dark scheme's light accent (their loading, inert and disabled kept), Close at the end. The words keep their own
+ * width (no zero basis), so a hint as wide as its words measures them.
  */
-function HintBody({ title, description, icon, actions, onClose, closeLabel }: TipBodyProps) {
+function HintBody({ title, description, icon, iconSize = "small", actions, onClose, closeLabel }: TipBodyProps) {
   const theme = useTheme()
   const items = flattenChildren(actions).filter(isRenderable)
   const pad = isRenderable(description) || items.length > 0 ? HINT.multi : HINT.single
-  const link = cardAction(theme)
+  const lead = isRenderable(icon) && iconSize !== "small" ? leadingMetrics(theme, iconSize, "--tip-icon") : null
   return (
     <View style={[styles.hint, { paddingStart: pad.inline, paddingEnd: onClose ? HINT.closeEnd : pad.inline, paddingTop: pad.top, paddingBottom: pad.bottom }]}>
-      {isRenderable(icon) ? (
+      {lead ? (
+        <View style={{ marginEnd: lead.gap }}>
+          <LeadingPicture size={lead.size} color="#FFFFFF">
+            {icon}
+          </LeadingPicture>
+        </View>
+      ) : isRenderable(icon) ? (
         <View style={styles.hintIcon}>
           <IconDefaultsProvider size={20} color="#FFFFFF">
             {icon}
           </IconDefaultsProvider>
         </View>
       ) : null}
-      <View style={styles.column}>
+      <View style={styles.hintColumn}>
         <TextColorProvider value="#FFFFFF">
           {isRenderable(title) ? (
             <Text color="#FFFFFF" style={[HINT.type, isRenderable(description) ? theme.font("medium") : null]}>
@@ -683,29 +690,23 @@ function HintBody({ title, description, icon, actions, onClose, closeLabel }: Ti
           ) : null}
         </TextColorProvider>
         {items.length > 0 ? (
-          <View style={styles.hintActions}>
-            {items.map((item, index) => {
-              if (!isValidElement(item) || item.type !== Button) return <View key={index}>{item}</View>
-              const { children, onPress, disabled, accessibilityLabel, testID } = (item as ReactElement<ButtonProps>).props
-              return (
-                <Pressable
-                  key={index}
-                  accessibilityRole="button"
-                  accessibilityLabel={accessibilityLabel}
-                  accessibilityState={{ disabled: !!disabled }}
-                  disabled={disabled ?? undefined}
-                  onPress={onPress as ((event: GestureResponderEvent) => void) | undefined}
-                  testID={testID}
-                  hitSlop={8}
-                  style={({ pressed }) => [styles.hintAction, pressed ? { backgroundColor: "rgba(255, 255, 255, 0.12)" } : null]}
-                >
-                  <Text color={disabled ? "rgba(255, 255, 255, 0.4)" : link} style={[HINT.type, theme.font("medium")]}>
-                    {children as ReactNode}
-                  </Text>
-                </Pressable>
-              )
-            })}
-          </View>
+          // The app's Buttons as given (their loading, inert and disabled), ghost on the dark hint: the dark scheme's
+          // accent reads on it, a danger action in its red
+          <ThemeProvider scheme="dark">
+            <View style={styles.hintActions}>
+              {items.map((item, index) => {
+                if (!isValidElement(item) || item.type !== Button) return <View key={index}>{item}</View>
+                const props = (item as ReactElement<ButtonProps & { color?: ButtonColor }>).props
+                return cloneElement(item as ReactElement<ButtonProps & { color?: ButtonColor }>, {
+                  key: index,
+                  variant: "ghost",
+                  color: props.color === "danger" ? "danger" : "accent",
+                  size: props.size ?? "sm",
+                  block: false,
+                })
+              })}
+            </View>
+          </ThemeProvider>
         ) : null}
       </View>
       {onClose ? (
@@ -1374,9 +1375,10 @@ const styles = StyleSheet.create({
   arrow: { position: "absolute" },
   layer: { position: "absolute" },
   hint: { flexDirection: "row", alignItems: "flex-start" },
-  hintIcon: { marginEnd: 8, marginTop: -1.8 },
-  hintActions: { flexDirection: "row", flexWrap: "wrap", marginTop: 6, marginStart: -6, gap: 4 },
-  hintAction: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  hintIcon: { width: 20, height: 20, marginEnd: 8, marginTop: -1.8, alignItems: "center", justifyContent: "center" },
+  // The words' own width as their basis, shrinking to the hint's: `flex: 1` would measure them as nothing
+  hintColumn: { flexShrink: 1, minWidth: 0 },
+  hintActions: { flexDirection: "row", flexWrap: "wrap", marginTop: 6, gap: 4 },
   hintClose: { width: HINT.close, height: HINT.type.lineHeight, alignItems: "center", justifyContent: "center" },
   group: { alignSelf: "stretch" },
   groupCard: { position: "absolute", top: 0, left: 0, right: 0, borderCurve: "continuous" },

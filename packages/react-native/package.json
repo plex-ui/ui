@@ -1,6 +1,6 @@
 {
   "name": "@plexui/react-native",
-  "version": "0.156.0",
+  "version": "0.156.1",
   "description": "Plex UI components for React Native and Expo, with the names and props of @plexui/ui: the iOS 27 look with Liquid Glass on iOS, the Plex Android look (Material 3 Expressive) on Android, on the shared @plexui/styles tokens",
   "license": "MIT",
   "homepage": "https://plexui.com/react-native/components",
