@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.143.0 (2026-12-07)
+
+### Changed
+
+- **Android's grouped lists as Telegram's settings cards** ([List](/react-native/components/list)): the numbers are now Telegram Android's own (`TextCell`, `HeaderCell`, `TextInfoPrivacyCell`). The owner's call: Plex UI's Android platform takes Telegram Android's look, part by part, and grouped lists are the first part. Asked for by a teammate.
+  - A section's header is 14 (was 15), 20 in (was 21) and 7 under the card's top (was 14), in its 40 row. An action at its end is 13.
+  - A row's words start 20 in (was 21); after a 24 symbol at 21 they start at 71 (was 64); after a 28 tile at 18 they start at 65 (was 64). The tile's corners are 8 (were 10).
+  - The value ends 14 from the card's end (was 17, or 20 beside a tile).
+  - A row with a tile now draws its divider too, from its words to the card's end.
+  - The footer stands 12 into the card's width, 24 from the screen's edge (was 13), and 10 under the card (was 11).
+  - `useListMetrics().rowInset` is 20 on Android, and a ghost [Button](/react-native/components/button) row and an [IntroHeader](/react-native/components/intro-header) on the rows' text follow it.
+
+---
+
 ## 0.71.1 (2026-12-07)
 
 `@plexui/ui` 0.71.1, `@plexui/vue` 0.51.1, `@plexui/styles` 0.17.43 and `@plexui/react-native` 0.142.0.

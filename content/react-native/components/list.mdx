@@ -203,11 +203,11 @@ End a row with a [Switch](/react-native/components/switch) for a setting that tu
 | | iOS 26 | Android |
 | --- | --- | --- |
 | Native component | Inset grouped list | List (a Settings preference group) |
-| Look | A section with 26pt corners, 52pt rows 20pt in from its edges, hairlines from the text's start, the value at the end and a chevron on a row that opens a page | One card of the section's rows with 16dp corners: rows 50dp tall at least, the label 16sp, the value 16sp in the accent 17dp from the end, a divider from the text's start (none under a row with a tile); no chevron |
+| Look | A section with 26pt corners, 52pt rows 20pt in from its edges, hairlines from the text's start, the value at the end and a chevron on a row that opens a page | Telegram's settings card: one card of the section's rows with 16dp corners, the header inside its top (14sp Medium in the accent, 20dp in, 7dp under the card's top, a 40dp row); rows 50dp tall at least, the label 16sp 20dp in (65dp after a 28dp tile with 8dp corners at 18dp, 71dp after a 24dp symbol at 21dp), the value 16sp in the accent 14dp from the end, a divider from the text's start to the card's end; no chevron |
 | `surface="plain"` | A plain list, as Mail's and Messages': no card, the rows across the screen on its own background, their text, the header and the footer 16pt in (the screen's margin), hairlines from the text's start to the screen's edge | A plain list: no card, the rows across the screen, the header a 32dp gray band |
 | `surface="inset"` | The section in the secondary gray on a white screen, as Health's lists of choices | The 16dp card in the secondary gray on a plain screen |
 
-On Android a footer stands 13dp into the card's width, as in the Settings app; a screen that keeps text outside a card at the card's edge sets `--list-android-footer-inset` to 0. On iOS a picture wider than the 28pt tile, such as a 40pt avatar or a photo, keeps its own size: it starts at the row's 20pt inset, where the header and the footer stand, and the text follows 14pt past it.
+On Android a footer stands 12dp into the card's width (24dp from the screen's edge), 10dp under the card and 17dp over what follows, as Telegram's; a screen that keeps text outside a card at the card's edge sets `--list-android-footer-inset` to 0. On iOS a picture wider than the 28pt tile, such as a 40pt avatar or a photo, keeps its own size: it starts at the row's 20pt inset, where the header and the footer stand, and the text follows 14pt past it.
 
 ## API
 

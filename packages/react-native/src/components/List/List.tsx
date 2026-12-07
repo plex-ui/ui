@@ -93,8 +93,13 @@ export function useInList() {
 
 /** The corners of Android's card of rows. */
 const ANDROID_CARD_RADIUS = 16
-/** The start and end of an Android row's text, 21dp in from the card's edge (`--list-row-inset`). */
+/** The end of an Android row (where its control stands), and a message row's or a field row's start: 21dp in. */
 const ANDROID_INSET = 21
+/**
+ * Where an Android settings row's words, a section's header and the divider under a row start: 20dp in from the
+ * card's edge, Telegram's TextCell and HeaderCell (`leftPadding`, `padding`).
+ */
+const ANDROID_TEXT_INSET = 20
 
 /**
  * Rows to rows between two sections, as a ListStack spaces them: iOS `--field-group-gap` (35, SwiftUI's Form and the
@@ -106,7 +111,7 @@ const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
 /**
  * Where a List's rows start their text inside the card, how round the card is and how far apart two sections stand, for
  * a card built beside a List that must line up with it or a block of the app's own spaced as a section: iOS
- * `--list-row-inset` (20), `--field-group-radius` (26) and `--field-group-gap` (35), Android 21, 16 and
+ * `--list-row-inset` (20), `--field-group-radius` (26) and `--field-group-gap` (35), Android 20, 16 and
  * `--field-group-gap-android` (12). `sectionGap` is rows to rows; a ListStack takes a header's or a footer's block out of
  * it on iOS and leaves none after a footer on Android. `top` and `headerTop`: where a Form's first section stands under a
  * navigation bar's foot on iOS, its card with no header (17.67) or its header's block (1.33), as ListStack's `start`;
@@ -116,7 +121,7 @@ export function useListMetrics(): { rowInset: number; radius: number; sectionGap
   const theme = useTheme()
   const sectionGap = sectionGapOf(theme)
   return theme.isAndroid
-    ? { rowInset: ANDROID_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: 0, headerTop: 0 }
+    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: 0, headerTop: 0 }
     : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header }
 }
 
@@ -269,9 +274,10 @@ function headerAction(action: ReactNode, type: StyleProp<TextStyle>, color: stri
  * the text's start; the header 17/22 at 590 in the secondary label over its description 15/20, the footer 13/16, an
  * error in its place and type in the danger color). Android: a section of a settings screen: one card of the section's rows,
  * 16dp round, a 1px divider between rows from the text's start to the card's end; the header inside the card, a 40dp
- * row of 15sp Medium in the accent 21 in (14 above it), its description 14sp in the secondary label under it; the
- * footer under the card, 14sp in the secondary label 13 in (25 from the screen's edge, as the screen insets the card
- * 12), 11 above and 17 below, an error the same in the error color (the web's FieldGroup on Android). The screen sets the cards 12 from its edges and 12 apart. On a plain canvas
+ * row of 14sp Medium in the accent 20 in (7 above it, Telegram's HeaderCell), an action at its end in 13sp, its
+ * description 14sp in the secondary label under it; the footer under the card, 14sp in the secondary label 12 in (24
+ * from the screen's edge, as the screen insets the card 12), 10 above and 17 below (Telegram's TextInfoPrivacyCell),
+ * an error the same in the error color. The screen sets the cards 12 from its edges and 12 apart. On a plain canvas
  * Android draws a plain list: the rows across the screen with no card, the header a 32dp band of the grouped gray,
  * the footer on that gray.
  */
@@ -315,8 +321,9 @@ export function List({
   )
   const options = useMemo(() => ({ columns }), [columns])
   const increased = headerProminence === "increased"
-  // Android's footer 13 into the card's width, as the Settings app; a token for a screen that keeps text at its gutter
-  const footerInset = theme.length("--list-android-footer-inset", 13)
+  // Android's footer 12 into the card's width (24 from the screen's edge), Telegram's; a token for a screen that keeps
+  // text at its gutter
+  const footerInset = theme.length("--list-android-footer-inset", 12)
   const fill = surface === "grouped" ? theme.colors.groupedSurface : theme.color("--field-group-background", theme.colors.surfaceSecondary)
   // The card's corners: Android's 16dp card (a header or description inside it stands over the first row), iOS's group;
   // a plain list has no card
@@ -371,7 +378,7 @@ export function List({
               ) : (
                 <View style={styles.grow} />
               )}
-              <ListActionContext.Provider value="header">{headerAction(action, styles.androidHeaderTitleType, theme.colors.labelSecondary)}</ListActionContext.Provider>
+              <ListActionContext.Provider value="header">{headerAction(action, styles.androidHeaderActionType, theme.colors.labelSecondary)}</ListActionContext.Provider>
             </View>
           ) : (
             <Text accessibilityRole="header" color={increased ? theme.colors.text : accentText(theme)} weight="medium" style={[styles.androidHeader, increased ? styles.androidHeaderIncreased : null]}>
@@ -995,11 +1002,10 @@ export type ListItemProps = {
  * of a drill-in (`Disclosure`, in the tertiary label, turned over right to left). A row with `checked` is a switch
  * row. On Android a row of a settings screen: 50dp tall at least (64 with a description, its text 12 from the row's
  * top and bottom), the label 16sp, the description 13sp in the secondary label under it, the value 16sp in the accent
- * at the end, 17 from it (20 in a row with a tile), no chevron; the text 21 in, or 64 after a 24dp symbol at 20, or 64
- * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 10), or 64 after a RadioGroup
+ * at the end, 14 from it, no chevron (Telegram's TextCell); the text 20 in, or 71 after a 24dp symbol at 21, or 65
+ * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 8), or 64 after a RadioGroup
  * option's 20dp ring at 22; a lone Checkbox at the end of a row with no `leading` leads it instead, its 20dp circle 22
- * in (a multi-select list); a 1px divider from the text's start to the card's end, none under a row with a tile (a
- * tiled row draws none).
+ * in (a multi-select list); a 1px divider from the text's start to the card's end.
  */
 export function ListItem({
   label,
@@ -1403,7 +1409,7 @@ function RowLine() {
   return last ? null : (
     <View
       pointerEvents="none"
-      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_INSET } : { start: iosRowInset(theme, plain), end: plain ? 0 : iosRowInset(theme, plain) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
+      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_TEXT_INSET } : { start: iosRowInset(theme, plain), end: plain ? 0 : iosRowInset(theme, plain) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
     />
   )
 }
@@ -2105,14 +2111,15 @@ function AndroidContent({
       setTall(height > 24.5)
     }, []),
   )
-  // The text (and the divider) 21 in, or 64 after a symbol, a tile or a choice's mark (its 20dp circle 22 in)
-  const textStart = leading == null ? ANDROID_INSET : wide > 0 && !tile && !leadingMark ? ANDROID_INSET + wide + 16 : 64
-  // A value that ends the row stands 17 from the end (a value row), 20 in a row with a tile (a tiled row)
-  const valueEnd = trailing == null && !tile ? 17 : 20
+  // The text (and the divider) 20 in, or 71 after a symbol (at 21), 65 after a tile (at 18), as Telegram's TextCell, or
+  // 64 after a choice's mark (its 20dp circle 22 in)
+  const textStart = leading == null ? ANDROID_TEXT_INSET : wide > 0 && !tile && !leadingMark ? ANDROID_TEXT_INSET + wide + 16 : tile ? 65 : leadingMark ? 64 : 71
+  // A value that ends the row stands 14 from the end, Telegram's (its row's start less 6)
+  const valueEnd = 14
   // At the end the value takes half the row at most, 16 from the label and from a control
   const { below, probe, onRowLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: styles.androidLabel, value: styles.androidLabel }, (widths) => {
     const end = 16 + widths.value + (trailing != null ? 16 + widths.trailing : 0)
-    return widths.value <= (widths.row - 2 * ANDROID_INSET) * 0.5 + 0.5 && widths.label + end <= widths.row - textStart - valueEnd + 0.5
+    return widths.value <= (widths.row - ANDROID_TEXT_INSET - ANDROID_INSET) * 0.5 + 0.5 && widths.label + end <= widths.row - textStart - valueEnd + 0.5
   }, handValue != null)
   // A field at the end fills the room after the label, as on iOS; a select opens from the whole row
   const [fill, setFill] = useState(false)
@@ -2210,7 +2217,7 @@ function AndroidContent({
         parts
       )}
       {/* Android's divider color; Settings' rows with a tile draw none */}
-      {last || tile ? null : <View pointerEvents="none" style={[styles.androidDivider, { start: textStart, backgroundColor: divider(theme) }]} />}
+      {last ? null : <View pointerEvents="none" style={[styles.androidDivider, { start: textStart, backgroundColor: divider(theme) }]} />}
     </>
   )
 }
@@ -2256,24 +2263,24 @@ const styles = StyleSheet.create({
   // (a footer: 24 from the screen's edge, 10 above, 17 below)
   androidCard: { borderRadius: ANDROID_CARD_RADIUS, overflow: "hidden" },
   // The header: 15/20 Medium 14 under the card's top and 21 in, 6 under it to close its 40dp line
-  androidHeader: { minHeight: 40, paddingHorizontal: ANDROID_INSET, paddingTop: 14, paddingBottom: 6, fontSize: 15, lineHeight: 20 },
-  androidDescriptionLine: { paddingHorizontal: ANDROID_INSET, paddingBottom: 6, ...ANDROID_GROUP_DESCRIPTION },
+  androidHeader: { minHeight: 40, paddingHorizontal: ANDROID_TEXT_INSET, paddingTop: 7, paddingBottom: 6, fontSize: 14, lineHeight: 20 },
+  androidDescriptionLine: { paddingHorizontal: ANDROID_TEXT_INSET, paddingBottom: 6, ...ANDROID_GROUP_DESCRIPTION },
   androidDescriptionAlone: { paddingTop: 14 },
   androidFooterType: { fontSize: 14, lineHeight: 18 },
-  androidFooterLayout: { paddingHorizontal: 13, paddingTop: 11, paddingBottom: 17 },
+  androidFooterLayout: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 17 },
   // A plain list's header band (32dp, its text 16 in), its description and its footer 20 in as the rows' text, the
   // footer on the band's gray as the space between sections
   androidBand: { height: 32, justifyContent: "center", paddingHorizontal: 16 },
   androidBandText: { fontSize: 14, lineHeight: 18 },
   androidDescriptionPlain: { paddingTop: 10 },
-  androidFooterPlain: { paddingHorizontal: ANDROID_INSET },
-  androidRow: { flexDirection: "row", alignItems: "center", minHeight: 50, paddingStart: ANDROID_INSET, paddingEnd: ANDROID_INSET },
+  androidFooterPlain: { paddingHorizontal: ANDROID_TEXT_INSET },
+  androidRow: { flexDirection: "row", alignItems: "center", minHeight: 50, paddingStart: ANDROID_TEXT_INSET, paddingEnd: ANDROID_INSET },
   // A 24dp symbol at 20, a 28dp tile at 18 with a 24dp symbol, or a choice's 20dp mark at 22: the text at 64
   androidTall: { marginVertical: 8 },
-  androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginStart: -1, marginEnd: 20 },
+  androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 26 },
   androidWide: { marginStart: 0, marginEnd: 16 },
   androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 22 },
-  androidTile: { width: 28, height: 28, borderRadius: 10, alignItems: "center", justifyContent: "center", marginStart: -3, marginEnd: 18 },
+  androidTile: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center", marginStart: -2, marginEnd: 19 },
   androidText: { flex: 1, minWidth: 0, gap: 4 },
   androidTextHug: { flexShrink: 1, minWidth: 0, gap: 4 },
   androidColumn: { flex: 1, minWidth: 0, paddingVertical: 10 },
@@ -2303,9 +2310,11 @@ const styles = StyleSheet.create({
   unseen: { display: "none" },
   // Read, not seen: out of the row's flow, clipped to a point, in no color
   unreadWord: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
-  androidHeaderRow: { flexDirection: "row", alignItems: "flex-start", minHeight: 40, paddingHorizontal: ANDROID_INSET, paddingTop: 14, paddingBottom: 6, gap: 16 },
-  androidHeaderTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20 },
-  androidHeaderTitleType: { fontSize: 15, lineHeight: 20 },
+  androidHeaderRow: { flexDirection: "row", alignItems: "flex-start", minHeight: 40, paddingHorizontal: ANDROID_TEXT_INSET, paddingTop: 7, paddingBottom: 6, gap: 16 },
+  androidHeaderTitle: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 },
+  androidHeaderTitleType: { fontSize: 14, lineHeight: 20 },
+  // A header's action at its end: 13sp, as a HeaderCell's second text
+  androidHeaderActionType: { fontSize: 13, lineHeight: 20 },
   // A prominent header: the title 16sp in the text color
   androidHeaderIncreased: { fontSize: 16, lineHeight: 20 },
   androidBandRow: { flexDirection: "row", alignItems: "center", gap: 16 },

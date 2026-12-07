@@ -552,8 +552,8 @@ for (const platform of ["ios", "android"] as const) {
     const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
     const ios = platform === "ios"
     // rowInset, radius, sectionGap, top, headerTop: the platform's, then a brand's gap of 30 (20 on Android)
-    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35, 17.67, 1.33] : [21, 16, 12, 0, 0])
-    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30, 17.67, 1.33] : [21, 16, 20, 0, 0])
+    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35, 17.67, 1.33] : [20, 16, 12, 0, 0])
+    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30, 17.67, 1.33] : [20, 16, 20, 0, 0])
     // A Form's start under a bar (iOS 26 Settings): a first card 17.67 under it, 40.33 under a header's block; Android none
     const [stack, row, headed, headedRow] = await Promise.all(["stack-start", "stack-start-row", "stack-start-header", "stack-start-header-row"].map((id) => box(page, id)))
     expect(row.top - stack.top).toBeCloseTo(ios ? 17.67 : 0, 1)
@@ -3302,10 +3302,10 @@ for (const platform of ["ios", "android"] as const) {
       expect(inset.fill).not.toBe("rgba(0, 0, 0, 0)")
       expect(inset.radius).toBe("26px")
     } else {
-      // Android's plain list as before: no card, its text 21 in; inset a 16dp card
+      // Android's plain list: no card, its text 20 in; inset a 16dp card
       expect(plain.radius).toBe("0px")
-      expect(texts.ben).toBeCloseTo(21, 0)
-      expect(texts.load).toBeCloseTo(21, 0)
+      expect(texts.ben).toBeCloseTo(20, 0)
+      expect(texts.load).toBeCloseTo(20, 0)
       expect(inset.radius).toBe("16px")
     }
   })
@@ -7012,7 +7012,7 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await showLateProbes(page)
     await page.getByTestId("foot-count").scrollIntoViewIfNeeded()
-    const side = platform === "ios" ? 20 : 13
+    const side = platform === "ios" ? 20 : 12
     const line = platform === "ios" ? 16 : 18
     const section = await box(page, "foot-count")
     const note = await leafBox(page, "foot-count", "As it shows on your profile, to everyone you match with and to people nearby.")

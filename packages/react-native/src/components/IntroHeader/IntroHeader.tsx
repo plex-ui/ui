@@ -90,8 +90,8 @@ export function IntroHeader({
         : titleDescriptionGap(theme, typeStyle(theme.platform, "title2"), line)
   const childrenGap = theme.length("--intro-header-children-gap", descriptionGap)
   const mediaGap = android ? theme.length("--intro-header-media-gap-android", 16) : theme.length("--intro-header-media-gap", 24)
-  // On the rows' text: Android's list rows keep their text 21 in (List's ANDROID_INSET), iOS's the row inset
-  const inset = align === "text" ? (android ? 21 : theme.length("--list-row-inset", 20)) : 0
+  // On the rows' text: Android's list rows keep their text 20 in (List's ANDROID_TEXT_INSET), iOS's the row inset
+  const inset = align === "text" ? (android ? 20 : theme.length("--list-row-inset", 20)) : 0
   // The text at the start: React Native turns `left` to the right in a right-to-left layout on a phone, the web keeps
   // it left, so there the side is read from the header's direction
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()

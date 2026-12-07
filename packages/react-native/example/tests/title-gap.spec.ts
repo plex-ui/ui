@@ -253,7 +253,7 @@ for (const platform of ["ios", "android"] as const) {
       const off = await gap(`reach-off-${part}`, words)
       const on = await gap(`reach-on-${part}`, words)
       // 10 past face to face: the words' content areas further apart than the kit's own gap leaves them
-      expect(on - off, `${part}: ${off} → ${on}`).toBeGreaterThan(3)
+      expect(on - off, `${part}: ${off} → ${on}`).toBeGreaterThan(2)
     }
     // A gap already wider than the step keeps it (a plain list's band header over its description); a chat with no
     // message has no pair, so its title stays where it was

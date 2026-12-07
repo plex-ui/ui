@@ -636,7 +636,7 @@ function ListActionButton({
       style={[
         styles.row,
         row
-          ? { alignSelf: "stretch", justifyContent: "flex-start", minHeight: android ? 50 : theme.length("--field-row-min-height", 52), paddingHorizontal: android ? 21 : iosRowInset(theme, plain), gap: 8 }
+          ? { alignSelf: "stretch", justifyContent: "flex-start", minHeight: android ? 50 : theme.length("--field-row-min-height", 52), paddingHorizontal: android ? 20 : iosRowInset(theme, plain), gap: 8 }
           : { flexShrink: 0, gap: 4 },
         fill ? { backgroundColor: fill } : null,
         !row && android && pressed && !inert ? { opacity: 0.6 } : null,
