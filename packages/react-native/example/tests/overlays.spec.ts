@@ -37,6 +37,15 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "overlays" })
     await page.getByTestId("open-sheet").click()
     await expect(page.getByTestId("sheet").getByRole("heading", { name: "Share", exact: true })).toBeVisible()
+    if (platform === "android") {
+      // The first block 24 under the bar's row, the Close's ring (a 40 circle in 46), as iOS keeps a sheet's first group
+      await page.waitForTimeout(400)
+      const close = (await page.getByTestId("sheet").getByRole("button", { name: "Close" }).boundingBox())!
+      const first = (await page.getByTestId("sheet").getByRole("button", { name: "Copy link" }).boundingBox())!
+      const avatar = (await page.getByTestId("sheet").getByRole("button").filter({ hasNotText: /Copy|Mail|Close/ }).first().boundingBox())!
+      const ring = close.y + close.height / 2 + 23
+      expect(Math.round(Math.min(avatar.y, first.y) - ring)).toBe(24)
+    }
     await expectOverlay(page, `sheet-${platform}-light.png`)
     // A tap on the dim closes it
     await page.getByTestId("sheet-scrim").click({ position: { x: 20, y: 40 } })

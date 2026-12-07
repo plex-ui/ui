@@ -22,7 +22,7 @@ export const overviewCode = `import { Composer, MentionList } from "@plexui/reac
 
 <ComponentPreview details={<>
   <p>A team&apos;s chat, as the web&apos;s <a href="/components/mention-list">MentionList</a> lists the people in a comment field. Type @ at a word&apos;s start in the <a href="/react-native/components/message#composer">Composer</a> and the people stand over its field, each with their <a href="/react-native/components/avatar">Avatar</a> and a line under the name. An address&apos;s @ opens nothing. As the query is typed, the list keeps the options a word of whose name or <code>keywords</code> it begins. Type # for the channels: a second <code>MentionList</code> round the first, with its own trigger.</p>
-  <p>A press puts the option&apos;s text in place of the trigger and the query (&quot;@Ada Lovelace &quot;), as typing would: the field&apos;s <code>onChangeText</code> hears it, the caret goes after it and the keyboard stays up. Over a Composer the list stands within the composer, over its field and over what it holds (a reply), and rides the keyboard with it. Round a <a href="/react-native/components/textarea">Textarea</a> or an <a href="/react-native/components/input">Input</a>, it stands over the field. In a browser ↑ and ↓ go through the options, scrolling the list to the one they come to, ↩ or ⇥ takes one (↩ sends nothing while the list is open) and Esc closes the list, leaving the text as it is. Held with ⇧, ⌥, ⌃ or ⌘ they are the field&apos;s own (⇧↩ a new line). The field names the list and the option the keys are on (<code>aria-controls</code>, <code>aria-activedescendant</code>), as the web&apos;s does. The list shows only while its field has the focus and takes text: a field left or disabled closes it, and a field with <code>maxLength</code> gets what fits of an option&apos;s text.</p>
+  <p>A press puts the option&apos;s text in place of the trigger and the query (&quot;@Ada Lovelace &quot;), as typing would: the field&apos;s <code>onChangeText</code> hears it, the caret goes after it and the keyboard stays up. Over a Composer the list stands within the composer, joined to it at its width, over its field and over what it holds (a reply), and rides the keyboard with it. Round a Composer in a <a href="/react-native/components/bottom-sheet">BottomSheet</a>&apos;s Footer it counts as the Composer: the footer stays bare and the Composer keeps its own measures. Round a <a href="/react-native/components/textarea">Textarea</a> or an <a href="/react-native/components/input">Input</a>, it stands over the field and the field stays where it is; in a <a href="/react-native/components/list">List</a>&apos;s row it is drawn past the card&apos;s edge, over the rows above. The list is a messenger&apos;s: its rows are a list&apos;s, on the composer&apos;s own surface. On a touch screen no option is lit until a key moves through them, and ↩ stays the field&apos;s until then; with a mouse the first is lit. ↑ and ↓ go through the options, scrolling the list to the one they come to, ↩ or ⇥ takes the lit one (↩ sends nothing then) and Esc closes the list, leaving the text as it is. Held with ⇧, ⌥, ⌃ or ⌘ they are the field&apos;s own (⇧↩ a new line). The field names the list and the option the keys are on (<code>aria-controls</code>, <code>aria-activedescendant</code>), as the web&apos;s does. The list shows only while its field has the focus and takes text: a field left or disabled closes it, and a field with <code>maxLength</code> gets what fits of an option&apos;s text.</p>
 </>} code={overviewCode} previewMinHeight={600}>
   <RNExample demo="mention-list/Overview" />
 </ComponentPreview>
@@ -32,7 +32,7 @@ export const overviewCode = `import { Composer, MentionList } from "@plexui/reac
 | | iOS 27 | Android |
 | --- | --- | --- |
 | Native component | None: a messenger&apos;s mention suggestions over its field | None: a messenger&apos;s mention suggestions over its field |
-| Look | A raised panel of 44pt rows over the field, four and a half shown | A raised panel of 48dp rows over the field, four and a half shown |
+| Look | A list of 44pt rows (32pt pictures) on glass: the Composer&apos;s own over a Composer, at its width and with its corners (20); a popover&apos;s, raised, over another field. Four and a half rows shown | A list of 56dp rows (40dp pictures) in Material&apos;s container: the Composer&apos;s field color over a Composer, at its width and with its corners (28); raised with a shadow over another field. Four and a half rows shown |
 
 ## API
 
@@ -72,6 +72,5 @@ The field keeps its own value: give it `value` and `onChangeText`. In a `ScrollV
 
 ## Styling
 
-- `--mention-list-radius`: the panel&apos;s corners (20)
-- `--menu-gutter`: the room round its options (6)
+- `--mention-list-radius`: the panel&apos;s corners over a Textarea or an Input (20); over a Composer, its field&apos;s
 - `--mention-list-offset`: the gap between the panel and a Textarea or an Input under it (4); over a Composer, the composer&apos;s own gap

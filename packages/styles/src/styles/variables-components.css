@@ -719,6 +719,9 @@
     --comment-pin-radius: var(--radius-2xl);
     --comment-pin-shadow: var(--shadow-300);
     --comment-pin-dimmed-opacity: 0.5;
+    /* Its people overlap by one step of the spacing scale, as a design tool's pins: each initial and the count whole,
+       three pictures of 24 a pin 72 wide (an AvatarGroup elsewhere overlaps by two, --avatar-group-spacing) */
+    --comment-pin-people-spacing: calc(spacing(1) * -1);
     /* Its tones: something in it new to the reader in the info fill, read on the surface, resolved muted */
     --comment-pin-new-background: var(--color-background-info-solid);
     --comment-pin-new-color: var(--color-text-info-solid);

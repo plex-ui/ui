@@ -55,6 +55,13 @@
   height: var(--emoji-picker-search-size, var(--emoji-picker-cell-size));
 }
 
+/* Six tones as wide as the search's cells may not fit beside the hand (a large search, few columns): they narrow
+   to share the row, so none goes under the hand */
+.Tones .Cell {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
 /* The foot under the emoji (`skinTonePicker="swatch"`): the tone's swatch at its end, a line over it */
 .Foot {
   display: flex;

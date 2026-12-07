@@ -67,7 +67,7 @@ const [open, setOpen] = useState(null)
   { prop: "scale", type: "number", default: "1", description: "The box's own scale (a phone drawn smaller), which the pin undoes to keep its size" },
   { prop: "accessibilityLabel", type: "string", description: "Its name: who left it and what it says" },
   { prop: "onPress", type: "() => void", description: "A press, to open its thread. With neither this nor card it is a mark only (role img): the spot of a comment being written" },
-  { prop: "children", type: "ReactNode", description: "The thread's people, two and a count" },
+  { prop: "children", type: "ReactNode", description: "The thread's people, two and a count (an AvatarGroup): they overlap by one step, -4 (--comment-pin-people-spacing), as a design tool's pins, unless the group sets its own spacing" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "The pin's own style; a zIndex holds open or closed" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

@@ -17,7 +17,7 @@ import { Slider, SliderCellContext } from "../Slider/Slider"
 import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } from "../../internal/stackSlot"
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
-import { LiftedCopyContext, PlainRowsContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, iosRowInset, usePlainRows, type RowEnd, type RowFrame } from "../../internal/row"
+import { LiftedCopyContext, ListLiftContext, PlainRowsContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, iosRowInset, usePlainRows, type RowEnd, type RowFrame } from "../../internal/row"
 import { accentText, controlHighlight, dangerText, divider, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -338,6 +338,10 @@ export function List({
     </PlaceContext.Provider>
   ))
   const label = ariaLabel ?? (textOf(header) || undefined)
+  // A part of a row drawn over what stands above it (a MentionList's list): the card draws past its corners meanwhile
+  const [lifts, setLifts] = useState(0)
+  const lift = useCallback((up: boolean) => setLifts((count) => Math.max(0, count + (up ? 1 : -1))), [])
+  const unclip = lifts > 0 ? styles.unclipped : null
   if (theme.isAndroid) {
     // A plain list has no card: its rows run across the screen in the cards' color (so a divider shows in dark mode
     // too), and its header is a band of the grouped canvas across them, 14sp Medium in the secondary label 16 in
@@ -346,7 +350,7 @@ export function List({
     return (
       <IndentContext.Provider value={0}>
       <View ref={host} onLayout={relayout} testID={testID} style={style}>
-        <View style={plain ? { backgroundColor: theme.colors.groupedSurface } : [styles.androidCard, { backgroundColor: fill }]}>
+        <View style={plain ? { backgroundColor: theme.colors.groupedSurface } : [styles.androidCard, { backgroundColor: fill }, unclip]}>
           {header == null && action == null ? null : plain ? (
             <View style={[styles.androidBand, action != null ? styles.androidBandRow : null, { backgroundColor: band }]}>
               {header != null ? (
@@ -396,7 +400,9 @@ export function List({
           ) : null}
           <View accessibilityRole="list" aria-label={label}>
             <PlainRowsContext.Provider value={false}>
-              <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+              <ListLiftContext.Provider value={lift}>
+                <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+              </ListLiftContext.Provider>
             </PlainRowsContext.Provider>
           </View>
         </View>
@@ -493,10 +499,12 @@ export function List({
         accessibilityRole="list"
         aria-label={label}
         // A plain list's rows on the screen's own background, no card
-        style={plainRows ? null : [styles.iosGroup, { borderRadius: corner, backgroundColor: fill }]}
+        style={plainRows ? null : [styles.iosGroup, { borderRadius: corner, backgroundColor: fill }, unclip]}
       >
         <PlainRowsContext.Provider value={plainRows}>
-          <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+          <ListLiftContext.Provider value={lift}>
+            <ListOptionsContext.Provider value={options}>{body}</ListOptionsContext.Provider>
+          </ListLiftContext.Provider>
         </PlainRowsContext.Provider>
       </View>
       {footerAction != null ? (
@@ -2225,6 +2233,7 @@ const styles = StyleSheet.create({
   // Android's picker row draws no mark: the menu's anchor at the row's end, the row placing the menu
   pickerAnchor: { width: 0, height: 22 },
   iosGroup: { overflow: "hidden", borderCurve: "continuous" },
+  unclipped: { overflow: "visible", zIndex: 1 },
   iosMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", alignSelf: "stretch" },
   iosText: { flex: 1, minWidth: 0 },
   // Beside a field that fills the end the label keeps its own width

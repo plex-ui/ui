@@ -1,6 +1,7 @@
 import { createContext, Fragment, isValidElement, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react"
 import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, View, type GestureResponderEvent, type PressableProps, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
+import { iosRowInset, usePlainRows } from "../../internal/row"
 import Svg, { Circle } from "react-native-svg"
 import { flattenChildren } from "../../internal/children"
 import { Glass, useAndroidClear } from "../../internal/Glass"
@@ -575,6 +576,8 @@ function ListActionButton({
 }: ButtonProps & { place: ListAction }) {
   const theme = useTheme()
   const android = theme.isAndroid
+  // In iOS's plain list a row's words stand at the screen's margin, as its other rows' do
+  const plain = usePlainRows()
   const [pressed, setPressed] = useState(false)
   const inert = disabled || inertProp
   const row = place === "row"
@@ -633,7 +636,7 @@ function ListActionButton({
       style={[
         styles.row,
         row
-          ? { alignSelf: "stretch", justifyContent: "flex-start", minHeight: android ? 50 : theme.length("--field-row-min-height", 52), paddingHorizontal: android ? 21 : theme.length("--list-row-inset", 20), gap: 8 }
+          ? { alignSelf: "stretch", justifyContent: "flex-start", minHeight: android ? 50 : theme.length("--field-row-min-height", 52), paddingHorizontal: android ? 21 : iosRowInset(theme, plain), gap: 8 }
           : { flexShrink: 0, gap: 4 },
         fill ? { backgroundColor: fill } : null,
         !row && android && pressed && !inert ? { opacity: 0.6 } : null,

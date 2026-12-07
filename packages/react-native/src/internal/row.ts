@@ -131,6 +131,12 @@ export function rowHint(row: RowAction | null, described: { id?: string; props: 
 export const LiftedCopyContext = createContext<((row: boolean) => void) | null>(null)
 
 /**
+ * A part in a List's row that draws over what stands above it (a MentionList's list over its field): while it is up the
+ * list's card draws past its own corners, so the part is not cut at the card's edge. Not part of the API.
+ */
+export const ListLiftContext = createContext<((up: boolean) => void) | null>(null)
+
+/**
  * Rows in iOS's plain list (`List surface="plain"`): across the screen on its background, no card, as Mail's and
  * Messages' lists stand. Their text starts at the screen's margin and their hairlines run to the screen's edge.
  */

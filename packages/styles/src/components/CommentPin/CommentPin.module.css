@@ -11,8 +11,9 @@
   --comment-pin-shift-x: 0%;
   --comment-pin-shift-y: -100%;
   --comment-pin-origin: left bottom;
-  /* The people's rings are its fill, which they stand in */
+  /* The people's rings are its fill, which they stand in; they overlap by a step */
   --avatar-group-cutout-color: var(--comment-pin-background-shown);
+  --avatar-group-spacing: var(--comment-pin-people-spacing);
 
   position: absolute;
   box-sizing: border-box;

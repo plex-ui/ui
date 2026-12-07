@@ -4,7 +4,7 @@ import { useFocusRing } from "../../internal/focusRing"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { AvatarRingContext } from "../Avatar/Avatar"
+import { AvatarRingContext, AvatarSpacingContext } from "../Avatar/Avatar"
 import { Text } from "../Text/Text"
 
 /** A comment's state for its reader: something in it new, all of it read, or its thread resolved */
@@ -82,6 +82,7 @@ function pinLook(theme: Theme, tone: CommentPinTone) {
     size: COMMENT_PIN.size,
     reach: theme.isAndroid ? 48 : 44,
     padding: theme.length("--comment-pin-padding", 4),
+    people: theme.length("--comment-pin-people-spacing", -4),
     radius: theme.length("--comment-pin-radius", 16),
     shadow: typeof shadow === "string" ? shadow : undefined,
     dimmed: theme.length("--comment-pin-dimmed-opacity", 0.5),
@@ -209,13 +210,15 @@ export function CommentPin({
       style={[StyleSheet.absoluteFill, { margin: -(width + gap), borderWidth: width, borderColor: color }, cornersOf(corner, look.radius + width + gap, swapped)]}
     />
   )
-  // The people's rings are the pin's fill, which they stand in
+  // The people's rings are the pin's fill, which they stand in; they overlap by a step, as a design tool's pins
   const shown = (
     <AvatarRingContext.Provider value={look.background}>
-      {people}
-      {content}
-      {selected ? ring(look.ring.width, look.ring.color, 0) : null}
-      {focus.shown ? ring(2, look.focus, 2) : null}
+      <AvatarSpacingContext.Provider value={look.people}>
+        {people}
+        {content}
+        {selected ? ring(look.ring.width, look.ring.color, 0) : null}
+        {focus.shown ? ring(2, look.focus, 2) : null}
+      </AvatarSpacingContext.Provider>
     </AvatarRingContext.Provider>
   )
 

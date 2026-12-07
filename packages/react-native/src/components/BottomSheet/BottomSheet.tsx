@@ -1,5 +1,5 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
-import { InSheetContext, OWN_FOOT_PARTS, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
+import { InSheetContext, ownsFoot, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
 import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -793,6 +793,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const scrollLink = useMemo(() => ({ report: reportScroll, own: () => ownContent(screen) }), [reportScroll, ownContent, screen])
   // The Android bar's height: 69 with a title on one line, a line more when it wraps to a second
   const [androidBarHeight, setAndroidBarHeight] = useState(ANDROID_BAR_HEIGHT)
+  // The first block 24 under the bar's row (its Close's ring), as iOS keeps a sheet's first group under its bar:
+  // the bar's room under its row (11) given back, `--bottom-sheet-android-content-gap` under the row
+  const androidContentTop = androidBarHeight - ANDROID_BAR_UNDER + theme.length("--bottom-sheet-android-content-gap", 24)
   // The footer's actions, over its bottom padding: the web's layout events miss a change of padding alone, so the
   // footer's height is its actions' and the padding it stands on now
   const [footerTop, setFooterTop] = useState(0)
@@ -952,8 +955,9 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   // Android's footer stands 12 over the navigation bar and the keyboard; iOS 26's 16 over the keyboard, else concentric
   // with the screen's corners, at least 2 over the home indicator. The keyboard's rise passes the rest from where it
   // reaches it, as a view on the keyboard layout guide, so a keyboard on its way moves nothing until it gets there
-  // A footer of a part that stands by its own measures (a Composer) is bare: the keyboard's room alone under it
-  const bareFooter = footer != null && Children.toArray(footer.props.children).some((child) => isValidElement(child) && OWN_FOOT_PARTS.has(child.type as object))
+  // A footer of a part that stands by its own measures (a Composer, in a MentionList too) is bare: the keyboard's room
+  // alone under it
+  const bareFooter = footer != null && Children.toArray(footer.props.children).some(ownsFoot)
   // On Android a Composer at rest stands over the navigation bar by itself; with a phone's keyboard up it keeps only its
   // gap, so the sheet clears the navigation bar and the keyboard under it. Over the keyboard drawn on the web it counts
   // the inset again itself
@@ -975,7 +979,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
     ? null
     : gripInContent
       ? (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height
-      : (appTop ?? (android ? androidBarHeight + 2 : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32)))
+      : (appTop ?? (android ? androidContentTop : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32)))
   const iosContent = {
     paddingTop: drawer ? drawerBottom : searching ? IOS_SEARCH_TOP : bleed ? 0 : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
     // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
@@ -1081,8 +1085,8 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
                 styles.androidContent,
                 // A screen whose gutter is Material's compact 16 sets it with --bottom-sheet-android-padding-inline
                 { paddingHorizontal: androidInline },
-                // 2 under the bar: 71 under a one-line title; a hero's media from the sheet's top
-                bleed ? { paddingTop: 0 } : bar ? { paddingTop: androidBarHeight + 2 } : null,
+                // 24 under the bar's row: 82 under a one-line title; a hero's media from the sheet's top
+                bleed ? { paddingTop: 0 } : bar ? { paddingTop: androidContentTop } : null,
                 // Over a footer: 8 above its height, which reaches over the sheet's bottom padding
                 footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
               ]
@@ -2131,7 +2135,9 @@ function SheetBarFade({ fill, shown, corners }: { fill: string; shown: boolean; 
 export const BottomSheet = Object.assign(BottomSheetRoot, { Footer: BottomSheetFooter, Page: BottomSheetPage, Toolbar: BottomSheetToolbar })
 
 /** An Android sheet's bar: Close's 46dp circle 12 under the top edge and 11 over the bar's end. */
-const ANDROID_BAR_HEIGHT = 12 + 46 + 11
+/** The Android bar's room under its row (the Close's 46, a 40 circle in its ring). */
+const ANDROID_BAR_UNDER = 11
+const ANDROID_BAR_HEIGHT = 12 + 46 + ANDROID_BAR_UNDER
 
 const styles = StyleSheet.create({
   bottom: { flex: 1, justifyContent: "flex-end", alignItems: "center" },
@@ -2149,7 +2155,7 @@ const styles = StyleSheet.create({
   zoom: { position: "absolute", overflow: "hidden", borderCurve: "continuous" },
   // The bar: 46dp circles 12 under the top edge and 12 from the sides, 11 under them; with no title the top 8 of the
   // sheet's padding
-  androidBar: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, flexDirection: "row", alignItems: "center", paddingTop: 12, paddingBottom: 11, paddingHorizontal: 12, gap: 6 },
+  androidBar: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1, flexDirection: "row", alignItems: "center", paddingTop: 12, paddingBottom: ANDROID_BAR_UNDER, paddingHorizontal: 12, gap: 6 },
   androidBarFade: { position: "absolute", top: 0, left: 0, right: 0, bottom: -12 },
   androidCircle: { width: 46, height: 46 },
   androidTrailing: { minWidth: 46, height: 46, alignItems: "flex-end", justifyContent: "center" },
@@ -2165,8 +2171,8 @@ const styles = StyleSheet.create({
   heroBackdrop: { position: "absolute", bottom: 0, overflow: "hidden" },
   // A point past the media's foot, which clips it: a box ending inside a pixel leaves no row of the picture under it
   heroFade: { position: "absolute", left: 0, right: 0, bottom: -1 },
-  // The content 12 from the sides (as a page's groups), 16 over the navigation bar; under a bar 13 under its circles
-  // (71 from the sheet's top, 2 under the bar)
+  // The content 12 from the sides (as a page's groups), 16 over the navigation bar; under a bar 24 under its row
+  // (82 from the sheet's top, `--bottom-sheet-android-content-gap`)
   androidContent: { paddingHorizontal: 12, paddingTop: 4, paddingBottom: 16 },
   iosFooter: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1, gap: 8, paddingTop: 12 },
   // A Composer's own sides and foot: the footer adds none

@@ -410,6 +410,9 @@ const AvatarCutContext = createContext<{ x: number; y: number; r: number } | nul
 /** The fill a group stands on where it is not the screen's (a comment pin's): its rings' color unless it sets its own */
 export const AvatarRingContext = createContext<string | null>(null)
 
+/** How far a group's avatars overlap where it stands (a comment pin's, one step): its spacing unless it sets its own */
+export const AvatarSpacingContext = createContext<number | null>(null)
+
 /**
  * The picture. Android fades it in over `fade` ms, linear, once it has loaded: a device's Image does it itself (its
  * own fade is 300ms), elsewhere the picture's opacity runs. Left out, the platform's own way stays.
@@ -450,7 +453,7 @@ export type AvatarGroupProps = {
    * who reacted stand in its menu
    */
   cutoutColor?: string
-  /** How far each avatar stands from the end of the one before it: negative, they overlap. @default -8 (`--avatar-group-spacing`) */
+  /** How far each avatar stands from the end of the one before it: negative, they overlap. @default -8 (`--avatar-group-spacing`); -4 in a comment pin (`--comment-pin-people-spacing`) */
   spacing?: number
   /** The width of the cut round each avatar. @default 3 (`--avatar-group-cutout-width`) */
   cutoutWidth?: number
@@ -467,9 +470,10 @@ export type AvatarGroupProps = {
 export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: spacingProp, cutoutWidth, accessibilityLabel, testID, style }: AvatarGroupProps) {
   const theme = useTheme()
   const standsOn = useContext(AvatarRingContext)
+  const spacedBy = useContext(AvatarSpacingContext)
   const size = sizeProp ?? theme.length("--avatar-size", 28)
   const cutout = cutoutWidth ?? theme.length("--avatar-group-cutout-width", 3)
-  const spacing = spacingProp ?? theme.length("--avatar-group-spacing", -8)
+  const spacing = spacingProp ?? spacedBy ?? theme.length("--avatar-group-spacing", -8)
   const items = Children.toArray(children).filter(isValidElement)
   // Each after the first lies under the one before it by the overlap and the cut round that one: a count of the rest
   // stands its text in the middle of what shows (an Avatar's `overflowCount`), its "+" never covered

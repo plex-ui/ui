@@ -1,6 +1,9 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react"
 import { Platform, ScrollView, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
+import { Glass } from "../../internal/Glass"
 import { MentionFieldContext, type FieldSelection, type KeyModifiers, type MentionFieldHandle, type MentionFieldHooks } from "../../internal/mentionField"
+import { ListLiftContext } from "../../internal/row"
+import { FOOT_WRAPPERS } from "../BottomSheet/context"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
 import { Avatar, type AvatarColor, type AvatarVariant } from "../Avatar/Avatar"
@@ -79,13 +82,25 @@ export type MentionListProps = {
 
 type Caret = { focus?: () => void; setSelection?: (start: number, end: number) => void; setSelectionRange?: (start: number, end: number) => void }
 
+/** A browser with a mouse (or a trackpad): its list lights its first option at once, for ↩ to take, as the web's does. */
+const finePointer = () => {
+  if (Platform.OS !== "web") return false
+  const matchMedia = (globalThis as { matchMedia?: (query: string) => { matches: boolean } }).matchMedia
+  return typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches
+}
+
 /**
  * A list over a field for what is typed after a trigger, as @plexui/ui's MentionList: @ for the people to mention, # or
  * / for the app's own. It shows as the trigger is typed at a word's start, the options its query finds; a press puts
- * the option's text in place of the trigger and query, as typed, the caret after it and the keyboard up. Over a
- * Composer it stands within the composer over what it holds (a reply), moving with it over the keyboard; over a
- * Textarea or an Input, over the field. In a browser ↑ and ↓ go through the options, ↩ or ⇥ takes one, Esc closes the
- * list and leaves the text as it is. The field keeps its own value (`value` and `onChangeText`).
+ * the option's text in place of the trigger and query, as typed, the caret after it and the keyboard up.
+ *
+ * It is a messenger's list: its rows a list's (44 with a picture of 32 on iOS, 56 with one of 40 on Android), on the
+ * composer's own surface (iOS's glass, Material's container). Over a Composer it is joined to it at its width, within
+ * the composer over what it holds (a reply), moving with it over the keyboard; over a Textarea or an Input it stands
+ * over the field, the field staying where it is (in a List's row too, drawn past the card's edge). On a touch screen no
+ * option is lit until a key moves through them; with a mouse the first is. ↑ and ↓ go through the options, ↩ or ⇥
+ * takes the lit one, Esc closes the list and leaves the text as it is. The field keeps its own value (`value` and
+ * `onChangeText`).
  */
 export function MentionList({
   children,
@@ -119,6 +134,10 @@ export function MentionList({
   // The field has the focus and takes text: a list over a field one left, or a disabled one, is gone
   const [focused, setFocused] = useState(false)
   const [editable, setEditable] = useState(true)
+  // An option is lit (the keys' one, for ↩): at once with a mouse; on a touch screen once a key moves through them
+  const [fine] = useState(finePointer)
+  const [keyed, setKeyed] = useState(false)
+  const lit = fine || keyed
 
   // While the field is left, the query is no one's: none for onQueryChange
   const match = useMemo(() => (focused && selection && selection.start === selection.end ? mentionMatch(text, selection.start, trigger) : null), [focused, text, selection, trigger])
@@ -139,6 +158,7 @@ export function MentionList({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the list follows the field's text
     setActive(0)
+    setKeyed(false)
     setDismissed((was) => (was != null && start !== was ? null : was))
   }, [start, query])
 
@@ -176,18 +196,22 @@ export function MentionList({
   }
 
   // The field's hooks read the list as it is now
-  const latest = useRef({ open, shown, current, match, take })
-  latest.current = { open, shown, current, match, take }
+  const latest = useRef({ open, shown, current, match, take, lit })
+  latest.current = { open, shown, current, match, take, lit }
   const keyDown = (key: string, held: KeyModifiers = {}) => {
     const now = latest.current
     if (!now.open || !now.match) return false
     // ⇧↩ stays a new line and ⇧⇥ goes back; a held ⌥ or ⌘ arrow moves the caret
     const alone = !held.shiftKey && !held.altKey && !held.ctrlKey && !held.metaKey
     if (!alone && key !== "Escape") return false
-    if (key === "ArrowDown") step((now.current + 1) % now.shown.length)
-    else if (key === "ArrowUp") step((now.current - 1 + now.shown.length) % now.shown.length)
-    else if (key === "Enter" || key === "Tab") now.take(now.shown[now.current])
-    else if (key === "Escape") setDismissed(now.match.start)
+    // The first key lights the first option (↓) or the last (↑) where none is lit yet
+    if (key === "ArrowDown") step(now.lit ? (now.current + 1) % now.shown.length : 0)
+    else if (key === "ArrowUp") step(now.lit ? (now.current - 1 + now.shown.length) % now.shown.length : now.shown.length - 1)
+    else if (key === "Enter" || key === "Tab") {
+      // None lit, ↩ is the field's (a new line, a send)
+      if (!now.lit) return false
+      now.take(now.shown[now.current])
+    } else if (key === "Escape") setDismissed(now.match.start)
     else return false
     return true
   }
@@ -199,6 +223,7 @@ export function MentionList({
   const stepped = useRef(false)
   const step = (index: number) => {
     stepped.current = true
+    setKeyed(true)
     setActive(index)
   }
   useEffect(() => {
@@ -221,7 +246,8 @@ export function MentionList({
     if (node.tagName === "INPUT") node.setAttribute("role", "combobox")
     node.setAttribute("aria-expanded", "true")
     node.setAttribute("aria-controls", `${id}-list`)
-    node.setAttribute("aria-activedescendant", optionId(current))
+    if (lit) node.setAttribute("aria-activedescendant", optionId(current))
+    else node.removeAttribute("aria-activedescendant")
     return () => {
       // Another list round the field may name its own by now
       if (node.getAttribute("aria-controls") !== `${id}-list`) return
@@ -230,22 +256,45 @@ export function MentionList({
       node.removeAttribute("aria-activedescendant")
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, current, id])
+  }, [open, current, id, lit])
 
-  // The menu's surface and rows, as the web's list draws its menu
-  const gutter = theme.length("--menu-gutter", 6)
-  const radius = theme.length("--mention-list-radius", 20)
-  const row = theme.isAndroid ? 48 : 44
+  // Over a field in a List's row the list stands over the rows above it: the card draws past its corners meanwhile
+  const lift = useContext(ListLiftContext)
+  const over = open && !hosted
+  useEffect(() => {
+    if (!over || !lift) return
+    lift(true)
+    return () => lift(false)
+  }, [over, lift])
+
+  // A messenger's list: a list's rows on the composer's surface, iOS's glass or Material's container. Over a Composer
+  // it takes the field's corners (20 on iOS, 28 on Android) and its fill, no shadow of its own on Android; over another
+  // field it stands raised, `--mention-list-radius`
+  const android = theme.isAndroid
+  const radius = hosted ? (android ? 28 : 20) : theme.length("--mention-list-radius", 20)
+  const row = android ? 56 : 44
+  const picture = android ? 40 : 32
   const web = Platform.OS === "web"
+  const surface: ViewStyle = android
+    ? {
+        borderRadius: radius,
+        backgroundColor: hosted ? theme.color("--composer-field-background", theme.material.surfaceContainer) : theme.material.surfaceContainer,
+        boxShadow: hosted ? undefined : (theme.token("--shadow-300") as string | undefined),
+      }
+    : { borderRadius: radius }
+  const Surface = android ? View : Glass
   const panel = open ? (
-    <View
+    <Surface
+      // Over a Composer the field's own glass; over another field a popover's, raised and thicker, so the rows under it
+      // do not read through
+      {...(android ? null : hosted ? { radius } : { radius, elevation: "raised" as const, fillToken: "--popover-mobile-background", shadowToken: "--menu-shadow" })}
       role={web ? ("listbox" as never) : "list"}
       nativeID={`${id}-list`}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
       // A browser's press on the list takes no focus from the field: it stays where the typing is, the list open
       {...((web ? { onMouseDown: (event: { preventDefault: () => void }) => event.preventDefault() } : null) as object)}
-      style={[{ padding: gutter, borderRadius: radius, backgroundColor: theme.colors.surfaceElevated, boxShadow: theme.token("--shadow-300") as string | undefined }, style]}
+      style={[surface, style]}
     >
       <ScrollView
         ref={scroll}
@@ -258,15 +307,15 @@ export function MentionList({
         onLayout={(event) => {
           view.current.height = event.nativeEvent.layout.height
         }}
-        style={{ maxHeight: (rowHeight ?? row) * 4.5 }}
+        style={{ maxHeight: (rowHeight ?? row) * 4.5, borderRadius: radius, overflow: "hidden" }}
       >
         {shown.map((item, index) => (
           <Pressable
             key={item.id}
             role={web ? "option" : "button"}
             accessibilityLabel={item.description ? `${item.label}, ${item.description}` : item.label}
-            accessibilityState={{ disabled: !!item.disabled, selected: web ? index === current : undefined }}
-            aria-selected={web ? index === current : undefined}
+            accessibilityState={{ disabled: !!item.disabled, selected: web && lit ? index === current : undefined }}
+            aria-selected={web && lit ? index === current : undefined}
             disabled={item.disabled}
             // The field keeps the focus: a press on an option takes none from it
             focusable={false}
@@ -278,31 +327,30 @@ export function MentionList({
               if (index === 0) setRowHeight(height)
             }}
             // A pointer moved over an option makes it the keys' one; a list that comes in under a still pointer does not
-            {...((web ? { onMouseMove: () => (index === latest.current.current ? undefined : setActive(index)) } : null) as object)}
+            {...((web ? { onMouseMove: () => (index === latest.current.current && latest.current.lit ? undefined : (setKeyed(true), setActive(index))) } : null) as object)}
             testID={testID ? `${testID}-option-${index}` : undefined}
             style={({ pressed }) => [
               {
                 minHeight: row,
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 12,
-                paddingHorizontal: 10,
+                gap: android ? 16 : 12,
+                paddingHorizontal: 16,
                 paddingVertical: 6,
-                borderRadius: Math.max(0, radius - gutter),
                 opacity: item.disabled ? 0.4 : 1,
               },
-              pressed || (web && index === current) ? { backgroundColor: theme.color("--color-background-secondary-soft-alpha") } : null,
+              pressed || (lit && index === current) ? { backgroundColor: theme.color("--color-background-secondary-soft-alpha") } : null,
             ]}
           >
             {item.start != null ? (
-              <View aria-hidden style={styles.start}>
+              <View aria-hidden style={[styles.start, { width: picture, height: picture }]}>
                 <IconDefaultsProvider size={24} color={theme.colors.textSecondary}>
                   {item.start}
                 </IconDefaultsProvider>
               </View>
             ) : item.avatar ? (
-              <View aria-hidden style={styles.start}>
-                <Avatar size={32} name={item.avatar.name ?? item.label} imageUrl={item.avatar.imageUrl} source={item.avatar.source} person={item.avatar.person} color={item.avatar.color} variant={item.avatar.variant} gradient={item.avatar.gradient} initials={item.avatar.initials} />
+              <View aria-hidden style={[styles.start, { width: picture, height: picture }]}>
+                <Avatar size={picture} name={item.avatar.name ?? item.label} imageUrl={item.avatar.imageUrl} source={item.avatar.source} person={item.avatar.person} color={item.avatar.color} variant={item.avatar.variant} gradient={item.avatar.gradient} initials={item.avatar.initials} />
               </View>
             ) : null}
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -316,7 +364,7 @@ export function MentionList({
           </Pressable>
         ))}
       </ScrollView>
-    </View>
+    </Surface>
   ) : null
 
   // The field's hooks stay the same while it lives; the list's panel goes with them, drawn anew as it changes
@@ -356,9 +404,10 @@ export function MentionList({
       {hosted ? (
         children
       ) : (
-        <View>
-          {panel != null ? <View style={{ marginBottom: theme.length("--mention-list-offset", 4) }}>{panel}</View> : null}
+        // Over the field, the field staying where it is: the list stands on the field's top, past what holds it
+        <View style={styles.around}>
           {children}
+          {panel != null ? <View style={[styles.over, { marginBottom: theme.length("--mention-list-offset", 4) }]}>{panel}</View> : null}
         </View>
       )}
     </MentionFieldContext.Provider>
@@ -366,5 +415,10 @@ export function MentionList({
 }
 
 const styles = StyleSheet.create({
-  start: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  start: { alignItems: "center", justifyContent: "center" },
+  around: { position: "relative", zIndex: 1 },
+  over: { position: "absolute", left: 0, right: 0, bottom: "100%", zIndex: 1 },
 })
+
+// Round a Composer in a sheet's Footer it counts as the Composer: the footer bare, the Composer laid out by its own measures
+FOOT_WRAPPERS.add(MentionList)

@@ -1331,6 +1331,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--comment-pin-radius": "var(--radius-2xl)",
       "--comment-pin-shadow": "var(--shadow-300)",
       "--comment-pin-dimmed-opacity": "0.5",
+      "--comment-pin-people-spacing": "calc(spacing(1) * -1)",
       "--comment-pin-new-background": "var(--color-background-info-solid)",
       "--comment-pin-new-color": "var(--color-text-info-solid)",
       "--comment-pin-read-background": "var(--color-surface)",
@@ -1853,7 +1854,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1669,
+    "order": 1670,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1885,7 +1886,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1690,
+    "order": 1691,
     "when": {
       "maxWidth": 767
     },
@@ -1917,7 +1918,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1706,
+    "order": 1707,
     "when": {
       "maxWidth": 767
     },
@@ -1965,7 +1966,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1738,
+    "order": 1739,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1982,7 +1983,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1742,
+    "order": 1743,
     "when": {
       "scheme": "dark"
     },
@@ -2002,7 +2003,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1753,
+    "order": 1754,
     "when": {
       "maxWidth": 767
     },
@@ -2019,7 +2020,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1780,
+    "order": 1781,
     "when": {
       "maxWidth": 767
     },
@@ -2512,7 +2513,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2353,
+    "order": 2354,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2530,7 +2531,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2354,
+    "order": 2355,
     "when": {
       "maxWidth": 575
     },
@@ -3275,6 +3276,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--comment-pin-new-background": "#0285ff",
     "--comment-pin-new-color": "#ffffff",
     "--comment-pin-padding": 4,
+    "--comment-pin-people-spacing": -4,
     "--comment-pin-radius": 16,
     "--comment-pin-read-background": "#ffffff",
     "--comment-pin-read-color": "#0d0d0d",
@@ -5251,6 +5253,7 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--comment-pin-new-background": "#0285ff",
     "--comment-pin-new-color": "#ffffff",
     "--comment-pin-padding": 4,
+    "--comment-pin-people-spacing": -4,
     "--comment-pin-radius": 16,
     "--comment-pin-read-background": "#212121",
     "--comment-pin-read-color": "#ffffff",

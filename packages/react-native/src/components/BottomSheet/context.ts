@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { Children, createContext, isValidElement, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native"
 
 /**
@@ -10,6 +10,19 @@ import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 
  * on a bare footer, with no side or bottom padding of its own, the keyboard's room still under them. Not part of the API.
  */
 export const OWN_FOOT_PARTS = new WeakSet<object>()
+
+/**
+ * Parts round a field that lay it out as it is (a MentionList round a Composer): in a sheet's Footer they count as the
+ * part they hold. Not part of the API.
+ */
+export const FOOT_WRAPPERS = new WeakSet<object>()
+
+/** A footer's child that stands by its own measures: an own-foot part, or one held in a wrapper that keeps it so. */
+export function ownsFoot(child: ReactNode): boolean {
+  if (!isValidElement(child)) return false
+  if (OWN_FOOT_PARTS.has(child.type as object)) return true
+  return FOOT_WRAPPERS.has(child.type as object) && Children.toArray((child.props as { children?: ReactNode }).children).some(ownsFoot)
+}
 
 export const InSheetContext = createContext(false)
 

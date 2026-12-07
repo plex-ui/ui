@@ -2845,6 +2845,8 @@ for (const platform of ["ios", "android"] as const) {
       return [look.borderTopLeftRadius, look.borderTopRightRadius, look.borderBottomLeftRadius, look.borderBottomRightRadius]
     })
     expect(radii).toEqual(["16px", "16px", "16px", "0px"])
+    // Its people overlap by a step (-4), as a design tool's pins: two pictures of 24 and a count, a pin 72 wide
+    expect(Math.round((await box(page, "pin-title")).width)).toBe(72)
     // Tones: new in the info fill, read on the surface, resolved muted; the draft a mark
     const fill = (id: string) => page.getByTestId(`pin-${id}`).evaluate((pin) => getComputedStyle(pin).backgroundColor)
     const [fresh, read, resolved] = [await fill("title"), await fill("button"), await fill("list")]
@@ -3006,6 +3008,50 @@ for (const platform of ["ios", "android"] as const) {
     await input.press("Enter")
     await expect(input).toHaveValue("@Chloé Martin ")
     await expect(page.getByTestId("mention-sent")).toHaveText("Sent 0")
+  })
+  test(`mention list over a field in a list's card: over the rows above it, the field where it was, its rows a list's (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const field = page.getByTestId("mention-card-field").locator("textarea")
+    await field.scrollIntoViewIfNeeded()
+    await field.click()
+    const before = await box(page, "mention-card-field")
+    await field.pressSequentially("@")
+    const list = page.getByTestId("mention-card")
+    await expect(list).toBeVisible()
+    // The field stays where it was; the list stands on its top, over the rows above it
+    const [after, panel] = [await box(page, "mention-card-field"), await box(page, "mention-card")]
+    expect(Math.abs(after.y - before.y)).toBeLessThan(0.5)
+    expect(panel.y + panel.height).toBeLessThanOrEqual(after.y)
+    // Not cut at the card's edge: its top, over the list's header, is the list's own
+    const seen = await list.evaluate((node) => {
+      const r = node.getBoundingClientRect()
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + 6)
+      return node.contains(at)
+    })
+    expect(seen).toBe(true)
+    // Its rows a list's, a name and its line under it: 54 on iOS (6 over and under), Material's 56 on Android
+    expect(Math.round((await box(page, "mention-card-option-0")).height)).toBe(platform === "ios" ? 54 : 56)
+    await page.getByTestId("mention-card-option-1").click()
+    await expect(field).toHaveValue("@Ben Ito ")
+    await expect(list).toHaveCount(0)
+  })
+  test(`a reply's Composer in a MentionList in a sheet's footer stands by its own measures, as alone (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("open-mention-sheet").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-mention-sheet").click()
+    const composer = page.getByTestId("mention-sheet-composer")
+    await expect(composer).toBeVisible()
+    await page.waitForTimeout(600)
+    // The footer is bare: the composer runs the sheet's width, its own sides inside it
+    const width = await composer.evaluate((node) => {
+      let sheet: HTMLElement | null = node as HTMLElement
+      while (sheet && sheet.getAttribute("data-testid") !== "mention-sheet") sheet = sheet.parentElement
+      const panel = sheet!.getBoundingClientRect()
+      return { composer: node.getBoundingClientRect().width, sheet: panel.width }
+    })
+    expect(Math.abs(width.composer - width.sheet)).toBeLessThan(1)
   })
   test(`a held row's lifted copy: its card as tall as the copy, at the row's top, no separator in it (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
@@ -3238,7 +3284,7 @@ for (const platform of ["ios", "android"] as const) {
         const node = [...root.querySelectorAll<HTMLElement>("*")].find((each) => each.childElementCount === 0 && each.textContent === text)!
         return node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft) - frame.left
       }
-      return { header: at("Today"), ben: at("Ben Ito"), footer: at("Three comments") }
+      return { header: at("Today"), ben: at("Ben Ito"), load: at("Load earlier"), footer: at("Three comments") }
     })
     const inset = await read("inset-list")
     if (platform === "ios") {
@@ -3246,12 +3292,12 @@ for (const platform of ["ios", "android"] as const) {
       expect(plain.fill).toBe("rgba(0, 0, 0, 0)")
       expect(plain.radius).toBe("0px")
       expect(plain.width).toBeCloseTo(0, 0)
-      // The text, the header and the footer at the screen's margin, 16
-      for (const at of [texts.header, texts.ben, texts.footer]) expect(at).toBeCloseTo(16, 0)
-      // Two hairlines, from the text to the screen's edge
-      expect(plain.lines.length).toBe(2)
+      // The text, a button row's words, the header and the footer at the screen's margin, 16
+      for (const at of [texts.header, texts.ben, texts.load, texts.footer]) expect(at).toBeCloseTo(16, 0)
+      // Three hairlines, from the text to the screen's edge, the button row's too
+      expect(plain.lines.length).toBe(3)
       for (const line of plain.lines) expect(line.right).toBeCloseTo(0, 0)
-      expect(plain.lines[1].left).toBeCloseTo(16, 0)
+      for (const line of plain.lines.slice(1)) expect(line.left).toBeCloseTo(16, 0)
       // Inset: today's card in the plain secondary gray, 26 round, its text 20 in
       expect(inset.fill).not.toBe("rgba(0, 0, 0, 0)")
       expect(inset.radius).toBe("26px")
@@ -3259,6 +3305,7 @@ for (const platform of ["ios", "android"] as const) {
       // Android's plain list as before: no card, its text 21 in; inset a 16dp card
       expect(plain.radius).toBe("0px")
       expect(texts.ben).toBeCloseTo(21, 0)
+      expect(texts.load).toBeCloseTo(21, 0)
       expect(inset.radius).toBe("16px")
     }
   })
@@ -7099,3 +7146,30 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("composer-attachment-sent")).toHaveText("Sent 1")
   })
 }
+
+test("mention list on a touch screen: no option lit until a key moves through them, ↩ the field's till then", async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })
+  const page = await context.newPage()
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
+  const field = page.getByTestId("mention-card-field").locator("textarea")
+  await field.scrollIntoViewIfNeeded()
+  await field.click()
+  await field.pressSequentially("@")
+  const list = page.getByTestId("mention-card")
+  await expect(list).toBeVisible()
+  await expect(list.locator('[aria-selected="true"]')).toHaveCount(0)
+  expect(await field.getAttribute("aria-activedescendant")).toBeNull()
+  // ↩ with none lit is the field's: a new line, the list gone
+  await field.press("Enter")
+  await expect(field).toHaveValue("@\n")
+  await expect(list).toHaveCount(0)
+  // ↓ lights the first, ↩ takes it
+  await field.pressSequentially("@")
+  await expect(list).toBeVisible()
+  await field.press("ArrowDown")
+  await expect(page.getByTestId("mention-card-option-0")).toHaveAttribute("aria-selected", "true")
+  await field.press("Enter")
+  await expect(field).toHaveValue("@\n@Ada Lovelace ")
+  await context.close()
+})

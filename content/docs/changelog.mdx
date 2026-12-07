@@ -7,6 +7,28 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.71.1 (2026-12-07)
+
+`@plexui/ui` 0.71.1, `@plexui/vue` 0.51.1, `@plexui/styles` 0.17.43 and `@plexui/react-native` 0.142.0.
+
+### Changed
+
+- **A messenger's mention list** ([MentionList](/react-native/components/mention-list), React Native): the list is now a messenger's, not a desktop menu. Asked for by a teammate; the owner asked about its look.
+  - Its rows are a list's, edge to edge: 44pt with a 32pt picture on iOS, Material's 56dp with a 40dp picture on Android.
+  - Over a Composer it is joined to the composer at its width, on the composer's own surface: its glass on iOS, its field's container on Android, with the field's corners.
+  - Over a [Textarea](/react-native/components/textarea) or an [Input](/react-native/components/input) it stands over the field on a popover's glass (iOS) or a raised container (Android). The field now stays where it is; until now the list pushed it down. In a List's row the card draws past its corners, so the list shows over the rows above.
+  - On a touch screen no option is lit until ↑ or ↓ moves through them, and ↩ stays the field's until then. With a mouse the first option is lit, as before.
+- **The comment pin's people** ([CommentPin](/components/comment-pin), React, Vue; [CommentPin](/react-native/components/comment-pin), React Native): they overlap by one step of the spacing scale (-4, `--comment-pin-people-spacing`), as a design tool's pins, so each initial and the count read whole. They overlapped by two, as any [AvatarGroup](/components/avatar-group). Asked for by a teammate, after the owner's remark.
+- **An Android sheet's first block** ([BottomSheet](/react-native/components/bottom-sheet), React Native): under the bar it stands 24dp under the bar's row (its Close), as iOS keeps a sheet's first group, on the sheet and its pages alike (`--bottom-sheet-android-content-gap`). It stood 13 under. The owner found a sheet's buttons too close under the Close.
+
+### Fixed
+
+- **A button row in iOS's plain list** ([List](/react-native/components/list), React Native): a ghost [Button](/react-native/components/button) among a plain list's rows starts its words at the screen's margin (16), as the rows, the header and the hairline under it do. It kept a card's 20.
+- **The hand's tones at a large size** ([EmojiPicker](/components/emoji-picker), React, Vue): with `skinTonePicker="hand"`, a large `size` and few `columns`, the six tones narrow to share the row beside the hand. They kept the search's size and the last one went under the hand, so a press on it closed the tones.
+- **A mention list in a sheet's footer** ([BottomSheet](/react-native/components/bottom-sheet), React Native): a [MentionList](/react-native/components/mention-list) round a Composer in `BottomSheet.Footer` counts as the Composer. The footer stays bare and the Composer keeps its own measures; until now the footer padded it like any other footer, and it stood narrower.
+
+---
+
 ## 0.71.0 (2026-12-07)
 
 `@plexui/ui` 0.71.0, `@plexui/vue` 0.51.0, `@plexui/styles` 0.17.42 and `@plexui/react-native` 0.141.0.

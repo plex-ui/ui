@@ -229,7 +229,7 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
 | Search | A bottom toolbar at the sheet's foot; while active the bar goes and the field rides the keyboard | A search field at the top of the content, under the title |
 | From a view | `zoomFrom`: the sheet zooms out of the view's frame and back into it, as iOS 18's zoom transition | The sheet slides up as any other |
 
-On Android the content and the actions stand 12dp from the sheet's sides, as a page's groups; a screen that keeps its content at Material's compact 16dp sets `--bottom-sheet-android-padding-inline`.
+On Android the content and the actions stand 12dp from the sheet's sides, as a page's groups; a screen that keeps its content at Material's compact 16dp sets `--bottom-sheet-android-padding-inline`. Under the bar, the first block stands 24dp under the bar's row (its Close), as iOS keeps a sheet's first group under its bar, on the sheet and its pages alike: `--bottom-sheet-android-content-gap` sets it.
 
 ## API
 

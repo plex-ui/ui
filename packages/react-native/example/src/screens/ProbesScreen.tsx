@@ -1323,6 +1323,7 @@ function LateProbes() {
         <CommentPinPaddedProbe />
         <ReactionChipProbe />
         <MentionListProbe />
+        <MentionSheetProbe />
         <AvatarPersonGradientProbe />
         <AvatarFillsProbe />
         <LiftedRowProbe />
@@ -1395,6 +1396,9 @@ function PlainListProbe() {
         <ListItem leading={<Avatar name="Ada Lovelace" person={0} variant="solid" size={40} />} leadingSize={40} label="Ada Lovelace" description="Could the title take a step down?" onPress={() => undefined} testID="plain-row-1" />
         <ListItem label="Ben Ito" value="1h" onPress={() => undefined} testID="plain-row-2" />
         <ListItem label="Chloé Martin" value="2h" onPress={() => undefined} testID="plain-row-3" />
+        <Button variant="ghost" onPress={() => undefined} testID="plain-load">
+          Load earlier
+        </Button>
       </List>
       <List surface="inset" header="Common Forms" testID="inset-list">
         <ListItem label="Capsule" onPress={() => undefined} />
@@ -1577,6 +1581,7 @@ function MentionListProbe() {
   const [sent, setSent] = useState(0)
   const [short, setShort] = useState("")
   const [locked, setLocked] = useState(false)
+  const [card, setCard] = useState("")
   return (
     <View style={{ gap: 16, marginVertical: 24 }}>
       <View style={{ marginHorizontal: 16, gap: 16 }}>
@@ -1591,6 +1596,14 @@ function MentionListProbe() {
         </MentionList>
       </View>
       <Text variant="footnote" color="secondary" style={{ marginHorizontal: 16 }} testID="mention-taken">{`Taken ${taken.join(" ")}`}</Text>
+      {/* A new comment's field in a list's card: the list over the rows above it, the field staying where it is */}
+      <List header="Thread" testID="mention-card-list">
+        <ListItem label="Ada Lovelace" value="2m" />
+        <ListItem label="Ben Ito" value="1m" />
+        <MentionList items={MENTION_PEOPLE} testID="mention-card">
+          <Textarea variant="ghost" value={card} onChangeText={setCard} placeholder="Add a comment" testID="mention-card-field" />
+        </MentionList>
+      </List>
       <MentionList items={MENTION_PEOPLE} testID="mention-composer-list">
         <Composer value={message} onChangeText={setMessage} onSend={() => setSent((count) => count + 1)} onVoice={() => {}} disabled={locked} testID="mention-composer" />
       </MentionList>
@@ -1599,6 +1612,27 @@ function MentionListProbe() {
       </Button>
       <Text variant="footnote" color="secondary" style={{ marginHorizontal: 16 }} testID="mention-sent">{`Sent ${sent}`}</Text>
     </View>
+  )
+}
+
+/** A reply's Composer in a MentionList, in a sheet's Footer: it stands by its own measures, as a Composer alone. */
+function MentionSheetProbe() {
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState("")
+  return (
+    <>
+      <Button size="sm" onPress={() => setOpen(true)} testID="open-mention-sheet">
+        Reply with mentions
+      </Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Thread" detent="medium" testID="mention-sheet">
+        <Text>Replies</Text>
+        <BottomSheet.Footer>
+          <MentionList items={MENTION_PEOPLE} testID="mention-sheet-list">
+            <Composer value={text} onChangeText={setText} testID="mention-sheet-composer" />
+          </MentionList>
+        </BottomSheet.Footer>
+      </BottomSheet>
+    </>
   )
 }
 
