@@ -160,9 +160,11 @@ export function Field({
       style={orientation === "horizontal" ? styles.grow : style}
       testID={orientation === "horizontal" ? undefined : testID}
     >
-      {({ described, invalid, shake }) =>
+      {({ described, invalid, shake, labelError, labelErrorId }) =>
         floating ? (
-          <FloatLabelContext.Provider value={{ label, required, shift: shake }}>{control(described, invalid)}</FloatLabelContext.Provider>
+          <FloatLabelContext.Provider value={{ label, required, shift: shake, error: labelError, errorId: labelErrorId }}>
+            {control(described, invalid)}
+          </FloatLabelContext.Provider>
         ) : (
           control(described, invalid)
         )

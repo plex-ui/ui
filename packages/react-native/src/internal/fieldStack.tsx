@@ -15,7 +15,14 @@ type DescribedBy = { "aria-describedby"?: string }
  * Android: the label a Field hands the outlined field it wraps (an Input, a Textarea), which floats it in its frame as
  * TextField's does, with the asterisk of a required one and the shake of an error. Null elsewhere.
  */
-export const FloatLabelContext = createContext<{ label: ReactNode; required: boolean; shift?: Animated.Value } | null>(null)
+export const FloatLabelContext = createContext<{
+  label: ReactNode
+  required: boolean
+  shift?: Animated.Value
+  /** Android: the error's words, shown in the floating label's place, and their id for the field's description. */
+  error?: ReactNode
+  errorId?: string
+} | null>(null)
 
 /** What a field's stack hands its control: the description's link, the invalid state and Android's shake. */
 export type FieldStackControl = {
@@ -24,6 +31,9 @@ export type FieldStackControl = {
   invalid: boolean
   /** Android: the field moves sideways by it when an error appears (InputField's `shift`). */
   shake?: Animated.Value
+  /** Android: a floating field's error, for its label's place (InputField's `labelError`), and its description id. */
+  labelError?: ReactNode
+  labelErrorId?: string
 }
 
 export type FieldStackProps = {
@@ -95,7 +105,17 @@ export function FieldStack({
     shake.setValue(0)
     Animated.spring(shake, { toValue: 0, velocity: -350, ...stiffSpring(600, 0.5), useNativeDriver: false }).start()
   }, [error, shake, theme.isAndroid, theme.reducedMotion])
-  const control = (shift: boolean) => children({ described, invalid: bad, shake: shift ? shake : undefined })
+  // Android's floating field shows an error's words in its label's place (Telegram's page field), tied to it as its
+  // description; the help stays under the box
+  const errorInLabel = theme.isAndroid && !!floating && error
+  const control = (shift: boolean) =>
+    children({
+      described,
+      invalid: bad,
+      shake: shift ? shake : undefined,
+      ...(errorInLabel ? { labelError: errorMessage, labelErrorId: description_.id } : null),
+    })
+  const helpUnder = errorInLabel ? (isFieldSuccess(description) ? undefined : description) : help
   const asterisk = (color: string) => (required ? <Text color={color}> *</Text> : null)
   if (theme.isAndroid) {
     const labelLine =
@@ -113,19 +133,19 @@ export function FieldStack({
       <View style={[styles.field, style]} testID={testID}>
         {labelLine}
         {floating ? control(true) : <Animated.View style={{ transform: [{ translateX: shake }] }}>{control(false)}</Animated.View>}
-        {help != null || (floating && labelAction != null) ? (
+        {helpUnder != null || (floating && labelAction != null) ? (
           <View style={styles.helpRow}>
-            {help != null ? (
+            {helpUnder != null ? (
               // Android's help under a field: 14 in the gray of secondary text, or in the error color, at the text's 14
               // (dimmed with a disabled field)
               <FieldDescription
-                nativeID={description_.id}
-                color={bad ? dangerText(theme) : theme.colors.textSecondary}
-                accessibilityLiveRegion={error ? "polite" : undefined}
+                nativeID={errorInLabel ? undefined : description_.id}
+                color={bad && !errorInLabel ? dangerText(theme) : theme.colors.textSecondary}
+                accessibilityLiveRegion={error && !errorInLabel ? "polite" : undefined}
                 style={[styles.androidHelp, { opacity: disabled ? 0.5 : 1 }]}
                 containerStyle={[styles.androidHelpLayout, { opacity: disabled ? 0.5 : 1 }]}
               >
-                {help}
+                {helpUnder}
               </FieldDescription>
             ) : (
               <View style={styles.grow} />

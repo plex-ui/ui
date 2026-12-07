@@ -849,8 +849,8 @@ for (const platform of ["ios", "android"] as const) {
       field.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
       field.getByText("Jan", { exact: false }).first().evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
     ])
-    // Android: the outlined field's gutter, 14 (Input's); iOS: its capsule centers the words
-    if (platform === "android") expect(words.left - frame.left).toBeCloseTo(14, 0)
+    // Android: the outlined field's gutter, 16 (Input's, Telegram's page field); iOS: its capsule centers the words
+    if (platform === "android") expect(words.left - frame.left).toBeCloseTo(16, 0)
     else expect(words.left - frame.left).toBeGreaterThan(4)
   })
 

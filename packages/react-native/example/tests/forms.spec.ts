@@ -41,7 +41,8 @@ for (const platform of ["ios", "android"] as const) {
 
     const email = page.getByRole("textbox", { name: "Email" })
     await expect(email).toHaveAttribute("aria-invalid", "true")
-    await expect(page.getByText("Enter a full address")).toBeVisible()
+    // (on Android the error's words stand in the label's place: the drawn ones, after the hidden copy sizing the line's cut)
+    await expect(page.getByText("Enter a full address").last()).toBeVisible()
     await email.fill("hello@plexui.com")
     await expect(page.getByText("Enter a full address")).toHaveCount(0)
 

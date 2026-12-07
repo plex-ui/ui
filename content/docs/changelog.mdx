@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.159.0 (2026-12-08)
+
+### Changed
+
+- **Android's page field is Telegram's** ([Input](/react-native/components/input), [TextField](/react-native/components/input), [Field](/react-native/components/field)): asked for by a teammate, from the owner's review against Telegram. The outlined field was Material 3's: a 50 box (56 with a label), the words 14 in, the line cut 5 round the floated label. It is now Telegram's OutlineTextContainerView: a 52 box with 6 over it for the floated label's upper half, corners 8, the words 16 and 16 in. The label rests in the field at 16 and floats onto the line at 0.75, 14 in, with the line cut 4 round it. The line and the label keep the colors the owner's review of 26.11 set for contrast (Material 3's outline, 3:1, and `onSurfaceVariant`), not Telegram's lighter grays. An error's words now take the label's place in the error color instead of standing under the field; the help keeps its place under the box. A Select's and a [DatePicker](/react-native/components/date-picker)'s outlined trigger take the same box and line.
+
+---
+
 ## @plexui/react-native 0.158.0 (2026-12-08)
 
 ### Changed

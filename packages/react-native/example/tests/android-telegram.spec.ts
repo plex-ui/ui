@@ -527,3 +527,57 @@ test("Android's action sheet stands its card 24 under its title and message, as 
   const first = (await page.getByTestId("action-share").boundingBox())!
   expect(Math.round(first.y - (message.y + message.height))).toBe(24)
 })
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's page field is Telegram's OutlineTextContainerView: a 52 box 6 under its label's room, the words 16 in, an error in the label's place (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "fields" })
+    const read = (name: string) =>
+      page.getByRole("textbox", { name, exact: true }).evaluate((input) => {
+        // The box: the outlined frame's holder, the input's ancestor 52 tall
+        let box: HTMLElement | null = input as HTMLElement
+        while (box && Math.round(box.getBoundingClientRect().height) !== 52) box = box.parentElement
+        // The outermost of the 52-tall boxes: the field's own
+        while (box?.parentElement && Math.round(box.parentElement.getBoundingClientRect().height) === 52) box = box.parentElement
+        const rect = box!.getBoundingClientRect()
+        const line = [...box!.querySelectorAll("*")].map((node) => getComputedStyle(node)).find((style) => style.borderTopStyle === "solid" && parseFloat(style.borderTopWidth) > 0)
+        const field = input.getBoundingClientRect()
+        return {
+          height: Math.round(rect.height),
+          marginTop: getComputedStyle(box!).marginTop,
+          line: line?.borderTopColor ?? "",
+          wordsIn: Math.round(field.left - rect.left),
+          size: getComputedStyle(input).fontSize,
+        }
+      })
+    const name = await read("Name")
+    expect(name.height).toBe(52)
+    expect(name.marginTop).toBe("6px")
+    // Its line and label keep the owner's contrast of 26.11 (forms.spec), not Telegram's lighter grays
+    expect(name.line).not.toBe("")
+    expect(name.wordsIn).toBe(16)
+    expect(name.size).toBe("16px")
+    // The label at rest, inside the box (the drawn label, not its hidden copy that measures the line's cut)
+    const rest = await page.getByText("Name", { exact: true }).evaluateAll((nodes) => getComputedStyle(nodes.find((node) => !node.closest("[aria-hidden]"))!).color)
+    // An error's words stand in the label's place, in the error color, and not again under the box; the help keeps its gray
+    // (the drawn words, not the hidden copy that measures the line's cut)
+    const drawn = (text: string) =>
+      page.getByText(text, { exact: true }).evaluateAll((nodes) =>
+        nodes
+          .filter((node) => !node.closest("[aria-hidden]"))
+          .map((node) => {
+            let box: HTMLElement | null = node as HTMLElement
+            while (box && Math.round(box.getBoundingClientRect().height) !== 52) box = box.parentElement
+            return { color: getComputedStyle(node).color, inBox: box != null }
+          }),
+      )
+    const shown = await drawn("Enter a full address")
+    expect(shown).toHaveLength(1)
+    expect(shown[0].inBox).toBe(true)
+    expect(shown[0].color).not.toBe(rest)
+    const field = page.getByRole("textbox", { name: "Email", exact: true })
+    await expect(field).toHaveAccessibleDescription("Enter a full address")
+    await field.fill("hello@plex.ui")
+    await expect.poll(async () => (await drawn("Enter a full address")).length).toBe(0)
+    await expect(page.getByText("Email *", { exact: true }).first()).toBeVisible()
+  })
+}

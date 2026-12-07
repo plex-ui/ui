@@ -191,18 +191,19 @@ export function fieldLook(
         gutter: 18,
       }
     }
-    // Android's fields: `outline` is the outlined field (radius 8, a hairline in Material's outline that thickens to 1.67dp in
-    // the accent on focus, the label floating on the top line, the text 16), `soft` a field filled with the text color
+    // Android's fields: `outline` is Telegram's page field (OutlineTextContainerView: a 52dp box with corners 8, a hairline
+    // that thickens to 1.67dp in the accent on focus, the label floating on the top line, the text 16 and 16 in), `soft`
+    // a field filled with the text color
     // at 5% (the chips' and sheets' search fields), `ghost` the bare field of a card (the text 17, 22 in). The hint is
     // a light gray (#A8A8A8, #7D7D7D at night); a field is 50dp (a row's height), 56 with a label; disabled dims it to
     // 50%. Focused, the line and the label take the accent, its lighter text in dark mode (#6EB2EF)
     const outlined = variant === "outline"
     const ghost = variant === "ghost"
     const accent = state.invalid ? dangerText(theme) : state.focused ? focusAccent(theme) : null
-    const height = label ? 56 : 50
+    const height = outlined ? 52 : label ? 56 : 50
     const radius = pill ? height / 2 : 8
     // The idle line: Material 3's `outline` role (tone 50, 60 at night), at least 3:1 on the surface as a field's
-    // boundary needs; the lighter `--android-field-line` gray read as no field at all on a light screen
+    // boundary needs (the owner's review of 26.11); Telegram's lighter #DBDBDB read as no field at all on a light screen
     const idle = m.outline
     const frame: FieldFrame | null = outlined
       ? { outlined: true, color: accent ?? idle, width: state.focused && !state.disabled ? FOCUS_LINE : hairline(), radius }
@@ -236,8 +237,8 @@ export function fieldLook(
       clearTarget: 48,
       adornmentOffset: 0,
       height,
-      // A card's bare field stands 22dp in, as a card's input row; the others 14
-      gutter: ghost ? 22 : 14,
+      // A card's bare field stands 22dp in, as a card's input row; Telegram's page field 16; the filled field 14
+      gutter: ghost ? 22 : outlined ? 16 : 14,
     }
   }
   if (bar) {
@@ -472,8 +473,8 @@ const CUT_STEPS = Array.from({ length: 11 }, (_, index) => index / 10)
 function labelCut(float: Animated.Value, at: number, width: number) {
   const edges = CUT_STEPS.map((progress) => {
     const size = width * (1 + (1 - progress) / 3)
-    const start = PixelRatio.roundToNearestPixel(at - 1 + (size * (1 - progress)) / 2 - 4 * progress)
-    const end = PixelRatio.roundToNearestPixel(at - 5 + (size * (1 + progress)) / 2 + 10 * progress)
+    const start = PixelRatio.roundToNearestPixel(at + (size * (1 - progress)) / 2 - 4 * progress)
+    const end = PixelRatio.roundToNearestPixel(at - 6 + (size * (1 + progress)) / 2 + 10 * progress)
     // Closed until the edges have passed each other
     return { start, width: Math.max(0, end - start) }
   })
@@ -558,6 +559,10 @@ export type FieldExtras = {
   label?: ReactNode
   required?: boolean
   shift?: Animated.Value
+  /** Android: an error's words in the floating label's place (Telegram's page field), in the error color; the field keeps
+   * `label` as its name. `labelErrorId` ties them to the field as its description. */
+  labelError?: ReactNode
+  labelErrorId?: string
   rows?: number
   maxRows?: number
   autoResize?: boolean
@@ -581,6 +586,8 @@ export function InputField({
   label: ownLabel,
   required: ownRequired,
   shift: ownShift,
+  labelError: ownLabelError,
+  labelErrorId: ownLabelErrorId,
   rows,
   maxRows,
   autoResize = false,
@@ -602,6 +609,9 @@ export function InputField({
   const label = ownLabel ?? floatLabel?.label
   const required = ownRequired ?? floatLabel?.required
   const shift = ownShift ?? floatLabel?.shift
+  const labelErrorGiven = ownLabelError ?? floatLabel?.error
+  const labelError = labelErrorGiven != null && labelErrorGiven !== false && labelErrorGiven !== "" ? labelErrorGiven : null
+  const labelErrorId = ownLabelErrorId ?? floatLabel?.errorId
   const [focused, setFocused] = useState(false)
   // A Tab to the iOS clear button blurs the field on the web: the button stays while it has focus (a press keeps the
   // field's focus, below)
@@ -720,7 +730,8 @@ export function InputField({
   const lineMotion: FrameMotion | null = lined ? { color: lineColor, width: line.interpolate({ inputRange: [0, 1], outputRange: [hairline(), FOCUS_LINE] }) } : null
   // Android's label is Material 3's `onSurfaceVariant` at rest or floating (tone 30, 80 at night: text contrast, which
   // the hint gray is not) and the accent while the field has focus, springing between them; the hint stays lighter
-  const labelColor = invalid ? dangerText(theme) : focused ? focusAccent(theme) : theme.isAndroid ? theme.material.onSurfaceVariant : look.placeholder
+  const labelColor =
+    invalid || (floating && labelError != null) ? dangerText(theme) : focused ? focusAccent(theme) : theme.isAndroid ? theme.material.onSurfaceVariant : look.placeholder
   const labelTint = useSpringColor(labelColor, FIELD_SPRING.stiffness, !floating || theme.reducedMotion)
   // iOS shows a form field's clear button while it is edited (UITextField's whileEditing), a search field's while it
   // has text; Android's text field while it has focus and text (Material Components' ClearTextEndIconDelegate), its
@@ -793,19 +804,25 @@ export function InputField({
       <AdornmentContext.Provider value={side === "start" ? (inRow ? ROW_START : FIELD_START) : inRow ? ROW_END : FIELD_END}>{node}</AdornmentContext.Provider>
     </View>
   )
-  const labelText = (
-    <>
-      {label}
-      {required ? " *" : ""}
-    </>
-  )
+  // An error's words take the label's place on Android, as Telegram's page field shows them
+  const shownError = floating ? labelError : null
+  const labelText =
+    shownError != null ? (
+      shownError
+    ) : (
+      <>
+        {label}
+        {required ? " *" : ""}
+      </>
+    )
   return (
     <FieldBox
       glass={look.glass}
       raised={!!barField?.raised}
       radius={look.height / 2}
       shift={shift}
-      style={[styles.box, look.box, { gap: look.gap }, multiline ? styles.boxTop : null, sides, style]}
+      // Telegram's page field keeps 6 over its box for the floated label's upper half
+      style={[styles.box, look.box, { gap: look.gap }, multiline ? styles.boxTop : null, sides, floating && outlined && theme.isAndroid ? styles.labelRoom : null, style]}
       testID={testID}
     >
       {theme.isAndroid ? <FieldOutline frame={look.frame} cut={cut} motion={lineMotion} /> : null}
@@ -843,6 +860,8 @@ export function InputField({
               ]}
             >
               <Animated.Text
+                nativeID={shownError != null ? labelErrorId : undefined}
+                accessibilityLiveRegion={shownError != null ? "polite" : undefined}
                 style={{
                   color: labelTint,
                   fontSize: float.interpolate({ inputRange: [0, 1], outputRange: [LABEL.rest.fontSize, LABEL.floated.fontSize] }),
@@ -1056,9 +1075,9 @@ export function TextField({ label, description, errorMessage, required, invalid,
       describedBy={(input as DescribedBy)["aria-describedby"]}
       hint={input.accessibilityHint}
     >
-      {({ described, invalid: bad, shake }) =>
+      {({ described, invalid: bad, shake, labelError, labelErrorId }) =>
         theme.isAndroid ? (
-          <InputField {...field} {...described} label={label} required={required} invalid={bad} shift={shake} />
+          <InputField {...field} {...described} label={label} required={required} invalid={bad} shift={shake} labelError={labelError} labelErrorId={labelErrorId} />
         ) : (
           <InputField
             {...field}
@@ -1093,6 +1112,7 @@ const styles = StyleSheet.create({
   // On the web a zero width leaves Chrome's `auto` focus ring drawn round the text: the field shows its focus itself
   input: { margin: 0, padding: 0, outlineWidth: 0, outlineStyle: "none" as "solid", minWidth: 0 },
   floating: { position: "absolute", start: 0, maxWidth: "100%", flexDirection: "row" },
+  labelRoom: { marginTop: 6 },
   measure: { position: "absolute", start: 0, top: 0, opacity: 0 },
   // As wide as the text, out of the flow and unseen
   mirror: { position: "absolute", start: 0, end: 0, top: 0, opacity: 0 },
