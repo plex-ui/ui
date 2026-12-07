@@ -955,6 +955,14 @@ export type ListItemProps = {
   layout?: "row" | "message"
   /** Under a message row's words: the message's reactions (a ReactionChip.Group), its pictures. */
   footer?: ReactNode
+  /**
+   * Something new for the reader, as Mail marks an unread message: on iOS a dot in the accent in the row's leading
+   * margin, on its first line (Apple Mail's); on Android the label semibold with a dot at the row's end (Gmail's). A
+   * screen reader hears `unreadLabel` before the row's name.
+   */
+  unread?: boolean
+  /** What a screen reader hears before an unread row's name. @default "Unread" */
+  unreadLabel?: string
   accessibilityLabel?: string
   /** What a press does, read after the name ("Edit date of birth"): on the row, or on the control that takes its focus. */
   accessibilityHint?: string
@@ -1001,6 +1009,8 @@ export function ListItem({
   destructive = false,
   layout = "row",
   footer,
+  unread: fresh = false,
+  unreadLabel = "Unread",
   accessibilityLabel,
   accessibilityHint,
   testID,
@@ -1041,15 +1051,24 @@ export function ListItem({
   // A menu of options is a picker, marked as a Select at the row's end; a menu of actions draws More
   const more = menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} />
   const message = layout === "message"
+  // A message row's own `trailing` (its pictures), measured: centred on the head's line, what overhangs the line is
+  // room the words under it keep clear of
+  const [trailingHeight, setTrailingHeight] = useState(0)
+  const messageTrailing =
+    message && trailingProp != null ? (
+      <View onLayout={(event) => setTrailingHeight(event.nativeEvent.layout.height)}>{trailingProp}</View>
+    ) : (
+      trailingProp
+    )
   // A message row's More stands after its `trailing` (the message's pictures); elsewhere a `trailing` takes its place
   const trailingOwn =
     message && trailingProp != null && more != null ? (
       <View style={[styles.pair, { gap: theme.isAndroid ? 16 : theme.length("--field-row-disclosure-gap", 8) }]}>
-        {trailingProp}
+        {messageTrailing}
         {more}
       </View>
     ) : (
-      ((selectionBox != null && theme.isAndroid ? selectionBox : trailingProp) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />))
+      ((selectionBox != null && theme.isAndroid ? selectionBox : messageTrailing) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />))
     )
   const trailing =
     menu != null ? (
@@ -1112,7 +1131,8 @@ export function ListItem({
   const endOwnsFocus = control != null || handed != null || (endHands && press == null)
   // A row with a button of its own at its end (`action`) is two elements: the row's, a clear layer over the row under
   // its content, and the action's. The pressable frame is neither, so it is not a button around a button
-  const apart = action != null && !switchRow && !endOwnsFocus && (press != null || onLongPress != null)
+  // A message row with something under its words (reactions a screen reader reaches one by one) is apart the same way
+  const apart = (action != null || (message && footer != null)) && !switchRow && !endOwnsFocus && (press != null || onLongPress != null)
   // The hint goes to the control at the end only when it takes the row's focus: a switch of its own beside a row that
   // opens a page keeps to its own words
   const controlHint = endOwnsFocus ? accessibilityHint : undefined
@@ -1122,7 +1142,8 @@ export function ListItem({
   )
   // A destructive row is an action, not a page (Settings' Sign Out has no chevron)
   const chevron = disclosureRow == null && (disclosure ?? (!!onPress && !switchRow && trailing == null && action == null && !destructive))
-  const name = accessibilityLabel ?? ([textOf(label), textOf(value)].filter(Boolean).join(", ") || undefined)
+  const ownName = accessibilityLabel ?? ([textOf(label), textOf(value)].filter(Boolean).join(", ") || undefined)
+  const name = fresh && ownName != null ? `${unreadLabel}, ${ownName}` : ownName
   // A pressable row reads its description after its name, as a hint (a row that toggles its control is no element)
   const described = useDescription(press && !endOwnsFocus ? description : undefined)
   const nativeRipple = theme.isAndroid && Platform.OS === "android"
@@ -1166,22 +1187,36 @@ export function ListItem({
       </View>
     )
     // Android's expanding item ends in expand_more, a half turn open
-    const androidEnd = disclosureRow != null && theme.isAndroid ? <ExpandMark turn={disclosureRow.turn} disabled={disabled} /> : ends
+    const androidOwnEnd = disclosureRow != null && theme.isAndroid ? <ExpandMark turn={disclosureRow.turn} disabled={disabled} /> : ends
+    // Android's unread row: Gmail's dot at its end, before what ends it
+    const androidEnd =
+      fresh && theme.isAndroid ? (
+        androidOwnEnd == null ? (
+          <UnreadDot />
+        ) : (
+          <View style={[styles.pair, { gap: 16 }]}>
+            <UnreadDot />
+            {androidOwnEnd}
+          </View>
+        )
+      ) : (
+        androidOwnEnd
+      )
     const startColor = atStart || checkLeads ? undefined : leadingColor
     // iOS's selection circle, before the row's own picture
     const mark = leadSelection && control ? <RowStartContext.Provider value>{control.node}</RowStartContext.Provider> : undefined
     if (message)
       return (
         <RowFrameContext.Provider value={frame}>
-          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} leading={start} end={ends} footer={footer} last={last} quiet={apart} disabled={disabled} />
+          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} mark={mark} leading={start} end={theme.isAndroid ? androidEnd : ends} endHeight={trailingProp != null ? trailingHeight : 0} footer={footer} last={last} quiet={apart} disabled={disabled} fresh={fresh} indent={indent} />
         </RowFrameContext.Provider>
       )
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
-          <AndroidContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
+          <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent fresh={fresh} indent={indent} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -1274,7 +1309,7 @@ export function ListItem({
       collapsable={false}
       testID={testID}
       accessible={named || undefined}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={named && fresh ? `${unreadLabel}, ${accessibilityLabel}` : accessibilityLabel}
       {...(named ? hinted.props : null)}
       accessibilityRole={named && Platform.OS !== "web" ? "text" : undefined}
       role={named && Platform.OS === "web" ? "group" : undefined}
@@ -1521,6 +1556,17 @@ function iosRow(theme: Theme, last: boolean, described: boolean, indent = 0): Vi
   }
 }
 
+/**
+ * An unread row's dot: on iOS Mail's, 10 in the accent; on Android 8 in the primary, at the row's end
+ * (`--list-row-unread-size`, `--list-row-unread-color`).
+ */
+function UnreadDot({ style }: { style?: StyleProp<ViewStyle> }) {
+  const theme = useTheme()
+  const size = theme.length("--list-row-unread-size", theme.isAndroid ? 8 : 10)
+  const color = theme.color("--list-row-unread-color", theme.isAndroid ? theme.material.primary : theme.colors.accent)
+  return <View pointerEvents="none" {...unread(true)} style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }, style]} />
+}
+
 /** A message row's frame: the picture and the text from the row's top, its press and its corners as a row's */
 function messageRow(theme: Theme, last: boolean, indent = 0): ViewStyle {
   const inset = theme.isAndroid ? ANDROID_INSET : theme.length("--list-row-inset", 20)
@@ -1534,12 +1580,19 @@ type MessageContentProps = {
   value?: ReactNode
   description?: ReactNode
   descriptionId?: string
+  /** iOS's selection circle, before the picture */
+  mark?: ReactNode
   leading?: ReactNode
   end?: ReactNode
+  /** The height of the row's own `trailing` in `end` (its pictures): what overhangs the head's line pushes the words down */
+  endHeight?: number
   footer?: ReactNode
   last: boolean
   quiet: boolean
   disabled: boolean
+  /** Unread: iOS's dot in the leading margin on the head's line; Android's name semibold (its dot is in `end`) */
+  fresh?: boolean
+  indent?: number
 }
 
 /**
@@ -1547,7 +1600,7 @@ type MessageContentProps = {
  * label, what ends the row on its line), the words in the primary label at full length, what goes under them. On iOS
  * the description's 15/20 and the row's 10 over and under its text; on Android 14/20 (Material's body medium), 12.
  */
-function MessageContent({ theme, label, value, description, descriptionId, leading, end, footer, last, quiet, disabled }: MessageContentProps) {
+function MessageContent({ theme, label, value, description, descriptionId, mark, leading, end, endHeight = 0, footer, last, quiet, disabled, fresh = false, indent = 0 }: MessageContentProps) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const android = theme.isAndroid
   const inset = android ? ANDROID_INSET : theme.length("--list-row-inset", 20)
@@ -1557,8 +1610,19 @@ function MessageContent({ theme, label, value, description, descriptionId, leadi
   const ink = disabled ? theme.colors.labelTertiary : android ? theme.material.onSurface : theme.colors.text
   const secondary = disabled ? theme.colors.labelTertiary : android ? theme.material.onSurfaceVariant : theme.colors.labelSecondary
   const gap = android ? 16 : theme.length("--field-row-disclosure-gap", 8)
+  const dot = theme.length("--list-row-unread-size", 10)
+  const circle = theme.length("--checkbox-indicator-size", 22)
+  const circleReach = (theme.length("--checkbox-target-size", 44) - circle) / 2
+  const selectionShift = theme.length("--list-row-selection-shift", 40.67)
   return (
     <>
+      {fresh && !android ? <UnreadDot style={{ position: "absolute", start: (inset + indent - dot) / 2, top: padding + (type.lineHeight - dot) / 2 }} /> : null}
+      {/* Mail's selection circle, at the row's middle */}
+      {mark != null ? (
+        <View {...unread(quiet)} style={{ alignSelf: "center", marginStart: -circleReach, marginEnd: selectionShift - circle - circleReach }}>
+          {mark}
+        </View>
+      ) : null}
       {leading != null ? (
         <View {...unread(quiet)} style={{ marginTop: padding, marginEnd: android ? 16 : theme.length("--field-row-icon-gap", 14) }}>
           <IconDefaultsProvider size={24} color={disabled ? theme.colors.labelTertiary : theme.colors.accent}>
@@ -1569,9 +1633,9 @@ function MessageContent({ theme, label, value, description, descriptionId, leadi
       <View style={[styles.messageText, { paddingVertical: padding, paddingEnd: inset }]}>
         {/* From the text's start to the row's inset on iOS, to its edge on Android, as the rows' own */}
         {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator, end: android ? 0 : inset }]} />}
-        <View style={[styles.messageHead, { gap }]}>
+        <View style={[styles.messageHead, { gap, marginBottom: Math.max(0, (endHeight - type.lineHeight) / 2) }]}>
           <View {...unread(quiet)} style={styles.messageWho}>
-            <Text color={ink} weight={android ? "medium" : "semibold"} numberOfLines={1} style={[type, styles.shrink]}>
+            <Text color={ink} weight={android && !fresh ? "medium" : "semibold"} numberOfLines={1} style={[type, styles.shrink]}>
               {label}
             </Text>
             {value != null ? (
@@ -1584,10 +1648,13 @@ function MessageContent({ theme, label, value, description, descriptionId, leadi
           {end != null ? <View style={[styles.messageEnd, { height: type.lineHeight }]}>{end}</View> : null}
         </View>
         {description != null ? (
-          <FieldDescription nativeID={fieldDescription?.descriptionId ?? descriptionId} color={ink} style={type} containerStyle={{ opacity: disabled ? 0.5 : 1 }}>
-            {description}
-          </FieldDescription>
+          <View {...unread(quiet)}>
+            <FieldDescription nativeID={fieldDescription?.descriptionId ?? descriptionId} color={ink} style={type} containerStyle={{ opacity: disabled ? 0.5 : 1 }}>
+              {description}
+            </FieldDescription>
+          </View>
         ) : null}
+        {/* What goes under the words stays reachable when the row is apart: its own elements, the row's beside them */}
         {footer != null ? <View style={{ marginTop: 8 }}>{footer}</View> : null}
       </View>
     </>
@@ -1641,6 +1708,8 @@ type ContentProps = Pick<ListItemProps, "label" | "description" | "leading" | "l
   valuePlacement: NonNullable<ListItemProps["valuePlacement"]>
   /** Offered to a select at the row's end when the row places its value itself (`RowEnd.value`) */
   handValue?: RowEnd["value"]
+  /** Unread: iOS's dot in the leading margin on the label's first line, Android's label semibold */
+  fresh?: boolean
 }
 
 type Widths = { row: number; label: number; value: number; trailing: number }
@@ -1699,7 +1768,7 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
   return ref
 }
 
-function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0 }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const chevron = drillIn || turn != null
   const inset = theme.length("--list-row-inset", 20)
@@ -1755,7 +1824,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   const errorOffset = theme.length("--mobile-field-error-offset", 4)
   const errorLine = theme.length("--mobile-field-error-line-height", 20)
   // With an error the label and the control stand on a line of their own over it
-  const line = (parts: ReactNode) => (error != null ? <View style={[styles.iosLine, { gap: below ? disclosureGap : gap }]}>{parts}</View> : parts)
+  const line = (parts: ReactNode) => (error != null ? <View onLayout={place("line")} style={[styles.iosLine, { gap: below ? disclosureGap : gap }]}>{parts}</View> : parts)
   // The end holds the value, the control and the chevron (its 20pt glyph 5 into each side), within 60% of the row
   const { below, probe, onRowLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: labelType, value: labelType }, (widths) => {
     const room = widths.row - inset
@@ -1766,8 +1835,27 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   const circle = theme.length("--checkbox-indicator-size", 22)
   const circleReach = (theme.length("--checkbox-target-size", 44) - circle) / 2
   const selectionShift = theme.length("--list-row-selection-shift", 40.67)
+  // An unread row's dot: in the row's leading margin, centred on the label's first line wherever the row's height puts
+  // it (the text, its line and the label each measured in their own box)
+  const at = useRef({ main: 0, line: 0, text: 0, label: 0 })
+  const [labelTop, setLabelTop] = useState<number | null>(null)
+  const place = (part: keyof typeof at.current) =>
+    fresh
+      ? (event: LayoutChangeEvent) => {
+          at.current[part] = event.nativeEvent.layout.y
+          const { main, line: lineY, text, label: labelY } = at.current
+          const next = main + lineY + text + labelY
+          setLabelTop((was) => (was != null && Math.abs(was - next) < 0.25 ? was : next))
+        }
+      : undefined
+  const dot = theme.length("--list-row-unread-size", 10)
   return (
     <>
+      {fresh ? (
+        <UnreadDot
+          style={{ position: "absolute", start: (inset + indent - dot) / 2, top: (labelTop ?? 0) + (labelType.lineHeight - dot) / 2, opacity: labelTop == null ? 0 : 1 }}
+        />
+      ) : null}
       {mark != null ? (
         <View {...unread(quiet)} style={{ marginStart: -circleReach, marginEnd: selectionShift - circle - circleReach }}>
           {mark}
@@ -1800,7 +1888,14 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
           row grid: 12 above and below, the error 4 under the line) */}
       <View
         ref={ref}
-        onLayout={onRowLayout}
+        onLayout={
+          fresh
+            ? (event: LayoutChangeEvent) => {
+                onRowLayout?.(event)
+                place("main")?.(event)
+              }
+            : onRowLayout
+        }
         style={[
           error != null ? styles.iosColumn : styles.iosMain,
           { minHeight: iosMinHeight(theme, description != null || error != null), paddingEnd: inset },
@@ -1815,8 +1910,8 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
         {probe}
         {line(
           <>
-        <View {...unread(quiet)} style={[columns ? styles.column : fill ? styles.iosTextHug : styles.iosText, { paddingVertical: error != null ? 0 : textPadding }]}>
-          <Text color={labelColor} style={labelType}>
+        <View {...unread(quiet)} onLayout={place("text")} style={[columns ? styles.column : fill ? styles.iosTextHug : styles.iosText, { paddingVertical: error != null ? 0 : textPadding }]}>
+          <Text color={labelColor} style={labelType} onLayout={place("label")}>
             {label}
           </Text>
           {below ? (
@@ -1923,6 +2018,7 @@ function AndroidContent({
   disabled,
   destructive,
   last,
+  fresh = false,
 }: ContentProps & { leadingColor?: string; leadingMark?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   // The description 4 under the label (the column's gap), or what a brand sets (`--list-row-description-gap-android`)
@@ -1999,7 +2095,7 @@ function AndroidContent({
           { paddingVertical: error != null ? 0 : description != null || below ? 12 : fill ? 17 : 15 },
         ]}
       >
-        <Text color={ink} style={styles.androidLabel}>
+        <Text color={ink} weight={fresh ? "semibold" : undefined} style={styles.androidLabel}>
           {label}
         </Text>
         {below ? (

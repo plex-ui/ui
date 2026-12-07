@@ -36,7 +36,7 @@
     "outline",
     "ghost"
   ],
-  "componentCount": 67,
+  "componentCount": 68,
   "components": [
     {
       "slug": "button",
@@ -8010,7 +8010,42 @@
         }
       ],
       "docsUrl": "https://plexui.com/vue/components/table"
+    },
+    {
+      "slug": "unread-dot",
+      "name": "Unread Dot",
+      "description": "Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.",
+      "importPath": "@plexui/vue/components/UnreadDot",
+      "exports": [
+        "UnreadDot"
+      ],
+      "props": [
+        {
+          "name": "size",
+          "type": "\"sm\" | \"md\" | \"lg\"",
+          "default": "\"md\"",
+          "description": "The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px"
+        },
+        {
+          "name": "aria-label",
+          "type": "string",
+          "description": "Its name for a screen reader (Unread): it is then an image; without one it is hidden from it"
+        },
+        {
+          "name": "class",
+          "type": "string",
+          "description": "Applied to the span"
+        }
+      ],
+      "examples": [
+        {
+          "name": "Overview",
+          "code": "<Button color=\"secondary\" variant=\"ghost\" uniform dot aria-label=\"Comments, 2 new\">\n  <Bell />\n</Button>\n\n<li class=\"flex items-center gap-3\">\n  <Avatar :size=\"28\" name=\"Ada Lovelace\" :person=\"0\" />\n  <span class=\"flex-1\">Ada Lovelace…</span>\n  <UnreadDot aria-label=\"Unread\" />\n</li>",
+          "details": "A comment new to the reader is marked at its row&apos;s end. The mark is the one a Button&apos;s dot draws on its icon: a third of the control&apos;s icon in --button-dot-color. Its size follows the Button&apos;s, so a bar&apos;s button and its rows carry one mark. With an aria-label it is an image a screen reader names. Without one it is hidden from it, so the row has to say it&apos;s new in its own words."
+        }
+      ],
+      "docsUrl": "https://plexui.com/vue/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-07T04:24:36.711Z"
+  "generatedAt": "2026-12-07T05:46:33.251Z"
 }

@@ -1,0 +1,62 @@
+---
+title: Unread Dot
+description: Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.
+metaDescription: Vue 3 unread dot component, a list row's unread mark in the size and color of a button's dot, named for screen readers or hidden from them
+---
+
+import { VueDemo } from "@/components/docs/vue/VueDemo"
+
+export const overviewControls = [
+  { name: "size", type: "select", options: ["sm", "md", "lg"], default: "md" },
+]
+
+export const overview = `<Button color="secondary" variant="ghost" uniform :size="size" dot aria-label="Comments, 2 new">
+  <Bell />
+</Button>
+<ul class="m-0 flex w-72 list-none flex-col p-0">
+  <li v-for="comment in [{ name: 'Ada Lovelace', person: 0, text: 'The title wraps on a small phone.', unread: true }, { name: 'Ben Ito', person: 1, text: 'This button reads as a link.', unread: true }, { name: 'Chloé Martin', person: 2, text: 'The list lost its separators.', unread: false }]" :key="comment.name" class="flex items-center gap-3 rounded-lg px-3 py-2">
+    <Avatar :size="28" :name="comment.name" :person="comment.person" />
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span class="truncate text-sm font-semibold">{{ comment.name }}</span>
+      <span class="truncate text-sm text-secondary">{{ comment.text }}</span>
+    </span>
+    <UnreadDot v-if="comment.unread" :size="size" aria-label="Unread" />
+  </li>
+</ul>`
+
+export const overviewCode = `<Button color="secondary" variant="ghost" uniform[[^size=md]] size="[[size]]"[[/size=md]] dot aria-label="Comments, 2 new">
+  <Bell />
+</Button>
+
+<li class="flex items-center gap-3">
+  <Avatar :size="28" name="Ada Lovelace" :person="0" />
+  <span class="flex-1">Ada Lovelace…</span>
+  <UnreadDot[[^size=md]] size="[[size]]"[[/size=md]] aria-label="Unread" />
+</li>`
+
+<UsageBlock>{`import { UnreadDot } from "@plexui/vue/components/UnreadDot";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview language="vue" details={<>A comment new to the reader is marked at its row&apos;s end. The mark is the one a <a href="/vue/components/button">Button</a>&apos;s <code>dot</code> draws on its icon: a third of the control&apos;s icon in <code>--button-dot-color</code>. Its <code>size</code> follows the Button&apos;s, so a bar&apos;s button and its rows carry one mark. With an <code>aria-label</code> it is an image a screen reader names. Without one it is hidden from it, so the row has to say it&apos;s new in its own words.</>} code={overviewCode} codeValues={{ size: "md" }} previewMinHeight={280}>
+  <VueDemo stageClassName="flex-1 flex flex-col items-center justify-center gap-4 py-12 w-full" template={overview} controls={overviewControls} />
+</ComponentPreview>
+
+## API
+
+### UnreadDot
+
+<PropsTable data={[
+  { prop: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px" },
+  { prop: "aria-label", type: "string", description: "Its name for a screen reader (Unread): it is then an image; without one it is hidden from it" },
+  { prop: "class", type: "string", description: "Applied to the span" },
+]} />
+
+Other `<span>` attributes (`title`, `id`, ...) fall through to it.
+
+## Styling
+
+- `--unread-dot-size`: its width and height (defaults to a third of `--control-icon-size-md`, or of the size's icon)
+- `--unread-dot-color`: its fill (defaults to `--button-dot-color`, the accent)

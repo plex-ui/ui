@@ -7,7 +7,7 @@ React Native and Expo (@plexui/react-native): the same component names and props
 
 Install: npm install @plexui/ui
 Docs: https://plexui.com
-Components: 67
+Components: 68
 
 ## Setup
 
@@ -1595,3 +1595,13 @@ Props:
     - sideOffset (number) default: 5 — Distance from trigger in pixels
     - onCopy ((copied: boolean) => void) — Called once the clipboard write settles, with whether it succeeded. The tooltip says Copied! only after a successful write
 Examples: Overview, Copy Tooltip
+
+## Unread Dot
+Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.
+Import: import { UnreadDot } from "@plexui/ui/components/UnreadDot"
+Docs: https://plexui.com/components/unread-dot
+Props:
+  - size ("sm" | "md" | "lg") default: "md" — The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px
+  - aria-label (string) — Its name for a screen reader (Unread): it is then an image; without one it is hidden from it
+  - className (string) — Applied to the span
+Examples: Overview

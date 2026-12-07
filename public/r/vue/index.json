@@ -541,6 +541,14 @@
       "dependencies": [
         "@plexui/vue"
       ]
+    },
+    {
+      "name": "unread-dot",
+      "type": "registry:ui",
+      "description": "Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.",
+      "dependencies": [
+        "@plexui/vue"
+      ]
     }
   ]
 }

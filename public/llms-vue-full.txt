@@ -5,7 +5,7 @@ Vue 3 components with the same names, props, defaults and markup as the React li
 
 Install: npm install @plexui/vue @plexui/styles
 Docs: https://plexui.com
-Components: 67
+Components: 68
 
 ## Setup
 
@@ -8602,4 +8602,27 @@ A simple table without caption or footer, showing a list of people.
     </TableRow>
   </TableBody>
 </Table>
+```
+
+## Unread Dot
+Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.
+Import: import { UnreadDot } from "@plexui/vue/components/UnreadDot"
+Docs: https://plexui.com/vue/components/unread-dot
+Props:
+  - size ("sm" | "md" | "lg") default: "md" — The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px
+  - aria-label (string) — Its name for a screen reader (Unread): it is then an image; without one it is hidden from it
+  - class (string) — Applied to the span
+
+### Overview
+A comment new to the reader is marked at its row&apos;s end. The mark is the one a Button&apos;s dot draws on its icon: a third of the control&apos;s icon in --button-dot-color. Its size follows the Button&apos;s, so a bar&apos;s button and its rows carry one mark. With an aria-label it is an image a screen reader names. Without one it is hidden from it, so the row has to say it&apos;s new in its own words.
+```vue
+<Button color="secondary" variant="ghost" uniform dot aria-label="Comments, 2 new">
+  <Bell />
+</Button>
+
+<li class="flex items-center gap-3">
+  <Avatar :size="28" name="Ada Lovelace" :person="0" />
+  <span class="flex-1">Ada Lovelace…</span>
+  <UnreadDot aria-label="Unread" />
+</li>
 ```

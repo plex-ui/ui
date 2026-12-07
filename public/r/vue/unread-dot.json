@@ -1,0 +1,21 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry-item.json",
+  "name": "unread-dot",
+  "type": "registry:ui",
+  "title": "Unread Dot",
+  "description": "Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.",
+  "dependencies": [
+    "@plexui/vue"
+  ],
+  "registryDependencies": [
+    "https://plexui.com/r/vue/styles.json"
+  ],
+  "files": [
+    {
+      "path": "components/ui/unread-dot/index.ts",
+      "type": "registry:ui",
+      "content": "export * from \"@plexui/vue/components/UnreadDot\"\n"
+    }
+  ],
+  "docs": "Import as `import { UnreadDot } from '@/components/ui/unread-dot'`. See https://plexui.com/vue/components/unread-dot for props and examples."
+}

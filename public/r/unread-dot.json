@@ -1,0 +1,17 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry-item.json",
+  "name": "unread-dot",
+  "type": "registry:ui",
+  "title": "Unread Dot",
+  "description": "Plex UI Unread Dot: something new for the reader standing alone, a list row's unread mark in the size and color of a Button's dot.",
+  "dependencies": ["@plexui/ui"],
+  "registryDependencies": ["https://plexui.com/r/styles.json"],
+  "files": [
+    {
+      "path": "components/ui/unread-dot.tsx",
+      "type": "registry:ui",
+      "content": "export { UnreadDot } from '@plexui/ui/components/UnreadDot';\nexport type { UnreadDotProps } from '@plexui/ui/components/UnreadDot';\n"
+    }
+  ],
+  "docs": "Import as `import { UnreadDot } from '@/components/ui/unread-dot'`. See https://plexui.com/components/unread-dot for full prop reference."
+}

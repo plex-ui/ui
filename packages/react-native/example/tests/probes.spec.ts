@@ -3058,6 +3058,104 @@ for (const platform of ["ios", "android"] as const) {
     expect(Math.abs(dots.top + dots.height / 2 - (pictures.top + pictures.height / 2))).toBeLessThan(1)
     expect(pictures.top - rowBox.top).toBeLessThan(padding)
   })
+  test(`a message row's pictures keep its words clear, its reactions are buttons of their own, and its selection circle shows (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("msg-row-select").scrollIntoViewIfNeeded()
+    // The words start under what overhangs the head's line: a 32 picture centred on a 20 line
+    const pictures = await box(page, "msg-pictures")
+    const said = await page.getByTestId("msg-row-pictures").evaluate((row) => [...row.querySelectorAll<HTMLElement>("div, span")].find((node) => node.childElementCount === 0 && node.textContent === "Two pictures of it.")!.getBoundingClientRect().toJSON() as DOMRect)
+    expect(said.top).toBeGreaterThanOrEqual(pictures.bottom - 0.5)
+    // A row with reactions under its words is two elements: the row's button, and the reactions beside it, not in it
+    const nested = await page.getByTestId("msg-reaction").evaluate((chip) => chip.parentElement!.closest("button, [role=button]") != null)
+    expect(nested).toBe(false)
+    await expect(page.getByTestId("msg-row")).not.toHaveAttribute("role", "button")
+    await expect(page.getByTestId("msg-row").getByRole("button", { name: /^Ada Lovelace/ })).toHaveCount(1)
+    // A message row's selection: iOS's circle before the picture at the row's middle, Android's box at its end
+    const row = page.getByTestId("msg-row-select")
+    const box_ = await row.boundingBox()
+    const check = row.getByRole("checkbox", { name: /Chloé Martin/ })
+    await expect(check).toHaveAttribute("aria-checked", "false")
+    const circle = (await check.boundingBox())!
+    if (platform === "ios") {
+      expect(Math.abs(circle.y + circle.height / 2 - (box_!.y + box_!.height / 2))).toBeLessThan(1)
+      expect(circle.x + circle.width).toBeLessThan((await box(page, "msg-select-avatar")).left)
+    } else expect(circle.x).toBeGreaterThan(box_!.x + box_!.width / 2)
+    await row.click({ position: { x: box_!.width / 2, y: 12 } })
+    await expect(check).toHaveAttribute("aria-checked", "true")
+  })
+  test(`an unread row: iOS's dot in the margin on its first line, Android's label semibold and a dot at its end; named unread (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("unread-row").scrollIntoViewIfNeeded()
+    const size = platform === "ios" ? 10 : 8
+    const read = (id: string) =>
+      page.getByTestId(id).evaluate((row: HTMLElement, size: number) => {
+        const box = row.getBoundingClientRect()
+        const dots = [...row.querySelectorAll<HTMLElement>("div")].filter((node) => {
+          const one = node.getBoundingClientRect()
+          return Math.abs(one.width - size) < 0.1 && Math.abs(one.height - size) < 0.1 && getComputedStyle(node).borderTopLeftRadius === `${size / 2}px` && node.childElementCount === 0
+        })
+        const label = [...row.querySelectorAll<HTMLElement>("div, span")].find((node) => node.childElementCount === 0 && /^(Ada Lovelace|Ben Ito|Chloé Martin|Dev Patel)$/.test(node.textContent ?? ""))!
+        const line = parseFloat(getComputedStyle(label).lineHeight)
+        const words = label.getBoundingClientRect()
+        const dot = dots[0]?.getBoundingClientRect()
+        return {
+          dots: dots.length,
+          x: dot ? dot.left + dot.width / 2 - box.left : null,
+          fromLine: dot ? dot.top + dot.height / 2 - (words.top + line / 2) : null,
+          endGap: dot ? box.right - dot.right : null,
+          face: getComputedStyle(label).fontFamily,
+          name: row.getAttribute("aria-label"),
+        }
+      }, size)
+    const [first, short, done, message] = [await read("unread-row"), await read("unread-row-short"), await read("read-row"), await read("unread-message")]
+    expect(done.dots).toBe(0)
+    expect(first.name).toBe("Unread, Ada Lovelace")
+    expect(done.name).toBe("Chloé Martin")
+    for (const row of [first, short, message]) expect(row.dots).toBe(1)
+    if (platform === "ios") {
+      // In the 20 of margin before the picture or the text, centred on the first line
+      for (const row of [first, short, message]) {
+        expect(row.x).toBeCloseTo(10, 0)
+        expect(Math.abs(row.fromLine!)).toBeLessThan(0.75)
+      }
+      expect(first.face).toBe(done.face)
+    } else {
+      // Gmail's: the label semibold, the dot at the row's end
+      expect(first.face).toBe("Inter_600SemiBold")
+      expect(done.face).toBe("Inter_400Regular")
+      expect(message.face).toBe("Inter_600SemiBold")
+      expect(short.endGap).toBeGreaterThan(0)
+      expect(short.endGap).toBeLessThan(80)
+    }
+  })
+  test(`a large sheet whose top meets the window's draws its top corners square, round to square on its way up; over a status bar they stay round (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const corners = (name: string) => page.getByRole("dialog", { name }).evaluate((sheet) => [getComputedStyle(sheet).borderTopLeftRadius, getComputedStyle(sheet).borderTopRightRadius, Math.round(sheet.getBoundingClientRect().top)])
+    const round = platform === "ios" ? "38px" : "35px"
+    // Over a status bar's room: round, as before
+    await page.getByTestId("open-edge-sheet-47").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-edge-sheet-47").click()
+    await page.waitForTimeout(900)
+    expect(await corners("Comments 47")).toEqual([round, round, 47])
+    await page.keyboard.press("Escape")
+    await expect(page.getByRole("dialog", { name: "Comments 47" })).toHaveCount(0)
+    // At the window's top: round while it comes up, square at its place
+    await page.getByTestId("open-edge-sheet-0").click()
+    const seen: string[] = []
+    for (let frame = 0; frame < 40; frame++) {
+      const now = await page.getByRole("dialog", { name: "Comments 0" }).evaluate((sheet) => getComputedStyle(sheet).borderTopLeftRadius).catch(() => null)
+      if (now) seen.push(now)
+      await page.waitForTimeout(16)
+    }
+    await page.waitForTimeout(600)
+    expect(await corners("Comments 0")).toEqual(["0px", "0px", 0])
+    expect(seen).toContain(round)
+    // Between the two on the way: neither all round nor all square
+    expect(seen.some((radius) => radius !== round && radius !== "0px")).toBe(true)
+  })
   test(`a composer's add off alone: drawn off in its place, the field keeping its width, a press taking nothing (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("show-late-probes").click()
@@ -6594,7 +6692,8 @@ for (const platform of ["ios", "android"] as const) {
     await page.waitForTimeout(600)
     // Every blur standing at the sheet's top across its width takes the sheet's top corners
     const corners = await page.getByTestId("sheet-search").evaluate((root) => {
-      const panel = Array.from(root.ownerDocument.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) => getComputedStyle(element).borderTopLeftRadius !== "0px")!
+      // The sheet: the dialog with a fill (its top meets the gallery's window top, so its corners may be square)
+      const panel = Array.from(root.ownerDocument.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) => getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)")!
       const sheet = panel.getBoundingClientRect()
       const radius = getComputedStyle(panel).borderTopLeftRadius
       const tops = Array.from(panel.querySelectorAll<HTMLElement>("div")).filter((element) => {
@@ -6640,7 +6739,7 @@ test(`a large sheet stands right under the status bar, and one opened over it 10
   const panelTop = (id: string) =>
     page.evaluate((id) => {
       const root = document.querySelector(`[data-testid="${id}"]`)
-      const panel = root && Array.from(root.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) => getComputedStyle(element).borderTopLeftRadius !== "0px")
+      const panel = root && Array.from(root.querySelectorAll<HTMLElement>('[role="dialog"]')).find((element) => getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)")
       return panel ? panel.getBoundingClientRect().top : null
     }, id)
   await page.getByTestId("nested-sheet-open").scrollIntoViewIfNeeded()

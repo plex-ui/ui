@@ -1,0 +1,42 @@
+---
+title: Unread Dot
+description: Something new for the reader, standing alone, as a list row's unread mark, in the size and color of a Button's dot.
+metaDescription: React unread dot component, a list row's unread mark in the size and color of a button's dot, named for screen readers or hidden from them
+---
+
+import { UnreadDotOverviewDemo } from "@/components/docs/UnreadDotDemos"
+
+<UsageBlock>{`import { UnreadDot } from "@plexui/ui/components/UnreadDot";`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>A comment new to the reader is marked at its row&apos;s end. The mark is the one a <a href="/components/button">Button</a>&apos;s <code>dot</code> draws on its icon: a third of the control&apos;s icon in <code>--button-dot-color</code>. Its <code>size</code> follows the Button&apos;s, so a bar&apos;s button and its rows carry one mark. With an <code>aria-label</code> it is an image a screen reader names. Without one it is hidden from it, so the row has to say it&apos;s new in its own words.</>} code={`<Button color="secondary" variant="ghost" uniform[[^size=md]] size="[[size]]"[[/size=md]] dot aria-label="Comments, 2 new">
+  <Bell />
+</Button>
+
+<li className="flex items-center gap-3">
+  <Avatar size={28} name="Ada Lovelace" person={0} />
+  <span className="flex-1">Ada Lovelace…</span>
+  <UnreadDot[[^size=md]] size="[[size]]"[[/size=md]] aria-label="Unread" />
+</li>`} codeValues={{ size: "md" }} previewMinHeight={280}>
+  <UnreadDotOverviewDemo />
+</ComponentPreview>
+
+## API
+
+### UnreadDot
+
+<PropsTable data={[
+  { prop: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px" },
+  { prop: "aria-label", type: "string", description: "Its name for a screen reader (Unread): it is then an image; without one it is hidden from it" },
+  { prop: "className", type: "string", description: "Applied to the span" },
+]} />
+
+Other `<span>` attributes (`title`, `id`, ...) are forwarded.
+
+## Styling
+
+- `--unread-dot-size`: its width and height (defaults to a third of `--control-icon-size-md`, or of the size's icon)
+- `--unread-dot-color`: its fill (defaults to `--button-dot-color`, the accent)

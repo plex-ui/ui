@@ -193,6 +193,7 @@ import { Tabs, TabsOption, TabsTab } from '@plexui/vue/components/Tabs';
 import { TagInput } from '@plexui/vue/components/TagInput';
 import { Textarea } from '@plexui/vue/components/Textarea';
 import { TextLink } from '@plexui/vue/components/TextLink';
+import { UnreadDot } from '@plexui/vue/components/UnreadDot';
 import { Tip, TipPopover } from '@plexui/vue/components/Tip';
 import { PhoneLayout } from '@plexui/vue/components/PhoneLayout';
 import { Toaster } from '@plexui/vue/components/Toast';
@@ -476,6 +477,7 @@ const components: Record<string, Component> = {
   TooltipRoot,
   TooltipTrigger,
   TooltipTriggerDecorator,
+  UnreadDot,
 };
 
 // Icons whose names clash with a component (Card, Menu, Sidebar, ...) are

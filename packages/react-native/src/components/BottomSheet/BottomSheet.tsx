@@ -715,7 +715,7 @@ type SheetFrame = {
    * The sheet's top corners. A blur at its top (a bar's backdrop over scrolled content) takes them itself: a browser
    * draws a backdrop filter past an ancestor's rounded clip, a rectangle over the corners.
    */
-  topRadius: number
+  topRadius: number | Animated.AnimatedInterpolation<number>
   /** The iOS bar's drag of the sheet. */
   dragHandlers: GestureResponderHandlers
   /** A touch starts on a title or a footer (Android). */
@@ -867,7 +867,7 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const gripInContent = backdrop && android && !bar
   // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
   // the sheet's rounded corners, and paints a rectangle over them
-  const topCorners = { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }
+  const topCorners = { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius } as Animated.WithAnimatedValue<ViewStyle>
   const barBackdrop = (
     <BarBackdrop
       fill={withAlpha(background, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)}
@@ -1318,6 +1318,9 @@ export function BottomSheetBase({
   // iOS's zoom: the view the sheet comes from, where it stands as the sheet opens and again as it closes, and the
   // sheet's room (the screen, or a preview's), both on the screen; the sheet's own place in its room from its size
   const zoom = zoomFrom != null && !android && !reduced
+  // A sheet whose top meets the window's top, nothing over it (no safe area, no top gap, no sheet under it: a phone's
+  // browser, a page under its address bar), loses its top corners there, as Material's sheet expanded to the screen's top
+  const meetsTop = !floating && !zoom && insets.top <= 0 && topGap <= 0 && height > 0 && height >= maxHeight - 0.5
   const [source, setSource] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
   const [room, setRoom] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
   const roomRef = useRef<ComponentRef<typeof View>>(null)
@@ -1350,6 +1353,7 @@ export function BottomSheetBase({
     androidBottom,
     insetBottom: insets.bottom,
     fixedHeight,
+    // The bar's blur keeps to the sheet's corners: where its top meets the window's, as they go square (see cornerAt)
     topRadius: floating ? floatRadiusTop : radius,
     dragHandlers: responder.panHandlers,
     chrome: gesture.chrome,
@@ -1547,6 +1551,15 @@ export function BottomSheetBase({
     [releaseVelocity],
   )
   const topRadius = floating ? floatRadiusTop : radius
+  // Round to square over the last of its way up (meetsTop), round again as it goes down
+  const cornerAt = (progress: Animated.Value): number | Animated.AnimatedInterpolation<number> =>
+    meetsTop
+      ? Animated.add(progress.interpolate({ inputRange: [0, 1], outputRange: [(height || screen) + under, 0] }), Animated.multiply(drag, progress)).interpolate({
+          inputRange: [0, topRadius],
+          outputRange: [0, topRadius],
+          extrapolate: "clamp",
+        })
+      : topRadius
   // The zoom's two frames in the sheet's room: the view's, and the sheet's at rest (its width, centered, on the room's
   // bottom or its inset over it); without the view's frame the sheet slides in as any other
   const roomBox = room ?? { x: 0, y: 0, width, height: screen }
@@ -1675,8 +1688,8 @@ export function BottomSheetBase({
                 height: fixedHeight == null ? undefined : Math.min(fixedHeight + keyboard, maxHeight),
                 minHeight: holdsHeight && held > 0 ? Math.min(held + sheetPadding, maxHeight) : undefined,
                 maxWidth,
-                borderTopLeftRadius: topRadius,
-                borderTopRightRadius: topRadius,
+                borderTopLeftRadius: cornerAt(progress),
+                borderTopRightRadius: cornerAt(progress),
                 ...(floating
                   ? { borderBottomLeftRadius: floatRadius, borderBottomRightRadius: floatRadius, width: width - 2 * floatInset, marginBottom: floatInset }
                   : null),
@@ -1690,7 +1703,7 @@ export function BottomSheetBase({
             ]}
           >
             <SheetScreen
-              frame={frame}
+              frame={meetsTop ? { ...frame, topRadius: cornerAt(progress) } : frame}
               mediaTestID={testID ? `${testID}-hero-media` : undefined}
               screen={ROOT}
               title={title}
@@ -1743,8 +1756,8 @@ export function BottomSheetBase({
                         backgroundColor: sheetColors(theme, pageGrouped).background,
                         paddingBottom: sheetPadding,
                         // iOS: a card of the sheet's corners, its leading edge shadowed as it moves
-                        borderTopLeftRadius: topRadius,
-                        borderTopRightRadius: topRadius,
+                        borderTopLeftRadius: cornerAt(progress),
+                        borderTopRightRadius: cornerAt(progress),
                         borderBottomLeftRadius: floating ? floatRadius : 0,
                         borderBottomRightRadius: floating ? floatRadius : 0,
                         opacity,
@@ -1754,7 +1767,7 @@ export function BottomSheetBase({
                     ]}
                   >
                     <SheetScreen
-                      frame={frame}
+                      frame={meetsTop ? { ...frame, topRadius: cornerAt(progress) } : frame}
                       screen={id}
                       title={page.props.title}
                       leading={pageBack(page)}
@@ -2089,7 +2102,7 @@ function useMemoBarItem(canvas: string): BarItemStyle {
  * reaching 12 past the bar and let go over its last 32 (a mask on the web; a gradient of the color where there is no
  * mask or blur).
  */
-function SheetBarFade({ fill, shown, corners }: { fill: string; shown: boolean; corners: ViewStyle }) {
+function SheetBarFade({ fill, shown, corners }: { fill: string; shown: boolean; corners: Animated.WithAnimatedValue<ViewStyle> }) {
   const veil = withAlpha(fill, 0.63)
   const style: ViewStyle =
     Platform.OS === "web"
@@ -2101,7 +2114,7 @@ function SheetBarFade({ fill, shown, corners }: { fill: string; shown: boolean; 
           WebkitMaskImage: "linear-gradient(to bottom, #000 calc(100% - 32px), transparent)",
         } as ViewStyle)
       : ({ backgroundImage: `linear-gradient(to bottom, ${veil} calc(100% - 32px), ${withAlpha(fill, 0)})` } as ViewStyle)
-  return <View pointerEvents="none" style={[styles.androidBarFade, style, corners, { opacity: shown ? 1 : 0 }]} />
+  return <Animated.View pointerEvents="none" style={[styles.androidBarFade, style, corners, { opacity: shown ? 1 : 0 }]} />
 }
 
 /**

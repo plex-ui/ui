@@ -7,6 +7,31 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.69.0 (2026-12-07)
+
+`@plexui/ui` 0.69.0, `@plexui/vue` 0.49.0, `@plexui/styles` 0.17.39 and `@plexui/react-native` 0.138.0.
+
+### Added
+
+- **An unread mark standing alone** ([`UnreadDot`](/components/unread-dot), React, Vue): a list row's unread mark, in the size and color of a [`Button`](/components/button)'s `dot` (a third of the control's icon, `--button-dot-color`). `size` follows the Button's. With an `aria-label` it is an image a screen reader names; without one it is hidden from it. Asked for by a teammate.
+- **An unread row** ([`ListItem`](/react-native/components/list), React Native): `unread` marks something new for the reader, as Mail does. Asked for by a teammate.
+  - iOS: a dot in the accent in the row's leading margin, centred on its first line (Apple Mail's). A message row has it on its head's line.
+  - Android: the label semibold, with a dot at the row's end (Gmail's).
+  - A screen reader hears `unreadLabel` ("Unread") before the row's name.
+
+### Changed
+
+- **A sheet at the window's top** ([Bottom Sheet](/react-native/components/bottom-sheet), React Native): a sheet whose top meets the window's top, with nothing over it, draws its top corners square, as Material's sheet does once it is expanded to the screen's top. This happens with no status bar's room (a phone's browser, a page right under its address bar), no top gap, and no sheet under it. The corners go from round to square over the last of the sheet's way up and round again as it goes down; the blur under its bar keeps to them all the way. Where a status bar or a sheet stands over it, they stay round. The owner chose square corners there. Asked for by a teammate.
+
+### Fixed
+
+- **A thread's messages as rows** ([`ListItem`](/react-native/components/list) `layout="message"`, React Native): three fixes from a review of 0.137.0.
+  - A selectable message row draws its selection: iOS's circle before the picture, at the row's middle, as Mail's in its edit mode. It was toggled but not drawn, and a screen reader had no checkbox to reach.
+  - A message row with something under its words (`footer`: its reactions) is two elements, as a row with an `action`: the row's own button, and the reactions beside it, each reached on its own. On the web the reactions are no longer buttons inside the row's button.
+  - A row's own pictures (`trailing`), centred on the head's line, push the words down by what overhangs it: a 32 picture no longer covers the words' first line.
+
+---
+
 ## @plexui/react-native 0.137.0 (2026-12-07)
 
 ### Added

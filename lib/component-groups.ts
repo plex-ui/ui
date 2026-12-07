@@ -72,6 +72,7 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
       'sortable',
       'stats-card',
       'table',
+      'unread-dot',
     ],
   },
   {

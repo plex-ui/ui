@@ -1,0 +1,22 @@
+/* Something new for the reader, standing alone: a list row's unread mark. The size and the color of a Button's `dot`
+   (a third of the control's icon, in `--button-dot-color`), so the mark on a bar's button and the one on its row are
+   one mark. */
+.UnreadDot {
+  --unread-dot-icon-size: var(--control-icon-size-md);
+
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--unread-dot-size, calc(var(--unread-dot-icon-size) / 3));
+  height: var(--unread-dot-size, calc(var(--unread-dot-icon-size) / 3));
+  border-radius: var(--radius-full);
+  background: var(--unread-dot-color, var(--button-dot-color, var(--color-accent)));
+  vertical-align: middle;
+
+  &:where([data-size="sm"]) {
+    --unread-dot-icon-size: var(--control-icon-size-sm);
+  }
+
+  &:where([data-size="lg"]) {
+    --unread-dot-icon-size: var(--control-icon-size-lg);
+  }
+}

@@ -60,6 +60,7 @@ const componentLinks: FooterLink[] = [
   { label: 'Textarea', href: '/components/textarea' },
   { label: 'Toast', href: '/components/toast' },
   { label: 'Tooltip', href: '/components/tooltip' },
+  { label: 'Unread Dot', href: '/components/unread-dot' },
 ];
 
 /**

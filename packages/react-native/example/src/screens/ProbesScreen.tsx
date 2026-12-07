@@ -1314,6 +1314,9 @@ function LateProbes() {
         <LiftedRowProbe />
         <ComposerAddOffProbe />
         <MessageRowsProbe />
+        <UnreadRowsProbe />
+        <EdgeSheetProbe top={0} />
+        <EdgeSheetProbe top={47} />
     </>
   )
 }
@@ -1343,6 +1346,44 @@ function LiftedRowProbe() {
       </List>
       <Text size="sm" color="secondary" testID="lift-row-said">{said}</Text>
     </View>
+  )
+}
+
+/** Comments new to the reader: Mail's dot in the margin on iOS, Gmail's semibold and dot on Android; one read */
+function UnreadRowsProbe() {
+  return (
+    <View style={{ marginVertical: 24 }}>
+      <List>
+        <ListItem
+          unread
+          leading={<Avatar name="Ada Lovelace" person={0} variant="gradient" size={40} />}
+          leadingSize={40}
+          label="Ada Lovelace"
+          description="The title wraps on a small phone. Could it take a step down before it wraps, as the settings screen does?"
+          onPress={() => undefined}
+          testID="unread-row"
+        />
+        <ListItem unread label="Ben Ito" value="1h" onPress={() => undefined} testID="unread-row-short" />
+        <ListItem leading={<Avatar name="Chloé Martin" person={2} variant="gradient" size={40} />} leadingSize={40} label="Chloé Martin" description="Read already." onPress={() => undefined} testID="read-row" />
+        <ListItem unread layout="message" leading={<Avatar name="Dev Patel" person={3} variant="gradient" size={32} />} label="Dev Patel" value="2m" description="A new message in a thread." menu={<Menu.Content><Menu.Item onSelect={() => undefined}>Edit</Menu.Item></Menu.Content>} testID="unread-message" />
+      </List>
+    </View>
+  )
+}
+
+/** A large sheet in a phone's browser (no status bar of the page's own, nothing over the sheet): its top corners square
+    at the window's top; over a status bar's room they stay round */
+function EdgeSheetProbe({ top }: { top: number }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <SafeAreaInsetsContext.Provider value={{ top, left: 0, right: 0, bottom: 0 }}>
+      <Button size="sm" onPress={() => setOpen(true)} testID={`open-edge-sheet-${top}`}>
+        {`Comments, ${top} over`}
+      </Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title={`Comments ${top}`} detent="large" testID={`edge-sheet-${top}`}>
+        <Text>Three comments</Text>
+      </BottomSheet>
+    </SafeAreaInsetsContext.Provider>
   )
 }
 
@@ -1381,6 +1422,15 @@ function MessageRowsProbe() {
           trailing={<View style={{ width: 32, height: 32, borderRadius: 6, backgroundColor: "#8e8e93" }} testID="msg-pictures" />}
           menu={more}
           testID="msg-row-pictures"
+        />
+        <ListItem
+          layout="message"
+          leading={<Avatar name="Chloé Martin" person={2} variant="gradient" size={32} testID="msg-select-avatar" />}
+          label="Chloé Martin"
+          value="Yesterday"
+          description="The list lost its separators."
+          selection={{ defaultChecked: false }}
+          testID="msg-row-select"
         />
       </List>
       <Text size="sm" color="secondary" testID="msg-said">{said}</Text>

@@ -129,7 +129,8 @@ export function BarBackdrop({
    * ancestor whose opacity is under 1
    */
   opacity?: EdgeOpacity
-  style?: StyleProp<ViewStyle>
+  /** On its Animated view: a sheet's top corners go square as they meet the window's top */
+  style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>
 }) {
   const theme = useTheme()
   const hairline: ViewStyle | null = line
