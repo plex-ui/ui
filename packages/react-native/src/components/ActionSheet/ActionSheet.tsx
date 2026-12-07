@@ -190,7 +190,8 @@ function ActionSheetView({ open, onOpenChange, title, message, actions, cancelLa
                     leadingSize={icons ? ANDROID_ICON_CIRCLE : undefined}
                     leading={
                       icons ? (
-                        <View style={[styles.androidCircle, action.icon ? { backgroundColor: circle.background } : null]}>
+                        // A disabled action fades whole, its circle with its words
+                        <View style={[styles.androidCircle, action.icon ? { backgroundColor: circle.background } : null, action.disabled ? styles.androidDisabled : null]}>
                           {action.icon ? (
                             <IconDefaultsProvider size={24} color={circle.text}>
                               {action.icon}
@@ -372,4 +373,5 @@ const styles = StyleSheet.create({
   androidTitle: { fontSize: 20, lineHeight: 24 },
   androidMessage: { fontSize: 14, lineHeight: 18 },
   androidCircle: { width: ANDROID_ICON_CIRCLE, height: ANDROID_ICON_CIRCLE, borderRadius: ANDROID_ICON_CIRCLE / 2, alignItems: "center", justifyContent: "center" },
+  androidDisabled: { opacity: 0.5 },
 })

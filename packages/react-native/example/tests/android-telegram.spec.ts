@@ -160,3 +160,17 @@ test("Android's buttons take the app's shape: ThemeProvider's buttonShape, a But
   expect(round.radius).toBeGreaterThanOrEqual(round.height / 2 - 0.5)
   expect((await look("button-shape-own")).radius).toBeCloseTo(8, 0)
 })
+
+test("Android's action sheet: a disabled action with an icon fades whole, its circle with its words", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-actions-disabled").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-actions-disabled").click()
+  await page.waitForTimeout(400)
+  const circle = (id: string) =>
+    page.getByTestId(id).evaluate((node) => {
+      const one = [...node.querySelectorAll("*")].find((el) => Math.round(el.getBoundingClientRect().width) === 42 && getComputedStyle(el).borderTopLeftRadius === "21px")!
+      return getComputedStyle(one).opacity
+    })
+  expect(await circle("action-disabled")).toBe("0.5")
+  expect(await circle("action-enabled")).toBe("1")
+})

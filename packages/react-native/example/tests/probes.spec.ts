@@ -2728,13 +2728,14 @@ for (const scheme of ["light", "dark"] as const) {
 for (const platform of ["ios", "android"] as const) {
   test(`a bar's prominent action takes the app's --toolbar-prominent-* (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
-    // The fill is the button's own or a layer inside it; the glyph takes the prominent color
+    // The fill is the button's own or a layer inside it (on iOS the prominent glass: the color at 90% in light, as a
+    // standalone prominent button's, since the accent's own color is kept); the glyph takes the prominent color
     const look = await page.getByTestId("prominent-ink").evaluate((button) => {
       const fills = [button, ...button.querySelectorAll("*")].map((node) => getComputedStyle(node).backgroundColor)
       const ink = [...button.querySelectorAll("svg *")].map((node) => getComputedStyle(node).stroke + " " + getComputedStyle(node).fill + " " + getComputedStyle(node).color)
       return { fills, ink: ink.join(" ") }
     })
-    expect(look.fills).toContain(platform === "ios" ? "rgba(18, 52, 86, 0.75)" : "rgb(18, 52, 86)")
+    expect(look.fills).toContain(platform === "ios" ? "rgba(18, 52, 86, 0.9)" : "rgb(18, 52, 86)")
     expect(look.ink).toContain("rgb(254, 220, 186)")
   })
 }

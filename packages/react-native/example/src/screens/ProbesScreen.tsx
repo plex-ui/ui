@@ -744,6 +744,7 @@ export function ProbesScreen() {
       <WheelProbes />
       <BarMenusProbe />
       <RestoreProbe />
+      <DisabledActionProbe />
       <IconPagesProbe />
       <SheetSearchProbe />
       <EmojiPanelProbe />
@@ -2647,6 +2648,25 @@ function IconPagesProbe() {
       <PageControl count={5} defaultValue={2} background="prominent" indicatorIcon={seal} testID="icon-pages-prominent" />
       <PageControl count={5} defaultValue={2} background="prominent" testID="plain-pages-prominent" />
       <PageControl count={5} defaultValue={0} direction="vertical" background="prominent" indicatorIcon={seal} testID="icon-pages-column" />
+    </View>
+  )
+}
+
+/** An Android action sheet's disabled action with an icon: it fades whole, its circle with its words. */
+function DisabledActionProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-actions-disabled">Disabled action</Button>
+      <ActionSheet
+        open={open}
+        onOpenChange={setOpen}
+        title="Share"
+        actions={[
+          { label: "Send as file", icon: <Folder />, disabled: true, testID: "action-disabled" },
+          { label: "Share link", icon: <Share />, testID: "action-enabled" },
+        ]}
+      />
     </View>
   )
 }
