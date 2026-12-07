@@ -24,7 +24,7 @@ export const overviewControls = [
   { name: "overflowCount", type: "range", min: 1, max: 999, step: 1, default: 9, when: { type: "overflow" } },
   { name: "size", type: "range", min: 14, max: 80, step: 2, default: 48 },
   { name: "color", type: "select", options: ["primary", "secondary", "success", "danger", "info", "discovery"], default: "secondary", when: { type: ["text", "icon", "overflow"] } },
-  { name: "variant", type: "select", options: ["soft", "solid"], default: "soft", when: { type: ["text", "icon", "overflow"] } },
+  { name: "variant", type: "select", options: ["soft", "solid", "gradient"], default: "soft", when: { type: ["text", "icon", "overflow"] } },
   { name: "roundness", type: "select", options: ["full", "xl", "lg", "md", "sm", "none"], default: "full" },
   { name: "onClick", type: "boolean", default: false },
 ]
@@ -44,7 +44,7 @@ export const overviewControls = [
 
 ### Overview
 
-<ComponentPreview phonePresentation="none" language="vue" details={<>An avatar shows one of four things. Without other props it shows the first letter of <code>name</code>. With <code>image-url</code>, an absolute URL, it shows the photo with a soft fade once it loads, and the initial if it fails. With <code>Icon</code>, an icon component such as <code>Robot</code> from <code>@plexui/vue/components/Icon</code>, it shows the icon; <code>name</code> is not shown, and only names the avatar when it is a button. With <code>overflow-count</code> it shows the count, formatted and scaled to fit. <code>size</code> sets the width and height in pixels, and the initial, icon and count scale with it. <code>color</code> and <code>variant</code> style every avatar except a loaded photo, which covers them. Avatars are fully rounded by default; a Tailwind rounding class in <code>class</code> overrides that. Listening to <code>@click</code> (or <code>@pointerdown</code>) makes the avatar a <code>button</code> with interaction styles and its <code>name</code> as the accessible name.</>} code={overview} previewMinHeight={228}>
+<ComponentPreview phonePresentation="none" language="vue" details={<>An avatar shows one of four things. Without other props it shows the first letter of <code>name</code>. With <code>image-url</code>, an absolute URL, it shows the photo with a soft fade once it loads, and the initial if it fails. With <code>Icon</code>, an icon component such as <code>Robot</code> from <code>@plexui/vue/components/Icon</code>, it shows the icon; <code>name</code> is not shown, and only names the avatar when it is a button. With <code>overflow-count</code> it shows the count, formatted and scaled to fit. <code>size</code> sets the width and height in pixels, and the initial, icon and count scale with it. <code>color</code> and <code>variant</code> style every avatar except a loaded photo, which covers them. <code>variant="gradient"</code> is the messenger&apos;s: one of seven gradients under a white initial, by <code>person</code> when it has one. Avatars are fully rounded by default; a Tailwind rounding class in <code>class</code> overrides that. Listening to <code>@click</code> (or <code>@pointerdown</code>) makes the avatar a <code>button</code> with interaction styles and its <code>name</code> as the accessible name.</>} code={overview} previewMinHeight={228}>
   <VueAvatarDemo template={overview} stageClassName="flex-1 w-full py-12 flex items-center justify-center" controls={overviewControls} />
 </ComponentPreview>
 
@@ -55,9 +55,9 @@ export const overviewControls = [
   { prop: "image-url", type: "string", description: "Absolute URL for image avatar" },
   { prop: "Icon", type: "Component", description: "Icon component for icon avatar, bound as :Icon" },
   { prop: "size", type: 'number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl"', description: "Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale" },
-  { prop: "person", type: "number | string", description: "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time" },
+  { prop: "person", type: "number | string", description: "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says; with gradient, one of the seven gradients, taken in order the same way. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color for text/icon avatar" },
-  { prop: "variant", type: '"soft" | "solid"', default: '"soft"', description: "Style variant" },
+  { prop: "variant", type: '"soft" | "solid" | "gradient"', default: '"soft"', description: "Style variant. gradient is the messenger's: a top-to-bottom gradient of one of seven colors, lighter at the top, under a white initial, chosen by person (0 the first, going round), else by color (the nearest), else by name, the same each time (avatarGradient). A count keeps the soft fill" },
   { prop: "overflow-count", type: "number", description: "Show overflow count (e.g. +9)" },
   { prop: "class", type: "string", description: "Applied to the avatar root" },
   { prop: "@click", type: "(event: MouseEvent) => void", description: "Makes avatar interactive (renders a button)" },
@@ -76,6 +76,8 @@ Avatar reads these component tokens. Override them at any scope to restyle it:
 - `--avatar-overflow-font-size-scaling-one`: overflow font size scaling one (default `0.45`)
 - `--avatar-overflow-font-size-scaling-three`: overflow font size scaling three (default `0.3`)
 - `--avatar-overflow-font-size-scaling-two`: overflow font size scaling two (default `0.37`)
+- `--avatar-gradient-red-top`, `--avatar-gradient-red-bottom` … `--avatar-gradient-pink-top`, `--avatar-gradient-pink-bottom`: the seven gradients' ends (`variant="gradient"`: red, orange, violet, green, cyan, blue, pink; iOS's by default, a lighter top over the color, and Android's on an Android phone, the color over a darker foot)
+- `--avatar-gradient-ink`: the gradient's initial (default `#fff`)
 - `--avatar-person-1` … `--avatar-person-12`: the person hues (`person`), with `-ink` (the solid fill's initial), `-soft` and `-soft-ink` for each (default iOS's system colors: blue, orange, green, purple, red, teal, pink, yellow, indigo, mint, brown, cyan)
 - `--avatar-radius`: radius (default `var(--radius-full)`)
 - `--avatar-size`: size (default `28px`)

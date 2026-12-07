@@ -832,15 +832,24 @@ function SheetScreen({ frame, mediaTestID, screen, title, hero, titleId: titleId
   const iosBarItem = useMemo(() => iosBarItemStyle(closeSize, background), [closeSize, background])
   // A screen under another takes no touch and is not read; one in a move takes no touch
   const reach = { ref: hidden ? INERT : LIVE, pointerEvents: hidden || still ? ("none" as const) : undefined, ...(hidden ? UNREAD : null) }
-  // The content's scroll view, which the screen's viewport moves (a grid whose rows changed starts again at its top)
+  // The content's scroll view, which the screen's viewport moves (a grid whose rows changed starts again at its top).
+  // react-native-web's ScrollView hands its node to the first ref it was given only, never to a later one: its inert
+  // follows `hidden` from an effect, so a root first drawn under a page (a sheet that opens on one) is live once back
+  const scrollNode = useRef<unknown>(null)
+  const hiddenNow = useRef(hidden)
+  hiddenNow.current = hidden
   const scrollRef = useCallback(
     (node: unknown) => {
-      ;(hidden ? INERT : LIVE)(node)
+      scrollNode.current = node
+      ;(hiddenNow.current ? INERT : LIVE)(node)
       const view = node as { scrollTo?: (to: { y: number; animated: boolean }) => void } | null
       viewport.scrollWith(view?.scrollTo ? (offset) => view.scrollTo?.({ y: offset, animated: false }) : null)
     },
-    [hidden, viewport],
+    [viewport],
   )
+  useLayoutEffect(() => {
+    ;(hidden ? INERT : LIVE)(scrollNode.current)
+  }, [hidden])
   // A search under the bar (iOS): the bar and its drawer share one edge over scrolled content
   const drawer = !android && toolbar?.props.placement === "top"
   const searching = !android && toolbar?.props.active === true

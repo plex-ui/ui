@@ -924,8 +924,8 @@ for (const platform of ["ios", "android"] as const) {
     letters.forEach((offset) => expect(Math.abs(offset)).toBeLessThan(0.5))
     // The gradients are the messenger's on each platform, top to bottom: Kim's green a lighter top over the color on
     // iOS, the color over a darker foot on Android
-    const stops = await page.getByTestId("chat-reacted-photo-laugh").evaluate((chip) => Array.from(chip.querySelectorAll("stop")).map((stop) => stop.getAttribute("stop-color")))
-    expect(stops.slice(2)).toEqual(platform === "ios" ? ["#A0DE7E", "#54CB68"] : ["#9AD164", "#46BA43"])
+    const stops = await page.getByTestId("chat-reacted-photo-laugh").evaluate((chip) => Array.from(chip.querySelectorAll("stop")).map((stop) => stop.getAttribute("stop-color")?.toLowerCase()))
+    expect(stops.slice(2)).toEqual(platform === "ios" ? ["#a0de7e", "#54cb68"] : ["#9ad164", "#46ba43"])
   })
 }
 

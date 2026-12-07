@@ -1,2 +1,2 @@
-export { AVATAR_PERSON_HUES, Avatar, avatarPersonHue, type AvatarColor, type AvatarProps } from "./Avatar.js"
+export { AVATAR_GRADIENTS, AVATAR_PERSON_HUES, Avatar, avatarGradient, avatarPersonHue, type AvatarColor, type AvatarGradient, type AvatarProps } from "./Avatar.js"
 export { AvatarGroup, type AvatarGroupProps } from "./AvatarGroup.js"

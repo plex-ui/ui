@@ -866,6 +866,17 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setPaged(true)} testID="open-paged-sheet">
         Filters
       </Button>
+      {/* The sheet's first opening on a page already open: the root under it live again once the page goes back */}
+      <Button
+        size="sm"
+        onPress={() => {
+          setSortPage(true)
+          setPaged(true)
+        }}
+        testID="open-paged-sheet-on-page"
+      >
+        Filters on Sort
+      </Button>
       <BottomSheet
         open={paged}
         onOpenChange={(next) => {
@@ -1299,6 +1310,7 @@ function LateProbes() {
         <CommentPinPaddedProbe />
         <ReactionChipProbe />
         <MentionListProbe />
+        <AvatarPersonGradientProbe />
     </>
   )
 }
@@ -1335,6 +1347,17 @@ const MENTION_CHANNELS = [
   { id: "design", label: "design", description: "Reviews and critiques", start: <Chat /> },
   { id: "launch", label: "launch", description: "The release on Friday", start: <Chat /> },
 ]
+
+/** The messenger's gradient by a person's place: the first three people apart, the eighth the first's again */
+function AvatarPersonGradientProbe() {
+  return (
+    <View testID="person-gradients" style={{ flexDirection: "row", gap: 8, marginHorizontal: 16, marginVertical: 24 }}>
+      {[0, 1, 2, 7].map((person) => (
+        <Avatar key={person} name="Ann Lee" person={person} variant="gradient" size={40} testID={`person-gradient-${person}`} />
+      ))}
+    </View>
+  )
+}
 
 /** A comment field with the people after @ and the channels after #, and a composer with the people over its field */
 function MentionListProbe() {

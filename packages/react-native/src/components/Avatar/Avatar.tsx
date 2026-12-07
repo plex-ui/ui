@@ -26,14 +26,15 @@ export type AvatarProps = {
   color?: AvatarColor
   /**
    * The fill: `soft` or `solid` in the color, or `gradient`, a top-to-bottom gradient of one of seven colors under the
-   * same initial in white (a count keeps the soft fill). @default "soft"
+   * same initial in white (a count keeps the soft fill), chosen by `person`, else by the color, else by the name
+   * (`avatarGradient`). @default "soft"
    */
   variant?: AvatarVariant
   /**
    * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve (`--avatar-person-*`, iOS's
    * system colors), as a design tool gives each person in a file. A number takes them in order (0 the first, going
-   * round); a string (an id, a name) the same hue each time, as on the web. Soft or solid as `variant` says; a
-   * `gradient` keeps its own colors.
+   * round); a string (an id, a name) the same hue each time, as on the web. Soft or solid as `variant` says; with
+   * `gradient`, one of the seven gradients, in order the same way (0 red, 1 orange, 2 violet, ...).
    */
   person?: number | string
   /** Width and height. @default 28 (`--avatar-size`) */
@@ -95,12 +96,39 @@ export function avatarColorIndex(name: string, color: AvatarColor = "secondary")
   return hash % GRADIENT_NAMES.length
 }
 
-/** One of the seven for a name, the same each time, as its tokens give it on the platform. */
-function gradientFor(theme: Theme, name: string, color: AvatarColor): readonly [string, string] {
-  const index = avatarColorIndex(name, color)
-  const [top, bottom] = GRADIENTS[theme.isAndroid ? "android" : "ios"][index]!
+/**
+ * Which of the seven gradients a `gradient` avatar takes: a person's by their place (a number, 0 the first, going
+ * round) or the same one each time for an id; else the nearest to its color; else the same one each time for its name.
+ * The same rule as @plexui/ui's `avatarGradient`.
+ */
+export function avatarGradient({ person, color = "secondary", name = "" }: { person?: number | string; color?: AvatarColor; name?: string }): (typeof GRADIENT_NAMES)[number] {
+  return GRADIENT_NAMES[gradientIndex(person, name, color)]!
+}
+
+function gradientIndex(person: number | string | undefined, name: string, color: AvatarColor): number {
+  if (person == null || person === "") return avatarColorIndex(name, color)
+  const count = GRADIENT_NAMES.length
+  let index: number
+  if (typeof person === "number") index = Math.trunc(person)
+  else {
+    index = 0
+    for (const char of person) index = (index * 31 + char.codePointAt(0)!) >>> 0
+  }
+  return ((index % count) + count) % count
+}
+
+/** One of the seven for a person, a color or a name, as its tokens give it on the platform. */
+function gradientFor(theme: Theme, name: string, color: AvatarColor, person?: number | string): readonly [string, string] {
+  const index = gradientIndex(person, name, color)
+  const own = GRADIENTS[theme.isAndroid ? "android" : "ios"][index]!
+  const ios = GRADIENTS.ios[index]!
   const token = `--avatar-gradient-${GRADIENT_NAMES[index]}`
-  return [theme.color(`${token}-top`, top), theme.color(`${token}-bottom`, bottom)]
+  // The CSS sets iOS's ends (the web's and the mail's); Android keeps its own unless a brand gives one of its own
+  const end = (name: string, at: 0 | 1) => {
+    const value = theme.color(name, own[at])
+    return theme.isAndroid && value.toLowerCase() === ios[at].toLowerCase() ? own[at] : value
+  }
+  return [end(`${token}-top`, 0), end(`${token}-bottom`, 1)]
 }
 
 /**
@@ -178,10 +206,10 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   const label = overflowCount ? overflowText(overflowCount) : null
   // The gradient draws a person, not a count: `+N` keeps the Plex fill
   const gradient = variant === "gradient" && !label
-  const fill = gradient ? gradientFor(theme, name ?? "", color) : null
+  const fill = gradient ? gradientFor(theme, name ?? "", color, person) : null
   const plain = variant === "gradient" ? "soft" : variant
   const colors = fill
-    ? { background: "transparent", text: "#FFFFFF" }
+    ? { background: "transparent", text: theme.color("--avatar-gradient-ink", "#FFFFFF") }
     : person != null && person !== ""
       ? avatarPersonColors(theme, person, plain)
       : avatarColors(theme, color, plain)

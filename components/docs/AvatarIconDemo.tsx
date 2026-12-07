@@ -10,7 +10,7 @@ import { SliderValueControl } from './SliderValueControl';
 
 const IconRobot = Robot as React.ComponentType<SVGProps<SVGSVGElement>>;
 const COLOR_OPTIONS = ['primary', 'secondary', 'success', 'danger', 'info', 'discovery'] as const;
-const VARIANT_OPTIONS = ['soft', 'solid'] as const;
+const VARIANT_OPTIONS = ['soft', 'solid', 'gradient'] as const;
 const TYPE_OPTIONS = ['text', 'image', 'icon', 'overflow'] as const;
 const ROUNDNESS_OPTIONS = ['full', 'xl', 'lg', 'md', 'sm', 'none'] as const;
 // A literal class per roundness, so Tailwind finds each one in the source

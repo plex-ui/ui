@@ -2896,6 +2896,19 @@ for (const platform of ["ios", "android"] as const) {
     expect(await ringOf("title")).toBe(false)
     expect([await opacity("title"), await opacity("list")]).toEqual(["0.5", "1"])
   })
+  test(`a person's gradient goes by their place, in the platform's colors (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("person-gradients").scrollIntoViewIfNeeded()
+    const ends = (person: number) => page.getByTestId(`person-gradient-${person}`).locator("stop").evaluateAll((stops) => stops.slice(0, 2).map((stop) => (stop.getAttribute("stop-color") ?? "").toLowerCase()))
+    // Red, orange and violet for the first three, red again for the eighth: iOS's lighter top over the color, Android's
+    // color over a darker foot
+    const expected =
+      platform === "ios"
+        ? [["#ff885e", "#ff516a"], ["#ffcd6a", "#ffa85c"], ["#82b1ff", "#665fff"]]
+        : [["#ff845e", "#d45246"], ["#febb5b", "#f68136"], ["#b694f9", "#6c61df"]]
+    expect([await ends(0), await ends(1), await ends(2), await ends(7)]).toEqual([...expected, expected[0]])
+  })
   test(`mention list: the people over a field as @ is typed, a press putting the name in at the caret, the field keeping the focus (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("show-late-probes").click()
@@ -3039,6 +3052,24 @@ const sampleSheetPage = (page: Page, ms = 700) =>
   )
 
 for (const platform of ["ios", "android"] as const) {
+  test(`a sheet that first opens on a page: back on its root, the root's rows take presses again (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-paged-sheet-on-page").click()
+    await expect(page.getByTestId("paged-distance")).toBeVisible()
+    await page.waitForTimeout(700)
+    await page.getByTestId("paged-page").getByRole("button", { name: "Back" }).first().click()
+    await expect(page.getByTestId("paged-distance")).toBeHidden()
+    await page.waitForTimeout(700)
+    // Nothing between the sheet and the root's rows is inert, and a row's press pushes its page again
+    const inert = await page.getByTestId("paged-sort").evaluate((row) => {
+      const held: string[] = []
+      for (let node: HTMLElement | null = row; node; node = node.parentElement) if (node.inert) held.push(node.tagName + (node.dataset.testid ? `#${node.dataset.testid}` : ""))
+      return held
+    })
+    expect(inert).toEqual([])
+    await page.getByTestId("paged-sort").click()
+    await expect(page.getByTestId("paged-distance")).toBeVisible()
+  })
   test(`a sheet's page comes in over its root and goes back as the platform's push and pop, the sheet staying open (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-paged-sheet").click()

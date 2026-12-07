@@ -160,6 +160,49 @@
     --avatar-ring-color: var(--avatar-person-background);
   }
 
+  /* The messenger's gradient (`variant="gradient"`): one of seven (`data-gradient`), the top lighter, a white initial */
+  &[data-variant="gradient"] {
+    background-color: var(--avatar-gradient-bottom);
+    background-image: linear-gradient(to bottom, var(--avatar-gradient-top), var(--avatar-gradient-bottom));
+    color: var(--avatar-gradient-ink);
+    --avatar-ring-color: var(--avatar-gradient-bottom);
+
+    &[data-gradient="red"] {
+      --avatar-gradient-top: var(--avatar-gradient-red-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-red-bottom);
+    }
+
+    &[data-gradient="orange"] {
+      --avatar-gradient-top: var(--avatar-gradient-orange-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-orange-bottom);
+    }
+
+    &[data-gradient="violet"] {
+      --avatar-gradient-top: var(--avatar-gradient-violet-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-violet-bottom);
+    }
+
+    &[data-gradient="green"] {
+      --avatar-gradient-top: var(--avatar-gradient-green-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-green-bottom);
+    }
+
+    &[data-gradient="cyan"] {
+      --avatar-gradient-top: var(--avatar-gradient-cyan-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-cyan-bottom);
+    }
+
+    &[data-gradient="blue"] {
+      --avatar-gradient-top: var(--avatar-gradient-blue-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-blue-bottom);
+    }
+
+    &[data-gradient="pink"] {
+      --avatar-gradient-top: var(--avatar-gradient-pink-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-pink-bottom);
+    }
+  }
+
   &[data-variant="solid"] {
     background-color: var(--avatar-background-color);
     color: var(--avatar-text-color);

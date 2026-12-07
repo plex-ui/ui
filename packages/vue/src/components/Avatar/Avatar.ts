@@ -32,6 +32,32 @@ export function avatarPersonHue(person: number | string): number {
   return (((index % AVATAR_PERSON_HUES) + AVATAR_PERSON_HUES) % AVATAR_PERSON_HUES) + 1
 }
 
+/** The messenger's seven gradients (`variant="gradient"`), in the order `person` takes them. */
+export const AVATAR_GRADIENTS = ["red", "orange", "violet", "green", "cyan", "blue", "pink"] as const
+export type AvatarGradient = (typeof AVATAR_GRADIENTS)[number]
+
+/** A color the avatar was given, as the nearest gradient; the secondary default goes by the name. */
+const GRADIENT_OF: Partial<Record<string, number>> = { danger: 0, discovery: 2, success: 3, info: 5, primary: 5 }
+
+const hashOf = (text: string) => {
+  let hash = 0
+  for (const char of text) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0
+  return hash
+}
+
+/**
+ * Which of the seven gradients a `gradient` avatar takes: a person's by their place (a number, 0 the first, going
+ * round) or the same one each time for an id; else the nearest to its color; else the same one each time for its name.
+ */
+export function avatarGradient({ person, color = "secondary", name = "" }: { person?: number | string; color?: string; name?: string }): AvatarGradient {
+  const count = AVATAR_GRADIENTS.length
+  if (person != null && person !== "") {
+    const index = typeof person === "number" ? Math.trunc(person) : hashOf(person)
+    return AVATAR_GRADIENTS[((index % count) + count) % count]
+  }
+  return AVATAR_GRADIENTS[GRADIENT_OF[color] ?? hashOf(name.trim()) % count]
+}
+
 const avatarProps = {
   /** Size of the avatar's width & height: pixels, or a step of the control scale (`"2xs"` … `"3xl"`) */
   size: [Number, String] as PropType<number | ControlSize>,
@@ -41,12 +67,17 @@ const avatarProps = {
   name: String,
   /** Color used for the avatar. @default "secondary" */
   color: { type: String as PropType<AvatarColor>, default: "secondary" },
-  /** Style variant of the avatar. @default "soft" */
-  variant: { type: String as PropType<Variants<"soft" | "solid">>, default: "soft" },
+  /**
+   * Style variant of the avatar: `soft` or `solid` in the color, or `gradient`, the messenger's: a top-to-bottom
+   * gradient of one of seven colors, lighter at the top, under a white initial (a count keeps the soft fill). A
+   * `gradient` avatar takes its gradient from `person`, else from `color` (the nearest one), else from its name.
+   * @default "soft"
+   */
+  variant: { type: String as PropType<Variants<"soft" | "solid"> | "gradient">, default: "soft" },
   /**
    * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve, as a design tool gives each
    * person in a file. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue
-   * each time. Soft or solid as `variant` says.
+   * each time. Soft or solid as `variant` says; with `gradient`, one of the seven gradients, in order the same way.
    */
   person: [Number, String] as PropType<number | string>,
   /** URL of the image to display as the avatar */
@@ -128,6 +159,8 @@ const AvatarInner = defineComponent({
       const { class: className, ...restAttrs } = attrs
       const isInteractive = !!(attrs.onPointerdown || attrs.onClick)
       const { imageUrl, overflowCount, Icon } = props
+      // A count keeps the soft fill: it is no one's picture
+      const shownVariant = props.variant === "gradient" && overflowCount ? "soft" : props.variant
 
       // Render a placeholder layer (initials / overflow / icon) behind the
       // image so slow networks never leave the avatar visually empty while
@@ -162,8 +195,9 @@ const AvatarInner = defineComponent({
           // An interactive avatar is a button; name it by the full name, not the initial
           "aria-label": isInteractive ? props.name : undefined,
           "data-color": props.color,
-          "data-variant": props.variant,
-          "data-person": props.person == null || props.person === "" ? undefined : avatarPersonHue(props.person),
+          "data-variant": shownVariant,
+          "data-person": props.person == null || props.person === "" || shownVariant === "gradient" ? undefined : avatarPersonHue(props.person),
+          "data-gradient": shownVariant === "gradient" ? avatarGradient({ person: props.person, color: props.color, name: props.name }) : undefined,
           "type": isInteractive ? "button" : undefined,
           ...restAttrs,
         },

@@ -18,6 +18,22 @@
     /* A page's groups (its cards) stand 12dp from the screen's sides at every width, as in a sheet (Dialog.module.css):
        the reference's settings cards (iOS: the layout margin, 16 or 20). */
     --page-gutter: 12px;
+    /* The avatar gradients (Avatar `variant="gradient"`): the reference's Android placeholders, the color over a darker
+       foot (iOS: a lighter top over the color) */
+    --avatar-gradient-red-top: #ff845e;
+    --avatar-gradient-red-bottom: #d45246;
+    --avatar-gradient-orange-top: #febb5b;
+    --avatar-gradient-orange-bottom: #f68136;
+    --avatar-gradient-violet-top: #b694f9;
+    --avatar-gradient-violet-bottom: #6c61df;
+    --avatar-gradient-green-top: #9ad164;
+    --avatar-gradient-green-bottom: #46ba43;
+    --avatar-gradient-cyan-top: #5bcbe3;
+    --avatar-gradient-cyan-bottom: #359ad4;
+    --avatar-gradient-blue-top: #5caffa;
+    --avatar-gradient-blue-bottom: #408acf;
+    --avatar-gradient-pink-top: #ff8aac;
+    --avatar-gradient-pink-bottom: #d95574;
   }
 
   /* Bars and overlays (Toolbar, TabBar, NavigationButton, a Sheet's bar). A glass control (a bar's circle or pill, a

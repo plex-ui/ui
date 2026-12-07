@@ -7,6 +7,28 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.68.0 (2026-12-07)
+
+`@plexui/ui` 0.68.0, `@plexui/vue` 0.48.0, `@plexui/styles` 0.17.38 and `@plexui/react-native` 0.136.0.
+
+### Added
+
+- **The messenger's gradient on the web** ([Avatar](/components/avatar), React, Vue): `variant="gradient"`, as React Native has it. Asked for by a teammate.
+  - It draws a top-to-bottom gradient of one of seven colors (red, orange, violet, green, cyan, blue, pink), lighter at the top, under a white initial. A count keeps the soft fill.
+  - The gradient comes from `person`, else from `color` (the nearest), else from the name, the same each time.
+  - `avatarGradient({ person, color, name })` gives it, the same rule on the web and on a phone. `AVATAR_GRADIENTS` lists the seven.
+  - Each end is a token: `--avatar-gradient-red-top`, `--avatar-gradient-red-bottom`, ... and `--avatar-gradient-ink`. The token resolver (`@plexui/styles/tokens`) gives them to an email or a canvas. iOS's are the defaults, and Android's apply on an Android phone.
+- **A person's gradient by their place** ([Avatar](/react-native/components/avatar), React Native, web): with `variant="gradient"`, `person` chooses the gradient, as it chooses a hue. A number takes them in order (0 red, 1 orange, 2 violet, ... going round), so the first people stay apart. A string takes the same one each time. Asked for by a teammate.
+- **A mention's avatar takes a fill** ([`MentionList`](/components/mention-list), React, Vue, React Native): an option's `avatar` takes `color` and `variant`, the gradient too. Asked for by a teammate.
+
+### Fixed
+
+- **A sheet that opens on a page** ([Bottom Sheet](/react-native/components/bottom-sheet), React Native in a browser): once the page goes back, the root's rows and buttons take presses again. Asked for by a teammate.
+  - A sheet opened for the first time with a `BottomSheet.Page` already open kept its root's content inert: its bar took touches, its rows did not.
+  - The content's scroll view took its inert from a ref, which react-native-web's ScrollView hands to the first ref only. It now follows the page from an effect.
+
+---
+
 ## @plexui/react-native 0.135.0 (2026-12-07)
 
 ### Added

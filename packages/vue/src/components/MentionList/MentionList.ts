@@ -1,6 +1,6 @@
 import { computed, defineComponent, h, nextTick, onBeforeUnmount, onUpdated, ref, Teleport, useId, watch, type PropType, type VNodeChild } from "vue"
 import s from "@plexui/styles/components/MentionList/MentionList.module.css"
-import { Avatar } from "../Avatar/index.js"
+import { Avatar, type AvatarColor } from "../Avatar/index.js"
 
 // Vue port of packages/ui/src/components/MentionList/MentionList.tsx: the same list, keys and placing.
 
@@ -13,8 +13,8 @@ export type MentionListItem = {
   description?: string
   /** More words a search finds it by */
   keywords?: readonly string[]
-  /** A person's picture: an Avatar with this name, picture and hue */
-  avatar?: { name?: string; imageUrl?: string; person?: number | string }
+  /** A person's picture: an Avatar with this name, picture, hue and fill (`variant`: soft, solid or the gradient) */
+  avatar?: { name?: string; imageUrl?: string; person?: number | string; color?: AvatarColor; variant?: "soft" | "solid" | "gradient" }
   disabled?: boolean
 }
 
@@ -356,7 +356,7 @@ export const MentionList = defineComponent({
                         own != null && !(Array.isArray(own) && own.length === 0)
                           ? h("span", { "class": s.Start, "aria-hidden": "true" }, own)
                           : item.avatar
-                            ? h("span", { "class": s.Start, "aria-hidden": "true" }, h(Avatar, { size: 24, name: item.avatar.name ?? item.label, imageUrl: item.avatar.imageUrl, person: item.avatar.person }))
+                            ? h("span", { "class": s.Start, "aria-hidden": "true" }, h(Avatar, { size: 24, name: item.avatar.name ?? item.label, imageUrl: item.avatar.imageUrl, person: item.avatar.person, color: item.avatar.color, variant: item.avatar.variant }))
                             : null,
                         h("span", { class: s.Text }, [h("span", { class: s.Label }, item.label), item.description ? h("span", { class: s.Description }, item.description) : null]),
                       ],

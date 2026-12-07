@@ -7492,16 +7492,16 @@ Props:
   - image-url (string) — Absolute URL for image avatar
   - Icon (Component) — Icon component for icon avatar, bound as :Icon
   - size (number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") — Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale
-  - person (number | string) — A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time
+  - person (number | string) — A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says; with gradient, one of the seven gradients, taken in order the same way. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time
   - color ("primary" | "secondary" | "success" | "info" | "discovery" | "danger") default: "secondary" — Semantic color for text/icon avatar
-  - variant ("soft" | "solid") default: "soft" — Style variant
+  - variant ("soft" | "solid" | "gradient") default: "soft" — Style variant. gradient is the messenger's: a top-to-bottom gradient of one of seven colors, lighter at the top, under a white initial, chosen by person (0 the first, going round), else by color (the nearest), else by name, the same each time (avatarGradient). A count keeps the soft fill
   - overflow-count (number) — Show overflow count (e.g. +9)
   - class (string) — Applied to the avatar root
   - @click ((event: MouseEvent) => void) — Makes avatar interactive (renders a button)
   - @pointerdown ((event: PointerEvent) => void) — Makes avatar interactive (renders a button)
 
 ### Overview
-An avatar shows one of four things. Without other props it shows the first letter of name. With image-url, an absolute URL, it shows the photo with a soft fade once it loads, and the initial if it fails. With Icon, an icon component such as Robot from @plexui/vue/components/Icon, it shows the icon; name is not shown, and only names the avatar when it is a button. With overflow-count it shows the count, formatted and scaled to fit. size sets the width and height in pixels, and the initial, icon and count scale with it. color and variant style every avatar except a loaded photo, which covers them. Avatars are fully rounded by default; a Tailwind rounding class in class overrides that. Listening to @click (or @pointerdown) makes the avatar a button with interaction styles and its name as the accessible name.
+An avatar shows one of four things. Without other props it shows the first letter of name. With image-url, an absolute URL, it shows the photo with a soft fade once it loads, and the initial if it fails. With Icon, an icon component such as Robot from @plexui/vue/components/Icon, it shows the icon; name is not shown, and only names the avatar when it is a button. With overflow-count it shows the count, formatted and scaled to fit. size sets the width and height in pixels, and the initial, icon and count scale with it. color and variant style every avatar except a loaded photo, which covers them. variant="gradient" is the messenger&apos;s: one of seven gradients under a white initial, by person when it has one. Avatars are fully rounded by default; a Tailwind rounding class in class overrides that. Listening to @click (or @pointerdown) makes the avatar a button with interaction styles and its name as the accessible name.
 ```vue
 <Avatar
   :name="type === 'icon' ? 'Tech support' : type === 'overflow' ? overflowCount + ' more' : 'Tyler'"

@@ -72,6 +72,23 @@
     --avatar-person-12-ink: #000;
     --avatar-person-12-soft: light-dark(color-mix(in oklab, var(--avatar-person-12) 16%, white), color-mix(in oklab, var(--avatar-person-12) 25%, var(--gray-100)));
     --avatar-person-12-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-12), black 40%), color-mix(in oklab, var(--avatar-person-12), white 35%));
+    /* The messenger's seven avatar gradients (Avatar `variant="gradient"`), the top and the bottom of each: iOS's, a
+       lighter top over the color, under a white initial (android.css: the color over a darker foot) */
+    --avatar-gradient-red-top: #ff885e;
+    --avatar-gradient-red-bottom: #ff516a;
+    --avatar-gradient-orange-top: #ffcd6a;
+    --avatar-gradient-orange-bottom: #ffa85c;
+    --avatar-gradient-violet-top: #82b1ff;
+    --avatar-gradient-violet-bottom: #665fff;
+    --avatar-gradient-green-top: #a0de7e;
+    --avatar-gradient-green-bottom: #54cb68;
+    --avatar-gradient-cyan-top: #00fcfd;
+    --avatar-gradient-cyan-bottom: #4acccd;
+    --avatar-gradient-blue-top: #72d5fd;
+    --avatar-gradient-blue-bottom: #2a9ef1;
+    --avatar-gradient-pink-top: #e0a2f3;
+    --avatar-gradient-pink-bottom: #d669ed;
+    --avatar-gradient-ink: #fff;
 
     /* =============================================
       AvatarGroup

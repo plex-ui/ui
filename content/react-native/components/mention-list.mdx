@@ -61,7 +61,7 @@ The field keeps its own value: give it `value` and `onChangeText`. In a `ScrollV
   { prop: "label", type: "string", description: "Its name: shown, searched and put in after the trigger" },
   { prop: "description", type: "string", description: "A line under the name: a handle, a role, what a command does" },
   { prop: "keywords", type: "string[]", description: "More words a query finds it by" },
-  { prop: "avatar", type: "{ name?, imageUrl?, source?, person? }", description: "A person's picture: an Avatar of 32 with this name, picture and hue" },
+  { prop: "avatar", type: "{ name?, imageUrl?, source?, person?, color?, variant? }", description: "A person's picture: an Avatar of 32 with this name, picture, hue and fill (variant: soft, solid or gradient)" },
   { prop: "start", type: "ReactNode", description: "A picture of the app's own in the avatar's place: a kit icon takes 24 in the secondary label" },
   { prop: "disabled", type: "boolean", description: "Shown, faded, and not taken" },
 ]} />

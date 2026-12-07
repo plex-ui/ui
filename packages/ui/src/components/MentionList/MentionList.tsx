@@ -15,7 +15,7 @@ import {
 } from "react"
 import { createPortal } from "react-dom"
 import s from "@plexui/styles/components/MentionList/MentionList.module.css"
-import { Avatar } from "../Avatar"
+import { Avatar, type AvatarProps } from "../Avatar"
 
 /** An option of the list: a person, a channel, a command. */
 export type MentionListItem = {
@@ -26,8 +26,8 @@ export type MentionListItem = {
   description?: string
   /** More words a search finds it by */
   keywords?: readonly string[]
-  /** A person's picture: an Avatar with this name, picture and hue */
-  avatar?: { name?: string; imageUrl?: string; person?: number | string }
+  /** A person's picture: an Avatar with this name, picture, hue and fill (`variant`: soft, solid or the gradient) */
+  avatar?: { name?: string; imageUrl?: string; person?: number | string; color?: AvatarProps["color"]; variant?: AvatarProps["variant"] }
   /** Its picture of the app's own, in place of `avatar` (an icon for a command) */
   start?: ReactNode
   disabled?: boolean
@@ -383,7 +383,7 @@ export function MentionList({
                   onClick={() => take(item)}
                 >
                   {item.start != null || item.avatar ? (
-                    <span className={s.Start} aria-hidden="true">{item.start ?? <Avatar size={24} name={item.avatar?.name ?? item.label} imageUrl={item.avatar?.imageUrl} person={item.avatar?.person} />}</span>
+                    <span className={s.Start} aria-hidden="true">{item.start ?? <Avatar size={24} name={item.avatar?.name ?? item.label} imageUrl={item.avatar?.imageUrl} person={item.avatar?.person} color={item.avatar?.color} variant={item.avatar?.variant} />}</span>
                   ) : null}
                   <span className={s.Text}>
                     <span className={s.Label}>{item.label}</span>

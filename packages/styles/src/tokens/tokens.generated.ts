@@ -890,6 +890,21 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--avatar-person-12-ink": "#000",
       "--avatar-person-12-soft": "light-dark(color-mix(in oklab, var(--avatar-person-12) 16%, white), color-mix(in oklab, var(--avatar-person-12) 25%, var(--gray-100)))",
       "--avatar-person-12-soft-ink": "light-dark(color-mix(in oklab, var(--avatar-person-12), black 40%), color-mix(in oklab, var(--avatar-person-12), white 35%))",
+      "--avatar-gradient-red-top": "#ff885e",
+      "--avatar-gradient-red-bottom": "#ff516a",
+      "--avatar-gradient-orange-top": "#ffcd6a",
+      "--avatar-gradient-orange-bottom": "#ffa85c",
+      "--avatar-gradient-violet-top": "#82b1ff",
+      "--avatar-gradient-violet-bottom": "#665fff",
+      "--avatar-gradient-green-top": "#a0de7e",
+      "--avatar-gradient-green-bottom": "#54cb68",
+      "--avatar-gradient-cyan-top": "#00fcfd",
+      "--avatar-gradient-cyan-bottom": "#4acccd",
+      "--avatar-gradient-blue-top": "#72d5fd",
+      "--avatar-gradient-blue-bottom": "#2a9ef1",
+      "--avatar-gradient-pink-top": "#e0a2f3",
+      "--avatar-gradient-pink-bottom": "#d669ed",
+      "--avatar-gradient-ink": "#fff",
       "--avatar-group-cutout-width": "3px",
       "--avatar-group-cutout-color": "var(--color-surface)",
       "--avatar-group-spacing": "-8px",
@@ -1794,7 +1809,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1610,
+    "order": 1625,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1826,7 +1841,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1631,
+    "order": 1646,
     "when": {
       "maxWidth": 767
     },
@@ -1858,7 +1873,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1647,
+    "order": 1662,
     "when": {
       "maxWidth": 767
     },
@@ -1906,7 +1921,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1679,
+    "order": 1694,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1923,7 +1938,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1683,
+    "order": 1698,
     "when": {
       "scheme": "dark"
     },
@@ -1943,7 +1958,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1694,
+    "order": 1709,
     "when": {
       "maxWidth": 767
     },
@@ -1960,7 +1975,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1721,
+    "order": 1736,
     "when": {
       "maxWidth": 767
     },
@@ -2453,7 +2468,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2294,
+    "order": 2309,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2471,7 +2486,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2295,
+    "order": 2310,
     "when": {
       "maxWidth": 575
     },
@@ -2566,6 +2581,21 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--attachment-symbol-size": 24,
     "--attachment-text-end": 12,
     "--avatar-font-size-scaling": 0.5,
+    "--avatar-gradient-blue-bottom": "#2a9ef1",
+    "--avatar-gradient-blue-top": "#72d5fd",
+    "--avatar-gradient-cyan-bottom": "#4acccd",
+    "--avatar-gradient-cyan-top": "#00fcfd",
+    "--avatar-gradient-green-bottom": "#54cb68",
+    "--avatar-gradient-green-top": "#a0de7e",
+    "--avatar-gradient-ink": "#ffffff",
+    "--avatar-gradient-orange-bottom": "#ffa85c",
+    "--avatar-gradient-orange-top": "#ffcd6a",
+    "--avatar-gradient-pink-bottom": "#d669ed",
+    "--avatar-gradient-pink-top": "#e0a2f3",
+    "--avatar-gradient-red-bottom": "#ff516a",
+    "--avatar-gradient-red-top": "#ff885e",
+    "--avatar-gradient-violet-bottom": "#665fff",
+    "--avatar-gradient-violet-top": "#82b1ff",
     "--avatar-group-cutout-color": "#ffffff",
     "--avatar-group-cutout-width": 3,
     "--avatar-group-spacing": -8,
@@ -4483,6 +4513,21 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--attachment-symbol-size": 24,
     "--attachment-text-end": 12,
     "--avatar-font-size-scaling": 0.5,
+    "--avatar-gradient-blue-bottom": "#2a9ef1",
+    "--avatar-gradient-blue-top": "#72d5fd",
+    "--avatar-gradient-cyan-bottom": "#4acccd",
+    "--avatar-gradient-cyan-top": "#00fcfd",
+    "--avatar-gradient-green-bottom": "#54cb68",
+    "--avatar-gradient-green-top": "#a0de7e",
+    "--avatar-gradient-ink": "#ffffff",
+    "--avatar-gradient-orange-bottom": "#ffa85c",
+    "--avatar-gradient-orange-top": "#ffcd6a",
+    "--avatar-gradient-pink-bottom": "#d669ed",
+    "--avatar-gradient-pink-top": "#e0a2f3",
+    "--avatar-gradient-red-bottom": "#ff516a",
+    "--avatar-gradient-red-top": "#ff885e",
+    "--avatar-gradient-violet-bottom": "#665fff",
+    "--avatar-gradient-violet-top": "#82b1ff",
     "--avatar-group-cutout-color": "#212121",
     "--avatar-group-cutout-width": 3,
     "--avatar-group-spacing": -8,

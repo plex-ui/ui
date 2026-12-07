@@ -4,10 +4,10 @@ import { compile } from "@vue/compiler-dom"
 import { describe, expect, test, vi } from "vitest"
 import * as Vue from "vue"
 import { Fragment, createCommentVNode, defineComponent, h, type Component, type VNodeArrayChildren } from "vue"
-import { Avatar as RAvatar, AvatarGroup as RAvatarGroup } from "../../packages/ui/src/components/Avatar"
+import { Avatar as RAvatar, AvatarGroup as RAvatarGroup, avatarGradient as gradientReact } from "../../packages/ui/src/components/Avatar"
 import RRobot from "../../packages/ui/src/components/Icon/svg/Robot"
 import * as RTable from "../../packages/ui/src/components/Table"
-import { Avatar, AvatarGroup } from "../../packages/vue/src/components/Avatar"
+import { Avatar, AvatarGroup, avatarGradient as gradientVue } from "../../packages/vue/src/components/Avatar"
 import Robot from "../../packages/vue/src/components/Icon/svg/Robot"
 import * as VTable from "../../packages/vue/src/components/Table"
 import { mountVue } from "./harness"
@@ -49,6 +49,13 @@ const avatarCases: [string, Props][] = [
   ["a person's hue by number", { name: "Ann", person: 3 }],
   ["a person's hue going round", { name: "Ann", person: 13, variant: "solid" }],
   ["a person's hue by id", { name: "Ann", person: "user_42" }],
+  // The messenger's gradient: by a person's place, by an id, by the color, by the name; a count keeps the soft fill
+  ["gradient by a person's place", { name: "Ann Lee", person: 0, variant: "gradient" }],
+  ["gradient going round", { name: "Ann Lee", person: 9, variant: "gradient" }],
+  ["gradient by id", { name: "Ann Lee", person: "user_42", variant: "gradient" }],
+  ["gradient by color", { name: "Ann Lee", color: "success", variant: "gradient" }],
+  ["gradient by name", { name: "Ann Lee", variant: "gradient" }],
+  ["gradient with a count", { overflowCount: 4, person: 1, variant: "gradient" }],
   ...COLORS.flatMap((color) =>
     VARIANTS.map((variant): [string, Props] => [`${color} ${variant}`, { name: "Ann", color, variant }]),
   ),
@@ -80,6 +87,23 @@ describe("Avatar parity", () => {
   test.each(avatarCases)("%s", async (_name, props) => {
     const { react, vue } = await renderPair(reactAvatar(props), () => vueAvatar(props))
     expect(vue).toBe(react)
+  })
+
+  test("a gradient goes by a person's place, then the color, then the name, the same rule on both kits", async () => {
+    const asked = [{ person: 0 }, { person: 1 }, { person: 7 }, { person: -1 }, { person: "user_42" }, { color: "danger" }, { color: "info" }, { name: "Ann Lee" }, { name: " Ann Lee " }]
+    const react = asked.map((one) => gradientReact(one))
+    expect(asked.map((one) => gradientVue(one))).toEqual(react)
+    // The first people stay apart, going round the seven; the colors their nearest; a name the same each time
+    expect(react.slice(0, 4)).toEqual(["red", "orange", "red", "pink"])
+    expect(react.slice(5, 7)).toEqual(["red", "blue"])
+    expect(react[8]).toBe(react[7])
+    // Drawn: a person's gradient in place of their hue, and a count in the soft fill
+    const { react: drawn } = await renderPair(reactAvatar({ name: "Ann", person: 1, variant: "gradient" }), () => vueAvatar({ name: "Ann", person: 1, variant: "gradient" }))
+    expect(drawn).toContain('data-gradient="orange"')
+    expect(drawn).not.toContain("data-person")
+    const { react: count } = await renderPair(reactAvatar({ overflowCount: 4, variant: "gradient" }), () => vueAvatar({ overflowCount: 4, variant: "gradient" }))
+    expect(count).toContain('data-variant="soft"')
+    expect(count).not.toContain("data-gradient")
   })
 
   test("the initial is the first whole character of the name", async () => {

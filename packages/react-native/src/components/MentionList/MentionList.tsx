@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View, type ImageSourcePropType, type 
 import { MentionFieldContext, type FieldSelection, type MentionFieldHandle, type MentionFieldHooks } from "../../internal/mentionField"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
-import { Avatar } from "../Avatar/Avatar"
+import { Avatar, type AvatarColor, type AvatarVariant } from "../Avatar/Avatar"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text } from "../Text/Text"
 
@@ -16,8 +16,8 @@ export type MentionListItem = {
   description?: string
   /** More words a search finds it by */
   keywords?: readonly string[]
-  /** A person's picture: an Avatar with this name, picture and hue */
-  avatar?: { name?: string; imageUrl?: string; source?: ImageSourcePropType; person?: number | string }
+  /** A person's picture: an Avatar with this name, picture, hue and fill (`variant`: soft, solid or the gradient) */
+  avatar?: { name?: string; imageUrl?: string; source?: ImageSourcePropType; person?: number | string; color?: AvatarColor; variant?: AvatarVariant }
   /** Its picture of the app's own, in place of `avatar` (an icon for a command) */
   start?: ReactNode
   disabled?: boolean
@@ -228,7 +228,7 @@ export function MentionList({
               </View>
             ) : item.avatar ? (
               <View aria-hidden style={styles.start}>
-                <Avatar size={32} name={item.avatar.name ?? item.label} imageUrl={item.avatar.imageUrl} source={item.avatar.source} person={item.avatar.person} />
+                <Avatar size={32} name={item.avatar.name ?? item.label} imageUrl={item.avatar.imageUrl} source={item.avatar.source} person={item.avatar.person} color={item.avatar.color} variant={item.avatar.variant} />
               </View>
             ) : null}
             <View style={{ flex: 1, minWidth: 0 }}>
