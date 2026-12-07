@@ -98,11 +98,12 @@ function pinLook(theme: Theme, tone: CommentPinTone) {
 }
 
 /**
- * The spot is physical (x from the box's left). A phone in a right-to-left app whose layout swaps left and right reads
- * `left` and a left corner's radius as the start's, resolved by the direction where they stand, which a pin cannot know
- * (a canvas may set its own). So there the pin stands in a frame over its box set left to right, where the left is the
- * left, and its own people and words run right to left again inside it, its corners given that way round. The web keeps
- * left and right as they are.
+ * The spot is physical (x from the box's left). The pin stands in a frame over its parent's whole box, its padding too,
+ * so its spot is a fraction of the same box whichever corner is sharp, as a web pin's is, and the frame holds its place
+ * among the box's other children. A phone in a right-to-left app whose layout swaps left and right reads `left` and a
+ * left corner's radius as the start's, resolved by the direction where they stand, which a pin cannot know (a canvas
+ * may set its own): there the frame is set left to right, where the left is the left, and the pin's own people and
+ * words run right to left again inside it, its corners given that way round.
  */
 const swapsSides = () => Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
 const MIRRORED: Record<CommentPinCorner, CommentPinCorner> = { "bottom-left": "bottom-right", "bottom-right": "bottom-left", "top-left": "top-right", "top-right": "top-left" }
@@ -165,7 +166,6 @@ export function CommentPin({
     ...(across === "left" ? { left: `${x * 100}%` } : { right: `${(1 - x) * 100}%` }),
     ...(down === "top" ? { top: `${y * 100}%` } : { bottom: `${(1 - y) * 100}%` }),
     ...(scale !== 1 ? { transform: [{ scale: 1 / scale }], transformOrigin: `${across} ${down}` } : null),
-    zIndex: opened ? 1 : undefined,
   }
   const surface: ViewStyle = {
     minWidth: look.size,
@@ -219,14 +219,13 @@ export function CommentPin({
     </AvatarRingContext.Provider>
   )
 
-  const framed = (pin: ReactNode) =>
-    swapped ? (
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { direction: "ltr", zIndex: opened ? 1 : undefined }]}>
-        {pin}
-      </View>
-    ) : (
-      pin
-    )
+  // The caller's stacking, else over the others while open
+  const stacking = StyleSheet.flatten(style)?.zIndex ?? (opened ? 1 : undefined)
+  const framed = (pin: ReactNode) => (
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, swapped ? { direction: "ltr" } : null, { zIndex: stacking }]}>
+      {pin}
+    </View>
+  )
   if (!onPress && !card)
     return framed(
       <View role="img" accessibilityLabel={accessibilityLabel} testID={testID} style={[place, surface, dimmed ? { opacity: look.dimmed } : null, style]}>

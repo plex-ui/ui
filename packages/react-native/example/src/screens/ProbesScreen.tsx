@@ -1296,6 +1296,7 @@ function LateProbes() {
       <ComposerAttachmentProbe />
       <AttachmentProbe />
       <CommentPinProbe />
+        <CommentPinPaddedProbe />
     </>
   )
 }
@@ -1317,6 +1318,21 @@ function PinPeople({ people, most }: { people: string[]; most?: number }) {
       ))}
       {more > 0 ? <Avatar overflowCount={more} /> : null}
     </AvatarGroup>
+  )
+}
+
+/** A box with padding: the spot is a fraction of its whole box, the padding too, whichever corner is sharp; a caller's stacking holds */
+function CommentPinPaddedProbe() {
+  const theme = useTheme()
+  return (
+    <View testID="pin-pad-box" style={{ width: 240, height: 200, padding: 16, alignSelf: "center", marginVertical: 24, borderWidth: 1, borderColor: theme.colors.border }}>
+      <CommentPin x={0.5} y={0.5} corner="bottom-left" accessibilityLabel="Comment by Ada" card={{ author: "Ada", text: "Stacked." }} style={{ zIndex: 10 }} testID="pin-pad-left">
+        <PinPeople people={["Ada Lovelace"]} />
+      </CommentPin>
+      <CommentPin x={0.5} y={0.5} corner="top-right" accessibilityLabel="Comment by Ben" onPress={() => {}} testID="pin-pad-right">
+        <PinPeople people={["Ben Ito"]} />
+      </CommentPin>
+    </View>
   )
 }
 

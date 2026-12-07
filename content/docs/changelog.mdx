@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.133.3 (2026-12-07)
+
+### Fixed
+
+- [`CommentPin`](/react-native/components/comment-pin): a pin's spot is a fraction of its parent's whole box, padding included, in either direction and whichever corner is sharp, as on the web. Since 0.133.2, a right-to-left app measured it across the whole box and a left-to-right one across the box inside its padding, so in a padded box the same pin stood in different places (Codex on 0.133.2). Every pin now stands in a frame over the whole box.
+- [`CommentPin`](/react-native/components/comment-pin): a pin's own `zIndex` holds while its card is open. Since 0.133.2, in a right-to-left app an open pin's frame stacked at 1, under siblings the pin stood over (Codex on 0.133.2).
+
+---
+
 ## @plexui/react-native 0.133.2 (2026-12-07)
 
 ### Fixed

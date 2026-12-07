@@ -56,8 +56,8 @@ const [open, setOpen] = useState(null)
 ## API
 
 <PropsTable data={[
-  { prop: "x", type: "number", description: "Its spot across its parent, a fraction: 0 at the left edge, 1 at the right" },
-  { prop: "y", type: "number", description: "Its spot down its parent, a fraction: 0 at the top, 1 at the bottom" },
+  { prop: "x", type: "number", description: "Its spot across its parent's box (its padding too, as on the web), a fraction: 0 at the left edge, 1 at the right, whatever the layout's direction" },
+  { prop: "y", type: "number", description: "Its spot down its parent's box, a fraction: 0 at the top, 1 at the bottom" },
   { prop: "tone", type: '"new" | "read" | "resolved"', default: '"read"', description: "Something in it new to the reader (the info fill), all of it read (the surface), or its thread resolved (muted)" },
   { prop: "corner", type: '"bottom-left" | "bottom-right" | "top-left" | "top-right"', description: "The sharp corner, the one on the spot. By default bottom-left, turning to the right past 90% across and to the top above 6% down (commentPinCorner)" },
   { prop: "selected", type: "boolean", default: "false", description: "Its thread is open: the ring round it, keeping to its corners" },
@@ -68,5 +68,6 @@ const [open, setOpen] = useState(null)
   { prop: "accessibilityLabel", type: "string", description: "Its name: who left it and what it says" },
   { prop: "onPress", type: "() => void", description: "A press, to open its thread. With neither this nor card it is a mark only (role img): the spot of a comment being written" },
   { prop: "children", type: "ReactNode", description: "The thread's people, two and a count" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "The pin's own style; a zIndex holds open or closed" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

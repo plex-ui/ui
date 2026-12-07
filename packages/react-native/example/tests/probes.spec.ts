@@ -2876,6 +2876,19 @@ for (const platform of ["ios", "android"] as const) {
     await page.mouse.move(0, 0)
     // A pin held open shows its card without a pointer
     await expect(page.getByText("Held open.")).toBeVisible()
+    // In a box with padding the spot is a fraction of the whole box, padding too, as on the web, whichever corner is sharp
+    const padded = await box(page, "pin-pad-box")
+    const [left, right] = [await box(page, "pin-pad-left"), await box(page, "pin-pad-right")]
+    expect(left.x).toBeCloseTo(padded.x + 1 + 0.5 * (padded.width - 2), 0)
+    expect(left.y + left.height).toBeCloseTo(padded.y + 1 + 0.5 * (padded.height - 2), 0)
+    expect([right.x + right.width, right.y]).toEqual([left.x, left.y + left.height])
+    // A caller's stacking holds, open or not
+    const stackOf = () => page.getByTestId("pin-pad-left").evaluate((pin) => getComputedStyle(pin.parentElement!.parentElement!).zIndex)
+    expect(await stackOf()).toBe("10")
+    await page.getByTestId("pin-pad-left").hover()
+    await expect(page.getByText("Stacked.")).toBeVisible()
+    expect(await stackOf()).toBe("10")
+    await page.mouse.move(0, 0)
     // A press opens another thread: the ring moves
     await page.getByTestId("pin-list").click()
     await page.mouse.move(0, 0)
