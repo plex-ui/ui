@@ -467,3 +467,35 @@ test("Android's hint keeps the app's Buttons (a loading one takes no press) and 
   expect(frame.width).toBeGreaterThan(20)
   expect(frame.height).toBeGreaterThan(20)
 })
+
+test("Android's search field is Telegram's glass pill: 40 tall with words in it, its clear button inside", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "fields" })
+  const field = page.getByTestId("input-search")
+  await field.scrollIntoViewIfNeeded()
+  // The pill: the field's box with the rounded corners
+  const pill = () =>
+    field.locator("input").evaluate((input) => {
+      let node: HTMLElement | null = input as HTMLElement
+      while (node && getComputedStyle(node).borderTopLeftRadius !== "20px") node = node.parentElement
+      const style = getComputedStyle(node!)
+      return { height: node!.getBoundingClientRect().height, fill: style.backgroundColor, shadow: style.boxShadow }
+    })
+  const empty = await pill()
+  expect(empty.height).toBeCloseTo(40, 0)
+  // The glass: an opaque near-white fill with the rim and the soft shadow, not a flat 5% gray
+  expect(empty.fill).not.toMatch(/rgba\(.*, 0\.0\d+\)/)
+  expect(empty.shadow).toContain("2.33px 8px")
+  await field.locator("input").fill("Lis")
+  await expect(page.getByRole("button", { name: "Clear" }).first()).toBeVisible()
+  expect((await pill()).height).toBeCloseTo(40, 0)
+})
+
+test("Android's hint opened from a bar's slot keeps its actions in the hint's look, not the bar's", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-hint-bar").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-hint-bar").click()
+  await expect(page.getByTestId("hint-bar-go")).toBeVisible()
+  // A small ghost button, as in a hint opened elsewhere (a bar's item would stand 48 tall)
+  const height = await page.getByTestId("hint-bar-go").evaluate((node) => node.getBoundingClientRect().height)
+  expect(height).toBeLessThan(40)
+})

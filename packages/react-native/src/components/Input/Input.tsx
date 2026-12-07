@@ -145,8 +145,9 @@ export function fieldLook(
   if (theme.isAndroid) {
     const m = theme.material
     if (search) {
-      // Android's search field: a 40dp pill of the text color at 5% (7% in dark mode), a 24dp
-      // magnifier 12dp in and the text 48dp in, Regular 15, the hint at 50%, the icons at 60%, the caret in the accent
+      // Android's search field: Telegram's search under a bar (FragmentSearchField), a 40dp pill of the bar circles'
+      // glass (laid on in the field), a 24dp magnifier 12dp in and the text 48dp in, Regular 15, the hint at 50%, the
+      // icons at 60%, the caret in the accent; its clear button inside the 40, reaching 48 past it
       const off = withAlpha(m.onSurface, 0.38)
       const icon = state.disabled ? off : withAlpha(m.onSurface, 0.6)
       return {
@@ -161,7 +162,7 @@ export function fieldLook(
         caret: m.primary,
         iconSize: 24,
         clearSize: 24,
-        clearTarget: 48,
+        clearTarget: 40,
         adornmentOffset: 0,
         height: 40,
         gutter: 12,
@@ -440,6 +441,8 @@ function AndroidClear({
       aria-hidden={visible ? undefined : true}
       focusable={visible}
       onPress={visible ? onPress : onHiddenPress}
+      // A target smaller than Android's 48 reaches it past its box, so the field keeps its height
+      hitSlop={target < 48 ? (48 - target) / 2 : undefined}
       style={[styles.clear, styles.clearStretch, { width: target, minHeight: target }, style]}
     >
       <Animated.View style={{ opacity: shown, transform: [{ scale }, { rotate }] }}>
@@ -682,7 +685,8 @@ export function InputField({
     { variant, size, pill, startAdornment: !!startAdornment, bar: barField, label: label != null, search, inSheet, fixedHeight },
     { focused, filled, disabled, invalid },
   )
-  const look = barSearch
+  // A bar's search and a screen's search on Android stand in the bar circles' glass, as Telegram's
+  const look = barSearch || search
     ? { ...fieldLookOf, box: { ...fieldLookOf.box, ...androidGlass } as ViewStyle }
     : bare
     ? {

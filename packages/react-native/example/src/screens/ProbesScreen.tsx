@@ -2784,6 +2784,7 @@ function RowEndsProbe() {
 function HintActionsProbe() {
   const [open, setOpen] = useState(false)
   const [went, setWent] = useState(0)
+  const [barOpen, setBarOpen] = useState(false)
   return (
     <View style={{ alignItems: "flex-start" }}>
       <Tip.Popover
@@ -2811,6 +2812,14 @@ function HintActionsProbe() {
         </Button>
       </Tip.Popover>
       <Text testID="hint-went">{`went ${went}`}</Text>
+      {/* A hint opened from a bar's slot: its actions keep the hint's look, not the bar's */}
+      <Toolbar placement="bottom" background="none" safeArea={false} testID="hint-bar">
+        <Toolbar.Trailing>
+          <Tip.Popover open={barOpen} onOpenChange={setBarOpen} side="top" title="From the bar" description="Its actions are the hint's." actions={<Button testID="hint-bar-go">Go</Button>} testID="tip-hint-bar">
+            <IconButton icon={<Bell />} accessibilityLabel="Bar hint" onPress={() => setBarOpen(true)} testID="open-hint-bar" />
+          </Tip.Popover>
+        </Toolbar.Trailing>
+      </Toolbar>
     </View>
   )
 }

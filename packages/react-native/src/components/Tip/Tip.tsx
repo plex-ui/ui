@@ -691,21 +691,28 @@ function HintBody({ title, description, icon, iconSize = "small", actions, onClo
         </TextColorProvider>
         {items.length > 0 ? (
           // The app's Buttons as given (their loading, inert and disabled), ghost on the dark hint: the dark scheme's
-          // accent reads on it, a danger action in its red
+          // accent reads on it, a danger action in its red. A hint opened from a toolbar's slot or a list header's
+          // action keeps its actions out of the bar's and the header's look, as the tip's own do
           <ThemeProvider scheme="dark">
-            <View style={styles.hintActions}>
-              {items.map((item, index) => {
-                if (!isValidElement(item) || item.type !== Button) return <View key={index}>{item}</View>
-                const props = (item as ReactElement<ButtonProps & { color?: ButtonColor }>).props
-                return cloneElement(item as ReactElement<ButtonProps & { color?: ButtonColor }>, {
-                  key: index,
-                  variant: "ghost",
-                  color: props.color === "danger" ? "danger" : "accent",
-                  size: props.size ?? "sm",
-                  block: false,
-                })
-              })}
-            </View>
+            <BarItemContext.Provider value={null}>
+              <ListActionContext.Provider value={null}>
+                <GlassSurfaceContext.Provider value={false}>
+                  <View style={styles.hintActions}>
+                    {items.map((item, index) => {
+                      if (!isValidElement(item) || item.type !== Button) return <View key={index}>{item}</View>
+                      const props = (item as ReactElement<ButtonProps & { color?: ButtonColor }>).props
+                      return cloneElement(item as ReactElement<ButtonProps & { color?: ButtonColor }>, {
+                        key: index,
+                        variant: "ghost",
+                        color: props.color === "danger" ? "danger" : "accent",
+                        size: props.size ?? "sm",
+                        block: false,
+                      })
+                    })}
+                  </View>
+                </GlassSurfaceContext.Provider>
+              </ListActionContext.Provider>
+            </BarItemContext.Provider>
           </ThemeProvider>
         ) : null}
       </View>

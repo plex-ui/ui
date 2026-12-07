@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.157.0 (2026-12-07)
+
+### Changed
+
+- **Android's search field is Telegram's glass pill** ([Input](/react-native/components/input)): asked for by a teammate. A `soft` field with a magnifier and no label was a flat pill of the text color at 5%, and its clear button's 48 target grew it from 40 to 48 once it held words. It is now Telegram's search under a bar (FragmentSearchField): a 40 pill of the bar circles' glass, an opaque fill with a light rim and a soft shadow, the magnifier and the cross at 60%; the clear button stands inside the 40, its touch reaching 48 past it, so the field keeps its height.
+
+### Fixed
+
+- **Android's hint opened from a bar or a list header** ([Tip](/react-native/components/tip)): Codex on 0.156.1. Its actions, the app's Buttons since 0.156.1, took the look of the bar's items or the header's action where the hint was opened from one (a 44 bar item for a small ghost button). The hint keeps them out of those looks, as the tip's own actions are.
+
+---
+
 ## @plexui/react-native 0.156.1 (2026-12-07)
 
 ### Fixed
