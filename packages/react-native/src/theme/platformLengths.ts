@@ -47,7 +47,10 @@ const TOOLBAR = {
   android: { "--toolbar-title-action-gap": 6 },
 } as const
 
+/** A page's first block under its bar on Android: Telegram's first card 4 under its bar's 56 row, 9 under its circles. */
+const PAGE = { ios: {}, android: { "--page-content-padding-top-android": 4 } }
+
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios },
-  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android },
+  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios },
+  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android },
 }

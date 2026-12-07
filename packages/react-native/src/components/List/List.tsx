@@ -103,6 +103,10 @@ const ANDROID_TEXT_INSET = 20
 // A picture (an avatar, a round icon) 16 in, the words 14 past it: Telegram's choice row in a sheet (a 42 at 16, words at 72)
 const ANDROID_PICTURE_INSET = 16
 const ANDROID_PICTURE_GAP = 14
+/** Telegram's HeaderCell in a card: a 40dp row, its 20dp line of words centered in the box from 7 under its top to its foot. */
+const ANDROID_HEADER_ROW = 40
+const ANDROID_HEADER_TOP = 7 + (ANDROID_HEADER_ROW - 7 - 20) / 2
+const ANDROID_HEADER_FOOT = ANDROID_HEADER_ROW - ANDROID_HEADER_TOP - 20
 
 /**
  * Rows to rows between two sections, as a ListStack spaces them: iOS `--field-group-gap` (35, SwiftUI's Form and the
@@ -118,13 +122,15 @@ const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
  * `--field-group-gap-android` (12). `sectionGap` is rows to rows; a ListStack takes a header's or a footer's block out of
  * it on iOS and leaves none after a footer on Android. `top` and `headerTop`: where a Form's first section stands under a
  * navigation bar's foot on iOS, its card with no header (17.67) or its header's block (1.33), as ListStack's `start`;
- * none on Android.
+ * on Android 4, Telegram's first card under its bar (9 under the bar's circles), its header inside the card.
  */
 export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number; top: number; headerTop: number } {
   const theme = useTheme()
   const sectionGap = sectionGapOf(theme)
+  // A Form's first card under an Android bar: the page's own first block's (`usePageMetrics().contentTop`)
+  const androidTop = theme.length("--page-content-padding-top-android", 4)
   return theme.isAndroid
-    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: 0, headerTop: 0 }
+    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop }
     : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header }
 }
 
@@ -277,9 +283,10 @@ function headerAction(action: ReactNode, type: StyleProp<TextStyle>, color: stri
  * the text's start; the header 17/22 at 590 in the secondary label over its description 15/20, the footer 13/16, an
  * error in its place and type in the danger color). Android: a section of a settings screen: one card of the section's rows,
  * 16dp round, a 1px divider between rows from the text's start to the card's end; the header inside the card, a 40dp
- * row of 14sp Medium in the accent 20 in (7 above it, Telegram's HeaderCell), an action at its end in 13sp, its
- * description 14sp in the secondary label under it; the footer under the card, 14sp in the secondary label 12 in (24
- * from the screen's edge, as the screen insets the card 12), 10 above and 17 below (Telegram's TextInfoPrivacyCell),
+ * row of 14sp Medium in the accent 20 in, centered under its top 7 (Telegram's HeaderCell), an action at its end in 13sp, its
+ * description 14sp in the secondary label under it; the footer under the card, 14sp in the secondary label on the rows'
+ * words' line, 20 into the card's width (32 from the screen's edge, as the screen insets the card 12), 10 above and 17
+ * below (Telegram's TextInfoPrivacyCell),
  * an error the same in the error color. The screen sets the cards 12 from its edges and 12 apart. On a plain canvas
  * Android draws a plain list: the rows across the screen with no card, the header a 32dp band of the grouped gray,
  * the footer on that gray.
@@ -324,9 +331,9 @@ export function List({
   )
   const options = useMemo(() => ({ columns }), [columns])
   const increased = headerProminence === "increased"
-  // Android's footer 12 into the card's width (24 from the screen's edge), Telegram's; a token for a screen that keeps
-  // text at its gutter
-  const footerInset = theme.length("--list-android-footer-inset", 12)
+  // Android's footer on the rows' words' line, as the card's header: 20 into the card's width (32 from the screen's
+  // edge); a token for a screen that keeps text at its gutter
+  const footerInset = theme.length("--list-android-footer-inset", ANDROID_TEXT_INSET)
   const fill = surface === "grouped" ? theme.colors.groupedSurface : theme.color("--field-group-background", theme.colors.surfaceSecondary)
   // The card's corners: Android's 16dp card (a header or description inside it stands over the first row), iOS's group;
   // a plain list has no card
@@ -855,7 +862,7 @@ export function ListStack({ children, gap = 0, end = true, start = false, style,
   const room = items.length === 0 ? 0 : theme.isAndroid ? 16 : last?.footer ? 0 : 20
   const bottom = !end ? 0 : end === "room" ? room : theme.isAndroid ? Math.max(room, insets.bottom) : room + insets.bottom
   // A Form's start under a bar (`start`): by the first section's header, a block that is not a section as one with none
-  const top = !start || items.length === 0 || theme.isAndroid ? 0 : head?.header ? (head.prominent ? IOS_START.prominent : IOS_START.header) : IOS_START.rows
+  const top = !start || items.length === 0 ? 0 : theme.isAndroid ? theme.length("--page-content-padding-top-android", 4) : head?.header ? (head.prominent ? IOS_START.prominent : IOS_START.header) : IOS_START.rows
   return (
     // Set only when it is some, so a padding of the app's own (`padding` in `style`) keeps the top without `start`
     <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, top > 0 ? { paddingTop: top } : null, style]} testID={testID}>
@@ -2270,7 +2277,9 @@ const styles = StyleSheet.create({
   // (a footer: 24 from the screen's edge, 10 above, 17 below)
   androidCard: { borderRadius: ANDROID_CARD_RADIUS, overflow: "hidden" },
   // The header: 15/20 Medium 14 under the card's top and 21 in, 6 under it to close its 40dp line
-  androidHeader: { minHeight: 40, paddingHorizontal: ANDROID_TEXT_INSET, paddingTop: 7, paddingBottom: 6, fontSize: 14, lineHeight: 20 },
+  // Telegram's HeaderCell at a card's top: a 40dp row, its words (a 20 line) centered in the box from 7 under the row's
+  // top to its foot, their middle 23.5 under the card's top
+  androidHeader: { minHeight: ANDROID_HEADER_ROW, paddingHorizontal: ANDROID_TEXT_INSET, paddingTop: ANDROID_HEADER_TOP, paddingBottom: ANDROID_HEADER_FOOT, fontSize: 14, lineHeight: 20 },
   androidDescriptionLine: { paddingHorizontal: ANDROID_TEXT_INSET, paddingBottom: 6, ...ANDROID_GROUP_DESCRIPTION },
   androidDescriptionAlone: { paddingTop: 14 },
   androidFooterType: { fontSize: 14, lineHeight: 18 },
@@ -2316,7 +2325,7 @@ const styles = StyleSheet.create({
   unseen: { display: "none" },
   // Read, not seen: out of the row's flow, clipped to a point, in no color
   unreadWord: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
-  androidHeaderRow: { flexDirection: "row", alignItems: "flex-start", minHeight: 40, paddingHorizontal: ANDROID_TEXT_INSET, paddingTop: 7, paddingBottom: 6, gap: 16 },
+  androidHeaderRow: { flexDirection: "row", alignItems: "flex-start", minHeight: ANDROID_HEADER_ROW, paddingHorizontal: ANDROID_TEXT_INSET, paddingTop: ANDROID_HEADER_TOP, paddingBottom: ANDROID_HEADER_FOOT, gap: 16 },
   androidHeaderTitle: { flex: 1, minWidth: 0, fontSize: 14, lineHeight: 20 },
   androidHeaderTitleType: { fontSize: 14, lineHeight: 20 },
   // A header's action at its end: 13sp, as a HeaderCell's second text

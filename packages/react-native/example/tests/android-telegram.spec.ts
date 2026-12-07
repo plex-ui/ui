@@ -174,3 +174,50 @@ test("Android's action sheet: a disabled action with an icon fades whole, its ci
   expect(await circle("action-disabled")).toBe("0.5")
   expect(await circle("action-enabled")).toBe("1")
 })
+
+test("Android's words that start a block stand on one line: a menu's label, a list's footer", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("footer-line").scrollIntoViewIfNeeded()
+  // Where the words themselves start (a text's box may hold its padding)
+  const left = (locator: ReturnType<typeof page.getByText>) =>
+    locator.evaluate((node) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const text = walker.nextNode()!
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      return range.getBoundingClientRect().left
+    })
+  // A list's footer on its rows' words' line, 20 into the card
+  const list = page.getByTestId("footer-line")
+  const [row, footer] = await Promise.all([left(list.getByText("Row words", { exact: true })), left(list.getByText("Footer words", { exact: true }))])
+  expect(footer).toBeCloseTo(row, 0)
+  // A menu's label on its items' words' line, with no icons (18) and with them (62, the overlays' menu)
+  await page.getByTestId("open-label-menu").click()
+  const menu = page.getByTestId("label-menu")
+  await expect(menu).toBeVisible()
+  const [label, item] = await Promise.all([left(menu.getByText("Open with", { exact: true })), left(menu.getByText("Gmail", { exact: true }))])
+  expect(label).toBeCloseTo(item, 0)
+  await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
+  await page.getByTestId("open-menu").click()
+  const icons = page.getByTestId("menu")
+  await expect(icons).toBeVisible()
+  const [heading, rename] = await Promise.all([left(icons.getByText("Document", { exact: true })), left(icons.getByText("Rename", { exact: true }))])
+  expect(heading).toBeCloseTo(rename, 0)
+})
+
+test("Android's card header: Telegram's HeaderCell, its words centered under 7 in a 40 row, their middle 23.5 under the card's top", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const list = page.getByTestId("stack-b")
+  await list.scrollIntoViewIfNeeded()
+  const place = await list.evaluate((node) => {
+    let card = node.querySelector("*") as HTMLElement
+    while (card && getComputedStyle(card).borderTopLeftRadius !== "16px") card = card.querySelector("*") as HTMLElement
+    const header = [...node.querySelectorAll('[role="heading"]')].find((one) => (one.textContent ?? "").trim() === "Display")!
+    // The words' line box: under the header's top padding, its line's middle
+    const style = getComputedStyle(header)
+    const line = header.getBoundingClientRect().top + parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2
+    return { middle: line - card.getBoundingClientRect().top, row: header.getBoundingClientRect().height }
+  })
+  expect(place.middle).toBeCloseTo(23.5, 0)
+  expect(place.row).toBeCloseTo(40, 0)
+})

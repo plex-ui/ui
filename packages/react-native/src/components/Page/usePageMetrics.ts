@@ -44,7 +44,8 @@ export type PageMetricsOptions = {
  * Where a screen of an app's own stands its blocks, by the kit's page tokens (the web Page's), each a brand can set:
  * `gutter` iOS `--page-gutter` (16, 20 from 414pt, iOS's layout margin) and Android `--page-gutter-android` (16,
  * Material's compact margin); `listGutter` a screen of lists' cards, Android `--page-list-gutter-android` (12, Telegram's
- * settings cards), iOS the gutter; `contentTop` `--page-content-padding-top` (16); `headingTop` `--page-heading-top` (16 on
+ * settings cards), iOS the gutter; `contentTop` iOS `--page-content-padding-top` (16) and Android
+ * `--page-content-padding-top-android` (4: Telegram's first card 4 under its bar, 9 under the bar's circles); `headingTop` `--page-heading-top` (16 on
  * both, a screen's first heading under a compact bar); `introTop` `--page-intro-top` (8, an IntroHeader's symbol's
  * drawing about 24 under the bar's buttons) and `introEnd` `--page-intro-end` (24, the content under the header);
  * `contentEnd` over nothing
@@ -71,7 +72,7 @@ export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): Pa
   return {
     gutter: android ? theme.length("--page-gutter-android", 16) : theme.length("--page-gutter", 16),
     listGutter: android ? theme.length("--page-list-gutter-android", 12) : theme.length("--page-gutter", 16),
-    contentTop: theme.length("--page-content-padding-top", 16),
+    contentTop: android ? theme.length("--page-content-padding-top-android", 4) : theme.length("--page-content-padding-top", 16),
     headingTop: theme.length("--page-heading-top", 16),
     introTop: theme.length("--page-intro-top", 8),
     introEnd: theme.length("--page-intro-end", 24),

@@ -210,7 +210,7 @@ type MenuContextValue = {
 const MenuContext = createContext<MenuContextValue | null>(null)
 
 /** Closes the menu once an item is chosen; also used by Select. */
-const SurfaceContext = createContext<{ close: () => void; check: boolean; multiple?: boolean; radio?: boolean; openSub?: (sub: OpenSub) => void; refreshSub?: (owner: object, items: ReactNode) => void; subOpen?: boolean; header?: boolean }>({ close: () => {}, check: false })
+const SurfaceContext = createContext<{ close: () => void; check: boolean; multiple?: boolean; radio?: boolean; openSub?: (sub: OpenSub) => void; refreshSub?: (owner: object, items: ReactNode) => void; subOpen?: boolean; header?: boolean; icons?: boolean }>({ close: () => {}, check: false })
 
 export type MenuProps = {
   children: ReactNode
@@ -489,6 +489,13 @@ export function hasCheckedItems(children: ReactNode): boolean {
   )
 }
 MenuContent.displayName = "Menu.Content"
+
+/** Some item has an icon: on Android the items' words then start after it (62 in), and a label stands there too. */
+function hasIconItems(children: ReactNode): boolean {
+  return Children.toArray(children).some((child) =>
+    isValidElement<{ icon?: ReactNode; children?: ReactNode }>(child) ? child.props.icon != null || ((child.type === Fragment || child.type === MenuRadioItems) && hasIconItems(child.props.children)) : false,
+  )
+}
 
 type SurfaceProps = MenuContentProps & {
   open: boolean
@@ -1718,11 +1725,11 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
     })
   })
   const refreshSub = (owner: object, items: ReactNode) => setSub((current) => (current == null || current.owner !== owner || current.items === items ? current : { ...current, items }))
-  const surface = { close: onClose, check, multiple, openSub, refreshSub, subOpen: sub != null, header }
+  const surface = { close: onClose, check, multiple, openSub, refreshSub, subOpen: sub != null, header, icons: hasIconItems(children) }
   // The submenu's page: Back, the 8dp band, the items
   const subItems =
     sub != null ? (
-      <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple, header }}>
+      <SurfaceContext.Provider value={{ close: onClose, check: hasCheckedItems(sub.items), multiple, header, icons: hasIconItems(sub.items) }}>
         <MenuRow icon={<ArrowLeftLg />} stay={collapse}>
           {sub.backLabel}
         </MenuRow>
@@ -2278,10 +2285,11 @@ export function MenuLabel({ children }: { children: ReactNode }) {
   const theme = useTheme()
   const surface = useContext(SurfaceContext)
   if (theme.isAndroid) {
-    // Android's text in a popup: the dialog's text color, 13 from the sides and 8 above and under it
+    // Android's text in a popup: the dialog's text color, 8 above and under it, on the items' words' line (18 in, or
+    // 62 after their icons)
     return (
       <CascadeRow>
-        <View style={styles.androidLabel}>
+        <View style={[styles.androidLabel, surface.icons ? styles.androidLabelIcons : null]}>
           <Text color={theme.material.onSurface} style={{ fontSize: 13, lineHeight: 16 }}>
             {children}
           </Text>
@@ -2727,7 +2735,9 @@ const styles = StyleSheet.create({
   // The submenu arrow: 24dp at the end, the text 8 before it
   androidArrow: { width: 24, marginStart: 8, alignItems: "center" },
   androidSeparator: { height: 8 },
-  androidLabel: { paddingHorizontal: 13, paddingVertical: 8 },
+  androidLabel: { paddingHorizontal: 18, paddingVertical: 8 },
+  // The words of items with icons: the icon's 24 at 18 and 20 after it
+  androidLabelIcons: { paddingStart: 18 + 24 + 20 },
   iosItem: { flexDirection: "row", alignItems: "center", borderCurve: "continuous" },
   // The check column (13), 8.5 before the label (6 of the row gap and 2.5): the label stands 27.5 in, as `--menu-check-label-inset`
   check: { alignItems: "center", overflow: "visible" },

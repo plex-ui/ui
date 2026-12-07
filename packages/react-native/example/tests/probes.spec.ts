@@ -536,10 +536,11 @@ for (const platform of ["ios", "android"] as const) {
     )
     // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom, headingTop, introTop, introEnd,
     // listGutter (Android Telegram's settings cards 12 from the screen's sides, iOS the gutter)
-    const [gap, end, lists] = platform === "ios" ? [8, 34, 16] : [16, 16, 12]
-    expect(alone).toEqual([16, 16, 48, 48, gap, gap, 16, 8, 24, lists])
+    // contentTop: iOS 16, Android 4 (Telegram's first card 4 under its bar)
+    const [gap, end, lists, top] = platform === "ios" ? [8, 34, 16, 16] : [16, 16, 12, 4]
+    expect(alone).toEqual([16, top, 48, 48, gap, gap, 16, 8, 24, lists])
     expect(barGap).toBe(gap)
-    expect(tab).toEqual([16, 16, end, barTop + end, gap, barTop + gap, 16, 8, 24, lists])
+    expect(tab).toEqual([16, top, end, barTop + end, gap, barTop + gap, 16, 8, 24, lists])
     // Two floating actions win over nothing: the content ends over their top
     expect(actions.slice(2, 4)).toEqual([end, actionsTop + end])
     // An app's own numbers through its brand tokens
@@ -553,11 +554,12 @@ for (const platform of ["ios", "android"] as const) {
     const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
     const ios = platform === "ios"
     // rowInset, radius, sectionGap, top, headerTop: the platform's, then a brand's gap of 30 (20 on Android)
-    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35, 17.67, 1.33] : [20, 16, 12, 0, 0])
-    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30, 17.67, 1.33] : [20, 16, 20, 0, 0])
-    // A Form's start under a bar (iOS 26 Settings): a first card 17.67 under it, 40.33 under a header's block; Android none
+    expect(await read("kit-metrics-list")).toEqual(ios ? [20, 26, 35, 17.67, 1.33] : [20, 16, 12, 4, 4])
+    expect(await read("kit-metrics-brand-list")).toEqual(ios ? [20, 26, 30, 17.67, 1.33] : [20, 16, 20, 4, 4])
+    // A Form's start under a bar (iOS 26 Settings): a first card 17.67 under it, 40.33 under a header's block; Android
+    // Telegram's first card 4 under its bar, its header inside the card
     const [stack, row, headed, headedRow] = await Promise.all(["stack-start", "stack-start-row", "stack-start-header", "stack-start-header-row"].map((id) => box(page, id)))
-    expect(row.top - stack.top).toBeCloseTo(ios ? 17.67 : 0, 1)
+    expect(row.top - stack.top).toBeCloseTo(ios ? 17.67 : 4, 1)
     if (ios) expect(headedRow.top - headed.top).toBeCloseTo(40.33, 1)
     // Two sections of rows alone stand the gap apart, a brand's too
     for (const [id, gap] of [["kit-metrics", ios ? 35 : 12], ["kit-metrics-brand", ios ? 30 : 20]] as const) {
@@ -841,6 +843,8 @@ for (const platform of ["ios", "android"] as const) {
     const read = async (id: string) => (await page.getByTestId(id).textContent())!.split(" ").map(Number)
     const [hard, soft] = await Promise.all([read("toolbar-metrics-hard"), read("toolbar-metrics-soft")])
     if (platform === "android") expect(hard).toEqual([56, 48, 4, 4, 4])
+    // Android's glass bar, Telegram's redesigned one: its 46 circles 5 from the row's top and foot, 6 from the sides
+    if (platform === "android") expect(soft).toEqual([56, 46, 5, 5, 6])
     expect(hard[0]).toBe(hard[1] + hard[2] + hard[3])
     expect((await box(page, "title-action-short")).height).toBeCloseTo(hard[0], 1)
     expect((await box(page, "metrics-soft-bar")).height).toBeCloseTo(soft[0], 1)
@@ -7026,7 +7030,8 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await showLateProbes(page)
     await page.getByTestId("foot-count").scrollIntoViewIfNeeded()
-    const side = platform === "ios" ? 20 : 12
+    // iOS 20 in; Android on the rows' line of words, 20 into the card
+    const side = 20
     const line = platform === "ios" ? 16 : 18
     const section = await box(page, "foot-count")
     const note = await leafBox(page, "foot-count", "As it shows on your profile, to everyone you match with and to people nearby.")

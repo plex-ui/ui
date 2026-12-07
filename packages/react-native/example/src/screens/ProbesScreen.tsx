@@ -745,6 +745,7 @@ export function ProbesScreen() {
       <BarMenusProbe />
       <RestoreProbe />
       <DisabledActionProbe />
+      <TextLinesProbe />
       <IconPagesProbe />
       <SheetSearchProbe />
       <EmojiPanelProbe />
@@ -1247,6 +1248,7 @@ export function ProbesScreen() {
         brand={{
           tokens: {
             "--page-content-padding-top": "8px",
+            "--page-content-padding-top-android": "8px",
             "--page-content-padding-bottom": "24px",
             "--page-heading-top": "20px",
             "--page-intro-top": "28px",
@@ -2648,6 +2650,27 @@ function IconPagesProbe() {
       <PageControl count={5} defaultValue={2} background="prominent" indicatorIcon={seal} testID="icon-pages-prominent" />
       <PageControl count={5} defaultValue={2} background="prominent" testID="plain-pages-prominent" />
       <PageControl count={5} defaultValue={0} direction="vertical" background="prominent" indicatorIcon={seal} testID="icon-pages-column" />
+    </View>
+  )
+}
+
+/** Android's words that start a block stand on one line: a menu's label on its items' words, a list's footer on its rows'. */
+function TextLinesProbe() {
+  return (
+    <View style={{ gap: 8 }}>
+      <Menu>
+        <Menu.Trigger>
+          <Button color="secondary" variant="soft" testID="open-label-menu">Label menu</Button>
+        </Menu.Trigger>
+        <Menu.Content aria-label="Label menu" testID="label-menu">
+          <Menu.Label>Open with</Menu.Label>
+          <Menu.Item onSelect={() => {}}>Gmail</Menu.Item>
+          <Menu.Item onSelect={() => {}}>Outlook</Menu.Item>
+        </Menu.Content>
+      </Menu>
+      <List footer="Footer words" testID="footer-line">
+        <ListItem label="Row words" />
+      </List>
     </View>
   )
 }

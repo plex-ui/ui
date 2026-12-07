@@ -1492,8 +1492,9 @@ function sameFrame(from: FrameOf, now: FrameOf, android: boolean) {
 function barBlock(theme: Theme, { top, plain, safeArea }: { top: boolean; plain: boolean; safeArea: boolean }, insets: { top: number; bottom: number }, sheetLift: number) {
   if (theme.isAndroid) {
     return {
+      // The glass bar: Telegram's redesigned bar, its 46 circles 5 from the row's top and foot (a row of 56)
       paddingTop: (top && safeArea ? insets.top : 0) + (plain ? 4 : 5),
-      paddingBottom: top ? (plain ? 4 : 11) : (safeArea ? insets.bottom : 0) + 13,
+      paddingBottom: top ? (plain ? 4 : 5) : (safeArea ? insets.bottom : 0) + 13,
     }
   }
   if (top) {
@@ -1522,7 +1523,7 @@ export type ToolbarMetrics = {
 /**
  * A bar's height and padding as the bar draws them, for a header of an app's own that keeps a bar's room from its first
  * frame: Android's opaque top bar (`background="hard"`) 56 = 4 + 48 + 4 under the status bar; its glass and soft bar
- * 62; iOS 26's top bar `--toolbar-padding-bottom` over and under a row of `--toolbar-top-item-size` (10 + 44 + 10, the
+ * 56 = 5 + 46 + 5 (Telegram's); iOS 26's top bar `--toolbar-padding-bottom` over and under a row of `--toolbar-top-item-size` (10 + 44 + 10, the
  * safe area's top in place of the first 10 when it is larger). A bar with its title inline and the kit's own padding
  * (one that sets padding in its `style`, or a large title, stands taller).
  */

@@ -420,7 +420,7 @@ iOS calls only the bottom bar a toolbar; here `Toolbar` is both bars, and `place
 
 ### useToolbarMetrics
 
-`useToolbarMetrics({ placement, background, safeArea, gutter })` returns `{ height, rowHeight, paddingTop, paddingBottom, gutter }`: a bar's height and padding as the bar draws them, for a header of the app's own that keeps a bar's room from its first frame. Android's opaque top bar (`background: "hard"`) is 56 = 4 + 48 + 4 under the status bar, 4 from the sides; its soft and glass bars 62; iOS's top bar `--toolbar-padding-bottom` over and under a row of `--toolbar-top-item-size` (10 + 44 + 10, the safe area's top in place of the first 10 when it is larger). It measures a bar with its title inline and the kit's own padding.
+`useToolbarMetrics({ placement, background, safeArea, gutter })` returns `{ height, rowHeight, paddingTop, paddingBottom, gutter }`: a bar's height and padding as the bar draws them, for a header of the app's own that keeps a bar's room from its first frame. Android's opaque top bar (`background: "hard"`) is 56 = 4 + 48 + 4 under the status bar, 4 from the sides; its soft and glass bars 56 = 5 + 46 + 5, Telegram's, the circles 5 from the bar's top and foot; iOS's top bar `--toolbar-padding-bottom` over and under a row of `--toolbar-top-item-size` (10 + 44 + 10, the safe area's top in place of the first 10 when it is larger). It measures a bar with its title inline and the kit's own padding.
 
 ```tsx
 import { useToolbarMetrics } from "@plexui/react-native"

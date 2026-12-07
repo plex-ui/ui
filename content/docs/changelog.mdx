@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.152.0 (2026-12-07)
+
+### Changed
+
+- **Android's words that start a block stand on one line** ([Menu](/react-native/components/menu), [List](/react-native/components/list)): asked for by a teammate, the rule the owner set for Android: on a screen or a surface, the words that start each block stand on one vertical, as Telegram's cards and dialogs do.
+  - A menu's [`Menu.Label`](/react-native/components/menu) stood 13 into the popup and its items' words 18. It now stands on the items' line of words: 18, or 62 when the items have icons.
+  - A list's footer stood 12 into the card's width and its rows' words 20. It now stands on the rows' line, 20 in, as the card's header. `--list-android-footer-inset` still sets it.
+- **Android's glass bar and a page's first block as Telegram's** ([Toolbar](/react-native/components/toolbar), [List](/react-native/components/list)): asked for by a teammate, measured on the owner's phone. Telegram's redesigned screens stand their bar's circles 5 from the bar's top and foot, a row of 56, and their first card 4 under it, 9 under the circles. Plex UI's glass top bar kept 11 under its circles (62) and a page's content 16 under it. The glass bar is now 56 = 5 + 46 + 5 (`useToolbarMetrics`), and on Android `usePageMetrics().contentTop` is 4 (`--page-content-padding-top-android`), as are `useListMetrics()`'s `top` and `headerTop` and [ListStack](/react-native/components/list)'s `start`. The opaque bar keeps its 56 = 4 + 48 + 4.
+- **An Android card's header centered as Telegram's** ([List](/react-native/components/list)): asked for by a teammate, the owner found it too high. Telegram's HeaderCell is a 40 row whose words are centered in the box from 7 under its top to its foot, their middle 23.5 under the card's top. Plex UI set the words at that box's top, 17. They are now centered there; the row stays 40.
+
+---
+
 ## @plexui/react-native 0.151.1 (2026-12-07)
 
 ### Fixed
