@@ -7,6 +7,27 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.135.0 (2026-12-07)
+
+### Added
+
+- [`MentionList`](/react-native/components/mention-list) (React Native): the people over a field as @ is typed, as the web's. Asked for by a teammate.
+  - It goes round a [`Composer`](/react-native/components/message#composer), a [`Textarea`](/react-native/components/textarea) or an [`Input`](/react-native/components/input).
+  - It opens on its `trigger` typed at a word's start and lists the options a word of whose name or `keywords` the query begins: a person with their [`Avatar`](/react-native/components/avatar), a channel or a command with its icon.
+  - A press puts the option's text in place of the trigger and the query, as typing would: the field's `onChangeText` hears it, the caret goes after it and the keyboard stays up.
+  - Over a Composer it stands within the composer, over its field and what it holds, riding the keyboard with it. Over a [Textarea](/react-native/components/textarea) or an [Input](/react-native/components/input) it stands over the field.
+  - Another [`MentionList`](/react-native/components/mention-list) round it adds a trigger of its own (# for channels).
+  - In a browser ↑ and ↓ go through the options, ↩ or ⇥ takes one (↩ sends nothing while it is open) and Esc closes it.
+  - `mentionMatch` and `mentionListFilter` are the web's rules, exported too.
+
+### Fixed
+
+- **A press near a chip's edge** ([`ReactionChip`](/react-native/components/reaction-chip)): in a group, a chip's reach beside it stops halfway to the next one. It took the button's 8 past each side, and the chips stand 4 apart, so a press near a chip's end could take the next chip or Add.
+- **A held press on a chip no one is named on** ([`Tooltip`](/react-native/components/tooltip)): a Tooltip with nothing to show (`content={null}`) leaves its trigger as it is. Its long press, which showed nothing, held back the trigger's own press after half a second.
+- **The reaction chips' page in dark mode**: the message over the chips is the kit's [`Message`](/react-native/components/message), in the scheme's colors. Its bubble was the light one under the dark scheme's white words.
+
+---
+
 ## 0.67.3 (2026-12-07)
 
 `@plexui/ui` 0.67.3, `@plexui/vue` 0.47.3, `@plexui/styles` 0.17.37 and `@plexui/react-native` 0.134.0.

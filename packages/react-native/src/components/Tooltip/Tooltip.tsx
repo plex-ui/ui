@@ -97,7 +97,8 @@ export function Tooltip({
   const first = Array.isArray(children) ? children[0] : children
   // Plain text is a decorated trigger
   const child: ReactNode = typeof first === "string" || typeof first === "number" ? <TriggerDecorator>{first}</TriggerDecorator> : first
-  const trigger = isValidElement(child)
+  // With nothing to show the trigger is left as it is: no long press of the tooltip's holds back its own press
+  const trigger = isValidElement(child) && enabled
     ? cloneElement(child as ReactElement<TriggerChildProps>, triggerProps(child as ReactElement<TriggerChildProps>, show, touch, description.props, anchorProps((child as ReactElement<TriggerChildProps>).props, setTrigger as never, open ? () => place() : undefined)))
     : child
   return (

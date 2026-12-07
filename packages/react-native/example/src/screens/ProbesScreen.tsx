@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -1298,6 +1298,7 @@ function LateProbes() {
       <CommentPinProbe />
         <CommentPinPaddedProbe />
         <ReactionChipProbe />
+        <MentionListProbe />
     </>
   )
 }
@@ -1323,6 +1324,42 @@ function PinPeople({ people, most }: { people: string[]; most?: number }) {
 }
 
 /** A message's reactions: one's own pressed, a press giving or taking it back, the count a messenger's, who gave it held */
+const MENTION_PEOPLE = [
+  { id: "ada", label: "Ada Lovelace", description: "Design", avatar: { person: "ada" } },
+  { id: "ben", label: "Ben Ito", description: "Engineering", avatar: { person: "ben" } },
+  { id: "chloe", label: "Chloé Martin", description: "Product", avatar: { person: "chloe" } },
+  { id: "dev", label: "Dev Patel", description: "Research", avatar: { person: "dev" } },
+  { id: "eli", label: "Eli Novak", description: "Engineering", avatar: { person: "eli" } },
+]
+const MENTION_CHANNELS = [
+  { id: "design", label: "design", description: "Reviews and critiques", start: <Chat /> },
+  { id: "launch", label: "launch", description: "The release on Friday", start: <Chat /> },
+]
+
+/** A comment field with the people after @ and the channels after #, and a composer with the people over its field */
+function MentionListProbe() {
+  const [note, setNote] = useState("")
+  const [message, setMessage] = useState("")
+  const [taken, setTaken] = useState<string[]>([])
+  const [sent, setSent] = useState(0)
+  return (
+    <View style={{ gap: 16, marginVertical: 24 }}>
+      <View style={{ marginHorizontal: 16 }}>
+        <MentionList items={MENTION_PEOPLE} onSelect={(item) => setTaken((was) => [...was, item.id])} testID="mention-people">
+          <MentionList trigger="#" items={MENTION_CHANNELS} accessibilityLabel="Channels" testID="mention-channels">
+            <Textarea value={note} onChangeText={setNote} placeholder="Add a comment" testID="mention-note" />
+          </MentionList>
+        </MentionList>
+      </View>
+      <Text variant="footnote" color="secondary" style={{ marginHorizontal: 16 }} testID="mention-taken">{`Taken ${taken.join(" ")}`}</Text>
+      <MentionList items={MENTION_PEOPLE} testID="mention-composer-list">
+        <Composer value={message} onChangeText={setMessage} onSend={() => setSent((count) => count + 1)} onVoice={() => {}} testID="mention-composer" />
+      </MentionList>
+      <Text variant="footnote" color="secondary" style={{ marginHorizontal: 16 }} testID="mention-sent">{`Sent ${sent}`}</Text>
+    </View>
+  )
+}
+
 function ReactionChipProbe() {
   const [mine, setMine] = useState<string[]>(["👍"])
   const others: Record<string, string[]> = { "👍": ["Ada", "Ben"], "🔥": ["Chloé"], "🎉": Array.from({ length: 1234 }, (_, at) => `Guest ${at}`) }

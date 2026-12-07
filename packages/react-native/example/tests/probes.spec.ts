@@ -2896,6 +2896,59 @@ for (const platform of ["ios", "android"] as const) {
     expect(await ringOf("title")).toBe(false)
     expect([await opacity("title"), await opacity("list")]).toEqual(["0.5", "1"])
   })
+  test(`mention list: the people over a field as @ is typed, a press putting the name in at the caret, the field keeping the focus (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const note = page.getByTestId("mention-note").locator("textarea")
+    await note.scrollIntoViewIfNeeded()
+    const people = page.getByTestId("mention-people")
+    await note.click()
+    // An address's @ opens nothing
+    await note.pressSequentially("mail@host ")
+    await expect(people).toHaveCount(0)
+    // A trigger at a word's start lists the people, named; the query keeps those a word of whose name it begins
+    await note.pressSequentially("Hi @")
+    await expect(people).toBeVisible()
+    await expect(people).toHaveAccessibleName("Suggestions")
+    await expect(people.getByRole("option")).toHaveCount(5)
+    await note.pressSequentially("b")
+    await expect(people.getByRole("option")).toHaveCount(1)
+    await expect(people.getByRole("option").first()).toHaveAccessibleName("Ben Ito, Engineering")
+    // It stands over the field
+    const [list, field] = [await box(page, "mention-people"), await box(page, "mention-note")]
+    expect(list.y + list.height).toBeLessThanOrEqual(field.y)
+    // A press puts the name in place of the trigger and the query, the caret after it, the focus in the field
+    await page.getByTestId("mention-people-option-0").click()
+    await expect(note).toHaveValue("mail@host Hi @Ben Ito ")
+    await expect(people).toHaveCount(0)
+    await expect(page.getByTestId("mention-taken")).toHaveText("Taken ben")
+    expect(await note.evaluate((one: HTMLTextAreaElement) => [document.activeElement === one, one.selectionStart])).toEqual([true, 22])
+    // The other trigger opens its own list; ↓ and ↩ take the second, the return putting in no line
+    await note.pressSequentially("#")
+    const channels = page.getByTestId("mention-channels")
+    await expect(channels).toHaveAccessibleName("Channels")
+    await note.press("ArrowDown")
+    await note.press("Enter")
+    await expect(note).toHaveValue("mail@host Hi @Ben Ito #launch ")
+    await expect(channels).toHaveCount(0)
+    // Esc closes the list and leaves the text as it is
+    await note.pressSequentially("@")
+    await expect(people).toBeVisible()
+    await note.press("Escape")
+    await expect(people).toHaveCount(0)
+    await expect(note).toHaveValue("mail@host Hi @Ben Ito #launch @")
+    // Over a composer the list stands over its field, within it; ↩ takes an option and sends nothing
+    const input = page.getByTestId("mention-composer-input")
+    await input.scrollIntoViewIfNeeded()
+    await input.click()
+    await input.pressSequentially("@ch")
+    await expect(page.getByTestId("mention-composer-list")).toBeVisible()
+    const [over, composerField] = [await box(page, "mention-composer-list"), await box(page, "mention-composer-input")]
+    expect(over.y + over.height).toBeLessThanOrEqual(composerField.y)
+    await input.press("Enter")
+    await expect(input).toHaveValue("@Chloé Martin ")
+    await expect(page.getByTestId("mention-sent")).toHaveText("Sent 0")
+  })
   test(`reaction chips: the count a messenger's, one's own in the accent, a press toggling it, who gave it held (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("show-late-probes").click()
@@ -2933,6 +2986,14 @@ for (const platform of ["ios", "android"] as const) {
     await page.mouse.up()
     await expect(tip).toBeVisible()
     await expect(page.getByTestId("reaction-🔥")).toHaveAttribute("aria-pressed", "true")
+    // A chip with no one to show takes a held press as a press: no tooltip's long press holds it back
+    await expect(tip).toBeHidden()
+    const party = await box(page, "reaction-🎉")
+    await page.mouse.move(party.x + party.width / 2, party.y + party.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(900)
+    await page.mouse.up()
+    await expect(page.getByTestId("reaction-🎉")).toHaveAttribute("aria-pressed", "true")
   })
 
 }

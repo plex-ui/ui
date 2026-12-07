@@ -20,6 +20,7 @@ import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
 import { SoftBottomEdge } from "../../internal/BarBackdrop"
 import { Glass } from "../../internal/Glass"
+import { MentionFieldContext } from "../../internal/mentionField"
 import { useBrowserKeyboard, useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardPanelShown, useKeyboardRise } from "../../internal/keyboard"
 import { Pressable } from "../../internal/Pressable"
 import { withAlpha } from "../../theme/material"
@@ -252,6 +253,26 @@ function ComposerRoot({
 }: ComposerProps) {
   const theme = useTheme()
   const android = theme.isAndroid
+  // In a MentionList: it hears the text, the caret and the keys, and the list stands over what the composer holds
+  const mention = useContext(MentionFieldContext)
+  const ownInput = useRef<ComponentRef<typeof TextInput> | null>(null)
+  const setInput = (node: ComponentRef<typeof TextInput> | null) => {
+    ownInput.current = node
+    if (typeof inputRef === "function") inputRef(node)
+    else if (inputRef) (inputRef as { current: ComponentRef<typeof TextInput> | null }).current = node
+  }
+  const changeText = useRef(onChangeText)
+  changeText.current = onChangeText
+  const attachMention = mention?.attach
+  useEffect(() => {
+    if (!attachMention) return
+    attachMention({ setText: (next) => changeText.current(next), input: () => ownInput.current, hostsPanel: true })
+    return () => attachMention(null)
+  }, [attachMention])
+  const tellMention = mention?.text
+  useEffect(() => {
+    tellMention?.(value)
+  }, [tellMention, value])
   const insets = useSafeAreaInsets()
   // The keyboard: up, it moves the composer in to its own sides; a floating composer stands over it
   const keyboardHeight = useKeyboardHeight(true)
@@ -473,9 +494,10 @@ function ComposerRoot({
         </NativeText>
       </View>
       <TextInput
-        ref={inputRef}
+        ref={setInput}
         value={value}
         onChangeText={onChangeText}
+        onSelectionChange={mention ? (event) => mention.select(event.nativeEvent.selection) : undefined}
         placeholder={placeholder}
         placeholderTextColor={placeholderColor}
         multiline
@@ -490,6 +512,11 @@ function ComposerRoot({
                 const native = event.nativeEvent as unknown as { key: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number }
                 // The return that ends an input method's composition picks its word; it does not send
                 if (native.isComposing || native.keyCode === 229) return
+                // An open mention list takes its keys (↑ ↓ ↩ ⇥ Esc): ↩ takes an option, it does not send
+                if (mention?.keyDown(native.key)) {
+                  ;(event as unknown as { preventDefault: () => void }).preventDefault()
+                  return
+                }
                 if (native.key === "Enter" && !native.shiftKey && canSend) {
                   ;(event as unknown as { preventDefault: () => void }).preventDefault()
                   send()
@@ -620,6 +647,11 @@ function ComposerRoot({
         // Over a phone browser's keys the page runs on under the browser's own see-through bars to its foot: the canvas
         // fills it whole, as a messenger's composer stands on its keys with nothing of the transcript under it
         <View pointerEvents="none" style={[styles.under, { height: lift, backgroundColor: canvasColor ?? theme.colors.background }]} />
+      ) : null}
+      {mention?.panel != null ? (
+        <View pointerEvents="box-none" style={styles.accessory}>
+          {mention.panel}
+        </View>
       ) : null}
       {accessory != null ? (
         <View pointerEvents="box-none" style={[styles.accessory, disabled ? styles.disabled : null]}>

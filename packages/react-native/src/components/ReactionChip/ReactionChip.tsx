@@ -9,7 +9,7 @@ import { Tooltip } from "../Tooltip/Tooltip"
 /** A chip's height, on the control scale, as the web's: `2xs` is the phone's small button (28 on iOS, 32 on Android). */
 export type ReactionChipSize = "3xs" | "2xs" | "xs" | "sm"
 
-const ReactionChipGroupContext = createContext<{ size?: ReactionChipSize }>({})
+const ReactionChipGroupContext = createContext<{ size?: ReactionChipSize; gap?: number }>({})
 
 export type ReactionChipProps = Omit<ButtonProps, "children" | "color" | "variant" | "selected" | "pill" | "uniform" | "size" | "shape"> & {
   /** The emoji given: a character, or a picture of the app's own */
@@ -24,6 +24,16 @@ export type ReactionChipProps = Omit<ButtonProps, "children" | "color" | "varian
   people?: readonly string[]
   /** Height, on the control scale. @default the group's, else "2xs" */
   size?: ReactionChipSize
+}
+
+/**
+ * A chip's reach past its edges: the button's own, over and under it to the least target (44, 48 on Android), but
+ * beside it no further than halfway to the next chip in a group, so a press near an edge takes the chip it is on
+ */
+function reachOf(theme: ReturnType<typeof useTheme>, height: number, gap: number | undefined) {
+  const reach = Math.max(0, ((theme.isAndroid ? 48 : 44) - height) / 2)
+  const side = gap == null ? reach : Math.min(reach, gap / 2)
+  return { top: reach, bottom: reach, left: side, right: side }
 }
 
 /**
@@ -52,6 +62,7 @@ export function ReactionChip({ emoji, count, pressed = false, onPressedChange, o
   return (
     <Tooltip content={names ?? null}>
       <Button
+        hitSlop={reachOf(theme, metrics.height, group.gap)}
         {...rest}
         {...({ "aria-pressed": pressed } as object)}
         color={pressed ? "accent" : "secondary"}
@@ -87,7 +98,7 @@ function Group({ size, accessibilityLabel = "Reactions", children, style, testID
   const theme = useTheme()
   const gap = theme.length("--reaction-chip-group-gap", 4)
   return (
-    <ReactionChipGroupContext.Provider value={{ size }}>
+    <ReactionChipGroupContext.Provider value={{ size, gap }}>
       <View role="group" accessibilityLabel={accessibilityLabel} testID={testID} style={[{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap }, style]}>
         {children}
       </View>
@@ -104,9 +115,11 @@ export type ReactionChipAddProps = Omit<ButtonProps, "children" | "color" | "var
 
 /** A round outlined button for one's own reaction, at the end of the group: it opens the app's emoji picker. Named "Add reaction". */
 function Add({ size, children, accessibilityLabel = "Add reaction", ...rest }: ReactionChipAddProps) {
+  const theme = useTheme()
   const group = useContext(ReactionChipGroupContext)
+  const step = size ?? group.size ?? "2xs"
   return (
-    <Button {...rest} color="secondary" variant="outline" pill uniform size={size ?? group.size ?? "2xs"} accessibilityLabel={accessibilityLabel}>
+    <Button hitSlop={reachOf(theme, buttonMetrics(theme, step).height, group.gap)} {...rest} color="secondary" variant="outline" pill uniform size={step} accessibilityLabel={accessibilityLabel}>
       {children ?? <EmojiAdd />}
     </Button>
   )

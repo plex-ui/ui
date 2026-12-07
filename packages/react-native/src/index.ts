@@ -231,6 +231,7 @@ export {
   type MessageReactionPeer,
   type MessageReactions,
 } from "./components/Message/reactions"
+export { MentionList, mentionListFilter, mentionMatch, type MentionListItem, type MentionListProps, type MentionMatch } from "./components/MentionList/MentionList"
 export { ReactionChip, ReactionChipAdd, ReactionChipGroup, type ReactionChipAddProps, type ReactionChipGroupProps, type ReactionChipProps, type ReactionChipSize } from "./components/ReactionChip/ReactionChip"
 export { Composer, useComposerMetrics, type ComposerAdornmentProps, type ComposerMetrics, type ComposerProps } from "./components/Composer/Composer"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"

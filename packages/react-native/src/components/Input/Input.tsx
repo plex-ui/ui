@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react"
 import { Animated, Easing, PixelRatio, Platform, StyleSheet, Text as NativeText, TextInput, View, processColor, type PressableProps, type StyleProp, type TextInputProps, type ViewProps, type ViewStyle } from "react-native"
+import { MentionFieldContext } from "../../internal/mentionField"
 import { Pressable } from "../../internal/Pressable"
 import { Text } from "../Text/Text"
 import XCircleFilled from "../../icons/plex/XCircleFilled"
@@ -640,6 +641,26 @@ export function InputField({
     },
     [callerRef],
   )
+  // In a MentionList: it hears the text, the caret and the keys, and puts an option's text in as typing would
+  const mention = useContext(MentionFieldContext)
+  const change = (next: string) => {
+    // A disabled field takes no text, whatever reaches it (a paste, an autofill)
+    if (locked) return
+    if (value === undefined) setOwn(next)
+    onChangeText?.(next)
+  }
+  const changeRef = useRef(change)
+  changeRef.current = change
+  const attachMention = mention?.attach
+  useEffect(() => {
+    if (!attachMention) return
+    attachMention({ setText: (next) => changeRef.current(next), input: () => input.current, hostsPanel: false })
+    return () => attachMention(null)
+  }, [attachMention])
+  const tellMention = mention?.text
+  useEffect(() => {
+    tellMention?.(text)
+  }, [tellMention, text])
   useEffect(() => {
     if (!fillsRow || rowEnd == null) return
     rowEnd.fill(true)
@@ -841,12 +862,29 @@ export function InputField({
           aria-invalid={invalid || undefined}
           aria-required={required || undefined}
           value={text}
-          onChangeText={(next) => {
-            // A disabled field takes no text, whatever reaches it (a paste, an autofill)
-            if (locked) return
-            if (value === undefined) setOwn(next)
-            onChangeText?.(next)
-          }}
+          onChangeText={change}
+          onSelectionChange={
+            mention
+              ? (event) => {
+                  rest.onSelectionChange?.(event)
+                  mention.select(event.nativeEvent.selection)
+                }
+              : rest.onSelectionChange
+          }
+          onKeyPress={
+            mention && Platform.OS === "web"
+              ? (event) => {
+                  // An open mention list takes its keys (↑ ↓ ↩ ⇥ Esc) in a browser; the return that ends an input
+                  // method's composition picks its word
+                  const native = event.nativeEvent as unknown as { key: string; isComposing?: boolean; keyCode?: number }
+                  if (!native.isComposing && native.keyCode !== 229 && mention.keyDown(native.key)) {
+                    ;(event as unknown as { preventDefault: () => void }).preventDefault()
+                    return
+                  }
+                  rest.onKeyPress?.(event)
+                }
+              : rest.onKeyPress
+          }
           onFocus={(event) => {
             setFocused(true)
             onFocus?.(event)

@@ -1,0 +1,77 @@
+---
+title: Mention List
+description: "The list a trigger typed in a field opens over it, @ for the people to mention or # and / for the app's own, a press putting the name in at the caret."
+metaDescription: "MentionList for React Native: @ mentions, # channels or / commands over a Composer, a Textarea or an Input, the options a query finds with their avatars, a press putting the name in at the caret with the keyboard staying up, and the keys in a browser."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { Composer, MentionList } from "@plexui/react-native"
+
+<MentionList items={people}>
+  <MentionList trigger="#" items={channels} accessibilityLabel="Channels">
+    <Composer value={text} onChangeText={setText} onSend={send} />
+  </MentionList>
+</MentionList>`
+
+<UsageBlock>{`import { MentionList } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A team&apos;s chat, as the web&apos;s <a href="/components/mention-list">MentionList</a> lists the people in a comment field. Type @ at a word&apos;s start in the <a href="/react-native/components/message#composer">Composer</a> and the people stand over its field, each with their <a href="/react-native/components/avatar">Avatar</a> and a line under the name. An address&apos;s @ opens nothing. As the query is typed, the list keeps the options a word of whose name or <code>keywords</code> it begins. Type # for the channels: a second <code>MentionList</code> round the first, with its own trigger.</p>
+  <p>A press puts the option&apos;s text in place of the trigger and the query (&quot;@Ada Lovelace &quot;), as typing would: the field&apos;s <code>onChangeText</code> hears it, the caret goes after it and the keyboard stays up. Over a Composer the list stands within the composer, over its field and over what it holds (a reply), and rides the keyboard with it. Round a <a href="/react-native/components/textarea">Textarea</a> or an <a href="/react-native/components/input">Input</a>, it stands over the field. In a browser ↑ and ↓ go through the options, ↩ or ⇥ takes one (↩ sends nothing while the list is open) and Esc closes the list, leaving the text as it is.</p>
+</>} code={overviewCode} previewMinHeight={600}>
+  <RNExample demo="mention-list/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: a messenger&apos;s mention suggestions over its field | None: a messenger&apos;s mention suggestions over its field |
+| Look | A raised panel of 44pt rows over the field, four and a half shown | A raised panel of 48dp rows over the field, four and a half shown |
+
+## API
+
+### MentionList
+
+<PropsTable data={[
+  { prop: "children", type: "ReactNode", description: "The field it lists for: a Composer, a Textarea or an Input, or another MentionList round one (another trigger)" },
+  { prop: "items", type: "MentionListItem[]", description: "The options. With filter, all of them; without, those the app found for the query" },
+  { prop: "trigger", type: "string", default: '"@"', description: "What opens it, typed at the field's start or after a space or an opening bracket or quote" },
+  { prop: "filter", type: "boolean", default: "true", description: "Shows the options a word of whose label or keywords the query begins (mentionListFilter); false, the app filters items itself (onQueryChange)" },
+  { prop: "limit", type: "number", default: "8", description: "The options shown at most" },
+  { prop: "insert", type: "(item, trigger) => string", default: "`${trigger}${item.label} `", description: "The text put in place of the trigger and the query" },
+  { prop: "onSelect", type: "(item, match) => void", description: "An option taken, after its text is put in" },
+  { prop: "onQueryChange", type: "(query: string | null) => void", description: "The query after the trigger as it is typed; null once there is none" },
+  { prop: "accessibilityLabel", type: "string", default: '"Suggestions"', description: "The list's name" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "The list's panel" },
+  { prop: "testID", type: "string", description: "Test id of the list; its options are testID-option-0, -1, ..." },
+]} />
+
+The field keeps its own value: give it `value` and `onChangeText`. In a `ScrollView`, give the ScrollView `keyboardShouldPersistTaps="handled"`, as for any button pressed while typing: else the first press on an option only puts the keyboard away.
+
+### MentionListItem
+
+<PropsTable data={[
+  { prop: "id", type: "string", description: "Its key" },
+  { prop: "label", type: "string", description: "Its name: shown, searched and put in after the trigger" },
+  { prop: "description", type: "string", description: "A line under the name: a handle, a role, what a command does" },
+  { prop: "keywords", type: "string[]", description: "More words a query finds it by" },
+  { prop: "avatar", type: "{ name?, imageUrl?, source?, person? }", description: "A person's picture: an Avatar of 32 with this name, picture and hue" },
+  { prop: "start", type: "ReactNode", description: "A picture of the app's own in the avatar's place: a kit icon takes 24 in the secondary label" },
+  { prop: "disabled", type: "boolean", description: "Shown, faded, and not taken" },
+]} />
+
+### mentionMatch and mentionListFilter
+
+`mentionMatch(value, caret, trigger, maxLength = 40)` returns the trigger typed before the caret and the query after it (`{ start, end, query }`), or `null`: the rule the list opens by, the web&apos;s own. `mentionListFilter(items, query)` returns the options the query finds, in their order.
+
+## Styling
+
+- `--mention-list-radius`: the panel&apos;s corners (20)
+- `--menu-gutter`: the room round its options (6)
+- `--mention-list-offset`: the gap between the panel and a Textarea or an Input under it (4); over a Composer, the composer&apos;s own gap

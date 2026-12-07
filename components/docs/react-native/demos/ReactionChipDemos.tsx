@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ReactionChip, Text, useTheme } from '@plexui/react-native';
+import { Message, ReactionChip } from '@plexui/react-native';
 import { View } from 'react-native';
 import { RNScreen, docsDemo } from '../RNScreen';
 import { MORE_REACTIONS, START_REACTIONS, type Reaction } from './reactionChipData';
@@ -8,7 +8,6 @@ const ME = 'You';
 
 /** A message's reactions: a press gives one's own or takes it back, a long press shows who gave it, the add gives another */
 export const Overview = docsDemo(function Overview() {
-  const theme = useTheme();
   const [reactions, setReactions] = useState<Reaction[]>(START_REACTIONS);
   const toggle = (emoji: string, pressed: boolean) =>
     setReactions((all) => {
@@ -21,11 +20,9 @@ export const Overview = docsDemo(function Overview() {
   const unused = MORE_REACTIONS.find((emoji) => !reactions.some((one) => one.emoji === emoji));
   return (
     <RNScreen minHeight={240}>
-      <View style={{ padding: 16, gap: 12 }}>
-        <View style={{ alignSelf: 'flex-start', maxWidth: '85%', padding: 12, borderRadius: 18, backgroundColor: theme.colors.surfaceSecondary }}>
-          <Text>The new build is up. Anything look off?</Text>
-        </View>
-        <ReactionChip.Group>
+      <View style={{ paddingVertical: 16, gap: 8 }}>
+        <Message group="single">The new build is up. Anything look off?</Message>
+        <ReactionChip.Group style={{ marginHorizontal: 16 }}>
           {reactions.map((reaction) => (
             <ReactionChip
               key={reaction.emoji}
