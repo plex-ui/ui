@@ -1087,6 +1087,19 @@ export function ProbesScreen() {
           <Avatar name="Marco" size={32} variant="gradient" />
         </AvatarGroup>
       </View>
+      {/* A count of the rest at the stand's 2xs, under the picture before it: its "+2" in the middle of what shows */}
+      <View testID="probe-group-count" style={{ flexDirection: "row", gap: 16 }}>
+        <AvatarGroup size={24} testID="probe-group-count-ring">
+          <Avatar name="Anna" person={1} />
+          <Avatar name="Marco" person={2} />
+          <Avatar overflowCount={2} testID="probe-group-count-ring-more" />
+        </AvatarGroup>
+        <AvatarGroup size={24} cutoutColor="transparent" testID="probe-group-count-clear">
+          <Avatar name="Anna" person={1} />
+          <Avatar name="Marco" person={2} />
+          <Avatar overflowCount={2} testID="probe-group-count-clear-more" />
+        </AvatarGroup>
+      </View>
       {/* Photos at a run's end with no tail drawn for them or a tail drawn to the size they are laid out at: a blurred
           one keeps its Image's own drawing, and one held to a bubble of 200 has its outline 200 wide */}
       <View testID="probe-photos">

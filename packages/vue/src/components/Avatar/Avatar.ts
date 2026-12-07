@@ -218,6 +218,8 @@ const AvatarInner = defineComponent({
           "data-variant": shownVariant,
           "data-person": props.person == null || props.person === "" || graded ? undefined : avatarPersonHue(props.person),
           "data-gradient": graded ? avatarGradient({ person: props.person, color: props.color, name: props.name }) : undefined,
+          // A count of the rest: in a group it stands over the picture before it, so it reads whole
+          "data-overflow": overflowCount ? "" : undefined,
           "type": isInteractive ? "button" : undefined,
           ...restAttrs,
         },

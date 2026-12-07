@@ -50,6 +50,8 @@ describe("EmojiPicker parity", () => {
     ["defaults", {}],
     ["recents and a skin tone", { recents: ["👍", "🐶"], defaultSkinTone: 3 }],
     ["four to a row, its own names and style", { columns: 4, searchPlaceholder: "Find", groupsLabel: "Groups", skinToneLabel: "Tone", className: "mine", style: { maxHeight: "20rem" } }],
+    ["the hand at the search's end", { skinTonePicker: "hand", defaultSkinTone: 2 }],
+    ["its own sizes", { size: "md", tabsSize: "sm" }],
   ]
 
   test.each(cases)("DOM: %s", async (_name, props) => {
@@ -58,6 +60,65 @@ describe("EmojiPicker parity", () => {
     const { react, vue } = await renderPair(createElement(RPicker, all), () => h(EmojiPicker as never, className ? { ...rest, class: className } : rest))
     expect(vue).toBe(react)
     expect(react).toContain('aria-label="Waving hand"')
+  })
+
+  test("the tone: a swatch at the foot by default, the hand as an option, neither with no emoji taking tones; the sizes", async () => {
+    const shape = async (props: Props, emojis = EMOJIS) => {
+      const all = { emojis, groups: GROUPS, autoFocus: false, onSelect: () => {}, ...props }
+      const { react, vue } = await renderPair(createElement(RPicker, all), () => h(EmojiPicker as never, all))
+      expect(vue).toBe(react)
+      const box = document.createElement("div")
+      box.innerHTML = react
+      const tone = box.querySelector('[aria-label^="Skin tone"]')
+      return {
+        swatch: tone?.querySelector("[data-tone]")?.getAttribute("data-tone") ?? null,
+        name: tone?.getAttribute("aria-label") ?? null,
+        hand: box.querySelector('[aria-expanded][aria-label="Skin tone"]')?.textContent?.replace(/[\s"]/g, "") ?? null,
+        sizes: box.querySelector("[style*=\"emoji-picker-columns\"]")?.getAttribute("style") ?? null,
+      }
+    }
+    expect(await shape({ defaultSkinTone: 4 })).toEqual({ swatch: "4", name: "Skin tone: Medium-dark", hand: null, sizes: "--emoji-picker-columns: 9; --emoji-picker-search-size: var(--control-size-lg)" })
+    expect(await shape({ skinTonePicker: "hand", defaultSkinTone: 1 })).toMatchObject({ swatch: null, hand: "✋🏻" })
+    expect(await shape({}, EMOJIS.map(({ skins: _skins, ...emoji }) => emoji))).toMatchObject({ swatch: null, name: null, hand: null })
+    expect(await shape({ skinTonePicker: "hand" }, EMOJIS.map(({ skins: _skins, ...emoji }) => emoji))).toMatchObject({ swatch: null, name: null, hand: null })
+  })
+
+  test("the swatch's menu: the six tones, the chosen one checked, a tone taken by the pointer and by the keys", async () => {
+    const run = async (mount: (tones: number[]) => () => void, flush: () => Promise<void>) => {
+      const tones: number[] = []
+      const unmount = mount(tones)
+      await flush()
+      const log: string[] = []
+      const trigger = () => document.querySelector<HTMLElement>('[aria-haspopup="menu"]')!
+      const open = async () => {
+        fireEvent.keyDown(trigger(), { key: "Enter" })
+        await flush()
+        await flush()
+      }
+      const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+      await open()
+      log.push(items().map((item) => `${item.textContent}${item.getAttribute("aria-checked") === "true" ? "✓" : ""}:${item.querySelector("[data-tone]")?.getAttribute("data-tone")}`).join(" "))
+      fireEvent.click(items()[4])
+      await flush()
+      await flush()
+      log.push(`${trigger().getAttribute("aria-label")} ${trigger().querySelector("[data-tone]")?.getAttribute("data-tone")} hand ${document.querySelector('button[aria-label="Waving hand"]')?.textContent} open ${items().length > 0}`)
+      unmount()
+      return { log, tones }
+    }
+    const react = await run((tones) => {
+      const view = render(createElement(RPicker, { emojis: EMOJIS, groups: GROUPS, autoFocus: false, onSelect: () => {}, onSkinToneChange: (tone: number) => tones.push(tone) }))
+      return () => view.unmount()
+    }, async () => {
+      await act(async () => {})
+    })
+    const vue = await run((tones) => {
+      const { unmount } = mountVue(() => h(EmojiPicker as never, { "emojis": EMOJIS, "groups": GROUPS, "autoFocus": false, "onSelect": () => {}, "onUpdate:skinTone": (tone: number) => tones.push(tone) }))
+      return unmount
+    }, flushVue)
+    expect(vue).toEqual(react)
+    expect(react.tones).toEqual([4])
+    expect(react.log[0]).toBe("Default✓:0 Light:1 Medium-light:2 Medium:3 Medium-dark:4 Dark:5")
+    expect(react.log[1]).toBe("Skin tone: Medium-dark 4 hand 👋🏾 open false")
   })
 
   /** A walk through the picker by pointer and keys, its picks and what holds the focus at each step. */
@@ -131,7 +192,7 @@ describe("EmojiPicker parity", () => {
   test("pointer and keys: a tone taken, a pick in it, a search's ↩, the arrows through the rows", async () => {
     const reactPicks: string[] = []
     const reactTones: number[] = []
-    render(createElement(RPicker, { emojis: EMOJIS, groups: GROUPS, columns: 2, autoFocus: false, onSelect: (emoji: { symbol: string }) => reactPicks.push(emoji.symbol), onSkinToneChange: (tone: number) => reactTones.push(tone) }))
+    render(createElement(RPicker, { emojis: EMOJIS, groups: GROUPS, columns: 2, autoFocus: false, skinTonePicker: "hand", onSelect: (emoji: { symbol: string }) => reactPicks.push(emoji.symbol), onSkinToneChange: (tone: number) => reactTones.push(tone) }))
     const react = await walk(async () => {
       await act(async () => {})
     }, reactPicks, reactTones)
@@ -145,6 +206,7 @@ describe("EmojiPicker parity", () => {
         "groups": GROUPS,
         "columns": 2,
         "autoFocus": false,
+        "skinTonePicker": "hand",
         "onSelect": (emoji: { symbol: string }) => vuePicks.push(emoji.symbol),
         "onUpdate:skinTone": (tone: number) => vueTones.push(tone),
       }),

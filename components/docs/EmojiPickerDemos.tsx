@@ -14,6 +14,7 @@ import { EMOJI_PICKER_EMOJIS as EMOJIS, EMOJI_PICKER_GROUPS as GROUPS } from './
  */
 export function EmojiPickerOverviewDemo() {
   const [columns, setColumns] = useState<'8' | '9'>('9');
+  const [skinTonePicker, setSkinTonePicker] = useState<'swatch' | 'hand'>('swatch');
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('Looks great ');
   const [recents, setRecents] = useState(['👍', '❤️', '😂', '🔥', '🎉', '👀']);
@@ -38,6 +39,7 @@ export function EmojiPickerOverviewDemo() {
     <>
       <div data-demo-controls style={controlsTableStyle}>
         <Segments name="columns" options={['8', '9'] as const} value={columns} onChange={setColumns} />
+        <Segments name="skinTonePicker" options={['swatch', 'hand'] as const} value={skinTonePicker} onChange={setSkinTonePicker} />
       </div>
       <div data-demo-stage className="flex-1 flex items-start justify-center py-12 w-full">
         <InputGroup className="w-full max-w-96">
@@ -64,6 +66,7 @@ export function EmojiPickerOverviewDemo() {
                   groups={GROUPS}
                   recents={recents}
                   columns={Number(columns)}
+                  skinTonePicker={skinTonePicker}
                   skinTone={tone}
                   onSkinToneChange={setTone}
                   onSelect={put}

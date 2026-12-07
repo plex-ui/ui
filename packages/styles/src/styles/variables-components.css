@@ -586,6 +586,18 @@
     --emoji-picker-background: var(--color-surface-elevated);
     /* The chosen group's tab: its line and its symbol */
     --emoji-picker-accent: var(--color-text-accent);
+    /* The skin tone (`skinTonePicker="swatch"`): a swatch of the tone's own color at the end of the picker's foot, a
+       hairline round it so the light tones show on a white surface, the foot parted from the emoji by a line. Each
+       tone's color, the default (the emoji's yellow) then light to dark, as Twemoji draws its people */
+    --emoji-picker-skin-tone-0: #ffcc4d;
+    --emoji-picker-skin-tone-1: #f7dece;
+    --emoji-picker-skin-tone-2: #f3d2a2;
+    --emoji-picker-skin-tone-3: #d5ab88;
+    --emoji-picker-skin-tone-4: #af7e57;
+    --emoji-picker-skin-tone-5: #7c533e;
+    --emoji-picker-swatch-size: 1.125rem;
+    --emoji-picker-swatch-ring: light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 16%));
+    --emoji-picker-foot-border: var(--color-border-subtle);
 
     /* =============================================
       CodeBlock

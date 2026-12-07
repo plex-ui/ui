@@ -830,6 +830,26 @@ test("a see-through avatar group cuts each avatar where the one before it is, at
   expect(cut.hole.slice(0, 2)).toEqual([-14, 16])
 })
 
+test("a group's count of the rest under the picture before it reads whole: its '+2' in the middle of what shows of it", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-group-count").scrollIntoViewIfNeeded()
+  for (const kind of ["ring", "clear"] as const) {
+    const seen = await page.getByTestId(`probe-group-count-${kind}`).evaluate((group) => {
+      const items = Array.from(group.children) as HTMLElement[]
+      const before = (items[1].firstElementChild as HTMLElement).getBoundingClientRect()
+      const count = (items[2].firstElementChild as HTMLElement).getBoundingClientRect()
+      const text = items[2].querySelector("text")!.getBoundingClientRect()
+      return { size: count.width, clear: text.left - before.right, end: count.right - text.right, layers: items.map((item) => Number(getComputedStyle(item).zIndex)) }
+    })
+    // At the stand's 2xs, 24: the "+" starts past the picture before it and the cut of 3 round it, "+2" inside its circle
+    expect(seen.size).toBe(24)
+    expect(seen.clear).toBeGreaterThanOrEqual(3 - 0.5)
+    expect(seen.end).toBeGreaterThan(0.5)
+    // Still under it: the group stacks as it did
+    expect(seen.layers[1]).toBeGreaterThan(seen.layers[2])
+  }
+})
+
 test("a photo's tail only for a still Image drawn as it is, its outline the size the photo is laid out at", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
   await page.getByTestId("probe-photos").scrollIntoViewIfNeeded()

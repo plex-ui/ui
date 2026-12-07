@@ -1250,6 +1250,15 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--emoji-picker-height": "23.5rem",
       "--emoji-picker-background": "var(--color-surface-elevated)",
       "--emoji-picker-accent": "var(--color-text-accent)",
+      "--emoji-picker-skin-tone-0": "#ffcc4d",
+      "--emoji-picker-skin-tone-1": "#f7dece",
+      "--emoji-picker-skin-tone-2": "#f3d2a2",
+      "--emoji-picker-skin-tone-3": "#d5ab88",
+      "--emoji-picker-skin-tone-4": "#af7e57",
+      "--emoji-picker-skin-tone-5": "#7c533e",
+      "--emoji-picker-swatch-size": "1.125rem",
+      "--emoji-picker-swatch-ring": "light-dark(rgb(0 0 0 / 12%), rgb(255 255 255 / 16%))",
+      "--emoji-picker-foot-border": "var(--color-border-subtle)",
       "--codeblock-background-color": "light-dark(#f9f9f9, #161616)",
       "--codeblock-syntax-1": "light-dark(#c0660d, var(--yellow-100))",
       "--codeblock-syntax-2": "light-dark(var(--blue-500), var(--blue-200))",
@@ -1844,7 +1853,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1660,
+    "order": 1669,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1876,7 +1885,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1681,
+    "order": 1690,
     "when": {
       "maxWidth": 767
     },
@@ -1908,7 +1917,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1697,
+    "order": 1706,
     "when": {
       "maxWidth": 767
     },
@@ -1956,7 +1965,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1729,
+    "order": 1738,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1973,7 +1982,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1733,
+    "order": 1742,
     "when": {
       "scheme": "dark"
     },
@@ -1993,7 +2002,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1744,
+    "order": 1753,
     "when": {
       "maxWidth": 767
     },
@@ -2010,7 +2019,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1771,
+    "order": 1780,
     "when": {
       "maxWidth": 767
     },
@@ -2503,7 +2512,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2344,
+    "order": 2353,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2521,7 +2530,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2345,
+    "order": 2354,
     "when": {
       "maxWidth": 575
     },
@@ -3364,9 +3373,18 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--emoji-picker-cell-radius": 8,
     "--emoji-picker-cell-size": 36,
     "--emoji-picker-emoji-size": 24,
+    "--emoji-picker-foot-border": "rgba(13, 13, 13, 0.05)",
     "--emoji-picker-gap": 6,
     "--emoji-picker-height": 376,
     "--emoji-picker-padding": 12,
+    "--emoji-picker-skin-tone-0": "#ffcc4d",
+    "--emoji-picker-skin-tone-1": "#f7dece",
+    "--emoji-picker-skin-tone-2": "#f3d2a2",
+    "--emoji-picker-skin-tone-3": "#d5ab88",
+    "--emoji-picker-skin-tone-4": "#af7e57",
+    "--emoji-picker-skin-tone-5": "#7c533e",
+    "--emoji-picker-swatch-ring": "rgba(0, 0, 0, 0.12)",
+    "--emoji-picker-swatch-size": 18,
     "--empty-message-action-font-size": 15,
     "--empty-message-action-font-weight": 400,
     "--empty-message-action-gap": 14,
@@ -5331,9 +5349,18 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--emoji-picker-cell-radius": 8,
     "--emoji-picker-cell-size": 36,
     "--emoji-picker-emoji-size": 24,
+    "--emoji-picker-foot-border": "rgba(255, 255, 255, 0.06)",
     "--emoji-picker-gap": 6,
     "--emoji-picker-height": 376,
     "--emoji-picker-padding": 12,
+    "--emoji-picker-skin-tone-0": "#ffcc4d",
+    "--emoji-picker-skin-tone-1": "#f7dece",
+    "--emoji-picker-skin-tone-2": "#f3d2a2",
+    "--emoji-picker-skin-tone-3": "#d5ab88",
+    "--emoji-picker-skin-tone-4": "#af7e57",
+    "--emoji-picker-skin-tone-5": "#7c533e",
+    "--emoji-picker-swatch-ring": "rgba(255, 255, 255, 0.16)",
+    "--emoji-picker-swatch-size": 18,
     "--empty-message-action-font-size": 15,
     "--empty-message-action-font-weight": 400,
     "--empty-message-action-gap": 14,

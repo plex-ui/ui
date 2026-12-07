@@ -12,7 +12,7 @@ import { EmojiPickerOverviewDemo } from "@/components/docs/EmojiPickerDemos"
 
 ### Overview
 
-<ComponentPreview details={<>A comment field's emoji button opens the picker in a <code>Popover</code>, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the <code>keywords</code>. The hand beside the search opens the skin tones; an emoji with <code>skins</code> is shown and handed back in the tone chosen. The ones used lately (<code>recents</code>) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's <code>EmojiPicker</code> takes it.</>} code={`const [recents, setRecents] = useState(["👍", "❤️", "😂"]);
+<ComponentPreview details={<>A comment field's emoji button opens the picker in a <code>Popover</code>, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the <code>keywords</code>. The swatch at the picker's foot, a circle in the tone's own color, opens a menu of the six skin tones, each a swatch and its name, the chosen one checked; the search has the picker's width. <code>skinTonePicker="hand"</code> puts a hand at the search's end instead, which opens the tones as a row of hands in the search's place. Neither shows while no emoji has <code>skins</code>; an emoji with <code>skins</code> is shown and handed back in the tone chosen. The ones used lately (<code>recents</code>) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's <code>EmojiPicker</code> takes it.</>} code={`const [recents, setRecents] = useState(["👍", "❤️", "😂"]);
 
 <Popover open={open} onOpenChange={setOpen}>
   <Popover.Trigger>
@@ -25,7 +25,8 @@ import { EmojiPickerOverviewDemo } from "@/components/docs/EmojiPickerDemos"
       emojis={emojis}
       groups={groups}
       recents={recents}[[^columns=9]]
-      columns={[[columns]]}[[/columns=9]]
+      columns={[[columns]]}[[/columns=9]][[^skinTonePicker=swatch]]
+      skinTonePicker="[[skinTonePicker]]"[[/skinTonePicker=swatch]]
       onSelect={(emoji) => {
         insertAtCaret(emoji.symbol);
         setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 18));
@@ -33,7 +34,7 @@ import { EmojiPickerOverviewDemo } from "@/components/docs/EmojiPickerDemos"
       }}
     />
   </Popover.Content>
-</Popover>`} codeValues={{ columns: "9" }} previewMinHeight={520}>
+</Popover>`} codeValues={{ columns: "9", skinTonePicker: "swatch" }} previewMinHeight={520}>
   <EmojiPickerOverviewDemo />
 </ComponentPreview>
 
@@ -54,7 +55,10 @@ import { EmojiPickerOverviewDemo } from "@/components/docs/EmojiPickerDemos"
   { prop: "autoFocus", type: "boolean", default: "true", description: "The search takes the focus as the picker opens" },
   { prop: "searchPlaceholder", type: "string", default: '"Search emoji"', description: "The search's hint and name" },
   { prop: "emptyLabel", type: "string", default: '"No emoji found"', description: "Shown when a search finds nothing" },
-  { prop: "skinToneLabel", type: "string", default: '"Skin tone"', description: "The tone button's and the tones' name" },
+  { prop: "skinToneLabel", type: "string", default: '"Skin tone"', description: "The tone button's and the tones' name; the swatch is named by it and the tone chosen (Skin tone: Medium)" },
+  { prop: "skinTonePicker", type: '"swatch" | "hand"', default: '"swatch"', description: "How the tone is chosen: a swatch at the foot with a menu of the six tones, or a hand at the search's end with a row of hands. Neither while no emoji has skins" },
+  { prop: "size", type: "ControlSize", default: '"lg"', description: "The search field's size (36px), and the hand's beside it" },
+  { prop: "tabsSize", type: "ControlSize", default: '"2xl"', description: "The group tabs' size (44px)" },
   { prop: "skinToneNames", type: "string[]", default: '["Default", "Light", "Medium-light", "Medium", "Medium-dark", "Dark"]', description: "Each tone's name" },
   { prop: "groupsLabel", type: "string", default: '"Emoji groups"', description: "The tabs' name" },
   { prop: "className", type: "string", description: "Applied to the panel" },
@@ -72,3 +76,7 @@ import { EmojiPickerOverviewDemo } from "@/components/docs/EmojiPickerDemos"
 - `--emoji-picker-gap`: between the search row's parts, and above and below a heading (defaults to `spacing(1.5)`)
 - `--emoji-picker-background`: its surface, which a heading takes while it is held at the top (defaults to a popover's, `--color-surface-elevated`)
 - `--emoji-picker-accent`: the chosen group's tab, its line and its symbol (defaults to `--color-text-accent`)
+- `--emoji-picker-skin-tone-0` … `--emoji-picker-skin-tone-5`: each tone's color in its swatch, the default yellow then light to dark (defaults to Twemoji's: `#ffcc4d`, `#f7dece`, `#f3d2a2`, `#d5ab88`, `#af7e57`, `#7c533e`)
+- `--emoji-picker-swatch-size`: a tone's swatch (defaults to `1.125rem`)
+- `--emoji-picker-swatch-ring`: the hairline round a swatch, so the light tones show on a white surface (defaults to black at 12%, white at 16% at night)
+- `--emoji-picker-foot-border`: the line over the foot (defaults to `--color-border-subtle`)

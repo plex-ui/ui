@@ -3685,12 +3685,15 @@ Props:
   - autoFocus (boolean) default: true — The search takes the focus as the picker opens
   - searchPlaceholder (string) default: "Search emoji" — The search's hint and name
   - emptyLabel (string) default: "No emoji found" — Shown when a search finds nothing
-  - skinToneLabel (string) default: "Skin tone" — The tone button's and the tones' name
+  - skinToneLabel (string) default: "Skin tone" — The tone button's and the tones' name; the swatch is named by it and the tone chosen (Skin tone: Medium)
+  - skinTonePicker ("swatch" | "hand") default: "swatch" — How the tone is chosen: a swatch at the foot with a menu of the six tones, or a hand at the search's end with a row of hands. Neither while no emoji has skins
+  - size (ControlSize) default: "lg" — The search field's size (36px), and the hand's beside it
+  - tabsSize (ControlSize) default: "2xl" — The group tabs' size (44px)
   - skinToneNames (string[]) — Each tone's name, default first, then light to dark
   - groupsLabel (string) default: "Emoji groups" — The tabs' name
 
 ### Overview
-A comment field's emoji button opens the picker in a Popover; here the emoji chosen goes at the field's end. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The hand beside the search opens the skin tones (v-model:skin-tone); an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data.
+A comment field's emoji button opens the picker in a Popover; here the emoji chosen goes at the field's end. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The swatch at the picker's foot, a circle in the tone's own color, opens a menu of the six skin tones (v-model:skin-tone), each a swatch and its name, the chosen one checked; the search has the picker's width. skin-tone-picker="hand" puts a hand at the search's end instead, which opens the tones as a row of hands in the search's place. Neither shows while no emoji has skins; an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data.
 ```vue
 <Popover v-model:open="open">
   <PopoverTrigger>

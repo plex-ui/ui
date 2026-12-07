@@ -3,9 +3,11 @@
 import clsx from "clsx"
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
 import s from "@plexui/styles/components/EmojiPicker/EmojiPicker.module.css"
-import { toCssVariables } from "../../lib/helpers"
+import { controlLength, toCssVariables } from "../../lib/helpers"
+import type { ControlSize } from "../../types"
 import { Apple, Clock, ConfettiParty, Flag, Heart, Lightbulb, Paw, Plane, Search, SimpleSmile, User } from "../Icon"
 import { Input } from "../Input"
+import { Menu } from "../Menu"
 import { Tabs } from "../Tabs"
 
 /** An emoji the app gives the picker: its symbol, its name (what a screen reader says and a search finds) and its group. */
@@ -144,6 +146,18 @@ export type EmojiPickerProps = {
   skinToneNames?: readonly string[]
   /** The skin tone button's name. @default "Skin tone" */
   skinToneLabel?: string
+  /**
+   * How the skin tone is chosen. `swatch`: a round swatch in the tone's own color at the end of a foot under the emoji,
+   * which opens a menu of the six tones, each a swatch and its name, the chosen one marked, as a design tool's comment
+   * picker (`--emoji-picker-skin-tone-0` … `-5`); the search has the picker's width. `hand`: a hand in the tone at the
+   * search's end, the tones a row of hands in the search's place. Neither while no emoji has `skins`.
+   * @default "swatch"
+   */
+  skinTonePicker?: "swatch" | "hand"
+  /** The search field's size, and the hand's beside it, a step of the control scale. @default "lg" (36px) */
+  size?: ControlSize
+  /** The group tabs' size, a step of the control scale. @default "2xl" (44px) */
+  tabsSize?: ControlSize
   /** The search field's hint and name. @default "Search emoji" */
   searchPlaceholder?: string
   /** Shown when a search finds nothing. @default "No emoji found" */
@@ -160,8 +174,8 @@ export type EmojiPickerProps = {
 
 /**
  * A panel to pick an emoji from, as a design tool's comment field and a chat's composer open it: the groups as tabs, a
- * search field with a skin tone button, and the app's emoji in rows under their groups' headings, the ones used lately
- * first. A tab goes to its group, and follows the list as it scrolls. A search finds the emoji every word typed begins a
+ * search field, the app's emoji in rows under their groups' headings, the ones used lately first, and a foot with the
+ * skin tone's swatch (or a hand at the search's end, `skinTonePicker="hand"`). A tab goes to its group, and follows the list as it scrolls. A search finds the emoji every word typed begins a
  * word of. The arrow keys move through the emoji (from the field, ↓ goes into them, ↩ picks the first found). Put it in
  * a `Popover` that a field's emoji button opens; `onSelect` hands back the symbol to put at the caret.
  */
@@ -176,6 +190,9 @@ export function EmojiPicker({
   onSkinToneChange,
   skinToneNames = SKIN_TONE_NAMES,
   skinToneLabel = "Skin tone",
+  skinTonePicker = "swatch",
+  size = "lg",
+  tabsSize = "2xl",
   searchPlaceholder = "Search emoji",
   emptyLabel = "No emoji found",
   groupsLabel = "Emoji groups",
@@ -189,6 +206,10 @@ export function EmojiPicker({
   const tone = skinTone ?? ownTone
   const [tonesOpen, setTonesOpen] = useState(false)
   const sections = useMemo(() => emojiPickerSections(emojis, groups, recents, recentsLabel, query), [emojis, groups, recents, recentsLabel, query])
+  // A tone to choose only while some emoji takes one
+  const takesTones = useMemo(() => emojis.some((emoji) => (emoji.skins?.length ?? 0) > 0), [emojis])
+  const hand = takesTones && skinTonePicker === "hand"
+  const swatch = takesTones && skinTonePicker === "swatch"
   // The groups' tabs stay while a search shows its finds: a press ends the search and goes to the group
   const tabs = useMemo(() => emojiPickerSections(emojis, groups, recents, recentsLabel, ""), [emojis, groups, recents, recentsLabel])
   const [active, setActive] = useState(tabs[0]?.id ?? "")
@@ -303,12 +324,15 @@ export function EmojiPicker({
   const pick = (emoji: EmojiPickerEmoji) => onSelect({ ...emoji, symbol: toned(emoji, tone) })
 
   return (
-    <div className={clsx(s.EmojiPicker, className)} style={{ ...toCssVariables({ "emoji-picker-columns": `${columns}` }), ...style }}>
+    <div
+      className={clsx(s.EmojiPicker, className)}
+      style={{ ...toCssVariables({ "emoji-picker-columns": `${columns}`, "emoji-picker-search-size": controlLength(size) }), ...style }}
+    >
       {tabs.length > 1 ? (
         <Tabs
           variant="underline"
           block
-          size="sm"
+          size={tabsSize}
           aria-label={groupsLabel}
           value={query.trim() ? "" : active}
           onChange={(id) => {
@@ -333,7 +357,7 @@ export function EmojiPicker({
         </Tabs>
       ) : null}
       <div className={s.Search}>
-        {tonesOpen ? (
+        {hand && tonesOpen ? (
           <div ref={tonesRef} role="radiogroup" aria-label={skinToneLabel} className={s.Tones}>
             {EMOJI_SKIN_TONE_HANDS.map((hand, index) => (
               <button
@@ -359,7 +383,7 @@ export function EmojiPicker({
           <Input
             ref={searchRef}
             variant="soft"
-            size="sm"
+            size={size}
             className={s.Field}
             startAdornment={<Search />}
             placeholder={searchPlaceholder}
@@ -380,9 +404,11 @@ export function EmojiPicker({
             }}
           />
         )}
-        <button type="button" className={s.Cell} aria-label={skinToneLabel} aria-expanded={tonesOpen} onClick={openTones}>
-          {EMOJI_SKIN_TONE_HANDS[tone]}
-        </button>
+        {hand ? (
+          <button type="button" className={s.Cell} aria-label={skinToneLabel} aria-expanded={tonesOpen} onClick={openTones}>
+            {EMOJI_SKIN_TONE_HANDS[tone]}
+          </button>
+        ) : null}
       </div>
       <div ref={scrollRef} className={s.List} onScroll={follow}>
         {sections.map((section, sectionIndex) => (
@@ -423,6 +449,30 @@ export function EmojiPicker({
         ))}
         {total === 0 ? <div className={s.Empty}>{emptyLabel}</div> : null}
       </div>
+      {swatch ? (
+        // The tone's swatch at the foot's end; its menu the six tones, each a swatch and its name, the chosen one checked
+        <div className={s.Foot}>
+          <Menu>
+            <Menu.Trigger>
+              <button type="button" className={s.ToneButton} aria-label={`${skinToneLabel}: ${skinToneNames[tone]}`}>
+                <span className={s.Swatch} data-tone={tone} />
+              </button>
+            </Menu.Trigger>
+            <Menu.Content side="top" align="end" minWidth="auto">
+              <Menu.RadioGroup value={`${tone}`} onChange={(value) => chooseTone(Number(value) as EmojiSkinTone)} indicatorVariant="check">
+                {EMOJI_SKIN_TONE_HANDS.map((_, index) => (
+                  <Menu.RadioItem key={index} value={`${index}`}>
+                    <span className={s.ToneOption}>
+                      <span className={s.Swatch} data-tone={index} aria-hidden="true" />
+                      {skinToneNames[index]}
+                    </span>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </Menu.Content>
+          </Menu>
+        </div>
+      ) : null}
     </div>
   )
 }

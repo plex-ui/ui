@@ -1,8 +1,10 @@
 import { computed, defineComponent, h, nextTick, onMounted, ref, watch, type PropType, type VNode } from "vue"
+import type { ControlSize } from "@plexui/styles/types"
 import s from "@plexui/styles/components/EmojiPicker/EmojiPicker.module.css"
-import { toCssVariables } from "../../lib/helpers.js"
+import { controlLength, toCssVariables } from "../../lib/helpers.js"
 import { Apple, Clock, ConfettiParty, Flag, Heart, Lightbulb, Paw, Plane, Search, SimpleSmile, User } from "../Icon/index.js"
 import { Input } from "../Input/index.js"
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "../Menu/index.js"
 import { Tabs, TabsTab } from "../Tabs/index.js"
 
 // Vue port of packages/ui/src/components/EmojiPicker/EmojiPicker.tsx: the same parts, the same keys.
@@ -137,6 +139,17 @@ export const EmojiPicker = defineComponent({
     defaultSkinTone: { type: Number as PropType<EmojiSkinTone>, default: 0 },
     skinToneNames: { type: Array as PropType<readonly string[]>, default: () => SKIN_TONE_NAMES },
     skinToneLabel: { type: String, default: "Skin tone" },
+    /**
+     * How the skin tone is chosen. `swatch`: a round swatch in the tone's own color at the end of a foot under the
+     * emoji, which opens a menu of the six tones, each a swatch and its name, the chosen one marked; the search has the
+     * picker's width. `hand`: a hand in the tone at the search's end, the tones a row of hands in the search's place.
+     * Neither while no emoji has `skins`.
+     */
+    skinTonePicker: { type: String as PropType<"swatch" | "hand">, default: "swatch" },
+    /** The search field's size, and the hand's beside it, a step of the control scale. @default "lg" (36px) */
+    size: { type: String as PropType<ControlSize>, default: "lg" },
+    /** The group tabs' size, a step of the control scale. @default "2xl" (44px) */
+    tabsSize: { type: String as PropType<ControlSize>, default: "2xl" },
     searchPlaceholder: { type: String, default: "Search emoji" },
     emptyLabel: { type: String, default: "No emoji found" },
     groupsLabel: { type: String, default: "Emoji groups" },
@@ -157,6 +170,8 @@ export const EmojiPicker = defineComponent({
     const tonesOpen = ref(false)
     const sections = computed(() => emojiPickerSections(props.emojis, props.groups, props.recents, props.recentsLabel, query.value))
     const tabs = computed(() => emojiPickerSections(props.emojis, props.groups, props.recents, props.recentsLabel, ""))
+    // A tone to choose only while some emoji takes one
+    const takesTones = computed(() => props.emojis.some((emoji) => (emoji.skins?.length ?? 0) > 0))
     const active = ref(tabs.value[0]?.id ?? "")
     const focusIndex = ref(0)
     const scrollRef = ref<HTMLDivElement | null>(null)
@@ -270,14 +285,16 @@ export const EmojiPicker = defineComponent({
       const starts = offsets.value
       const shownFocus = Math.min(focusIndex.value, Math.max(total.value - 1, 0))
       const searching = query.value.trim() !== ""
-      return h("div", { class: s.EmojiPicker, style: toCssVariables({ "emoji-picker-columns": `${props.columns}` }) }, [
+      const hand = takesTones.value && props.skinTonePicker === "hand"
+      const swatch = takesTones.value && props.skinTonePicker === "swatch"
+      return h("div", { class: s.EmojiPicker, style: toCssVariables({ "emoji-picker-columns": `${props.columns}`, "emoji-picker-search-size": controlLength(props.size) }) }, [
         tabs.value.length > 1
           ? h(
               Tabs as never,
               {
                 "variant": "underline",
                 "block": true,
-                "size": "sm",
+                "size": props.tabsSize,
                 "aria-label": props.groupsLabel,
                 "value": searching ? "" : active.value,
                 "class": s.Tabs,
@@ -296,7 +313,7 @@ export const EmojiPicker = defineComponent({
             )
           : null,
         h("div", { class: s.Search }, [
-          tonesOpen.value
+          hand && tonesOpen.value
             ? h(
                 "div",
                 { "ref": tonesRef, "role": "radiogroup", "aria-label": props.skinToneLabel, "class": s.Tones },
@@ -326,7 +343,7 @@ export const EmojiPicker = defineComponent({
                 {
                   "ref": searchRef,
                   "variant": "soft",
-                  "size": "sm",
+                  "size": props.size,
                   "class": s.Field,
                   "placeholder": props.searchPlaceholder,
                   "aria-label": props.searchPlaceholder,
@@ -346,17 +363,19 @@ export const EmojiPicker = defineComponent({
                 },
                 { startAdornment: () => h(Search) },
               ),
-          h(
-            "button",
-            {
-              "type": "button",
-              "class": s.Cell,
-              "aria-label": props.skinToneLabel,
-              "aria-expanded": tonesOpen.value ? "true" : "false",
-              "onClick": openTones,
-            },
-            EMOJI_SKIN_TONE_HANDS[tone.value],
-          ),
+          hand
+            ? h(
+                "button",
+                {
+                  "type": "button",
+                  "class": s.Cell,
+                  "aria-label": props.skinToneLabel,
+                  "aria-expanded": tonesOpen.value ? "true" : "false",
+                  "onClick": openTones,
+                },
+                EMOJI_SKIN_TONE_HANDS[tone.value],
+              )
+            : null,
         ]),
         h("div", { ref: scrollRef, class: s.List, onScroll: follow }, [
           ...list.map((section, sectionIndex) =>
@@ -398,6 +417,47 @@ export const EmojiPicker = defineComponent({
           ),
           total.value === 0 ? h("div", { class: s.Empty }, props.emptyLabel) : null,
         ]),
+        // The tone's swatch at the foot's end; its menu the six tones, each a swatch and its name, the chosen one checked
+        swatch
+          ? h("div", { class: s.Foot }, [
+              h(Menu as never, null, {
+                default: () => [
+                  h(MenuTrigger as never, null, {
+                    default: () => [
+                      h("button", { "type": "button", "class": s.ToneButton, "aria-label": `${props.skinToneLabel}: ${props.skinToneNames[tone.value]}` }, [
+                        h("span", { "class": s.Swatch, "data-tone": tone.value }),
+                      ]),
+                    ],
+                  }),
+                  h(MenuContent as never, { side: "top", align: "end", minWidth: "auto" }, {
+                    default: () => [
+                      h(
+                        MenuRadioGroup as never,
+                        {
+                          "value": `${tone.value}`,
+                          "indicatorVariant": "check",
+                          "onUpdate:value": (value: string) => chooseTone(Number(value) as EmojiSkinTone),
+                        },
+                        {
+                          default: () =>
+                            EMOJI_SKIN_TONE_HANDS.map((_, index) =>
+                              h(MenuRadioItem as never, { key: index, value: `${index}` }, {
+                                default: () => [
+                                  h("span", { class: s.ToneOption }, [
+                                    h("span", { "class": s.Swatch, "data-tone": index, "aria-hidden": "true" }),
+                                    props.skinToneNames[index],
+                                  ]),
+                                ],
+                              }),
+                            ),
+                        },
+                      ),
+                    ],
+                  }),
+                ],
+              }),
+            ])
+          : null,
       ])
     }
   },

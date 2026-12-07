@@ -49,6 +49,91 @@
   min-width: 0;
 }
 
+/* The hand (`skinTonePicker="hand"`) and its tones in the search's place: as tall as the search */
+.Search .Cell {
+  width: var(--emoji-picker-search-size, var(--emoji-picker-cell-size));
+  height: var(--emoji-picker-search-size, var(--emoji-picker-cell-size));
+}
+
+/* The foot under the emoji (`skinTonePicker="swatch"`): the tone's swatch at its end, a line over it */
+.Foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--emoji-picker-gap) var(--emoji-picker-padding);
+  border-top: 1px solid var(--emoji-picker-foot-border);
+}
+
+/* The swatch's button: a ghost square of a control's size, the swatch in its middle */
+.ToneButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-size-md);
+  height: var(--control-size-md);
+  padding: 0;
+  border: 0;
+  border-radius: var(--emoji-picker-cell-radius);
+  outline: none;
+  background: transparent;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--color-background-secondary-ghost-hover);
+    }
+  }
+
+  &:active,
+  &[aria-expanded="true"] {
+    background: var(--color-background-secondary-ghost-active);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: -2px;
+  }
+}
+
+/* A tone's swatch: a circle of its color with a hairline round it */
+.Swatch {
+  display: inline-block;
+  flex-shrink: 0;
+  width: var(--emoji-picker-swatch-size);
+  height: var(--emoji-picker-swatch-size);
+  border-radius: var(--radius-full);
+  background: var(--emoji-picker-skin-tone-0);
+  box-shadow: inset 0 0 0 1px var(--emoji-picker-swatch-ring);
+
+  &[data-tone="1"] {
+    background: var(--emoji-picker-skin-tone-1);
+  }
+
+  &[data-tone="2"] {
+    background: var(--emoji-picker-skin-tone-2);
+  }
+
+  &[data-tone="3"] {
+    background: var(--emoji-picker-skin-tone-3);
+  }
+
+  &[data-tone="4"] {
+    background: var(--emoji-picker-skin-tone-4);
+  }
+
+  &[data-tone="5"] {
+    background: var(--emoji-picker-skin-tone-5);
+  }
+}
+
+/* A tone in its menu: its swatch, then its name */
+.ToneOption {
+  display: inline-flex;
+  align-items: center;
+  gap: spacing(2);
+}
+
 .List {
   position: relative;
   flex: 1;

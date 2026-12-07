@@ -7,6 +7,30 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.71.0 (2026-12-07)
+
+`@plexui/ui` 0.71.0, `@plexui/vue` 0.51.0, `@plexui/styles` 0.17.42 and `@plexui/react-native` 0.141.0.
+
+### Added
+
+- **The skin tone's swatch** ([EmojiPicker](/components/emoji-picker), React, Vue): the tone is now a round swatch in its own color at the end of a foot under the emoji, as a design tool's comment picker draws it. The owner asked for it.
+  - The swatch opens a menu of the six tones, each a swatch and its name (Default to Dark), the chosen one checked. The keys work as in any menu.
+  - The search takes the picker's whole width.
+  - Each tone's color is a token, `--emoji-picker-skin-tone-0` … `-5`, with `--emoji-picker-swatch-size`, `--emoji-picker-swatch-ring` and `--emoji-picker-foot-border`.
+  - `skinTonePicker="hand"` keeps the hand at the search's end, its tones a row of hands in the search's place.
+- **The emoji picker's sizes** ([EmojiPicker](/components/emoji-picker), React, Vue): `size` sets the search's size and `tabsSize` the group tabs'.
+
+### Changed
+
+- **The emoji picker's tabs and search** ([EmojiPicker](/components/emoji-picker), React, Vue): the group tabs are 44 (`2xl`) and the search 36 (`lg`), a design tool's comment picker's sizes; they were 28 (`sm`). The hand, when chosen, is as tall as the search. The owner asked for it.
+- **No tone to choose without tones** ([EmojiPicker](/components/emoji-picker), React, Vue): neither the swatch nor the hand shows while no emoji has `skins`.
+
+### Fixed
+
+- **A count of the rest in a group** ([Avatar](/components/avatar), React, Vue; [Avatar](/react-native/components/avatar), React Native): an `overflowCount` avatar lies under the picture before it, and at 24 (`2xs`) that picture covered its "+", so "+2" read "2". Its text now stands in the middle of what shows of it, and is no wider than that, so it reads whole at every size. Asked for by a teammate.
+
+---
+
 ## 0.70.1 (2026-12-07)
 
 `@plexui/ui` 0.70.1, `@plexui/vue` 0.50.1, `@plexui/styles` 0.17.41 and `@plexui/react-native` 0.140.0.

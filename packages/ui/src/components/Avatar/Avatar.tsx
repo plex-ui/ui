@@ -148,6 +148,8 @@ export const AvatarInner = (props: AvatarProps) => {
       data-variant={shownVariant}
       data-person={person == null || person === "" || graded ? undefined : avatarPersonHue(person)}
       data-gradient={graded ? avatarGradient({ person, color, name }) : undefined}
+      // A count of the rest: in a group it stands over the picture before it, so it reads whole
+      data-overflow={overflowCount ? "" : undefined}
       type={isInteractive ? "button" : undefined}
       {...restProps}
     >

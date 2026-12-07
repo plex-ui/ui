@@ -18,6 +18,41 @@
     > :where(:not(:first-child)) {
       margin-inline-end: var(--avatar-group-spacing);
     }
+
+    /* A count of the rest lies under the picture before it: its "+2" stands in the middle of what shows of it, by half
+       the overlap and the ring, and no wider than that (about 0.635em a character, a pixel of room each side), so it
+       reads whole at every size (in the circle's middle the picture covered the "+" at 2xs and the count read "2") */
+    > [data-overflow]:not(:last-child) > [data-letter-count] {
+      --avatar-group-under: min(
+        calc(var(--avatar-size) / 2),
+        max(0px, calc(var(--avatar-group-cutout-width) - var(--avatar-group-spacing)))
+      );
+      --avatar-group-count-room: calc(var(--avatar-size) - var(--avatar-group-under) - 2px);
+
+      position: relative;
+      inset-inline-start: calc(var(--avatar-group-under) / 2);
+    }
+
+    > [data-overflow]:not(:last-child) > [data-letter-count="1"] {
+      font-size: min(
+        calc(var(--avatar-size) * var(--avatar-overflow-font-size-scaling-one)),
+        calc(var(--avatar-group-count-room) / 1.27)
+      );
+    }
+
+    > [data-overflow]:not(:last-child) > [data-letter-count="2"] {
+      font-size: min(
+        calc(var(--avatar-size) * var(--avatar-overflow-font-size-scaling-two)),
+        calc(var(--avatar-group-count-room) / 1.905)
+      );
+    }
+
+    > [data-overflow]:not(:last-child) > [data-letter-count="3"] {
+      font-size: min(
+        calc(var(--avatar-size) * var(--avatar-overflow-font-size-scaling-three)),
+        calc(var(--avatar-group-count-room) / 2.54)
+      );
+    }
   }
 
   &[data-stack="end"] {

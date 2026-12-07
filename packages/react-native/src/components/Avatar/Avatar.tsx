@@ -265,9 +265,15 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
         : theme.length("--avatar-font-size-scaling", 0.5))
   // The circle keeps its size: its letter scales with the text size up to 130%, which it still holds
   const { fontScale } = useWindowDimensions()
+  // A count under the avatar before it in a group: its "+2" in the middle of what shows, so the "+" is never covered,
+  // and no wider than that (about 0.635em a character, with a point of room each side)
+  const under = useContext(AvatarUnderContext)
+  const covered = label != null && letters != null ? Math.min(under, size / 2) : 0
+  const shift = covered / 2
+  const drawnSize = Math.min(fontSize * Math.min(fontScale, 1.3), covered > 0 ? (size - covered - 2) / (COUNT_EM * Array.from(letters ?? "").length) : Infinity)
   const placeholder =
     letters != null ? (
-      <Letters text={letters} size={size} fontSize={fontSize * Math.min(fontScale, 1.3)} color={colors.text} />
+      <Letters text={letters} size={size} fontSize={drawnSize} color={colors.text} shift={shift} />
     ) : Icon ? (
       // The web's icon is 0.7 of the circle (`.AvatarIcon`, 1em of a 0.7 font size)
       <Icon size={iconSize ?? size * 0.7} color={colors.text} />
@@ -296,7 +302,7 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
         </Defs>
         <G mask={`url(#${maskId})`}>
           <Circle cx={size / 2} cy={size / 2} r={size / 2} fill={fill ? `url(#${gradientId})` : colors.background} />
-          {letters != null ? <LettersText text={letters} size={size} fontSize={fontSize * Math.min(fontScale, 1.3)} color={colors.text} /> : null}
+          {letters != null ? <LettersText text={letters} size={size} fontSize={drawnSize} color={colors.text} shift={shift} /> : null}
           {showImage ? (
             <>
               <SvgImage href={source} x={0} y={0} width={size} height={size} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${maskId}clip)`} />
@@ -365,26 +371,35 @@ const INTER_CAP_HEIGHT = 0.7275
  * messenger centers the glyphs' own bounds in the circle; here the capitals' middle stands on the circle's center (the
  * baseline half a cap height under it) and the advance's middle on its middle, wherever the avatar is.
  */
-function Letters({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
+function Letters({ text, size, fontSize, color, shift }: { text: string; size: number; fontSize: number; color: string; shift?: number }) {
   return (
     <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <LettersText text={text} size={size} fontSize={fontSize} color={color} />
+      <LettersText text={text} size={size} fontSize={fontSize} color={color} shift={shift} />
     </Svg>
   )
 }
 
-/** The letters' text in an avatar's drawing. */
-function LettersText({ text, size, fontSize, color }: { text: string; size: number; fontSize: number; color: string }) {
+/** The letters' text in an avatar's drawing, `shift` toward its end (a count in a group, out from under the one before it). */
+function LettersText({ text, size, fontSize, color, shift = 0 }: { text: string; size: number; fontSize: number; color: string; shift?: number }) {
   const theme = useTheme()
   const face = theme.font("semibold")
   // On the web an SVG's text takes no family from react-native-web: without one it would be the page's serif
   const font = Platform.OS === "web" ? { ...face, fontFamily: webFontFamily(face.fontFamily) } : face
   return (
-    <SvgText x={size / 2} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...font}>
+    <SvgText x={size / 2 + (isRTL() ? -shift : shift)} y={size / 2 + (fontSize * INTER_CAP_HEIGHT) / 2} textAnchor="middle" fill={color} fontSize={fontSize} {...font}>
       {text}
     </SvgText>
   )
 }
+
+/** A count's characters ("+", digits) in Inter SemiBold, each about this much of the font size across. */
+const COUNT_EM = 0.635
+
+/**
+ * How far a count of the rest in an AvatarGroup lies under the avatar before it, its ring with it: its text stands in
+ * the middle of what shows of it. Not part of the API.
+ */
+const AvatarUnderContext = createContext(0)
 
 /**
  * The circle that cuts an avatar, in its own points (the one before it in a see-through AvatarGroup, grown by the
@@ -456,7 +471,13 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: sp
   const cutout = cutoutWidth ?? theme.length("--avatar-group-cutout-width", 3)
   const spacing = spacingProp ?? theme.length("--avatar-group-spacing", -8)
   const items = Children.toArray(children).filter(isValidElement)
-  const sized = (child: ReactElement) => (isValidElement<AvatarProps>(child) && child.type === Avatar ? <Avatar {...child.props} size={child.props.size ?? size} /> : child)
+  // Each after the first lies under the one before it by the overlap and the cut round that one: a count of the rest
+  // stands its text in the middle of what shows (an Avatar's `overflowCount`), its "+" never covered
+  const under = Math.max(0, cutout - spacing)
+  const sized = (child: ReactElement, index: number) => {
+    const own = isValidElement<AvatarProps>(child) && child.type === Avatar ? <Avatar {...child.props} size={child.props.size ?? size} /> : child
+    return index === 0 ? own : <AvatarUnderContext.Provider value={under}>{own}</AvatarUnderContext.Provider>
+  }
   if (cutoutColor === "transparent") {
     // See-through: each avatar is drawn without what the one before it covers, grown by the cut. The one before stands
     // `spacing` from its start (at its right in a right-to-left layout), the two on the row's middle; each at its own
@@ -472,7 +493,7 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: sp
       <View accessibilityRole="list" accessibilityLabel={accessibilityLabel} testID={testID} style={[styles.group, style]}>
         {items.map((child, index) => (
           <View key={child.key ?? index} style={{ marginStart: index === 0 ? 0 : spacing, zIndex: items.length - index }}>
-            <AvatarCutContext.Provider value={index === 0 ? null : cut(index)}>{sized(child)}</AvatarCutContext.Provider>
+            <AvatarCutContext.Provider value={index === 0 ? null : cut(index)}>{sized(child, index)}</AvatarCutContext.Provider>
           </View>
         ))}
       </View>
@@ -500,7 +521,7 @@ export function AvatarGroup({ children, size: sizeProp, cutoutColor, spacing: sp
             backgroundColor: ring,
           }}
         >
-          {sized(child)}
+          {sized(child, index)}
         </View>
       ))}
     </View>

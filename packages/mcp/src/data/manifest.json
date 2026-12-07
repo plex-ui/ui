@@ -2531,7 +2531,25 @@
           "name": "skinToneLabel",
           "type": "string",
           "default": "\"Skin tone\"",
-          "description": "The tone button's and the tones' name"
+          "description": "The tone button's and the tones' name; the swatch is named by it and the tone chosen (Skin tone: Medium)"
+        },
+        {
+          "name": "skinTonePicker",
+          "type": "\"swatch\" | \"hand\"",
+          "default": "\"swatch\"",
+          "description": "How the tone is chosen: a swatch at the foot with a menu of the six tones, or a hand at the search's end with a row of hands. Neither while no emoji has skins"
+        },
+        {
+          "name": "size",
+          "type": "ControlSize",
+          "default": "\"lg\"",
+          "description": "The search field's size (36px), and the hand's beside it"
+        },
+        {
+          "name": "tabsSize",
+          "type": "ControlSize",
+          "default": "\"2xl\"",
+          "description": "The group tabs' size (44px)"
         },
         {
           "name": "skinToneNames",
@@ -2555,7 +2573,7 @@
         {
           "name": "Overview",
           "code": "const [recents, setRecents] = useState([\"👍\", \"❤️\", \"😂\"]);\n\n<Popover open={open} onOpenChange={setOpen}>\n<Popover.Trigger>\n  <InputGroup.Button uniform aria-label=\"Emoji\">\n    <SimpleSmile />\n  </InputGroup.Button>\n</Popover.Trigger>\n<Popover.Content side=\"bottom\" align=\"start\" minWidth=\"auto\">\n  <EmojiPicker\n    emojis={emojis}\n    groups={groups}\n    recents={recents}\n    onSelect={(emoji) => {\n      insertAtCaret(emoji.symbol);\n      setRecents((was) => [emoji.symbol, ...was.filter((symbol) => symbol !== emoji.symbol)].slice(0, 18));\n      setOpen(false);\n    }}\n  />\n</Popover.Content>\n</Popover>",
-          "details": "A comment field's emoji button opens the picker in a Popover, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The hand beside the search opens the skin tones; an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's EmojiPicker takes it."
+          "details": "A comment field's emoji button opens the picker in a Popover, and the emoji chosen goes in at the caret. The groups are underline tabs over the list: a tab goes to its group, and the tab follows the list as it scrolls. The search finds the emoji that every word typed begins a word of, in the name or the keywords. The swatch at the picker's foot, a circle in the tone's own color, opens a menu of the six skin tones, each a swatch and its name, the chosen one checked; the search has the picker's width. skinTonePicker=\"hand\" puts a hand at the search's end instead, which opens the tones as a row of hands in the search's place. Neither shows while no emoji has skins; an emoji with skins is shown and handed back in the tone chosen. The ones used lately (recents) come first. The arrow keys move through the rows, ↓ goes from the search into them, and ↩ picks the first found. The picker brings no emoji of its own: the app gives its data, as React Native's EmojiPicker takes it."
         }
       ],
       "docsUrl": "https://plexui.com/components/emoji-picker"
@@ -8239,5 +8257,5 @@
       "docsUrl": "https://plexui.com/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-07T07:37:33.606Z"
+  "generatedAt": "2026-12-07T08:06:54.689Z"
 }
