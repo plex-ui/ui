@@ -231,6 +231,7 @@ export {
   type MessageReactionPeer,
   type MessageReactions,
 } from "./components/Message/reactions"
+export { ReactionChip, ReactionChipAdd, ReactionChipGroup, type ReactionChipAddProps, type ReactionChipGroupProps, type ReactionChipProps, type ReactionChipSize } from "./components/ReactionChip/ReactionChip"
 export { Composer, useComposerMetrics, type ComposerAdornmentProps, type ComposerMetrics, type ComposerProps } from "./components/Composer/Composer"
 export { Slider, type SliderMark, type SliderProps } from "./components/Slider/Slider"
 export { Pager, type PagerProps } from "./components/Pager/Pager"

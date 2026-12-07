@@ -61,6 +61,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   attachment: () => import('./AttachmentDemos'),
   'comment-pin': () => import('./CommentPinDemos'),
   'image-viewer': () => import('./ImageViewerDemos'),
+  'reaction-chip': () => import('./ReactionChipDemos'),
   'page-control': () => import('./PageControlDemos'),
   pager: () => import('./PagerDemos'),
   carousel: () => import('./CarouselDemos'),

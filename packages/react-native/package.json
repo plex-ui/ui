@@ -1,6 +1,6 @@
 {
   "name": "@plexui/react-native",
-  "version": "0.133.3",
+  "version": "0.134.0",
   "description": "Plex UI components for React Native and Expo, with the names and props of @plexui/ui: the iOS 27 look with Liquid Glass on iOS, the Plex Android look (Material 3 Expressive) on Android, on the shared @plexui/styles tokens",
   "license": "MIT",
   "homepage": "https://plexui.com/react-native/components",
@@ -88,7 +88,7 @@
     "test": "npm run typecheck && npm run lint && npm run test:web --prefix example"
   },
   "dependencies": {
-    "@plexui/styles": "^0.17.36",
+    "@plexui/styles": "^0.17.37",
     "libphonenumber-js": "^1.13.17"
   },
   "peerDependencies": {

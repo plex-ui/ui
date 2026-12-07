@@ -128,6 +128,13 @@ describe("ImageViewer parity", () => {
     await press("Previous image")
     await press("Previous image")
     log.push(`previous twice: ${state()}`)
+    // A press that leaves the focus on the page (a browser that focuses no button it presses): the viewer takes it, so
+    // the next arrow still steps
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await press("Next image")
+    log.push(`next, the focus lost: ${state()} focus in ${viewer()?.contains(document.activeElement)}`)
+    await key("ArrowRight")
+    log.push(`then ArrowRight: ${state()}`)
     await key("Escape")
     log.push(state())
     return { log, changes }
@@ -200,9 +207,11 @@ describe("ImageViewer parity", () => {
       'Home: 1 of 3 /one.png "1 of 3" sized=true steps=2',
       'next: 2 of 3 /two.png "The second" sized=false steps=2',
       'previous twice: 3 of 3 /three.png "3 of 3" sized=true steps=2',
+      'next, the focus lost: 1 of 3 /one.png "1 of 3" sized=true steps=2 focus in true',
+      'then ArrowRight: 2 of 3 /two.png "The second" sized=false steps=2',
       "closed",
     ])
-    expect(react.changes).toEqual(["index 2", "index 0", "index 1", "index 0", "index 2", "index 0", "index 1", "index 0", "index 2", "open false"])
+    expect(react.changes).toEqual(["index 2", "index 0", "index 1", "index 0", "index 2", "index 0", "index 1", "index 0", "index 2", "index 0", "index 1", "open false"])
   })
 
   test("one picture: no steps, and the keys keep it", async () => {

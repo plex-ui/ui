@@ -2896,6 +2896,45 @@ for (const platform of ["ios", "android"] as const) {
     expect(await ringOf("title")).toBe(false)
     expect([await opacity("title"), await opacity("list")]).toEqual(["0.5", "1"])
   })
+  test(`reaction chips: the count a messenger's, one's own in the accent, a press toggling it, who gave it held (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    const thumbs = page.getByTestId("reaction-👍")
+    await thumbs.scrollIntoViewIfNeeded()
+    // Each emoji with its count, the long one as a messenger prints it; named with who gave it
+    await expect(thumbs).toHaveAccessibleName("👍 3: Ada, Ben, You")
+    await expect(page.getByTestId("reaction-🔥")).toHaveAccessibleName("🔥 1: Chloé")
+    await expect(page.getByTestId("reaction-🎉")).toHaveAccessibleName("🎉 1.2K")
+    await expect(page.getByTestId("reaction-add")).toHaveAccessibleName("Add reaction")
+    // One's own pressed, in the accent; the others not
+    await expect(thumbs).toHaveAttribute("aria-pressed", "true")
+    await expect(page.getByTestId("reaction-🔥")).toHaveAttribute("aria-pressed", "false")
+    const fill = (id: string) => page.getByTestId(id).evaluate((chip) => getComputedStyle(chip).backgroundColor)
+    expect(await fill("reaction-👍")).not.toBe(await fill("reaction-🔥"))
+    // The chips stand in one row, the group's gap apart, all as tall
+    const [a, b] = [await box(page, "reaction-👍"), await box(page, "reaction-🔥")]
+    expect(b.y).toBeCloseTo(a.y, 0)
+    expect(b.x - (a.x + a.width)).toBeCloseTo(4, 0)
+    expect(b.height).toBe(a.height)
+    expect(a.height).toBe(platform === "android" ? 32 : 28)
+    // A press gives one's own or takes it back
+    await page.getByTestId("reaction-🔥").click()
+    await expect(page.getByTestId("reaction-🔥")).toHaveAccessibleName("🔥 2: Chloé, You")
+    await expect(page.getByTestId("reaction-🔥")).toHaveAttribute("aria-pressed", "true")
+    await thumbs.click()
+    await expect(thumbs).toHaveAccessibleName("👍 2: Ada, Ben")
+    await expect(thumbs).toHaveAttribute("aria-pressed", "false")
+    // Held, it shows who gave it (the tooltip, after the chip's hidden description), and the press does not toggle it
+    const tip = page.getByText("Chloé, You", { exact: true }).last()
+    const chip = await box(page, "reaction-🔥")
+    await page.mouse.move(chip.x + chip.width / 2, chip.y + chip.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(900)
+    await page.mouse.up()
+    await expect(tip).toBeVisible()
+    await expect(page.getByTestId("reaction-🔥")).toHaveAttribute("aria-pressed", "true")
+  })
+
 }
 
 /** A sheet's page, frame by frame from the next frame for `ms`: its offset from the sheet's left, its opacity, and where each confirm stands. */

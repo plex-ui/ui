@@ -26,6 +26,11 @@
   color: var(--color-text);
 }
 
+/* It takes the focus a step left on the page, for the keys; a container, it draws no ring */
+.ImageViewer:focus {
+  outline: none;
+}
+
 .Bar {
   display: flex;
   align-items: center;

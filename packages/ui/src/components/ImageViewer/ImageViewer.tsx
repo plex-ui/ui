@@ -66,6 +66,8 @@ export const ImageViewer = ({
   const swipe = useRef<{ id: number; x: number } | null>(null)
   // What had the focus as it opened (the picture pressed), which has it back as it closes
   const opener = useRef<HTMLElement | null>(null)
+  const viewer = useRef<HTMLDivElement>(null)
+  const stepped = useRef(at)
 
   const go = (next: number) => {
     const target = wrap(next, total)
@@ -82,6 +84,15 @@ export const ImageViewer = ({
       if (near) new window.Image().src = near.src
     }
   }, [open, many, at, total, images])
+
+  // A step keeps the keys: where the focus left the viewer (a browser that focuses no button it presses, a step button
+  // redrawn under the press), the viewer has it, so the next arrow still steps
+  useEffect(() => {
+    if (stepped.current === at) return
+    stepped.current = at
+    const node = viewer.current
+    if (open && node && !node.contains(node.ownerDocument.activeElement)) node.focus({ preventScroll: true })
+  }, [open, at])
 
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!many || event.altKey || event.ctrlKey || event.metaKey) return
@@ -132,7 +143,7 @@ export const ImageViewer = ({
           at.focus()
         }}
       >
-        <div className={clsx(s.ImageViewer, className)} data-theme="dark" onKeyDown={keys}>
+        <div ref={viewer} tabIndex={-1} className={clsx(s.ImageViewer, className)} data-theme="dark" onKeyDown={keys}>
           <div className={s.Bar}>
             <Dialog.Title className={s.Count}>
               <span aria-live="polite">{count}</span>

@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, CommentPin, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -1297,6 +1297,7 @@ function LateProbes() {
       <AttachmentProbe />
       <CommentPinProbe />
         <CommentPinPaddedProbe />
+        <ReactionChipProbe />
     </>
   )
 }
@@ -1318,6 +1319,32 @@ function PinPeople({ people, most }: { people: string[]; most?: number }) {
       ))}
       {more > 0 ? <Avatar overflowCount={more} /> : null}
     </AvatarGroup>
+  )
+}
+
+/** A message's reactions: one's own pressed, a press giving or taking it back, the count a messenger's, who gave it held */
+function ReactionChipProbe() {
+  const [mine, setMine] = useState<string[]>(["👍"])
+  const others: Record<string, string[]> = { "👍": ["Ada", "Ben"], "🔥": ["Chloé"], "🎉": Array.from({ length: 1234 }, (_, at) => `Guest ${at}`) }
+  return (
+    <ReactionChip.Group testID="reaction-group" style={{ marginVertical: 24, marginHorizontal: 16 }}>
+      {Object.entries(others).map(([emoji, people]) => {
+        const pressed = mine.includes(emoji)
+        const all = pressed ? [...people, "You"] : people
+        return (
+          <ReactionChip
+            key={emoji}
+            emoji={emoji}
+            count={all.length}
+            pressed={pressed}
+            people={all.length < 5 ? all : undefined}
+            onPressedChange={(next) => setMine((was) => (next ? [...was, emoji] : was.filter((one) => one !== emoji)))}
+            testID={`reaction-${emoji}`}
+          />
+        )
+      })}
+      <ReactionChip.Add testID="reaction-add" />
+    </ReactionChip.Group>
   )
 }
 

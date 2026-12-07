@@ -7,6 +7,28 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.67.3 (2026-12-07)
+
+`@plexui/ui` 0.67.3, `@plexui/vue` 0.47.3, `@plexui/styles` 0.17.37 and `@plexui/react-native` 0.134.0.
+
+### Added
+
+- [`ReactionChip`](/react-native/components/reaction-chip), `ReactionChip.Group` and `ReactionChip.Add` (React Native): a message's reactions, as on the web. Asked for by a teammate.
+  - Each emoji shows once with its count, printed as a messenger prints it (`formatReactionCount`).
+  - A chip is the phone's small pill [`Button`](/react-native/components/button): outlined on Android, iOS's Gray button on iOS. It is in the accent where one's own is among them (`pressed`).
+  - A press asks to give one's own or take it back (`onPressedChange`).
+  - A long press shows `people` in a [`Tooltip`](/react-native/components/tooltip), and they are read with the chip's name.
+  - [`ReactionChip.Add`](/react-native/components/reaction-chip) is the round button that opens the app's emoji picker.
+
+### Fixed
+
+- **The keys after a step** ([Image Viewer](/components/image-viewer), React, Vue): after a press on Next or Previous, ← and → still go through the pictures. Asked for by a teammate.
+  - Safari focuses no button it presses, so the focus stayed on the dialog's panel, outside the viewer that listens for the keys. A step button drawn again under the press left the focus on the page.
+  - Either way, the next arrow did nothing in the viewer, or reached the page under it.
+  - Now the viewer takes the focus wherever a step leaves it outside, and draws no ring for it.
+
+---
+
 ## @plexui/react-native 0.133.3 (2026-12-07)
 
 ### Fixed

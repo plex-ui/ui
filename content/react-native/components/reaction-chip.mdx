@@ -1,0 +1,80 @@
+---
+title: Reaction Chip
+description: "An emoji people answered a message with, with how many gave it, in the accent where one's own is among them."
+metaDescription: "ReactionChip for React Native: a message's emoji reactions as the phone's small button, each with its count, one's own in the accent, a press giving or taking it back, who gave it on a long press, and an add button for an emoji picker."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { ReactionChip } from "@plexui/react-native"
+
+<ReactionChip.Group>
+  {reactions.map((reaction) => (
+    <ReactionChip
+      key={reaction.emoji}
+      emoji={reaction.emoji}
+      count={reaction.people.length}
+      pressed={reaction.people.includes(me)}
+      people={reaction.people}
+      onPressedChange={(pressed) => toggle(reaction.emoji, pressed)}
+    />
+  ))}
+  <ReactionChip.Add onPress={openEmojiPicker} />
+</ReactionChip.Group>`
+
+<UsageBlock>{`import { ReactionChip } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>A message&apos;s reactions, as the web&apos;s <a href="/components/reaction-chip">ReactionChip</a> draws them under a thread&apos;s message. Each emoji shows once, with how many gave it, printed as a messenger prints it (999, then 1K, 1.2K). A chip is the phone&apos;s small pill <a href="/react-native/components/button">Button</a>. On Android it is outlined. On iOS it is the Gray button, because iOS has no outlined one. Where one&apos;s own reaction is among them (<code>pressed</code>), the chip is in the accent and is read as selected.</p>
+  <p>A press asks to add one&apos;s own or take it back (<code>onPressedChange</code>); the app keeps the counts. A long press shows <code>people</code> in a <a href="/react-native/components/tooltip">Tooltip</a>, as does a pointer&apos;s hover in a browser. The people are also read with the chip&apos;s name (&quot;🔥 2: Ada, You&quot;). <code>ReactionChip.Add</code> at the end of the group is the round button that opens the app&apos;s emoji picker.</p>
+</>} code={overviewCode} previewMinHeight={240}>
+  <RNExample demo="reaction-chip/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: a messenger&apos;s reactions under a message | None: a messenger&apos;s reactions under a message |
+| Look | The small Gray button, one&apos;s own tinted in the accent | The small outlined button, one&apos;s own in the accent |
+
+## API
+
+### ReactionChip
+
+<PropsTable data={[
+  { prop: "emoji", type: "ReactNode", description: "The emoji given: a character, or a picture of the app's own (named by accessibilityLabel then)" },
+  { prop: "count", type: "number", description: "How many gave it, printed as a messenger prints it: 999, then 1K, 1.2K, 12.3K, 1.2M (formatReactionCount)" },
+  { prop: "pressed", type: "boolean", default: "false", description: "One's own is among them: the chip in the accent, read as selected" },
+  { prop: "onPressedChange", type: "(pressed: boolean) => void", description: "A press, with what it asks for: one's own added (true) or taken back (false)" },
+  { prop: "people", type: "string[]", description: "Who gave it: a tooltip on a long press, and the end of the chip's name (\"🔥 2: Ada, You\")" },
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', default: '"2xs"', description: "Height on the control scale; by default the group's" },
+  { prop: "disabled", type: "boolean", default: "false", description: "Takes no presses" },
+  { prop: "accessibilityLabel", type: "string", description: "Its name, in place of the emoji, the count and the people" },
+  { prop: "onPress", type: "(event) => void", description: "Called on a press, before onPressedChange" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+### ReactionChip.Group
+
+<PropsTable data={[
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', description: "The height of its chips and its Add" },
+  { prop: "accessibilityLabel", type: "string", default: '"Reactions"', description: "The group's name" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "The row's style" },
+  { prop: "testID", type: "string", description: "Test id" },
+]} />
+
+A row of its chips that wraps, `--reaction-chip-group-gap` apart (4).
+
+### ReactionChip.Add
+
+<PropsTable data={[
+  { prop: "size", type: '"3xs" | "2xs" | "xs" | "sm"', default: '"2xs"', description: "By default the group's" },
+  { prop: "children", type: "ReactNode", default: "<EmojiAdd />", description: "Its symbol" },
+  { prop: "accessibilityLabel", type: "string", default: '"Add reaction"', description: "Its name" },
+  { prop: "onPress", type: "(event) => void", description: "Opens the app's emoji picker" },
+]} />

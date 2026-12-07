@@ -1,4 +1,4 @@
-import { defineComponent, h, ref, watchEffect, type PropType } from "vue"
+import { defineComponent, h, ref, watch, watchEffect, type PropType } from "vue"
 import s from "@plexui/styles/components/ImageViewer/ImageViewer.module.css"
 import { Button } from "../Button/index.js"
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "../Dialog/index.js"
@@ -69,6 +69,18 @@ export const ImageViewer = defineComponent({
       }
     })
 
+    // A step keeps the keys: where the focus left the viewer (a browser that focuses no button it presses, a step
+    // button redrawn under the press), the viewer has it, so the next arrow still steps
+    const viewer = ref<HTMLElement | null>(null)
+    watch(
+      at,
+      () => {
+        const node = viewer.value
+        if (props.open && node && !node.contains(node.ownerDocument.activeElement)) node.focus({ preventScroll: true })
+      },
+      { flush: "post" },
+    )
+
     const keys = (event: KeyboardEvent) => {
       if (total() < 2 || event.altKey || event.ctrlKey || event.metaKey) return
       const rtl = getComputedStyle(event.currentTarget as Element).direction === "rtl"
@@ -120,7 +132,7 @@ export const ImageViewer = defineComponent({
               { placement: "fullscreen", mobilePlacement: "fullscreen", showClose: false, class: s.Panel },
               {
                 default: () =>
-                  h("div", { "class": [s.ImageViewer, attrs.class], "data-theme": "dark", "onKeydown": keys }, [
+                  h("div", { "ref": viewer, "tabindex": -1, "class": [s.ImageViewer, attrs.class], "data-theme": "dark", "onKeydown": keys }, [
                     h("div", { class: s.Bar }, [
                       h(DialogTitle as never, { class: s.Count }, { default: () => h("span", { "aria-live": "polite" }, count) }),
                       h(DialogClose as never, null, {
