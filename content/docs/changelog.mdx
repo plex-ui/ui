@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.155.1 (2026-12-07)
+
+### Fixed
+
+- **Android's Roboto left untracked only when it is drawn** ([Text](/react-native/components/text)): Codex on 0.155.0. A stack with Roboto as a fallback (`Inter, Roboto, sans-serif`) was taken for Roboto, so words drawn in Inter lost Inter's tracking; the stack's first face is now the one read. A theme made with `createTheme` whose resolver sets its own `--font-sans-tracking` lost it under Roboto, as only ThemeProvider said so; `createTheme` now tells a tracking other than the kit's itself (`ownTracking` still forces it either way).
+
+---
+
 ## @plexui/react-native 0.155.0 (2026-12-07)
 
 ### Added

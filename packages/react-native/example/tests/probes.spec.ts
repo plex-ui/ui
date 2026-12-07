@@ -7374,4 +7374,7 @@ test("Android's Roboto is untracked, as Telegram's; the kit's Inter and a brand'
   expect(await spacing("track-system")).toBe(0)
   expect(await spacing("track-inter")).toBeLessThan(0)
   expect(await spacing("track-own")).toBeLessThan(0)
+  // A stack drawn in Inter (Roboto only its fallback) keeps Inter's; a theme made by hand keeps its resolver's own
+  expect(await spacing("track-stack")).toBeLessThan(0)
+  await expect(page.getByTestId("track-factory")).toHaveText(String(16 * -0.02))
 })

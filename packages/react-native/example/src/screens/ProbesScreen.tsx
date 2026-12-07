@@ -3,12 +3,21 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
+import { createTokenResolver, tokenLayers } from "@plexui/styles/tokens"
+
+/** Android's tracking under Roboto in a theme made by hand whose resolver sets its own (-0.02em, at 16). */
+const FACTORY_TRACKING = createTheme({
+  resolver: createTokenResolver(tokenLayers, { width: 393, highDensity: true, reducedMotion: false }, { "--font-sans-tracking": "-0.02em" }),
+  scheme: "light",
+  platform: "android",
+  fonts: robotoFonts,
+}).tracking(16)
 
 const ALERTS = [
   { value: "messages", label: "Messages" },
@@ -698,6 +707,12 @@ export function ProbesScreen() {
       <ThemeProvider platform="android" fonts={robotoFonts} brand={{ tokens: { "--font-sans-tracking": "-0.02em" } }}>
         <Text testID="track-own">Tracked words</Text>
       </ThemeProvider>
+      {/* Inter first with Roboto as its fallback is drawn in Inter: tracked */}
+      <ThemeProvider platform="android" fonts={{ sans: "Inter_400Regular, Roboto, sans-serif" }}>
+        <Text testID="track-stack">Stacked words</Text>
+      </ThemeProvider>
+      {/* A theme made by hand with a tracking of its own keeps it under Roboto */}
+      <Text testID="track-factory">{String(FACTORY_TRACKING)}</Text>
       <ListActionProbe />
       <PagerDragProbe />
       <PressCancelProbe />
