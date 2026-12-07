@@ -68,16 +68,24 @@ const avatarProps = {
   /** Color used for the avatar. @default "secondary" */
   color: { type: String as PropType<AvatarColor>, default: "secondary" },
   /**
-   * Style variant of the avatar: `soft` or `solid` in the color, or `gradient`, the messenger's: a top-to-bottom
-   * gradient of one of seven colors, lighter at the top, under a white initial (a count keeps the soft fill). A
-   * `gradient` avatar takes its gradient from `person`, else from `color` (the nearest one), else from its name.
+   * Style variant of the avatar: `soft`, a light fill under a dark initial, or `solid`, a deep fill under a white one,
+   * in the color (or the person's hue). `gradient` is `solid` with `gradient` (a count keeps the soft fill).
    * @default "soft"
    */
   variant: { type: String as PropType<Variants<"soft" | "solid"> | "gradient">, default: "soft" },
   /**
+   * The fill as a gradient, the messenger's: one of seven colors from top to bottom, lighter at the top, `solid` under
+   * a white initial or `soft` a tint of it under a dark one. It goes by `person`, else by `color` (the nearest one), else
+   * by its name. A count keeps its flat fill. @default false
+   */
+  gradient: { type: Boolean, default: false },
+  /** How many letters stand for the name: its first, or the first and the last word's (one for a single word). @default 1 */
+  initials: { type: Number as PropType<1 | 2>, default: 1 },
+  /**
    * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve, as a design tool gives each
    * person in a file. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue
-   * each time. Soft or solid as `variant` says; with `gradient`, one of the seven gradients, in order the same way.
+   * each time. Soft is its tint under it darkened; solid the hue deep under a white initial. With a gradient, one of the
+   * seven gradients, in order the same way.
    */
   person: [Number, String] as PropType<number | string>,
   /** URL of the image to display as the avatar */
@@ -119,10 +127,21 @@ const renderImage = (
     }),
   ])
 
-// The first character of the name, past any leading space and whole even when it is an emoji (a surrogate pair)
-const initialOf = (name: string): string => (Array.from(name.trim())[0] ?? "").toUpperCase()
+/**
+ * The name's letters: its first character, past any leading space and whole even when it is an emoji (a surrogate
+ * pair), or with two the first and the last word's (one for a single word). The same rule on every kit.
+ */
+export function avatarInitials(name: string, count: 1 | 2 = 1): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const first = (word: string | undefined) => (word ? (Array.from(word)[0] ?? "") : "")
+  return (count === 2 && words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0])).toUpperCase()
+}
 
-const renderInitial = (name = "") => h("span", { class: s.AvatarInitial }, initialOf(name))
+// Two letters stand smaller
+const renderInitial = (name = "", count: 1 | 2 = 1) => {
+  const letters = avatarInitials(name, count)
+  return h("span", { "class": s.AvatarInitial, "data-initials": Array.from(letters).length > 1 ? 2 : undefined }, letters)
+}
 
 const renderOverflowCount = (count: number) => {
   const formattedCount = new Intl.NumberFormat("en", {
@@ -159,8 +178,9 @@ const AvatarInner = defineComponent({
       const { class: className, ...restAttrs } = attrs
       const isInteractive = !!(attrs.onPointerdown || attrs.onClick)
       const { imageUrl, overflowCount, Icon } = props
-      // A count keeps the soft fill: it is no one's picture
-      const shownVariant = props.variant === "gradient" && overflowCount ? "soft" : props.variant
+      // `gradient` is a solid gradient. A count keeps a flat fill, the soft one for `gradient`: it is no one's picture
+      const shownVariant = props.variant === "gradient" ? (overflowCount ? "soft" : "solid") : props.variant
+      const graded = (props.variant === "gradient" || props.gradient) && !overflowCount
 
       // Render a placeholder layer (initials / overflow / icon) behind the
       // image so slow networks never leave the avatar visually empty while
@@ -170,7 +190,7 @@ const AvatarInner = defineComponent({
         ? renderOverflowCount(overflowCount)
         : Icon
           ? h(Icon, { class: s.AvatarIcon })
-          : renderInitial(props.name)
+          : renderInitial(props.name, props.initials)
 
       const children: VNode[] =
         imageUrl && imageStatus.value !== "error"
@@ -196,8 +216,8 @@ const AvatarInner = defineComponent({
           "aria-label": isInteractive ? props.name : undefined,
           "data-color": props.color,
           "data-variant": shownVariant,
-          "data-person": props.person == null || props.person === "" || shownVariant === "gradient" ? undefined : avatarPersonHue(props.person),
-          "data-gradient": shownVariant === "gradient" ? avatarGradient({ person: props.person, color: props.color, name: props.name }) : undefined,
+          "data-person": props.person == null || props.person === "" || graded ? undefined : avatarPersonHue(props.person),
+          "data-gradient": graded ? avatarGradient({ person: props.person, color: props.color, name: props.name }) : undefined,
           "type": isInteractive ? "button" : undefined,
           ...restAttrs,
         },

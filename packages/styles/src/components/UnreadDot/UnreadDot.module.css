@@ -2,7 +2,8 @@
    (a third of the control's icon, in `--button-dot-color`), so the mark on a bar's button and the one on its row are
    one mark. */
 .UnreadDot {
-  --unread-dot-icon-size: var(--control-icon-size-md);
+  /* Button's icon at each size, with the phone's and a surface's own (--button-icon-size-md and -lg) */
+  --unread-dot-icon-size: var(--button-icon-size-md, var(--control-icon-size-md));
 
   display: inline-block;
   flex-shrink: 0;
@@ -13,10 +14,10 @@
   vertical-align: middle;
 
   &:where([data-size="sm"]) {
-    --unread-dot-icon-size: var(--control-icon-size-sm);
+    --unread-dot-icon-size: var(--control-icon-size-md);
   }
 
   &:where([data-size="lg"]) {
-    --unread-dot-icon-size: var(--control-icon-size-lg);
+    --unread-dot-icon-size: var(--button-icon-size-lg, var(--control-icon-size-md));
   }
 }

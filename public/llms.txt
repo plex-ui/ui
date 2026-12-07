@@ -109,9 +109,11 @@ Props:
   - imageUrl (string) — Absolute URL for image avatar
   - Icon (React.ComponentType) — Icon component for icon avatar
   - size (number | "3xs" | "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl") — Width and height: pixels, or a step of the control scale (22px to 48px, as a Button's), the initial at its own scale
-  - person (number | string) — A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says; with gradient, one of the seven gradients, taken in order the same way. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time
+  - person (number | string) — A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors). Soft is its tint under it darkened; solid is the hue deep under a white initial, 4.5:1 at least at any size. With gradient, one of the seven gradients, taken in order the same way. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time
   - color ("primary" | "secondary" | "success" | "info" | "discovery" | "danger") default: "secondary" — Semantic color for text/icon avatar
-  - variant ("soft" | "solid" | "gradient") default: "soft" — Style variant. gradient is the messenger's: a top-to-bottom gradient of one of seven colors, lighter at the top, under a white initial, chosen by person (0 the first, going round), else by color (the nearest), else by name, the same each time (avatarGradient). A count keeps the soft fill
+  - variant ("soft" | "solid" | "gradient") default: "soft" — soft: a light fill under a dark initial; solid: a deep fill under a white one. gradient is solid with gradient (a count keeps the soft fill)
+  - gradient (boolean) default: false — The fill as the messenger's gradient: one of seven colors from top to bottom, lighter at the top, chosen by person (0 the first, going round), else by color (the nearest), else by name, the same each time (avatarGradient). Solid under a white initial; soft a tint of it under a dark one. A count keeps its flat fill
+  - initials (1 | 2) default: 1 — The name's letters: its first, or the first and the last word's (one for a single word), at --avatar-font-size-scaling-two (avatarInitials)
   - overflowCount (number) — Show overflow count (e.g. +9)
   - className (string) — Applied to the avatar root
   - onClick (() => void) — Makes avatar interactive (renders a button)
@@ -1601,7 +1603,7 @@ Something new for the reader, standing alone, as a list row's unread mark, in th
 Import: import { UnreadDot } from "@plexui/ui/components/UnreadDot"
 Docs: https://plexui.com/components/unread-dot
 Props:
-  - size ("sm" | "md" | "lg") default: "md" — The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px
+  - size ("sm" | "md" | "lg") default: "md" — The dot of a Button of this size: a third of its icon, 6px (18px) on a desktop at each size, on a phone 6.67px (20px) for md and lg
   - aria-label (string) — Its name for a screen reader (Unread): it is then an image; without one it is hidden from it
   - className (string) — Applied to the span
 Examples: Overview

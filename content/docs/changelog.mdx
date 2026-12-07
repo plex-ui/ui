@@ -7,6 +7,33 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.70.0 (2026-12-07)
+
+`@plexui/ui` 0.70.0, `@plexui/vue` 0.50.0, `@plexui/styles` 0.17.40 and `@plexui/react-native` 0.139.0.
+
+### Added
+
+- **Every avatar fill, on every kit** ([Avatar](/components/avatar), React, Vue, React Native): an avatar takes one letter or two, a flat fill or a gradient, and a dark fill under a white initial or a light one under a dark initial. The owner asked for the whole set.
+  - `gradient`: the fill as the messenger's gradient, on either variant. Solid is today's `variant="gradient"`, which stays as its short form; soft is a tint of the same gradient under the color darkened (`--avatar-gradient-red-soft-top`, `-soft-bottom`, `-soft-ink`, ...).
+  - `initials={2}`: the first and the last word's letters, at `--avatar-font-size-scaling-two` (0.4). One stays the default. `avatarInitials(name, count)` gives the same letters on every kit.
+  - [`MentionList`](/components/mention-list)'s `avatar` takes `gradient` and `initials` too, with `person`'s own hue as before. Asked for by a teammate.
+
+### Changed
+
+- **A person's solid avatar** ([Avatar](/components/avatar), React, Vue, React Native): `variant="solid"` with `person` is the hue deep under a white initial, 4.5:1 at least at any size, 2xs too. Asked for by a teammate; the owner chose it as the default.
+  - The twelve deep hues are iOS's system colors in their increased-contrast light appearance, green and teal a step deeper (`--avatar-person-1-solid` … `--avatar-person-12-solid`, `--avatar-person-solid-ink`). They are the same in both schemes, and in the token resolver for a mail.
+  - Before, a solid person avatar was the bright hue under black (white only on indigo). `--avatar-person-*` and `-ink` stay, for an app's own marks.
+
+### Fixed
+
+- **An unread row** ([List](/react-native/components/list), React Native):
+  - A message row's checkbox at its end is its control again: a press on the row ticks it, and the row's label names it.
+  - On the web, a row that turns unread shows its dot at once.
+  - A row says it is unread where a screen reader stops. That is its selection circle or the control at its end; a row that only shows gets an unseen word before its own.
+- **The unread dot's sizes** ([UnreadDot](/components/unread-dot), React, Vue): the dot of a [Button](/components/button) of the same size. That is 6px on a desktop at `sm`, `md` and `lg`, and 6.67px on a phone for `md` and `lg`, as the Button beside it draws.
+
+---
+
 ## 0.69.0 (2026-12-07)
 
 `@plexui/ui` 0.69.0, `@plexui/vue` 0.49.0, `@plexui/styles` 0.17.39 and `@plexui/react-native` 0.138.0.

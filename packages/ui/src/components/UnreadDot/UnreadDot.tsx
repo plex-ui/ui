@@ -4,7 +4,8 @@ import s from "@plexui/styles/components/UnreadDot/UnreadDot.module.css"
 
 export type UnreadDotProps = ComponentProps<"span"> & {
   /**
-   * The dot of a Button of this size: a third of its icon, `sm` 16px, `md` 18px, `lg` 20px (5.33, 6 and 6.67px)
+   * The dot of a Button of this size: a third of its icon, 18px on a desktop at each size (6px), 20px on a phone for
+   * `md` and `lg` (6.67px)
    * @default md
    */
   size?: "sm" | "md" | "lg"

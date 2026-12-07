@@ -2911,6 +2911,48 @@ for (const platform of ["ios", "android"] as const) {
     // A brand's ends are its own on either platform, iOS's too
     expect(await page.getByTestId("person-gradient-brand").locator("stop").evaluateAll((stops) => stops.slice(0, 2).map((stop) => (stop.getAttribute("stop-color") ?? "").toLowerCase()))).toEqual(["#ff885e", "#ff516a"])
   })
+  test(`a person's avatar in every fill: soft and solid, flat and a gradient, one initial and two (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("avatar-fills").scrollIntoViewIfNeeded()
+    const look = (id: string) =>
+      page.getByTestId(id).evaluate((avatar) => {
+        const parse = (color: string) => (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
+        const text = avatar.querySelector("text")!
+        return {
+          fill: parse(getComputedStyle(avatar).backgroundColor),
+          stops: [...avatar.querySelectorAll("stop")].slice(0, 2).map((stop) => (stop.getAttribute("stop-color") ?? "").toLowerCase()),
+          ink: parse(getComputedStyle(text).fill),
+          letters: text.textContent,
+          size: parseFloat(text.getAttribute("font-size") ?? getComputedStyle(text).fontSize),
+        }
+      })
+    // Person 2 is green flat and violet as a gradient. Solid: the green deep (#228539) under white
+    const solid = await look("avatar-fill-solid")
+    expect(solid.fill).toEqual([34, 133, 57])
+    expect(solid.ink).toEqual([255, 255, 255])
+    expect(solid.letters).toBe("A")
+    // A solid gradient: the platform's violet ends under white
+    const solidGradient = await look("avatar-fill-solid-gradient")
+    expect(solidGradient.stops).toEqual(platform === "ios" ? ["#82b1ff", "#665fff"] : ["#b694f9", "#6c61df"])
+    expect(solidGradient.ink).toEqual([255, 255, 255])
+    // A soft gradient: a light tint of the same ends under a dark violet ink
+    const softGradient = await look("avatar-fill-soft-gradient")
+    if (platform === "ios") expect(softGradient.stops).toEqual(["#e8f1ff", "#c8cfff"])
+    const channels = (stop: string) => (stop.startsWith("#") ? (stop.slice(1).match(/../g) ?? []).map((hex) => parseInt(hex, 16)) : (stop.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number))
+    for (const stop of softGradient.stops) for (const channel of channels(stop)) expect(channel).toBeGreaterThan(170)
+    expect(Math.max(...softGradient.ink)).toBeLessThan(140)
+    expect(softGradient.ink[2]).toBeGreaterThan(softGradient.ink[1])
+    // Soft flat: the green's tint under a dark green
+    const soft = await look("avatar-fill-soft")
+    expect(soft.fill[1]).toBeGreaterThan(200)
+    expect(soft.ink[1]).toBeGreaterThan(soft.ink[0])
+    // Two initials: the first and the last word's, at 0.4 of the circle; a single word keeps one at 0.5
+    const [two, oneWord, tiny] = await Promise.all(["avatar-fill-two", "avatar-fill-two-one-word", "avatar-fill-2xs"].map(look))
+    expect([two.letters, two.size]).toEqual(["AL", 16])
+    expect([oneWord.letters, oneWord.size]).toEqual(["A", 20])
+    expect([tiny.letters, tiny.size, tiny.ink]).toEqual(["AL", 6.4, [255, 255, 255]])
+  })
   test(`mention list: the people over a field as @ is typed, a press putting the name in at the caret, the field keeping the focus (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("show-late-probes").click()
@@ -3129,6 +3171,40 @@ for (const platform of ["ios", "android"] as const) {
       expect(short.endGap).toBeGreaterThan(0)
       expect(short.endGap).toBeLessThan(80)
     }
+  })
+  test(`an unread row says so where a screen reader stops: its control, or its words; a row turning unread shows its dot (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").click()
+    await page.getByTestId("unread-later").scrollIntoViewIfNeeded()
+    // A message row's box to tick is still the row's control: named by the row, unread first, and a press on the row ticks it
+    const row = page.getByTestId("unread-message-check")
+    const box = row.getByRole("checkbox", { name: "Unread, Fay Ng" })
+    await expect(box).toHaveAttribute("aria-checked", "false")
+    const frame = (await row.boundingBox())!
+    await row.click({ position: { x: frame.width / 2, y: 12 } })
+    await expect(box).toHaveAttribute("aria-checked", "true")
+    // A selection circle takes the row's focus, and says unread
+    await expect(page.getByTestId("unread-select").getByRole("checkbox", { name: "Unread, Gil Roy" })).toHaveCount(1)
+    // A row that only shows reads the word before its own, unseen
+    const word = page.getByTestId("unread-still").getByText("Unread", { exact: true })
+    await expect(word).toHaveCount(1)
+    const seen = await word.evaluate((node) => ({ color: getComputedStyle(node).color, width: node.getBoundingClientRect().width }))
+    expect(seen.color).toBe("rgba(0, 0, 0, 0)")
+    expect(seen.width).toBeLessThanOrEqual(1)
+    // A row that turns unread: its dot shows at once, on its label's line (iOS), or at its end (Android)
+    const size = platform === "ios" ? 10 : 8
+    const dot = () =>
+      page.getByTestId("unread-later").evaluate((node: HTMLElement, size: number) => {
+        const one = [...node.querySelectorAll<HTMLElement>("div")].find((each) => {
+          const r = each.getBoundingClientRect()
+          return Math.abs(r.width - size) < 0.1 && Math.abs(r.height - size) < 0.1 && getComputedStyle(each).borderTopLeftRadius === `${size / 2}px` && each.childElementCount === 0
+        })
+        return one ? getComputedStyle(one).opacity : null
+      }, size)
+    expect(await dot()).toBeNull()
+    await page.getByTestId("unread-later-on").click()
+    await expect.poll(dot).toBe("1")
+    await expect(page.getByTestId("unread-later")).toHaveAttribute("aria-label", "Unread, Eve Adams, 1h")
   })
   test(`a large sheet whose top meets the window's draws its top corners square, round to square on its way up; over a status bar they stay round (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
@@ -6907,7 +6983,7 @@ test("an avatar's initial in a face a page's variable names takes the variable w
 })
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`people take their own hues: in order, round the twelve, an id the same each time, a solid fill under its ink (${scheme})`, async ({ page }) => {
+  test(`people take their own hues: in order, round the twelve, an id the same each time, a solid fill deep under a white initial (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "ios", scheme, screen: "probes" })
     await page.getByTestId("avatar-person-id").scrollIntoViewIfNeeded()
     const look = (id: string) =>
@@ -6922,15 +6998,13 @@ for (const scheme of ["light", "dark"] as const) {
     expect(thirteenth).toEqual(first)
     expect(second.fill).not.toEqual(first.fill)
     expect(id).toEqual(await look("avatar-person-soft-2"))
-    // The first is blue: a soft tint of it, its ink bluer than it is red; solid, the ink that reads best on it, black on
-    // the blue (5.2:1, white only 4.0) as on the yellow, white on the indigo
+    // The first is blue: a soft tint of it, its ink bluer than it is red; solid, the hue deep under a white initial in
+    // either scheme (iOS's increased-contrast blue #0040DD, 7.6:1; its yellow #B25000, 5.2:1), the indigo too
     expect(first.fill[2]).toBeGreaterThan(first.fill[0])
     expect(first.ink[2]).toBeGreaterThan(first.ink[0])
-    expect(solidFirst.ink).toEqual([0, 0, 0])
+    expect(solidFirst).toEqual({ fill: [0, 64, 221], ink: [255, 255, 255] })
     expect((await look("avatar-person-solid-8")).ink).toEqual([255, 255, 255])
-    expect(solidEighth.ink).toEqual([0, 0, 0])
-    expect(solidEighth.fill[0]).toBeGreaterThan(200)
-    expect(solidEighth.fill[2]).toBeLessThan(80)
+    expect(solidEighth).toEqual({ fill: [178, 80, 0], ink: [255, 255, 255] })
     expect(eighth.fill).not.toEqual(solidEighth.fill)
   })
 }

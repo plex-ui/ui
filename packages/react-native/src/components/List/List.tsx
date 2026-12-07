@@ -1054,8 +1054,10 @@ export function ListItem({
   // A message row's own `trailing` (its pictures), measured: centred on the head's line, what overhangs the line is
   // room the words under it keep clear of
   const [trailingHeight, setTrailingHeight] = useState(0)
+  // A control there stays itself, so the row still finds it (its press toggles it, its label names it)
+  const endIsControl = isValidElement(trailingProp) && (trailingProp.type === Switch || trailingProp.type === Checkbox || trailingProp.type === RadioGroup.Item)
   const messageTrailing =
-    message && trailingProp != null ? (
+    message && trailingProp != null && !endIsControl ? (
       <View onLayout={(event) => setTrailingHeight(event.nativeEvent.layout.height)}>{trailingProp}</View>
     ) : (
       trailingProp
@@ -1104,7 +1106,13 @@ export function ListItem({
   const found = atEnd ?? atStart
   const [controlOwn, setControlOwn] = useState<boolean | "indeterminate">(() => (found && found.kind !== "radio" ? (found.element.props.defaultChecked ?? false) : false))
   const rowName = textOf(label) || undefined
-  const control = !found ? null : found.kind === "radio" ? radioControl(found.element, radios!, disabled, rowName) : endControl(found, controlOwn, setControlOwn, disabled, rowName)
+  // An unread row whose control takes its focus (a selection circle, a switch or a checkbox at its end) says so there
+  const unreadFirst = fresh ? unreadLabel : undefined
+  const control = !found
+    ? null
+    : found.kind === "radio"
+      ? radioControl(found.element, radios!, disabled, rowName, unreadFirst)
+      : endControl(found, controlOwn, setControlOwn, disabled, rowName, unreadFirst)
   // A control at the end that opens from the row (`RowEnd.press`) gets the row's press, as it gets a toggle's; it stays
   // the one element for a screen reader and the keyboard
   const [endPress, setEndPress] = useState<(() => void) | null>(null)
@@ -1208,7 +1216,7 @@ export function ListItem({
     if (message)
       return (
         <RowFrameContext.Provider value={frame}>
-          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} mark={mark} leading={start} end={theme.isAndroid ? androidEnd : ends} endHeight={trailingProp != null ? trailingHeight : 0} footer={footer} last={last} quiet={apart} disabled={disabled} fresh={fresh} indent={indent} />
+          <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} mark={mark} leading={start} end={theme.isAndroid ? androidEnd : ends} endHeight={trailingProp != null && !endIsControl ? trailingHeight : 0} footer={footer} last={last} quiet={apart} disabled={disabled} fresh={fresh} indent={indent} />
         </RowFrameContext.Provider>
       )
     return (
@@ -1268,6 +1276,7 @@ export function ListItem({
           <RowHoldContext.Provider value={disabled ? null : theme.isAndroid ? hold : setHeld}>
             <RowActionContext.Provider value={rowAction}>
               {hintNode}
+              {fresh && endOwnsFocus && control == null ? <Text color="transparent" style={styles.unreadWord}>{unreadLabel}</Text> : null}
               {ripple.layer}
               {theme.isAndroid ? null : <RowHighlight on={(pressed || held) && lit} last={last} />}
               {apart ? (
@@ -1316,6 +1325,7 @@ export function ListItem({
       style={row}
     >
       {named ? hintNode : null}
+      {fresh && !named && control == null ? <Text color="transparent" style={styles.unreadWord}>{unreadLabel}</Text> : null}
       {content(false)}
     </View>
   )
@@ -1511,9 +1521,11 @@ function rowControl(trailing: ReactNode, inGroup: boolean): FoundControl | null 
  * chosen), and the row's label names it when it has no name. No press while the row, the option or its group is
  * disabled.
  */
-function radioControl(element: ReactElement<RadioGroupItemProps>, group: RadioGroupContext, rowDisabled: boolean, name: string | undefined) {
+function radioControl(element: ReactElement<RadioGroupItemProps>, group: RadioGroupContext, rowDisabled: boolean, name: string | undefined, first?: string) {
   const props = element.props
-  const node = props["aria-label"] == null && name != null ? cloneElement(element, { "aria-label": name }) : element
+  const own = props["aria-label"] ?? (props.children == null ? name : textOf(props.children) || undefined)
+  const label = first != null && own != null ? `${first}, ${own}` : props["aria-label"] == null ? name : undefined
+  const node = label != null ? cloneElement(element, { "aria-label": label }) : element
   const off = rowDisabled || props.disabled || group.disabled
   return { kind: "radio" as const, node, toggle: off ? undefined : () => group.value !== props.value && group.select(props.value) }
 }
@@ -1523,14 +1535,24 @@ function radioControl(element: ReactElement<RadioGroupItemProps>, group: RadioGr
  * control that would hold its own, the row's label names it when it has no name, and the row's press flips it as the
  * control's own press does (a mixed checkbox checks). No press while the row or the control is disabled.
  */
-function endControl(found: Exclude<FoundControl, { kind: "radio" }>, own: boolean | "indeterminate", setOwn: (next: boolean) => void, rowDisabled: boolean, name: string | undefined) {
+function endControl(
+  found: Exclude<FoundControl, { kind: "radio" }>,
+  own: boolean | "indeterminate",
+  setOwn: (next: boolean) => void,
+  rowDisabled: boolean,
+  name: string | undefined,
+  first?: string,
+) {
   const props = found.element.props
   const state = props.checked ?? own
   const change = (next: boolean) => {
     if (props.checked === undefined) setOwn(next)
     props.onCheckedChange?.(next)
   }
-  const accessibilityLabel = props.accessibilityLabel ?? (props.label == null ? name : undefined)
+  const named = props.accessibilityLabel ?? (props.label == null ? name : undefined)
+  // Said first (an unread row's word) before the control's name, its own words when it shows them
+  const said = named ?? (textOf(props.label) || undefined)
+  const accessibilityLabel = first != null && said != null ? `${first}, ${said}` : named
   const node =
     found.kind === "switch"
       ? cloneElement(found.element, { checked: state === true, onCheckedChange: change, accessibilityLabel })
@@ -1839,15 +1861,22 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   // it (the text, its line and the label each measured in their own box)
   const at = useRef({ main: 0, line: 0, text: 0, label: 0 })
   const [labelTop, setLabelTop] = useState<number | null>(null)
-  const place = (part: keyof typeof at.current) =>
-    fresh
-      ? (event: LayoutChangeEvent) => {
-          at.current[part] = event.nativeEvent.layout.y
-          const { main, line: lineY, text, label: labelY } = at.current
-          const next = main + lineY + text + labelY
-          setLabelTop((was) => (was != null && Math.abs(was - next) < 0.25 ? was : next))
-        }
-      : undefined
+  // Measured from the start, unread or not: a row that turns unread has no new layout to measure (react-native-web
+  // observes an element from its mount), so it reads the places it has
+  const freshNow = useRef(fresh)
+  freshNow.current = fresh
+  const settle = useCallback(() => {
+    const { main, line: lineY, text, label: labelY } = at.current
+    const next = main + lineY + text + labelY
+    setLabelTop((was) => (was != null && Math.abs(was - next) < 0.25 ? was : next))
+  }, [])
+  const place = (part: keyof typeof at.current) => (event: LayoutChangeEvent) => {
+    at.current[part] = event.nativeEvent.layout.y
+    if (freshNow.current) settle()
+  }
+  useLayoutEffect(() => {
+    if (fresh) settle()
+  }, [fresh, settle])
   const dot = theme.length("--list-row-unread-size", 10)
   return (
     <>
@@ -2241,6 +2270,8 @@ const styles = StyleSheet.create({
   endAtEdge: { justifyContent: "flex-end" },
   iosHeaderRow: { flexDirection: "row", alignItems: "flex-end", gap: 16 },
   unseen: { display: "none" },
+  // Read, not seen: out of the row's flow, clipped to a point, in no color
+  unreadWord: { position: "absolute", width: 1, height: 1, overflow: "hidden" },
   androidHeaderRow: { flexDirection: "row", alignItems: "flex-start", minHeight: 40, paddingHorizontal: ANDROID_INSET, paddingTop: 14, paddingBottom: 6, gap: 16 },
   androidHeaderTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 20 },
   androidHeaderTitleType: { fontSize: 15, lineHeight: 20 },

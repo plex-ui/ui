@@ -6732,7 +6732,7 @@
         {
           "name": "person",
           "type": "number | string",
-          "description": "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors), soft or solid as variant says; with gradient, one of the seven gradients, taken in order the same way. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time"
+          "description": "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors). Soft is its tint under it darkened; solid is the hue deep under a white initial, 4.5:1 at least at any size. With gradient, one of the seven gradients, taken in order the same way. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time"
         },
         {
           "name": "color",
@@ -6744,7 +6744,19 @@
           "name": "variant",
           "type": "\"soft\" | \"solid\" | \"gradient\"",
           "default": "\"soft\"",
-          "description": "Style variant. gradient is the messenger's: a top-to-bottom gradient of one of seven colors, lighter at the top, under a white initial, chosen by person (0 the first, going round), else by color (the nearest), else by name, the same each time (avatarGradient). A count keeps the soft fill"
+          "description": "soft: a light fill under a dark initial; solid: a deep fill under a white one. gradient is solid with gradient (a count keeps the soft fill)"
+        },
+        {
+          "name": "gradient",
+          "type": "boolean",
+          "default": "false",
+          "description": "The fill as the messenger's gradient: one of seven colors from top to bottom, lighter at the top, chosen by person (0 the first, going round), else by color (the nearest), else by name, the same each time (avatarGradient). Solid under a white initial; soft a tint of it under a dark one. A count keeps its flat fill"
+        },
+        {
+          "name": "initials",
+          "type": "1 | 2",
+          "default": "1",
+          "description": "The name's letters: its first, or the first and the last word's (one for a single word), at --avatar-font-size-scaling-two (avatarInitials)"
         },
         {
           "name": "overflow-count",
@@ -6770,8 +6782,8 @@
       "examples": [
         {
           "name": "Overview",
-          "code": "<Avatar\n  :name=\"type === 'icon' ? 'Tech support' : type === 'overflow' ? overflowCount + ' more' : 'Tyler'\"\n  :image-url=\"type === 'image' ? 'https://gravatar.com/avatar/9531b260b9693f3394bea8646c6ea141ce58fe5a138b7db7729d60a4c5dde552' : undefined\"\n  :Icon=\"type === 'icon' ? Robot : undefined\"\n  :overflow-count=\"type === 'overflow' ? overflowCount : undefined\"\n  :size=\"size\"\n  :color=\"color\"\n  :variant=\"variant\"\n  :class=\"{ full: 'rounded-full', xl: 'rounded-xl', lg: 'rounded-lg', md: 'rounded-md', sm: 'rounded-sm', none: 'rounded-none' }[roundness]\"\n  v-on=\"onClick ? { click: saySup } : {}\"\n/>",
-          "details": "An avatar shows one of four things. Without other props it shows the first letter of name. With image-url, an absolute URL, it shows the photo with a soft fade once it loads, and the initial if it fails. With Icon, an icon component such as Robot from @plexui/vue/components/Icon, it shows the icon; name is not shown, and only names the avatar when it is a button. With overflow-count it shows the count, formatted and scaled to fit. size sets the width and height in pixels, and the initial, icon and count scale with it. color and variant style every avatar except a loaded photo, which covers them. variant=\"gradient\" is the messenger&apos;s: one of seven gradients under a white initial, by person when it has one. Avatars are fully rounded by default; a Tailwind rounding class in class overrides that. Listening to @click (or @pointerdown) makes the avatar a button with interaction styles and its name as the accessible name."
+          "code": "<Avatar\n  :name=\"type === 'icon' ? 'Tech support' : type === 'overflow' ? overflowCount + ' more' : 'Tyler Ross'\"\n  :image-url=\"type === 'image' ? 'https://gravatar.com/avatar/9531b260b9693f3394bea8646c6ea141ce58fe5a138b7db7729d60a4c5dde552' : undefined\"\n  :Icon=\"type === 'icon' ? Robot : undefined\"\n  :overflow-count=\"type === 'overflow' ? overflowCount : undefined\"\n  :size=\"size\"\n  :person=\"person === 'none' ? undefined : Number(person)\"\n  :color=\"color\"\n  :variant=\"variant\"\n  :gradient=\"gradient && type !== 'overflow'\"\n  :initials=\"Number(initials)\"\n  :class=\"{ full: 'rounded-full', xl: 'rounded-xl', lg: 'rounded-lg', md: 'rounded-md', sm: 'rounded-sm', none: 'rounded-none' }[roundness]\"\n  v-on=\"onClick ? { click: saySup } : {}\"\n/>",
+          "details": "An avatar shows one of four things. Without other props it shows the first letter of name. With image-url, an absolute URL, it shows the photo with a soft fade once it loads, and the initial if it fails. With Icon, an icon component such as Robot from @plexui/vue/components/Icon, it shows the icon; name is not shown, and only names the avatar when it is a button. With overflow-count it shows the count, formatted and scaled to fit. size sets the width and height in pixels, and the initial, icon and count scale with it. color and variant style every avatar except a loaded photo, which covers them. variant is soft, a light fill under a dark initial, or solid, a deep fill under a white one. person gives a person their own hue in place of color: one of twelve, by their place or an id; solid, it is deep enough to carry the white initial at the smallest size. gradient draws either fill as the messenger&apos;s gradient, one of seven, by person when it has one. :initials=\"2\" shows the first and the last word&apos;s letters, smaller. Avatars are fully rounded by default; a Tailwind rounding class in class overrides that. Listening to @click (or @pointerdown) makes the avatar a button with interaction styles and its name as the accessible name."
         }
       ],
       "docsUrl": "https://plexui.com/vue/components/avatar"
@@ -8024,7 +8036,7 @@
           "name": "size",
           "type": "\"sm\" | \"md\" | \"lg\"",
           "default": "\"md\"",
-          "description": "The dot of a Button of this size: a third of its icon (16, 18 or 20px), 5.33, 6 or 6.67px"
+          "description": "The dot of a Button of this size: a third of its icon, 6px (18px) on a desktop at each size, on a phone 6.67px (20px) for md and lg"
         },
         {
           "name": "aria-label",
@@ -8047,5 +8059,5 @@
       "docsUrl": "https://plexui.com/vue/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-07T05:46:33.251Z"
+  "generatedAt": "2026-12-07T06:57:37.049Z"
 }

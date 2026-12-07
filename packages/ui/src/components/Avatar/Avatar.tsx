@@ -26,17 +26,28 @@ export type AvatarProps = {
    */
   color?: SemanticColors<"primary" | "secondary" | "success" | "info" | "discovery" | "danger">
   /**
-   * Style variant of the avatar: `soft` or `solid` in the color, or `gradient`, the messenger's: a top-to-bottom
-   * gradient of one of seven colors, lighter at the top, under a white initial (a count keeps the soft fill). A
-   * `gradient` avatar takes its gradient from `person`, else from `color` (the nearest one), else from its name, the
-   * same each time
+   * Style variant of the avatar: `soft`, a light fill under a dark initial, or `solid`, a deep fill under a white one,
+   * in the color (or the person's hue). `gradient` is `solid` with `gradient` (a count keeps the soft fill)
    * @default soft
    */
   variant?: Variants<"soft" | "solid"> | "gradient"
   /**
+   * The fill as a gradient, the messenger's: one of seven colors from top to bottom, lighter at the top, `solid` under
+   * a white initial or `soft` a tint of it under a dark one. It goes by `person`, else by `color` (the nearest one), else
+   * by its name, the same each time. A count keeps its flat fill.
+   * @default false
+   */
+  gradient?: boolean
+  /**
+   * How many letters stand for the name: one, its first, or two, the first and the last word's (one for a single word)
+   * @default 1
+   */
+  initials?: 1 | 2
+  /**
    * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve, as a design tool gives each
    * person in a file. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue
-   * each time. Soft or solid as `variant` says; with `gradient`, one of the seven gradients, in order the same way.
+   * each time. Soft is its tint under it darkened; solid the hue deep under a white initial. With a gradient, one of the
+   * seven gradients, in order the same way.
    */
   person?: number | string
   /** URL of the image to display as the avatar */
@@ -109,6 +120,8 @@ export const AvatarInner = (props: AvatarProps) => {
     name,
     color = "secondary",
     variant = "soft",
+    gradient = false,
+    initials = 1,
     person,
     imageUrl,
     Icon,
@@ -118,8 +131,9 @@ export const AvatarInner = (props: AvatarProps) => {
   const [imageStatus, setImageStatus] = useState<ImageStatus>()
   const isInteractive = !!(restProps.onPointerDown || restProps.onClick)
   const TagName = isInteractive ? "button" : "span"
-  // A count keeps the soft fill: it is no one's picture
-  const shownVariant = variant === "gradient" && overflowCount ? "soft" : variant
+  // `gradient` is a solid gradient. A count keeps a flat fill, the soft one for `gradient`: it is no one's picture
+  const shownVariant = variant === "gradient" ? (overflowCount ? "soft" : "solid") : variant
+  const graded = (variant === "gradient" || gradient) && !overflowCount
 
   return (
     <TagName
@@ -132,8 +146,8 @@ export const AvatarInner = (props: AvatarProps) => {
       aria-label={isInteractive ? name : undefined}
       data-color={color}
       data-variant={shownVariant}
-      data-person={person == null || person === "" || shownVariant === "gradient" ? undefined : avatarPersonHue(person)}
-      data-gradient={shownVariant === "gradient" ? avatarGradient({ person, color, name }) : undefined}
+      data-person={person == null || person === "" || graded ? undefined : avatarPersonHue(person)}
+      data-gradient={graded ? avatarGradient({ person, color, name }) : undefined}
       type={isInteractive ? "button" : undefined}
       {...restProps}
     >
@@ -147,7 +161,7 @@ export const AvatarInner = (props: AvatarProps) => {
         ) : Icon ? (
           <Icon className={s.AvatarIcon} />
         ) : (
-          <AvatarInitial name={name} />
+          <AvatarInitial name={name} count={initials} />
         )
 
         if (imageUrl && imageStatus !== "error") {
@@ -214,13 +228,25 @@ const AvatarImage = ({
   )
 }
 
-// The first character of the name, past any leading space and whole even when it is an emoji (a surrogate pair)
-const initialOf = (name: string): string => (Array.from(name.trim())[0] ?? "").toUpperCase()
+/**
+ * The name's letters: its first character, past any leading space and whole even when it is an emoji (a surrogate
+ * pair), or with two the first and the last word's (one for a single word). The same rule on every kit.
+ */
+export function avatarInitials(name: string, count: 1 | 2 = 1): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const first = (word: string | undefined) => (word ? (Array.from(word)[0] ?? "") : "")
+  return (count === 2 && words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0])).toUpperCase()
+}
 
-const AvatarInitial = ({ name = "" }: { name?: string }) => {
-  const firstInitial = useMemo(() => initialOf(name), [name])
+const AvatarInitial = ({ name = "", count }: { name?: string; count: 1 | 2 }) => {
+  const letters = useMemo(() => avatarInitials(name, count), [name, count])
 
-  return <span className={s.AvatarInitial}>{firstInitial}</span>
+  // Two letters stand smaller
+  return (
+    <span className={s.AvatarInitial} data-initials={Array.from(letters).length > 1 ? 2 : undefined}>
+      {letters}
+    </span>
+  )
 }
 
 const AvatarOverflowCount = ({ count }: { count: number }) => {

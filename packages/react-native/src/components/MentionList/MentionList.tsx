@@ -16,8 +16,8 @@ export type MentionListItem = {
   description?: string
   /** More words a search finds it by */
   keywords?: readonly string[]
-  /** A person's picture: an Avatar with this name, picture, hue and fill (`variant`: soft, solid or the gradient) */
-  avatar?: { name?: string; imageUrl?: string; source?: ImageSourcePropType; person?: number | string; color?: AvatarColor; variant?: AvatarVariant }
+  /** A person's picture: an Avatar with this name, picture, hue (`person`, `color`), fill (`variant` soft or solid, `gradient`) and letters (`initials`) */
+  avatar?: { name?: string; imageUrl?: string; source?: ImageSourcePropType; person?: number | string; color?: AvatarColor; variant?: AvatarVariant; gradient?: boolean; initials?: 1 | 2 }
   /** Its picture of the app's own, in place of `avatar` (an icon for a command) */
   start?: ReactNode
   disabled?: boolean
@@ -302,7 +302,7 @@ export function MentionList({
               </View>
             ) : item.avatar ? (
               <View aria-hidden style={styles.start}>
-                <Avatar size={32} name={item.avatar.name ?? item.label} imageUrl={item.avatar.imageUrl} source={item.avatar.source} person={item.avatar.person} color={item.avatar.color} variant={item.avatar.variant} />
+                <Avatar size={32} name={item.avatar.name ?? item.label} imageUrl={item.avatar.imageUrl} source={item.avatar.source} person={item.avatar.person} color={item.avatar.color} variant={item.avatar.variant} gradient={item.avatar.gradient} initials={item.avatar.initials} />
               </View>
             ) : null}
             <View style={{ flex: 1, minWidth: 0 }}>

@@ -8,7 +8,7 @@ const UnreadDotComponent = defineComponent({
   name: "UnreadDot",
   inheritAttrs: false,
   props: {
-    /** The dot of a Button of this size: a third of its icon, `sm` 16px, `md` 18px, `lg` 20px. @default "md" */
+    /** The dot of a Button of this size: a third of its icon, 18px on a desktop at each size, 20px on a phone for `md` and `lg`. @default "md" */
     size: { type: String as PropType<"sm" | "md" | "lg">, default: "md" },
   },
   setup(props, { attrs }) {

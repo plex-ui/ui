@@ -17,13 +17,16 @@
     --avatar-radius: var(--radius-full);
     --avatar-size: 28px;
     --avatar-font-size-scaling: 0.5;
+    /* Two initials (`initials={2}`): the first and the last word's, smaller, so the pair keeps inside the circle */
+    --avatar-font-size-scaling-two: 0.4;
     --avatar-overflow-font-size-scaling-one: 0.45;
     --avatar-overflow-font-size-scaling-two: 0.37;
     --avatar-overflow-font-size-scaling-three: 0.3;
     --avatar-image-border-color: light-dark(var(--alpha-04), var(--alpha-15));
     /* A person's hue (Avatar `person`), apart from the semantic colors: twelve, iOS's system colors, in an order that
-       keeps the first people apart. Soft: a tint of the hue under it darkened (light) or lightened (dark); solid: the
-       hue under its ink, white or black, whichever reads better on it (4.5:1 at least: black on all but indigo) */
+       keeps the first people apart. Soft: a tint of the hue under it darkened (light) or lightened (dark). The hue under
+       its ink (`-ink`, white or black, whichever reads better on it) is kept for an app's own marks; a solid avatar draws
+       the hue deep (`-solid`, below) under a white initial */
     --avatar-person-1: light-dark(#007aff, #0a84ff); /* blue */
     --avatar-person-1-ink: #000;
     --avatar-person-1-soft: light-dark(color-mix(in oklab, var(--avatar-person-1) 16%, white), color-mix(in oklab, var(--avatar-person-1) 25%, var(--gray-100)));
@@ -72,6 +75,21 @@
     --avatar-person-12-ink: #000;
     --avatar-person-12-soft: light-dark(color-mix(in oklab, var(--avatar-person-12) 16%, white), color-mix(in oklab, var(--avatar-person-12) 25%, var(--gray-100)));
     --avatar-person-12-soft-ink: light-dark(color-mix(in oklab, var(--avatar-person-12), black 40%), color-mix(in oklab, var(--avatar-person-12), white 35%));
+    /* Solid (`variant="solid"` with `person`): each hue deep enough to carry a white initial at 2xs, 4.5:1 at least in
+       both schemes: iOS's system colors in their increased-contrast light appearance (green and teal a step deeper) */
+    --avatar-person-1-solid: #0040dd; /* blue */
+    --avatar-person-2-solid: #c93400; /* orange */
+    --avatar-person-3-solid: #228539; /* green */
+    --avatar-person-4-solid: #8944ab; /* purple */
+    --avatar-person-5-solid: #d70015; /* red */
+    --avatar-person-6-solid: #007e95; /* teal */
+    --avatar-person-7-solid: #d30f45; /* pink */
+    --avatar-person-8-solid: #b25000; /* yellow */
+    --avatar-person-9-solid: #3634a3; /* indigo */
+    --avatar-person-10-solid: #0c817b; /* mint */
+    --avatar-person-11-solid: #7f6545; /* brown */
+    --avatar-person-12-solid: #0071a4; /* cyan */
+    --avatar-person-solid-ink: #fff;
     /* The messenger's seven avatar gradients (Avatar `variant="gradient"`), the top and the bottom of each: iOS's, a
        lighter top over the color, under a white initial (android.css: the color over a darker foot) */
     --avatar-gradient-red-top: #ff885e;
@@ -89,6 +107,29 @@
     --avatar-gradient-pink-top: #e0a2f3;
     --avatar-gradient-pink-bottom: #d669ed;
     --avatar-gradient-ink: #fff;
+    /* The seven soft (`variant="soft"` with `gradient`): a tint of each end, the foot's deeper, under the color darkened
+       (light) or lightened (dark), as a person's soft hue */
+    --avatar-gradient-red-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-red-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-red-top) 22%, var(--gray-100)));
+    --avatar-gradient-red-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-red-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-red-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-red-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-red-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-red-top), white 35%));
+    --avatar-gradient-orange-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-orange-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-orange-top) 22%, var(--gray-100)));
+    --avatar-gradient-orange-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-orange-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-orange-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-orange-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-orange-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-orange-top), white 35%));
+    --avatar-gradient-violet-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-violet-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-violet-top) 22%, var(--gray-100)));
+    --avatar-gradient-violet-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-violet-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-violet-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-violet-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-violet-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-violet-top), white 35%));
+    --avatar-gradient-green-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-green-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-green-top) 22%, var(--gray-100)));
+    --avatar-gradient-green-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-green-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-green-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-green-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-green-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-green-top), white 35%));
+    --avatar-gradient-cyan-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-cyan-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-cyan-top) 22%, var(--gray-100)));
+    --avatar-gradient-cyan-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-cyan-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-cyan-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-cyan-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-cyan-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-cyan-top), white 35%));
+    --avatar-gradient-blue-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-blue-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-blue-top) 22%, var(--gray-100)));
+    --avatar-gradient-blue-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-blue-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-blue-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-blue-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-blue-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-blue-top), white 35%));
+    --avatar-gradient-pink-soft-top: light-dark(color-mix(in oklab, var(--avatar-gradient-pink-top) 18%, white), color-mix(in oklab, var(--avatar-gradient-pink-top) 22%, var(--gray-100)));
+    --avatar-gradient-pink-soft-bottom: light-dark(color-mix(in oklab, var(--avatar-gradient-pink-bottom) 32%, white), color-mix(in oklab, var(--avatar-gradient-pink-bottom) 36%, var(--gray-100)));
+    --avatar-gradient-pink-soft-ink: light-dark(color-mix(in oklab, var(--avatar-gradient-pink-bottom), black 45%), color-mix(in oklab, var(--avatar-gradient-pink-top), white 35%));
 
     /* =============================================
       AvatarGroup

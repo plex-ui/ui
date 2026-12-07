@@ -26,8 +26,8 @@ export type MentionListItem = {
   description?: string
   /** More words a search finds it by */
   keywords?: readonly string[]
-  /** A person's picture: an Avatar with this name, picture, hue and fill (`variant`: soft, solid or the gradient) */
-  avatar?: { name?: string; imageUrl?: string; person?: number | string; color?: AvatarProps["color"]; variant?: AvatarProps["variant"] }
+  /** A person's picture: an Avatar with this name, picture, hue (`person`, `color`), fill (`variant` soft or solid, `gradient`) and letters (`initials`) */
+  avatar?: { name?: string; imageUrl?: string; person?: number | string; color?: AvatarProps["color"]; variant?: AvatarProps["variant"]; gradient?: boolean; initials?: 1 | 2 }
   /** Its picture of the app's own, in place of `avatar` (an icon for a command) */
   start?: ReactNode
   disabled?: boolean
@@ -383,7 +383,7 @@ export function MentionList({
                   onClick={() => take(item)}
                 >
                   {item.start != null || item.avatar ? (
-                    <span className={s.Start} aria-hidden="true">{item.start ?? <Avatar size={24} name={item.avatar?.name ?? item.label} imageUrl={item.avatar?.imageUrl} person={item.avatar?.person} color={item.avatar?.color} variant={item.avatar?.variant} />}</span>
+                    <span className={s.Start} aria-hidden="true">{item.start ?? <Avatar size={24} name={item.avatar?.name ?? item.label} imageUrl={item.avatar?.imageUrl} person={item.avatar?.person} color={item.avatar?.color} variant={item.avatar?.variant} gradient={item.avatar?.gradient} initials={item.avatar?.initials} />}</span>
                   ) : null}
                   <span className={s.Text}>
                     <span className={s.Label}>{item.label}</span>

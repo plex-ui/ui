@@ -13,8 +13,8 @@ export type MentionListItem = {
   description?: string
   /** More words a search finds it by */
   keywords?: readonly string[]
-  /** A person's picture: an Avatar with this name, picture, hue and fill (`variant`: soft, solid or the gradient) */
-  avatar?: { name?: string; imageUrl?: string; person?: number | string; color?: AvatarColor; variant?: "soft" | "solid" | "gradient" }
+  /** A person's picture: an Avatar with this name, picture, hue (`person`, `color`), fill (`variant` soft or solid, `gradient`) and letters (`initials`) */
+  avatar?: { name?: string; imageUrl?: string; person?: number | string; color?: AvatarColor; variant?: "soft" | "solid" | "gradient"; gradient?: boolean; initials?: 1 | 2 }
   disabled?: boolean
 }
 
@@ -356,7 +356,7 @@ export const MentionList = defineComponent({
                         own != null && !(Array.isArray(own) && own.length === 0)
                           ? h("span", { "class": s.Start, "aria-hidden": "true" }, own)
                           : item.avatar
-                            ? h("span", { "class": s.Start, "aria-hidden": "true" }, h(Avatar, { size: 24, name: item.avatar.name ?? item.label, imageUrl: item.avatar.imageUrl, person: item.avatar.person, color: item.avatar.color, variant: item.avatar.variant }))
+                            ? h("span", { "class": s.Start, "aria-hidden": "true" }, h(Avatar, { size: 24, name: item.avatar.name ?? item.label, imageUrl: item.avatar.imageUrl, person: item.avatar.person, color: item.avatar.color, variant: item.avatar.variant, gradient: item.avatar.gradient, initials: item.avatar.initials }))
                             : null,
                         h("span", { class: s.Text }, [h("span", { class: s.Label }, item.label), item.description ? h("span", { class: s.Description }, item.description) : null]),
                       ],

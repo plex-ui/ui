@@ -5,6 +5,7 @@ import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, LinearGradient, Mask
 import { isRTL } from "../../internal/direction"
 import { useTheme, useThemeOverrides, webFontFamily } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { mix } from "../../theme/material"
 import type { IconProps } from "../Icon/createIcon"
 
 export type AvatarColor = "primary" | "secondary" | "success" | "info" | "discovery" | "danger"
@@ -25,16 +26,24 @@ export type AvatarProps = {
    */
   color?: AvatarColor
   /**
-   * The fill: `soft` or `solid` in the color, or `gradient`, a top-to-bottom gradient of one of seven colors under the
-   * same initial in white (a count keeps the soft fill), chosen by `person`, else by the color, else by the name
-   * (`avatarGradient`). @default "soft"
+   * The fill: `soft`, a light fill under a dark initial, or `solid`, a deep fill under a white one, in the color (or the
+   * person's hue). `gradient` is `solid` with `gradient` (a count keeps the soft fill). @default "soft"
    */
   variant?: AvatarVariant
   /**
+   * The fill as a gradient, the messenger's: one of seven colors from top to bottom, `solid` under a white initial or
+   * `soft` a tint of it under a dark one, chosen by `person`, else by the color, else by the name (`avatarGradient`). A
+   * count keeps its flat fill. @default false
+   */
+  gradient?: boolean
+  /** How many letters stand for the name: its first, or the first and the last word's (one for a single word). @default 1 */
+  initials?: 1 | 2
+  /**
    * A person's own hue, apart from the semantic colors, in place of `color`: one of twelve (`--avatar-person-*`, iOS's
    * system colors), as a design tool gives each person in a file. A number takes them in order (0 the first, going
-   * round); a string (an id, a name) the same hue each time, as on the web. Soft or solid as `variant` says; with
-   * `gradient`, one of the seven gradients, in order the same way (0 red, 1 orange, 2 violet, ...).
+   * round); a string (an id, a name) the same hue each time, as on the web. Soft is its tint under it darkened; solid
+   * the hue deep (`--avatar-person-*-solid`) under a white initial. With a gradient, one of the seven gradients, in
+   * order the same way (0 red, 1 orange, 2 violet, ...).
    */
   person?: number | string
   /** Width and height. @default 28 (`--avatar-size`) */
@@ -52,7 +61,15 @@ export type AvatarProps = {
   style?: StyleProp<ViewStyle>
 }
 
-const initialOf = (name: string) => (Array.from(name.trim())[0] ?? "").toUpperCase()
+/**
+ * The name's letters: its first character, past any leading space and whole even when it is an emoji (a surrogate
+ * pair), or with two the first and the last word's (one for a single word). The same rule as @plexui/ui's.
+ */
+export function avatarInitials(name: string, count: 1 | 2 = 1): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const first = (word: string | undefined) => (word ? (Array.from(word)[0] ?? "") : "")
+  return (count === 2 && words.length > 1 ? first(words[0]) + first(words[words.length - 1]) : first(words[0])).toUpperCase()
+}
 
 /**
  * The seven gradients, the top and the bottom of each, as the messenger's open-source code draws its placeholders: on
@@ -128,6 +145,24 @@ function gradientFor(theme: Theme, name: string, color: AvatarColor, person: num
 }
 
 /**
+ * One of the seven soft (`variant="soft"` with `gradient`): a tint of each end, the foot's deeper, under the color
+ * darkened (light) or lightened (dark), as the CSS's `--avatar-gradient-*-soft-*` mixes it. Android mixes its own ends
+ * unless a brand gives the soft ones.
+ */
+function softGradientFor(theme: Theme, ends: readonly [string, string], name: string, color: AvatarColor, person: number | string | undefined, overrides: Readonly<Record<string, string>> | undefined) {
+  const token = `--avatar-gradient-${GRADIENT_NAMES[gradientIndex(person, name, color)]}-soft`
+  const dark = theme.scheme === "dark"
+  const base = dark ? theme.color("--gray-100", "#1c1c1e") : "#FFFFFF"
+  const own = {
+    top: mix(ends[0], base, dark ? 0.22 : 0.18),
+    bottom: mix(ends[1], base, dark ? 0.36 : 0.32),
+    ink: dark ? mix(ends[0], "#FFFFFF", 0.65) : mix(ends[1], "#000000", 0.55),
+  }
+  const pick = (part: "top" | "bottom" | "ink") => (theme.isAndroid && overrides?.[`${token}-${part}`] == null ? own[part] : theme.color(`${token}-${part}`, own[part]))
+  return { fill: [pick("top"), pick("bottom")] as const, ink: pick("ink") }
+}
+
+/**
  * `+N` as the web writes it (Intl's short compact notation: 999, 1k, 12k, 1m). A Hermes build without compact
  * notation gives the digits back, or throws: the same short form is then written out by hand.
  */
@@ -165,12 +200,16 @@ export function avatarPersonHue(person: number | string): number {
   return (((index % AVATAR_PERSON_HUES) + AVATAR_PERSON_HUES) % AVATAR_PERSON_HUES) + 1
 }
 
-/** A person hue's fill and ink: its soft tint under the hue darkened or lightened, or the hue under its ink. */
+/** Each person hue deep, under a white initial: iOS's system colors in their increased-contrast light appearance. */
+const PERSON_SOLID = ["#0040DD", "#C93400", "#228539", "#8944AB", "#D70015", "#007E95", "#D30F45", "#B25000", "#3634A3", "#0C817B", "#7F6545", "#0071A4"] as const
+
+/** A person hue's fill and ink: its soft tint under the hue darkened or lightened, or the hue deep under white. */
 export function avatarPersonColors(theme: Theme, person: number | string, variant: "soft" | "solid") {
-  const token = `--avatar-person-${avatarPersonHue(person)}`
+  const hue = avatarPersonHue(person)
+  const token = `--avatar-person-${hue}`
   return variant === "soft"
     ? { background: theme.color(`${token}-soft`), text: theme.color(`${token}-soft-ink`) }
-    : { background: theme.color(token), text: theme.color(`${token}-ink`) }
+    : { background: theme.color(`${token}-solid`, PERSON_SOLID[hue - 1]), text: theme.color("--avatar-person-solid-ink", "#FFFFFF") }
 }
 
 export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" | "solid") {
@@ -187,7 +226,7 @@ export function avatarColors(theme: Theme, color: AvatarColor, variant: "soft" |
  * `variant="gradient"` it is a gradient of one of seven colors from top to bottom, the messenger's on each platform,
  * under the same initial in white.
  */
-export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", person, size: sizeProp, Icon, iconSize, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
+export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary", variant = "soft", gradient: gradientProp = false, initials = 1, person, size: sizeProp, Icon, iconSize, overflowCount, onPress, accessibilityLabel, testID, style }: AvatarProps) {
   const theme = useTheme()
   const overrides = useThemeOverrides()
   const [failed, setFailed] = useState(false)
@@ -201,22 +240,31 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
   }
   const size = sizeProp ?? theme.length("--avatar-size", 28)
   const label = overflowCount ? overflowText(overflowCount) : null
-  // The gradient draws a person, not a count: `+N` keeps the Plex fill
-  const gradient = variant === "gradient" && !label
-  const fill = gradient ? gradientFor(theme, name ?? "", color, person, overrides) : null
-  const plain = variant === "gradient" ? "soft" : variant
+  // The gradient draws a person, not a count: `+N` keeps a flat fill (`variant="gradient"`'s the soft one)
+  const gradient = (variant === "gradient" || gradientProp) && !label
+  const plain = variant === "gradient" ? (label ? "soft" : "solid") : variant
+  const solidFill = gradient ? gradientFor(theme, name ?? "", color, person, overrides) : null
+  const soft = solidFill && plain === "soft" ? softGradientFor(theme, solidFill, name ?? "", color, person, overrides) : null
+  const fill = soft ? soft.fill : solidFill
   const colors = fill
-    ? { background: "transparent", text: theme.color("--avatar-gradient-ink", "#FFFFFF") }
+    ? { background: "transparent", text: soft ? soft.ink : theme.color("--avatar-gradient-ink", "#FFFFFF") }
     : person != null && person !== ""
       ? avatarPersonColors(theme, person, plain)
       : avatarColors(theme, color, plain)
   const gradientId = `avatar${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const scale = label ? [0.45, 0.45, 0.37, 0.3][Math.min(3, label.length)] : 0.5
-  const fontSize = size * (label ? theme.length(`--avatar-overflow-font-size-scaling-${["one", "one", "two", "three"][Math.min(3, label.length)]}`, scale) : theme.length("--avatar-font-size-scaling", 0.5))
+  // One initial, or two (`initials`), as @plexui/ui's Avatar draws them, on every fill
+  const letters = label ? `+${label}` : Icon ? null : avatarInitials(name ?? "", initials)
+  const pair = !label && letters != null && Array.from(letters).length > 1
+  const fontSize =
+    size *
+    (label
+      ? theme.length(`--avatar-overflow-font-size-scaling-${["one", "one", "two", "three"][Math.min(3, label.length)]}`, scale)
+      : pair
+        ? theme.length("--avatar-font-size-scaling-two", 0.4)
+        : theme.length("--avatar-font-size-scaling", 0.5))
   // The circle keeps its size: its letter scales with the text size up to 130%, which it still holds
   const { fontScale } = useWindowDimensions()
-  // One initial, as @plexui/ui's Avatar draws it, on every fill
-  const letters = label ? `+${label}` : Icon ? null : initialOf(name ?? "")
   const placeholder =
     letters != null ? (
       <Letters text={letters} size={size} fontSize={fontSize * Math.min(fontScale, 1.3)} color={colors.text} />

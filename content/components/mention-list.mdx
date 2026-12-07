@@ -26,7 +26,7 @@ import { MentionListOverviewDemo } from "@/components/docs/MentionListDemos"
   </MentionList>
 </MentionList>
 
-// people: { id, label, description?, avatar?: { name?, imageUrl?, person?, color?, variant? } }
+// people: { id, label, description?, avatar?: { name?, imageUrl?, person?, color?, variant?, gradient?, initials? } }
 // channels: { id, label, description?, start?: <Chats /> }`} previewMinHeight={360}>
   <MentionListOverviewDemo />
 </ComponentPreview>
@@ -48,7 +48,7 @@ import { MentionListOverviewDemo } from "@/components/docs/MentionListDemos"
   { prop: "className", type: "string", description: "Applied to its wrapper (display: contents)" },
 ]} />
 
-An option's `avatar` draws a 24px `Avatar` with its name, picture, hue (`person`) and fill (`color`, `variant`: `"gradient"` for the messenger's); `start` draws a picture of the app's own in its place, such as an icon. Both are hidden from assistive technologies, which read the name.
+An option's `avatar` draws a 24px `Avatar` with its name, picture, hue (`person`, or `color`), fill (`variant` soft or solid, `gradient` for the messenger's) and letters (`initials`, 1 or 2); `start` draws a picture of the app's own in its place, such as an icon. Both are hidden from assistive technologies, which read the name.
 
 `mentionMatch(value, caret, trigger)`, `mentionListFilter(items, query)`, `fieldCaretPoint(field, index)` and `replaceFieldText(field, start, end, text)` are exported for a field of the app's own.
 

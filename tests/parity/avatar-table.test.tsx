@@ -4,10 +4,10 @@ import { compile } from "@vue/compiler-dom"
 import { describe, expect, test, vi } from "vitest"
 import * as Vue from "vue"
 import { Fragment, createCommentVNode, defineComponent, h, type Component, type VNodeArrayChildren } from "vue"
-import { Avatar as RAvatar, AvatarGroup as RAvatarGroup, avatarGradient as gradientReact } from "../../packages/ui/src/components/Avatar"
+import { Avatar as RAvatar, AvatarGroup as RAvatarGroup, avatarGradient as gradientReact, avatarInitials as initialsReact } from "../../packages/ui/src/components/Avatar"
 import RRobot from "../../packages/ui/src/components/Icon/svg/Robot"
 import * as RTable from "../../packages/ui/src/components/Table"
-import { Avatar, AvatarGroup, avatarGradient as gradientVue } from "../../packages/vue/src/components/Avatar"
+import { Avatar, AvatarGroup, avatarGradient as gradientVue, avatarInitials as initialsVue } from "../../packages/vue/src/components/Avatar"
 import Robot from "../../packages/vue/src/components/Icon/svg/Robot"
 import * as VTable from "../../packages/vue/src/components/Table"
 import { mountVue } from "./harness"
@@ -56,6 +56,15 @@ const avatarCases: [string, Props][] = [
   ["gradient by color", { name: "Ann Lee", color: "success", variant: "gradient" }],
   ["gradient by name", { name: "Ann Lee", variant: "gradient" }],
   ["gradient with a count", { overflowCount: 4, person: 1, variant: "gradient" }],
+  // A gradient fill on either variant: solid under white, soft a tint under a dark initial; a count keeps it flat
+  ["a solid gradient", { name: "Ann Lee", person: 2, variant: "solid", gradient: true }],
+  ["a soft gradient", { name: "Ann Lee", person: 2, gradient: true }],
+  ["a soft gradient by color", { name: "Ann Lee", color: "danger", gradient: true }],
+  ["a gradient with a count keeps its flat fill", { overflowCount: 4, person: 2, variant: "solid", gradient: true }],
+  // Two initials: the first and the last word's; one for a single word
+  ["two initials", { name: "Ann Marie Lee", initials: 2 }],
+  ["two initials of one word", { name: "Ann", initials: 2 }],
+  ["two initials on a solid hue", { name: "ann lee", person: 4, variant: "solid", initials: 2 }],
   ...COLORS.flatMap((color) =>
     VARIANTS.map((variant): [string, Props] => [`${color} ${variant}`, { name: "Ann", color, variant }]),
   ),
@@ -104,6 +113,24 @@ describe("Avatar parity", () => {
     const { react: count } = await renderPair(reactAvatar({ overflowCount: 4, variant: "gradient" }), () => vueAvatar({ overflowCount: 4, variant: "gradient" }))
     expect(count).toContain('data-variant="soft"')
     expect(count).not.toContain("data-gradient")
+  })
+
+  test("a gradient fill keeps its variant; a person's solid is their hue deep; two initials stand smaller", async () => {
+    const { react: soft } = await renderPair(reactAvatar({ name: "Ann", person: 2, gradient: true }), () => vueAvatar({ name: "Ann", person: 2, gradient: true }))
+    expect(soft).toContain('data-variant="soft"')
+    expect(soft).toContain('data-gradient="violet"')
+    expect(soft).not.toContain("data-person")
+    const { react: alias } = await renderPair(reactAvatar({ name: "Ann", person: 1, variant: "gradient" }), () => vueAvatar({ name: "Ann", person: 1, variant: "gradient" }))
+    expect(alias).toContain('data-variant="solid"')
+    const { react: solid } = await renderPair(reactAvatar({ name: "Ann", person: 3, variant: "solid" }), () => vueAvatar({ name: "Ann", person: 3, variant: "solid" }))
+    expect(solid).toContain('data-person="4"')
+    expect(solid).not.toContain("data-gradient")
+    const { react: two, vue: twoVue } = await renderPair(reactAvatar({ name: " ada  de lovelace ", initials: 2 }), () => vueAvatar({ name: " ada  de lovelace ", initials: 2 }))
+    expect(twoVue).toBe(two)
+    expect(two).toMatch(/data-initials="2"[^>]*>\s*"AL"/)
+    for (const [name, count] of [["Ann Lee", 1], ["Ann", 2], ["\u{1F600} Ann", 2], ["", 2]] as const) expect(initialsVue(name, count)).toBe(initialsReact(name, count))
+    expect(initialsReact("Ann Lee", 1)).toBe("A")
+    expect(initialsReact("\u{1F600} ann", 2)).toBe("\u{1F600}A")
   })
 
   test("the initial is the first whole character of the name", async () => {

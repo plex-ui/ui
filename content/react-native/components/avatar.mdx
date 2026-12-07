@@ -12,18 +12,24 @@ import { Robot } from "@plexui/react-native/icons"
 const [type, setType] = useState("text") // "text", "image", "icon" or "overflow": which of the props below it sets
 const [overflowCount, setOverflowCount] = useState(9)
 const [size, setSize] = useState(48)
+const [person, setPerson] = useState(undefined) // a person's place (0 the first), their hue in place of color
 const [color, setColor] = useState("secondary")
-const [variant, setVariant] = useState("soft") // "soft", "solid" or "gradient"
+const [variant, setVariant] = useState("soft") // "soft" or "solid"
+const [gradient, setGradient] = useState(false)
+const [initials, setInitials] = useState(1) // 1 or 2
 const [onPress, setOnPress] = useState(false)
 
 <Avatar
-  name={type === "icon" ? "Tech support" : type === "overflow" ? \`\${overflowCount} more\` : "Tyler"}
+  name={type === "icon" ? "Tech support" : type === "overflow" ? \`\${overflowCount} more\` : "Tyler Ross"}
   imageUrl={type === "image" ? "https://gravatar.com/avatar/9531b260b9693f3394bea8646c6ea141ce58fe5a138b7db7729d60a4c5dde552" : undefined}
   Icon={type === "icon" ? Robot : undefined}
   overflowCount={type === "overflow" ? overflowCount : undefined}
   size={size}
+  person={person}
   color={color}
   variant={variant}
+  gradient={gradient}
+  initials={initials}
   onPress={onPress ? saySup : undefined}
 />`
 
@@ -50,10 +56,10 @@ const [size, setSize] = useState(42)
 ### Overview
 
 <ComponentPreview details={<>
-  <p>The props follow <code>@plexui/ui</code>'s Avatar. Both platforms draw the Plex avatar from the same tokens: the initial at half the size in semibold, a picture with a hairline border inside its edge, and the semantic colors of the soft and solid fills. React Native adds a third fill, <code>gradient</code>.</p>
+  <p>The props follow <code>@plexui/ui</code>'s Avatar. Both platforms draw the Plex avatar from the same tokens: the initial at half the size in semibold, a picture with a hairline border inside its edge, and the semantic colors of the soft and solid fills: <code>soft</code> a light fill under a dark initial, <code>solid</code> a deep fill under a white one. <code>person</code> gives a person their own hue in place of <code>color</code>, one of twelve by their place or an id; solid, it is deep enough to carry the white initial at the smallest size. <code>gradient</code> draws either fill as a gradient, and <code>initials={2}</code> shows the first and the last word&apos;s letters, smaller.</p>
   <p>An avatar shows one of four things. Without other props it shows the first letter of <code>name</code>. With <code>imageUrl</code>, an absolute URL, or <code>source</code>, an Image source such as a bundled <code>require()</code>d asset, it shows the picture over the initial, and the initial stays while it loads or if it fails. With <code>Icon</code>, an icon component such as <code>Robot</code> from <code>@plexui/react-native/icons</code>, it shows the symbol at 70% of the size, as the web's; <code>name</code> is not shown, and only names the avatar for screen readers. With <code>overflowCount</code> it shows the count, formatted (+1k) and scaled to fit.</p>
   <p><code>size</code> sets the width and height in points, and the initial, symbol and count scale with it; without it an avatar is 28. <code>color</code> and <code>variant</code> style every avatar except a loaded picture, which covers them. <code>onPress</code> makes the avatar a button, named by its <code>name</code>, that dims while pressed. iOS and Android draw the same avatar, but for the gradient's colors.</p>
-  <p><code>variant="gradient"</code> draws the avatar as a circle with a top-to-bottom gradient in one of seven colors (red, orange, violet, green, cyan, blue, pink) and the same initial as every other avatar, in white: the first letter of <code>name</code>, half the size, semibold, in the brand&apos;s face (<code>--avatar-font-size-scaling</code>), as <code>@plexui/ui</code>&apos;s Avatar draws it. The gradients are a messenger's, as its open-source code draws its placeholders: on iOS a lighter top over the color (red from <code>#FF885E</code> to <code>#FF516A</code>), on Android the color over a darker foot (from <code>#FF845E</code> to <code>#D45246</code>); each end is a token of its own, <code>--avatar-gradient-red-top</code> and <code>--avatar-gradient-red-bottom</code> and so on, for a brand to recolor. A <code>secondary</code> avatar takes its gradient from the name, the same each time; the other colors take the nearest one (<code>danger</code> red, <code>discovery</code> violet, <code>success</code> green, <code>info</code> and <code>primary</code> blue). A count keeps the soft fill.</p>
+  <p><code>gradient</code> draws the avatar as a circle with a top-to-bottom gradient in one of seven colors (red, orange, violet, green, cyan, blue, pink). Solid (<code>variant="gradient"</code> is the same as <code>variant="solid" gradient</code>), it is under the same initial as every other avatar, in white; soft, it is a tint of the same gradient under the color darkened (<code>--avatar-gradient-red-soft-top</code>, <code>-soft-bottom</code>, <code>-soft-ink</code> and so on). The initial is the first letter of <code>name</code>, half the size, semibold, in the brand&apos;s face (<code>--avatar-font-size-scaling</code>), as <code>@plexui/ui</code>&apos;s Avatar draws it. The gradients are a messenger's, as its open-source code draws its placeholders: on iOS a lighter top over the color (red from <code>#FF885E</code> to <code>#FF516A</code>), on Android the color over a darker foot (from <code>#FF845E</code> to <code>#D45246</code>); each end is a token of its own, <code>--avatar-gradient-red-top</code> and <code>--avatar-gradient-red-bottom</code> and so on, for a brand to recolor. A <code>secondary</code> avatar takes its gradient from the name, the same each time; the other colors take the nearest one (<code>danger</code> red, <code>discovery</code> violet, <code>success</code> green, <code>info</code> and <code>primary</code> blue). A count keeps the soft fill.</p>
   <p>An avatar is always a circle, as avatars are on both platforms: the React page's <code>roundness</code> is a Tailwind class on the web avatar, and a React Native avatar has no such setting (a <code>style</code> radius would square the fill but not the picture), so this example does not offer it.</p>
 </>} code={overviewCode} previewMinHeight={228}>
   <RNExample demo="avatar/Overview" />
@@ -90,8 +96,10 @@ const [size, setSize] = useState(42)
   { prop: "iconSize", type: "number", default: "70% of the size", description: "The symbol's size" },
   { prop: "size", type: "number", default: "28", description: "Width and height in points" },
   { prop: "color", type: '"primary" | "secondary" | "success" | "info" | "discovery" | "danger"', default: '"secondary"', description: "Semantic color of the fill and the initial" },
-  { prop: "variant", type: '"soft" | "solid" | "gradient"', default: '"soft"', description: "Fill style: gradient is a gradient of one of seven colors under the same initial in white, chosen by person (0 the first, going round), else by color (the nearest), else by name (avatarGradient)" },
-  { prop: "person", type: "number | string", description: "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors, --avatar-person-*), soft or solid. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time, as on the web. With gradient, one of the seven gradients, taken in order the same way (0 red, 1 orange, 2 violet, ...)" },
+  { prop: "variant", type: '"soft" | "solid" | "gradient"', default: '"soft"', description: "soft: a light fill under a dark initial; solid: a deep fill under a white one. gradient is solid with gradient (a count keeps the soft fill)" },
+  { prop: "gradient", type: "boolean", default: "false", description: "The fill as a gradient of one of seven colors, chosen by person (0 the first, going round), else by color (the nearest), else by name (avatarGradient). Solid under a white initial; soft a tint of it under a dark one. A count keeps its flat fill" },
+  { prop: "initials", type: "1 | 2", default: "1", description: "The name's letters: its first, or the first and the last word's (one for a single word), at --avatar-font-size-scaling-two (avatarInitials)" },
+  { prop: "person", type: "number | string", description: "A person's own hue in place of color, apart from the semantic colors: one of twelve (iOS's system colors, --avatar-person-*). Soft is its tint under it darkened; solid is the hue deep (--avatar-person-*-solid, iOS's increased-contrast colors) under a white initial, 4.5:1 at least at any size. A number takes them in order (0 the first, going round); a string (an id, a name) the same hue each time, as on the web. With gradient, one of the seven gradients, taken in order the same way (0 red, 1 orange, 2 violet, ...)" },
   { prop: "overflowCount", type: "number", description: "Shows +N for the people a group does not show; large counts are compact (+1k)" },
   { prop: "onPress", type: "() => void", description: "Makes the avatar a button named by name" },
   { prop: "accessibilityLabel", type: "string", description: "Name for screen readers; defaults to name" },

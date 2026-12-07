@@ -69,6 +69,7 @@
     --avatar-person-ink: var(--avatar-person-1-ink);
     --avatar-person-soft-background: var(--avatar-person-1-soft);
     --avatar-person-soft-ink: var(--avatar-person-1-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-1-solid);
   }
 
   &[data-person="2"] {
@@ -76,6 +77,7 @@
     --avatar-person-ink: var(--avatar-person-2-ink);
     --avatar-person-soft-background: var(--avatar-person-2-soft);
     --avatar-person-soft-ink: var(--avatar-person-2-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-2-solid);
   }
 
   &[data-person="3"] {
@@ -83,6 +85,7 @@
     --avatar-person-ink: var(--avatar-person-3-ink);
     --avatar-person-soft-background: var(--avatar-person-3-soft);
     --avatar-person-soft-ink: var(--avatar-person-3-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-3-solid);
   }
 
   &[data-person="4"] {
@@ -90,6 +93,7 @@
     --avatar-person-ink: var(--avatar-person-4-ink);
     --avatar-person-soft-background: var(--avatar-person-4-soft);
     --avatar-person-soft-ink: var(--avatar-person-4-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-4-solid);
   }
 
   &[data-person="5"] {
@@ -97,6 +101,7 @@
     --avatar-person-ink: var(--avatar-person-5-ink);
     --avatar-person-soft-background: var(--avatar-person-5-soft);
     --avatar-person-soft-ink: var(--avatar-person-5-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-5-solid);
   }
 
   &[data-person="6"] {
@@ -104,6 +109,7 @@
     --avatar-person-ink: var(--avatar-person-6-ink);
     --avatar-person-soft-background: var(--avatar-person-6-soft);
     --avatar-person-soft-ink: var(--avatar-person-6-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-6-solid);
   }
 
   &[data-person="7"] {
@@ -111,6 +117,7 @@
     --avatar-person-ink: var(--avatar-person-7-ink);
     --avatar-person-soft-background: var(--avatar-person-7-soft);
     --avatar-person-soft-ink: var(--avatar-person-7-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-7-solid);
   }
 
   &[data-person="8"] {
@@ -118,6 +125,7 @@
     --avatar-person-ink: var(--avatar-person-8-ink);
     --avatar-person-soft-background: var(--avatar-person-8-soft);
     --avatar-person-soft-ink: var(--avatar-person-8-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-8-solid);
   }
 
   &[data-person="9"] {
@@ -125,6 +133,7 @@
     --avatar-person-ink: var(--avatar-person-9-ink);
     --avatar-person-soft-background: var(--avatar-person-9-soft);
     --avatar-person-soft-ink: var(--avatar-person-9-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-9-solid);
   }
 
   &[data-person="10"] {
@@ -132,6 +141,7 @@
     --avatar-person-ink: var(--avatar-person-10-ink);
     --avatar-person-soft-background: var(--avatar-person-10-soft);
     --avatar-person-soft-ink: var(--avatar-person-10-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-10-solid);
   }
 
   &[data-person="11"] {
@@ -139,6 +149,7 @@
     --avatar-person-ink: var(--avatar-person-11-ink);
     --avatar-person-soft-background: var(--avatar-person-11-soft);
     --avatar-person-soft-ink: var(--avatar-person-11-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-11-solid);
   }
 
   &[data-person="12"] {
@@ -146,6 +157,7 @@
     --avatar-person-ink: var(--avatar-person-12-ink);
     --avatar-person-soft-background: var(--avatar-person-12-soft);
     --avatar-person-soft-ink: var(--avatar-person-12-soft-ink);
+    --avatar-person-solid-background: var(--avatar-person-12-solid);
   }
 
   &[data-person][data-variant="soft"] {
@@ -154,53 +166,11 @@
     --avatar-ring-color: var(--avatar-person-background);
   }
 
+  /* Solid: the hue deep, under a white initial */
   &[data-person][data-variant="solid"] {
-    --avatar-background-color: var(--avatar-person-background);
-    --avatar-text-color: var(--avatar-person-ink);
-    --avatar-ring-color: var(--avatar-person-background);
-  }
-
-  /* The messenger's gradient (`variant="gradient"`): one of seven (`data-gradient`), the top lighter, a white initial */
-  &[data-variant="gradient"] {
-    background-color: var(--avatar-gradient-bottom);
-    background-image: linear-gradient(to bottom, var(--avatar-gradient-top), var(--avatar-gradient-bottom));
-    color: var(--avatar-gradient-ink);
-    --avatar-ring-color: var(--avatar-gradient-bottom);
-
-    &[data-gradient="red"] {
-      --avatar-gradient-top: var(--avatar-gradient-red-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-red-bottom);
-    }
-
-    &[data-gradient="orange"] {
-      --avatar-gradient-top: var(--avatar-gradient-orange-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-orange-bottom);
-    }
-
-    &[data-gradient="violet"] {
-      --avatar-gradient-top: var(--avatar-gradient-violet-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-violet-bottom);
-    }
-
-    &[data-gradient="green"] {
-      --avatar-gradient-top: var(--avatar-gradient-green-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-green-bottom);
-    }
-
-    &[data-gradient="cyan"] {
-      --avatar-gradient-top: var(--avatar-gradient-cyan-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-cyan-bottom);
-    }
-
-    &[data-gradient="blue"] {
-      --avatar-gradient-top: var(--avatar-gradient-blue-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-blue-bottom);
-    }
-
-    &[data-gradient="pink"] {
-      --avatar-gradient-top: var(--avatar-gradient-pink-top);
-      --avatar-gradient-bottom: var(--avatar-gradient-pink-bottom);
-    }
+    --avatar-background-color: var(--avatar-person-solid-background);
+    --avatar-text-color: var(--avatar-person-solid-ink);
+    --avatar-ring-color: var(--avatar-person-solid-background);
   }
 
   &[data-variant="solid"] {
@@ -241,6 +211,77 @@
       --avatar-background-color: var(--color-background-danger-solid);
       --avatar-text-color: var(--color-text-danger-solid);
       --avatar-ring-color: var(--color-ring-danger-solid);
+    }
+  }
+
+  /* A gradient fill (`gradient`, or `variant="gradient"`): one of the messenger's seven (`data-gradient`), the top
+     lighter; solid under a white initial, soft a tint of it under the color darkened. After the flat fills, over them */
+  &[data-variant][data-gradient] {
+    background-color: var(--avatar-gradient-bottom);
+    background-image: linear-gradient(to bottom, var(--avatar-gradient-top), var(--avatar-gradient-bottom));
+    color: var(--avatar-gradient-ink);
+    --avatar-ring-color: var(--avatar-gradient-bottom);
+
+    &[data-gradient="red"] {
+      --avatar-gradient-top: var(--avatar-gradient-red-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-red-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-red-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-red-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-red-soft-ink);
+    }
+
+    &[data-gradient="orange"] {
+      --avatar-gradient-top: var(--avatar-gradient-orange-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-orange-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-orange-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-orange-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-orange-soft-ink);
+    }
+
+    &[data-gradient="violet"] {
+      --avatar-gradient-top: var(--avatar-gradient-violet-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-violet-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-violet-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-violet-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-violet-soft-ink);
+    }
+
+    &[data-gradient="green"] {
+      --avatar-gradient-top: var(--avatar-gradient-green-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-green-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-green-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-green-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-green-soft-ink);
+    }
+
+    &[data-gradient="cyan"] {
+      --avatar-gradient-top: var(--avatar-gradient-cyan-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-cyan-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-cyan-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-cyan-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-cyan-soft-ink);
+    }
+
+    &[data-gradient="blue"] {
+      --avatar-gradient-top: var(--avatar-gradient-blue-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-blue-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-blue-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-blue-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-blue-soft-ink);
+    }
+
+    &[data-gradient="pink"] {
+      --avatar-gradient-top: var(--avatar-gradient-pink-top);
+      --avatar-gradient-bottom: var(--avatar-gradient-pink-bottom);
+      --avatar-gradient-soft-top: var(--avatar-gradient-pink-soft-top);
+      --avatar-gradient-soft-bottom: var(--avatar-gradient-pink-soft-bottom);
+      --avatar-gradient-soft-ink: var(--avatar-gradient-pink-soft-ink);
+    }
+
+    &[data-variant="soft"] {
+      background-color: var(--avatar-gradient-soft-bottom);
+      background-image: linear-gradient(to bottom, var(--avatar-gradient-soft-top), var(--avatar-gradient-soft-bottom));
+      color: var(--avatar-gradient-soft-ink);
     }
   }
 }
@@ -286,6 +327,11 @@
 .AvatarInitial {
   font-size: calc(var(--avatar-size) * var(--avatar-font-size-scaling));
   font-weight: var(--font-weight-semibold);
+
+  /* Two initials, smaller */
+  &[data-initials="2"] {
+    font-size: calc(var(--avatar-size) * var(--avatar-font-size-scaling-two));
+  }
 }
 
 .AvatarOverflowCount {

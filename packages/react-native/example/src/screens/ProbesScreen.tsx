@@ -1311,6 +1311,7 @@ function LateProbes() {
         <ReactionChipProbe />
         <MentionListProbe />
         <AvatarPersonGradientProbe />
+        <AvatarFillsProbe />
         <LiftedRowProbe />
         <ComposerAddOffProbe />
         <MessageRowsProbe />
@@ -1367,7 +1368,26 @@ function UnreadRowsProbe() {
         <ListItem leading={<Avatar name="Chloé Martin" person={2} variant="gradient" size={40} />} leadingSize={40} label="Chloé Martin" description="Read already." onPress={() => undefined} testID="read-row" />
         <ListItem unread layout="message" leading={<Avatar name="Dev Patel" person={3} variant="gradient" size={32} />} label="Dev Patel" value="2m" description="A new message in a thread." menu={<Menu.Content><Menu.Item onSelect={() => undefined}>Edit</Menu.Item></Menu.Content>} testID="unread-message" />
       </List>
+      <UnreadLaterProbe />
     </View>
+  )
+}
+
+/** Unread rows a screen reader reaches through their control, or as words only, and a row that turns unread later */
+function UnreadLaterProbe() {
+  const [later, setLater] = useState(false)
+  return (
+    <>
+      <Button size="sm" onPress={() => setLater(true)} testID="unread-later-on">
+        Eve unread
+      </Button>
+      <List>
+        <ListItem unread={later} label="Eve Adams" value="1h" onPress={() => undefined} testID="unread-later" />
+        <ListItem unread layout="message" label="Fay Ng" value="3m" description="A message with a box to tick." trailing={<Checkbox />} testID="unread-message-check" />
+        <ListItem unread label="Gil Roy" selection={{ defaultChecked: false }} testID="unread-select" />
+        <ListItem unread label="Hana Ko" value="Yesterday" testID="unread-still" />
+      </List>
+    </>
   )
 }
 
@@ -1498,6 +1518,21 @@ function AvatarPersonGradientProbe() {
       <ThemeProvider brand={{ tokens: { "--avatar-gradient-red-top": "#FF885E", "--avatar-gradient-red-bottom": "#FF516A" } }}>
         <Avatar name="Ann Lee" person={0} variant="gradient" size={40} testID="person-gradient-brand" />
       </ThemeProvider>
+    </View>
+  )
+}
+
+/** Every fill an avatar takes for a person: soft and solid, flat and a gradient, one initial and two, at 40 and 2xs */
+function AvatarFillsProbe() {
+  return (
+    <View testID="avatar-fills" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginHorizontal: 16, marginVertical: 24 }}>
+      <Avatar name="Ada Lovelace" person={2} size={40} testID="avatar-fill-soft" />
+      <Avatar name="Ada Lovelace" person={2} variant="solid" size={40} testID="avatar-fill-solid" />
+      <Avatar name="Ada Lovelace" person={2} gradient size={40} testID="avatar-fill-soft-gradient" />
+      <Avatar name="Ada Lovelace" person={2} variant="solid" gradient size={40} testID="avatar-fill-solid-gradient" />
+      <Avatar name="Ada King Lovelace" person={2} variant="solid" initials={2} size={40} testID="avatar-fill-two" />
+      <Avatar name="Ada" person={2} initials={2} size={40} testID="avatar-fill-two-one-word" />
+      <Avatar name="Ada Lovelace" person={2} variant="solid" initials={2} size={16} testID="avatar-fill-2xs" />
     </View>
   )
 }
