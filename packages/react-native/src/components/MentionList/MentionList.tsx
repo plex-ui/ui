@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react"
-import { Platform, ScrollView, StyleSheet, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
+import { Platform, ScrollView, StyleSheet, View, type ImageSourcePropType, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Glass } from "../../internal/Glass"
 import { MentionFieldContext, type FieldSelection, type KeyModifiers, type MentionFieldHandle, type MentionFieldHooks } from "../../internal/mentionField"
 import { ListLiftContext } from "../../internal/row"
@@ -234,7 +235,8 @@ export function MentionList({
     if (!row || !height) return
     if (row.y < top) scroll.current?.scrollTo({ y: row.y, animated: false })
     else if (row.y + row.height > top + height) scroll.current?.scrollTo({ y: row.y + row.height - height, animated: false })
-  }, [current])
+    // The first key lights the option it was on already (the first): it scrolls to it too
+  }, [current, keyed])
 
   // In a browser the field names the list and the option the keys are on, as the web's does (aria-activedescendant)
   const id = `mention${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
@@ -266,6 +268,26 @@ export function MentionList({
     lift(true)
     return () => lift(false)
   }, [over, lift])
+  // A field with no room over it on the screen (the first of a scroll view, under a bar): the list stands in the flow
+  // over it instead, the field moving down, so a scroll reaches all of it. Decided once as it opens
+  const offset = theme.length("--mention-list-offset", 4)
+  const insets = useSafeAreaInsets()
+  const around = useRef<ComponentRef<typeof View> | null>(null)
+  const placed = useRef(false)
+  const [inFlow, setInFlow] = useState(false)
+  useEffect(() => {
+    if (over) return
+    placed.current = false
+    setInFlow(false)
+  }, [over])
+  const place = (event: LayoutChangeEvent) => {
+    if (placed.current) return
+    placed.current = true
+    const height = event.nativeEvent.layout.height
+    around.current?.measureInWindow((_x, y) => {
+      if (y - insets.top < height + offset) setInFlow(true)
+    })
+  }
 
   // A messenger's list: a list's rows on the composer's surface, iOS's glass or Material's container. Over a Composer
   // it takes the field's corners (20 on iOS, 28 on Android) and its fill, no shadow of its own on Android; over another
@@ -404,10 +426,16 @@ export function MentionList({
       {hosted ? (
         children
       ) : (
-        // Over the field, the field staying where it is: the list stands on the field's top, past what holds it
-        <View style={styles.around}>
+        // Over the field, the field staying where it is: the list stands on the field's top, past what holds it (in the
+        // flow over it where the screen has no room over the field). The field keeps its place among the children
+        <View ref={around} style={styles.around}>
+          {inFlow && panel != null ? <View style={{ marginBottom: offset }}>{panel}</View> : null}
           {children}
-          {panel != null ? <View style={[styles.over, { marginBottom: theme.length("--mention-list-offset", 4) }]}>{panel}</View> : null}
+          {!inFlow && panel != null ? (
+            <View onLayout={place} style={[styles.over, { marginBottom: offset }]}>
+              {panel}
+            </View>
+          ) : null}
         </View>
       )}
     </MentionFieldContext.Provider>

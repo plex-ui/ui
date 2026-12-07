@@ -70,3 +70,34 @@ test("a colored soft button in glass is the glass, its label in its color (ios)"
   const [r, , b] = look.color.match(/\d+/g)!.map(Number)
   expect(b).toBeGreaterThan(r + 60)
 })
+
+test("Android's switch is Telegram's: a 20 thumb travelling 17 along its 31x14 track, a 36 press round it while its row is held", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "lists" })
+  const control = page.getByRole("switch", { name: "Dark mode" })
+  await control.scrollIntoViewIfNeeded()
+  const parts = () =>
+    control.evaluate((node) => {
+      const frame = node.querySelector<HTMLElement>("div")!.getBoundingClientRect()
+      const round = [...node.querySelectorAll<HTMLElement>("div")].map((one) => ({ box: one.getBoundingClientRect(), radius: getComputedStyle(one).borderTopLeftRadius }))
+      const thumb = round.find((one) => Math.round(one.box.width) === 20 && Math.round(one.box.height) === 20)
+      const press = round.find((one) => Math.round(one.box.width) === 36)
+      const track = round.find((one) => Math.round(one.box.width) === 31 && Math.round(one.box.height) === 14)
+      return { thumb: thumb && thumb.box.left + 10 - (track ? track.box.left : frame.left), press: press ? Math.round(press.box.left + 18 - (thumb ? thumb.box.left + 10 : 0)) : null }
+    })
+  const off = await parts()
+  expect(off.thumb).toBeCloseTo(7, 0)
+  expect(off.press).toBeNull()
+  await control.click()
+  await expect(control).toBeChecked()
+  await page.waitForTimeout(400)
+  expect((await parts()).thumb).toBeCloseTo(24, 0)
+  // Held, the 36 circle stands round the thumb, and goes as it is let go
+  const at = (await control.boundingBox())!
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+  await page.mouse.down()
+  await page.waitForTimeout(150)
+  expect((await parts()).press).toBe(0)
+  await page.mouse.up()
+  await page.waitForTimeout(150)
+  expect((await parts()).press).toBeNull()
+})

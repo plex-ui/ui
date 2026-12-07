@@ -7147,6 +7147,27 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
+test("mention list over a field with no room over it on the screen stands in the flow over it, all of it in reach", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
+  const field = page.getByTestId("mention-card-field").locator("textarea")
+  // The field at the top of what the screen shows, under the gallery's bar: no room over it for the list
+  await field.evaluate((node) => node.scrollIntoView({ block: "start" }))
+  const before = await box(page, "mention-card-field")
+  expect(before.y).toBeLessThan(200)
+  await field.focus()
+  await field.pressSequentially("@")
+  const list = page.getByTestId("mention-card")
+  await expect(list).toBeVisible()
+  await page.waitForTimeout(200)
+  // In the flow over the field (not laid over what is above it), so a scroll reaches all of it
+  expect(await list.evaluate((node) => getComputedStyle(node.parentElement!).position)).not.toBe("absolute")
+  await list.scrollIntoViewIfNeeded()
+  const [panel, after] = [await box(page, "mention-card"), await box(page, "mention-card-field")]
+  expect(panel.y).toBeGreaterThanOrEqual(0)
+  expect(panel.y + panel.height).toBeLessThanOrEqual(after.y + 0.5)
+})
+
 test("mention list on a touch screen: no option lit until a key moves through them, ↩ the field's till then", async ({ browser }) => {
   const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 393, height: 852 }, deviceScaleFactor: 2 })
   const page = await context.newPage()
@@ -7164,11 +7185,22 @@ test("mention list on a touch screen: no option lit until a key moves through th
   await field.press("Enter")
   await expect(field).toHaveValue("@\n")
   await expect(list).toHaveCount(0)
-  // ↓ lights the first, ↩ takes it
+  // ↓ lights the first, scrolling the list back to it where a finger took it down, and ↩ takes it
   await field.pressSequentially("@")
   await expect(list).toBeVisible()
+  await list.evaluate((node) => {
+    const each = [...node.querySelectorAll<HTMLElement>("div")].find((one) => one.scrollHeight > one.clientHeight + 1)!
+    each.scrollTop = each.scrollHeight
+  })
+  await page.waitForTimeout(150)
   await field.press("ArrowDown")
   await expect(page.getByTestId("mention-card-option-0")).toHaveAttribute("aria-selected", "true")
+  const seen = await list.evaluate((node) => {
+    const each = [...node.querySelectorAll<HTMLElement>("div")].find((one) => one.scrollHeight > one.clientHeight + 1)!
+    const option = node.querySelector<HTMLElement>('[data-testid="mention-card-option-0"]')!
+    return option.getBoundingClientRect().top - each.getBoundingClientRect().top
+  })
+  expect(seen).toBeGreaterThanOrEqual(-1)
   await field.press("Enter")
   await expect(field).toHaveValue("@\n@Ada Lovelace ")
   await context.close()

@@ -7,6 +7,22 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.144.0 (2026-12-07)
+
+### Changed
+
+- **Android's switch as Telegram's** ([Switch](/react-native/components/switch)): part 2 of Telegram Android's look, the owner's call. Asked for by a teammate.
+  - The thumb is 20 (was 20.6): a 2 ring in the track's color round a 16 disc. Its center goes from 7 into the 31x14 track to 24, travelling 17 (was 16.4).
+  - Held, a row (or the switch's own label) draws a 36 circle of the track's color at 15% round the thumb, as Telegram's settings rows do. It drew no press of its own.
+  - The radio was Telegram's already (a 20 ring of 2 and a 10 dot, 23 in from a row's end): unchanged.
+
+### Fixed
+
+- **A mention list with no room over its field** ([MentionList](/react-native/components/mention-list)): over a [Textarea](/react-native/components/textarea) or an [Input](/react-native/components/input) at the top of what a scroll view shows, the list now stands in the flow over the field, the field moving down, so a scroll reaches all of it. Laid over what is above, it was cut off where the screen has no room.
+- **The first key in a scrolled mention list**: on a touch screen, after a finger scrolled the list, ↓ lights the first option and the list now scrolls back to it. Until now the first option was lit out of sight.
+
+---
+
 ## @plexui/react-native 0.143.0 (2026-12-07)
 
 ### Changed

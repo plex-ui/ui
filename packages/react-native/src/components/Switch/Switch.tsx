@@ -120,7 +120,7 @@ export function Switch({
   }
   const described = useDescription(description)
   const hasText = label != null || description != null
-  // Android's switch has no press of its own (its thumb ripple is opt-in): a row shows the press, or nothing does.
+  // Android's switch has no press of its own: a held row (or the switch's own label) draws the press round its thumb.
   // Disabled, the switch and its text fade to half (as a switch row's), each on its own
   const control = (pressed: boolean) =>
     theme.isAndroid ? (
@@ -240,14 +240,20 @@ function IOSTrack({ theme, checked, disabled, color, progress, held = false }: T
 }
 
 /**
- * Android's switch (the Plex Android look's; `--switch-android-style: material3` takes Material 3's): its view 37x20dp, the track 31x14 in it, the 20.6dp thumb (a 2dp ring) reaching 3dp past the
- * track's ends, its center 7.3 to 23.7 along the track (the reference: 31.2x14.1, a 20.6 thumb with a 1.9 ring).
+ * Android's switch, Telegram's (`--switch-android-style: material3` takes Material 3's): its view 37x20dp, the track
+ * 31x14 in it (corners 7), the 20dp thumb (a 2dp ring in the track's color round a 16dp disc) its center 7 to 24 along
+ * the track, travelling 17. A held row holds it: a 36dp circle of the track's color round the thumb.
  */
 const ANDROID_VIEW = { width: 37, height: 20 }
 const ANDROID_TRACK = { width: 31, height: 14 }
 const ANDROID_START = (ANDROID_VIEW.width - ANDROID_TRACK.width) / 2
-const ANDROID_THUMB = 20.6
+const ANDROID_THUMB = 20
 const ANDROID_RING = 2
+/** The thumb's center: 7 into the track off, 17 further on. */
+const ANDROID_THUMB_FROM = 7
+const ANDROID_TRAVEL = 17
+/** The press round a held switch's thumb: 36 across. */
+const ANDROID_PRESS = 36
 
 function AndroidTrack(props: TrackProps) {
   // An app on Material 3's switch sets it once in its brand: `tokens: { "--switch-android-style": "material3" }`
@@ -288,17 +294,20 @@ function Material3Track({ theme, color, progress, held }: TrackProps) {
   )
 }
 
-function CompactTrack({ theme, color, progress }: TrackProps) {
+function CompactTrack({ theme, color, progress, held }: TrackProps) {
   // The knob is the card's color (the white of a card); the track off the gray of an off switch, on the selection
   // color (the switch's own, or the ThemeProvider's)
   const card = theme.colors.groupedSurface
   const off = androidSwitchOff(theme)
   const on = selectionColor(theme, color)
   const track = progress.interpolate({ inputRange: [0, 1], outputRange: [off, on] })
-  // The thumb's start edge: 3dp before the track's start off, 3dp past its end on (mirrored in a right-to-left row)
-  const start = progress.interpolate({ inputRange: [0, 1], outputRange: [ANDROID_START - 3, ANDROID_START + ANDROID_TRACK.width + 3 - ANDROID_THUMB] })
+  // The thumb's start edge: its center 7 into the track off, 17 further on (mirrored in a right-to-left row)
+  const from = ANDROID_START + ANDROID_THUMB_FROM - ANDROID_THUMB / 2
+  const start = progress.interpolate({ inputRange: [0, 1], outputRange: [from, from + ANDROID_TRAVEL] })
   return (
     <View style={styles.androidView}>
+      {/* Held, a 36dp circle of the track's color at 15% round the thumb, as a held settings row's switch */}
+      {held ? <Animated.View pointerEvents="none" style={[styles.androidPress, { start: Animated.subtract(start, (ANDROID_PRESS - ANDROID_THUMB) / 2), backgroundColor: track }]} /> : null}
       <Animated.View style={[styles.androidTrack, { backgroundColor: track }]} />
       <Animated.View style={[styles.androidThumb, { start, backgroundColor: track }]}>
         <View style={[styles.androidKnob, { backgroundColor: card }]} />
@@ -326,4 +335,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   androidKnob: { width: ANDROID_THUMB - 2 * ANDROID_RING, height: ANDROID_THUMB - 2 * ANDROID_RING, borderRadius: ANDROID_THUMB / 2 - ANDROID_RING },
+  androidPress: { position: "absolute", top: (ANDROID_VIEW.height - ANDROID_PRESS) / 2, width: ANDROID_PRESS, height: ANDROID_PRESS, borderRadius: ANDROID_PRESS / 2, opacity: 0.15 },
 })
