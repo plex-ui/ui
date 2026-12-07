@@ -274,3 +274,114 @@ test("Android's glass chip is a capsule of its bar's glass: 46 tall, Medium 15 1
   expect(blue).toBe(true)
   expect(on.height).toBeCloseTo(46, 0)
 })
+
+test("a system prompt on Android is Android's permission prompt: icon and title centered, the answers stacked in the order given", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-system-prompt").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-system-prompt").click()
+  // Once it has grown in (Android's dialog scales up as it opens)
+  const width = () => page.getByRole("alertdialog").evaluate((node) => [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")?.getBoundingClientRect().width ?? 0)
+  await expect.poll(width).toBeCloseTo(393 - 32, 0)
+  const answers = await Promise.all(["system-allow", "system-once", "system-deny"].map((id) =>
+    page.getByTestId(id).evaluate((node) => {
+      const style = getComputedStyle(node)
+      return { ...(node.getBoundingClientRect().toJSON() as DOMRect), top: node.getBoundingClientRect().top, radii: [style.borderTopLeftRadius, style.borderBottomLeftRadius], fill: style.backgroundColor }
+    }),
+  ))
+  const panel = await page.getByRole("alertdialog").evaluate((node) => {
+    const panel = [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")!
+    const rect = panel.getBoundingClientRect()
+    const svg = panel.querySelector("svg")!.getBoundingClientRect()
+    const title = panel.querySelector('[role="heading"]')!
+    return { left: rect.left, width: rect.width, top: rect.top, icon: { size: svg.width, middle: svg.left + svg.width / 2 - (rect.left + rect.width / 2), top: svg.top - rect.top }, align: getComputedStyle(title).textAlign, titleSize: getComputedStyle(title).fontSize }
+  })
+  // 16 from the screen's sides, 28 corners; the icon 32 in the middle 24 under the top; the title 20, centered
+  expect(panel.width).toBeCloseTo(393 - 32, 0)
+  expect(panel.icon.size).toBeCloseTo(32, 0)
+  expect(panel.icon.middle).toBeCloseTo(0, 0)
+  expect(panel.icon.top).toBeCloseTo(24, 0)
+  expect(panel.align).toBe("center")
+  expect(panel.titleSize).toBe("20px")
+  // Top to bottom in the order given, full width 24 in, 56 tall, 4 apart; the group's ends 12, its joins 4
+  for (const [index, answer] of answers.entries()) {
+    expect(answer.width).toBeCloseTo(panel.width - 48, 0)
+    expect(answer.left).toBeCloseTo(panel.left + 24, 0)
+    expect(answer.height).toBeCloseTo(56, 0)
+    if (index > 0) expect(answer.top - (answers[index - 1].top + answers[index - 1].height)).toBeCloseTo(4, 0)
+  }
+  expect(answers[0].radii).toEqual(["12px", "4px"])
+  expect(answers[1].radii).toEqual(["4px", "4px"])
+  expect(answers[2].radii).toEqual(["4px", "12px"])
+  expect(answers[0].fill).toBe(answers[2].fill)
+  await page.getByTestId("system-deny").click()
+  await expect(page.getByTestId("system-deny")).toHaveCount(0)
+})
+
+test("an Android field row's words stand on the rows' text line, as the words under its card", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "fields-more" })
+  const card = page.getByTestId("field-rows")
+  await card.scrollIntoViewIfNeeded()
+  // Where a field's text starts: its box and its own padding
+  const textStart = (placeholder: string) =>
+    card.getByPlaceholder(placeholder, { exact: true }).evaluate((node) => node.getBoundingClientRect().left + parseFloat(getComputedStyle(node).paddingLeft))
+  const wordsStart = (words: string) =>
+    page.getByText(words, { exact: true }).first().evaluate((node) => {
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      range.selectNodeContents(walker.nextNode()!)
+      return range.getBoundingClientRect().left
+    })
+  const [note, name, footer, frame] = await Promise.all([
+    textStart("Note"),
+    textStart("Required"),
+    wordsStart("We'll never share your email with anyone else."),
+    card.evaluate((node) => node.getBoundingClientRect().left),
+  ])
+  expect(note).toBeCloseTo(name, 0)
+  expect(footer).toBeCloseTo(note, 0)
+  expect(note - frame).toBeCloseTo(20, 0)
+})
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's elevated card is lifted by the soft shadow of what floats on its glass bar (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "probes" })
+    const shadow = await page.getByTestId("elevated-card").evaluate((node) => getComputedStyle(node).boxShadow)
+    // 2.33 down, 8 soft; at night 30% black, as iOS's
+    expect(shadow).toBe(scheme === "light" ? "rgba(51, 51, 51, 0.086) 0px 2.33px 8px 0px" : "rgba(0, 0, 0, 0.3) 0px 2px 8px 0px")
+  })
+}
+
+test("Android's date wheels are Telegram's: five rows of 54 in 18, the middle between two accent lines, the far rows faded and squeezed", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const column = page.getByTestId("wheels-free-day")
+  await column.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(500)
+  const look = await column.evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    const band = box.top + box.height / 2
+    const rows = [...node.firstElementChild!.querySelectorAll<HTMLElement>("*")].filter((one) => one.childElementCount === 0 && !!one.textContent)
+    const at = (place: number) => {
+      const one = rows.find((row) => {
+        const rect = row.getBoundingClientRect()
+        return Math.abs(rect.top + rect.height / 2 - band - place * 54) < 14
+      })!
+      const style = getComputedStyle(one)
+      return { opacity: parseFloat(style.opacity), scaleY: new DOMMatrix(style.transform).d, size: style.fontSize }
+    }
+    const lines = [...node.parentElement!.children].map((one) => getComputedStyle(one)).find((style) => style.borderTopWidth === "2px")!
+    const lineBox = [...node.parentElement!.children].find((one) => getComputedStyle(one).borderTopWidth === "2px")!.getBoundingClientRect()
+    return { height: box.height, middle: at(0), near: at(1), far: at(-2), line: { top: lineBox.top - box.top, height: lineBox.height, color: lines.borderTopColor } }
+  })
+  expect(look.height).toBeCloseTo(270, 0)
+  expect(look.middle).toEqual({ opacity: 1, scaleY: 1, size: "18px" })
+  // A row away: 68% and 90% tall; two away: 29% and 56% tall
+  expect(look.near.opacity).toBeCloseTo(0.68, 1)
+  expect(look.near.scaleY).toBeCloseTo(0.9, 1)
+  expect(look.far.opacity).toBeCloseTo(0.29, 1)
+  expect(look.far.scaleY).toBeCloseTo(0.56, 1)
+  // The middle row between two 2 lines in the accent, not a gray
+  expect(look.line.top).toBeCloseTo(108, 0)
+  expect(look.line.height).toBeCloseTo(54, 0)
+  const [r, g, b] = look.line.color.match(/[\d.]+/g)!.map(Number)
+  expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeGreaterThan(60)
+})

@@ -377,6 +377,13 @@ function fontFor(fonts: FontFamilies | undefined, weight: FontWeightName) {
   return family ? { fontFamily: family, fontWeight: (isSystemFamily(family) ? SYSTEM_WEIGHTS : WEIGHTS)[weight] } : { fontWeight: SYSTEM_WEIGHTS[weight] }
 }
 
+/** The faces are Android's own: the system face (Roboto on a device) or Roboto's families. */
+function isRoboto(fonts: FontFamilies | undefined) {
+  const sans = fonts?.sans
+  const family = typeof sans === "string" ? sans : sans?.regular
+  return family == null || isSystemFamily(family) || /^\s*system\s*$/i.test(family) || /roboto/i.test(family)
+}
+
 /** Builds a theme for a scheme and a platform (ThemeProvider does it for its children). */
 export function createTheme(options: {
   resolver: TokenResolver
@@ -386,8 +393,13 @@ export function createTheme(options: {
   reducedMotion?: boolean
   selectionColor?: SelectionColor
   buttonShape?: ButtonShape
+  /** The brand sets `--font-sans-tracking` itself: Android's Roboto takes it too. */
+  ownTracking?: boolean
 }): Theme {
-  const { resolver, scheme, platform, fonts, reducedMotion = false, selectionColor = "primary", buttonShape = "square" } = options
+  const { resolver, scheme, platform, fonts, reducedMotion = false, selectionColor = "primary", buttonShape = "square", ownTracking = false } = options
+  // Android's Roboto tracks itself (the token's rule: normal for a face that does), as Telegram sets no spacing on it;
+  // Inter's tracking, the kit's, stays for a face of a brand's own or a tracking the brand sets
+  const untracked = platform === "android" && !ownTracking && isRoboto(fonts)
   const token = (name: string) => resolver.get(name, scheme)
   const color = (name: string, fallback = "transparent") => {
     const value = token(name)
@@ -417,6 +429,7 @@ export function createTheme(options: {
     },
     value: (css) => resolver.value(css, scheme),
     tracking(fontSize) {
+      if (untracked) return 0
       let value = trackingCache.get(fontSize)
       if (value === undefined) {
         const resolved = resolver.at("--font-sans-tracking", scheme, fontSize)
@@ -517,6 +530,7 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
   const chosenSelection = selectionColor ?? parent?.selectionColor
   const selection: SelectionColor = chosenSelection ?? (resolvedPlatform === "android" ? "accent" : "primary")
   const shape = buttonShape ?? parent?.buttonShape
+  const ownTracking = overrides?.["--font-sans-tracking"] != null
   const theme = useMemo(
     () =>
       createTheme({
@@ -527,8 +541,9 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
         reducedMotion,
         selectionColor: selection,
         buttonShape: shape,
+        ownTracking,
       }),
-    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape],
+    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape, ownTracking],
   )
   const settings = useMemo<ThemeSettings>(
     () => ({

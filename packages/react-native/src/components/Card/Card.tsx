@@ -4,7 +4,7 @@ import { Pressable } from "../../internal/Pressable"
 import { flattenChildren } from "../../internal/children"
 import { space } from "../../internal/spacing"
 import { titleDescriptionGap } from "../../internal/titleGap"
-import { barShadow, controlHighlight, elevationShadow, withAlpha } from "../../theme/material"
+import { controlHighlight, elevatedShadow, withAlpha } from "../../theme/material"
 import { ThemeProvider, useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { materialType } from "../../theme/typography"
@@ -126,8 +126,9 @@ export function cardSurface(theme: Theme, variant: CardVariant) {
     // from those cards on the page
     if (variant === "outline") return { backgroundColor: theme.colors.groupedSurface }
     if (variant === "solid") return { backgroundColor: theme.material.surfaceContainerHigh }
-    // Material's elevated card: the low container lifted at level 1
-    if (variant === "elevated") return { backgroundColor: theme.material.surfaceContainerLow, boxShadow: elevationShadow.level1 }
+    // The elevated card: the low container lifted by the soft shadow of what floats on the glass bar (Telegram's
+    // cards carry none, its floating circles and chips this one), as iOS's lifted card
+    if (variant === "elevated") return { backgroundColor: theme.material.surfaceContainerLow, boxShadow: elevatedShadow(theme) }
     return { backgroundColor: "transparent" }
   }
   // On a phone an outline card is a section of an inset grouped list (no border, the section's fill: the grouped
@@ -137,7 +138,7 @@ export function cardSurface(theme: Theme, variant: CardVariant) {
   if (variant === "solid") return { backgroundColor: theme.color("--card-solid-section-background", theme.colors.surfaceSecondary) }
   // Lifted off the page by the soft shadow of a floating control (2 down, 8 across, 6% black; 30% on a dark screen),
   // so a card laid over another reads as on top
-  if (variant === "elevated") return { backgroundColor: theme.colors.groupedSurface, boxShadow: barShadow(theme.scheme) }
+  if (variant === "elevated") return { backgroundColor: theme.colors.groupedSurface, boxShadow: elevatedShadow(theme) }
   return { backgroundColor: "transparent" }
 }
 

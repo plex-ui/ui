@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -685,6 +685,19 @@ export function ProbesScreen() {
       <ThemeProvider fonts={{ sans: "Inter_400Regular, var(--probe-fallback)" }}>
         <CapInsetProbe kind="stack" />
       </ThemeProvider>
+      {/* Android's Roboto untracked (Telegram's), the kit's Inter tracked on Android too, a brand's own tracking kept */}
+      <ThemeProvider platform="android" fonts={robotoFonts}>
+        <Text testID="track-roboto">Roboto words</Text>
+      </ThemeProvider>
+      <ThemeProvider platform="android" fonts={{ sans: "system-ui" }}>
+        <Text testID="track-system">System words</Text>
+      </ThemeProvider>
+      <ThemeProvider platform="android">
+        <Text testID="track-inter">Inter words</Text>
+      </ThemeProvider>
+      <ThemeProvider platform="android" fonts={robotoFonts} brand={{ tokens: { "--font-sans-tracking": "-0.02em" } }}>
+        <Text testID="track-own">Tracked words</Text>
+      </ThemeProvider>
       <ListActionProbe />
       <PagerDragProbe />
       <PressCancelProbe />
@@ -746,6 +759,12 @@ export function ProbesScreen() {
       <RestoreProbe />
       <DisabledActionProbe />
       <GroupedToggleProbe />
+      <SystemPromptProbe />
+      <Card variant="elevated" testID="elevated-card">
+        <Card.Header>
+          <Card.Title>Lifted card</Card.Title>
+        </Card.Header>
+      </Card>
       <TextLinesProbe />
       <IconPagesProbe />
       <SheetSearchProbe />
@@ -1252,6 +1271,8 @@ export function ProbesScreen() {
             "--page-content-padding-top-android": "8px",
             "--page-content-padding-bottom": "24px",
             "--page-heading-top": "20px",
+            "--page-heading-top-android": "20px",
+            "--page-intro-top-android": "28px",
             "--page-intro-top": "28px",
             "--page-intro-end": "20px",
             "--tab-bar-float-gap": "12px",
@@ -2714,6 +2735,29 @@ function TextLinesProbe() {
       <List footer="Footer words" testID="footer-line">
         <ListItem label="Row words" />
       </List>
+    </View>
+  )
+}
+
+/** A system prompt: on Android the permission prompt of Android 12 and later, the answers in the order given. */
+function SystemPromptProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-system-prompt">System prompt</Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        variant="system"
+        image={<Bell />}
+        title="Allow Plex to send you notifications?"
+        actions={[
+          { label: "Allow", testID: "system-allow" },
+          { label: "Only this time", testID: "system-once" },
+          { label: "Don't allow", variant: "cancel", testID: "system-deny" },
+        ]}
+        testID="system-prompt"
+      />
     </View>
   )
 }

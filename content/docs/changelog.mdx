@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.155.0 (2026-12-07)
+
+### Added
+
+- **A system prompt** ([Dialog](/react-native/components/dialog)): asked for by a teammate. An app that asks for a permission in its own words before the system does wants the system's own prompt, which on Android is not a Telegram alert. `variant="system"` draws it: on Android the permission prompt of Android 12 and later (PermissionController's), the `image` 32 in the accent in the middle over a centered Medium 20 title, the answers top to bottom in the order given as one group of full-width tonal buttons (56 tall, 4 apart, corners 12 at the group's ends and 4 between, 22 under the last), 24 inside and 28 corners. On iOS it is the alert, as iOS draws its own prompts.
+- **The lifted shadow for any view** ([Card](/react-native/components/card)): asked for by a teammate. `elevatedShadow(theme)` is the shadow `Card variant="elevated"` takes, for a surface that is no Card (a picture laid over a card); `elevationShadow` and `barShadow` are exported too.
+
+### Changed
+
+- **Android's Roboto is not tracked** ([Text](/react-native/components/text)): asked for by a teammate. `theme.tracking()` read `--font-sans-tracking`, Inter's tracking from the kit (-0.1 at 14, -0.15 at 16), under Android's Roboto too, so a button's 14 Medium ran tighter than Telegram's, which sets no letter spacing on Roboto. Under Roboto (the system face, or `robotoFonts`) the words are now untracked, the token's own rule for a face that tracks itself. A brand that sets `--font-sans-tracking` keeps it, and Inter keeps its tracking on Android too.
+- **A first heading and an intro header under Android's glass bar** ([List](/react-native/components/list)): asked for by a teammate. The glass bar's foot of 5 (0.152.0) took a screen's first heading 6 up, 21 under the bar's circles where iOS's stands 26 under its buttons. `usePageMetrics()`'s `headingTop` on Android is now `--page-heading-top-android` (21) and `introTop` `--page-intro-top-android` (13): as far under the circles as iOS's under its buttons.
+- **Android's elevated card** ([Card](/react-native/components/card)): asked for by a teammate, Material's level 1 (two layers, 30% and 15% black, 1 down) reading too heavy. Telegram's cards carry no shadow, and what floats in it (its glass bar's circles and chips) a soft one; the elevated card is now lifted by that one, 2.33 down, 8 soft, 8.6% of a dark gray, as iOS's lifted card. At night both take 30% black.
+- **Android's date wheels** ([DatePicker](/react-native/components/date-picker)): asked for by a teammate. `display="wheels"` on Android was Material's spinner: three rows of 48 in 20, the middle one between two 2dp lines in the outline's gray, the others at 38%. It is now Telegram's wheels (its NumberPicker, as its birthday picker sets it): five rows of 54 in Regular 18, the middle one between two 2dp lines in the accent, the rows away from it in the ink, faded as its edges fade them (68% a row away, 29% two) and squeezed toward the middle (90% and 56% tall), so a date of birth reads as iOS's wheels do. The wheels are 270 tall.
+- **A field row's text on Android** ([Field](/react-native/components/field)): asked for by a teammate. A field alone in its row (`Field row hideLabel`) started its text 22 from the card's edge and a field under its label 21, off the card's header and the words under the card at 20. Both now start on that line, 20 in, as Telegram's EditTextCell and TextInfoPrivacyCell share one.
+- **A row's More on Android** ([List](/react-native/components/list)): asked for by a teammate. A row's More was a 20 glyph in a 40 box, its middle 41 from the card's edge. It is now Telegram's member row's (ManageChatUserCell): a 60 slot at the card's end, the dots 24 in its middle, 30 from the card's edge.
+
+---
+
 ## @plexui/react-native 0.154.2 (2026-12-07)
 
 ### Fixed

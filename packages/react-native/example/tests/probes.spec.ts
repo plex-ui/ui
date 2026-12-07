@@ -607,10 +607,12 @@ for (const platform of ["ios", "android"] as const) {
     // gutter, contentTop, contentEnd, bottom (no safe area on the web), floatGap, floatBottom, headingTop, introTop, introEnd,
     // listGutter (Android Telegram's settings cards 12 from the screen's sides, iOS the gutter)
     // contentTop: iOS 16, Android 4 (Telegram's first card 4 under its bar)
-    const [gap, end, lists, top] = platform === "ios" ? [8, 34, 16, 16] : [16, 16, 12, 4]
-    expect(alone).toEqual([16, top, 48, 48, gap, gap, 16, 8, 24, lists])
+    // headingTop and introTop: iOS 16 and 8 under its bar (26 and 18 under its buttons), Android 21 and 13 (as far under
+    // the glass bar's circles, its foot 5)
+    const [gap, end, lists, top, heading, intro] = platform === "ios" ? [8, 34, 16, 16, 16, 8] : [16, 16, 12, 4, 21, 13]
+    expect(alone).toEqual([16, top, 48, 48, gap, gap, heading, intro, 24, lists])
     expect(barGap).toBe(gap)
-    expect(tab).toEqual([16, top, end, barTop + end, gap, barTop + gap, 16, 8, 24, lists])
+    expect(tab).toEqual([16, top, end, barTop + end, gap, barTop + gap, heading, intro, 24, lists])
     // Two floating actions win over nothing: the content ends over their top
     expect(actions.slice(2, 4)).toEqual([end, actionsTop + end])
     // An app's own numbers through its brand tokens
@@ -1937,7 +1939,8 @@ test("a tab's badge stands on its icon's top end corner as Telegram's counter, t
 
 /**
  * A row whose menu picks an option (items with `checked`) ends as a Select in a row: iOS 26's menu picker chevrons
- * after the value, in an 8.5 by 22 box; Android the value alone. A menu of actions keeps More in a 44 box.
+ * after the value, in an 8.5 by 22 box; Android the value alone. A menu of actions keeps More in a 44 box, on Android
+ * Telegram's 60 slot at the card's end.
  */
 for (const platform of ["ios", "android"] as const) {
   test(`a row's menu of options ends as a picker, a menu of actions with More (${platform})`, async ({ page }) => {
@@ -1951,6 +1954,17 @@ for (const platform of ["ios", "android"] as const) {
     } else expect(picker).toHaveLength(0)
     expect(actions).toHaveLength(1)
     expect(actions[0]).toBeGreaterThan(30)
+    if (platform === "android") {
+      // Telegram's member row: a 60 slot at the card's end, the dots 24 in its middle, 30 from the card's edge
+      const more = await page.getByTestId("actions-row").evaluate((row) => {
+        const svg = row.querySelector("svg")!.getBoundingClientRect()
+        const card = row.closest('[data-testid="menu-rows"]')!.getBoundingClientRect()
+        return { slot: row.querySelector("svg")!.parentElement!.getBoundingClientRect().width, size: svg.height, fromEdge: card.right - (svg.left + svg.width / 2) }
+      })
+      expect(more.slot).toBeCloseTo(60, 0)
+      expect(more.size).toBeCloseTo(24, 0)
+      expect(more.fromEdge).toBeCloseTo(30, 0)
+    }
     await expect(page.getByTestId("picker-row").getByText("Light", { exact: true })).toBeVisible()
   })
 }
@@ -4004,7 +4018,8 @@ async function wheelRows(page: Page, id: string) {
     }
     return found
   })
-  const row = (await page.getByTestId(id).evaluate((column) => column.getBoundingClientRect().height)) > 180 ? 32 : 48
+  // iOS's rows 32 apart (its wheels 216 or 202 tall), Android's 54 (five, 270)
+  const row = (await page.getByTestId(id).evaluate((column) => column.getBoundingClientRect().height)) > 250 ? 54 : 32
   const byPlace = new Map<number, { label: string; disabled: boolean }>()
   // The rows stand in the ink under the scroll's mask, a row that cannot be chosen in a lighter tone of it
   for (const found of rows) byPlace.set(Math.round(found.place / row), { label: found.label, disabled: found.alpha < 0.9 })
@@ -4015,7 +4030,7 @@ async function wheelRows(page: Page, id: string) {
 async function turnWheel(page: Page, id: string, rows: number) {
   await page.getByTestId(id).evaluate((column, by) => {
     const scroller = column.firstElementChild as HTMLElement
-    const row = column.getBoundingClientRect().height > 180 ? 32 : 48
+    const row = column.getBoundingClientRect().height > 250 ? 54 : 32
     scroller.scrollTop += by * row
   }, rows)
   await page.waitForTimeout(900)
@@ -4469,6 +4484,8 @@ test(`a content-height sheet keeps its fullest height while its search leaves fe
 test(`a sheet's search stands at the top of its content on Android, under the title`, async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("sheet-search-open").click()
+  // Once the sheet has come up
+  await settledBox(page, "sheet-search-field")
   const [title, field, first] = await Promise.all([
     page.getByTestId("sheet-search").getByText("Cities", { exact: true }).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
     box(page, "sheet-search-field"),
@@ -7348,3 +7365,13 @@ for (const platform of ["ios", "android"] as const) {
     await expect(field.first()).toHaveValue("Zanzibar")
   })
 }
+
+test("Android's Roboto is untracked, as Telegram's; the kit's Inter and a brand's own tracking are kept", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("track-roboto").scrollIntoViewIfNeeded()
+  const spacing = (id: string) => page.getByTestId(id).evaluate((node) => parseFloat(getComputedStyle(node).letterSpacing) || 0)
+  expect(await spacing("track-roboto")).toBe(0)
+  expect(await spacing("track-system")).toBe(0)
+  expect(await spacing("track-inter")).toBeLessThan(0)
+  expect(await spacing("track-own")).toBeLessThan(0)
+})

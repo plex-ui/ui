@@ -93,11 +93,11 @@ export function useInList() {
 
 /** The corners of Android's card of rows. */
 const ANDROID_CARD_RADIUS = 16
-/** The end of an Android row (where its control stands), and a message row's or a field row's start: 21dp in. */
+/** The end of an Android row (where its control stands), and a message row's start: 21dp in. */
 const ANDROID_INSET = 21
 /**
- * Where an Android settings row's words, a section's header and the divider under a row start: 20dp in from the
- * card's edge, Telegram's TextCell and HeaderCell (`leftPadding`, `padding`).
+ * Where an Android settings row's words, a field row's text, a section's header and the divider under a row start:
+ * 20dp in from the card's edge, Telegram's TextCell and HeaderCell (`leftPadding`, `padding`).
  */
 const ANDROID_TEXT_INSET = 20
 // A picture (an avatar, a round icon) 16 in, the words 14 past it: Telegram's choice row in a sheet (a 42 at 16, words at 72)
@@ -1085,8 +1085,9 @@ export function ListItem({
     onMenuOpenChange?.(next)
   }
   // A menu of options is a picker, marked as a Select at the row's end; a menu of actions draws More
-  const more = menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} />
   const message = layout === "message"
+  const more =
+    menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} slot={theme.isAndroid && !message} />
   // A message row's own `trailing` (its pictures), measured: centred on the head's line, what overhangs the line is
   // room the words under it keep clear of
   const [trailingHeight, setTrailingHeight] = useState(0)
@@ -1374,17 +1375,23 @@ export function ListItem({
  * The More at the end of a row that opens a menu: the platform's dots in a secondary ghost IconButton's box and color,
  * drawn only, since the row is the button
  */
-function MoreMark({ disabled }: { disabled: boolean }) {
+function MoreMark({ disabled, slot = false }: { disabled: boolean; slot?: boolean }) {
   const theme = useTheme()
   const box = buttonMetrics(theme, "md", "round", true)
   const color = buttonColors(theme, "secondary", "ghost", disabled, false).text
   const Dots = theme.isAndroid ? DotsVertical : DotsHorizontal
+  // Android's row (Telegram's member row, ManageChatUserCell): a 60 slot at the card's end, out to its edge over the
+  // row's 21, the dots 24 in its middle, 30 from the edge
+  const style = slot ? { width: ANDROID_MORE_SLOT, marginEnd: -ANDROID_INSET } : { width: box.height }
   return (
-    <View pointerEvents="none" style={{ width: box.height, height: box.height, alignItems: "center", justifyContent: "center" }}>
-      <Dots size={box.iconSize} color={color} />
+    <View pointerEvents="none" style={[style, { height: box.height, alignItems: "center", justifyContent: "center" }]}>
+      <Dots size={slot ? 24 : box.iconSize} color={color} />
     </View>
   )
 }
+
+/** Telegram's slot for a row's More at its end: 60 wide, the dots in its middle. */
+const ANDROID_MORE_SLOT = 60
 
 /**
  * The mark of a row whose menu picks one of its options, as a Select at a row's end: iOS's menu picker chevrons, 8.5
@@ -1481,11 +1488,12 @@ export function ListStackedRow({ label, description, error, disabled = false, ac
   // iOS: a row with words under its value (a description or an error) keeps the insets of a row with text, 12, as
   // the web's phone rows do; an error stands 4 under the value and the value 4 under the label
   const texted = description != null || error != null
-  // Android: a field alone in its row (no label, no words under it) is the reference's card input, 17 above and below
-  // and 22 in; with words under it 15 above and below
+  // Android: a field alone in its row (no label, no words under it) is the reference's card input, 17 above and below;
+  // with words under it 15 above and below. Its text stands on the rows' text line, 20 in, as the card's header and
+  // the words under the card (Telegram's EditTextCell and TextInfoPrivacyCell on one line)
   const alone = android && hidden && !texted
   const plain = usePlainRows()
-  const inset = android ? (alone ? 22 : ANDROID_INSET) : iosRowInset(theme, plain)
+  const inset = android ? ANDROID_TEXT_INSET : iosRowInset(theme, plain)
   const padding = android
     ? alone ? 17 : hidden ? 15 : 10
     : texted ? theme.length("--field-row-text-padding-block", 12) : hidden ? (theme.length("--field-row-min-height", 52) - rowLine) / 2 : theme.length("--field-row-above-padding-block", 13)

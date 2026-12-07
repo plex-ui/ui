@@ -250,6 +250,8 @@ export const elevationShadow = {
   bar: "0 2px 8px rgba(0, 0, 0, 0.06)",
   /** The same over a dark screen, where a light shadow does not show: the controls stand apart by their fill. */
   barDark: "0 2px 8px rgba(0, 0, 0, 0.3)",
+  /** What floats on Android's glass bar (its circles and chips, Telegram's): 2.33dp down, 8dp soft, 8.6% of a dark gray. */
+  glass: "0 2.33px 8px rgba(51, 51, 51, 0.086)",
   /** Level 1: an elevated card. */
   level1: "0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px 1px rgba(0, 0, 0, 0.15)",
   level2: "0 2px 6px 2px rgba(0, 0, 0, 0.15), 0 1px 2px rgba(0, 0, 0, 0.3)",
@@ -323,6 +325,16 @@ export function mix(color: string, base: string, amount: number): string {
  */
 export function barSurface(material: MaterialColors, scheme: "light" | "dark"): string {
   return scheme === "dark" ? material.surfaceContainerHigh : material.surfaceContainerLowest
+}
+
+/**
+ * The shadow of what lies over something else (an elevated card, a picture laid over a card), the one `Card
+ * variant="elevated"` takes: on iOS a floating control's soft one (2 down, 8 across, 6% black), on Android what floats
+ * on its glass bar (2.33 down, 8 soft), at night on both 30% black.
+ */
+export function elevatedShadow(theme: Pick<Theme, "isAndroid" | "scheme">): string {
+  if (theme.scheme === "dark") return elevationShadow.barDark
+  return theme.isAndroid ? elevationShadow.glass : elevationShadow.bar
 }
 
 /** The shadow under a bar's control on Android, by scheme. */

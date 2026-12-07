@@ -45,9 +45,11 @@ export type PageMetricsOptions = {
  * `gutter` iOS `--page-gutter` (16, 20 from 414pt, iOS's layout margin) and Android `--page-gutter-android` (16,
  * Material's compact margin); `listGutter` a screen of lists' cards, Android `--page-list-gutter-android` (12, Telegram's
  * settings cards), iOS the gutter; `contentTop` iOS `--page-content-padding-top` (16) and Android
- * `--page-content-padding-top-android` (4: Telegram's first card 4 under its bar, 9 under the bar's circles); `headingTop` `--page-heading-top` (16 on
- * both, a screen's first heading under a compact bar); `introTop` `--page-intro-top` (8, an IntroHeader's symbol's
- * drawing about 24 under the bar's buttons) and `introEnd` `--page-intro-end` (24, the content under the header);
+ * `--page-content-padding-top-android` (4: Telegram's first card 4 under its bar, 9 under the bar's circles); `headingTop`
+ * iOS `--page-heading-top` (16, a screen's first heading under a compact bar, 26 under its buttons) and Android
+ * `--page-heading-top-android` (21, as far under the glass bar's circles, its foot 5); `introTop` iOS `--page-intro-top`
+ * (8, an IntroHeader's symbol's drawing about 24 under the bar's buttons) and Android `--page-intro-top-android` (13, as
+ * far under the circles) and `introEnd` `--page-intro-end` (24, the content under the header);
  * `contentEnd` over nothing
  * `--page-content-padding-bottom` (48), over a tab bar or floating actions iOS `--page-bar-soft-bottom-reach` (34,
  * where a bottom bar's soft edge starts) and Android `--page-content-end-android` (16); `floatGap` the tab bar's
@@ -73,8 +75,9 @@ export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): Pa
     gutter: android ? theme.length("--page-gutter-android", 16) : theme.length("--page-gutter", 16),
     listGutter: android ? theme.length("--page-list-gutter-android", 12) : theme.length("--page-gutter", 16),
     contentTop: android ? theme.length("--page-content-padding-top-android", 4) : theme.length("--page-content-padding-top", 16),
-    headingTop: theme.length("--page-heading-top", 16),
-    introTop: theme.length("--page-intro-top", 8),
+    // On Android as far under the bar's circles as iOS's under its buttons (its bar's foot 5, iOS's 10)
+    headingTop: android ? theme.length("--page-heading-top-android", 21) : theme.length("--page-heading-top", 16),
+    introTop: android ? theme.length("--page-intro-top-android", 13) : theme.length("--page-intro-top", 8),
     introEnd: theme.length("--page-intro-end", 24),
     contentEnd,
     bottom: (under ?? Math.max(0, insets.bottom)) + contentEnd,

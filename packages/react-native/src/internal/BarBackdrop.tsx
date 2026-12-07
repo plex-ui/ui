@@ -1,5 +1,5 @@
 import { Animated, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
-import { barSurface, withAlpha } from "../theme/material"
+import { barSurface, elevationShadow, withAlpha } from "../theme/material"
 import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
 import { blurModule } from "./optional"
@@ -85,7 +85,7 @@ export function useAndroidGlass(kind: "bar" | "tabs", base?: string): ViewStyle 
           rim: 0.55,
           top: dark ? "rgba(255, 255, 255, 0.125)" : "#FFFFFF",
           bottom: dark ? "rgba(255, 255, 255, 0.078)" : "#FFFFFF",
-          shadow: dark ? null : "0 2.33px 8px rgba(51, 51, 51, 0.086)",
+          shadow: dark ? null : elevationShadow.glass,
         }
       : {
           alpha: 0.76,

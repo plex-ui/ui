@@ -41,7 +41,7 @@ export type WheelColumn = {
 
 export type WheelsProps = {
   columns: WheelColumn[]
-  /** The wheels' height. @default 202 on iOS (a compact time picker's popover), 144 on Android */
+  /** The wheels' height. @default 202 on iOS (a compact time picker's popover), 270 on Android (five rows of 54) */
   height?: number
   /** iOS: the band's inset from the wheels' sides. @default 20 */
   bandInset?: number
@@ -50,9 +50,18 @@ export type WheelsProps = {
   testID?: string
 }
 
-/** iOS: a row of UIDatePicker's wheels, 32 apart (the band of iOS 27.2, 32 tall). Android: a NumberPicker's 48dp rows. */
+/** iOS: a row of UIDatePicker's wheels, 32 apart (the band of iOS 27.2, 32 tall). Android: Telegram's NumberPicker's 54dp rows. */
 export const IOS_WHEEL_ROW = 32
-export const ANDROID_WHEEL_ROW = 48
+export const ANDROID_WHEEL_ROW = 54
+/** Android's rows by their distance from the band, as Telegram's NumberPicker draws its five: the faded edges (90% over
+ * the 126dp each side of the middle 18) and a row squeezed as it nears the wheel's edge, drawn toward the middle. */
+const ANDROID_ROWS = {
+  distance: [-2.5, -2, -1, 0, 1, 2, 2.5],
+  opacity: [0, 0.29, 0.68, 1, 0.68, 0.29, 0],
+  scaleX: [0.8, 0.91, 0.98, 1, 0.98, 0.91, 0.8],
+  scaleY: [0, 0.56, 0.9, 1, 0.9, 0.56, 0],
+  shift: [-18, -7.9, -1.8, 0, 1.8, 7.9, 18],
+}
 
 /** The rows a wheel draws each side of the one at its band (and of its value's): the rest are room in its scroll. */
 const DRAWN = 12
@@ -66,9 +75,9 @@ const mod = (value: number, size: number) => ((value % size) + size) % size
 /**
  * The wheels of a time (or date) picker. On iOS UIDatePicker's `.wheels` as iOS 27.2 draws them in a compact time
  * picker's popover: rows 32 apart in Regular 22, a 32 band of the ink at 7% across the columns 20 in from the sides,
- * the rows on the band in the ink and the others in its 35% gray, turning away like a cylinder's. On Android the
- * spinner mode of its DatePicker and TimePicker: three 48dp rows, the middle one between two lines in the ink, the
- * others faded. A wheel stops on a row; a tap on a row turns it there; VoiceOver and TalkBack turn it one row at a time.
+ * the rows on the band in the ink and the others in its 35% gray, turning away like a cylinder's. On Android Telegram's
+ * wheels (its NumberPicker, as its birthday and schedule pickers set it): five rows of 54 in Regular 18, the middle one
+ * between two 2dp lines in the accent, the rows away from it in the ink faded and squeezed toward the middle. A wheel stops on a row; a tap on a row turns it there; VoiceOver and TalkBack turn it one row at a time.
  * A turning column (`cyclic`) runs on round; a row that cannot be chosen stands in a lighter tone, and a wheel stopped
  * on one turns back as the picker sets the value it allows.
  */
@@ -76,7 +85,7 @@ export function Wheels({ columns, height: heightProp, bandInset = 20, disabled =
   const theme = useTheme()
   const android = theme.isAndroid
   const row = android ? ANDROID_WHEEL_ROW : IOS_WHEEL_ROW
-  const height = heightProp ?? (android ? row * 3 : 202)
+  const height = heightProp ?? (android ? row * 5 : 202)
   const ink = android ? theme.material.onSurface : theme.colors.text
   const band = (height - row) / 2
   // Columns wider than the room narrow in step, so the wheels keep inside the band
@@ -89,14 +98,14 @@ export function Wheels({ columns, height: heightProp, bandInset = 20, disabled =
   const fit = room > 0 ? Math.min(1, (room - 2 * (android ? 0 : bandInset)) / total) : 1
   return (
     <View style={[styles.wheels, { height }]} testID={testID} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
-      {/* The band: the ink at 7% (12% at night) on iOS, two lines on Android */}
+      {/* The band: the ink at 7% (12% at night) on iOS, two lines in the accent on Android */}
       <View
         pointerEvents="none"
         style={[
           styles.band,
           { top: band, height: row },
           android
-            ? { borderTopWidth: 2, borderBottomWidth: 2, borderColor: theme.material.outline, left: 0, right: 0 }
+            ? { borderTopWidth: 2, borderBottomWidth: 2, borderColor: theme.material.primary, left: 0, right: 0 }
             : { left: bandInset, right: bandInset, borderRadius: 8, backgroundColor: withAlpha(ink, theme.scheme === "dark" ? 0.12 : 0.07) },
         ]}
       />
@@ -266,8 +275,9 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, row, count, cyclic])
   const textAlign = align === "start" ? "left" : align === "end" ? "right" : "center"
-  const fontSize = android ? 20 : 22
-  // A row's look by its distance from the band: it turns away and fades as on a cylinder (iOS); Android fades it. Made
+  const fontSize = android ? 18 : 22
+  // A row's look by its distance from the band: it turns away and fades as on a cylinder (iOS); Android fades and
+  // squeezes it toward the middle. Made
   // once for each row, so a wheel drawn again (its picker's screen changing) keeps its rows' animations
   const [looks] = useState(() => new Map<string, ReturnType<typeof makeLook>>())
   const rowStyle = (position: number) => {
@@ -278,15 +288,20 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
   }
   const makeLook = (position: number) => {
     const distance = Animated.divide(Animated.subtract(offset, position * row), row)
+    if (android) {
+      const by = (outputRange: number[]) => distance.interpolate({ inputRange: ANDROID_ROWS.distance, outputRange, extrapolate: "clamp" })
+      return {
+        opacity: by(ANDROID_ROWS.opacity),
+        transform: [{ translateY: by(ANDROID_ROWS.shift) }, { scaleX: by(ANDROID_ROWS.scaleX) }, { scaleY: by(ANDROID_ROWS.scaleY) }],
+      }
+    }
     return {
-      opacity: distance.interpolate({ inputRange: [-3, -1, 0, 1, 3], outputRange: [0.25, android ? 0.6 : 0.85, 1, android ? 0.6 : 0.85, 0.25], extrapolate: "clamp" }),
-      transform: android
-        ? []
-        : [
-            { perspective: 600 },
-            { rotateX: distance.interpolate({ inputRange: [-4, 4], outputRange: ["72deg", "-72deg"], extrapolate: "clamp" }) },
-            { scale: distance.interpolate({ inputRange: [-3, 0, 3], outputRange: [0.9, 1, 0.9], extrapolate: "clamp" }) },
-          ],
+      opacity: distance.interpolate({ inputRange: [-3, -1, 0, 1, 3], outputRange: [0.25, 0.85, 1, 0.85, 0.25], extrapolate: "clamp" }),
+      transform: [
+        { perspective: 600 },
+        { rotateX: distance.interpolate({ inputRange: [-4, 4], outputRange: ["72deg", "-72deg"], extrapolate: "clamp" }) },
+        { scale: distance.interpolate({ inputRange: [-3, 0, 3], outputRange: [0.9, 1, 0.9], extrapolate: "clamp" }) },
+      ],
     }
   }
   // VoiceOver, TalkBack and the arrow keys turn it a row on or back (round, when it turns round)
@@ -305,7 +320,8 @@ function Wheel({ column, row, height, ink, disabled, turned, testID }: { column:
     for (let position = Math.max(0, around - DRAWN); position <= Math.min(rows - 1, around + DRAWN); position += 1) drawn.add(position)
   }
   const positions = [...drawn].sort((a, b) => a - b)
-  const grayAlpha = android ? 0.38 : 0.35
+  // Android's rows stand in the ink, faded by their distance alone
+  const grayAlpha = android ? 1 : 0.35
   const gray = withAlpha(ink, grayAlpha)
   // In a browser the rows are drawn once, in the ink, and the scroll is masked to the gray outside the band: a mask
   // on the scroll stands still as its rows move, where a copy in the band, moved from the scroll's events, lagged it

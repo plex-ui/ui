@@ -1,6 +1,7 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react"
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import { Pressable } from "../../internal/Pressable"
+import { IconDefaultsProvider } from "../Icon/createIcon"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Glass } from "../../internal/Glass"
 import { useRipple } from "../../internal/ripple"
@@ -60,6 +61,14 @@ export type DialogProps = {
    * button's text on Android), for an app whose main actions are in its ink. @default "accent"
    */
   actionColor?: "accent" | "primary"
+  /**
+   * `system`: the look of the system's own prompt (a permission's: location, notifications, the camera). On Android the
+   * prompt of Android 12 and later (GrantPermissionsActivity): `image` (the permission's icon) 32 in the accent in the
+   * middle over a centered 20 Medium title, the answers top to bottom in the order given as one rounded group of
+   * full-width tonal buttons (56 tall, 4 apart, corners 12 at the group's ends and 4 between), 28 corners. On iOS the
+   * alert, as iOS draws its own prompts. @default "default"
+   */
+  variant?: "default" | "system"
   testID?: string
 }
 
@@ -83,7 +92,7 @@ export function Dialog({ actionColor = "accent", ...props }: DialogProps) {
   )
 }
 
-function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, testID }: Omit<DialogProps, "actionColor">) {
+function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", testID }: Omit<DialogProps, "actionColor">) {
   const theme = useTheme()
   const close = () => onOpenChange(false)
   const run = (action: DialogAction) => {
@@ -115,9 +124,15 @@ function DialogView({ open, onOpenChange, title, description, image, actions = [
   if (theme.isAndroid) {
     return (
       <AndroidFrame open={open} onClose={close} dismissible={dismissible ?? true} a11y={a11y} testID={testID}>
-        <AndroidDialog theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids} layout={mobileLayout}>
-          {children}
-        </AndroidDialog>
+        {variant === "system" ? (
+          <AndroidSystemPrompt theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids}>
+            {children}
+          </AndroidSystemPrompt>
+        ) : (
+          <AndroidDialog theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids} layout={mobileLayout}>
+            {children}
+          </AndroidDialog>
+        )}
       </AndroidFrame>
     )
   }
@@ -611,6 +626,88 @@ function AndroidDialogButton({ theme, action, run, onWidth }: { theme: Theme; ac
   )
 }
 
+/**
+ * Android's own permission prompt (12 and later, PermissionController's grant_permissions_material3): 24 inside, the
+ * icon 32 in the accent 12 over the centered title (the window title's 20, Medium), an app's words 18 under it in 16; the
+ * answers top to bottom, each full width 24 in, at least 56 tall, 4 apart (2 over and under each), Medium 14 in the
+ * text color on the tonal accent, the group's ends rounded 12 and its joins 4, 22 under the last; the window's 28 corners.
+ */
+function AndroidSystemPrompt({ theme, title, description, image, actions, run, ids, children }: PanelProps) {
+  const m = theme.material
+  const { width: screen } = useWindowDimensions()
+  // The dialog window's 95% of a phone's width, less its insets: 16 from the screen's sides, at most 560
+  const width = Math.min(screen - 32, 560)
+  return (
+    <View style={[styles.android, styles.system, { width, backgroundColor: androidDialogBackground(theme) }]}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.systemText} bounces={false}>
+        {image != null ? (
+          <View style={styles.systemIcon}>
+            <IconDefaultsProvider size={32} color={m.primary}>
+              {image}
+            </IconDefaultsProvider>
+          </View>
+        ) : null}
+        {title != null ? (
+          <Text nativeID={ids.title} color={m.onSurface} accessibilityRole="header" style={[styles.systemTitle, theme.font("medium")]}>
+            {title}
+          </Text>
+        ) : null}
+        {description != null ? (
+          <Text nativeID={ids.description} color={m.onSurfaceVariant} style={[styles.systemMessage, title == null ? null : { marginTop: 18 }]}>
+            {description}
+          </Text>
+        ) : null}
+        {children != null ? <View style={styles.androidContent}>{children}</View> : null}
+      </ScrollView>
+      {actions.length ? (
+        <View style={styles.systemActions}>
+          {actions.map((action, index) => (
+            <AndroidSystemAnswer key={index} theme={theme} action={action} run={run} first={index === 0} last={index === actions.length - 1} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/** One answer of Android's permission prompt: a full-width tonal button, its corners by its place in the group. */
+function AndroidSystemAnswer({ theme, action, run, first, last }: { theme: Theme; action: DialogAction; run: (action: DialogAction) => void; first: boolean; last: boolean }) {
+  const m = theme.material
+  const press = withAlpha(m.onSurface, 0.1)
+  const nativeRipple = Platform.OS === "android"
+  const ripple = useRipple(press, !nativeRipple, theme.reducedMotion)
+  const outer = 12
+  const inner = 4
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!action.disabled }}
+      disabled={action.disabled}
+      onPress={() => run(action)}
+      onPressIn={nativeRipple ? undefined : ripple.start}
+      onPressOut={nativeRipple ? undefined : ripple.end}
+      android_ripple={nativeRipple ? { color: press, foreground: true } : undefined}
+      testID={action.testID}
+      style={[
+        styles.systemAnswer,
+        {
+          backgroundColor: m.primaryContainer,
+          opacity: action.disabled ? 0.5 : 1,
+          borderTopLeftRadius: first ? outer : inner,
+          borderTopRightRadius: first ? outer : inner,
+          borderBottomLeftRadius: last ? outer : inner,
+          borderBottomRightRadius: last ? outer : inner,
+        },
+      ]}
+    >
+      {ripple.layer}
+      <Text color={m.onSurface} style={[styles.systemLabel, theme.font("medium")]}>
+        {action.label}
+      </Text>
+    </Pressable>
+  )
+}
+
 /** The space between dialog buttons, in a row and stacked. */
 const GAP = 8
 
@@ -660,4 +757,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   androidLabel: { fontSize: 16, lineHeight: 20, textAlign: "center" },
+  system: { borderRadius: 28 },
+  systemText: { padding: 24, alignItems: "stretch" },
+  systemIcon: { alignSelf: "center", width: 32, height: 32, alignItems: "center", justifyContent: "center", marginBottom: 12 },
+  systemTitle: { fontSize: 20, lineHeight: 24, textAlign: "center" },
+  systemMessage: { fontSize: 16, lineHeight: 20, textAlign: "center" },
+  systemActions: { paddingBottom: 22 },
+  systemAnswer: { minHeight: 56, marginHorizontal: 24, marginVertical: 2, paddingHorizontal: 16, paddingVertical: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  systemLabel: { fontSize: 14, lineHeight: 20, textAlign: "center" },
 })

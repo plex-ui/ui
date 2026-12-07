@@ -116,6 +116,7 @@ iOS calls its sheets dialogs too; for a sheet use [Bottom Sheet](/react-native/c
   { prop: "children", type: "ReactNode", description: "Content between the text and the actions, as a text field" },
   { prop: "mobileLayout", type: '"inline" | "stacked"', description: "stacked stacks the actions and inline keeps them in a row, on iOS and Android. By default on iOS two stand side by side while their labels fit on one line, else they stack, and three or more stack; on Android the buttons stand in a row while they fit, else they stack" },
   { prop: "actionColor", type: '"accent" | "primary"', default: '"accent"', description: "The preferred action's color: the accent, or the primary (the text color, black in light, as a brand without a tint does)" },
+  { prop: "variant", type: '"default" | "system"', default: '"default"', description: "system is the look of the system's own prompt (a permission's: location, notifications, the camera). On Android the prompt of Android 12 and later: image (the permission's icon) 32 in the accent in the middle over a centered Medium 20 title, the answers top to bottom in the order given, full-width tonal buttons 56 tall and 4 apart as one group (corners 12 at its ends, 4 between), 28 corners. On iOS the alert, as iOS draws its own prompts" },
   { prop: "dismissible", type: "boolean", default: "true on Android, false on iOS", description: "A tap outside, Android's back and Escape close it, as Android's dialogs do and an iOS alert does not" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
