@@ -468,6 +468,21 @@ test("Android's hint keeps the app's Buttons (a loading one takes no press) and 
   expect(frame.height).toBeGreaterThan(20)
 })
 
+test("Android's bar search is Telegram's: its words 18, 18 in from the glass capsule, no glyph of their own", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("swap-toggle").scrollIntoViewIfNeeded()
+  await page.getByTestId("swap-toggle").click()
+  const input = page.getByTestId("swap-bar").getByRole("textbox", { name: "Search mail" })
+  await expect(input).toHaveCount(1)
+  await page.waitForTimeout(600)
+  const look = await input.evaluate((element) => {
+    let box = element as HTMLElement
+    while (box.parentElement && getComputedStyle(box).borderTopLeftRadius === "0px") box = box.parentElement
+    return { start: element.getBoundingClientRect().x - box.getBoundingClientRect().x, height: box.getBoundingClientRect().height, size: getComputedStyle(element).fontSize, glyphs: box.querySelectorAll("svg").length }
+  })
+  expect(look).toEqual({ start: 18, height: 46, size: "18px", glyphs: 0 })
+})
+
 test("Android's search field is Telegram's glass pill: 40 tall with words in it, its clear button inside", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "fields" })
   const field = page.getByTestId("input-search")

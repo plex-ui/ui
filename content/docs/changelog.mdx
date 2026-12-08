@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.166.0 (2026-12-08)
+
+### Fixed
+
+- **Android's bar search sets its words 18 in** ([Toolbar](/react-native/components/toolbar)): asked for by a teammate (`android-search-field`). A field in a bar or in the row under it set its words 20 in from its glass capsule, where its page and Telegram's search field (`ActionBarMenuItem`) have them 18 in. The words stay 18 (Telegram's `searchField` text size) with the hint at 38% of the text color (#A8A8A8 on white). The field draws no magnifier of its own, as Telegram's; a `startAdornment` an app gives it still stands 12 in, the words 12 past it.
+
+---
+
 ## @plexui/react-native 0.165.0 (2026-12-08)
 
 ### Changed

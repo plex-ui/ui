@@ -749,11 +749,12 @@ export function InputField({
   // Android's search fields keep their clear button in place and show it with the text
   const androidClear = (search || barSearch) && !!onClear && !disabled && !readOnly
   // A 24dp icon stands 12 in, the text 12 past it (48 in); otherwise the text is 14 in (the outlined field), 21 in a
-  // card's bare field, or 20 in a bar's search field. Android's search field keeps its text 48 from the end
+  // card's bare field, or 18 in a bar's search field on Android (20 on iOS). Android's search field keeps its text 48 from the end
   // (at a row's end the row sets the edge: a bare field keeps 14)
   // A ghost value that starts a row's column, or (Android) stands at the row's end, has the row's insets for its own
   const flush = fillsRow && variant === "ghost" && (rowEnd?.align === "start" || (theme.isAndroid && valueAtEnd))
-  const edge = barField && !search ? 20 : stacked || flush ? 0 : fillsRow && variant === "ghost" ? 14 : look.gutter
+  // Android's bar search is Telegram's (ActionBarMenuItem's search field): its words 18 in, with no glyph of their own
+  const edge = barField && !search ? (theme.isAndroid ? look.gutter : 20) : stacked || flush ? 0 : fillsRow && variant === "ghost" ? 14 : look.gutter
   const endEdge = search ? 48 : edge
   const sides: ViewStyle | null = theme.isAndroid
     ? stacked
