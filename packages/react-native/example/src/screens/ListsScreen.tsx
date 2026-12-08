@@ -27,7 +27,7 @@ export function ListsScreen() {
           <ListItem label="Language" leading={<Globe />} leadingColor={theme.color("--color-background-info-solid")} value="English" onPress={() => setOpened("language")} />
           <ListItem label="Dark mode" leading={<Moon />} leadingColor={theme.color("--color-background-discovery-solid")} trailing={<Switch checked={dark} onCheckedChange={setDark} accessibilityLabel="Dark mode" />} />
           <ListItem label="Privacy" description="Who can see your profile" leading={<LockKeyHole />} leadingColor={theme.color("--color-background-success-solid")} onPress={() => setOpened("privacy")} />
-          <ListItem label="Beta" trailing={<Badge color="info">New</Badge>} onPress={() => setOpened("beta")} />
+          <ListItem label="Beta" trailing={<Badge color="info">New</Badge>} onPress={() => setOpened("beta")} testID="row-beta" />
           <ListItem label="Screen Time" description="Managed by your organization" disabled onPress={() => {}} />
         </List>
         <List>

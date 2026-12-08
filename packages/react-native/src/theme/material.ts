@@ -241,14 +241,16 @@ export function androidClearOver(color: string, strength?: number): { fill: stri
   const deeper = Math.min(1, alpha + 0.1)
   const layer = alpha >= 1 ? 0.1 : (deeper - alpha) / (1 - alpha)
   const mixed = [0, 1, 2].map((i) => Math.round([r, g, b][i] * alpha + c[i] * (1 - alpha)))
+  const label = perceived(mixed[0], mixed[1], mixed[2]) > 0.72 ? "#000000" : "#FFFFFF"
   const rim =
     brightness < 0.721
       ? "inset 0 0.55px 0 rgba(255, 255, 255, 0.157), inset 0 -0.55px 0 rgba(255, 255, 255, 0.078)"
       : `inset 0 0.55px 0 #FFFFFF, inset 0 -0.55px 0 #FFFFFF, ${elevationShadow.glass}`
   return {
     fill: alpha >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`,
-    pressed: light ? "rgba(0, 0, 0, 0.1)" : `rgba(${r}, ${g}, ${b}, ${Math.round(layer * 1000) / 1000})`,
-    label: perceived(mixed[0], mixed[1], mixed[2]) > 0.72 ? "#000000" : "#FFFFFF",
+    // An opaque fill (the token at 1) has no deeper tone of its own colour: the press is its label's at 10%
+    pressed: light ? "rgba(0, 0, 0, 0.1)" : alpha >= 1 ? (label === "#000000" ? "rgba(0, 0, 0, 0.1)" : "rgba(255, 255, 255, 0.1)") : `rgba(${r}, ${g}, ${b}, ${Math.round(layer * 1000) / 1000})`,
+    label,
     rim,
   }
 }

@@ -67,7 +67,8 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * a light colour, the colour lifted at 35% over a dark one, between them more saturated and darker at 15%, with the
    * glass's lit rim; its glyph white, black over a light colour. In a bar with content scrolled under it, it goes over
    * to the bar's glass and its ink, as Telegram's header buttons go over to its simple screens' glass. Unset (a photo or
-   * a video under it), the dark circle. A Toolbar's `overColor` reaches its buttons. iOS's clear glass shows what is
+   * a video under it), the dark circle. A Toolbar's `overColor` reaches its buttons; in a `Toolbar.Group` the group's capsule
+   * stands on the Toolbar's, which its items follow over their own. iOS's clear glass shows what is
    * under it itself.
    */
   overColor?: string
@@ -778,7 +779,9 @@ function ButtonBody({
   // Android over a colour with content scrolled under the bar: Telegram's header buttons go over to the glass of the
   // simple screens (ProfileButtonsGlass's simple progress, the header become a bar), so they read over what passes
   // under them: the bar's glass circle and its ink
-  const overColour = overColor ?? bar?.overColor
+  // In a group the capsule is the group's, drawn over the bar's own colour: its items' fill, ink and crossing to the
+  // glass follow that colour, not one of their own
+  const overColour = bar?.inGroup ? bar.overColor : (overColor ?? bar?.overColor)
   const simple = theme.isAndroid && !!bar?.raised && !!overColour
   const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar?.inGroup && !simple
   // In a group's capsule of clear glass (Toolbar.Group's `mobileMaterial`) a neutral item takes the clear label, its

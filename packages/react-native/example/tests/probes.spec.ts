@@ -3897,11 +3897,11 @@ for (const platform of ["ios", "android"] as const) {
     } else {
       // AnimatedContent: the old content out before the new comes in, the new from 92% of its size
       for (const frame of both) expect(frame.tips.explore!.seen).toBeLessThan(0.05)
-      // Caught on its way in, before three quarters: the page reflows under the place each frame, so a busy machine
-      // draws one in 70ms or so, and a frame as it comes is often past half
-      const coming = swap.find((frame) => frame.tips.explore!.seen > 0.05 && frame.tips.explore!.seen < 0.75)!
-      expect(coming.tips.explore!.height).toBeLessThan(explore * 0.99)
-      expect(coming.tips.explore!.height).toBeGreaterThan(explore * 0.9)
+      // Caught on its way in, its size with its fade: one value drives both, so a frame anywhere in it shows where the
+      // size starts (the page reflows under the place each frame, so a busy machine draws one in 100ms or so and the
+      // frames as it comes are few)
+      const coming = swap.find((frame) => frame.tips.explore!.seen > 0.05 && frame.tips.explore!.seen < 0.95)!
+      expect(coming.tips.explore!.height).toBeCloseTo(explore * (0.92 + 0.08 * coming.tips.explore!.seen), 0)
     }
     // Settled within the spring
     const settled = swap.find((frame) => Math.abs(frame.place - (explore + spacing)) < 0.5 && frame.tips.explore!.seen > 0.99)!

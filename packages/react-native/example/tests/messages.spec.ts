@@ -56,6 +56,26 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("tip-popover")).toHaveCount(0)
   })
 
+  // A dismissible card's close is the platform's in a gray circle: iOS 26's TipKit close (30) with its centre at the
+  // centre of the 26 corner's arc, concentric with it; Android's as Pixel's Settings cards (28), 16 under the top and 20
+  // from the end
+  test(`a tip's and an alert's close is the platform's circle at the card's corner (${platform})`, async ({ page }) => {
+    await page.setViewportSize(PHONE)
+    await openGallery(page, { platform, scheme: "light", screen: "messages" })
+    const [size, fromEnd, fromTop] = platform === "ios" ? [30, 26, 26] : [28, 34, 30]
+    for (const [card, name] of [["tip-inline", "Close tip"], ["alert-storage", "Dismiss"]] as const) {
+      const box = (await page.getByTestId(card).boundingBox())!
+      const circle = page.getByTestId(card).getByRole("button", { name }).locator("div").first()
+      const at = (await circle.boundingBox())!
+      expect([Math.round(at.width), Math.round(at.height)]).toEqual([size, size])
+      expect(at.x + at.width / 2).toBeCloseTo(box.x + box.width - fromEnd, 0)
+      expect(at.y + at.height / 2).toBeCloseTo(box.y + fromTop, 0)
+      const look = await circle.evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, radius: getComputedStyle(node).borderTopLeftRadius }))
+      expect(look.fill).not.toBe("rgba(0, 0, 0, 0)")
+      expect(look.radius).toBe(`${size / 2}px`)
+    }
+  })
+
   test(`a popover opens at its trigger, shakes and closes from inside (${platform})`, async ({ page }) => {
     await page.setViewportSize(PHONE)
     await openGallery(page, { platform, scheme: "light", screen: "messages" })

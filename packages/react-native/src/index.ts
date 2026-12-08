@@ -156,7 +156,7 @@ export { EMOJI_CATEGORY_BAR } from "./components/EmojiPicker/strip"
 export { EMOJI_PICKER, EmojiPicker, type EmojiPickerEmoji, type EmojiPickerGroup, type EmojiPickerProps } from "./components/EmojiPicker/EmojiPicker"
 export { EMOJI_KEYBOARD, EMOJI_KEYBOARD_GRID, EmojiKeyboard, type EmojiKeyboardProps } from "./components/EmojiKeyboard/EmojiKeyboard"
 export { OverlayRestore, type OverlayRestoreProps } from "./internal/Overlay"
-export { Dialog, type DialogAccuracy, type DialogAction, type DialogProps } from "./components/Dialog/Dialog"
+export { Dialog, type DialogAccuracy, type DialogAction, type DialogPermission, type DialogProps } from "./components/Dialog/Dialog"
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"
 
 export { AVATAR_PERSON_HUES, Avatar, AvatarGroup, avatarGradient, avatarInitials, avatarPersonHue, type AvatarColor, type AvatarGroupProps, type AvatarProps, type AvatarVariant } from "./components/Avatar/Avatar"
@@ -182,7 +182,7 @@ export { Spoiler, type SpoilerLine, type SpoilerProps } from "./components/Spoil
 export { Progress, progressSegments, type ProgressColor, type ProgressProps, type ProgressSegment, type ProgressSize } from "./components/Progress/Progress"
 export { ProgressSteps, type ProgressStepsProps, type ProgressStepsSize, type StepDescriptionProps, type StepProps, type StepTitleProps } from "./components/ProgressSteps/ProgressSteps"
 export { Stepper, stepValue, type StepperProps } from "./components/Stepper/Stepper"
-export { CircularProgress, getSimulatedProgress, LoadingDots, LoadingIndicator, type CircularProgressProps, type LoadingDotsProps, type LoadingIndicatorProps } from "./components/Indicator"
+export { CircularProgress, getSimulatedProgress, LoadingDots, LoadingIndicator, type CircularProgressProps, type LoadingDotsProps, type LoadingIndicatorProps, type LoadingIndicatorSize } from "./components/Indicator"
 export { ShimmerableText, ShimmerText, type ShimmerableTextProps, type ShimmerTextProps } from "./components/ShimmerText/ShimmerText"
 export { RollingNumber, rollingNumberParts, type RollingNumberProps } from "./components/RollingNumber/RollingNumber"
 export { EmptyMessage, EmptyState, type EmptyMessageProps } from "./components/EmptyMessage/EmptyMessage"
@@ -244,7 +244,7 @@ export { ElasticScrollView, type ElasticScrollViewProps } from "./components/Ela
 export { usePageMetrics, type PageMetrics, type PageMetricsOptions } from "./components/Page/usePageMetrics"
 export { PageControl, pageControlDots, pageControlMetrics, type PageControlChangeDetails, type PageControlMetrics, type PageControlDotSize, type PageControlProps } from "./components/PageControl/PageControl"
 export { Alert, type AlertColor, type AlertIndicatorSize, type AlertMobileActions, type AlertProps, type AlertVariant } from "./components/Alert/Alert"
-export { Tip, type TipArrowEdge, type TipGroupProps, type TipIconSize, type TipMobileActions, type TipPopoverProps, type TipProps } from "./components/Tip/Tip"
+export { Tip, type TipArrowEdge, type TipGroupProps, type TipIconSize, type TipMobileActions, type TipPopoverProps, type TipProps, type TipSpotlight, type TipSpotlightTarget } from "./components/Tip/Tip"
 export { CopyTooltip, Tooltip, type CopyTooltipProps, type TooltipGutterSize, type TooltipProps, type TriggerDecoratorProps } from "./components/Tooltip/Tooltip"
 export {
   Popover,

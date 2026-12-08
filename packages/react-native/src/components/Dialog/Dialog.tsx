@@ -3,6 +3,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg"
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { IconDefaultsProvider } from "../Icon/createIcon"
+import { MaterialLocationOn, MaterialNotificationsActive } from "../Icon/material"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Glass } from "../../internal/Glass"
 import { useRipple } from "../../internal/ripple"
@@ -72,6 +73,12 @@ export type DialogProps = {
    */
   variant?: "default" | "system"
   /**
+   * The permission a `system` prompt asks for. On Android its group's icon over the question when no `image` is given,
+   * as Android 17's prompt draws it (Material Symbols Rounded, filled): `notifications` the ringing bell
+   * (`notifications_active`), `location` the pin (`location_on`). iOS's own prompts draw no icon, so iOS draws none.
+   */
+  permission?: DialogPermission
+  /**
    * Android's location prompt (`variant="system"`): the accuracy choice between the question and the answers, two cards
    * side by side, Precise and Approximate, each its radio and its words over a small map (the kit's own), the chosen one
    * in the primary container inside a line of the primary. The choice shown; `onAccuracyChange` hears a press. None, no
@@ -104,7 +111,7 @@ export function Dialog({ actionColor = "accent", ...props }: DialogProps) {
   )
 }
 
-function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", accuracy, onAccuracyChange, accuracyLabels, testID }: Omit<DialogProps, "actionColor">) {
+function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", permission, accuracy, onAccuracyChange, accuracyLabels, testID }: Omit<DialogProps, "actionColor">) {
   const theme = useTheme()
   const close = () => onOpenChange(false)
   const run = (action: DialogAction) => {
@@ -141,7 +148,7 @@ function DialogView({ open, onOpenChange, title, description, image, actions = [
             theme={theme}
             title={title}
             description={description}
-            image={image}
+            image={image ?? (permission != null ? <PermissionIcon permission={permission} /> : null)}
             actions={actions}
             run={run}
             ids={ids}
@@ -700,6 +707,14 @@ function AndroidSystemPrompt({ theme, title, description, image, actions, run, i
 }
 
 type SystemPromptProps = Pick<DialogProps, "accuracy" | "onAccuracyChange" | "accuracyLabels">
+
+/** The permissions whose group icon a `system` prompt draws on Android. */
+export type DialogPermission = "notifications" | "location"
+
+/** The permission group's icon in Android 17's prompt: the size and the primary from the prompt's icon slot. */
+function PermissionIcon({ permission }: { permission: DialogPermission }) {
+  return permission === "location" ? <MaterialLocationOn /> : <MaterialNotificationsActive />
+}
 
 /** Android 16 and 17's prompt: the card's side room, the answers' pill and target, the room between them */
 const PROMPT = { side: 26.7, pill: 40, target: 48, gap: 16, inset: 24 }

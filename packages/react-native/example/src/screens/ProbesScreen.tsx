@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, type DialogAccuracy } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -852,6 +852,12 @@ export function ProbesScreen() {
       <ValueElementProbe />
       <TitledSheetProbe />
       <SystemPromptProbe />
+      <PermissionPromptProbe />
+      <SpinnerSizesProbe />
+      <SpotlightProbe />
+      <Button color="secondary" variant="soft" onPress={() => toast("Rules updated", { description: "Members now see the house rules before they join an event, and a host can add their own lines under them." })} testID="toast-described-plain">
+        Toast with a description, no icon
+      </Button>
       <RowEndsProbe />
       <CardFieldProbe />
       <FieldErrorsProbe />
@@ -2970,6 +2976,84 @@ function HintActionsProbe() {
 }
 
 /**
+ * A system prompt that names its permission: on Android the group's Material icon over the question (Android 17's
+ * prompt), on iOS none, as iOS's own prompts
+ */
+function PermissionPromptProbe() {
+  const [permission, setPermission] = useState<DialogPermission | null>(null)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setPermission("notifications")} testID="open-permission-notifications">Notifications permission</Button>
+      <Button color="secondary" variant="soft" onPress={() => setPermission("location")} testID="open-permission-location">Location permission</Button>
+      <Dialog
+        open={permission != null}
+        onOpenChange={(open) => (open ? null : setPermission(null))}
+        variant="system"
+        permission={permission ?? undefined}
+        title={permission === "location" ? "Allow Plex to access this device's location?" : "Allow Plex to send you notifications?"}
+        actions={[
+          { label: "Allow", testID: "permission-allow" },
+          { label: "Don't allow", variant: "cancel", testID: "permission-deny" },
+        ]}
+        testID="permission-prompt"
+      />
+    </View>
+  )
+}
+
+/**
+ * A tour's popover tip with a spotlight: the dim over the screen, a circle round Pass (the tip's own control) and one
+ * round Like (another control's ref); a tap on the dim closes it, a tap in a hole too, or with `reach` runs its control
+ */
+function SpotlightProbe() {
+  const [open, setOpen] = useState(false)
+  const [reach, setReach] = useState(false)
+  const [last, setLast] = useState("none")
+  const like = useRef<ComponentRef<typeof View>>(null)
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 24, alignItems: "center", justifyContent: "center", paddingVertical: 8 }}>
+        <Tip.Popover
+          open={open}
+          onOpenChange={setOpen}
+          title="Pass or like"
+          description="Pass with the thumb down, like with the thumb up."
+          spotlight={{ targets: [{ shape: "circle" }, { target: like, shape: "circle", onPress: () => setLast("like") }], reach }}
+          testID="spotlight-tip"
+        >
+          <IconButton icon={<ThumbDown />} accessibilityLabel="Pass" onPress={() => setLast("pass")} testID="spotlight-pass" />
+        </Tip.Popover>
+        <View ref={like} collapsable={false}>
+          <IconButton icon={<ThumbUp />} accessibilityLabel="Like" onPress={() => setLast("like")} testID="spotlight-like" />
+        </View>
+      </View>
+      <Button color="secondary" variant="soft" onPress={() => { setReach(false); setOpen(true) }} testID="open-spotlight">Spotlight tip</Button>
+      <Button color="secondary" variant="soft" onPress={() => { setReach(true); setOpen(true) }} testID="open-spotlight-reach">Spotlight tip, its holes reaching</Button>
+      <Text testID="spotlight-last">{last}</Text>
+    </View>
+  )
+}
+
+/**
+ * The spinner's own sizes: small 20 on both, large 35 on iOS and 40 on Android (Telegram's 3 stroke at both). Shown on
+ * a press: a turning spinner on the screen would keep its other probes from standing still (renders.spec)
+ */
+function SpinnerSizesProbe() {
+  const [shown, setShown] = useState(false)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setShown((was) => !was)} testID="show-spinner-sizes">Spinner sizes</Button>
+      {shown ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 24, paddingVertical: 8 }} testID="spinner-sizes">
+          <LoadingIndicator size="small" testID="spinner-small" />
+          <LoadingIndicator size="large" testID="spinner-large" />
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/**
  * A system prompt: on Android the permission prompt of Android 12 and later, the answers in the order given; the
  * location one with its choice of accuracy over two cards, the chosen one written under the button.
  */
@@ -3036,6 +3120,12 @@ function ClearOverColourProbe() {
       <View style={{ backgroundColor: "#1B1540", padding: 12 }}>
         <IconButton icon={<Share />} mobileMaterial="clear" overColor="#1B1540" accessibilityLabel="Share" testID="clear-over-dark" />
       </View>
+      {/* The token at 1: an opaque circle, its press the label's at 10% (Codex on 0.179.0) */}
+      <ThemeProvider brand={{ tokens: { "--mobile-glass-clear-over-alpha-android": "1" } }}>
+        <View style={{ backgroundColor: "#5E2B97", padding: 12 }}>
+          <IconButton icon={<Share />} mobileMaterial="clear" overColor="#5E2B97" accessibilityLabel="Share" testID="clear-over-opaque" />
+        </View>
+      </ThemeProvider>
     </View>
   )
 }
@@ -3072,6 +3162,17 @@ function BarOverColourProbe() {
           </Toolbar>
         </View>
       ))}
+      {/* A clear group in a scrolled bar with no colour of its own, an item naming one: the item follows the group's
+          dark capsule, its glyph light (Codex on 0.179.0) */}
+      <View style={{ height: 80, backgroundColor: "#F4E3A1" }}>
+        <Toolbar safeArea={false} background="soft" scrolled style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
+          <Toolbar.Trailing>
+            <Toolbar.Group mobileMaterial="clear">
+              <IconButton icon={<Share />} mobileMaterial="clear" overColor="#F4E3A1" accessibilityLabel="Share" testID="bar-group-own-colour" />
+            </Toolbar.Group>
+          </Toolbar.Trailing>
+        </Toolbar>
+      </View>
     </View>
   )
 }
@@ -4129,8 +4230,18 @@ function PressCancelProbe() {
  */
 function TipGroupProbe() {
   const [tourStep, setTourStep] = useState(0)
+  // The stage keeps its tallest height, so the long screen under it stays still while the group moves: a browser that
+  // reflows and redraws all of it each frame draws the frames the tests measure few and late
+  const [tallest, setTallest] = useState(0)
   return (
-    <View style={{ paddingHorizontal: 16, paddingVertical: 24 }} testID="tip-group-stage">
+    <View
+      style={{ paddingHorizontal: 16, paddingVertical: 24, minHeight: tallest }}
+      onLayout={(event) => {
+        const height = event.nativeEvent.layout.height
+        setTallest((was) => Math.max(was, height))
+      }}
+      testID="tip-group-stage"
+    >
       <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
         <Button size="sm" testID="tip-group-next" onPress={() => setTourStep((step) => step + 1)}>
           Next tip

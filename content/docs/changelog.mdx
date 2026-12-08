@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.180.0 (2026-12-08)
+
+### Added
+
+- **A system prompt names its permission** ([Dialog](/react-native/components/dialog)): `permission="notifications" | "location"` draws the group's icon over the question on Android when no `image` is given, as Android 17's prompt does (Material Symbols Rounded, filled: `notifications_active`, `location_on`), 32 in the primary; iOS's own prompts draw no icon, so iOS draws none.
+- **A popover tip's spotlight** ([Tip](/react-native/components/tip)): `Tip.Popover`'s `spotlight` dims the screen for a tour, the platform's dim (iOS's alert dim, Material's scrim on Android) with a hole round each control the tip explains, which stays lit: the tip's own control, or `targets` (a ref each, the hole a `circle`, `capsule` or `rect` with its corners, 6 of room round it by default), the holes following their controls as the tip does. The dim fades with the tip, the tip's shadow is faint over it, and a tap on it closes the tip (`onOpenChange(false)`); with `reach` a tap in a hole runs its control's `onPress` instead. `dim` sets its color.
+- **The spinner's own sizes** ([Indicators](/react-native/components/indicators)): `size="small" | "large"`, small 20 on both (UIActivityIndicatorView's medium, Telegram's small spinner), large 35 on iOS and 40 on Android; Android's arc keeps Telegram's 3 at both, as RadialProgressView's `setSize` changes the box only. A size in points draws as before.
+
+### Changed
+
+- **Android's rows on tiles are Telegram's settings menu** ([List](/react-native/components/list)): no divider under a row on a `leadingColor` tile, as Telegram's settings (SettingCell) draw none between them; the tile's corners 10, and at night a lit 1dp rim inside its edge (SettingCell.Background).
+- **A tip's and an alert's Close is the platform's close in a gray circle** ([Tip](/react-native/components/tip), [Alert](/react-native/components/alert)): on iOS iOS 26's TipKit close, a 30 circle in the system's secondary fill (120, 120, 128 at 16%, 32% at night) under a semibold cross in the secondary label, its centre at the centre of the card's corner arc (26 in from the top and the end), concentric with the corner, where the tip's was a bare 22 cross off that centre; on Android the close of Pixel's Settings cards, a 28 tonal gray circle under a 20 cross, 16 under the card's top and 20 from its end, in a 48 target. The words stop 8 short of it. Telegram's dark hint keeps its bare cross.
+
+### Fixed
+
+- **Android's code boxes are filled with the plain surface** ([OTP Input](/react-native/components/otp-input)): they were see-through, so on a grouped screen's gray they read as holes beside its white cards; each box now takes the screen's plain surface, as iOS's cells (white, Telegram's dark gray at night), and on a plain page it is the page itself.
+- **An item of a clear group follows the group's colour** ([Button](/react-native/components/button), [Toolbar](/react-native/components/toolbar)): on Android an item in a clear `Toolbar.Group` that named its own `overColor` took that colour's glyph and crossing while the group's capsule stood on the bar's, so over a light colour its glyph turned black on the group's dark capsule; it now follows the group (Codex on 0.179.0).
+- **An opaque clear circle over a colour shows its press** ([Button](/react-native/components/button)): with `--mobile-glass-clear-over-alpha-android` at 1 the press layer was the circle's own colour and could not be seen; it is now the label's at 10% (Codex on 0.179.0).
+- **Android's two-line toast without an icon keeps the one-line card's room** ([Toast](/react-native/components/toast)): its title and description stood 8 from the card's top and foot, Telegram's room beside its two-line toast's picture, which reads cramped with none; with no icon they stand 14, beside one still 8.
+
 ## @plexui/react-native 0.179.0 (2026-12-08)
 
 ### Changed

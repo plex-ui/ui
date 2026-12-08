@@ -456,7 +456,9 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
         ]}
       >
         {icon ? <View style={styles.cardIcon}>{icon}</View> : null}
-        <View style={[styles.cardText, described ? styles.cardTwoLines : null]}>
+        {/* Beside an icon two lines stand 8 from the card's top and foot, as Telegram's TwoLineLayout beside its picture;
+            with none they keep the one-line card's 14, as nothing else gives the card its room */}
+        <View style={[styles.cardText, described && icon ? styles.cardTwoLines : null]}>
           {/* One line: Regular 15; over a subtitle the title is Medium 14, the subtitle 13 */}
           <Text color="#FFFFFF" style={described ? [{ fontSize: 14, lineHeight: 18 }, theme.font("medium")] : { fontSize: 15, lineHeight: 20 }}>
             {item.title}

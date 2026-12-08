@@ -1034,10 +1034,11 @@ export type ListItemProps = {
  * row. On Android a row of a settings screen: 50dp tall at least (64 with a description, its text 12 from the row's
  * top and bottom), the label 16sp, the description 13sp in the secondary label under it, the value 16sp in the accent
  * at the end, 14 from it, no chevron (Telegram's TextCell); the text 20 in, or 71 after a 24dp symbol at 21, or 65
- * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 8, a lighter tone of the color at its
- * top running down to it, Telegram's settings tile), or 64 after a RadioGroup
+ * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 10, a lighter tone of the color at its
+ * top running down to it, a lit 1dp rim at night: Telegram's settings tile), or 64 after a RadioGroup
  * option's 20dp ring at 22; a lone Checkbox at the end of a row with no `leading` leads it instead, its 20dp circle 22
- * in (a multi-select list); a 1px divider from the text's start to the card's end.
+ * in (a multi-select list); a 1px divider from the text's start to the card's end, none under a row on a tile (Telegram's
+ * settings menu draws none between its tiled rows).
  */
 export function ListItem({
   label,
@@ -1869,9 +1870,10 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
  * Android's tile, as Telegram's settings draw theirs (IconBackgroundColors): a lighter tone at its top running down to
  * the color at its foot, the top 0.075 lighter in Oklch with the color's chroma and hue (Telegram's pairs differ by
  * 0.056 to 0.094, 0.075 on average: its blue #1CA5ED over #1488E1, its red #F45255 over #DF3955). A color that cannot
- * be read stays flat.
+ * be read stays flat. Its corners 10 (SettingCell.Background); at night a 1dp rim inside its edge, white at 30% along
+ * the top fading out by the middle and back to 10% at the foot, as Telegram's dark themes draw it.
  */
-function TileGradient({ color }: { color: string }) {
+function TileGradient({ color, rim = false }: { color: string; rim?: boolean }) {
   const id = `tile${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   const lightness = oklchLightness(color)
   if (lightness == null) return null
@@ -1885,8 +1887,16 @@ function TileGradient({ color }: { color: string }) {
             <Stop offset="0" stopColor={top} />
             <Stop offset="1" stopColor={color} />
           </LinearGradient>
+          {rim ? (
+            <LinearGradient id={`${id}rim`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.3} />
+              <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0} />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0.1} />
+            </LinearGradient>
+          ) : null}
         </Defs>
-        <Rect width="100%" height="100%" rx={8} ry={8} fill={`url(#${id})`} />
+        <Rect width="100%" height="100%" rx={10} ry={10} fill={`url(#${id})`} />
+        {rim ? <Rect x={0.5} y={0.5} width={27} height={27} rx={10} ry={10} fill="none" stroke={`url(#${id}rim)`} strokeWidth={1} /> : null}
       </Svg>
     </View>
   )
@@ -2232,7 +2242,7 @@ function AndroidContent({
                 }
           }
         >
-          {tile && leadingColor ? <TileGradient color={leadingColor} /> : null}
+          {tile && leadingColor ? <TileGradient color={leadingColor} rim={theme.scheme === "dark"} /> : null}
           <IconDefaultsProvider size={24} color={tile ? "#ffffff" : symbol}>
             {/* Over the gradient: a box of its own, as the browser paints a placed box over a bare drawing */}
             {tile && leadingColor ? <View>{leading}</View> : leading}
@@ -2314,8 +2324,8 @@ function AndroidContent({
       ) : (
         parts
       )}
-      {/* Android's divider color; Settings' rows with a tile draw none */}
-      {last ? null : <View pointerEvents="none" style={[styles.androidDivider, { start: textStart, backgroundColor: divider(theme) }]} />}
+      {/* Android's divider; none under a row on a tile, as Telegram's settings menu (SettingCell draws none) */}
+      {last || tile ? null : <View pointerEvents="none" style={[styles.androidDivider, { start: textStart, backgroundColor: divider(theme) }]} />}
     </>
   )
 }
@@ -2381,7 +2391,7 @@ const styles = StyleSheet.create({
   androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 26 },
   androidWide: { marginStart: ANDROID_PICTURE_INSET - ANDROID_TEXT_INSET, marginEnd: ANDROID_PICTURE_GAP },
   androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 22 },
-  androidTile: { width: 28, height: 28, borderRadius: 8, alignItems: "center", justifyContent: "center", marginStart: -2, marginEnd: 19 },
+  androidTile: { width: 28, height: 28, borderRadius: 10, alignItems: "center", justifyContent: "center", marginStart: -2, marginEnd: 19 },
   androidText: { flex: 1, minWidth: 0, gap: 4 },
   androidTextHug: { flexShrink: 1, minWidth: 0, gap: 4 },
   androidColumn: { flex: 1, minWidth: 0, paddingVertical: 10 },

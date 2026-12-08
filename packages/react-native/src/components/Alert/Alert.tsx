@@ -1,17 +1,16 @@
 import { cloneElement, isValidElement, useState, type ReactElement, type ReactNode } from "react"
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
-import { Pressable } from "../../internal/Pressable"
 import CheckCircle from "../../icons/plex/CheckCircle"
 import InfoCircle from "../../icons/plex/InfoCircle"
 import Warning from "../../icons/plex/Warning"
-import X from "../../icons/plex/X"
+import { CardClose, cardCloseMetrics } from "../../internal/CardClose"
 import { flattenChildren, isRenderable } from "../../internal/children"
 import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal/leadingPicture"
 import { titleDescriptionGap } from "../../internal/titleGap"
 import { typeStyle } from "../../theme/typography"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
-import { Button, buttonColors, type ButtonProps } from "../Button/Button"
+import { Button, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, TextColorProvider } from "../Text/Text"
 
@@ -111,13 +110,14 @@ export function alertColors(theme: Theme, color: AlertColor, variant: AlertVaria
 /**
  * The phone's numbers of each platform. iOS: an inline tip of TipKit as Alert.module.css draws it at 767px and below
  * (26 corners, 17/16 padding, a 22 symbol drawn at 26.4 6 in, the text at 56, 18 above the actions, 50pt capsules 8
- * apart, a 26 close circle in a 44 target 5 from the corner). Android: the same card in the Plex Android look (16dp
- * corners as its cards, 16 padding, a 24dp icon 16 from the text, Title M and Body M, 40dp buttons, the close glyph
- * 24dp in a 48dp target).
+ * apart). Android: the same card in the Plex Android look (16dp corners as its cards, 16 padding, a 24dp icon 16 from
+ * the text, Title M and Body M, 40dp buttons). Close: the platform's in a gray circle (`CardClose`): UIKit's close
+ * concentric with the 26 corner, Material 3's filled tonal extra small on Android.
  */
 function metricsOf(theme: Theme) {
   if (theme.isAndroid) {
-    return { radius: 16, paddingTop: 16, paddingBottom: 16, paddingBottomActions: 16, paddingX: 16, glyph: 24, iconBox: 24, iconStart: 0, iconEnd: 0, gap: 16, rowGap: 16, close: { target: 48, circle: 0, icon: 24, offset: 4, room: 32 }, capsule: "lg" as const }
+    // The title stops 8 short of Close's circle (cardCloseMetrics)
+    return { radius: 16, paddingTop: 16, paddingBottom: 16, paddingBottomActions: 16, paddingX: 16, glyph: 24, iconBox: 24, iconStart: 0, iconEnd: 0, gap: 16, rowGap: 16, closeRoom: cardCloseMetrics(theme, 16).clear - 16, capsule: "lg" as const }
   }
   const glyph = 22
   return {
@@ -133,7 +133,7 @@ function metricsOf(theme: Theme) {
     iconEnd: 4,
     gap: 8,
     rowGap: 18,
-    close: { target: 44, circle: 26, icon: 19, offset: 5, room: 34 },
+    closeRoom: Math.max(34, cardCloseMetrics(theme, 26).clear - 16),
     capsule: "xl" as const,
   }
 }
@@ -185,7 +185,7 @@ export function Alert({
         ? { marginTop: 5 + m.glyph / 2 - 10 }
         : {}
   // The first line stops short of the close button
-  const closeRoom = dismissible ? { paddingEnd: m.close.room } : null
+  const closeRoom = dismissible ? { paddingEnd: m.closeRoom } : null
   // Capsules share the row, each at least half of it; `own` buttons keep their size and start under the text
   const half = actionsWidth > 0 ? (actionsWidth - 8) / 2 : undefined
   const actionItems = items.map((item, index) => {
@@ -249,7 +249,7 @@ export function Alert({
             ) : null}
           </View>
         </View>
-        {dismissible ? <CloseButton onPress={onDismiss} label={dismissLabel} close={m.close} /> : null}
+        {dismissible ? <CardClose onPress={onDismiss} label={dismissLabel} radius={m.radius} /> : null}
       </View>
     )
   }
@@ -312,7 +312,7 @@ export function Alert({
           {actionItems}
         </View>
       ) : null}
-      {dismissible ? <CloseButton onPress={onDismiss} label={dismissLabel} close={m.close} /> : null}
+      {dismissible ? <CardClose onPress={onDismiss} label={dismissLabel} radius={m.radius} /> : null}
     </View>
   )
 }
@@ -321,29 +321,6 @@ export function Alert({
  * The close button of a phone alert: on iOS a 26 circle of a soft secondary button with a 19 cross, in a 44 target 5
  * from the corner (Alert.module.css); on Android the cross alone, 24dp in a 48dp target, in the secondary ink.
  */
-function CloseButton({ onPress, label, close }: { onPress: () => void; label: string; close: ReturnType<typeof metricsOf>["close"] }) {
-  const theme = useTheme()
-  const colors = buttonColors(theme, "secondary", "soft", false, false)
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      style={[styles.close, { width: close.target, height: close.target, top: close.offset, end: close.offset }]}
-    >
-      {({ pressed }) =>
-        close.circle > 0 ? (
-          <View style={{ width: close.circle, height: close.circle, borderRadius: close.circle / 2, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? colors.pressed : colors.background }}>
-            <X size={close.icon} color={pressed && colors.pressedText ? colors.pressedText : colors.text} />
-          </View>
-        ) : (
-          <X size={close.icon} color={theme.colors.labelSecondary} style={pressed ? styles.pressed : undefined} />
-        )
-      }
-    </Pressable>
-  )
-}
-
 const styles = StyleSheet.create({
   alert: { position: "relative", flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", alignSelf: "stretch", borderCurve: "continuous" },
   indicator: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
@@ -353,6 +330,4 @@ const styles = StyleSheet.create({
   description: { marginBottom: 4 },
   actions: { flexBasis: "100%", flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: 8 },
   capsule: { flexGrow: 1, flexShrink: 0, flexBasis: "auto", maxWidth: "100%" },
-  close: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.6 },
 })

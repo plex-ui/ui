@@ -814,11 +814,114 @@ test("Android's settings tile runs from a lighter tone at its top down to its co
   })
   expect(tile.width).toBeCloseTo(28, 0)
   expect(tile.height).toBeCloseTo(28, 0)
-  expect(tile.radius).toBe("8")
+  expect(tile.radius).toBe("10")
   expect(tile.stops).toHaveLength(2)
   expect(tile.stops[0]).not.toBe(tile.stops[1])
   expect(tile.iconOnTop).toBe(true)
 })
+
+// Telegram's settings menu (SettingsActivity.SettingCell) draws no divider between its tiled rows, and its tile
+// (SettingCell.Background) has corners 10 and, in a dark theme, a lit 1dp rim
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's rows on tiles have no divider under them, a plain row keeps its own; the tile's rim at night only (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "lists" })
+    const row = page.getByTestId("row-notifications")
+    await row.scrollIntoViewIfNeeded()
+    // The hairlines at a row's foot: an absolute box a pixel or less tall with a fill
+    const hairlines = (id: string) =>
+      page.getByTestId(id).evaluate((node) =>
+        [...node.querySelectorAll<HTMLElement>("div")].filter((one) => {
+          const style = getComputedStyle(one)
+          return style.position === "absolute" && one.getBoundingClientRect().height > 0 && one.getBoundingClientRect().height <= 1 && style.backgroundColor !== "rgba(0, 0, 0, 0)"
+        }).length,
+      )
+    expect(await hairlines("row-notifications")).toBe(0)
+    expect(await hairlines("row-beta")).toBe(1)
+    const rim = await row.evaluate((node) => node.querySelectorAll("rect[fill='none'][stroke^='url(']").length)
+    expect(rim).toBe(scheme === "dark" ? 1 : 0)
+  })
+}
+
+// Android's toast card over two lines: 8 from its top and foot beside an icon (Telegram's TwoLineLayout beside its
+// picture), the one-line card's 14 with none
+test("Android's two-line toast stands its words 14 from the card's top and foot with no icon, 8 beside one", async ({ page }) => {
+  const room = async () => {
+    const card = page.getByRole("alert").last()
+    await expect(card).toBeVisible()
+    return card.evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      const words = [...node.querySelectorAll<HTMLElement>("div[dir='auto']")].map((one) => one.getBoundingClientRect()).filter((one) => one.height > 0)
+      return { top: Math.round(words[0].top - box.top), foot: Math.round(box.bottom - words[words.length - 1].bottom) }
+    })
+  }
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("toast-described-plain").scrollIntoViewIfNeeded()
+  await page.getByTestId("toast-described-plain").click()
+  await expect.poll(room).toEqual({ top: 14, foot: 14 })
+  await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
+  await page.getByTestId("toast-success").scrollIntoViewIfNeeded()
+  await page.getByTestId("toast-success").click()
+  await expect.poll(room).toEqual({ top: 8, foot: 8 })
+})
+
+// Android's code boxes take the screen's plain surface, as iOS's cells: white on a light screen, never a hole
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's code boxes are filled with the plain surface (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "fields" })
+    const code = page.getByTestId("otp-code")
+    await code.scrollIntoViewIfNeeded()
+    const fills = await code.evaluate((node) =>
+      [...node.querySelectorAll<HTMLElement>("div")].filter((one) => getComputedStyle(one).borderTopLeftRadius === "4px" && parseFloat(getComputedStyle(one).borderTopWidth) > 0).map((one) => getComputedStyle(one).backgroundColor),
+    )
+    expect(fills.length).toBe(6)
+    for (const fill of fills) {
+      expect(fill).not.toBe("rgba(0, 0, 0, 0)")
+      if (scheme === "light") expect(fill).toBe("rgb(255, 255, 255)")
+    }
+  })
+}
+
+// The spinner's own sizes: small 20 on both (UIActivityIndicatorView's medium, Telegram's small spinner), large 35 on
+// iOS and 40 on Android; Android's arc keeps Telegram's 3 at both (RadialProgressView's setSize changes the box only)
+for (const platform of ["ios", "android"] as const) {
+  test(`the spinner's small and large sizes (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-spinner-sizes").scrollIntoViewIfNeeded()
+    await page.getByTestId("show-spinner-sizes").click()
+    const small = page.getByTestId("spinner-small")
+    await small.scrollIntoViewIfNeeded()
+    expect((await small.boundingBox())!.width).toBeCloseTo(20, 0)
+    expect((await page.getByTestId("spinner-large").boundingBox())!.width).toBeCloseTo(platform === "ios" ? 35 : 40, 0)
+    if (platform === "android") {
+      for (const id of ["spinner-small", "spinner-large"]) expect(await page.getByTestId(id).locator("circle").getAttribute("stroke-width")).toBe("3")
+    }
+  })
+}
+
+// A system prompt naming its permission draws the group's icon on Android as Android 17 does (Material Symbols
+// Rounded, filled): 32 in the primary over the question; iOS's own prompts draw none
+for (const platform of ["android", "ios"] as const) {
+  test(`a system prompt's permission draws its group's Material icon on Android, none on iOS (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    for (const [permission, start] of [["notifications", "M200-200q-17"], ["location", "M480-107q-14"]] as const) {
+      await page.getByTestId(`open-permission-${permission}`).scrollIntoViewIfNeeded()
+      await page.getByTestId(`open-permission-${permission}`).click()
+      const dialog = page.getByRole("alertdialog")
+      await expect(dialog).toBeVisible()
+      const icon = dialog.locator(`path[d^="${start}"]`)
+      if (platform === "android") {
+        await expect(icon).toHaveCount(1)
+        await expect.poll(async () => Math.round((await icon.locator("xpath=ancestor::*[local-name()='svg'][1]").boundingBox())!.width)).toBe(32)
+        // Nothing else stands for it: no other permission's icon
+        await expect(dialog.locator(`path[d^="${permission === "location" ? "M200-200q-17" : "M480-107q-14"}"]`)).toHaveCount(0)
+      } else {
+        await expect(icon).toHaveCount(0)
+      }
+      await page.getByTestId("permission-deny").click()
+      await expect(page.getByTestId("permission-deny")).toHaveCount(0)
+    }
+  })
+}
 
 // Android's grip only where a sheet asks for it (one that drags between heights, Telegram's attachment sheet): 36x4,
 // 12 under the sheet's top, in its middle
@@ -868,6 +971,31 @@ test("Android's clear control over a colour is Telegram's header button: white, 
 // With content scrolled under a bar over a colour, its clear circles go over to the bar's glass and its ink, as Telegram's
 // header buttons go over to the glass of its simple screens (ProfileButtonsGlass.setSimpleProgress); the soft edge runs
 // 6 past the bar's foot (ActionBar.setExtraHeight on Telegram's simple screens)
+// An item in a clear group follows the group's capsule, which stands on the bar's colour: with none, the dark capsule
+// and a light glyph, whatever colour the item names (Codex on 0.179.0)
+test("Android: an item in a clear group of a scrolled bar keeps the group's light glyph over its own colour", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const item = page.getByTestId("bar-group-own-colour")
+  await item.scrollIntoViewIfNeeded()
+  const glyph = await item.evaluate((node) => getComputedStyle(node.querySelector("svg path")!).fill)
+  const [r, g, b] = glyph.match(/\d+/g)!.map(Number)
+  expect((r + g + b) / 3).toBeGreaterThan(200)
+})
+
+// The token raising the fill to 1 leaves no deeper tone of the colour for the press: it is the label's at 10%
+test("Android: an opaque clear circle over a colour still shows its press", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const button = page.getByTestId("clear-over-opaque")
+  await button.scrollIntoViewIfNeeded()
+  expect(await button.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe("rgb(38, 0, 80)")
+  const box = (await button.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  const layers = () => button.evaluate((node) => [node, ...node.querySelectorAll<HTMLElement>("div")].map((one) => getComputedStyle(one).backgroundColor))
+  await expect.poll(async () => (await layers()).includes("rgba(255, 255, 255, 0.1)")).toBe(true)
+  await page.mouse.up()
+})
+
 test("Android: over a colour with content scrolled under the bar, its clear circles are the bar's glass in its ink", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("show-late-probes").scrollIntoViewIfNeeded()
@@ -1060,5 +1188,68 @@ for (const scheme of ["light", "dark"] as const) {
       const ink = await page.getByTestId(id).locator("svg path").first().evaluate((path) => getComputedStyle(path).fill)
       expect(ink, id).toBe(secondary)
     }
+  })
+}
+
+// A tour's popover tip with a spotlight: the platform's dim over the screen (iOS's alert dim, Material's scrim) with a
+// hole round each control it explains, following them; a tap on the dim or in a hole closes it, or with `reach` a tap
+// in a hole runs its control; the tip's shadow faint over the dim
+for (const platform of ["ios", "android"] as const) {
+  test(`a popover tip's spotlight dims the screen round its controls, follows them and closes on the dim (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-spotlight").scrollIntoViewIfNeeded()
+    const dim = page.getByTestId("spotlight-tip-spotlight").locator("path")
+    const holes = async () => {
+      const d = (await dim.getAttribute("d"))!
+      return d.split("M").slice(1).map((part) => part.match(/^([\d.-]+) ([\d.-]+)/)!.slice(1).map(Number))
+    }
+    // A circle's path starts at its top: its middle across, its middle up by the radius (half the control and 6)
+    const expectHoles = async () => {
+      const found = await holes()
+      expect(found).toHaveLength(3)
+      for (const [index, id] of ["spotlight-pass", "spotlight-like"].entries()) {
+        const box = (await page.getByTestId(id).boundingBox())!
+        const r = Math.max(box.width, box.height) / 2 + 6
+        expect(found[index + 1][0]).toBeCloseTo(box.x + box.width / 2, 0)
+        expect(found[index + 1][1]).toBeCloseTo(box.y + box.height / 2 - r, 0)
+      }
+    }
+    const shut = async () => {
+      await expect(page.getByTestId("spotlight-tip-spotlight")).toHaveCount(0)
+    }
+    await page.getByTestId("open-spotlight").click()
+    await expect(dim).toHaveCount(1)
+    expect(await dim.getAttribute("fill")).toBe(platform === "ios" ? "rgba(0, 0, 0, 0.2)" : "rgba(0, 0, 0, 0.32)")
+    expect((await dim.getAttribute("fill-rule")) ?? (await dim.getAttribute("fillRule"))).toBe("evenodd")
+    await expect(expectHoles).toPass({ timeout: 3000 })
+    // The tip's shadow faint over the dim
+    const tip = page.getByTestId("spotlight-tip").getByRole("dialog")
+    const shadows = await tip.evaluate((node) => [node, ...node.querySelectorAll<HTMLElement>("*")].map((one) => `${getComputedStyle(one).filter} ${getComputedStyle(one).boxShadow}`).join(" "))
+    if (platform === "ios") expect(shadows).toContain("0.12")
+    else expect(shadows).not.toContain("6px")
+    // The holes follow their controls as the window narrows
+    await page.setViewportSize({ width: 360, height: 852 })
+    await expect(expectHoles).toPass({ timeout: 3000 })
+    // A tap on the dim closes it, the control under it untouched
+    await page.mouse.click(6, 846)
+    await shut()
+    // A tap in a hole closes it too, without reaching the control
+    await page.getByTestId("open-spotlight").click()
+    await expect(dim).toHaveCount(1)
+    const like = (await page.getByTestId("spotlight-like").boundingBox())!
+    await page.mouse.click(like.x + like.width / 2, like.y + like.height / 2)
+    await shut()
+    await expect(page.getByTestId("spotlight-last")).toHaveText("none")
+    // With `reach` a tap in a hole runs its control and the tip stays: Like's own press, then the tip's own control's
+    await page.getByTestId("open-spotlight-reach").click()
+    await expect(dim).toHaveCount(1)
+    // Once both holes are measured for this opening and take a tap
+    await expect(page.getByTestId("spotlight-tip-spotlight-hole-1")).toHaveCount(1)
+    await page.mouse.click(like.x + like.width / 2, like.y + like.height / 2)
+    await expect(page.getByTestId("spotlight-last")).toHaveText("like")
+    const pass = (await page.getByTestId("spotlight-pass").boundingBox())!
+    await page.mouse.click(pass.x + pass.width / 2, pass.y + pass.height / 2)
+    await expect(page.getByTestId("spotlight-last")).toHaveText("pass")
+    await expect(dim).toHaveCount(1)
   })
 }

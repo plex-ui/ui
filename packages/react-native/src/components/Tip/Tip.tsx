@@ -1,4 +1,4 @@
-import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type RefObject, type ReactNode } from "react"
 import { ActivityIndicator, Animated, Easing, I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
@@ -6,6 +6,9 @@ import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable, textOf } from "../../internal/children"
 import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal/leadingPicture"
 import { FloatingPanel } from "../../internal/FloatingPanel"
+import { CardClose, cardCloseMetrics } from "../../internal/CardClose"
+import { iosDim, MATERIAL_SCRIM } from "../../internal/Overlay"
+import { Spotlight, type SpotlightHole } from "../../internal/Spotlight"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
 import { accentText, controlHighlight, dangerText, elevationShadow } from "../../theme/material"
@@ -13,7 +16,7 @@ import { ThemeProvider, useTheme, useThemeOverrides } from "../../theme/ThemePro
 import type { Theme } from "../../theme/types"
 import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { useMenuAnchor } from "../Menu/Menu"
+import { measure, useMenuAnchor, type Measurable, type MenuAnchor } from "../Menu/Menu"
 import { criticalSpringEasing } from "../../internal/motion"
 import { titleDescriptionGap } from "../../internal/titleGap"
 import { typeStyle } from "../../theme/typography"
@@ -126,11 +129,10 @@ function metricsOf(theme: Theme, overrides?: Readonly<Record<string, string>>) {
   // Android's frame is square unless a brand sets its height; the shared token follows iOS's 22pt title line.
   const iconHeight = theme.isAndroid && overrides?.["--tip-icon-frame-height"] == null ? 24 : theme.length("--tip-icon-frame-height", theme.isAndroid ? 24 : 22)
   if (theme.isAndroid) {
-    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame, iconHeight, icon, iconGap: 16, closeTarget: 48, closeIcon: 24, closeTop: 4, closeEnd: 4, messageEnd: 28, arrow: { width: 16, height: 8, path: CARET_PATH } }
+    // The words stop 8 short of Close's circle (cardCloseMetrics)
+    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame, iconHeight, icon, iconGap: 16, messageEnd: cardCloseMetrics(theme, 16).clear - 16, arrow: { width: 16, height: 8, path: CARET_PATH } }
   }
   const inline = theme.length("--mobile-layout-margin", 16)
-  const closeSize = 22
-  const closeOffset = 17
   return {
     radius: 26,
     top: 14,
@@ -146,12 +148,8 @@ function metricsOf(theme: Theme, overrides?: Readonly<Record<string, string>>) {
     iconHeight,
     icon,
     iconGap: 12,
-    closeTarget: 44,
-    closeIcon: 22,
-    // The 44 target centers the 22 glyph 12 from the top and 17 from the end
-    closeTop: 12 - (44 - closeSize) / 2,
-    closeEnd: closeOffset - (44 - closeSize) / 2,
-    messageEnd: closeSize + closeOffset - inline + 1,
+    // The words stop 8 short of Close's circle, concentric with the 26 corner (cardCloseMetrics)
+    messageEnd: cardCloseMetrics(theme, 26).clear - inline,
     arrow: { width: theme.length("--tip-arrow-width", 47), height: theme.length("--tip-arrow-height", 13), path: ARROW_PATH },
   }
 }
@@ -427,7 +425,7 @@ function SolidTipRim({ size, edge, at, corners, arrow, fill }: { size: { width: 
  * outline and stays outside it, so nothing darkens the arrow. A mask, not a clip-path: Chrome in an iframe draws a
  * backdrop filter over the whole box a clip-path cuts (square corners, a band beside the arrow), a mask it keeps to.
  */
-function PopoverGlass({ size, edge, at, corners, arrow, solid = false }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; solid?: boolean }) {
+function PopoverGlass({ size, edge, at, corners, arrow, solid = false, faint = false }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; solid?: boolean; faint?: boolean }) {
   const theme = useTheme()
   const scheme = theme.scheme === "dark" ? POPOVER_WEB.dark : POPOVER_WEB.light
   // A solid tip is the same shape and shadow on the opaque elevated surface, with nothing blurred under it
@@ -435,7 +433,7 @@ function PopoverGlass({ size, edge, at, corners, arrow, solid = false }: { size:
   const filterToken = theme.token("--tip-popover-mobile-web-backdrop-filter")
   const filter = solid ? undefined : typeof filterToken === "string" ? filterToken : scheme.filter
   const shadowToken = theme.token("--tip-popover-mobile-web-shadow")
-  const shadow = dropShadows(typeof shadowToken === "string" ? shadowToken : scheme.shadow)
+  const shadow = dropShadows(faint ? SPOTLIGHT_SHADOW : typeof shadowToken === "string" ? shadowToken : scheme.shadow)
   const { width, height } = size
   const x = edge === "left" ? arrow.height : 0
   const y = edge === "top" ? arrow.height : 0
@@ -632,20 +630,7 @@ function TipBody({ title, description, icon, iconSize = "small", actions, mobile
           {actionsRow()}
         </>
       )}
-      {closable ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={closeLabel}
-          onPress={onClose}
-          style={[styles.close, { width: m.closeTarget, height: m.closeTarget, top: m.closeTop, end: m.closeEnd, borderRadius: m.closeTarget / 2 }]}
-        >
-          {({ pressed }) => (
-            <View style={[styles.closeGlyph, android && pressed ? { backgroundColor: controlHighlight(theme.scheme), borderRadius: m.closeTarget / 2 } : null]}>
-              <X size={m.closeIcon} color={android ? theme.colors.labelSecondary : theme.colors.labelTertiary} style={!android && pressed ? styles.pressed : undefined} />
-            </View>
-          )}
-        </Pressable>
-      ) : null}
+      {closable ? <CardClose onPress={onClose} label={closeLabel ?? "Close tip"} radius={m.radius} /> : null}
     </View>
   )
 }
@@ -983,8 +968,78 @@ export type TipPopoverProps = TipContentProps & {
   material?: "glass" | "solid"
   /** Keeps the corners beside the arrow wholly round, the arrow clear of them, as `Tip`'s. @default false */
   keepCorners?: boolean
+  /**
+   * A tour's tip: the platform's dim over the screen (iOS's alert dim, Material's scrim on Android) with a hole round
+   * each control it explains, which stays lit; the holes follow their controls as the tip does, the dim fades with the
+   * tip, and the tip's shadow is faint over it. A tap on the dim closes the tip (`onOpenChange(false)`). `true` lights
+   * the tip's own control.
+   */
+  spotlight?: boolean | TipSpotlight
   testID?: string
   style?: StyleProp<ViewStyle>
+}
+
+/** A control a spotlight lights: its view, the hole's shape and the room round it. */
+export type TipSpotlightTarget = {
+  /** A ref to the control's view (a Button, Pressable or View hands it over). Left out, the tip's own control. */
+  target?: RefObject<unknown>
+  /** The hole: `circle` round the control's middle, `capsule` its ends round, `rect` its corners `radius`. @default "rect" */
+  shape?: "circle" | "capsule" | "rect"
+  /** A `rect` hole's corners: the control's own, grown by `room` so the hole is concentric with it. @default 12 */
+  radius?: number
+  /** The room the hole leaves round the control. @default 6 */
+  room?: number
+  /** With `reach`, what a tap in the hole runs. Left out for the tip's own control, its `onPress`. */
+  onPress?: () => void
+}
+
+/** A tip's spotlight: the controls it lights and what a tap in their holes does. */
+export type TipSpotlight = {
+  /** The controls lit, a hole each (the holes should not overlap). @default the tip's own control, a `rect` hole */
+  targets?: TipSpotlightTarget[]
+  /** A tap in a hole reaches its control (its `onPress`); otherwise it closes the tip as a tap on the dim. @default false */
+  reach?: boolean
+  /** The dim's color, in place of the platform's. */
+  dim?: string
+}
+
+/** The popover tip's shadow over a spotlight's dim: faint, the dim sets it apart. */
+const SPOTLIGHT_SHADOW = "0 4px 12px rgba(0, 0, 0, 0.12)"
+
+/**
+ * The holes of a tip's spotlight: each target measured on the screen as the tip opens and again whenever its own
+ * control is placed again (it moved, the window turned), so the holes follow their controls as the tip does. A measure
+ * that comes back after a newer one, or after the tip closed, is dropped.
+ */
+function useSpotlightHoles(open: boolean, anchor: MenuAnchor | null, spot: TipSpotlight | null, ownPress?: () => void) {
+  const [holes, setHoles] = useState<SpotlightHole[]>([])
+  // The latest targets and press, read when measuring: an app's inline object is new on each render
+  const latest = useRef({ spot, ownPress })
+  useLayoutEffect(() => {
+    latest.current = { spot, ownPress }
+  })
+  const generation = useRef(0)
+  const lit = spot != null
+  useEffect(() => {
+    const own = ++generation.current
+    const current = latest.current.spot
+    if (!open || !current || !anchor) return
+    const targets = current.targets?.length ? current.targets : [{}]
+    const found: (SpotlightHole | null)[] = targets.map(() => null)
+    let waiting = targets.length
+    targets.forEach((target, index) => {
+      const done = (box: MenuAnchor) => {
+        if (own !== generation.current) return
+        const onPress = current.reach ? (target.onPress ?? (target.target == null ? latest.current.ownPress : undefined)) : undefined
+        found[index] = { box, shape: target.shape ?? "rect", radius: target.radius ?? 12, room: target.room ?? 6, onPress }
+        waiting -= 1
+        if (waiting === 0) setHoles(found.filter((hole): hole is SpotlightHole => hole != null && (hole.box.width > 0 || hole.box.height > 0)))
+      }
+      if (target.target == null) done(anchor)
+      else measure(target.target.current as Measurable | null, done)
+    })
+  }, [open, anchor, lit])
+  return holes
 }
 
 /**
@@ -1005,6 +1060,7 @@ function TipPopover({
   closeLabel = "Close tip",
   material = "glass",
   keepCorners = false,
+  spotlight,
   testID,
   style,
   ...content
@@ -1019,6 +1075,9 @@ function TipPopover({
   }
   const { anchor, place, setTrigger } = useMenuAnchor(open)
   const android = theme.isAndroid
+  const spot = spotlight === true ? {} : spotlight || null
+  const holes = useSpotlightHoles(open, anchor, spot, (children as ReactElement<{ onPress?: () => void }> | null)?.props?.onPress)
+  const spotDim = spot?.dim ?? (android ? MATERIAL_SCRIM : iosDim(theme))
   // Android's dark hint (Telegram's HintView2) is for a line of words: a tip that says what a feature is and how to use
   // it (a title and words) or offers an action is the inline tip's card at the control, Material's rich tooltip
   const card = android && ((isRenderable(content.title) && isRenderable(content.description)) || isRenderable(content.actions))
@@ -1061,6 +1120,7 @@ function TipPopover({
         role="dialog"
         aria-label={textOf(content.title) || undefined}
         testID={testID}
+        backdrop={spot ? (progress) => <Spotlight holes={holes} color={spotDim} fade={progress} testID={testID ? `${testID}-spotlight` : undefined} /> : undefined}
         // Android's hint is as wide as its words, up to the tip's width
         style={[hint ? { maxWidth: width } : { width }, style]}
       >
@@ -1073,7 +1133,9 @@ function TipPopover({
             // The inline tip's card and its caret one shape in the card's fill, lifted as a card over content is
             // (Material's level 2: a shadow that follows the caret in a browser, the card's rounded box elsewhere, so its
             // corners keep their radius); the plain rounded card until it is laid out
-            const lift = Platform.OS === "web" ? ({ filter: dropShadows(elevationShadow.level2) } as ViewStyle) : { boxShadow: elevationShadow.level2 }
+            // Over a spotlight's dim, faint: level 1
+            const level = spot ? elevationShadow.level1 : elevationShadow.level2
+            const lift = Platform.OS === "web" ? ({ filter: dropShadows(level) } as ViewStyle) : { boxShadow: level }
             const round = { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
             return (
               <View testID={testID ? `${testID}-card` : undefined} style={[{ borderRadius: radius }, placement.size ? null : { backgroundColor: fill }, lift]}>
@@ -1097,7 +1159,7 @@ function TipPopover({
           if (webGlass) {
             return (
               <View style={corners ? cornerStyle(corners) : { borderRadius: radius }}>
-                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} solid={solid} /> : null}
+                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} solid={solid} faint={spot != null} /> : null}
                 {body}
               </View>
             )
@@ -1106,7 +1168,7 @@ function TipPopover({
             // The corners are physical: a phone in a right-to-left layout that swaps sides turns them back
             return (
               <>
-                <View testID="tip-popover-solid" style={[corners ? physical(cornerStyle(corners)) : { borderRadius: radius }, { backgroundColor: solidFill, boxShadow: typeof solidShadow === "string" ? solidShadow : undefined }]}>
+                <View testID="tip-popover-solid" style={[corners ? physical(cornerStyle(corners)) : { borderRadius: radius }, { backgroundColor: solidFill, boxShadow: spot ? SPOTLIGHT_SHADOW : typeof solidShadow === "string" ? solidShadow : undefined }]}>
                   {body}
                 </View>
                 <TipArrow edge={edge} color={solidFill} offset={placement.size ? placement.arrow : undefined} />
@@ -1116,7 +1178,7 @@ function TipPopover({
           }
           return (
             <>
-              <Glass radius={radius} corners={corners} fillToken="--dialog-alert-background" filterToken="--dialog-alert-backdrop-filter" shadowToken="--tip-popover-shadow">
+              <Glass radius={radius} corners={corners} fillToken="--dialog-alert-background" filterToken="--dialog-alert-backdrop-filter" shadowToken="--tip-popover-shadow" shadow={spot ? SPOTLIGHT_SHADOW : undefined}>
                 {body}
               </Glass>
               <TipArrow edge={edge} color={fill} under={under} offset={placement.size ? placement.arrow : undefined} />
@@ -1426,9 +1488,6 @@ const styles = StyleSheet.create({
   androidRow: { alignSelf: "flex-start", minHeight: 40, paddingHorizontal: 12, borderRadius: 20, justifyContent: "center" },
   rowHidden: { opacity: 0 },
   rowSpinner: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
-  close: { position: "absolute", alignItems: "center", justifyContent: "center" },
-  closeGlyph: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
-  pressed: { opacity: 0.5 },
   arrow: { position: "absolute" },
   layer: { position: "absolute" },
   hint: { flexDirection: "row", alignItems: "flex-start" },

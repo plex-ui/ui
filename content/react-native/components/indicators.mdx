@@ -72,8 +72,8 @@ const [trackActiveColor, setTrackActiveColor] = useState(undefined) // or "var(-
 ### LoadingIndicator [#loadingindicator-1]
 
 <PropsTable data={[
-  { prop: "size", type: "number", default: "20", description: "Size in points; 40 on Android by default" },
-  { prop: "strokeWidth", type: "number", description: "iOS: the spokes' width (by default the iOS 27 kit's proportion: 2/14 of the size up to 16, 4/30 to 27, 5/35 from 28). Android: the arc's stroke (by default 3 at 40, in proportion, at least 1.5)" },
+  { prop: "size", type: 'number | "small" | "large"', default: '"small" (iOS), "large" (Android)', description: "Size in points, or the platform's own: small 20 on both, large 35 on iOS and 40 on Android" },
+  { prop: "strokeWidth", type: "number", description: "iOS: the spokes' width (by default the iOS 27 kit's proportion: 2/14 of the size up to 16, 4/30 to 27, 5/35 from 28). Android: the arc's stroke (by default Telegram's 3 at small and large; at a size in points 3 at 40, in proportion, at least 1.5)" },
   { prop: "color", type: "TextColor | string", default: '"primary"', description: "A text color or any color string; the accent on Android by default" },
   { prop: "duration", type: "number", default: "800", description: "The time of one turn in ms; Android's cycle keeps its proportion" },
   { prop: "aria-label", type: "string", description: "The name read out, as a busy progress indicator; without one it is decorative" },

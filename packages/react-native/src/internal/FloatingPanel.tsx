@@ -48,6 +48,8 @@ export type FloatingPanelProps = {
   style?: StyleProp<ViewStyle>
   /** Moves the panel along its own axis, as a shake. */
   translateX?: Animated.Value | Animated.AnimatedInterpolation<number>
+  /** What stands under the panel over the screen (a spotlight's dim), given the overlay's progress. */
+  backdrop?: (progress: Animated.Value) => ReactNode
   children: (placement: FloatingPlacement) => ReactNode
 }
 
@@ -88,6 +90,7 @@ export function FloatingPanel({
   testID,
   style,
   translateX,
+  backdrop,
   children,
 }: FloatingPanelProps) {
   const theme = useTheme()
@@ -172,6 +175,8 @@ export function FloatingPanel({
           ...(scaleBy ? [{ scale: scaleBy as unknown as number }] : []),
         ]
         return (
+          <>
+          {backdrop?.(progress)}
           <Animated.View
             {...(autoFocus ? focus : null)}
             pointerEvents={passThrough ? "none" : "auto"}
@@ -192,6 +197,7 @@ export function FloatingPanel({
           >
             {children(placement)}
           </Animated.View>
+          </>
         )
       }}
     </Overlay>

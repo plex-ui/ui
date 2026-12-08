@@ -37,6 +37,8 @@ export type GlassProps = ViewProps & {
    * `--dialog-alert-shadow` with their fill tokens, otherwise the glass shadow of `elevation`.
    */
   shadowToken?: string
+  /** A box-shadow in place of the token's (a lighter one over a dim). */
+  shadow?: string
   /** A blur radius in px in place of the filter token's, where the glass is drawn by a blur (the web, iOS before 26). */
   blur?: number
   /**
@@ -528,6 +530,7 @@ export function Glass({
   filterToken,
   filterOpacity,
   shadowToken,
+  shadow: ownShadowValue,
   blur,
   refract = false,
   style,
@@ -562,7 +565,7 @@ export function Glass({
     borderCurve: "continuous",
   }
   const surface = fillToken ? SURFACES[fillToken] : undefined
-  const shadow = theme.token(shadowToken ?? surface?.shadow ?? (clear ? "--mobile-glass-clear-shadow" : elevation === "raised" ? "--mobile-glass-shadow-raised" : "--mobile-glass-shadow"))
+  const shadow = ownShadowValue ?? theme.token(shadowToken ?? surface?.shadow ?? (clear ? "--mobile-glass-clear-shadow" : elevation === "raised" ? "--mobile-glass-shadow-raised" : "--mobile-glass-shadow"))
   const boxShadow = typeof shadow === "string" ? shadow : undefined
   // iOS 26's own glass turns frostier by itself with Reduce Transparency
   if (native) {

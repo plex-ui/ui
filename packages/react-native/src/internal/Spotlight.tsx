@@ -1,0 +1,68 @@
+import { Animated, I18nManager, Platform, StyleSheet, useWindowDimensions } from "react-native"
+import Svg, { Path } from "react-native-svg"
+import { Pressable } from "./Pressable"
+
+/** A box on the screen, from its top left, as `measureInWindow` gives it. */
+export type SpotlightBox = { x: number; y: number; width: number; height: number }
+
+/**
+ * A hole in a spotlight's dim: the box of the control it lights, its shape round it (`circle` round the box's middle,
+ * `capsule` its ends round, `rect` its corners `radius`), the room it leaves round the control (a rect's corners grow
+ * by it, concentric with the control's), and what a tap in it does (`onPress`; none: the dim's tap).
+ */
+export type SpotlightHole = { box: SpotlightBox; shape: "circle" | "capsule" | "rect"; radius: number; room: number; onPress?: () => void }
+
+/** The hole's box on the screen and its corners. */
+export function holeBounds({ box, shape, radius, room }: SpotlightHole) {
+  if (shape === "circle") {
+    const r = Math.max(box.width, box.height) / 2 + room
+    return { left: box.x + box.width / 2 - r, top: box.y + box.height / 2 - r, width: 2 * r, height: 2 * r, radius: r }
+  }
+  const width = box.width + 2 * room
+  const height = box.height + 2 * room
+  const round = shape === "capsule" ? Math.min(width, height) / 2 : Math.min(radius + room, width / 2, height / 2)
+  return { left: box.x - room, top: box.y - room, width, height, radius: Math.max(0, round) }
+}
+
+function holePath(hole: SpotlightHole) {
+  const { left: x, top: y, width: w, height: h, radius: r } = holeBounds(hole)
+  return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z`
+}
+
+/**
+ * A dim over the whole screen with holes round the controls it lights (a tour's tip: what it explains stays lit), the
+ * holes cut out of it (even-odd, so they should not overlap), fading with `fade`. A hole with `onPress` takes a tap
+ * there (a tap that reaches its control); elsewhere a tap falls to the overlay under it, which closes it.
+ */
+export function Spotlight({ holes, color, fade, testID }: { holes: SpotlightHole[]; color: string; fade: Animated.Value | Animated.AnimatedInterpolation<number>; testID?: string }) {
+  const { width, height } = useWindowDimensions()
+  // The measures are from the screen's left; a phone in a right-to-left layout reads `left` as the start edge
+  const swapped = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]} testID={testID}>
+        <Svg width={width} height={height}>
+          <Path d={`M0 0H${width}V${height}H0Z${holes.map(holePath).join("")}`} fill={color} fillRule="evenodd" />
+        </Svg>
+      </Animated.View>
+      {holes.map((hole, index) => {
+        if (!hole.onPress) return null
+        const { left, top, width: w, height: h, radius } = holeBounds(hole)
+        return (
+          <Pressable
+            key={index}
+            importantForAccessibility="no"
+            aria-hidden
+            onPress={hole.onPress}
+            testID={testID ? `${testID}-hole-${index}` : undefined}
+            style={[styles.hole, swapped ? { right: left } : { left }, { top, width: w, height: h, borderRadius: radius }]}
+          />
+        )
+      })}
+    </>
+  )
+}
+
+const styles = StyleSheet.create({
+  hole: { position: "absolute" },
+})

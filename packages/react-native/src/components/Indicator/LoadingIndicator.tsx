@@ -7,11 +7,16 @@ import type { Theme } from "../../theme/types"
 import { textColor, type TextColor } from "../Text/Text"
 
 export type LoadingIndicatorProps = {
-  /** Size of the indicator, in pixels. @default 20 (iOS), 40 (Android, Telegram's RadialProgressView) */
-  size?: number
+  /**
+   * Size of the indicator, in pixels, or the platform's own: `small` 20 on both (UIActivityIndicatorView's medium,
+   * Telegram's small spinner), `large` 35 on iOS (UIActivityIndicatorView's large) and 40 on Android (Telegram's
+   * RadialProgressView). @default "small" (iOS), "large" (Android)
+   */
+  size?: LoadingIndicatorSize
   /**
    * The spokes' width on iOS (by default the iOS 27 kit's proportion of the size: 2/14 up to 16, 4/30 to 27, 5/35
-   * from 28), the arc's stroke on Android (by default Telegram's 3 at 40, in proportion, at least 1.5).
+   * from 28), the arc's stroke on Android (by default Telegram's 3 at `small` and `large`, as its `setSize` changes
+   * the box only; at a size in pixels 3 at 40, in proportion, at least 1.5).
    */
   strokeWidth?: number
   /** The color, a text color or any color string; the web takes the text color (`currentcolor`). @default "primary" (iOS), the accent (Android) */
@@ -24,6 +29,12 @@ export type LoadingIndicatorProps = {
   testID?: string
   style?: StyleProp<ViewStyle>
 }
+
+/** A size in pixels or the platform's own small and large spinner. */
+export type LoadingIndicatorSize = number | "small" | "large"
+
+/** The named sizes: iOS's UIActivityIndicatorView medium and large, Telegram's small spinner and RadialProgressView. */
+const NAMED = { ios: { small: 20, large: 35 }, android: { small: 20, large: 40 } }
 
 /** The opacities of the eight spokes, from the top clockwise: the leading spoke, then the faintest, brightening. */
 const SPOKES = [1, 0.15, 0.27, 0.39, 0.51, 0.63, 0.75, 0.87]
@@ -49,7 +60,8 @@ const defaultColor = (theme: Theme, color: LoadingIndicatorProps["color"]) =>
  */
 export function LoadingIndicator({ size: sizeProp, strokeWidth, color, duration = 800, "aria-label": ariaLabel, accessibilityLabel, testID, style }: LoadingIndicatorProps) {
   const theme = useTheme()
-  const size = sizeProp ?? (theme.isAndroid ? 40 : 20)
+  const named = sizeProp == null || typeof sizeProp === "string"
+  const size = typeof sizeProp === "number" ? sizeProp : NAMED[theme.isAndroid ? "android" : "ios"][sizeProp ?? (theme.isAndroid ? "large" : "small")]
   const ink = defaultColor(theme, color)
   const name = accessibilityLabel ?? ariaLabel
   return (
@@ -64,7 +76,7 @@ export function LoadingIndicator({ size: sizeProp, strokeWidth, color, duration 
       style={[{ width: size, height: size }, style]}
     >
       {theme.isAndroid ? (
-        <Arc size={size} stroke={strokeWidth ?? Math.max(1.5, (size * 3) / 40)} color={ink} cycle={(RADIAL.cycle * duration) / 800} still={theme.reducedMotion} />
+        <Arc size={size} stroke={strokeWidth ?? (named ? 3 : Math.max(1.5, (size * 3) / 40))} color={ink} cycle={(RADIAL.cycle * duration) / 800} still={theme.reducedMotion} />
       ) : (
         <Spokes size={size} strokeWidth={strokeWidth} color={ink} duration={duration} still={theme.reducedMotion} />
       )}

@@ -99,7 +99,9 @@ const IOS = { width: 44, minWidth: 32, height: 52, gap: 8, fontSize: 24, dot: 6,
 
 /**
  * Android's code boxes: 32.7 by 40.8dp outlined boxes with 4dp corners, 8.8dp apart, a 1.5dp line in the field's
- * idle line color and in the accent on the box with focus, the digit about 20sp, centered. No dot in an empty box.
+ * idle line color and in the accent on the box with focus, the digit about 20sp, centered. No dot in an empty box. The
+ * box filled with the screen's plain surface, as iOS's cells: on a plain page (Telegram's login) it is the page itself,
+ * on a grouped screen's gray it stands white (Telegram's dark gray at night) instead of a hole in it.
  */
 const ANDROID = { width: 32.7, height: 40.8, gap: 8.8, line: 1.5, radius: 4, fontSize: 20 }
 
@@ -119,7 +121,7 @@ function cellLook(theme: Theme, state: CellState) {
         borderRadius: ANDROID.radius,
         borderWidth: ANDROID.line,
         borderColor: look.frame?.color ?? "transparent",
-        backgroundColor: "transparent",
+        backgroundColor: theme.colors.background,
       } as ViewStyle,
       text: { fontSize: ANDROID.fontSize, color: look.text.color, ...theme.font("medium") },
       caret: look.caret,
