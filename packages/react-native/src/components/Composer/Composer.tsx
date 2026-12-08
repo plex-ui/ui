@@ -222,7 +222,7 @@ const ADORNMENT_IOS = { width: 32, end: 4 }
 const ComposerContext = createContext({ disabled: false })
 /** Telegram's island on Android: the add's slot of 44 2 in, the text from 52; the send a circle of 36 4 in. */
 const ANDROID_ADD = { slot: 44, start: 2, textAfter: 6 } as const
-const ANDROID_SEND = { size: 36, inset: 4 } as const
+const ANDROID_SEND = { size: 36, inset: 4, slop: 2 } as const
 
 /**
  * A message's composer at the end of a chat screen, as iOS 27's Messages and Telegram on Android draw it: a "+" that
@@ -568,6 +568,7 @@ function ComposerRoot({
       accessibilityLabel={voiceLabel}
       onPress={onVoice}
       disabled={disabled}
+      hitSlop={ANDROID_SEND.slop}
       style={[styles.androidSend, { width: m.height, height: m.height }]}
       testID={testID ? `${testID}-voice` : undefined}
     >
@@ -586,21 +587,26 @@ function ComposerRoot({
       accessibilityState={{ disabled: !canSend }}
       onPress={send}
       disabled={!canSend}
-      style={[
-        styles.androidSend,
-        // Telegram's send: a circle of 36 in the primary, 4 in from the island's end and foot. Material's disabled
-        // filled button with no text: the container in the text color at 12%, the icon at 38%
-        {
-          width: ANDROID_SEND.size,
-          height: ANDROID_SEND.size,
-          borderRadius: ANDROID_SEND.size / 2,
-          margin: ANDROID_SEND.inset,
-          backgroundColor: canSend ? theme.material.primary : withAlpha(theme.material.onSurface, 0.12),
-        },
-      ]}
+      // Its touch is the island's slot of 44, as Telegram's, 48 with its slop, and not the circle's 36 alone (Codex on 0.164.0)
+      hitSlop={ANDROID_SEND.slop}
+      style={[styles.androidSend, { width: m.height, height: m.height }]}
       testID={testID ? `${testID}-send` : undefined}
     >
-      <MaterialSend size={icon} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
+      <View
+        style={[
+          styles.androidSend,
+          // Telegram's send: a circle of 36 in the primary, 4 in from the island's end and foot. Material's disabled
+          // filled button with no text: the container in the text color at 12%, the icon at 38%
+          {
+            width: ANDROID_SEND.size,
+            height: ANDROID_SEND.size,
+            borderRadius: ANDROID_SEND.size / 2,
+            backgroundColor: canSend ? theme.material.primary : withAlpha(theme.material.onSurface, 0.12),
+          },
+        ]}
+      >
+        <MaterialSend size={icon} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
+      </View>
     </Pressable>
   ) : sendable ? (
     <ComposerButton

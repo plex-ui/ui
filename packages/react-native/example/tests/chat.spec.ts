@@ -227,6 +227,36 @@ test("Android: the menu's dimming is cut around the bubble's own outline, Telegr
   expect(await probe(body.x + body.width + 2, body.y + body.height - 14)).toBe(true)
 })
 
+test("Android: Telegram's context menu, a glass reactions pill 48 over the bubble, the popup 200 at the least under it, the chat dimmed 20%", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "dark", screen: "chat" })
+  const bubble = page.getByTestId("chat-menu-bubble").first()
+  await bubble.scrollIntoViewIfNeeded()
+  const body = (await bubble.boundingBox())!
+  await bubble.click({ button: "right" })
+  await expect(page.getByRole("menuitem", { name: "Reply" })).toBeVisible()
+  await page.waitForTimeout(400)
+  const bar = page.getByTestId("chat-menu-reactions")
+  const pill = (await bar.boundingBox())!
+  expect(Math.round(pill.height)).toBe(48)
+  expect(Math.abs(body.y - (pill.y + pill.height) - 8)).toBeLessThan(1)
+  // The bar controls' glass: a see-through card with its rims
+  const look = await bar.evaluate((element) => {
+    const layer = [...element.children].map((child) => getComputedStyle(child)).find((style) => style.position === "absolute" && style.backgroundColor !== "rgba(0, 0, 0, 0)")!
+    return { fill: layer.backgroundColor, radius: layer.borderTopLeftRadius, shadow: layer.boxShadow }
+  })
+  expect(look.fill).toMatch(/^rgba\(.*, 0\.8\)$/)
+  expect(look.radius).toBe("24px")
+  expect(look.shadow).toContain("inset")
+  const menu = (await page.getByRole("menu").boundingBox())!
+  expect(menu.width).toBeGreaterThanOrEqual(200)
+  expect(menu.y).toBeGreaterThan(body.y + body.height)
+  // Telegram's chat scrim: black at 20%, at night as by day
+  const dim = await page.evaluate(() =>
+    [...document.querySelectorAll("svg path")].filter((path) => (path.getAttribute("fill-rule") ?? path.getAttribute("fillRule")) === "evenodd").map((path) => path.getAttribute("fill-opacity")),
+  )
+  expect(dim).toContain("0.2")
+})
+
 test("a bubble lifted for its menu stays where it was, its tail nearer the screen's side than 16", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const bubble = page.getByTestId("chat-menu-bubble").first()

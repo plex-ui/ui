@@ -39,8 +39,8 @@ export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; 
  * A context menu's accessory bar, a capsule of items over the lifted element (a reactions row, as Messages' Tapback
  * and a messenger's reactions): on iOS a glass capsule 46 tall, its items 36 across at 8 apart and 6 from its ends
  * (5 from its top and foot), More 30 in the middle of the last item's room (the messenger's bar: 7 reactions and More
- * make it 356), its foot 7 over the element; on Android a card capsule 48dp, items 40 at 4 apart, More 32, 8 over the
- * element.
+ * make it 356), its foot 7 over the element; on Android Telegram's glass pill 48dp (the bar controls' glass), items 40
+ * at 4 apart, More 32, 8 over the element.
  */
 export const ACCESSORY = {
   ios: { height: 46, item: 36, more: 30, gap: 8, pad: 6, off: 7, emoji: 28 },
@@ -539,6 +539,11 @@ type SurfaceProps = MenuContentProps & {
   row?: MenuRow | null
   /** Opened from a bar's button: on Android the header menu, in the bar's glass. */
   header?: boolean
+  /**
+   * A context menu's touch and hold (ContextMenu) on Android: Telegram's, the screen dimmed by its chat's 20% black
+   * around the element, the popup 200 wide at the least.
+   */
+  hold?: boolean
   /**
    * Opened from a bottom bar's button: on iOS it stands 3pt past the button's side, as UIKit sets a bottom bar's menu
    * (iOS 27.2, ref-app menus-bar4: 24.33 from the screen's side under a button 27.33 from it).
@@ -1528,7 +1533,7 @@ function AndroidPage({ children, width, minWidth, maxWidth, maxHeight, onSize, s
  * width back, shrinks to 0.95 under a dim of up to 25% black, and the popup's size turns into the submenu's; Back, a
  * drag towards the end or a flick takes it back.
  */
-function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align = "start", width, check = false, multiple = false, cover, accessory, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
+function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, onClose, align = "start", width, check = false, multiple = false, cover, accessory, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
@@ -1691,7 +1696,8 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const drop = unrolling && fromBottom ? reveal([height, 0]) : null
   // The pages move across the wider of the two
   const span = Math.max(size?.width ?? 0, subSize?.width ?? 0) * (rtl ? -1 : 1)
-  const minWidth = Math.max(196, width ?? 0)
+  // Telegram's popup under a context menu's element is 200 at the least (ActionBarPopupWindow), Material's 196
+  const minWidth = Math.max(hold ? 200 : 196, width ?? 0)
   const maxWidth = Math.max(288, width ?? 0)
   const run = (to: 0 | 1, fling = 0) => {
     swipe.stopAnimation()
@@ -1812,8 +1818,9 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
   const fillLook: ViewStyle = header
     ? ({ ...glass, borderRadius: 22, ...(web ? { backdropFilter: "blur(36px)", WebkitBackdropFilter: "blur(36px)" } : null) } as ViewStyle)
     : { backgroundColor: card, borderRadius: 12, boxShadow: theme.scheme === "dark" ? "0 3px 8px rgba(0, 0, 0, 0.4)" : "0 3px 8px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.12)" }
-  // The screen behind it dims: black at 40% (20% at night) around a row's menu and any other, 10% behind a header menu
-  const dimAlpha = header ? 0.1 : theme.scheme === "dark" ? 0.2 : 0.4
+  // The screen behind it dims: Telegram's 20% black around a context menu's element (its chat's scrim), else black at
+  // 40% (20% at night) around a row's menu and any other, 10% behind a header menu
+  const dimAlpha = header ? 0.1 : hold || theme.scheme === "dark" ? 0.2 : 0.4
   // From a List row: the popup's fade (and the dim's) over the first 150ms of its 200, and its growth from 0.95
   const popFade = clock.interpolate({ inputRange: [0, ROW_POP.fade / ROW_POP.scale], outputRange: [0, 1], easing: ACCELERATE_DECELERATE, extrapolate: "clamp" })
   const popScale = clock.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1], easing: ROW_POP.easing })
@@ -1838,7 +1845,6 @@ function AndroidMenuSurface({ open, anchor, row, header = false, onClose, align 
                   key={openings}
                   accessory={accessory}
                   look={ACCESSORY.android}
-                  card={card}
                   progress={popIn ? popFade : progress}
                   side={swapped ? "right" : "left"}
                   at={{ x: barLeft, y: barSize == null || !placed ? -window.height - 1000 : barTopAt }}
@@ -1937,8 +1943,8 @@ const ROW_MENU_GAP = 8
 const ROW_POP = { fade: 150, scale: 200, easing: curves.overshoot(2) } as const
 
 /**
- * Android's dim around the List row a menu opens from: black at 40% over a light screen and 20% over a dark one, the
- * row left lit to its corners (the card's, where the row meets the card's edge). It fades in with the popup over
+ * Android's dim around the List row a menu opens from: black at 40% over a light screen and 20% over a dark one
+ * (Telegram's 20% around a context menu's element), the row left lit to its corners (the card's, where the row meets the card's edge). It fades in with the popup over
  * 150ms and out with it.
  */
 function RowDim({ row, fade, alpha, width, height }: { row: MenuRow; fade: Animated.Value | Animated.AnimatedInterpolation<number>; alpha: number; width: number; height: number }) {
@@ -2405,7 +2411,6 @@ function AccessoryBar({
   look,
   sheet,
   glass,
-  card,
   progress,
   side,
   at,
@@ -2424,7 +2429,6 @@ function AccessoryBar({
   look: AccessoryLook
   sheet: AccessoryPanelLook
   glass?: { radius: number; elevation: "raised"; fillToken: string }
-  card?: string
   progress: Animated.Value | Animated.AnimatedInterpolation<number>
   /** The screen edge `at.x` is from (`right` on a phone that swaps left and right in a right-to-left layout). */
   side: "left" | "right"
@@ -2448,6 +2452,8 @@ function AccessoryBar({
   const web = Platform.OS === "web"
   const round = look.height / 2
   const grows = glass != null && !web && !theme.reducedMotion
+  // Android: Telegram's reactions pill, in the glass of the bar controls
+  const androidGlass = useAndroidGlass("bar")
   const parts = flattenChildren(accessory.children)
   const content = parts.find(isAccessoryPanel) ?? null
   const items = parts.filter((part) => !isAccessoryPanel(part))
@@ -2492,7 +2498,7 @@ function AccessoryBar({
             pointerEvents="none"
             style={[
               StyleSheet.absoluteFill,
-              { backgroundColor: card, borderRadius: round, boxShadow: theme.scheme === "dark" ? "0 3px 8px rgba(0, 0, 0, 0.4)" : "0 3px 8px rgba(0, 0, 0, 0.14), 0 0 1px rgba(0, 0, 0, 0.12)" } as ViewStyle,
+              { ...androidGlass, borderRadius: round } as ViewStyle,
             ]}
           />
         )}

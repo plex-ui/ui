@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.165.0 (2026-12-08)
+
+### Changed
+
+- **Android's context menu is Telegram's** ([ContextMenu](/react-native/components/context-menu)): it was Material's, a popup card of reactions over the element, the popup 196 wide at the least and the screen dimmed by 40% black (20% at night). It is now Telegram's, from its code:
+  - the reactions bar is a glass pill 48 tall, in the bar controls' glass, 8 over the element;
+  - the popup under the element is 200 wide at the least (Telegram's `ActionBarPopupWindow`);
+  - the screen is dimmed by 20% black around the element, by day as at night (its chat's scrim).
+
+  A Menu opened from a List row keeps Material's 40% (20% at night) and its 196.
+
+### Fixed
+
+- **Android's send keeps a touch of its own size** ([Composer](/react-native/components/message#composer)): Codex on 0.164.0. Telegram's send circle of 36 was its whole touch target. Its touch is now the island's slot of 44 (48 with its slop), as is the microphone's, the circle in it.
+
+---
+
 ## @plexui/react-native 0.164.0 (2026-12-08)
 
 ### Changed

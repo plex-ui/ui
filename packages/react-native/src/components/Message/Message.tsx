@@ -167,7 +167,7 @@ export type MessageProps = {
   /**
    * A row of reactions over the lifted bubble, with its `menu` (`ContextMenu.AccessoryItem`s, More last): on iOS the
    * messenger's glass capsule with its tail of two drops toward the bubble's top corner, on the bubble's roomier side
-   * and 8 over it (ContextMenu.Accessory `tail`), a popup card on Android. A press of one closes the menu.
+   * and 8 over it (ContextMenu.Accessory `tail`), Telegram's glass pill on Android. A press of one closes the menu.
    */
   reactions?: ReactNode
   /** The reactions bar's name for assistive technologies. @default "Reactions" */

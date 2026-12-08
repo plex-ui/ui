@@ -233,8 +233,8 @@ function WiredContextMenuContent(props: ContextMenuContentProps) {
   const half = (anchor?.height ?? 60) / 2
   const radius = Math.min(look.radius ?? theme.length("--context-menu-preview-radius", 30), half)
   if (theme.isAndroid) {
-    // Android: Material's popup under the element at its end, the screen dimmed around it
-    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 }, outline: look.outline?.(anchor) ?? undefined } : null} cover={false} accessory={accessory} onClose={() => setOpen(false)} />
+    // Android: Telegram's popup under the element at its end, 200 wide at the least, the screen dimmed 20% around it
+    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 }, outline: look.outline?.(anchor) ?? undefined } : null} cover={false} hold accessory={accessory} onClose={() => setOpen(false)} />
   }
   return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} context={{ preview, radius, bare: look.shape === "element" }} accessory={accessory} onClose={() => setOpen(false)} />
 }
@@ -260,7 +260,8 @@ export type ContextMenuAccessoryProps = {
  * A bar of items over the lifted element, coming and going with the menu: a row of reactions with More at its end, as
  * Tapback over a message on iOS 27. On iOS a glass capsule 46 tall, 7 over the element, set by the third of the screen
  * it is in as the menu, the menu under the element (the element moves down if the bar would not fit over it); on
- * Android a popup card 48dp tall 8dp over the element, the menu under it and the screen dimmed around both. A part
+ * Android Telegram's glass pill 48dp tall 8dp over the element, the popup menu (200 wide at the least) under it and
+ * the screen dimmed 20% around both. A part
  * of the ContextMenu, beside its Trigger and Content; it draws nothing in place. A press of an item closes the menu.
  */
 function ContextMenuAccessory(_props: ContextMenuAccessoryProps) {
