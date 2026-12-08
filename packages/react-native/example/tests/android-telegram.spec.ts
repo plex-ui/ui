@@ -1015,5 +1015,11 @@ for (const scheme of ["light", "dark"] as const) {
     await openGallery(page, { platform: "android", scheme, screen: "chat" })
     const hint = await page.locator("textarea[placeholder], input[placeholder]").first().evaluate((node) => getComputedStyle(node, "::placeholder").color)
     expect(hint).toBe(secondary)
+    // Its icons too, as Telegram's composer's (the paperclip, the microphone)
+    await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
+    for (const id of ["chat-voice-add", "chat-voice-voice"]) {
+      const ink = await page.getByTestId(id).locator("svg path").first().evaluate((path) => getComputedStyle(path).fill)
+      expect(ink, id).toBe(secondary)
+    }
   })
 }

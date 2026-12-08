@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.178.0 (2026-12-08)
+
+### Changed
+
+- **Android's conversation bar is Telegram's chat** ([Toolbar](/react-native/components/toolbar)): in a glass bar, `Toolbar.Title` with an `avatar` sets the picture, the name and its status in one capsule of the bar's glass, as Telegram's chat bar does: 46 tall, in the middle of the room between the bar's leading and trailing items and no wider, the picture 42 3 in, the name 17.5 Medium 7.66 after it over its 13.5 status in the secondary label, `typing` in the accent after the messenger's three dots. An opaque bar keeps Google Messages' picture at the start. Asked for by a teammate, the owner's.
+- **Android's composer is Telegram's** ([Message](/react-native/components/message)): the add is Telegram's paperclip at the field's end (before the microphone with `onVoice`), going while the field holds text; the send circle stands there once there is something to send, as on iOS, not Material's disabled button while the field is empty; the composer's icons and the field's own controls are the secondary label. `addIcon` replaces the paperclip. Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **The reactions bar fits a narrow screen** ([Context Menu](/react-native/components/context-menu)): seven reactions and More made 356 on Android since 0.177.0, wider than a 360 screen's room between its sides of 16, so the bar ran past the screen's end. On either platform the bar now shows as many items as its room holds, as Telegram's shows as many reactions as fit, the last reactions going and an item marked `more` kept at the end. From Codex on 0.177.0.
+
 ## @plexui/react-native 0.177.0 (2026-12-08)
 
 ### Changed

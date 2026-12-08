@@ -16,7 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import ArrowUpLg from "../../icons/plex/ArrowUpLg"
 import ChevronDownLg from "../../icons/plex/ChevronDownLg"
 import Mic from "../../icons/plex/Mic"
-import PlusCircle from "../../icons/plex/PlusCircle"
+import Clip from "../../icons/plex/Clip"
 import PlusLg from "../../icons/plex/PlusLg"
 import { SoftBottomEdge, useAndroidGlass } from "../../internal/BarBackdrop"
 import { Glass } from "../../internal/Glass"
@@ -50,8 +50,9 @@ export type ComposerProps = {
   /** @default "Message" */
   placeholder?: string
   /**
-   * The "+": iOS's glass circle before the field, Android's add inside the field's start. A press calls `onAdd`;
-   * with `addMenu` (Menu items) it opens a menu, as Messages's "+" does.
+   * The "+": iOS's glass circle before the field; on Android Telegram's paperclip inside the field's end, before the
+   * microphone, going while the field holds text as Telegram's makes room for the words. A press calls `onAdd`; with
+   * `addMenu` (Menu items) it opens a menu, as Messages's "+" does.
    */
   onAdd?: () => void
   addMenu?: ReactNode
@@ -70,16 +71,16 @@ export type ComposerProps = {
    */
   addDisabled?: boolean
   /**
-   * The add button's icon instead of the plus: a paperclip, as a messenger attaches, at the composer's one icon size
-   * (`--composer-icon-size`: 20 on iOS, 24 on Android), so it matches the plus and the microphone in size and stroke;
-   * on iOS it is the kit's glass Button, as a bar's.
+   * The add button's icon instead of the plus (iOS) or the paperclip (Android): at the composer's one icon size
+   * (`--composer-icon-size`: 20 on iOS, 24 on Android), so it matches the microphone in size and stroke; on iOS it is
+   * the kit's glass Button, as a bar's.
    */
   addIcon?: ReactNode
   /**
    * A voice message: while the field is empty a microphone stands at the end, the kit's glass Button of 40 after the
-   * field on iOS with the microphone at the composer's icon size, the end button in the primary container on Android
-   * (Google Messages'). Text turns it into send: on iOS the bar's prominent Button in the accent, and send leaves the
-   * field, so the field keeps its width.
+   * field on iOS with the microphone at the composer's icon size, Telegram's microphone in the send's place in the field
+   * on Android. Text turns it into send: on iOS the bar's prominent Button in the accent, and send leaves the field, so
+   * the field keeps its width; on Android Telegram's filled circle. Without it an empty field shows no send on either.
    */
   onVoice?: () => void
   /** The microphone's name for assistive technologies. @default "Record Audio" */
@@ -220,8 +221,8 @@ const EDGE_IOS = { over: 20, tail: 60, alpha: 0.85, stops: [0, 0.072, 0.144, 0.2
 const ADORNMENT_IOS = { width: 32, end: 4 }
 /** The composer's disabled state, for the controls inside its field. */
 const ComposerContext = createContext({ disabled: false })
-/** Telegram's island on Android: the add's slot of 44 2 in, the text from 52; the send a circle of 36 4 in. */
-const ANDROID_ADD = { slot: 44, start: 2, textAfter: 6 } as const
+/** Telegram's island on Android: the paperclip's slot of 44 at the field's end; the send a circle of 36 4 in. */
+const ANDROID_ADD = { slot: 44 } as const
 const ANDROID_SEND = { size: 36, inset: 4, slop: 2 } as const
 
 /**
@@ -436,7 +437,8 @@ function ComposerRoot({
   const fieldFill = android ? theme.color("--composer-field-background", androidGlass.backgroundColor as string) : undefined
   // Android's hint in the secondary label, as Telegram's light hint and Android's other secondary words; a brand's own on both
   const placeholderColor = disabled ? dimmed : theme.color("--composer-placeholder-color", android ? theme.colors.labelSecondary : withAlpha(theme.colors.text, 0.4))
-  const iconColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.colors.text
+  // Android's icons in the secondary label, as Telegram's composer's light gray (chat_messagePanelIcons)
+  const iconColor = disabled ? dimmed : android ? theme.colors.labelSecondary : theme.colors.text
 
   const addButton = (() => {
     if (!onAdd && addMenu == null) return null
@@ -449,7 +451,7 @@ function ComposerRoot({
         accessibilityState={{ disabled: addOff }}
         onPress={addMenu == null ? onAdd : undefined}
         disabled={addOff}
-        style={[styles.androidAdd, { width: ANDROID_ADD.slot, height: m.height, marginStart: ANDROID_ADD.start }]}
+        style={[styles.androidAdd, { width: ANDROID_ADD.slot, height: m.height }]}
         testID={testID ? `${testID}-add` : undefined}
       >
         {addIcon != null ? (
@@ -457,7 +459,7 @@ function ComposerRoot({
             {addIcon}
           </IconDefaultsProvider>
         ) : (
-          <PlusCircle size={icon} color={addColor} />
+          <Clip size={icon} color={addColor} />
         )}
       </Pressable>
     ) : (
@@ -581,7 +583,8 @@ function ComposerRoot({
     </ComposerButton>
   )
 
-  const sendButton = voice && android ? voiceButton : android ? (
+  // Android, as Telegram's and iOS's: the send only while there is something to send, else the microphone or nothing
+  const sendButton = voice && android ? voiceButton : android ? !sendable ? null : (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={sendLabel}
@@ -596,8 +599,8 @@ function ComposerRoot({
       <View
         style={[
           styles.androidSend,
-          // Telegram's send: a circle of 36 in the primary, 4 in from the island's end and foot. Material's disabled
-          // filled button with no text: the container in the text color at 12%, the icon at 38%
+          // Telegram's send: a circle of 36 in the primary, 4 in from the island's end and foot; in a composer turned off,
+          // Material's disabled filled button: the container in the text color at 12%, the icon at 38%
           {
             width: ANDROID_SEND.size,
             height: ANDROID_SEND.size,
@@ -625,8 +628,8 @@ function ComposerRoot({
 
   const fieldContent = (
     <>
-      {android ? addButton : null}
-      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_ADD.textAfter : m.textStart, paddingEnd: endAdornment || (!android && sendable) ? 0 : m.textEnd }]}>
+      {/* Android's paperclip at the field's end goes while the field holds text, as Telegram's */}
+      <View style={[styles.fieldText, { paddingStart: m.textStart, paddingEnd: endAdornment || (!android && sendable) || (android && addButton && !hasText) ? 0 : m.textEnd }]}>
         <View style={{ paddingVertical: (m.height - m.lineHeight) / 2 }}>{input}</View>
       </View>
       {endAdornment != null ? (
@@ -634,6 +637,7 @@ function ComposerRoot({
           <ComposerContext.Provider value={{ disabled }}>{endAdornment}</ComposerContext.Provider>
         </View>
       ) : null}
+      {android && !hasText ? addButton : null}
       {/* The send in the field's end (Telegram's island's on Android, the microphone in its place while empty) */}
       {sendButton}
     </>
@@ -841,7 +845,8 @@ function ComposerAdornment({ icon, accessibilityLabel, onPress, disabled: ownDis
   const disabled = ownDisabled || composer.disabled
   const android = theme.isAndroid
   const size = iconSize(theme)
-  const color = disabled ? disabledInk(theme) : android ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
+  // The secondary label on both, as Telegram's composer icons
+  const color = disabled ? disabledInk(theme) : textColor(theme, "secondary")
   const slot = (
     <IconSlot size={size} color={color}>
       {icon}

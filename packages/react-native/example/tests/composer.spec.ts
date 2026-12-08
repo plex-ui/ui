@@ -79,7 +79,7 @@ test("between its parts touches reach what is under the composer", async ({ page
   expect(await page.getByTestId("chat-composer-add").evaluate((element) => getComputedStyle(element).pointerEvents)).not.toBe("none")
 })
 
-test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the add 2 in, the text from 52, a send circle of 36 4 in", async ({ page }) => {
+test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the text from 16, the paperclip at its end while empty, then a send circle of 36 4 in", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   const root = await rect(page, "chat-composer")
   const box = await fieldBox(page)
@@ -96,29 +96,36 @@ test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the 
   expect(island.radius).toBe("22px")
   expect(island.shadow).not.toBe("none")
   expect(island.fill).toMatch(/^rgba\(.*, 0\.8\)$/)
+  // Empty: Telegram's paperclip in a slot of 44 at the island's end, no send (as iOS's)
   const add = await rect(page, "chat-composer-add")
-  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([2, 44])
+  expect([Math.round(box.x + box.width - (add.x + add.width)), Math.round(add.width)]).toEqual([0, 44])
+  await expect(page.getByTestId("chat-composer-send")).toHaveCount(0)
   const input = await rect(page, "chat-composer-input")
-  expect(Math.abs(input.x - box.x - 52)).toBeLessThan(0.6)
+  expect(Math.abs(input.x - box.x - 16)).toBeLessThan(0.6)
   expect(await page.getByTestId("chat-composer-input").evaluate((element) => getComputedStyle(element).fontSize)).toBe("18px")
+  // With text the paperclip makes room for the words and the send stands at the end
+  await type(page, "Ok")
+  await expect(page.getByTestId("chat-composer-add")).toHaveCount(0)
+  // Measured again: the page may have moved as the field took the words
+  const typed = await fieldBox(page)
   // Its touch the island's slot of 44 at its end (Codex on 0.164.0), the circle of 36 in it
   const slot = await rect(page, "chat-composer-send")
   expect([Math.round(slot.width), Math.round(slot.height)]).toEqual([44, 44])
-  expect(Math.abs(box.x + box.width - (slot.x + slot.width))).toBeLessThan(0.6)
+  expect(Math.abs(typed.x + typed.width - (slot.x + slot.width))).toBeLessThan(0.6)
   const circle = page.getByTestId("chat-composer-send").locator(":scope > div").first()
   const send = (await circle.boundingBox())!
   expect([Math.round(send.width), Math.round(send.height)]).toEqual([36, 36])
-  expect(Math.abs(box.x + box.width - (send.x + send.width) - 4)).toBeLessThan(0.6)
-  expect(Math.abs(box.y + box.height - (send.y + send.height) - 4)).toBeLessThan(0.6)
-  // Empty, the send button is Material's disabled one; with text, the primary
-  await expect(page.getByTestId("chat-composer-send")).toBeDisabled()
-  const empty = await circle.evaluate((element) => getComputedStyle(element).backgroundColor)
-  await type(page, "Ok")
+  expect(Math.abs(typed.x + typed.width - (send.x + send.width) - 4)).toBeLessThan(0.6)
+  expect(Math.abs(typed.y + typed.height - (send.y + send.height) - 4)).toBeLessThan(0.6)
   await expect(page.getByTestId("chat-composer-send")).toBeEnabled()
-  const ready = await circle.evaluate((element) => getComputedStyle(element).backgroundColor)
-  expect(ready).not.toBe(empty)
+  // In the primary, its arrow in the on-primary
+  const fill = await circle.evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(fill).not.toBe("rgba(0, 0, 0, 0)")
   await page.getByTestId("chat-composer-send").click()
   await expect(page.getByText("Sent: Ok")).toBeVisible()
+  // Sent, the field is empty again: the paperclip is back
+  await expect(page.getByTestId("chat-composer-add")).toHaveCount(1)
+  await expect(page.getByTestId("chat-composer-send")).toHaveCount(0)
 })
 
 const voiceField = async (page: Page) => {
@@ -203,9 +210,9 @@ test("Android: Telegram's microphone in the island's end while the field is empt
   expect(Math.abs(box.x + box.width - (voice.x + voice.width))).toBeLessThan(0.6)
   const container = await page.getByTestId("chat-voice-voice").evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(container).toBe("rgba(0, 0, 0, 0)")
-  // The paperclip inside the island's start
+  // Telegram's paperclip inside the island's end, before the microphone
   const add = await rect(page, "chat-voice-add")
-  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([2, 44])
+  expect([Math.round(voice.x - (add.x + add.width)), Math.round(add.width)]).toEqual([0, 44])
   // Every icon at the kit's 24 on Android
   for (const id of ["chat-voice-add", "chat-voice-voice"]) {
     expect(await page.getByTestId(id).locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(24)
@@ -214,6 +221,7 @@ test("Android: Telegram's microphone in the island's end while the field is empt
   await expect(page.getByText(/Voice: 1$/)).toBeVisible()
   await page.getByTestId("chat-voice-input").fill("Ok")
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
+  await expect(page.getByTestId("chat-voice-add")).toHaveCount(0)
   const send = await rect(page, "chat-voice-send")
   expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
   const primary = await page.getByTestId("chat-voice-send").locator(":scope > div").first().evaluate((element) => getComputedStyle(element).backgroundColor)

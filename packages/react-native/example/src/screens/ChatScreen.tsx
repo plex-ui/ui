@@ -370,7 +370,7 @@ export function ChatScreen() {
           />
         </View>
       </Section>
-      <Section title="Bar" note={`A conversation's picture and name, Messages' and Google Messages'. Details opened: ${details}. More opened: ${more}`}>
+      <Section title="Bar" note={`A conversation's picture and name: Messages', Telegram's and Google Messages'. Details opened: ${details}. More opened: ${more}`}>
         <View style={styles.bleed}>
           <Toolbar safeArea={false} background={android ? "hard" : undefined} testID="chat-bar">
             <Toolbar.Leading>
@@ -387,6 +387,45 @@ export function ChatScreen() {
             ) : null}
           </Toolbar>
         </View>
+        {/* Android in a glass bar, Telegram's chat: the picture, the name and its status in one capsule between Back and the actions */}
+        {android ? (
+          <>
+            <View style={styles.bleed}>
+              <Toolbar safeArea={false} testID="chat-bar-telegram">
+                <Toolbar.Leading>
+                  <NavigationButton action="back" testID="chat-bar-telegram-back" />
+                </Toolbar.Leading>
+                <Toolbar.Title
+                  avatar={<Avatar name="Lake trip" variant="gradient" />}
+                  subtitle="3 members"
+                  typing={typing ? "Sam" : undefined}
+                  onPress={() => setDetails((count) => count + 1)}
+                >
+                  Lake trip
+                </Toolbar.Title>
+                <Toolbar.Trailing>
+                  <Toolbar.Group aria-label="Conversation actions">
+                    <IconButton icon={<Phone />} accessibilityLabel="Call" />
+                    <IconButton icon={<DotsVertical />} accessibilityLabel="More" onPress={() => setMore((count) => count + 1)} />
+                  </Toolbar.Group>
+                </Toolbar.Trailing>
+              </Toolbar>
+            </View>
+            <View style={styles.bleed}>
+              <Toolbar safeArea={false} testID="chat-bar-telegram-long">
+                <Toolbar.Leading>
+                  <NavigationButton action="back" />
+                </Toolbar.Leading>
+                <Toolbar.Title avatar={<Avatar name="Saturday ride" variant="gradient" />} onPress={() => setDetails((count) => count + 1)}>
+                  Saturday ride to the lake, everyone
+                </Toolbar.Title>
+                <Toolbar.Trailing>
+                  <IconButton icon={<DotsVertical />} accessibilityLabel="More" onPress={() => setMore((count) => count + 1)} />
+                </Toolbar.Trailing>
+              </Toolbar>
+            </View>
+          </>
+        ) : null}
         {/* A messenger's bar: the name over its status in a capsule, the picture at the end (iOS; Android keeps its bar) */}
         {android ? null : (
           <View style={styles.bleed}>
@@ -447,11 +486,9 @@ export function ChatScreen() {
             </Toolbar>
           </View>
         )}
-        {android ? null : (
-          <Button variant="soft" size="sm" onPress={() => setTyping((was) => !was)} testID="chat-bar-typing">
-            {typing ? "Stop typing" : "Sam types"}
-          </Button>
-        )}
+        <Button variant="soft" size="sm" onPress={() => setTyping((was) => !was)} testID="chat-bar-typing">
+          {typing ? "Stop typing" : "Sam types"}
+        </Button>
       </Section>
       <Section title="Conversation" note="Runs from one sender, the time between them, a status under the last outgoing">
         <View style={[styles.bleed, { backgroundColor: canvas }]} testID="chat">

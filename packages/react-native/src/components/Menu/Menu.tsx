@@ -1128,6 +1128,7 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
                     grow={grow}
                     onExpand={expand}
                     onSize={(next) => setBarSize(sameSize(next))}
+                    room={window.width - 2 * barEdge}
                     close={onClose}
                   />
                 ) : null}
@@ -1860,6 +1861,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
                   grow={grow}
                   onExpand={expand}
                   onSize={(next) => setBarSize(sameSize(next))}
+                  room={window.width - 2 * barEdge}
                   close={onClose}
                 />
               ) : null}
@@ -2426,6 +2428,7 @@ function AccessoryBar({
   grow,
   onExpand,
   onSize,
+  room,
   close,
 }: {
   accessory: MenuAccessory
@@ -2449,6 +2452,8 @@ function AccessoryBar({
   grow: Animated.Value
   onExpand: () => void
   onSize: (size: Size) => void
+  /** The width the bar may take between its edges from the screen's sides. */
+  room: number
   close: () => void
 }) {
   const theme = useTheme()
@@ -2459,7 +2464,13 @@ function AccessoryBar({
   const androidGlass = useAndroidGlass("bar")
   const parts = flattenChildren(accessory.children)
   const content = parts.find(isAccessoryPanel) ?? null
-  const items = parts.filter((part) => !isAccessoryPanel(part))
+  // As many items as the screen's room holds, as Telegram's bar shows as many reactions as fit: past them the last
+  // reactions go, the More (which opens them all) kept at the end
+  const all = parts.filter((part) => !isAccessoryPanel(part))
+  const fit = Math.max(1, Math.floor((room - 2 * look.pad + look.gap) / (look.item + look.gap)))
+  const isMore = (part: ReactNode) => isValidElement(part) && (part.props as { more?: boolean }).more === true
+  const kept = all.filter(isMore)
+  const items = all.length <= fit ? all : [...all.filter((part) => !isMore(part)).slice(0, Math.max(0, fit - kept.length)), ...kept]
   const opened = expanded && content != null && panel != null ? panel : null
   const row = (
     <SurfaceContext.Provider value={{ close, check: false }}>

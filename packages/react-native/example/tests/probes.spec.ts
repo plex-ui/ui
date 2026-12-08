@@ -7312,10 +7312,10 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("composer-attachment-voice")).toHaveCount(0)
     await send.click()
     await expect(page.getByTestId("composer-attachment-sent")).toHaveText("Sent 1")
-    // With text but held: on iOS no send in the field, on Android a disabled one; the text keeps the voice button away
+    // With text but held: no send in the field on either (Android as Telegram's since 0.178.0); the text keeps the
+    // voice button away
     await expect(page.getByTestId("composer-uploading-voice")).toHaveCount(0)
-    if (platform === "ios") await expect(page.getByTestId("composer-uploading-send")).toHaveCount(0)
-    else await expect(page.getByTestId("composer-uploading-send")).toBeDisabled()
+    await expect(page.getByTestId("composer-uploading-send")).toHaveCount(0)
     await page.getByTestId("composer-uploading").getByRole("textbox").press("Enter")
     await expect(page.getByTestId("composer-attachment-sent")).toHaveText("Sent 1")
   })

@@ -507,6 +507,71 @@ test("Android: a conversation's bar as Google Messages', the picture 36 8 after 
 })
 
 /**
+ * Android in a glass bar, Telegram's chat (ChatAvatarContainer in ActionBar's glass): one capsule of the bar's glass 46
+ * tall in the middle of the room between Back and the actions, the picture 42 3 in, the name 17.5 Medium 7.66 after it
+ * over its 13.5 status (their baselines 19.24 and 37.53 under the capsule's top), 17.33 after the longer line; a long
+ * name fills the room and is cut short.
+ */
+test("Android: a conversation's glass bar as Telegram's chat, the picture, the name and its status in one capsule between Back and the actions", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  await page.getByTestId("chat-bar-telegram").scrollIntoViewIfNeeded()
+  const measure = (id: string, name: string) =>
+    page.getByTestId(id).evaluate((bar, name) => {
+      const at = (element: Element | null | undefined) => {
+        if (!element) return null
+        const box = element.getBoundingClientRect()
+        return { x: box.x, y: box.y, width: box.width, height: box.height }
+      }
+      const title = bar.querySelector(`[role="button"][aria-label="${name}"]`)!
+      const boxes = Array.from(title.querySelectorAll("div"))
+      const line = (text: string) => boxes.find((element) => element.textContent === text && element.children.length === 0)
+      const buttons = Array.from(bar.querySelectorAll('[role="button"]')).filter((element) => element !== title && !title.contains(element))
+      const back = buttons.find((element) => element.getAttribute("aria-label") === "Back") ?? buttons[0]
+      const glass = (element: Element) => {
+        let node = element as HTMLElement
+        while (node.parentElement && node.parentElement !== bar && getComputedStyle(node).borderTopLeftRadius === "0px") node = node.parentElement
+        return node
+      }
+      const actions = buttons.filter((element) => element !== back)
+      const name0 = line(name)!
+      return {
+        back: at(glass(back)),
+        actions: at(bar.querySelector('[role="toolbar"]') ?? glass(actions[0])),
+        capsule: at(title),
+        fill: getComputedStyle(title).backgroundColor,
+        avatar: at(boxes.find((element) => Math.abs(element.getBoundingClientRect().width - 42) < 0.3 && Math.abs(element.getBoundingClientRect().height - 42) < 0.3)),
+        name: at(name0),
+        status: at(line("3 members")),
+        font: [getComputedStyle(name0).fontSize, getComputedStyle(name0).fontWeight, getComputedStyle(name0).fontFamily, name0.scrollWidth > name0.clientWidth],
+      }
+    }, name)
+  const bar = await measure("chat-bar-telegram", "Lake trip")
+  expect(Math.round(bar.capsule.height)).toBe(46)
+  expect(bar.capsule.y).toBeCloseTo(bar.back!.y, 0)
+  expect(bar.fill).toMatch(/^rgba\(.*, 0\.8\)$/)
+  // In the middle of the room between Back and the actions
+  expect(bar.capsule.x - (bar.back!.x + bar.back!.width)).toBeCloseTo(bar.actions!.x - (bar.capsule.x + bar.capsule.width), 0)
+  expect(bar.avatar!.x - bar.capsule.x).toBeCloseTo(3, 1)
+  expect(bar.avatar!.y + 21).toBeCloseTo(bar.capsule.y + 23, 1)
+  expect(bar.name!.x).toBeCloseTo(bar.avatar!.x + 42 + 7.66, 1)
+  expect(bar.status!.x).toBeCloseTo(bar.name!.x, 1)
+  expect(bar.capsule.x + bar.capsule.width - (Math.max(bar.name!.x + bar.name!.width, bar.status!.x + bar.status!.width))).toBeCloseTo(17.33, 0)
+  expect(bar.font[0]).toBe("17.5px")
+  expect(Number(bar.font[1]) === 500 || /500|medium/i.test(String(bar.font[2]))).toBe(true)
+  // Roboto's baselines (ascent 1900/2048 of the size, in a line of 1.17 of it centered in its box)
+  const baseline = (top: number, line: number, size: number) => top + (line - size * (2400 / 2048)) / 2 + size * (1900 / 2048)
+  expect(baseline(bar.name!.y, bar.name!.height, 17.5) - bar.capsule.y).toBeCloseTo(19.24, 0)
+  expect(baseline(bar.status!.y, bar.status!.height, 13.5) - bar.capsule.y).toBeCloseTo(37.53, 0)
+  // A long name takes the room up to 6 from either neighbour and is cut short
+  const long = await measure("chat-bar-telegram-long", "Saturday ride to the lake, everyone")
+  expect(long.capsule.x - (long.back!.x + long.back!.width)).toBeCloseTo(long.actions!.x - (long.capsule.x + long.capsule.width), 0)
+  expect(long.font[3]).toBe(true)
+  // Pressed, the details open
+  await page.getByTestId("chat-bar-telegram").getByRole("button", { name: "Lake trip" }).click()
+  await expect(page.getByText(/Details opened: 1/)).toBeVisible()
+})
+
+/**
  * A messenger's bar on iOS (`avatarPlacement="end"`, measured at 430pt @3x): Back's glass circle, the name over its
  * status in a glass capsule 44 tall with the text 15.33 in, and the picture 38 in a glass circle of 44 at the end.
  */
@@ -1587,6 +1652,30 @@ test("iOS group chat: a tall photo's sheet in a short window takes half of it, t
   const bar = (await more.locator("xpath=ancestor::*[@role='toolbar'][1]").boundingBox())!
   expect(bar.y + bar.height).toBeLessThanOrEqual(box.y + 0.5)
 })
+
+/**
+ * A screen too narrow for all the reactions: as Telegram's bar, the bar shows as many as its room between the screen's
+ * sides holds, the last of them going and More kept at its end (Codex on 0.177.0: seven and More made 356 on 360).
+ */
+for (const [platform, edge, viewport] of [
+  ["android", 16, 360],
+  ["ios", 18, 375],
+] as const) {
+  test(`${platform} group chat: on a ${viewport} screen the reactions bar keeps ${edge} from the sides, its last reactions going and More kept`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport, height: 800 })
+    await openGallery(page, { platform, scheme: "light", screen: "chat" })
+    await openGroupMenu(page, "group-nora-photo")
+    const more = page.getByTestId("group-nora-photo-bar-more")
+    await expect(more).toBeVisible()
+    const toolbar = more.locator("xpath=ancestor::*[@role='toolbar'][1]")
+    await page.waitForTimeout(500)
+    const bar = (await toolbar.boundingBox())!
+    expect(bar.x).toBeGreaterThanOrEqual(edge - 0.5)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(viewport - edge + 0.5)
+    const names = await toolbar.getByRole("button").evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-label")))
+    expect(names).toEqual(["Thumbs Up", "Grinning", "Fire", "Heart on Fire", "Exploding Head", "Crying", "More Reactions"])
+  })
+}
 
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, isMobile: true })
