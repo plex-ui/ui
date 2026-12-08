@@ -133,6 +133,14 @@ export type BottomSheetProps = {
    */
   grip?: boolean
   /**
+   * Android: `title` is Telegram's titled sheet, for a picker that saves from its foot (its birthday picker): no bar and
+   * no Close (the dim, back and a drag close it), the `title` at the start, 22 from the side and 12 from the top, 20
+   * Medium in the text color, 4 over the content; a `BottomSheet.Footer`'s actions across the sheet 16 from its sides,
+   * 15 under the content, 4 apart and 16 over the foot, each 48 tall, a filled one a pill. `bar` is the sheet's bar.
+   * iOS keeps its bar. @default "bar"
+   */
+  header?: "bar" | "title"
+  /**
    * The bar's trailing action, across from Close: a `NavigationButton action="confirm"` that applies the sheet's
    * draft, as Maps' filter panels. In the bar a confirm is its prominent action: on iOS the accent circle, the bar's
    * gray glass while `disabled` (nothing changed yet), the same element as it turns on.
@@ -795,6 +803,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
   const { background, cards } = sheetColors(theme, grouped)
   const ownId = useId()
   const titleId = titleIdProp ?? ownId
+  // Android's titled sheet (`header="title"`): Telegram's picker that saves from its foot, no bar and no Close, the title
+  // at the start over the content, the actions at the foot in its spacing
+  const titled = android && !bar && title != null && hero == null
   // Android: content scrolled under the bar fades out under it; the footer's height sets the room under the content
   const [ownScrolled, setScrolled] = useState(false)
   // Content of the app's own that scrolls in a view of its own (useSheetScroll) shows the bar's edge too, while one of
@@ -976,7 +987,15 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
           </>
         )}
       </Animated.View>
-    ) : bleed || backdrop ? null : (
+    ) : bleed || backdrop ? null : titled ? (
+      // Telegram's titled sheet (its birthday picker): the title 22 from the side and 12 from the top, 20 Medium in the
+      // text color, 4 over the content; the sheet takes the drag here too
+      <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidTitled}>
+        <Text nativeID={titleId} accessibilityRole="header" weight="medium" numberOfLines={2} color={m.onSurface} style={styles.androidTitledText}>
+          {title}
+        </Text>
+      </View>
+    ) : (
       <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidGrip} />
     )
   ) : bar ? (
@@ -1050,7 +1069,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
         : Math.max(0, androidBottom - insetBottom)
       : Math.max(0, keyboard - floatInset)
     : android
-      ? 12 + androidBottom
+      ? (titled ? TITLED_FOOT.bottom : 12) + androidBottom
       : Math.max(IOS_ACTION_SIDE - floatInset, insetBottom + 2 - floatInset, keyboard ? 16 + keyboard - floatInset : 0)
   const footerHeight = footerTop + footerPad
   // What stands over the scroll view's ends: the bar over its top, the footer over its bottom (less the sheet's own
@@ -1175,7 +1194,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
                 // A screen whose gutter is Material's compact 16 sets it with --bottom-sheet-android-padding-inline
                 { paddingHorizontal: androidInline },
                 // 24 under the bar's row: 82 under a one-line title; a hero's media from the sheet's top
-                bleed ? { paddingTop: 0 } : bar ? { paddingTop: androidContentTop } : null,
+                bleed || titled ? { paddingTop: 0 } : bar ? { paddingTop: androidContentTop } : null,
                 // Over a footer: 8 above its height, which reaches over the sheet's bottom padding
                 footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
               ]
@@ -1271,7 +1290,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
             android
               ? [
                   styles.androidFooter,
-                  bareFooter ? styles.bareFooter : { paddingHorizontal: androidInline },
+                  bareFooter ? styles.bareFooter : titled ? styles.androidTitledFoot : { paddingHorizontal: androidInline },
                   // Over the sheet's color at 80%, faded in over its top 24dp, down over the gesture bar
                   { paddingBottom: footerPad, backgroundImage: `linear-gradient(to bottom, ${withAlpha(background, 0)}, ${withAlpha(background, 0.8)} 24px)` } as ViewStyle,
                 ]
@@ -1301,7 +1320,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
               {footer.props.children}
             </SafeAreaInsetsContext.Provider>
           ) : android ? (
-            footer.props.children
+            titled ? titledActions(footer.props.children) : footer.props.children
           ) : (
             iosActions(footer.props.children)
           )}
@@ -1333,6 +1352,7 @@ export function BottomSheetBase({
   zoomFrom,
   zoomRadius,
   grip = false,
+  header = "bar",
 }: BottomSheetProps & SheetExit) {
   const theme = useTheme()
   // A hero names the sheet from its content: the bar keeps Close alone
@@ -1444,7 +1464,8 @@ export function BottomSheetBase({
   }, [open, zoom, zoomFrom])
   const closeSize = theme.length("--dialog-sheet-close-size", 44)
   // Android's bar stands with a title, or with Close alone where the sheet can be closed (as iOS's)
-  const androidBar = android && (title != null || (dismissible && androidClose) || action != null)
+  // with no bar at all for Telegram's titled sheet (`header="title"`), which draws its title at the start itself
+  const androidBar = android && !(header === "title" && title != null && !hero) && (title != null || (dismissible && androidClose) || action != null)
   const hasIosBar = !android && (dismissible || title != null || action != null)
   const footer = childrenOfType<BottomSheetFooterProps>(children, BottomSheetFooter)[0]
   const toolbar = childrenOfType<BottomSheetToolbarProps>(children, BottomSheetToolbar)[0]
@@ -2189,6 +2210,25 @@ const ANDROID_TOOLBAR = { paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddin
 const IOS_ACTION_HEIGHT = 52
 
 /** The footer's Buttons on iOS: blocks 52 tall, capsules, as BottomActions sets them; other elements stand as given. */
+/** Telegram's titled sheet's foot: its actions 16 from the sides, 15 under the content, 4 apart, 16 over the foot. */
+const TITLED_FOOT = { side: 16, top: 15, gap: 4, bottom: 16 }
+
+/**
+ * Android's titled sheet's actions, as Telegram's birthday picker sets them: across the sheet, 48 tall (the big step),
+ * a filled one a pill (its corners 24), a text one under it; a Button's own size and shape win.
+ */
+function titledActions(children: ReactNode) {
+  return Children.map(children, (child) => {
+    if (!isValidElement(child) || child.type !== Button) return child
+    const props = child.props as ButtonProps
+    return cloneElement(child as ReactElement<ButtonProps>, {
+      block: props.block ?? true,
+      size: props.size ?? "xl",
+      pill: props.pill ?? ((props.variant ?? "solid") === "solid"),
+    })
+  })
+}
+
 function iosActions(children: ReactNode) {
   return Children.map(children, (child) => {
     if (!isValidElement(child) || child.type !== Button) return child
@@ -2290,6 +2330,10 @@ const styles = StyleSheet.create({
   androidTrailingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   // The grip's room over a sheet's content with no bar: 12 over it, its 4 and 4 under it
   androidGrip: { height: 20 },
+  // Telegram's titled sheet: its title 22 from the sides (the content's 12 and 10) and 12 from the top, 4 over the content
+  androidTitled: { paddingTop: 12, paddingBottom: 4, paddingHorizontal: 22 },
+  androidTitledText: { fontSize: 20, lineHeight: 24 },
+  androidTitledFoot: { paddingHorizontal: TITLED_FOOT.side, paddingTop: TITLED_FOOT.top, gap: TITLED_FOOT.gap },
   androidGripOver: { position: "absolute", top: 12, start: 0, end: 0, alignItems: "center", zIndex: 2 },
   androidGripPill: { width: 36, height: 4, borderRadius: 2 },
   hero: { alignItems: "center" },

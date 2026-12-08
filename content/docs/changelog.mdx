@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.172.0 (2026-12-08)
+
+### Added
+
+- **Android's titled sheet** ([Bottom Sheet](/react-native/components/bottom-sheet)): `header="title"` draws Telegram's sheet for a picker that saves from its foot (its birthday picker): no bar and no Close (the dim, back and a drag close it), the title at the start, 22 from the side and 12 from the top, 20 Medium in the text color, 4 over the content; a `BottomSheet.Footer`'s actions across the sheet 16 from its sides, 15 under the content, 4 apart and 16 over the foot, each 48 tall, a filled one a pill (a [Button](/react-native/components/button)'s own size and shape win). iOS keeps its bar. Asked for by a teammate.
+
+### Fixed
+
+- **A nested ThemeProvider that resets its brand resets the cards' color too** ([Theme](/react-native/components)): `brand={null}` inside a sheet starts again from Plex UI's grouped surface, as it does for its other colors; 0.171.0 kept the sheet's.
+- **Android's clear control over a colour presses in that colour** ([Button](/react-native/components/button)): a press deepens its circle from 15% to 25% of the adapted colour, in place of the generic white layer.
+
 ## @plexui/react-native 0.171.0 (2026-12-08)
 
 ### Added

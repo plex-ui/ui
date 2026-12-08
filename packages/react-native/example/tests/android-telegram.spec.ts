@@ -907,3 +907,31 @@ test("Android at night: a list under a nested ThemeProvider in a grouped sheet k
   expect(own).not.toBeNull()
   expect(await fill("grouped-toggle-branded")).toBe(own)
 })
+
+// Telegram's titled sheet (its birthday picker, AlertsCreator.createBirthdayPickerDialog): no bar, no Close, no grip; the
+// title at the start 22 in and 12 down, 20 Medium; the actions at the foot 16 from the sides, a filled 48 pill, a text
+// button 48 tall 4 under it, 16 over the foot
+test("Android's titled sheet is Telegram's birthday picker: the title at the start, no Close, a filled pill and a text button at its foot", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-titled-sheet").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-titled-sheet").click()
+  await page.waitForTimeout(600)
+  const sheet = page.getByRole("dialog", { name: "Your birthday" })
+  const frame = (await sheet.boundingBox())!
+  await expect(sheet.getByRole("button", { name: "Close" })).toHaveCount(0)
+  await expect(page.getByTestId("titled-sheet-grip")).toHaveCount(0)
+  const title = sheet.getByRole("heading", { name: "Your birthday" })
+  const type = await title.evaluate((node) => ({ size: getComputedStyle(node).fontSize, medium: /Medium|500/.test(getComputedStyle(node).fontFamily) || getComputedStyle(node).fontWeight === "500" }))
+  expect(type).toEqual({ size: "20px", medium: true })
+  const head = (await title.boundingBox())!
+  expect([Math.round(head.x - frame.x), Math.round(head.y - frame.y)]).toEqual([22, 12])
+  const save = (await page.getByTestId("titled-save").boundingBox())!
+  const remove = (await page.getByTestId("titled-delete").boundingBox())!
+  expect([Math.round(save.x - frame.x), Math.round(frame.x + frame.width - save.x - save.width), Math.round(save.height)]).toEqual([16, 16, 48])
+  expect(await page.getByTestId("titled-save").evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("24px")
+  expect([Math.round(remove.y - save.y - save.height), Math.round(remove.height)]).toEqual([4, 48])
+  expect(Math.round(frame.y + frame.height - remove.y - remove.height)).toBe(16)
+  // The dim closes it
+  await page.keyboard.press("Escape")
+  await expect(sheet).toHaveCount(0)
+})

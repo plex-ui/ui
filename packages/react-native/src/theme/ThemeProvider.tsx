@@ -548,9 +548,11 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
   // A tracking a brand sets is its own even when it is the kit's expression (an app that keeps Inter's on Roboto)
   const ownTracking = overrides?.["--font-sans-tracking"] != null ? true : undefined
   // The cards' color a grouped sheet around gives keeps to a nested provider of the same scheme and platform, unless
-  // its own brand sets the cards' color: a part's own brand inside a sheet keeps the sheet's cards
+  // its own brand sets the cards' color: a part's own brand inside a sheet keeps the sheet's cards. `brand={null}` starts
+  // again from Plex UI's tokens, the cards' color with them
   const given = parent?.groupedSurface
-  const keptSurface = given != null && given.scheme === resolvedScheme && given.platform === resolvedPlatform && own?.["--mobile-surface-grouped-secondary"] == null ? given : undefined
+  const keptSurface =
+    given != null && brand !== null && given.scheme === resolvedScheme && given.platform === resolvedPlatform && own?.["--mobile-surface-grouped-secondary"] == null ? given : undefined
   const theme = useMemo(() => {
     const made = createTheme({
       resolver,

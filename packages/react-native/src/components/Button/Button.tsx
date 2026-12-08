@@ -823,8 +823,9 @@ function ButtonBody({
           : theme.isAndroid
             ? androidClearFill(theme)
             : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"),
+        // Over a colour the fill stays and the press layer deepens it (pressLayer)
         pressed: over
-          ? over.pressed
+          ? over.fill
           : bright
           ? theme.color("--mobile-glass-clear-light-background-active", "rgba(255, 255, 255, 0.6)")
           : theme.isAndroid
@@ -899,8 +900,10 @@ function ButtonBody({
   // Android's press in a bar: the list selector on its glass circles and pills, the content color at 20% on an accent
   // one, the ink at 7% (#121A1D21) in a plain bar; a filled button's is the list selector; any other's Material's
   // pressed state layer of its label
-  const pressLayer =
-    android && bar
+  // Over a colour the press deepens the colour's own circle (15% to 25%), not a white or a gray layer
+  const pressLayer = over
+    ? over.pressed
+    : android && bar
       ? bar.plain
         ? withAlpha(colors.text, 0.07)
         : accentAction

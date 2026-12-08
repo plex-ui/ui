@@ -220,8 +220,8 @@ function adaptHSV(r: number, g: number, b: number, sat: number, val: number): [n
  * Android's clear control over a colour (a header of a colour of its own), as Telegram's profile header buttons
  * (ProfileActivity's ProfileButtonsGlass): the colour under it adapted as PeerColorActivity.adaptProfileEmojiColor does
  * (saturation +0.5, brightness +0.28 on a dark colour, its perceived brightness under 0.2, else -0.28) and laid at 15%
- * over it, 25% held; its glyph white, black where the circle comes out light (perceived brightness over 0.72). None
- * where the colour cannot be read.
+ * over it; `pressed` the press layer of the same colour over that fill, which takes it to 25%; its glyph white, black
+ * where the circle comes out light (perceived brightness over 0.72). None where the colour cannot be read.
  */
 export function androidClearOver(color: string): { fill: string; pressed: string; label: string } | undefined {
   const c = channels(color)
@@ -231,7 +231,7 @@ export function androidClearOver(color: string): { fill: string; pressed: string
   const mixed = [0, 1, 2].map((i) => Math.round([r, g, b][i] * 0.15 + c[i] * 0.85))
   return {
     fill: `rgba(${r}, ${g}, ${b}, 0.15)`,
-    pressed: `rgba(${r}, ${g}, ${b}, 0.25)`,
+    pressed: `rgba(${r}, ${g}, ${b}, 0.118)`,
     label: perceived(mixed[0], mixed[1], mixed[2]) > 0.72 ? "#000000" : "#FFFFFF",
   }
 }

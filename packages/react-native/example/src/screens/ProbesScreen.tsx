@@ -845,6 +845,7 @@ export function ProbesScreen() {
       <FillStackProbe />
       <ClearOverColourProbe />
       <ValueElementProbe />
+      <TitledSheetProbe />
       <SystemPromptProbe />
       <RowEndsProbe />
       <CardFieldProbe />
@@ -2994,6 +2995,24 @@ function ClearOverColourProbe() {
       <View style={{ backgroundColor: "#5E2B97", padding: 12 }}>
         <IconButton icon={<Share />} mobileMaterial="clear" accessibilityLabel="Share" testID="clear-over-none" />
       </View>
+    </View>
+  )
+}
+
+/** Android's titled sheet (Telegram's birthday picker): the title at the start, no bar, Save and Delete at its foot. */
+function TitledSheetProbe() {
+  const [open, setOpen] = useState(false)
+  const [day, setDay] = useState(() => new Date(1994, 4, 17))
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-titled-sheet">Titled sheet</Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Your birthday" header="title" testID="titled-sheet">
+        <DatePicker display="wheels" value={day} onChange={setDay} locale="en-US" />
+        <BottomSheet.Footer>
+          <Button onPress={() => setOpen(false)} testID="titled-save">Save</Button>
+          <Button variant="ghost" color="accent" onPress={() => setOpen(false)} testID="titled-delete">Delete</Button>
+        </BottomSheet.Footer>
+      </BottomSheet>
     </View>
   )
 }
