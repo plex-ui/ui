@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.183.0 (2026-12-09)
+
+### Changed
+
+- **One vertical in every Android block** ([List](/react-native/components/list), [Alert](/react-native/components/alert), [Tip](/react-native/components/tip)): a card's things stood on Telegram's offsets, each its own line (a person's picture 13 in, a picture 16, a symbol and a mark 21, a tile 18, an alert's words 16; a switch ending 21 short and the dividers at the card's very end). As iOS keeps it, every row's first thing now stands on the text line, 20 in, the words after it at its own gap (a symbol's 26, a tile's 19, a picture's 14, a person's 11, a mark's); an alert's and an inline tip's words too. Every row's last thing (a value, a badge, a switch) and the dividers end on the mirror line, 20 short of the card's end. A dismissible card's close ends there too and stands on what it closes: the title's line, or the middle of a card of words alone (`CardClose`'s line, no longer 16 under the top). Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **A long menu opened up from the keyboard focuses the item in view** ([Menu](/react-native/components/menu)): on Android in a browser, a menu listed from its button that starts scrolled to its foot focused its far, hidden first row; the keyboard's focus now goes to the first item by the button, where it is shown. Found by Codex on 0.182.1.
+
 ## @plexui/react-native 0.182.1 (2026-12-09)
 
 ### Fixed

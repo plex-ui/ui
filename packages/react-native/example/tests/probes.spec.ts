@@ -78,7 +78,8 @@ for (const platform of ["ios", "android"] as const) {
       const svg = await page.getByTestId(id).locator("svg").first().evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
       expect(svg.width).toBeCloseTo((want.symbol * 24) / 20, 1)
       const symbol = { x: svg.x + (svg.width - want.symbol) / 2, y: svg.y + (svg.height - want.symbol) / 2 }
-      expect(symbol.x - card.x).toBeCloseTo(16, 0)
+      // On Android the card's first thing stands on the rows' text line, 20 in (the owner's one vertical)
+      expect(symbol.x - card.x).toBeCloseTo(platform === "android" ? 20 : 16, 0)
       expect(words.x - symbol.x).toBeCloseTo(want.symbol + want.symbolGap, 0)
       expect(words.y - card.y).toBeCloseTo(id.startsWith("lead-alert") ? want.alertTop : want.tipTop, 0)
       expect(symbol.y - words.y).toBeCloseTo(want.symbolOffset, 0)
@@ -93,8 +94,10 @@ for (const platform of ["ios", "android"] as const) {
       const inset = (want.image - width) / 2
       expect(own.width).toBeCloseTo(width, 1)
       expect(own.height).toBeCloseTo(width, 1)
-      expect(own.x - card.x).toBeCloseTo(16 + inset, 0)
-      expect(words.x - card.x).toBeCloseTo(16 + want.image + want.imageGap, 0)
+      // On Android the card's first thing on the rows' text line, 20 in (the owner's one vertical)
+      const start = platform === "android" ? 20 : 16
+      expect(own.x - card.x).toBeCloseTo(start + inset, 0)
+      expect(words.x - card.x).toBeCloseTo(start + want.image + want.imageGap, 0)
       expect(own.y - words.y).toBeCloseTo(inset, 0)
       expect(await page.getByTestId(picture).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(id === "lead-alert-image" ? "rgb(255, 149, 0)" : "rgb(255, 59, 48)")
     }
@@ -107,7 +110,7 @@ for (const platform of ["ios", "android"] as const) {
       const words = await rect(id, title)
       expect(filled.width).toBeCloseTo(want.symbol, 1)
       expect(filled.height).toBeCloseTo(want.symbol, 1)
-      expect(filled.x - card.x).toBeCloseTo(16, 0)
+      expect(filled.x - card.x).toBeCloseTo(platform === "android" ? 20 : 16, 0)
       expect(words.x - filled.x).toBeCloseTo(want.symbol + want.symbolGap, 0)
       expect(filled.y - words.y).toBeCloseTo(want.symbolOffset, 0)
     }
@@ -4960,7 +4963,7 @@ for (const platform of ["ios", "android"] as const) {
   })
 
   // The chevron's middle on the capitals' middle, as iOS sets a symbol beside words: in the system face, and in a
-  // display face whose capitals stand high in a tight line (Georgia 24 on 26.4, its metrics the brand's) (a teammate's)
+  // display face whose capitals stand high in a tight line (Georgia 24 on 26, its metrics the brand's) (a teammate's)
   test(`a section heading's chevron stands on its capitals' middle, in a brand's face too (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("heading-brand-opens").scrollIntoViewIfNeeded()
@@ -4986,7 +4989,7 @@ for (const platform of ["ios", "android"] as const) {
         expect(at.size).toBe("24px")
         expect(at.family).toContain("Georgia")
         // The row as tall as the words' line: the chevron takes no room of its own over or under it
-        expect(at.row).toBeCloseTo(26.4, 0)
+        expect(at.row).toBeCloseTo(26, 0)
       }
     }
   })

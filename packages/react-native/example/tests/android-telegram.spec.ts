@@ -126,10 +126,11 @@ test("Android's action sheet is Telegram's sheet of choices: its items in cards 
   const share = await row("action-share", "Share")
   expect(share.card.left - sheet.x).toBeCloseTo(12, 0)
   expect(share.card.width).toBeCloseTo(sheet.width - 24, 0)
-  // Telegram's choice with a round icon: a 64 row, the 42 circle 16 in, the words at 72
+  // Telegram's choice with a round icon: a 64 row, the 42 circle on the text line, 20 in (the owner's one vertical),
+  // the words 14 past it
   expect(share.height).toBeCloseTo(64, 0)
-  expect(share.circle).toBeCloseTo(16, 0)
-  expect(share.words).toBeCloseTo(72, 0)
+  expect(share.circle).toBeCloseTo(20, 0)
+  expect(share.words).toBeCloseTo(76, 0)
   // The destructive item a card of its own, 12 under the other
   const del = await page.getByRole("dialog", { name: "Photo" }).getByText("Delete", { exact: true }).evaluate((node) => {
     let card = node as HTMLElement
@@ -520,8 +521,9 @@ for (const scheme of ["light", "dark"] as const) {
     expect(look.lifted).toBe(true)
     expect(look.arrow).toBeCloseTo(8, 0)
     expect(look.width).toBeCloseTo(300, 0)
-    // The inline tip's words: 16 in, the title Medium 16 on 24, the words 14 on 20 in another color, Close in the corner
-    expect(look.start).toBeCloseTo(16, 0)
+    // The inline tip's words: 20 in, on the rows' text line, the title Medium 16 on 24, the words 14 on 20 in another
+    // color, Close on the title's line
+    expect(look.start).toBeCloseTo(20, 0)
     expect(look.title).toMatchObject({ size: "16px", line: "24px", medium: true })
     expect(look.words).toMatchObject({ size: "14px", line: "20px" })
     expect(look.words.color).not.toBe(look.title.color)
@@ -529,7 +531,7 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
-test("on Android what stands at a row's end ends on one line, 21 from the card's edge: a value, a badge, a select's value, a switch's track", async ({ page }) => {
+test("on Android what stands at a row's end ends on one line, 20 from the card's edge: a value, a badge, a select's value, a switch's track", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   const card = page.getByTestId("row-ends")
   await card.scrollIntoViewIfNeeded()
@@ -553,7 +555,7 @@ test("on Android what stands at a row's end ends on one line, 21 from the card's
       return track.getBoundingClientRect().right
     }),
   ])
-  for (const end of [value, badge, select, track]) expect(edge - end).toBeCloseTo(21, 0)
+  for (const end of [value, badge, select, track]) expect(edge - end).toBeCloseTo(20, 0)
 })
 
 test("Android's popover tip keeps the app's Buttons (a loading one takes no press) and a larger picture in its frame", async ({ page }) => {
@@ -1337,17 +1339,18 @@ for (const platform of ["android", "ios"] as const) {
       expect(member.picture!.size).toBeCloseTo(40, 0)
       return
     }
-    // UserCell: 58, the 46 picture 13 in and 6 down, the name 16 Medium 70 in and 10 down, the status 15 at 32
+    // UserCell: 58, the 46 picture 6 down on the text line, 20 in (the owner's one vertical), the name 16 Medium 11
+    // after it (77) and 10 down, the status 15 at 32
     expect(person.height).toBeCloseTo(58, 0)
-    expect(person.picture).toEqual({ size: 46, start: 13, top: 6 })
+    expect(person.picture).toEqual({ size: 46, start: 20, top: 6 })
     expect(person.words.map(({ start, top, size, line }) => ({ start, top, size, line }))).toEqual([
-      { start: 70, top: 10, size: "16px", line: "20px" },
-      { start: 70, top: 32, size: "15px", line: "20px" },
+      { start: 77, top: 10, size: "16px", line: "20px" },
+      { start: 77, top: 32, size: "15px", line: "20px" },
     ])
     expect(person.words[0].face).toMatch(/Medium/)
     // ManageChatUserCell: 64, the picture 8 down, the name 17 at 11.5, the status 14 at 34.5
     expect(member.height).toBeCloseTo(64, 0)
-    expect(member.picture).toEqual({ size: 46, start: 13, top: 8 })
+    expect(member.picture).toEqual({ size: 46, start: 20, top: 8 })
     expect(member.words.map(({ top, size }) => ({ top, size }))).toEqual([
       { top: 11.5, size: "17px" },
       { top: 34.5, size: "14px" },
@@ -1397,11 +1400,12 @@ test("Android's row description stands as Telegram's value line: 15.2 apart, its
   expect(two.height).toBeCloseTo(79.1, 1)
 })
 
-test("Android's lone checkbox leading a row stands its words 60 in, as Telegram's CheckBoxCell", async ({ page }) => {
+// The box on the text line, 20 in, the words 19 past it, as Telegram's CheckBoxCell's gap
+test("Android's lone checkbox leading a row stands its words 59 in, its box on the text line", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
   const row = await rowParts(page, "row-check-leads")
-  expect(row.words[0].start).toBeCloseTo(60, 0)
+  expect(row.words[0].start).toBeCloseTo(59, 0)
 })
 
 test("Android's popup checks a chosen item with no icon at its start, the words 34 past the check, beside an icon at its end", async ({ page }) => {
@@ -1552,4 +1556,73 @@ test("Android's long menu opened up starts at its foot, its first item by the bu
   expect(first.bottom).toBeLessThan(panel.bottom + 1)
   expect(first.top).toBeGreaterThan(panel.bottom - 80)
   await expect(menu.getByText("Note 1", { exact: true })).toBeInViewport()
+  // Opened from the keyboard the focus goes to that first item, in view, not to the far end (Codex on 0.182.1)
+  await page.keyboard.press("Escape")
+  await expect(menu).toHaveCount(0)
+  await page.keyboard.press("Shift")
+  await page.getByTestId("bar-menu-br").focus()
+  await page.keyboard.press("Enter")
+  await expect(menu).toBeVisible()
+  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent ?? "")).toBe("Note 1")
+  await expect(page.locator(":focus")).toBeInViewport()
+})
+
+// One vertical in every Android block (the owner's): a row's first thing on the text line, 20 in, its last thing and
+// the dividers on the mirror line, 20 short of the card's end; an alert's words on the line too, and a dismissible
+// card's close ending there, on its title's line or in the middle of a card of words alone
+test("Android: one vertical in every block, its first things 20 in and its last things 20 short of the end", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "lists" })
+  const card = (await page.getByTestId("list-general").boundingBox())!
+  const general = await page.getByTestId("list-general").evaluate((root) => {
+    const rect = root.getBoundingClientRect()
+    const all = [...root.querySelectorAll<HTMLElement>("*")]
+    // The tiles: 28 squares; the dividers: a hairline's height
+    const tiles = all.filter((node) => Math.round(node.getBoundingClientRect().width) === 28 && Math.round(node.getBoundingClientRect().height) === 28).map((node) => node.getBoundingClientRect().left - rect.left)
+    const dividers = all.filter((node) => node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().height < 1.1 && node.getBoundingClientRect().width > 100).map((node) => rect.right - node.getBoundingClientRect().right)
+    const value = [...root.querySelectorAll<HTMLElement>("*")].find((node) => node.textContent === "English" && !node.children.length)!.getBoundingClientRect()
+    return { tiles, dividers, valueEnd: rect.right - value.right }
+  })
+  expect(general.tiles.length).toBeGreaterThan(2)
+  for (const at of general.tiles) expect(at).toBeCloseTo(20, 0)
+  // A divider under a row with no tile (Beta), and under the people to pick
+  expect(general.dividers.length).toBeGreaterThan(0)
+  for (const at of general.dividers) expect(at).toBeCloseTo(20, 0)
+  const picked = await page.getByTestId("list-select").evaluate((root) => {
+    const rect = root.getBoundingClientRect()
+    return [...root.querySelectorAll<HTMLElement>("*")].filter((node) => node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().height < 1.1 && node.getBoundingClientRect().width > 100).map((node) => rect.right - node.getBoundingClientRect().right)
+  })
+  expect(picked.length).toBeGreaterThan(2)
+  for (const at of picked) expect(at).toBeCloseTo(20, 0)
+  expect(general.valueEnd).toBeCloseTo(20, 0)
+  const toggle = (await page.getByRole("switch").first().boundingBox())!
+  expect(card.x + card.width - (toggle.x + toggle.width)).toBeCloseTo(20, 0)
+  // A picture 20 in, the words 14 after it
+  const photo = await page.getByTestId("row-photo").evaluate((row) => {
+    const image = row.querySelector("img")!.getBoundingClientRect()
+    return { start: image.left - row.getBoundingClientRect().left, width: image.width }
+  })
+  expect(photo.start).toBeCloseTo(20, 0)
+  // An alert's words on the line, its close ending 20 short of the end: in the middle of a card of words alone, on the
+  // title's line over a title
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  for (const id of ["alert-words-close", "lead-alert-symbol"]) {
+    const alert = page.getByTestId(id)
+    await alert.scrollIntoViewIfNeeded()
+    const look = await alert.evaluate((root) => {
+      const rect = root.getBoundingClientRect()
+      const close = root.querySelector<HTMLElement>('[aria-label="Close"], [aria-label="Dismiss"], [role="button"]')!
+      const circle = [...close.querySelectorAll<HTMLElement>("*")].find((node) => Math.round(node.getBoundingClientRect().width) === 28)!.getBoundingClientRect()
+      const words = [...root.querySelectorAll<HTMLElement>("*")].filter((node) => !node.children.length && (node.textContent ?? "").length > 8 && !node.closest("svg"))
+      const first = words[0].getBoundingClientRect()
+      return { wordsStart: first.left - rect.left, firstMiddle: first.top + Math.min(first.height, 24) / 2 - rect.top, closeEnd: rect.right - circle.right, closeMiddle: circle.top + circle.height / 2 - rect.top, middle: rect.height / 2 }
+    })
+    expect(look.closeEnd, id).toBeCloseTo(20, 0)
+    if (id === "alert-words-close") {
+      expect(look.wordsStart).toBeCloseTo(20, 0)
+      expect(look.closeMiddle).toBeCloseTo(look.middle, 0)
+    } else {
+      // Its symbol 20 in is the lead pictures' test's (probes)
+      expect(Math.abs(look.closeMiddle - look.firstMiddle)).toBeLessThan(2)
+    }
+  }
 })

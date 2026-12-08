@@ -62,7 +62,8 @@ for (const platform of ["ios", "android"] as const) {
   test(`a tip's and an alert's close is the platform's circle at the card's corner (${platform})`, async ({ page }) => {
     await page.setViewportSize(PHONE)
     await openGallery(page, { platform, scheme: "light", screen: "messages" })
-    const [size, fromEnd, fromTop] = platform === "ios" ? [30, 26, 26] : [28, 34, 30]
+    // Android's ends 20 short of the card's end, on the title's line (16 under the top, a 24 line)
+    const [size, fromEnd, fromTop] = platform === "ios" ? [30, 26, 26] : [28, 34, 28]
     for (const [card, name] of [["tip-inline", "Close tip"], ["alert-storage", "Dismiss"]] as const) {
       const box = (await page.getByTestId(card).boundingBox())!
       const circle = page.getByTestId(card).getByRole("button", { name }).locator("div").first()

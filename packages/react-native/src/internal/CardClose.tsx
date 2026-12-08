@@ -10,8 +10,9 @@ import { Pressable } from "./Pressable"
  * iOS: iOS 26's TipKit close, a 30 circle in the system's secondary fill (120, 120, 128 at 16%, 32% at night) under a
  * semibold cross of 16 in the secondary label, in a 44 target, its centre at the centre of the card's corner arc (26 in
  * from the top and the end of a 26 corner), so the circle is concentric with the corner. Android: Pixel's Settings
- * cards' close, a 28 tonal gray circle under a 20 cross, 16 under the card's top and 20 from its end, in a 48 target.
- * `clear`: how far from the card's end its words stop, 8 short of the circle.
+ * cards' close, a 28 tonal gray circle under a 20 cross in a 48 target, ending on the card's end line 20 short of its end
+ * as a row's switch does, and standing on the line it closes (`CardClose`'s `line`). `clear`: how far from the card's end
+ * its words stop, 8 short of the circle.
  */
 export function cardCloseMetrics(theme: Theme, radius: number) {
   if (theme.isAndroid) {
@@ -26,21 +27,27 @@ export function cardCloseMetrics(theme: Theme, radius: number) {
   return { target, circle, icon: 21, top: offset, end: offset, clear: offset + target / 2 + circle / 2 + 8 }
 }
 
-/** A dismissible card's close (`cardCloseMetrics`), standing at its top end. */
-export function CardClose({ onPress, label, radius, testID }: { onPress?: () => void; label: string; radius: number; testID?: string }) {
+/**
+ * A dismissible card's close (`cardCloseMetrics`), standing at its top end. On Android it stands on what it closes, as
+ * a row's switch on its row (the owner's: one vertical): `line` its middle on a line of the card (the title's, its top
+ * and height in the card), `"middle"` in the middle of a card of words alone; 16 under the top without one.
+ */
+export function CardClose({ onPress, label, radius, line, testID }: { onPress?: () => void; label: string; radius: number; line?: { top: number; height: number } | "middle"; testID?: string }) {
   const theme = useTheme()
   const m = cardCloseMetrics(theme, radius)
   const android = theme.isAndroid
+  const middle = android && line === "middle"
+  const top = android && line != null && line !== "middle" ? line.top + line.height / 2 - m.target / 2 : m.top
   const tonal = buttonColors(theme, "secondary", "soft", false, false)
   const fill = android ? tonal.background : theme.scheme === "dark" ? "rgba(120, 120, 128, 0.32)" : "rgba(120, 120, 128, 0.16)"
   const ink = android ? tonal.text : theme.colors.labelSecondary
-  return (
+  const button = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
       testID={testID}
-      style={[styles.target, { width: m.target, height: m.target, top: m.top, end: m.end }]}
+      style={[styles.target, middle ? styles.inMiddle : { position: "absolute", top, end: m.end }, { width: m.target, height: m.target }]}
     >
       {({ pressed }) => (
         <View
@@ -56,10 +63,19 @@ export function CardClose({ onPress, label, radius, testID }: { onPress?: () => 
       )}
     </Pressable>
   )
+  return middle ? (
+    <View pointerEvents="box-none" style={[styles.middle, { end: m.end }]}>
+      {button}
+    </View>
+  ) : (
+    button
+  )
 }
 
 const styles = StyleSheet.create({
-  target: { position: "absolute", alignItems: "center", justifyContent: "center" },
+  target: { alignItems: "center", justifyContent: "center" },
+  inMiddle: { position: "relative" },
+  middle: { position: "absolute", top: 0, bottom: 0, justifyContent: "center" },
   circle: { alignItems: "center", justifyContent: "center" },
   held: { opacity: 0.6 },
 })

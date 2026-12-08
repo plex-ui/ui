@@ -1362,6 +1362,14 @@ export function ProbesScreen() {
           <Tip iconSize="small" icon={<Bell size={18} testID="lead-tip-small-brand-own-icon" />} title="Notifications" description="Get updates" testID="lead-tip-small-brand-own" />
         </ThemeProvider>
         <Alert color="info" variant="soft" indicatorSize="symbol" title="Family Sharing" description="Share your subscriptions with up to five people." onDismiss={() => {}} testID="lead-alert-symbol" />
+        {/* A card of words alone that can be dismissed: on Android its close in the card's middle, on the end line */}
+        <Alert
+          indicator={false}
+          variant="soft"
+          description="Messages from people you don't follow go to requests. You can turn this off in your settings."
+          onDismiss={() => {}}
+          testID="alert-words-close"
+        />
         <Alert
           variant="soft"
           indicatorSize="symbol"
@@ -4029,16 +4037,17 @@ function SectionHeadingProbe() {
       <ThemeProvider brand={{ tokens: { "--section-heading-font-family": "Georgia" } }}>
         <SectionHeading testID="heading-brand">In the brand's face</SectionHeading>
       </ThemeProvider>
-      {/* A display face whose capitals stand high in a tight line: the chevron on the capitals' middle, not the line's */}
+      {/* A display face whose capitals stand high in a tight line (24 on 26, a whole line so the probes under it keep
+          their pixels): the chevron on the capitals' middle, not the line's */}
       <ThemeProvider
         brand={{
           tokens: {
             "--section-heading-font-family": "Georgia",
             "--font-metrics-georgia": "0.917 0.219 0.692",
             "--section-heading-font-size": "24px",
-            "--section-heading-line-height": "26.4px",
+            "--section-heading-line-height": "26px",
             "--section-heading-font-size-android": "24px",
-            "--section-heading-line-height-android": "26.4px",
+            "--section-heading-line-height-android": "26px",
           },
         }}
       >

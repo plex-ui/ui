@@ -110,14 +110,16 @@ export function alertColors(theme: Theme, color: AlertColor, variant: AlertVaria
 /**
  * The phone's numbers of each platform. iOS: an inline tip of TipKit as Alert.module.css draws it at 767px and below
  * (26 corners, 17/16 padding, a 22 symbol drawn at 26.4 6 in, the text at 56, 18 above the actions, 50pt capsules 8
- * apart). Android: the same card in the Plex Android look (16dp corners as its cards, 16 padding, a 24dp icon 16 from
+ * apart). Android: the same card in the Plex Android look (16dp corners as its cards, 16 over and under, its first thing
+ * on the text line 20 in, the close ending 20 short of the end on the line it closes, a 24dp icon 16 from
  * the text, Title M and Body M, 40dp buttons). Close: the platform's in a gray circle (`CardClose`): UIKit's close
  * concentric with the 26 corner, Material 3's filled tonal extra small on Android.
  */
 function metricsOf(theme: Theme) {
   if (theme.isAndroid) {
-    // The title stops 8 short of Close's circle (cardCloseMetrics)
-    return { radius: 16, paddingTop: 16, paddingBottom: 16, paddingBottomActions: 16, paddingX: 16, glyph: 24, iconBox: 24, iconStart: 0, iconEnd: 0, gap: 16, rowGap: 16, closeRoom: cardCloseMetrics(theme, 16).clear - 16, capsule: "lg" as const }
+    // The words (or the icon) on the card's text line, 20 in, as a row's (the owner's one vertical); the title stops 8
+    // short of Close's circle (cardCloseMetrics), which ends on the mirror line
+    return { radius: 16, paddingTop: 16, paddingBottom: 16, paddingBottomActions: 16, paddingX: 20, glyph: 24, iconBox: 24, iconStart: 0, iconEnd: 0, gap: 16, rowGap: 16, closeRoom: cardCloseMetrics(theme, 16).clear - 20, capsule: "lg" as const }
   }
   const glyph = 22
   return {
@@ -186,6 +188,8 @@ export function Alert({
         : {}
   // The first line stops short of the close button
   const closeRoom = dismissible ? { paddingEnd: m.closeRoom } : null
+  // Android's close stands on what it closes: the title's line, the middle of a card of words alone, else the first line
+  const closeLine = hasTitle || hasActions ? { top: m.paddingTop, height: firstLine } : ("middle" as const)
   // Capsules share the row, each at least half of it; `own` buttons keep their size and start under the text
   const half = actionsWidth > 0 ? (actionsWidth - 8) / 2 : undefined
   const actionItems = items.map((item, index) => {
@@ -249,7 +253,7 @@ export function Alert({
             ) : null}
           </View>
         </View>
-        {dismissible ? <CardClose onPress={onDismiss} label={dismissLabel} radius={m.radius} /> : null}
+        {dismissible ? <CardClose onPress={onDismiss} label={dismissLabel} radius={m.radius} line={closeLine} /> : null}
       </View>
     )
   }
@@ -312,7 +316,7 @@ export function Alert({
           {actionItems}
         </View>
       ) : null}
-      {dismissible ? <CardClose onPress={onDismiss} label={dismissLabel} radius={m.radius} /> : null}
+      {dismissible ? <CardClose onPress={onDismiss} label={dismissLabel} radius={m.radius} line={closeLine} /> : null}
     </View>
   )
 }

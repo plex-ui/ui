@@ -128,8 +128,9 @@ function metricsOf(theme: Theme, overrides?: Readonly<Record<string, string>>) {
   // Android's frame is square unless a brand sets its height; the shared token follows iOS's 22pt title line.
   const iconHeight = theme.isAndroid && overrides?.["--tip-icon-frame-height"] == null ? 24 : theme.length("--tip-icon-frame-height", theme.isAndroid ? 24 : 22)
   if (theme.isAndroid) {
-    // The words stop 8 short of Close's circle (cardCloseMetrics)
-    return { radius: 16, top: 16, inline: 16, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame, iconHeight, icon, iconGap: 16, messageEnd: cardCloseMetrics(theme, 16).clear - 16, arrow: { width: 16, height: 8, path: CARET_PATH } }
+    // The words (or the icon) on the card's text line, 20 in, as a row's (the owner's one vertical); they stop 8 short
+    // of Close's circle (cardCloseMetrics), which ends on the mirror line
+    return { radius: 16, top: 16, inline: 20, bottomRows: 8, bottomNone: 16, bottomButtons: 16, gap: 12, gapButtons: 16, iconFrame, iconHeight, icon, iconGap: 16, messageEnd: cardCloseMetrics(theme, 16).clear - 20, arrow: { width: 16, height: 8, path: CARET_PATH } }
   }
   const inline = theme.length("--mobile-layout-margin", 16)
   return {
@@ -629,7 +630,15 @@ function TipBody({ title, description, icon, iconSize = "small", actions, mobile
           {actionsRow()}
         </>
       )}
-      {closable ? <CardClose onPress={onClose} label={closeLabel ?? "Close tip"} radius={m.radius} /> : null}
+      {closable ? (
+        <CardClose
+          onPress={onClose}
+          label={closeLabel ?? "Close tip"}
+          radius={m.radius}
+          // Android's close on the title's line, or in the middle of a card of words alone
+          line={isRenderable(title) || hasActions ? { top: m.top, height: (typeStyle(theme.platform, isRenderable(title) ? "headline" : "subheadline").lineHeight as number) ?? 24 } : "middle"}
+        />
+      ) : null}
     </View>
   )
 }

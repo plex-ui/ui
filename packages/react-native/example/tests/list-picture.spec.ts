@@ -88,10 +88,10 @@ test("iOS: a row to pick from leads with the selection circle at the inset, its 
 test("Android: a row to pick from keeps Material's checkbox at its end, and the row toggles it", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "lists" })
   const anna = await selectRow(page, "row-select-anna")
-  // The picture 16 in, Telegram's choice row with a round icon, the checkbox after the label at the row's end
-  expect(anna.picture!.x).toBeCloseTo(16, 0)
-  // The words 14 past the 40 picture (72 past a 42 round icon)
-  expect(anna.label!.x).toBeCloseTo(16 + 40 + 14, 0)
+  // The picture on the text line, 20 in (the owner's one vertical), the checkbox after the label at the row's end
+  expect(anna.picture!.x).toBeCloseTo(20, 0)
+  // The words 14 past the 40 picture, Telegram's choice row's gap
+  expect(anna.label!.x).toBeCloseTo(20 + 40 + 14, 0)
   const end = await page.getByRole("checkbox", { name: "Anna Berg" }).evaluate((box) => box.getBoundingClientRect().right - box.closest('[data-testid="row-select-anna"]')!.getBoundingClientRect().right)
   expect(end).toBeGreaterThan(-24)
   expect(anna.checkbox).toEqual({ name: "Anna Berg", checked: "false" })

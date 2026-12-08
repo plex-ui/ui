@@ -1812,17 +1812,20 @@ function AndroidMenuSurface({ open, anchor, row: given, header = false, hold = f
   const panel = useRef<unknown>(null)
   const mainPage = useRef<unknown>(null)
   const subPage = useRef<unknown>(null)
+  // Listed from its button (opened up), the first item stands last, by the button, where a long menu starts scrolled
+  const listedUp = items !== children
   useEffect(() => {
     if (!web || !open || !placed) return
-    // Opened from the keyboard the focus goes to the chosen item, else the first; opened by a pointer, to the panel
+    // Opened from the keyboard the focus goes to the chosen item, else the first (by the button, where the menu is
+    // listed from it: in view, Codex on 0.182.1); opened by a pointer, to the panel
     const keyboard = lastInputKeyboard() && focusVisible((globalThis as { document?: { activeElement?: unknown } }).document?.activeElement ?? null)
     const frame = requestAnimationFrame(() => {
       const items = menuItems(mainPage.current)
-      const target = keyboard ? (items.find((item) => item.getAttribute("aria-checked") === "true") ?? items[0]) : (panel.current as DomItem | null)
+      const target = keyboard ? (items.find((item) => item.getAttribute("aria-checked") === "true") ?? (listedUp ? items[items.length - 1] : items[0])) : (panel.current as DomItem | null)
       target?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [web, open, placed])
+  }, [web, open, placed, listedUp])
   // A submenu takes the focus as it opens, on its first item from the keyboard; back at the menu, its row has it
   const subOpen = sub != null
   useEffect(() => {

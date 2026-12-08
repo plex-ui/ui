@@ -95,24 +95,30 @@ export function useInList() {
 
 /** The corners of Android's card of rows. */
 const ANDROID_CARD_RADIUS = 16
-/** The end of an Android row (where its control stands), and a message row's start: 21dp in. */
-const ANDROID_INSET = 21
+/**
+ * The end of an Android row (where its last thing ends: a switch, a value, a badge) and of its divider, and a message
+ * row's start: 20dp in, the mirror of the text line, as iOS keeps one line on each side of a card (the owner's: one
+ * vertical in every block, not Telegram's 21 and 22 at the end and its dividers to the card's edge).
+ */
+const ANDROID_INSET = 20
 /**
  * Where an Android settings row's words, a field row's text, a section's header and the divider under a row start:
  * 20dp in from the card's edge, Telegram's TextCell and HeaderCell (`leftPadding`, `padding`).
  */
 const ANDROID_TEXT_INSET = 20
-// A picture (an avatar, a round icon) 16 in, the words 14 past it: Telegram's choice row in a sheet (a 42 at 16, words at 72)
-const ANDROID_PICTURE_INSET = 16
+// A picture (an avatar, a round icon) on the text line, 20 in, the words 14 past it (Telegram's choice row's gap; its 16 in
+// is the owner's one vertical's 20)
+const ANDROID_PICTURE_INSET = 20
 const ANDROID_PICTURE_GAP = 14
 /**
- * A person's row on Android, as Telegram's: `person` its UserCell (58: the 46 picture 13 in and 6 under the top, the
- * name 16 Medium 70 in and 10 under the top, the status 15 at 32), `member` a group's ManageChatUserCell (64: the
- * picture 8 under the top, the name 17 at 11.5, the status 14 at 34.5); each line a 20 box, as its SimpleTextViews.
+ * A person's row on Android, as Telegram's: `person` its UserCell (58: the 46 picture 6 under the top, the name 16
+ * Medium 11 after it and 10 under the top, the status 15 at 32), `member` a group's ManageChatUserCell (64: the picture
+ * 8 under the top, the name 17 at 11.5, the status 14 at 34.5); each line a 20 box, as its SimpleTextViews. The picture
+ * on the text line, 20 in (Telegram's 13 is the owner's one vertical's 20), so the name stands at 77.
  */
 const ANDROID_PERSON = {
-  person: { picture: 46, inset: 13, gap: 11, top: 6, bottom: 6, nameTop: 10, name: 16, status: 15, between: 2, foot: 6 },
-  member: { picture: 46, inset: 13, gap: 11, top: 8, bottom: 10, nameTop: 11.5, name: 17, status: 14, between: 3, foot: 9.5 },
+  person: { picture: 46, inset: 20, gap: 11, top: 6, bottom: 6, nameTop: 10, name: 16, status: 15, between: 2, foot: 6 },
+  member: { picture: 46, inset: 20, gap: 11, top: 8, bottom: 10, nameTop: 11.5, name: 17, status: 14, between: 3, foot: 9.5 },
 } as const
 /**
  * A row's 13sp description on Android stands as Telegram's value line (TextCheckCell, TextDetailSettingsCell): its
@@ -2284,9 +2290,10 @@ function AndroidContent({
       })
     }, []),
   )
-  // The text (and the divider) 20 in, or 71 after a symbol (at 21), 65 after a tile (at 18), as Telegram's TextCell, 14
-  // after a picture (at 16; a person's 11 after it at 13), 64 after a radio's mark (its 20dp circle 22 in) or 60 after
-  // a round checkbox's, as Telegram's CheckBoxCell
+  // The row's first thing on the text line, 20 in (the owner's one vertical), the words (and the divider) after it at
+  // its own gap: 70 after a symbol (26 past its 24, Telegram's TextCell's), 67 after a tile (19 past its 28), 14 after a
+  // picture (a person's 11), 62 after a radio's mark (22 past its 20) or 59 after a round checkbox's (19), as Telegram's
+  // CheckBoxCell's; 20 with none
   const textStart =
     leading == null
       ? ANDROID_TEXT_INSET
@@ -2295,13 +2302,13 @@ function AndroidContent({
           ? who.inset + wide + who.gap
           : ANDROID_PICTURE_INSET + wide + ANDROID_PICTURE_GAP
         : tile
-          ? 65
+          ? ANDROID_TEXT_INSET + 28 + 19
           : leadingMark === "checkbox"
-            ? 60
+            ? ANDROID_TEXT_INSET + 20 + 19
             : leadingMark
-              ? 64
-              : 71
-  // A value that ends the row ends on the row's end line, 21 in, as a select's value, a badge and a switch's track do
+              ? ANDROID_TEXT_INSET + 20 + 22
+              : ANDROID_TEXT_INSET + 24 + 26
+  // A value that ends the row ends on the row's end line, 20 in, as a select's value, a badge and a switch's track do
   // (Telegram's value at 17 and its switch at 22 differ; one line for all of them reads as one column)
   const valueEnd = ANDROID_INSET
   // At the end the value takes half the row at most, 16 from the label and from a control
@@ -2486,12 +2493,12 @@ const styles = StyleSheet.create({
   androidFooterPlain: { paddingHorizontal: ANDROID_TEXT_INSET },
   androidRow: { flexDirection: "row", alignItems: "center", minHeight: 50, paddingStart: ANDROID_TEXT_INSET, paddingEnd: ANDROID_INSET },
   // A 24dp symbol at 20, a 28dp tile at 18 with a 24dp symbol, or a choice's 20dp mark at 22: the text at 64
-  androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 26 },
+  androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginEnd: 26 },
   androidWide: { marginStart: ANDROID_PICTURE_INSET - ANDROID_TEXT_INSET, marginEnd: ANDROID_PICTURE_GAP },
-  androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 22 },
+  androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginEnd: 22 },
   // A round checkbox's words 60 in, as Telegram's CheckBoxCell (its 21 box at 21, the words 18 after it)
   androidMarkCheck: { marginEnd: 19 },
-  androidTile: { width: 28, height: 28, borderRadius: 10, alignItems: "center", justifyContent: "center", marginStart: -2, marginEnd: 19 },
+  androidTile: { width: 28, height: 28, borderRadius: 10, alignItems: "center", justifyContent: "center", marginEnd: 19 },
   androidText: { flex: 1, minWidth: 0, gap: 4 },
   androidTextHug: { flexShrink: 1, minWidth: 0, gap: 4 },
   androidColumn: { flex: 1, minWidth: 0, paddingVertical: 10 },
@@ -2505,7 +2512,8 @@ const styles = StyleSheet.create({
   androidEnd: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexShrink: 0, marginStart: 16 },
   // A field that fills the end stretches across it
   androidEndFill: { flex: 1, minWidth: 0, justifyContent: "center", marginStart: 16 },
-  androidDivider: { position: "absolute", end: 0, bottom: 0, height: StyleSheet.hairlineWidth },
+  // Android's divider from the words to the end line, 20 short of the card's end, as iOS's
+  androidDivider: { position: "absolute", end: ANDROID_INSET, bottom: 0, height: StyleSheet.hairlineWidth },
   // The row's full width, for `auto` to measure against (an absolute child spans the padding box)
   androidSpan: { position: "absolute", start: 0, end: 0, top: 0, height: 0 },
   // Off to the side and unseen: the label and the value on one line each, at their own widths
