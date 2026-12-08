@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.160.0 (2026-12-08)
+
+### Changed
+
+- **Android's spinner is Telegram's** ([LoadingIndicator](/react-native/components/indicators)): asked for by a teammate, from the owner's review against Telegram (`android-telegram-rest`). It was Material's CircularProgressDrawable (a stroke of an eighth, a 5.4s cycle of four surges). It is now Telegram's RadialProgressView: 40 by default, a 3 round-capped arc (in proportion at other sizes) whose start turns once in 2s while the arc grows from 4° to 270° and shrinks back in 500ms phases. With reduced motion it stands still at 270°.
+- **Android's reaction chip is Telegram's** ([ReactionChip](/react-native/components/reaction-chip)): asked for by a teammate (`android-telegram-rest`). With no `size` of the app's, a chip is Telegram's reaction in a message: 26 tall with round ends (it was the 32 small button), 8 at its sides, its emoji 20 and its count 13 Medium, 4 apart. The Add button beside it is as tall. A chip the app sizes keeps its step's measures.
+
+### Fixed
+
+- **An error in Android's page field** ([Input](/react-native/components/input), [FloatingLabelInput](/react-native/components/floating-label-input)): Codex on 0.159.0. 0.159.0 moved an error's words into the label's place, but a FloatingLabelInput's field never took them, so its error was shown nowhere. The words were also cut to one line, so a long error could not be read. An error now stands in the label's place only when the field shows it there and it fits the label's line at rest. Otherwise it stands under the field as before, wrapping and describing the field.
+
+---
+
 ## @plexui/react-native 0.159.0 (2026-12-08)
 
 ### Changed

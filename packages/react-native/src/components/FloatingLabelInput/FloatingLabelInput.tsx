@@ -113,10 +113,13 @@ export function FloatingLabelInput({
     // The outlined field with its label floating on the line, or a filled box with the label inside
     return (
       <FieldStack label={label} description={description} errorMessage={errorMessage} invalid={invalid} disabled={disabled} floating style={style} testID={testID}>
-        {({ described, invalid: bad, shake }) => (
+        {({ described, invalid: bad, shake, labelError, labelErrorId, onLabelError }) => (
           <InputField
             {...field}
             {...described}
+            labelError={labelError}
+            labelErrorId={labelErrorId}
+            onLabelError={onLabelError}
             variant={labelPlacement === "inside" ? "soft" : "outline"}
             pill={labelPlacement === "border" && pill === true}
             label={label}

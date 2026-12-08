@@ -3534,7 +3534,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(b.y).toBeCloseTo(a.y, 0)
     expect(b.x - (a.x + a.width)).toBeCloseTo(4, 0)
     expect(b.height).toBe(a.height)
-    expect(a.height).toBe(platform === "android" ? 32 : 28)
+    // (Android's: Telegram's 26)
+    expect(a.height).toBe(platform === "android" ? 26 : 28)
     // A press gives one's own or takes it back
     await page.getByTestId("reaction-🔥").click()
     await expect(page.getByTestId("reaction-🔥")).toHaveAccessibleName("🔥 2: Chloé, You")

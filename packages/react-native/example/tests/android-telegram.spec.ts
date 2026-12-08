@@ -581,3 +581,71 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page.getByText("Email *", { exact: true }).first()).toBeVisible()
   })
 }
+
+test("Android's reaction chip is Telegram's: 26 tall with round ends, its count 13 Medium; the Add beside it as tall", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
+  const chip = page.getByTestId("reaction-👍")
+  await chip.scrollIntoViewIfNeeded()
+  const look = await chip.evaluate((node) => {
+    const rect = node.getBoundingClientRect()
+    const count = [...node.querySelectorAll("*")].find((one) => one.childElementCount === 0 && /^\d/.test(one.textContent ?? "")) as HTMLElement
+    const radius = [node, ...node.querySelectorAll("*")].map((one) => parseFloat(getComputedStyle(one).borderTopLeftRadius)).find((value) => value > 0) ?? 0
+    return { height: rect.height, radius, size: getComputedStyle(count).fontSize, family: getComputedStyle(count).fontFamily, weight: getComputedStyle(count).fontWeight }
+  })
+  expect(look.height).toBeCloseTo(26, 0)
+  expect(look.radius).toBe(13)
+  expect(look.size).toBe("13px")
+  expect(look.family.includes("Medium") || look.weight === "500").toBe(true)
+  expect((await page.getByTestId("reaction-add").boundingBox())!.height).toBeCloseTo(26, 0)
+})
+
+test("Android's spinner is Telegram's RadialProgressView: 40 by default, a 3 round-capped arc growing from 4 to 270 and back", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "progress" })
+  const spinner = page.getByTestId("spinner-default")
+  await spinner.scrollIntoViewIfNeeded()
+  expect((await spinner.boundingBox())!.width).toBeCloseTo(40, 0)
+  const circle = spinner.locator("circle")
+  expect(await circle.getAttribute("stroke-width")).toBe("3")
+  expect(await circle.getAttribute("stroke-linecap")).toBe("round")
+  // The arc's length over a second: as short as 4° and as long as 270°
+  const arcs = await circle.evaluate(async (node) => {
+    const out: number[] = []
+    const length = 2 * Math.PI * Number(node.getAttribute("r"))
+    const start = performance.now()
+    while (performance.now() - start < 1200) {
+      out.push(360 * (1 - Number(node.getAttribute("stroke-dashoffset")) / length))
+      await new Promise((done) => requestAnimationFrame(done))
+    }
+    return out
+  })
+  expect(Math.min(...arcs)).toBeLessThan(30)
+  expect(Math.max(...arcs)).toBeGreaterThan(240)
+  expect(Math.max(...arcs)).toBeLessThanOrEqual(270.5)
+})
+
+test("Android's page field shows a short error in its label's place and a long one under the field, wrapping; a FloatingLabelInput's too", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  // The drawn copies of some words (not the hidden ones measuring them): whether they stand in the field's 52 box
+  const drawn = (text: string) =>
+    page.getByText(text, { exact: true }).evaluateAll((nodes) =>
+      nodes
+        .filter((node) => !node.closest("[aria-hidden]"))
+        .map((node) => {
+          let box: HTMLElement | null = node as HTMLElement
+          while (box && Math.round(box.getBoundingClientRect().height) !== 52) box = box.parentElement
+          return { inBox: box != null, lines: Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight)) }
+        }),
+    )
+  await page.getByTestId("error-short").scrollIntoViewIfNeeded()
+  await expect.poll(() => drawn("Too short")).toEqual([{ inBox: true, lines: 1 }])
+  const long = "Use at least 12 characters, with a number, a capital letter and a sign, and no part of your name"
+  const under = await drawn(long)
+  expect(under).toHaveLength(1)
+  expect(under[0].inBox).toBe(false)
+  expect(under[0].lines).toBeGreaterThan(1)
+  // The long one's field keeps its label, and the error describes it
+  await expect(page.getByRole("textbox", { name: "Password", exact: true })).toHaveAccessibleDescription(long)
+  await expect.poll(() => drawn("Taken")).toEqual([{ inBox: true, lines: 1 }])
+  await expect(page.getByRole("textbox", { name: "Nickname", exact: true })).toHaveAccessibleDescription("Taken")
+})

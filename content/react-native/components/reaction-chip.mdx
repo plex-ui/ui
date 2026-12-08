@@ -29,7 +29,7 @@ export const overviewCode = `import { ReactionChip } from "@plexui/react-native"
 ### Overview
 
 <ComponentPreview details={<>
-  <p>A message&apos;s reactions, as the web&apos;s <a href="/components/reaction-chip">ReactionChip</a> draws them under a thread&apos;s message. Each emoji shows once, with how many gave it, printed as a messenger prints it (999, then 1K, 1.2K). A chip is the phone&apos;s small pill <a href="/react-native/components/button">Button</a>. On Android it is outlined. On iOS it is the Gray button, because iOS has no outlined one. Where one&apos;s own reaction is among them (<code>pressed</code>), the chip is in the accent and is read as selected.</p>
+  <p>A message&apos;s reactions, as the web&apos;s <a href="/components/reaction-chip">ReactionChip</a> draws them under a thread&apos;s message. Each emoji shows once, with how many gave it, printed as a messenger prints it (999, then 1K, 1.2K). A chip is the phone&apos;s small pill <a href="/react-native/components/button">Button</a>. On Android it is outlined, and with no <code>size</code> of the app&apos;s it is Telegram&apos;s reaction in a message: 26dp tall with round ends, 8dp at its sides, its count 13sp Medium; the Add button beside it is as tall. On iOS it is the Gray button, because iOS has no outlined one. Where one&apos;s own reaction is among them (<code>pressed</code>), the chip is in the accent and is read as selected.</p>
   <p>A press asks to add one&apos;s own or take it back (<code>onPressedChange</code>); the app keeps the counts. A long press shows <code>people</code> in a <a href="/react-native/components/tooltip">Tooltip</a>, as does a pointer&apos;s hover in a browser. The people are also read with the chip&apos;s name (&quot;🔥 2: Ada, You&quot;). <code>ReactionChip.Add</code> at the end of the group is the round button that opens the app&apos;s emoji picker.</p>
 </>} code={overviewCode} previewMinHeight={240}>
   <RNExample demo="reaction-chip/Overview" />
@@ -40,7 +40,7 @@ export const overviewCode = `import { ReactionChip } from "@plexui/react-native"
 | | iOS 27 | Android |
 | --- | --- | --- |
 | Native component | None: a messenger&apos;s reactions under a message | None: a messenger&apos;s reactions under a message |
-| Look | The small Gray button, one&apos;s own tinted in the accent | The small outlined button, one&apos;s own in the accent |
+| Look | The small Gray button, one&apos;s own tinted in the accent | Telegram&apos;s 26dp reaction, outlined, one&apos;s own in the accent |
 
 ## API
 

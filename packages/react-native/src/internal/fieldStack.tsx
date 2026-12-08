@@ -1,4 +1,4 @@
-import { createContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { createContext, useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native"
 import { dangerText } from "../theme/material"
 import { useTheme } from "../theme/ThemeProvider"
@@ -7,6 +7,7 @@ import { isFieldSuccess } from "../components/Field/FieldSuccess"
 import { FieldDescription } from "./fieldDescription"
 import { stiffSpring } from "./motion"
 import { useDescription } from "./a11y"
+import { textOf } from "./children"
 
 /** React Native Web's description link, which React Native's own types leave out. */
 type DescribedBy = { "aria-describedby"?: string }
@@ -19,9 +20,11 @@ export const FloatLabelContext = createContext<{
   label: ReactNode
   required: boolean
   shift?: Animated.Value
-  /** Android: the error's words, shown in the floating label's place, and their id for the field's description. */
+  /** Android: the error's words, offered for the floating label's place, and their id for the field's description. */
   error?: ReactNode
   errorId?: string
+  /** Called with whether the field shows them there (they fit its label's line); else they stand under the field. */
+  onError?: (shown: boolean) => void
 } | null>(null)
 
 /** What a field's stack hands its control: the description's link, the invalid state and Android's shake. */
@@ -31,9 +34,11 @@ export type FieldStackControl = {
   invalid: boolean
   /** Android: the field moves sideways by it when an error appears (InputField's `shift`). */
   shake?: Animated.Value
-  /** Android: a floating field's error, for its label's place (InputField's `labelError`), and its description id. */
+  /** Android: a floating field's error, offered for its label's place (InputField's `labelError`), and its description id. */
   labelError?: ReactNode
   labelErrorId?: string
+  /** The field answers whether it shows the error there; until it does, the error stands under the field. */
+  onLabelError?: (shown: boolean) => void
 }
 
 export type FieldStackProps = {
@@ -106,14 +111,23 @@ export function FieldStack({
     Animated.spring(shake, { toValue: 0, velocity: -350, ...stiffSpring(600, 0.5), useNativeDriver: false }).start()
   }, [error, shake, theme.isAndroid, theme.reducedMotion])
   // Android's floating field shows an error's words in its label's place (Telegram's page field), tied to it as its
-  // description; the help stays under the box
-  const errorInLabel = theme.isAndroid && !!floating && error
+  // description, when they fit the label's line and the field says it shows them; else (a longer error, a control that
+  // does not take them) they stand under the field, wrapping. The help stays under the box
+  const offerInLabel = theme.isAndroid && !!floating && error
+  // The field's answer holds for the words it was given: another error stands under the field until it says otherwise
+  const errorKey = error ? textOf(errorMessage) : ""
+  const [answer, setAnswer] = useState<{ key: string; shown: boolean } | null>(null)
+  const onLabelError = useCallback(
+    (shown: boolean) => setAnswer((was) => (was?.key === errorKey && was.shown === shown ? was : { key: errorKey, shown })),
+    [errorKey],
+  )
+  const errorInLabel = offerInLabel && answer?.key === errorKey && answer.shown
   const control = (shift: boolean) =>
     children({
       described,
       invalid: bad,
       shake: shift ? shake : undefined,
-      ...(errorInLabel ? { labelError: errorMessage, labelErrorId: description_.id } : null),
+      ...(offerInLabel ? { labelError: errorMessage, labelErrorId: description_.id, onLabelError } : null),
     })
   const helpUnder = errorInLabel ? (isFieldSuccess(description) ? undefined : description) : help
   const asterisk = (color: string) => (required ? <Text color={color}> *</Text> : null)

@@ -116,8 +116,8 @@ export function ProgressScreen() {
           <Labeled label="14">
             <LoadingIndicator size={14} />
           </Labeled>
-          <Labeled label="20">
-            <LoadingIndicator aria-label="Loading" />
+          <Labeled label={theme.isAndroid ? "40" : "20"}>
+            <LoadingIndicator aria-label="Loading" testID="spinner-default" />
           </Labeled>
           <Labeled label="35">
             <LoadingIndicator size={35} color="secondary" />

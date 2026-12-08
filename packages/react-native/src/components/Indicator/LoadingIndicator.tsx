@@ -7,16 +7,16 @@ import type { Theme } from "../../theme/types"
 import { textColor, type TextColor } from "../Text/Text"
 
 export type LoadingIndicatorProps = {
-  /** Size of the indicator, in pixels. @default 20 */
+  /** Size of the indicator, in pixels. @default 20 (iOS), 40 (Android, Telegram's RadialProgressView) */
   size?: number
   /**
    * The spokes' width on iOS (by default the iOS 27 kit's proportion of the size: 2/14 up to 16, 4/30 to 27, 5/35
-   * from 28), the arc's stroke on Android (by default an eighth of the size).
+   * from 28), the arc's stroke on Android (by default Telegram's 3 at 40, in proportion, at least 1.5).
    */
   strokeWidth?: number
   /** The color, a text color or any color string; the web takes the text color (`currentcolor`). @default "primary" (iOS), the accent (Android) */
   color?: TextColor | (string & {})
-  /** The time of one turn in ms, as the web's `--indicator-rotate-duration`; Android's cycle keeps its proportion. @default 800 */
+  /** The time of one turn in ms, as the web's `--indicator-rotate-duration`; Android's motion keeps its proportion (its 2s turn at 800). @default 800 */
   duration?: number
   /** The name read out, as a busy progress indicator; without one the spinner is decorative, as on the web. */
   "aria-label"?: string
@@ -44,11 +44,12 @@ const defaultColor = (theme: Theme, color: LoadingIndicatorProps["color"]) =>
 /**
  * A spinner for a loading state, as @plexui/ui's LoadingIndicator. iOS: the iOS 27 spinner (UIActivityIndicatorView)
  * of eight rounded spokes, as the touch stylesheet draws it: 20pt, the spokes brightening to the leading one, a turn in
- * 800ms in eight steps. Android: Material's circular progress, the arc of CircularProgressDrawable (a 5.4s cycle of four
- * 250° surges) in the accent. With reduced motion it stands still.
+ * 800ms in eight steps. Android: Telegram's RadialProgressView, 40 with a 3 round-capped arc in the accent, turning in 2s
+ * while the arc grows from 4° to 270° and back in 500ms phases. With reduced motion it stands still.
  */
-export function LoadingIndicator({ size = 20, strokeWidth, color, duration = 800, "aria-label": ariaLabel, accessibilityLabel, testID, style }: LoadingIndicatorProps) {
+export function LoadingIndicator({ size: sizeProp, strokeWidth, color, duration = 800, "aria-label": ariaLabel, accessibilityLabel, testID, style }: LoadingIndicatorProps) {
   const theme = useTheme()
+  const size = sizeProp ?? (theme.isAndroid ? 40 : 20)
   const ink = defaultColor(theme, color)
   const name = accessibilityLabel ?? ariaLabel
   return (
@@ -63,7 +64,7 @@ export function LoadingIndicator({ size = 20, strokeWidth, color, duration = 800
       style={[{ width: size, height: size }, style]}
     >
       {theme.isAndroid ? (
-        <Arc size={size} stroke={strokeWidth ?? size / 8} color={ink} cycle={(SPIN.cycle * duration) / 800} still={theme.reducedMotion} />
+        <Arc size={size} stroke={strokeWidth ?? Math.max(1.5, (size * 3) / 40)} color={ink} cycle={(RADIAL.cycle * duration) / 800} still={theme.reducedMotion} />
       ) : (
         <Spokes size={size} strokeWidth={strokeWidth} color={ink} duration={duration} still={theme.reducedMotion} />
       )}
@@ -93,39 +94,37 @@ function Spokes({ size, strokeWidth, color, duration, still }: { size: number; s
   )
 }
 
-/** Material's standard curve, on which the arc surges. */
-const standard = Easing.bezier(0.4, 0, 0.2, 1)
 /**
- * Android's spinner over one 5400ms cycle (CircularProgressDrawable): the arc's head turns 1520° and makes four surges
- * of 250°, 667ms each, 1350ms apart; its tail turns 20° behind the head's steady turn and makes the same surges 667ms
- * later.
+ * Telegram's RadialProgressView: the arc's start turns 360° in 2000ms; over 500ms it grows from 4° to 270° (accelerating),
+ * then its start jumps on 270° and it shrinks back from its end to 4° over 500ms (decelerating). Four rounds of the two
+ * phases (4000ms) bring the start round five whole turns, so the loop has no seam.
  */
-export const SPIN = { cycle: 5400, turn: 1520, lag: 20, surge: 250, surgeTime: 667, surgeEvery: 1350, surges: 4 }
+export const RADIAL = { turn: 2000, phase: 500, min: 4, max: 270, cycle: 4000 }
 
-/** The spinner at a share of its cycle: how far its tail has turned and how long its arc is, in degrees. */
-export function spinnerAt(share: number) {
-  const t = share * SPIN.cycle
-  const surges = (delay: number) => {
-    let total = 0
-    for (let index = 0; index < SPIN.surges; index++) {
-      const from = delay + index * SPIN.surgeEvery
-      total += standard(Math.min(1, Math.max(0, (t - from) / SPIN.surgeTime))) * SPIN.surge
-    }
-    return total
+/** Telegram's spinner at a share of its loop: where its arc starts (clockwise from 3 o'clock) and how long it is, in degrees. */
+export function radialAt(share: number) {
+  const t = share * RADIAL.cycle
+  const round = Math.floor(t / (2 * RADIAL.phase))
+  const within = t - round * 2 * RADIAL.phase
+  // The steady turn, and 270° for every rise before this point
+  const turned = (t * 360) / RADIAL.turn + round * RADIAL.max
+  if (within < RADIAL.phase) {
+    const progress = within / RADIAL.phase
+    return { tail: turned, arc: RADIAL.min + (RADIAL.max - RADIAL.min) * progress * progress }
   }
-  const head = (t / SPIN.cycle) * SPIN.turn + surges(0)
-  // The tail stands still until the head is 20° on
-  const lagTime = (SPIN.lag * SPIN.cycle) / SPIN.turn
-  const tail = Math.max(0, (t - lagTime) / (SPIN.cycle - lagTime)) * (SPIN.turn - SPIN.lag) + surges(SPIN.surgeTime)
-  return { tail, arc: head - tail }
+  const progress = (within - RADIAL.phase) / RADIAL.phase
+  const start = turned + RADIAL.max
+  // RadialProgressView's sweep runs back from the start (negative), then forward its last 4°
+  const sweep = RADIAL.min - RADIAL.max * (1 - progress) * (1 - progress)
+  return sweep < 0 ? { tail: start + sweep, arc: -sweep } : { tail: start, arc: sweep }
 }
 
-/** The still frame: the end of the first surge, a 270° arc. */
-const STILL = SPIN.surgeTime / SPIN.cycle
+/** The still frame: the end of the first rise, a 270° arc. */
+const STILL = RADIAL.phase / RADIAL.cycle
 
 /**
  * The arc is redrawn from a clock on each frame: an animated SVG prop does not reach the element on the web. The
- * stroke runs on a circle that fills the box, as Android lays its drawable out (8.75 of 20 with a 2.5 stroke).
+ * stroke runs on a circle that fills the box (18.5 of 40 with a 3 stroke).
  */
 function Arc({ size, stroke, color, cycle, still }: { size: number; stroke: number; color: string; cycle: number; still: boolean }) {
   const [time, setShare] = useState(STILL)
@@ -141,7 +140,7 @@ function Arc({ size, stroke, color, cycle, still }: { size: number; stroke: numb
       time.removeListener(id)
     }
   }, [cycle, still])
-  const { tail, arc } = spinnerAt(share)
+  const { tail, arc } = radialAt(share)
   const radius = Math.max(0, (size - stroke) / 2)
   const length = 2 * Math.PI * radius
   return (

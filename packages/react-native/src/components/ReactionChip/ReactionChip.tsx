@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from "react"
 import { Text as RNText, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import EmojiAdd from "../../icons/plex/EmojiAdd"
 import { useTheme } from "../../theme/ThemeProvider"
-import { Button, buttonMetrics, type ButtonProps } from "../Button/Button"
+import { Button, ButtonMetricsContext, buttonMetrics, type ButtonProps } from "../Button/Button"
 import { formatReactionCount } from "../Message/reactions"
 import { Tooltip } from "../Tooltip/Tooltip"
 
@@ -10,6 +10,21 @@ import { Tooltip } from "../Tooltip/Tooltip"
 export type ReactionChipSize = "3xs" | "2xs" | "xs" | "sm"
 
 const ReactionChipGroupContext = createContext<{ size?: ReactionChipSize; gap?: number }>({})
+
+/**
+ * Android's chip with no size of the app's: Telegram's reaction in a message (ReactionsLayoutInBubble's ReactionButton),
+ * 26 tall with round ends, 8 at its sides, its emoji 20 and its count 13 Medium, 4 apart.
+ */
+const ANDROID_CHIP = { height: 26, radius: 13, pressedRadius: 13, selectedRadius: 13, gutter: 8, gap: 4, fontSize: 13, lineHeight: 16, iconSize: 16, weight: "medium" as const }
+/** Its emoji's type: a 17 character draws about 20 across */
+const ANDROID_EMOJI = { fontSize: 17, lineHeight: 20 }
+
+/** The chip's own measures where it takes Telegram's: on Android, unless the app sets a size. */
+function useTelegramChip(size: ReactionChipSize | undefined) {
+  const theme = useTheme()
+  const group = useContext(ReactionChipGroupContext)
+  return theme.isAndroid && size == null && group.size == null
+}
 
 export type ReactionChipProps = Omit<ButtonProps, "children" | "color" | "variant" | "selected" | "pill" | "uniform" | "size" | "shape"> & {
   /** The emoji given: a character, or a picture of the app's own */
@@ -49,37 +64,42 @@ export function ReactionChip({ emoji, count, pressed = false, onPressedChange, o
   const shown = formatReactionCount(count)
   const names = people?.length ? people.join(", ") : undefined
   const label = accessibilityLabel ?? (typeof emoji === "string" ? `${emoji} ${shown}${names ? `: ${names}` : ""}` : undefined)
-  const metrics = buttonMetrics(theme, step)
+  const telegram = useTelegramChip(size)
+  const metrics = telegram ? { ...buttonMetrics(theme, step), ...ANDROID_CHIP } : buttonMetrics(theme, step)
+  const emojiType = telegram ? ANDROID_EMOJI : { fontSize: metrics.iconSize, lineHeight: metrics.lineHeight }
   // A character at the symbol size (`--reaction-chip-emoji-size`, the web's), on the label's line; an app's picture as it is
   const mark =
     typeof emoji === "string" || typeof emoji === "number" ? (
-      <RNText key="emoji" aria-hidden allowFontScaling={false} style={{ fontSize: theme.length("--reaction-chip-emoji-size", metrics.iconSize), lineHeight: metrics.lineHeight }}>
+      <RNText key="emoji" aria-hidden allowFontScaling={false} style={{ fontSize: theme.length("--reaction-chip-emoji-size", emojiType.fontSize), lineHeight: emojiType.lineHeight }}>
         {emoji}
       </RNText>
     ) : (
       emoji
     )
   return (
-    <Tooltip content={names ?? null}>
-      <Button
-        hitSlop={reachOf(theme, metrics.height, group.gap)}
-        {...rest}
-        {...({ "aria-pressed": pressed } as object)}
-        color={pressed ? "accent" : "secondary"}
-        variant="outline"
-        pill
-        selected={pressed}
-        size={step}
-        accessibilityLabel={label}
-        onPress={(event: GestureResponderEvent) => {
-          onPress?.(event)
-          onPressedChange?.(!pressed)
-        }}
-      >
-        {mark}
-        {shown}
-      </Button>
-    </Tooltip>
+    // The measures round the tooltip: it hands its long press to the Button, its own child
+    <ButtonMetricsContext.Provider value={telegram ? ANDROID_CHIP : null}>
+      <Tooltip content={names ?? null}>
+        <Button
+          hitSlop={reachOf(theme, metrics.height, group.gap)}
+          {...rest}
+          {...({ "aria-pressed": pressed } as object)}
+          color={pressed ? "accent" : "secondary"}
+          variant="outline"
+          pill
+          selected={pressed}
+          size={step}
+          accessibilityLabel={label}
+          onPress={(event: GestureResponderEvent) => {
+            onPress?.(event)
+            onPressedChange?.(!pressed)
+          }}
+        >
+          {mark}
+          {shown}
+        </Button>
+      </Tooltip>
+    </ButtonMetricsContext.Provider>
   )
 }
 
@@ -118,10 +138,15 @@ function Add({ size, children, accessibilityLabel = "Add reaction", ...rest }: R
   const theme = useTheme()
   const group = useContext(ReactionChipGroupContext)
   const step = size ?? group.size ?? "2xs"
+  // Beside Android's Telegram chips, as tall and round as they are
+  const telegram = useTelegramChip(size)
+  const height = telegram ? ANDROID_CHIP.height : buttonMetrics(theme, step).height
   return (
-    <Button hitSlop={reachOf(theme, buttonMetrics(theme, step).height, group.gap)} {...rest} color="secondary" variant="outline" pill uniform size={step} accessibilityLabel={accessibilityLabel}>
-      {children ?? <EmojiAdd />}
-    </Button>
+    <ButtonMetricsContext.Provider value={telegram ? ANDROID_CHIP : null}>
+      <Button hitSlop={reachOf(theme, height, group.gap)} {...rest} color="secondary" variant="outline" pill uniform size={step} accessibilityLabel={accessibilityLabel}>
+        {children ?? <EmojiAdd />}
+      </Button>
+    </ButtonMetricsContext.Provider>
   )
 }
 

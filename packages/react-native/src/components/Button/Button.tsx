@@ -187,6 +187,9 @@ const CONTROL_ICON: Record<ControlSize, string> = { "3xs": "xs", "2xs": "sm", xs
  * The button steps on Android: a small one (32dp), the common one (40) and the big one of a screen (48). The Android
  * look shows only the big one (48dp, 44 in one empty view): the two under it are ours.
  */
+/** A part's own measures for the Buttons it draws (not public): a reaction chip's on Android, under the control scale. */
+export const ButtonMetricsContext = createContext<Partial<Metrics> | null>(null)
+
 const ANDROID_SIZE = (size: ControlSize) => (["3xs", "2xs", "xs", "sm"].includes(size) ? "XS" : size === "md" || size === "lg" ? "S" : "M")
 
 export function buttonMetrics(theme: Theme, size: ControlSize, shape: "round" | "square" = "square", uniform = false): Metrics {
@@ -690,11 +693,13 @@ function ButtonBody({
   // Unset, an icon, a ghost or a pill is round and one with words takes the app's choice (ThemeProvider's `buttonShape`)
   const shape = shapeProp ?? (pill || uniform || variant === "ghost" ? "round" : theme.buttonShape)
   const sized = buttonMetrics(theme, size, shape, uniform)
+  const ownMetrics = useContext(ButtonMetricsContext)
   const base: Metrics = {
     ...sized,
     // Android draws a bar's icons at 24dp whatever size the iOS glyph asks for
     iconSize: iconSize && !(theme.isAndroid && bar) ? theme.length(`--control-icon-size-${iconSize}`, sized.iconSize) : sized.iconSize,
     gutter: gutterSize ? theme.length(`--control-gutter-${gutterSize}`, sized.gutter) : sized.gutter,
+    ...ownMetrics,
   }
   const neutral = (color === "primary" || color === "secondary") && (variant === "soft" || variant === "ghost")
   // A solid primary button is a bar's prominent action, in the accent on both platforms; iOS also sets its label

@@ -197,7 +197,7 @@ export const withButtonCode = `import { Button, Input, List, ListItem } from "@p
   <RNExample demo="input/Overview" />
 </ComponentPreview>
 
-`TextField` is an Input with a `label`, a `description` under it and an `errorMessage` that takes the description's place and marks the field invalid; `required` adds an asterisk to the label. On iOS the label stands over the field (15/20 medium) and the help 4pt under it; on Android the label rests in the field at 16sp in <code>onSurfaceVariant</code> and floats onto the outline at 0.75 (14dp in, the line cut 4dp round it), or to the top of a filled field, when the field has focus or a value, in the accent while it has focus (its lighter text at night); an error&apos;s words take the label&apos;s place in the error color, as Telegram&apos;s page field shows them, and the help is 14sp text in the secondary gray under the field.
+`TextField` is an Input with a `label`, a `description` under it and an `errorMessage` that takes the description's place and marks the field invalid; `required` adds an asterisk to the label. On iOS the label stands over the field (15/20 medium) and the help 4pt under it; on Android the label rests in the field at 16sp in <code>onSurfaceVariant</code> and floats onto the outline at 0.75 (14dp in, the line cut 4dp round it), or to the top of a filled field, when the field has focus or a value, in the accent while it has focus (its lighter text at night); an error&apos;s words take the label&apos;s place in the error color, as Telegram&apos;s page field shows them, when they fit its line (a longer error stands under the field, wrapping), and the help is 14sp text in the secondary gray under the field.
 
 ### Password with visibility toggle
 

@@ -563,6 +563,8 @@ export type FieldExtras = {
    * `label` as its name. `labelErrorId` ties them to the field as its description. */
   labelError?: ReactNode
   labelErrorId?: string
+  /** Called with whether the field shows `labelError` (it fits the label's line at rest); else its stack shows it under. */
+  onLabelError?: (shown: boolean) => void
   rows?: number
   maxRows?: number
   autoResize?: boolean
@@ -588,6 +590,7 @@ export function InputField({
   shift: ownShift,
   labelError: ownLabelError,
   labelErrorId: ownLabelErrorId,
+  onLabelError: ownOnLabelError,
   rows,
   maxRows,
   autoResize = false,
@@ -612,6 +615,7 @@ export function InputField({
   const labelErrorGiven = ownLabelError ?? floatLabel?.error
   const labelError = labelErrorGiven != null && labelErrorGiven !== false && labelErrorGiven !== "" ? labelErrorGiven : null
   const labelErrorId = ownLabelErrorId ?? floatLabel?.errorId
+  const onLabelError = ownOnLabelError ?? floatLabel?.onError
   const [focused, setFocused] = useState(false)
   // A Tab to the iOS clear button blurs the field on the web: the button stays while it has focus (a press keeps the
   // field's focus, below)
@@ -804,8 +808,14 @@ export function InputField({
       <AdornmentContext.Provider value={side === "start" ? (inRow ? ROW_START : FIELD_START) : inRow ? ROW_END : FIELD_END}>{node}</AdornmentContext.Provider>
     </View>
   )
-  // An error's words take the label's place on Android, as Telegram's page field shows them
-  const shownError = floating ? labelError : null
+  // An error's words take the label's place on Android, as Telegram's page field shows them, when they fit its line at
+  // rest (their floated width at 4/3, in the text's room); a longer error stands under the field, wrapping
+  const [room, setRoom] = useState(0)
+  const [errorWidth, setErrorWidth] = useState(0)
+  const errorFits = floating && labelError != null && room > 0 && errorWidth > 0 && (errorWidth * LABEL.rest.fontSize) / LABEL.floated.fontSize <= room
+  const shownError = errorFits ? labelError : null
+  const errorShown = shownError != null
+  useEffect(() => onLabelError?.(errorShown), [errorShown, onLabelError])
   const labelText =
     shownError != null ? (
       shownError
@@ -831,7 +841,20 @@ export function InputField({
           {adornment(startAdornment, "start")}
         </IconDefaultsProvider>
       ) : null}
-      <View ref={textBox} style={styles.grow}>
+      <View ref={textBox} style={styles.grow} onLayout={floating ? (event) => setRoom(event.nativeEvent.layout.width) : undefined}>
+        {floating && labelError != null ? (
+          // The error's width on the label's floated line, to tell whether it fits the label's place
+          <NativeText
+            aria-hidden
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            numberOfLines={1}
+            onLayout={(event) => setErrorWidth(event.nativeEvent.layout.width)}
+            style={[styles.measure, { fontSize: LABEL.floated.fontSize, lineHeight: LABEL.floated.lineHeight, ...theme.font("regular") }]}
+          >
+            {labelError}
+          </NativeText>
+        ) : null}
         {floating ? (
           <>
             {outlined ? (
@@ -1075,9 +1098,19 @@ export function TextField({ label, description, errorMessage, required, invalid,
       describedBy={(input as DescribedBy)["aria-describedby"]}
       hint={input.accessibilityHint}
     >
-      {({ described, invalid: bad, shake, labelError, labelErrorId }) =>
+      {({ described, invalid: bad, shake, labelError, labelErrorId, onLabelError }) =>
         theme.isAndroid ? (
-          <InputField {...field} {...described} label={label} required={required} invalid={bad} shift={shake} labelError={labelError} labelErrorId={labelErrorId} />
+          <InputField
+            {...field}
+            {...described}
+            label={label}
+            required={required}
+            invalid={bad}
+            shift={shake}
+            labelError={labelError}
+            labelErrorId={labelErrorId}
+            onLabelError={onLabelError}
+          />
         ) : (
           <InputField
             {...field}
