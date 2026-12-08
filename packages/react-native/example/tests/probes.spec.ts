@@ -657,15 +657,15 @@ for (const platform of ["ios", "android"] as const) {
     const scale = await page.evaluate(() => window.devicePixelRatio)
     const at = async (x: number, y: number) => (await pixels(page, [[Math.round(x * scale), Math.round(y * scale)]]))[0]
     const ios = platform === "ios"
-    // The thumbnail: two of the author's lines square (17 on iOS, 20 on Android), 4 under the quote's top, at the words'
-    // start (9, 12), corners of 4, the words 6 after it; an element of the app's own or an image source
+    // The thumbnail: two of the author's lines square (17 on iOS, Telegram's 16.67 on Android), 4 under the quote's top,
+    // at the words' start (9), corners of 4, the words 6 after it; an element of the app's own or an image source
     for (const id of ["reply-thumb", "reply-thumb-source"]) {
       const [quote, thumb] = await Promise.all([box(page, `${id}-reply`), box(page, `${id}-reply-picture`)])
-      const side = ios ? 34 : 40
+      const side = ios ? 34 : 100 / 3
       expect(thumb.width).toBeCloseTo(side, 1)
       expect(thumb.height).toBeCloseTo(side, 1)
       expect(thumb.top - quote.top).toBeCloseTo(4, 1)
-      expect(Math.abs(thumb.left - quote.left)).toBeCloseTo(ios ? 9 : 12, 1)
+      expect(Math.abs(thumb.left - quote.left)).toBeCloseTo(9, 1)
       const author = (await page.getByTestId(`${id}-reply`).getByText(id === "reply-thumb" ? "Anna" : "Sam", { exact: true }).boundingBox())!
       expect(author.x - thumb.right).toBeCloseTo(6, 0)
       expect(await page.getByTestId(`${id}-reply-picture`).evaluate((node) => parseFloat(getComputedStyle(node).borderTopLeftRadius))).toBeCloseTo(4, 1)

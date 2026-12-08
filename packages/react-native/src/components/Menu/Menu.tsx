@@ -30,7 +30,7 @@ import { Text } from "../Text/Text"
 export type MenuAnchor = { x: number; y: number; width: number; height: number }
 
 /** The List row a menu opens from, measured with its trigger, and the radius of its top and bottom corners. */
-export type MenuRow = { box: MenuAnchor; radius: RowFrame["radius"] }
+export type MenuRow = { box: MenuAnchor; radius: RowFrame["radius"]; outline?: string }
 
 /** A context menu's accessory (ContextMenu.Accessory): its items, its name for assistive technologies and a test id. */
 export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; tail?: boolean; testID?: string }
@@ -1945,8 +1945,8 @@ function RowDim({ row, fade, alpha, width, height }: { row: MenuRow; fade: Anima
   const { x, y, width: w, height: h } = row.box
   const t = Math.min(row.radius.top, h / 2, w / 2)
   const b = Math.min(row.radius.bottom, h / 2, w / 2)
-  // The screen, and the row cut out of it (even-odd)
-  const hole = `M${x + t} ${y}H${x + w - t}A${t} ${t} 0 0 1 ${x + w} ${y + t}V${y + h - b}A${b} ${b} 0 0 1 ${x + w - b} ${y + h}H${x + b}A${b} ${b} 0 0 1 ${x} ${y + h - b}V${y + t}A${t} ${t} 0 0 1 ${x + t} ${y}Z`
+  // The screen, and the row cut out of it (even-odd): its own outline where it gives one (a bubble's tail)
+  const hole = row.outline ?? `M${x + t} ${y}H${x + w - t}A${t} ${t} 0 0 1 ${x + w} ${y + t}V${y + h - b}A${b} ${b} 0 0 1 ${x + w - b} ${y + h}H${x + b}A${b} ${b} 0 0 1 ${x} ${y + h - b}V${y + t}A${t} ${t} 0 0 1 ${x + t} ${y}Z`
   return (
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: fade }]}>
       <Svg width={width} height={height}>

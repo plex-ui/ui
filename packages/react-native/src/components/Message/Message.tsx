@@ -386,6 +386,34 @@ const ANDROID_TAIL = { width: 6, height: 11 } as const
 const ANDROID_TAIL_RIGHT = "M 0 -11 A 6.5 10 0 0 0 5.71 -1.07 L 5.4 0 L 0 0 Z"
 const ANDROID_TAIL_LEFT = "M 0 -11 A 6.5 10 0 0 1 -5.71 -1.07 L -5.4 0 L 0 0 Z"
 
+/**
+ * Android: a bubble's outline in the window, for the dimming its menu cuts around it: the body of `box` with its
+ * corners (the sender's side drawn at the right, mirrored when it is at the left; each at most half the box, as a view
+ * draws them) and Telegram's tail under the sender's side.
+ */
+function androidBubbleOutline(box: { x: number; y: number; width: number; height: number }, corners: { top: number; bottom: number; topFar: number; bottomFar: number }, tail: boolean, left: boolean): string {
+  const { x: X, y: Y, width: w, height: h } = box
+  const x = (value: number) => X + (left ? w - value : value)
+  const y = (value: number) => Y + value
+  const sweep = (value: 0 | 1) => (left ? 1 - value : value)
+  const fit = (radius: number) => Math.min(radius, w / 2, h / 2)
+  const [top, bottom, topFar, bottomFar] = [fit(corners.top), fit(corners.bottom), fit(corners.topFar), fit(corners.bottomFar)]
+  const arc = (radius: number, toX: number, toY: number) => `A ${radius} ${radius} 0 0 ${sweep(1)} ${x(toX)} ${y(toY)}`
+  return [
+    `M ${x(topFar)} ${y(0)}`,
+    `H ${x(w - top)}`,
+    arc(top, w, top),
+    ...(tail
+      ? [`V ${y(h - ANDROID_TAIL.height)}`, `A 6.5 10 0 0 ${sweep(0)} ${x(w + 5.71)} ${y(h - 1.07)}`, `L ${x(w + 5.4)} ${y(h)}`]
+      : [`V ${y(h - bottom)}`, arc(bottom, w - bottom, h)]),
+    `H ${x(bottomFar)}`,
+    arc(bottomFar, 0, h - bottomFar),
+    `V ${y(topFar)}`,
+    arc(topFar, topFar, 0),
+    "Z",
+  ].join(" ")
+}
+
 /** The tail's inner curve, from its foot by the tip back up into the body: TAIL_RIGHT's quadratic, at `t`. */
 function tailCurve(t: number): { x: number; y: number } {
   const u = 1 - t
@@ -505,9 +533,13 @@ type BubbleProps = {
   receiptLabel?: string
   onPress?: (event: GestureResponderEvent) => void
   onLongPress?: (event: GestureResponderEvent) => void
+  /** Android: given the bubble's outline in the window for its box, for the dimming of its menu. */
+  outlineRef?: { current: BubbleOutline | null }
   style?: StyleProp<ViewStyle>
   testID?: string
 } & Pick<AccessibilityProps, "accessibilityLabel" | "accessibilityHint" | "accessibilityRole" | "accessibilityActions"> & { onAccessibilityAction?: (event: AccessibilityActionEvent) => void }
+
+type BubbleOutline = (box: { x: number; y: number; width: number; height: number }) => string
 
 /** The bubble alone: what a touch and hold lifts for the context menu, drawn again from its props. */
 function Bubble({
@@ -531,6 +563,7 @@ function Bubble({
   receiptLabel,
   onPress,
   onLongPress,
+  outlineRef,
   style,
   testID,
   ...given
@@ -664,6 +697,11 @@ function Bubble({
   // the body's corner, so it is drawn first, under the words
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const left = outgoing === rtl
+  // Android keeps the bubble lit in its place under its menu: the dimming is cut around its own outline, tail and all
+  const ownCorners = { top: corner(joinTop), bottom: tailCorner, topFar: m.radius, bottomFar: m.radius }
+  useLayoutEffect(() => {
+    if (outlineRef) outlineRef.current = theme.isAndroid ? (box) => androidBubbleOutline(box, ownCorners, tail, left) : null
+  })
   const tailShape = !tail ? null : theme.isAndroid ? (
     <Svg
       {...UNSEEN}
@@ -760,7 +798,11 @@ function Bubble({
               marginBottom: theme.isAndroid ? MESSAGE_REPLY.android.gap : MESSAGE_REPLY.overMedia,
               ...(Platform.OS === "web" ? null : styles.replyInRow),
             }
-          : { marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap }
+          : {
+              marginBottom: words ? (theme.isAndroid ? MESSAGE_REPLY.android.gap : m.padTop) : MESSAGE_REPLY.android.gap,
+              // Telegram's block 8 in from the bubble's sides, the words 9
+              ...(theme.isAndroid ? { marginHorizontal: MESSAGE_REPLY.android.side - m.padX } : null),
+            }
       }
       testID={replyTestID}
     />
@@ -1047,6 +1089,8 @@ function MessageRoot({
   const authorInside = hasAuthor && !theme.isAndroid && !media
   // The sender's picture: every incoming bubble of a run keeps its room, the last one shows it
   const pictured = avatar != null && avatar !== false && !outgoing
+  // The bubble's outline, which it gives on Android for the dimming of its menu
+  const outlineRef = useRef<BubbleOutline | null>(null)
   const bubble = (
     <Bubble
       direction={direction}
@@ -1071,6 +1115,7 @@ function MessageRoot({
       receiptLabel={receiptLabel}
       onPress={press}
       onLongPress={onLongPress}
+      outlineRef={outlineRef}
       style={[{ maxWidth: "100%" }, bubbleStyle]}
       testID={testID ? `${testID}-bubble` : undefined}
       accessibilityLabel={accessibilityLabel}
@@ -1083,7 +1128,7 @@ function MessageRoot({
   const lifted =
     menu != null ? (
       <ContextMenu open={menuOpen} onOpenChange={onMenuOpenChange}>
-        <ContextMenu.Trigger shape="element" radius={m.radius}>
+        <ContextMenu.Trigger shape="element" radius={m.radius} outline={theme.isAndroid ? (box) => outlineRef.current?.(box) : undefined}>
           {bubble}
         </ContextMenu.Trigger>
         {reactions != null ? (
@@ -1207,7 +1252,7 @@ export type MessageTimeProps = {
 
 /**
  * The time between messages, centered: on iOS the messenger's date pill (22 tall and round, 13 medium 6 in, in a row of
- * 34: "Today", "November 28"); on Android Google Messages' 12 in the variant gray, the day medium.
+ * 34: "Today", "November 28"); on Android Telegram's (MESSAGE_PILL_ANDROID), 22.67 tall with corners of 11, 14 medium.
  */
 function MessageTime({ day, time, children, style, testID }: MessageTimeProps) {
   const theme = useTheme()
@@ -1231,19 +1276,24 @@ function MessageTime({ day, time, children, style, testID }: MessageTimeProps) {
       </View>
     )
   }
-  const color = theme.material.onSurfaceVariant
-  const variant = "caption1"
+  const p = MESSAGE_PILL_ANDROID
+  const background = theme.color("--message-pill-background", theme.material.surfaceContainerHigh)
+  const color = theme.color("--message-pill-color", theme.material.onSurfaceVariant)
   return (
-    <View testID={testID} accessibilityRole="header" style={[styles.center, styles.centerAndroid, style]}>
-      <Text variant={variant} weight="regular" align="center" style={{ color }}>
-        {children ?? (
-          <>
-            {day != null ? <Text variant={variant} weight="medium" style={{ color }}>{day}</Text> : null}
-            {day != null && time != null ? " " : null}
-            {time}
-          </>
-        )}
-      </Text>
+    <View testID={testID} accessibilityRole="header" style={[styles.pillRow, { marginTop: p.top, marginBottom: p.bottom }, style]}>
+      <View style={[styles.pill, { borderRadius: p.radius, paddingVertical: p.padding, paddingHorizontal: p.inset, backgroundColor: background }]}>
+        <TextColorProvider value={color}>
+          <Text weight="medium" align="center" style={{ fontSize: p.size, lineHeight: p.lineHeight, color }}>
+            {children ?? (
+              <>
+                {day}
+                {day != null && time != null ? " " : null}
+                {time}
+              </>
+            )}
+          </Text>
+        </TextColorProvider>
+      </View>
     </View>
   )
 }
@@ -1502,8 +1552,9 @@ export const MESSAGE_CLOCK = { size: 11, stroke: 1, start: 3, rise: 1, hourFrom:
  * a box 40 tall with corners of 4, a stripe of 3 at its start, its fill the quote's color at 10%; the author semibold
  * 14 in that color over the words 14, on lines of 17, their baselines 15.67 and 32.67 under its top, 9 in and 8 from
  * its end; 7 under the name's baseline, or 11 under the bubble's top without a name; the words' first baseline 21.67
- * under it. Android: Material's, corners of 8, a stripe of 4, its two lines of 20 with 4 over and under them, 12 in
- * and 8 from its end, 4 over the words.
+ * under it. Android: Telegram's (its ReplyMessageLine and ChatMessageCell), corners of 5 (a third of the bubble's 17), a
+ * bar of 3, the name 14 medium over the words 14 on Roboto's lines of 16.67, 4 over and under them, 9 in and 8 from its
+ * end; 8 in from the bubble's sides and 4 over the words.
  */
 export const MESSAGE_REPLY = {
   height: 40,
@@ -1521,7 +1572,7 @@ export const MESSAGE_REPLY = {
   overMedia: 6,
   /** The picture it answers: corners of 4, 4 under the quote's top, the words 6 after it; two author lines square. */
   picture: { radius: 4, top: 4, gap: 6 },
-  android: { radius: 8, stripe: 4, padding: 4, inset: 12, end: 8, lineHeight: 20, gap: 4 },
+  android: { radius: 5, stripe: 3, padding: 4, inset: 9, end: 8, lineHeight: 50 / 3, gap: 4, side: 8 },
 } as const
 
 /** The quote over a message's words: a button to the quoted message where the app takes a press. */
@@ -1882,6 +1933,13 @@ export const MESSAGE_UNREAD = {
  * --message-service-background.
  */
 export const MESSAGE_PILL = { height: 22, size: 13, dateInset: 6, serviceInset: 7, margin: 6, serviceTop: 2 / 3, serviceBottom: 2, serviceLine: 47 / 3, edge: 16, serviceEdge: 34.5 } as const
+
+/**
+ * Telegram's date pill on Android, as its ChatActionCell draws it: the words 14 Medium on Roboto's line of 16.67, 3 over
+ * and under them and 8 at their sides, corners of 11; 4 under what stands over it and 8 over what follows. In the kit's
+ * surface container under its variant ink (--message-pill-background, --message-pill-color), as the unread strip.
+ */
+export const MESSAGE_PILL_ANDROID = { size: 14, lineHeight: 50 / 3, padding: 3, inset: 8, radius: 11, top: 4, bottom: 8 } as const
 function pillColors(theme: Theme, service: boolean): { background: string; color: string } {
   const dark = theme.scheme === "dark"
   const date = theme.color("--message-pill-background", dark ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.8)")

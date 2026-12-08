@@ -123,6 +123,7 @@ A menu from a button is a [Menu](/react-native/components/menu).
   { prop: "children", type: "ReactElement", description: "The element: a ListItem, a Pressable, anything with onLongPress (required). Its own onPress and onLongPress still run; the iOS preview is drawn again from its props" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the wrapper the element is measured in" },
   { prop: "radius", type: "number", description: "The element's own corner radius: the iOS preview keeps these corners (half the element's height at most), and Android cuts the dimming around the element at them. Unset: the kit's 30 on iOS, square on Android" },
+  { prop: "outline", type: "(box: { x, y, width, height }) => string | null | undefined", description: "Android: the element's own outline where it is not a rounded rectangle (a chat bubble's tail), an SVG path in the window's points for the box the element is measured at; the dimming is cut around it. Unset: the box at radius" },
   { prop: "shape", type: '"card" | "element"', default: '"card"', description: "card lifts the element on the preview's card (a grouped surface, clipped); element lifts an element that draws its own shape as it is, with no card, no clip and no shadow" },
 ]} />
 

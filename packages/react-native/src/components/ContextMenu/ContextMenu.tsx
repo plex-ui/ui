@@ -23,7 +23,7 @@ type ContextMenuState = {
 }
 
 /** How the held element lifts: its own corner radius, and whether it stands on the preview's card or on its own. */
-type PreviewLook = { radius?: number; shape: ContextMenuPreviewShape }
+type PreviewLook = { radius?: number; shape: ContextMenuPreviewShape; outline?: ContextMenuTriggerProps["outline"] }
 
 /**
  * `card`: the element on the preview's card (a grouped surface, clipped to the kit's 30 or half the element's height).
@@ -134,6 +134,11 @@ export type ContextMenuTriggerProps = {
    * (half the element's height at most) on iOS, square on Android.
    */
   radius?: number
+  /**
+   * Android: the element's own outline where it is not a rounded rectangle (a chat bubble's tail): an SVG path in the
+   * window's points for the box the element is measured at, which the dimming is cut around. Unset: the box at `radius`.
+   */
+  outline?: (box: { x: number; y: number; width: number; height: number }) => string | null | undefined
   /** `card` (default) lifts the element on the preview's card; `element` lifts an element that draws its own shape as it is. */
   shape?: ContextMenuPreviewShape
 }
@@ -150,7 +155,7 @@ function ContextMenuTrigger(props: ContextMenuTriggerProps) {
   return useUnwired() ? <View style={props.style}>{props.children}</View> : <WiredContextMenuTrigger {...props} />
 }
 
-function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: ContextMenuTriggerProps) {
+function WiredContextMenuTrigger({ children, style, radius, outline, shape = "card" }: ContextMenuTriggerProps) {
   const theme = useTheme()
   const { setOpen, setTarget, open, measured } = useContextMenu("ContextMenu.Trigger")
   // A still copy of a moving bar draws the element and tells the menu nothing: the live element is its target
@@ -178,7 +183,7 @@ function WiredContextMenuTrigger({ children, style, radius, shape = "card" }: Co
   const web = Platform.OS === "web"
   return (
     <View
-      ref={copy ? undefined : (next: unknown) => setTarget(next as Measurable | null, preview, { radius, shape })}
+      ref={copy ? undefined : (next: unknown) => setTarget(next as Measurable | null, preview, { radius, shape, outline })}
       collapsable={false}
       // On iOS the element hides under its lifted preview while the menu is open, so it is not drawn twice; Android
       // keeps it lit in its place
@@ -229,7 +234,7 @@ function WiredContextMenuContent(props: ContextMenuContentProps) {
   const radius = Math.min(look.radius ?? theme.length("--context-menu-preview-radius", 30), half)
   if (theme.isAndroid) {
     // Android: Material's popup under the element at its end, the screen dimmed around it
-    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 } } : null} cover={false} accessory={accessory} onClose={() => setOpen(false)} />
+    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 }, outline: look.outline?.(anchor) ?? undefined } : null} cover={false} accessory={accessory} onClose={() => setOpen(false)} />
   }
   return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} context={{ preview, radius, bare: look.shape === "element" }} accessory={accessory} onClose={() => setOpen(false)} />
 }

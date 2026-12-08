@@ -7,6 +7,24 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.163.0 (2026-12-08)
+
+### Changed
+
+- **Android's date and reply are Telegram's** ([Message](/react-native/components/message)): asked for by a teammate, from the owner's review against Telegram (`android-telegram-rest`).
+  - [`Message.Time`](/react-native/components/message) was Google Messages' 12 gray line. It is now Telegram's date pill: 14 medium on a line of 16.67, 3 over and under the words and 8 at their sides, corners of 11, 4 under what stands over it and 8 over what follows. It takes the kit's surface container under the variant ink, as the unread strip does; `--message-pill-background` and `--message-pill-color` give an app its own.
+  - A reply's quote was Material's, with corners of 8 and a stripe of 4. It is now Telegram's: corners of 5, a bar of 3, the name 14 medium over the words 14 on lines of 16.67, 9 in and 8 in from the bubble's sides.
+
+### Added
+
+- **A context menu's trigger can give its own outline** ([ContextMenu](/react-native/components/context-menu)): `ContextMenu.Trigger`'s `outline`, an SVG path for the element's box, is what Android cuts its dimming around, for an element that is not a rounded rectangle.
+
+### Fixed
+
+- **Android's dimming under a bubble's menu** ([Message](/react-native/components/message)): Codex on 0.162.0. The dimming was cut around the bubble's box at one radius, so it darkened Telegram's tail and the square corner over it while the rest of the bubble stayed lit. A bubble now gives its own outline, tail and all, and stays lit whole.
+
+---
+
 ## @plexui/react-native 0.162.0 (2026-12-08)
 
 ### Changed

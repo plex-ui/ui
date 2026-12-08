@@ -196,6 +196,37 @@ test("a touch and hold lifts the bubble for its menu", async ({ page }) => {
   await expect(page.getByText("Last: Reply")).toBeVisible()
 })
 
+test("Android: the menu's dimming is cut around the bubble's own outline, Telegram's tail lit with it (Codex on 0.162.0)", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  const bubble = page.getByTestId("chat-menu-bubble").first()
+  await bubble.scrollIntoViewIfNeeded()
+  const body = (await bubble.boundingBox())!
+  await bubble.click({ button: "right" })
+  await expect(page.getByRole("menuitem", { name: "Reply" })).toBeVisible()
+  await page.waitForTimeout(400)
+  // The tail stands out of the bubble's box under its corner: lit in the bubble's color, the screen beside it dimmed
+  const probe = async (x: number, y: number) =>
+    page.evaluate(
+      ([px, py]) =>
+        [...document.querySelectorAll("svg path")]
+          .filter((path) => path.getAttribute("fill-rule") === "evenodd" || path.getAttribute("fillRule") === "evenodd")
+          .some((path) => {
+            const svg = path.ownerSVGElement!
+            const point = svg.createSVGPoint()
+            const box = svg.getBoundingClientRect()
+            point.x = px - box.left
+            point.y = py - box.top
+            return (path as SVGGeometryElement).isPointInFill(point)
+          }),
+      [x, y] as const,
+    )
+  // In the dimming: beside the tail, out past its tip; not under the tail nor the body's square corner
+  expect(await probe(body.x + body.width + 2, body.y + body.height - 1)).toBe(false)
+  expect(await probe(body.x + body.width - 1, body.y + body.height - 1)).toBe(false)
+  expect(await probe(body.x + body.width + 8, body.y + body.height - 1)).toBe(true)
+  expect(await probe(body.x + body.width + 2, body.y + body.height - 14)).toBe(true)
+})
+
 test("a bubble lifted for its menu stays where it was, its tail nearer the screen's side than 16", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
   const bubble = page.getByTestId("chat-menu-bubble").first()
@@ -1626,7 +1657,35 @@ test("iOS: a reply's quote over the words, a role by the name, an edited mark an
 })
 
 /** On Android the quote is Material's, corners of 8 and a stripe of 4 in the primary, and the role follows the name over the bubble. */
-test("Android: a reply's quote in the primary, and the role after the name over the bubble", async ({ page }) => {
+test("Android: the date is Telegram's pill, 14 medium on 16.67, 3 over and under it and 8 at its sides, corners of 11", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
+  const day = page.getByTestId("group-day")
+  await day.scrollIntoViewIfNeeded()
+  const look = await day.getByText("Today", { exact: true }).evaluate((words) => {
+    const pill = words.parentElement as HTMLElement
+    const box = pill.getBoundingClientRect()
+    const text = words.getBoundingClientRect()
+    const style = getComputedStyle(words)
+    return {
+      height: box.height,
+      side: text.left - box.left,
+      radius: getComputedStyle(pill).borderTopLeftRadius,
+      fill: getComputedStyle(pill).backgroundColor,
+      size: style.fontSize,
+      medium: style.fontFamily.includes("Medium") || style.fontWeight === "500",
+      centered: Math.abs(box.left + box.width / 2 - (document.documentElement.clientWidth / 2)) < 1,
+    }
+  })
+  expect(look.height).toBeCloseTo(50 / 3 + 6, 0)
+  expect(look.side).toBeCloseTo(8, 0)
+  expect(look.radius).toBe("11px")
+  expect(look.fill).not.toBe("rgba(0, 0, 0, 0)")
+  expect(look.size).toBe("14px")
+  expect(look.medium).toBe(true)
+  expect(look.centered).toBe(true)
+})
+
+test("Android: a reply's quote as Telegram's in the primary, and the role after the name over the bubble", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   const quote = page.getByTestId("chat-reply-in-reply")
   await quote.scrollIntoViewIfNeeded()
@@ -1634,7 +1693,12 @@ test("Android: a reply's quote in the primary, and the role after the name over 
     const stripe = element.firstElementChild as HTMLElement
     return { radius: getComputedStyle(element).borderTopLeftRadius, stripe: stripe.getBoundingClientRect().width }
   })
-  expect(look).toEqual({ radius: "8px", stripe: 4 })
+  // Telegram's: corners of 5, a bar of 3, 8 in from the bubble's sides, the name and the words 14 on lines of 16.67
+  expect(look).toEqual({ radius: "5px", stripe: 3 })
+  const [block, bubbleBox] = [(await quote.boundingBox())!, await box(page, "chat-reply-in")]
+  expect(block.x - bubbleBox.x).toBeCloseTo(8, 1)
+  expect(bubbleBox.x + bubbleBox.width - (block.x + block.width)).toBeCloseTo(8, 1)
+  expect(block.height).toBeCloseTo(2 * (50 / 3) + 8, 0)
   const name = (await page.getByTestId("chat-reply-in").getByText("Sam", { exact: true }).first().boundingBox())!
   const role = (await page.getByTestId("chat-reply-in").getByText("admin", { exact: true }).boundingBox())!
   expect(role.x - (name.x + name.width)).toBeCloseTo(6, 0)
