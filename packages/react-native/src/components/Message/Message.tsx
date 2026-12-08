@@ -2014,12 +2014,13 @@ function pillColors(theme: Theme, service: boolean): { background: string; color
 }
 
 /**
- * The time's color: the secondary gray in a gray bubble, the outgoing bubble's own (its green by day, its ink at 65% in
- * the accent: the messenger's outgoing secondary text); Android's variant ink.
+ * The time's color: the secondary label in an incoming bubble on both platforms (Telegram's light in-bubble time, as
+ * Android's other secondary words), the outgoing bubble's own (its green by day, its ink at 65% in the accent: the
+ * messenger's outgoing secondary text).
  */
 function timeColor(theme: Theme, direction: MessageDirection): string {
   if (direction === "outgoing") return outgoingColors(theme).secondary
-  return theme.isAndroid ? theme.material.onSurfaceVariant : textColor(theme, "secondary")
+  return textColor(theme, "secondary")
 }
 
 /**

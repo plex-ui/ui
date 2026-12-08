@@ -589,7 +589,8 @@ function AndroidThreeLines({ theme, colors, picture, title, message, author, tim
             </Text>
           ) : null}
         </View>
-        <View style={[styles.line, { marginTop: messageTop - firstLine }]}>
+        {/* Telegram's step under the name, further by a step a brand sets (titleDescriptionGap), the row growing with it */}
+        <View style={[styles.line, { marginTop: titleDescriptionGap(theme, titleType, author && typing == null ? authorType : messageType, messageTop - firstLine) }]}>
           <View style={[styles.grow, { minHeight: messageBox - (messageTop - lineTop(t.messageTop, messageType)) }]}>
             {typing != null ? (
               <Typing theme={theme} words={typing} color={colors.message} type={messageType} />

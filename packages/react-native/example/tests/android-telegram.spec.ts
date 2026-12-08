@@ -999,3 +999,21 @@ test("Android's inline tip takes a brand's own fill", async ({ page }) => {
   })
   expect(fill).toBe("rgb(238, 240, 243)")
 })
+
+// An incoming bubble's time and the composer's hint in the secondary label, as Android's other secondary words and
+// Telegram's light in-bubble time and hint (Material's darker on-surface-variant before)
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android ${scheme}: a bubble's time and the composer's hint are the secondary label`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "probes" })
+    const secondary = await page.getByText("React Native", { exact: true }).evaluate((node) => getComputedStyle(node).color)
+    const bubble = page.getByTestId("probe-mixed-message")
+    await bubble.scrollIntoViewIfNeeded()
+    const time = await bubble.evaluate((element) =>
+      [...element.querySelectorAll("div")].filter((node) => node.textContent === "09:41" && node.children.length === 0).map((node) => getComputedStyle(node).color).find((color) => color !== "rgba(0, 0, 0, 0)"),
+    )
+    expect(time).toBe(secondary)
+    await openGallery(page, { platform: "android", scheme, screen: "chat" })
+    const hint = await page.locator("textarea[placeholder], input[placeholder]").first().evaluate((node) => getComputedStyle(node, "::placeholder").color)
+    expect(hint).toBe(secondary)
+  })
+}

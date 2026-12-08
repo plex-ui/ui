@@ -554,6 +554,20 @@ test("Android's three-line chat list: a 76 row, a 56 picture at 11, the preview 
   expect(Math.round((await measure("probe-three-one", ["Mia Chen"])).height)).toBe(76)
 })
 
+// A brand's step under the title (--title-description-step-android) holds in the three-line layout, the row growing
+test("Android's three-line chat row keeps a brand's step under the name", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("probe-three-step-row")
+  await row.scrollIntoViewIfNeeded()
+  const placed = await row.evaluate((element) => {
+    const box = element.getBoundingClientRect()
+    const leaf = (text: string) => [...element.querySelectorAll("div")].find((node) => node.textContent?.startsWith(text) && node.children.length === 0)!.getBoundingClientRect()
+    return { height: box.height, name: leaf("Lake trip").bottom - box.top, preview: leaf("The cabin").top - box.top }
+  })
+  expect(placed.preview - placed.name).toBeGreaterThan(8)
+  expect(placed.height).toBeGreaterThan(76 + 7)
+})
+
 // A page's gutter: the picture where `--conversation-start-android` sets it, the words and the divider following it
 test("Android's chat list starts its picture at --conversation-start-android, its words and divider with it", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })

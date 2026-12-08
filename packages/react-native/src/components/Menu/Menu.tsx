@@ -1601,7 +1601,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
   // The start edges line up (Compose's MenuPosition follows the layout direction)
   const alignsLeft = (align === "start") !== rtl
   // A context menu's accessory bar: 8 over the element when it fits there, else 8 under it; by the third of the
-  // screen the element is in, as iOS sets it
+  // screen the element is in, as iOS sets it, 16 from the screen's sides
   const bar = accessory != null && row != null
   const barHeight = bar ? (barSize?.height ?? ACCESSORY.android.height) : 0
   const barOver = bar ? row.box.y - ACCESSORY.android.off - barHeight >= topEdge : true
@@ -1625,7 +1625,9 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
   const barWidth = barSize?.width ?? 0
   const barCentre = bar ? row.box.x + row.box.width / 2 : 0
   const barStart = !bar ? 0 : barCentre < window.width / 3 ? row.box.x : barCentre > (window.width * 2) / 3 ? row.box.x + row.box.width - barWidth : barCentre - barWidth / 2
-  const barLeft = Math.max(margin, Math.min(barStart, window.width - margin - barWidth))
+  // The bar 16 from the screen's sides, as iOS's and a page's gutter (the popup keeps Material's 8)
+  const barEdge = 16
+  const barLeft = Math.max(barEdge, Math.min(barStart, window.width - barEdge - barWidth))
   // The sheet the bar opens, once the bar is placed
   const barPanel = bar && row && barSize != null ? accessoryPanelFrame({ bar: { top: barTopAt, height: barHeight }, screen: window, topEdge, look: ACCESSORY_PANEL.android, keys: searchKeys, overKeys }) : null
   // A bar lower than the sheet's top goes up onto it as it comes (the row stays in its list)
@@ -2696,8 +2698,8 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
   // More in an accessory with a panel opens the bar into it
   const opens = more && expand != null
   const across = more ? look.more : look.item
-  // iOS's More stands in the middle of an item's room, as the messenger's in its bar's last slot
-  const slot = more && !theme.isAndroid ? look.item : across
+  // More stands in the middle of an item's room, as the messenger's in its bar's last slot (on Android too)
+  const slot = more ? look.item : across
   const gray = theme.isAndroid ? withAlpha(theme.material.onSurface, 0.08) : theme.color("--color-background-secondary-soft-alpha")
   const chosen = theme.isAndroid ? theme.material.secondaryContainer : gray
   const glyph = theme.isAndroid ? theme.material.onSurfaceVariant : theme.colors.textSecondary

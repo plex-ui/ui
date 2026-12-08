@@ -1289,6 +1289,12 @@ export function ProbesScreen() {
         <ConversationList.Item title="Book club" source={lake} author="Anna" message="Who has the next book?" time="9:12" pinned testID="probe-three-author" />
         <ConversationList.Item title="Mia Chen" source={mia} message="See you" time="9:05" testID="probe-three-one" />
       </ConversationList>
+      {/* A brand's step under the name holds in the three-line layout too, the row growing with it */}
+      <ThemeProvider brand={{ tokens: { "--title-description-step-android": "10px" } }}>
+        <ConversationList lines={3} testID="probe-three-step">
+          <ConversationList.Item title="Lake trip" source={lake} message="The cabin is booked for Saturday, bring warm clothes and the board games please" time="9:41" testID="probe-three-step-row" />
+        </ConversationList>
+      </ThemeProvider>
       {/* A page's gutter: the chat list's picture and the strip's first picture 16 in */}
       <ThemeProvider brand={{ tokens: { "--conversation-start-android": "16px" } }}>
         <ConversationList testID="probe-start-16">

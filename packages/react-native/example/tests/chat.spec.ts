@@ -305,18 +305,21 @@ for (const [platform, look] of [
       const body = (await page.getByTestId("chat-menu-bubble").last().locator(":scope > div").first().boundingBox())!
       expect(bar.x).toBeCloseTo(Math.min(page.viewportSize()!.width - 18 - bar.width, body.x - 27), 0)
       await expect(page.getByTestId("chat-menu-reactions-tail-large")).toBeVisible()
-    } else expect(bar.x + bar.width).toBeCloseTo(lifted.x + lifted.width, 0)
+    } else {
+      // At the bubble's end, and 16 from the screen's sides as iOS's
+      expect(bar.x + bar.width).toBeCloseTo(Math.min(lifted.x + lifted.width, page.viewportSize()!.width - 16), 0)
+      expect(bar.x).toBeGreaterThanOrEqual(16 - 0.5)
+    }
     expect(items.map((item) => item.name)).toEqual(["Heart", "Thumbs Up", "Thumbs Down", "Ha Ha", "Exclamation Marks", "Question Mark", "More Reactions"])
     expect(items[0].width).toBeCloseTo(look.item, 0)
     expect(items[1].x - (items[0].x + items[0].width)).toBeCloseTo(look.gap, 0)
-    // More: on iOS a circle of 30 in the middle of an item's room, as the messenger's; on Android an item of its own
-    if (platform === "ios") {
-      expect(items[6].width).toBeCloseTo(look.item, 0)
-      expect(items[6].inner).toBeCloseTo(look.more, 0)
-      // 6 from the bar's ends: seven reactions and More make 356
-      expect(items[0].x - bar.x).toBeCloseTo(6, 0)
-      expect(bar.x + bar.width - (items[6].x + items[6].width)).toBeCloseTo(6, 0)
-    } else expect(items[6].width).toBeCloseTo(look.more, 0)
+    // More: a circle of 30 (Android's 32) in the middle of an item's room, as the messenger's
+    expect(items[6].width).toBeCloseTo(look.item, 0)
+    expect(items[6].inner).toBeCloseTo(look.more, 0)
+    // The bar's padding at its ends: iOS's 6 (seven reactions and More make 356), Android's 4, so its More 8 from the end
+    const pad = platform === "ios" ? 6 : 4
+    expect(items[0].x - bar.x).toBeCloseTo(pad, 0)
+    expect(bar.x + bar.width - (items[6].x + items[6].width)).toBeCloseTo(pad, 0)
     // Each item stands on the capsule's middle
     for (const item of items) expect(item.y + item.height / 2).toBeCloseTo(bar.y + bar.height / 2, 0)
     // The menu under the bubble, though it stands in the screen's lower half
@@ -1087,6 +1090,22 @@ for (const [platform, look] of [
     if (look.headingInset) expect(heading.x - box.x).toBeCloseTo(look.headingInset, 0)
     const cells = page.getByTestId("chat-reactions-emoji-grid").getByRole("button")
     await expect(cells.first()).toHaveAttribute("aria-label", "Heavy black heart")
+    if (platform === "android") {
+      // The outer emoji on the line the field and the headings keep, 16 from the sides
+      const grid = page.getByTestId("chat-reactions-emoji-grid")
+      const glyph = (at: string) =>
+        grid.locator(`[data-emoji="${at}"]`).evaluate((element) => {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+          walker.nextNode()
+          const range = document.createRange()
+          range.selectNodeContents(walker.currentNode)
+          return range.getBoundingClientRect().toJSON() as DOMRect
+        })
+      const first = await glyph("1:0")
+      const last = await glyph("1:7")
+      expect(first.x - box.x).toBeCloseTo(16, 0)
+      expect(box.x + box.width - (last.x + last.width)).toBeCloseTo(16, 0)
+    }
     if (look.columns) {
       // The recent ones are the ones used lately alone (five here), the first group's rows under them full
       const grid = page.getByTestId("chat-reactions-emoji-grid")

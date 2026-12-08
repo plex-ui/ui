@@ -152,8 +152,14 @@ const HEADING_LINE = { ios: 18, android: 20 }
 export function gridMetrics(width: number, android: boolean, fontScale: number, variant: GridVariant): GridMetrics {
   const grow = (line: number, heading: { height: number; top: number }) => ({ height: heading.height + Math.ceil(line * (Math.max(1, fontScale) - 1)), top: heading.top })
   if (android) {
-    const cell = width / EMOJI_PICKER.android.columns
-    return { columns: EMOJI_PICKER.android.columns, cell, cellHeight: cell, rowHeight: cell, emoji: Math.min(EMOJI_PICKER.android.emoji, Math.floor(cell * 0.7)), inset: 0, heading: grow(HEADING_LINE.android, EMOJI_PICKER.android.heading), centered: false, headingInset: variant === "sheet" ? 0 : 16 }
+    const columns = EMOJI_PICKER.android.columns
+    // An accessory's panel sets its outer emoji on the line its search and its headings keep (16), as iOS sets its emoji's
+    // edges on its headings' line: the room each side takes what the cells round those emoji leave of it
+    const first = Math.min(EMOJI_PICKER.android.emoji, Math.floor((width / columns) * 0.7))
+    const line = 16
+    const inset = variant === "accessory" ? Math.max(0, ((line + first / 2 - width / (2 * columns)) * columns) / (columns - 1)) : 0
+    const cell = (width - inset * 2) / columns
+    return { columns, cell, cellHeight: cell, rowHeight: cell, emoji: Math.min(EMOJI_PICKER.android.emoji, Math.floor(cell * 0.7)), inset, heading: grow(HEADING_LINE.android, EMOJI_PICKER.android.heading), centered: false, headingInset: variant === "sheet" ? 0 : 16 }
   }
   if (variant === "accessory") {
     const { column, minColumns, inset, item, rowHeight, emoji, radius, heading, headingInset, headingType } = EMOJI_ACCESSORY_GRID.ios

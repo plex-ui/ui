@@ -434,7 +434,8 @@ function ComposerRoot({
   // own fill (a screen of that gray, grouped, would hide it: the field takes its cards' color there)
   const androidGlass = useAndroidGlass("bar", canvasColor ?? theme.material.surface)
   const fieldFill = android ? theme.color("--composer-field-background", androidGlass.backgroundColor as string) : undefined
-  const placeholderColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.color("--composer-placeholder-color", withAlpha(theme.colors.text, 0.4))
+  // Android's hint in the secondary label, as Telegram's light hint and Android's other secondary words; a brand's own on both
+  const placeholderColor = disabled ? dimmed : theme.color("--composer-placeholder-color", android ? theme.colors.labelSecondary : withAlpha(theme.colors.text, 0.4))
   const iconColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.colors.text
 
   const addButton = (() => {

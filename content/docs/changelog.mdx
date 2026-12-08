@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.177.0 (2026-12-08)
+
+### Changed
+
+- **Android's bubble time and composer hint are the secondary label** ([Message](/react-native/components/message)): an incoming bubble's time and the composer's hint take the secondary label, as Android's other secondary words since 0.173.0 and Telegram's light in-bubble time and hint, not Material's darker on-surface-variant. The hint honours `--composer-placeholder-color` on Android too. Asked for by a teammate.
+- **Android's reactions bar keeps iOS's insets** ([Context Menu](/react-native/components/context-menu)): More's 32 circle stands in the middle of the last item's 40 room, 8 from the bar's end, and the bar stands 16 from the screen's sides (the popup keeps Material's 8). Asked for by a teammate.
+- **Android's reactions sheet sets its outer emoji on its headings' line** ([Context Menu](/react-native/components/context-menu)): `ContextMenu.AccessoryEmojiPanel`'s grid insets its eight columns so the outer emoji stand 16 from the sides, with the field and the headings. Asked for by a teammate.
+
+### Fixed
+
+- **Android's three-line chat list keeps a brand's step** ([Conversation List](/react-native/components/conversation-list)): `--title-description-step-android` reaches the step under the name in `lines={3}`, the row growing with it, as in the two-line layout.
+
 ## @plexui/react-native 0.176.0 (2026-12-08)
 
 ### Added
