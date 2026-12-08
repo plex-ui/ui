@@ -191,8 +191,9 @@ export function fieldLook(
         gutter: 18,
       }
     }
-    // Android's fields: `outline` is Telegram's page field (OutlineTextContainerView: a 52dp box with corners 8, a hairline
-    // that thickens to 1.67dp in the accent on focus, the label floating on the top line, the text 16 and 16 in), `soft`
+    // Android's fields: `outline` is Telegram's page field (OutlineTextContainerView: a 52dp box with corners 8, a light
+    // gray hairline that thickens to 1.67dp in the accent on focus, the label floating on the top line, the text 16 and
+    // 16 in), `soft`
     // a field filled with the text color
     // at 5% (the chips' and sheets' search fields), `ghost` the bare field of a card (the text 17, 22 in). The hint is
     // a light gray (#A8A8A8, #7D7D7D at night); a field is 50dp (a row's height), 56 with a label; disabled dims it to
@@ -202,9 +203,12 @@ export function fieldLook(
     const accent = state.invalid ? dangerText(theme) : state.focused ? focusAccent(theme) : null
     const height = outlined ? 52 : label ? 56 : 50
     const radius = pill ? height / 2 : 8
-    // The idle line: Material 3's `outline` role (tone 50, 60 at night), at least 3:1 on the surface as a field's
-    // boundary needs (the owner's review of 26.11); Telegram's lighter #DBDBDB read as no field at all on a light screen
-    const idle = m.outline
+    // The idle line: Telegram's light gray hairline (windowBackgroundWhiteInputField: #DBDBDB, the text at 24% at night).
+    // Telegram keeps a field at rest quiet on purpose: a screen opens with its field focused and the keyboard up, so
+    // the field read first is the focused one, whose accent line (3:1 on white) and caret mark it; a field at rest is
+    // the one not being typed in, and recedes. An app that wants its fields stronger at rest sets
+    // `--android-field-line` (and `--android-hint` for the label and the hint)
+    const idle = androidGray(theme, "fieldLine")
     const frame: FieldFrame | null = outlined
       ? { outlined: true, color: accent ?? idle, width: state.focused && !state.disabled ? FOCUS_LINE : hairline(), radius }
       : state.invalid
@@ -732,10 +736,10 @@ export function InputField({
   useEffect(() => springTo(line, thick ? 1 : 0, FIELD_SPRING, theme.reducedMotion), [thick, line, theme.reducedMotion])
   const lineColor = useSpringColor(look.frame?.color ?? "transparent", FIELD_SPRING.stiffness, !lined || theme.reducedMotion)
   const lineMotion: FrameMotion | null = lined ? { color: lineColor, width: line.interpolate({ inputRange: [0, 1], outputRange: [hairline(), FOCUS_LINE] }) } : null
-  // Android's label is Material 3's `onSurfaceVariant` at rest or floating (tone 30, 80 at night: text contrast, which
-  // the hint gray is not) and the accent while the field has focus, springing between them; the hint stays lighter
-  const labelColor =
-    invalid || (floating && labelError != null) ? dangerText(theme) : focused ? focusAccent(theme) : theme.isAndroid ? theme.material.onSurfaceVariant : look.placeholder
+  // A label is in the hint's gray at rest, floating or not, and in the accent while the field has focus, springing
+  // between them: Telegram's page field (OutlineTextContainerView's windowBackgroundWhiteHintText), where all that is
+  // not the typed text is one light gray, the text near black and the field being typed in the accent
+  const labelColor = invalid || (floating && labelError != null) ? dangerText(theme) : focused ? focusAccent(theme) : look.placeholder
   const labelTint = useSpringColor(labelColor, FIELD_SPRING.stiffness, !floating || theme.reducedMotion)
   // iOS shows a form field's clear button while it is edited (UITextField's whileEditing), a search field's while it
   // has text; Android's text field while it has focus and text (Material Components' ClearTextEndIconDelegate), its

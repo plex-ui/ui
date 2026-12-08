@@ -36,7 +36,7 @@ export type OTPInputProps = {
   errorMessage?: string
   /** @default false */
   disabled?: boolean
-  /** Focuses the first cell on mount. @default false */
+  /** Focuses the field on mount: its first empty cell, or its last when every cell is filled. @default false */
   autoFocus?: boolean
   /**
    * Names the code ("Verification code"): the cells' group on the web, and the start of each cell's name on iOS and
@@ -304,9 +304,13 @@ export function OTPInput({
     [length],
   )
 
+  // `autoFocus` puts the caret where the code goes on, as Telegram's code field and iOS's: in the first empty cell, or
+  // in the last when every cell is filled
   useEffect(() => {
     if (!autoFocus || disabled) return
-    inputs.current[0]?.focus()
+    const cells = shown.current
+    const empty = cells.findIndex((digit) => digit === "")
+    inputs.current[empty === -1 ? cells.length - 1 : empty]?.focus()
   }, [autoFocus, disabled])
 
   // A field cleared from outside (a wrong code wiped by the form) puts the caret back in the first cell, when the

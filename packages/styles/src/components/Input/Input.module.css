@@ -738,8 +738,8 @@
     --input-gap: 12px;
     --input-font-size: 16px;
     --input-adornment-offset: 0px;
-    --input-outline-border-color: var(--android-outline);
-    --input-outline-border-color-hover: var(--android-outline);
+    --input-outline-border-color: var(--android-field-line);
+    --input-outline-border-color-hover: var(--android-field-line);
     /* The clear-text icon: Material's mtrl_ic_cancel, a filled 24px circle in onSurfaceVariant (XCircleFilled draws
        its circle 20 of 24) */
     --input-clear-glyph-size: 20px;

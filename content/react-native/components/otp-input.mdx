@@ -67,7 +67,7 @@ const [grouping, setGrouping] = useState("none") // or "3+3"
   { prop: "invalid", type: "boolean", default: "false", description: "Invalid visual state" },
   { prop: "errorMessage", type: "string", description: "Error message below the input" },
   { prop: "disabled", type: "boolean", default: "false", description: "Disable all cells" },
-  { prop: "autoFocus", type: "boolean", default: "false", description: "Auto-focus first cell on mount" },
+  { prop: "autoFocus", type: "boolean", default: "false", description: "Focuses the field on mount: its first empty cell, or its last when every cell is filled, as Telegram's code field and iOS's" },
   { prop: "aria-label", type: "string", description: "Names the code (\"Verification code\"): the cells' group on the web, and the start of each cell's name on iOS and Android (\"Verification code, digit 1 of 6\"), where a group is not announced" },
   { prop: "label", type: "string", description: "The same name as aria-label" },
   { prop: "digitLabel", type: "(index: number, length: number) => string", default: "Digit 1, or digit 1 of 6 once the code is named", description: "The name of a cell, for another language" },

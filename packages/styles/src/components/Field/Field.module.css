@@ -1176,7 +1176,7 @@
 
     &:not(:focus-within):has(> .Content > .Control > [data-variant] > :is(input, textarea):placeholder-shown) > .LabelGroup > .Label {
       width: 100%;
-      color: var(--android-on-surface-variant);
+      color: var(--android-hint);
       translate: 0 0;
       scale: 1;
     }

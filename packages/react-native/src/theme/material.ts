@@ -213,7 +213,8 @@ export function divider(theme: Theme): string {
  * (`--android-checkbox-ring`: #B0B9C2, `--gray-500`), a field's idle line (`--android-field-line`: #DBDBDB, the text
  * at 24%), a field's hint (`--android-hint`: #A8A8A8, #7D7D7D), the gap between a row menu's groups
  * (`--android-popup-gap`: #F5F5F5, #262626), a header menu's (`--android-menu-band`: the text at 6%) and the words
- * under a card (Telegram's TextInfoPrivacyCell: #808080, the secondary label at night).
+ * under a card (Telegram's TextInfoPrivacyCell: #808080, the secondary label at night). An app sets the field's two
+ * (`--android-field-line`, `--android-hint`) to make its fields stronger at rest.
  */
 export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "fieldLine" | "hint" | "popupGap" | "menuBand" | "footer"): string {
   const dark = theme.scheme === "dark"
@@ -223,9 +224,9 @@ export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "
     case "checkboxRing":
       return dark ? theme.color("--gray-500") : "#B0B9C2"
     case "fieldLine":
-      return dark ? withAlpha(theme.colors.text, 0.24) : "#DBDBDB"
+      return theme.color("--android-field-line", dark ? withAlpha(theme.colors.text, 0.24) : "#DBDBDB")
     case "hint":
-      return dark ? "#7D7D7D" : "#A8A8A8"
+      return theme.color("--android-hint", dark ? "#7D7D7D" : "#A8A8A8")
     case "popupGap":
       return dark ? "#262626" : "#F5F5F5"
     case "menuBand":

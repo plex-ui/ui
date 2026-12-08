@@ -7,6 +7,20 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.71.3 (2026-12-08)
+
+`@plexui/ui` 0.71.3, `@plexui/vue` 0.51.3, `@plexui/styles` 0.17.45 and `@plexui/react-native` 0.167.0.
+
+### Changed
+
+- **Android's field at rest is Telegram's again** ([Input](/react-native/components/input), [Floating Label Input](/components/floating-label-input), React, Vue, React Native): an outlined field's line at rest is the light gray hairline (#DBDBDB, the text at 24% at night) and its label the hint's gray (#A8A8A8, #7D7D7D at night), as Telegram's `OutlineTextContainerView` draws them; focused, the line still thickens to 1.67dp in the accent and the label takes the accent. Telegram keeps a field at rest quiet on purpose: a screen opens with its field focused and the keyboard up, so the field read first is the one being typed in, marked by its accent line (3:1 on the surface, as Telegram's #229AF0 on white) and its caret, while a field at rest is one not in use. Since 0.2.30 the kit drew the line in Material 3's `outline` and the label in `onSurfaceVariant`. An app that wants its fields stronger at rest sets `--android-field-line` and `--android-hint`, which React Native now reads too; on the web `--android-field-line: var(--android-outline)` brings back Material's line. The code boxes of an [OTP Input](/react-native/components/otp-input) follow the field's line.
+
+### Fixed
+
+- **A code field focused on opening puts the caret where the code goes on** ([OTP Input](/react-native/components/otp-input), React Native): `autoFocus` focuses the first empty cell, or the last when every cell is filled, as Telegram's code field and iOS's. It focused the first cell whatever was in it. Asked for by a teammate.
+
+---
+
 ## @plexui/react-native 0.166.0 (2026-12-08)
 
 ### Fixed

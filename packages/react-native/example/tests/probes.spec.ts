@@ -1385,6 +1385,21 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
+// A code field focused on opening puts the caret where the code goes on, as Telegram's code field and iOS's: in its
+// first empty cell, or in its last when every cell is filled
+for (const platform of ["ios", "android"] as const) {
+  test(`a code field with autoFocus takes the focus in its first empty cell, or its last when full (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    for (const [button, at] of [["otp-autofocus-partial", 3], ["otp-autofocus-full", 5]] as const) {
+      await page.getByTestId(button).scrollIntoViewIfNeeded()
+      await page.getByTestId(button).click()
+      const cells = page.getByTestId("otp-autofocus").locator("input")
+      await expect(cells).toHaveCount(6)
+      await expect.poll(() => cells.evaluateAll((inputs) => inputs.indexOf(document.activeElement as Element))).toBe(at)
+    }
+  })
+}
+
 /** The popover tip's outline in a browser (its glass's mask): its arrow's point and its corners' radii, on the page. */
 async function tipShape(page: Page) {
   const glass = page.getByTestId("tip-popover-glass")

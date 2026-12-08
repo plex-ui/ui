@@ -76,48 +76,52 @@ test("the keyboard of the web: Space toggles a switch and a checkbox, the arrows
   await expect(page.getByRole("radio", { name: "Monthly" })).toHaveAccessibleDescription("$4.99 a month")
 })
 
-// Android's outlined field at rest (owner's review, 26.11): its line is Material 3's `outline` and its label
-// `onSurfaceVariant`, so the field reads on its surface. The line needs 3:1 (a control's boundary, WCAG 1.4.11), the
-// label 4.5:1 (text), empty (the label on the line's middle) and filled (the label floating on the top line).
+// Android's outlined field at rest is Telegram's page field (OutlineTextContainerView), quiet on purpose: its line the
+// light gray hairline (#DBDBDB, the text at 24% at night) and its label the hint's gray (#A8A8A8, #7D7D7D), empty (the
+// label on the line's middle) and filled (the label floating on the top line). The field being typed in is the one
+// marked: its line in the accent, at 3:1 on the surface at the least, as Telegram's (#229AF0 on white, 3.02:1)
+const fieldColors = (input: Element, labelText: string) => {
+  const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number)
+  const lum = ([r, g, b]: number[]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+  // The field's box: the nearest ancestor that holds the outlined frame and the label
+  let box: Element | null = input
+  let frame: Element | undefined
+  let tag: Element | undefined
+  while (box && !(frame && tag)) {
+    box = box.parentElement
+    if (!box) break
+    const all = Array.from(box.querySelectorAll("*"))
+    frame = all.find((e) => { const s = getComputedStyle(e); return s.borderTopStyle === "solid" && parseFloat(s.borderTopWidth) > 0 && rgb(s.borderTopColor)[3] !== 0 })
+    // The label as drawn, not a hidden copy that sizes the field
+    tag = all.find((e) => e.childElementCount === 0 && e.textContent === labelText && e !== input && e.checkVisibility({ opacityProperty: true }))
+  }
+  let surface: Element | null = box
+  while (surface && (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)" || rgb(getComputedStyle(surface).backgroundColor)[3] === 0)) surface = surface.parentElement
+  const back = rgb(getComputedStyle(surface ?? document.body).backgroundColor)
+  const line = frame ? getComputedStyle(frame).borderTopColor : ""
+  return { line, label: tag ? getComputedStyle(tag).color : "", lineContrast: line ? ratio(rgb(line), back) : 0 }
+}
 for (const scheme of ["light", "dark"] as const) {
-  test(`Android's outlined field: its idle line and its label read on the surface (${scheme})`, async ({ page }) => {
+  test(`Android's outlined field at rest is Telegram's: a light gray line, the label in the hint's gray; focused, the accent at 3:1 (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "fields-more" })
+    const hint = scheme === "light" ? "rgb(168, 168, 168)" : "rgb(125, 125, 125)"
     for (const [name, label] of [["Email address", "empty"], ["Password", "filled"]] as const) {
-      const field = page.getByLabel(name, { exact: true })
-      const contrast = await field.evaluate((input, labelText) => {
-        const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number)
-        const lum = ([r, g, b]: number[]) => [r, g, b].map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
-          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
-        const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
-        // The field's box: the nearest ancestor that holds the outlined frame and the label
-        let box: Element | null = input
-        let frame: Element | undefined
-        let tag: Element | undefined
-        while (box && !(frame && tag)) {
-          box = box.parentElement
-          if (!box) break
-          const all = Array.from(box.querySelectorAll("*"))
-          frame = all.find((e) => { const s = getComputedStyle(e); return s.borderTopStyle === "solid" && parseFloat(s.borderTopWidth) > 0 && rgb(s.borderTopColor)[3] !== 0 })
-          // The label as drawn, not a hidden copy that sizes the field
-          tag = all.find((e) => e.childElementCount === 0 && e.textContent === labelText && e !== input && e.checkVisibility({ opacityProperty: true }))
-        }
-        let surface: Element | null = box
-        while (surface && (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)" || rgb(getComputedStyle(surface).backgroundColor)[3] === 0)) surface = surface.parentElement
-        const back = rgb(getComputedStyle(surface ?? document.body).backgroundColor)
-        return {
-          line: frame ? ratio(rgb(getComputedStyle(frame).borderTopColor), back) : 0,
-          label: tag ? ratio(rgb(getComputedStyle(tag).color), back) : 0,
-        }
-      }, name)
-      expect(contrast.line, `${label} field's line`).toBeGreaterThanOrEqual(3)
-      expect(contrast.label, `${label} field's label`).toBeGreaterThanOrEqual(4.5)
+      const colors = await page.getByLabel(name, { exact: true }).evaluate(fieldColors, name)
+      if (scheme === "light") expect(colors.line, `${label} field's line`).toBe("rgb(219, 219, 219)")
+      else expect(colors.line, `${label} field's line`).toMatch(/^rgba\(\d+, \d+, \d+, 0\.24\)$/)
+      expect(colors.label, `${label} field's label`).toBe(hint)
     }
+    const email = page.getByLabel("Email address", { exact: true })
+    await email.click()
+    await expect.poll(async () => (await email.evaluate(fieldColors, "Email address")).lineContrast).toBeGreaterThanOrEqual(3)
   })
 }
 
 // Android's text field shows its clear button while it has focus and text (Material Components'
 // ClearTextEndIconDelegate), not on a field at rest, and draws it as `mtrl_ic_cancel`: a solid circle with the X cut
-// out, in onSurfaceVariant (the color of a label at rest)
+// out, in onSurfaceVariant
 for (const scheme of ["light", "dark"] as const) {
   test(`Android's text field: its clear button shows with focus and text, filled, in onSurfaceVariant (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "fields" })
@@ -136,14 +140,8 @@ for (const scheme of ["light", "dark"] as const) {
     })
     // The filled shape: one solid circle (its outer arc only, no inner ring of the outlined `cancel`)
     expect(glyph.d.startsWith("M12 2C6.47 2 2 6.47 2 12")).toBe(true)
-    // The resting label of a field is onSurfaceVariant too
-    const label = await page.getByLabel("Name", { exact: true }).evaluate((input) => {
-      let box: Element | null = input
-      while (box && !Array.from(box.querySelectorAll("*")).some((e) => e.childElementCount === 0 && e.textContent === "Name" && e !== input && e.checkVisibility({ opacityProperty: true }))) box = box.parentElement
-      const tag = Array.from(box!.querySelectorAll("*")).find((e) => e.childElementCount === 0 && e.textContent === "Name" && e !== input && e.checkVisibility({ opacityProperty: true }))!
-      return getComputedStyle(tag).color
-    })
-    expect(glyph.fill).toBe(label)
+    // onSurfaceVariant, the web kit's `--android-on-surface-variant`
+    expect(glyph.fill).toBe(webPair("--android-on-surface-variant")[scheme])
     // Away from the field the button goes, the text stays
     await page.getByRole("textbox", { name: "Name", exact: true }).click()
     await expect(clears).toHaveCount(others)
@@ -166,8 +164,8 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
-// The web kit's Plex Android look draws the same field (android.css): its `--android-outline` and
-// `--android-on-surface-variant` are the colors this package draws for the idle line and the label
+// The web kit's Plex Android look draws the same field (android.css): its `--android-field-line` and `--android-hint`
+// are the colors this package draws for the idle line and the label
 const androidCss = readFileSync(join(__dirname, "../../../styles/src/styles/android.css"), "utf8")
 const webPair = (token: string) => {
   const match = androidCss.match(new RegExp(`${token}: light-dark\\((#[0-9a-f]+), (#[0-9a-f]+)\\)`, "i"))
@@ -179,7 +177,7 @@ const webPair = (token: string) => {
   return { light: rgb(match[1]), dark: rgb(match[2]) }
 }
 for (const scheme of ["light", "dark"] as const) {
-  test(`the web kit's Android field takes the same outline and label colors (${scheme})`, async ({ page }) => {
+  test(`the web kit's Android field takes the same line and label colors (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "fields-more" })
     const drawn = await page.getByLabel("Email address", { exact: true }).evaluate((input) => {
       let box: Element | null = input
@@ -196,7 +194,11 @@ for (const scheme of ["light", "dark"] as const) {
       }
       return { line, label }
     })
-    expect(webPair("--android-outline")[scheme]).toBe(drawn.line)
-    expect(webPair("--android-on-surface-variant")[scheme]).toBe(drawn.label)
+    // The line: #DBDBDB by day, the text at 24% at night (a mix the web computes the same way)
+    const line = androidCss.match(/--android-field-line: light-dark\((#[0-9a-f]+), color-mix\(in srgb, var\(--color-text\) (\d+)%, transparent\)\)/i)
+    expect(line, "--android-field-line").not.toBeNull()
+    if (scheme === "light") expect(drawn.line).toBe(`rgb(${[1, 3, 5].map((i) => parseInt(line![1].slice(i, i + 2), 16)).join(", ")})`)
+    else expect(drawn.line).toMatch(new RegExp(`^rgba\\(\\d+, \\d+, \\d+, 0?\\.${line![2]}\\)$`))
+    expect(webPair("--android-hint")[scheme]).toBe(drawn.label)
   })
 }
