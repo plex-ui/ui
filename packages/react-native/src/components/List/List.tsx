@@ -22,6 +22,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { accentText, androidGray, controlHighlight, dangerText, divider, oklchFrom, oklchLightness, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
+import { AvatarSizeContext } from "../Avatar/Avatar"
 import { Button, ListActionContext, buttonColors, buttonMetrics } from "../Button/Button"
 import { Checkbox, type CheckboxProps } from "../Checkbox/Checkbox"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -104,6 +105,27 @@ const ANDROID_TEXT_INSET = 20
 // A picture (an avatar, a round icon) 16 in, the words 14 past it: Telegram's choice row in a sheet (a 42 at 16, words at 72)
 const ANDROID_PICTURE_INSET = 16
 const ANDROID_PICTURE_GAP = 14
+/**
+ * A person's row on Android, as Telegram's: `person` its UserCell (58: the 46 picture 13 in and 6 under the top, the
+ * name 16 Medium 70 in and 10 under the top, the status 15 at 32), `member` a group's ManageChatUserCell (64: the
+ * picture 8 under the top, the name 17 at 11.5, the status 14 at 34.5); each line a 20 box, as its SimpleTextViews.
+ */
+const ANDROID_PERSON = {
+  person: { picture: 46, inset: 13, gap: 11, top: 6, bottom: 6, nameTop: 10, name: 16, status: 15, between: 2, foot: 6 },
+  member: { picture: 46, inset: 13, gap: 11, top: 8, bottom: 10, nameTop: 11.5, name: 17, status: 14, between: 3, foot: 9.5 },
+} as const
+/**
+ * A row's 13sp description on Android stands as Telegram's value line (TextCheckCell, TextDetailSettingsCell): its
+ * lines 15.2 apart (Roboto's own line at 13), its first baseline as a TextView's with its font's padding, its box 0.7
+ * taller over its first line than a 15.2 line box.
+ */
+const ANDROID_DESCRIPTION_LINE = 15.2
+const ANDROID_DESCRIPTION_DROP = 0.7
+
+/** A person's picture in a row: iOS 40 (`--list-person-picture`), Android 46 as Telegram's (`--list-person-picture-android`). */
+function personPictureOf(theme: Theme) {
+  return theme.isAndroid ? theme.length("--list-person-picture-android", ANDROID_PERSON.person.picture) : theme.length("--list-person-picture", 40)
+}
 /** Telegram's HeaderCell in a card: a 40dp row, its 20dp line of words centered in the box from 7 under its top to its foot. */
 const ANDROID_HEADER_ROW = 40
 const ANDROID_HEADER_TOP = 7 + (ANDROID_HEADER_ROW - 7 - 20) / 2
@@ -125,14 +147,14 @@ const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
  * navigation bar's foot on iOS, its card with no header (17.67) or its header's block (1.33), as ListStack's `start`;
  * on Android 4, Telegram's first card under its bar (9 under the bar's circles), its header inside the card.
  */
-export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number; top: number; headerTop: number } {
+export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number; top: number; headerTop: number; personPicture: number } {
   const theme = useTheme()
   const sectionGap = sectionGapOf(theme)
   // A Form's first card under an Android bar: the page's own first block's (`usePageMetrics().contentTop`)
   const androidTop = theme.length("--page-content-padding-top-android", 4)
   return theme.isAndroid
-    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header }
+    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme) }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme) }
 }
 
 /**
@@ -1008,9 +1030,13 @@ export type ListItemProps = {
    * semibold with when (`value`) after it in the secondary label, the words (`description`) at full length in the
    * primary label under them, `footer` under the words. The picture (`leading`) and what ends the row (`trailing`,
    * `action`, the `menu`'s More, which stands after a `trailing` here) keep to the head's line, so a long message leaves
-   * them at its top. @default "row"
+   * them at its top. `person` and `member`: a person's row (a contact, a chat's members), the picture's size the
+   * platform's (`useListMetrics().personPicture`), given to an Avatar in `leading` with no size of its own and taken as
+   * `leadingSize`: on iOS a 40 picture in the row as it is; on Android as Telegram's, `person` its UserCell (58 tall,
+   * the 46 picture 13 in, the name 16 Medium 70 in over a 15 status), `member` a group's ManageChatUserCell (64 tall,
+   * the name 17 over a 14 status). @default "row"
    */
-  layout?: "row" | "message"
+  layout?: "row" | "message" | "person" | "member"
   /** Under a message row's words: the message's reactions (a ReactionChip.Group), its pictures. */
   footer?: ReactNode
   /**
@@ -1110,6 +1136,10 @@ export function ListItem({
   }
   // A menu of options is a picker, marked as a Select at the row's end; a menu of actions draws More
   const message = layout === "message"
+  // A person's row (`person`, `member`): the picture's size is the platform's, given to an Avatar with none of its own
+  const person = layout === "person" || layout === "member" ? layout : null
+  const personPicture = personPictureOf(theme)
+  const pictureSize = leadingSize ?? (person && leading != null ? personPicture : undefined)
   const more =
     menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} slot={theme.isAndroid && !message} />
   // A message row's own `trailing` (its pictures), measured: centred on the head's line, what overhangs the line is
@@ -1249,7 +1279,14 @@ export function ListItem({
     ) : (
       track
     )
-    const start = (atStart || checkLeads) && control ? <RowStartContext.Provider value>{control.node}</RowStartContext.Provider> : leading
+    const start =
+      (atStart || checkLeads) && control ? (
+        <RowStartContext.Provider value>{control.node}</RowStartContext.Provider>
+      ) : person && leading != null ? (
+        <AvatarSizeContext.Provider value={personPicture}>{leading}</AvatarSizeContext.Provider>
+      ) : (
+        leading
+      )
     // The row's own button after what ends it
     const ends = action == null ? end : end == null ? action : (
       <View style={[styles.pair, { gap: theme.isAndroid ? 16 : theme.length("--field-row-disclosure-gap", 8) }]}>
@@ -1285,9 +1322,9 @@ export function ListItem({
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
-          <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
+          <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : pictureSize} leadingMark={atStart != null ? "radio" : checkLeads ? "checkbox" : false} person={person} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent fresh={fresh} indent={indent} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent fresh={fresh} indent={indent} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : pictureSize} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -2163,6 +2200,7 @@ function AndroidContent({
   leadingColor,
   leadingSize,
   leadingMark = false,
+  person = null,
   value,
   valuePlacement,
   valueMark,
@@ -2174,10 +2212,19 @@ function AndroidContent({
   destructive,
   last,
   fresh = false,
-}: ContentProps & { leadingColor?: string; leadingMark?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent" }) {
+}: ContentProps & {
+  leadingColor?: string
+  leadingMark?: false | "radio" | "checkbox"
+  person?: "person" | "member" | null
+  last: boolean
+  handPress: RowEnd["press"]
+  valueColor: "secondary" | "accent"
+}) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
-  // The description 4 under the label (the column's gap), or what a brand sets (`--list-row-description-gap-android`)
-  const androidDescriptionGap = description != null ? rowDescriptionGap(theme, styles.androidLabel, styles.androidDescription).gap - 4 : 0
+  const who = person ? ANDROID_PERSON[person] : null
+  // The description 4 under the label (the column's gap), or what a brand sets (`--list-row-description-gap-android`);
+  // a person's status in its own box under the name
+  const androidDescriptionGap = who ? 0 : description != null ? rowDescriptionGap(theme, styles.androidLabel, styles.androidDescription).gap - 4 : 0
   // A disabled row fades to half, as Android's rows do
   const dim = (color: string) => (disabled ? withAlpha(color, 0.5) : color)
   const danger = dangerText(theme)
@@ -2205,8 +2252,22 @@ function AndroidContent({
     }, []),
   )
   // The text (and the divider) 20 in, or 71 after a symbol (at 21), 65 after a tile (at 18), as Telegram's TextCell, 14
-  // after a picture (at 16), or 64 after a choice's mark (its 20dp circle 22 in)
-  const textStart = leading == null ? ANDROID_TEXT_INSET : wide > 0 && !tile && !leadingMark ? ANDROID_PICTURE_INSET + wide + ANDROID_PICTURE_GAP : tile ? 65 : leadingMark ? 64 : 71
+  // after a picture (at 16; a person's 11 after it at 13), 64 after a radio's mark (its 20dp circle 22 in) or 60 after
+  // a round checkbox's, as Telegram's CheckBoxCell
+  const textStart =
+    leading == null
+      ? ANDROID_TEXT_INSET
+      : wide > 0 && !tile && !leadingMark
+        ? who
+          ? who.inset + wide + who.gap
+          : ANDROID_PICTURE_INSET + wide + ANDROID_PICTURE_GAP
+        : tile
+          ? 65
+          : leadingMark === "checkbox"
+            ? 60
+            : leadingMark
+              ? 64
+              : 71
   // A value that ends the row ends on the row's end line, 21 in, as a select's value, a badge and a switch's track do
   // (Telegram's value at 17 and its switch at 22 differ; one line for all of them reads as one column)
   const valueEnd = ANDROID_INSET
@@ -2223,12 +2284,14 @@ function AndroidContent({
   const parts = (
     <>
       {leading == null ? null : leadingMark ? (
-        <View {...unread(quiet)} style={styles.androidMark}>{leading}</View>
+        <View {...unread(quiet)} style={[styles.androidMark, leadingMark === "checkbox" ? styles.androidMarkCheck : null]}>
+          {leading}
+        </View>
       ) : (
         <View
           {...unread(quiet)}
           ref={tile ? undefined : picture}
-          style={tile ? [styles.androidTile, { backgroundColor: leadingColor, opacity: disabled ? 0.5 : 1 }] : [styles.androidIcon, wide > 0 ? styles.androidWide : null, tall > 0 ? { marginVertical: tall >= 40 ? Math.max(8, (64 - tall) / 2) : 8 } : null]}
+          style={tile ? [styles.androidTile, { backgroundColor: leadingColor, opacity: disabled ? 0.5 : 1 }] : [styles.androidIcon, wide > 0 ? (who ? { marginStart: who.inset - ANDROID_TEXT_INSET, marginEnd: who.gap } : styles.androidWide) : null, who && tall > 0 ? { marginTop: who.top, marginBottom: who.bottom } : tall > 0 ? { marginVertical: tall >= 40 ? Math.max(8, (64 - tall) / 2) : 8 } : null]}
           onLayout={
             tile
               ? undefined
@@ -2254,16 +2317,18 @@ function AndroidContent({
         style={[
           columns ? [styles.androidTextHug, styles.column] : fill ? styles.androidTextHug : styles.androidText,
           // One line centred in the 50dp row (54 beside a text field: a card's input row); with a second line 12 above
-          // and below (a 64dp row)
-          { paddingVertical: error != null ? 0 : description != null || below ? 12 : fill ? 17 : 15 },
+          // and below (a 64dp row); a person's name and status in Telegram's boxes
+          who
+            ? { paddingTop: description != null ? who.nameTop : 0, paddingBottom: description != null ? who.foot : 0, gap: who.between }
+            : { paddingVertical: error != null ? 0 : description != null || below ? 12 : fill ? 17 : 15 },
         ]}
       >
-        <Text color={ink} weight={fresh ? "semibold" : undefined} style={styles.androidLabel}>
+        <Text color={ink} weight={fresh ? "semibold" : who ? "medium" : undefined} style={who ? { fontSize: who.name, lineHeight: 20 } : styles.androidLabel}>
           {label}
         </Text>
         {below ? (
           // A detail row: the value a 13sp gray line under the label
-          <Text color={dim(theme.colors.labelSecondary)} style={styles.androidDescription}>
+          <Text color={dim(theme.colors.labelSecondary)} style={[styles.androidDescription, styles.androidDescriptionDrop]}>
             {value}
           </Text>
         ) : null}
@@ -2273,7 +2338,7 @@ function AndroidContent({
           <FieldDescription
             nativeID={fieldDescription?.descriptionId ?? descriptionId}
             color={dim(theme.colors.labelSecondary)}
-            style={[styles.androidDescription, { marginTop: androidDescriptionGap }]}
+            style={[who ? { fontSize: who.status, lineHeight: 20 } : [styles.androidDescription, styles.androidDescriptionDrop], { marginTop: androidDescriptionGap }]}
             containerStyle={{ marginTop: androidDescriptionGap, opacity: disabled ? 0.5 : 1 }}
           >
             {description}
@@ -2391,13 +2456,17 @@ const styles = StyleSheet.create({
   androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 26 },
   androidWide: { marginStart: ANDROID_PICTURE_INSET - ANDROID_TEXT_INSET, marginEnd: ANDROID_PICTURE_GAP },
   androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginStart: 1, marginEnd: 22 },
+  // A round checkbox's words 60 in, as Telegram's CheckBoxCell (its 21 box at 21, the words 18 after it)
+  androidMarkCheck: { marginEnd: 19 },
   androidTile: { width: 28, height: 28, borderRadius: 10, alignItems: "center", justifyContent: "center", marginStart: -2, marginEnd: 19 },
   androidText: { flex: 1, minWidth: 0, gap: 4 },
   androidTextHug: { flexShrink: 1, minWidth: 0, gap: 4 },
   androidColumn: { flex: 1, minWidth: 0, paddingVertical: 10 },
   androidLine: { flexDirection: "row", alignItems: "center" },
   androidLabel: { fontSize: 16, lineHeight: 20 },
-  androidDescription: { fontSize: 13, lineHeight: 16 },
+  androidDescription: { fontSize: 13, lineHeight: ANDROID_DESCRIPTION_LINE },
+  // Its first line as a TextView's with its font's padding: the box 0.7 taller over it
+  androidDescriptionDrop: { paddingTop: ANDROID_DESCRIPTION_DROP },
   androidValue: { flexShrink: 1, maxWidth: "50%", marginStart: 16, textAlign: "right" },
   androidValueMark: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   androidEnd: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexShrink: 0, marginStart: 16 },

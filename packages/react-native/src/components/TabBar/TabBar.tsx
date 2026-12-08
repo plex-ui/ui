@@ -824,8 +824,9 @@ function AndroidBar({
   const insets = useSafeAreaInsets()
   const m = theme.material
   const [width, setWidth] = useState(0)
-  // The accessory's capsule (56) and its gap over the tabs (8), tokens a screen reads to know how much higher the bar
-  // stands: the capsule is that high whatever it holds, as iOS's is, so the bar stands where useTabBarMetrics tells
+  // The accessory's capsule (48, as iOS's) and its gap over the tabs (8), tokens a screen reads to know how much higher
+  // the bar stands: the capsule is that high whatever it holds, as iOS's is, so the bar stands where useTabBarMetrics
+  // tells. It is as wide as the row under it (the tabs' capsule and the circle beside it), as iOS's spans its row
   const accessoryHeight = theme.length("--tab-bar-accessory-height-android", ANDROID_ACCESSORY.height)
   const accessoryGap = theme.length("--tab-bar-accessory-gap-android", ANDROID_ACCESSORY.gap)
   const [labels, setLabels] = useState<Record<string, number>>({})
@@ -836,6 +837,8 @@ function AndroidBar({
   const hidden = context.labelsHidden
   const measured = width > 0 && (hidden || tabs.every((tab) => labels[tab.value] != null))
   const layout = measured ? androidTabWidths(tabs.map((tab) => (hidden ? 0 : (labels[tab.value] ?? 0))), room) : null
+  // The row's width: the tabs' capsule (their widths and its 4 padding) and the circle beside it
+  const rowSpan = layout ? layout.widths.reduce((sum, each) => sum + each, 0) + 8 + (circle ? 56 + ANDROID_GAP : 0) : null
   const onLabel = useCallback((value: string, next: number) => setLabels((prev) => (prev[value] === next ? prev : { ...prev, [value]: next })), [])
   const canvas = canvasColor ?? theme.colors.background
   const glass = useAndroidGlass("tabs", canvas)
@@ -879,7 +882,11 @@ function AndroidBar({
           </View>
         </View>
       )}
-      {accessory ? <View style={[styles.androidAccessory, { height: accessoryHeight, borderRadius: accessoryHeight / 2 }, glass]}>{accessory}</View> : null}
+      {accessory ? (
+        <View style={[styles.androidAccessory, { height: accessoryHeight, borderRadius: accessoryHeight / 2 }, rowSpan != null ? { width: rowSpan, alignSelf: "center" } : null, glass]}>
+          {accessory}
+        </View>
+      ) : null}
       <View accessibilityRole="tablist" aria-label={ariaLabel} pointerEvents="box-none" style={styles.androidRow}>
         <View style={[styles.androidCapsule, glass]}>
           {tabs.map((tab, index) => (
@@ -1577,8 +1584,8 @@ function BarMorph({
 /** A scroll of at least this many points in one direction minimizes or expands the bar, as on the web. */
 const MINIMIZE_AFTER = 8
 
-/** Android's bottom accessory: a 56dp capsule 8 over the tabs. */
-const ANDROID_ACCESSORY = { height: 56, gap: 8 }
+/** Android's bottom accessory: a 48dp capsule 8 over the tabs, as iOS's (Telegram draws none). */
+const ANDROID_ACCESSORY = { height: 48, gap: 8 }
 
 /** Where a tab bar's capsules stand: `useTabBarMetrics`. */
 export type TabBarMetrics = {
@@ -1593,7 +1600,7 @@ export type TabBarMetrics = {
   top: number
   /**
    * Between `top` and a control floating over the bar: iOS `--tab-bar-float-gap` (the accessory's gap, 8, as iOS 26
-   * stacks its capsules), Android `--tab-bar-float-gap-android` (16, Material's margin for a floating action button).
+   * stacks its capsules), Android `--tab-bar-float-gap-android` (14, Telegram's floating button over its bottom tabs).
    */
   floatGap: number
 }
@@ -1607,7 +1614,7 @@ export type TabBarMetricsOptions = { safeArea?: boolean; minimized?: boolean; ac
  * `accessory` the accessory's capsule over it (`accessoryHeight`, `accessoryGap`); `top` is the highest capsule's top
  * from the screen's bottom. iOS 26: the 54pt tabs in a capsule 4 above and below (62), 21 over the screen's bottom (or
  * over the home indicator), an accessory 48 high 8 over them (beside the minimized tabs, between the two circles);
- * Android: 56dp, 8 over the gesture bar, an accessory 56 high 8 over them. Each length is the bar's token. The bar
+ * Android: 56dp, 8 over the gesture bar, an accessory 48 high 8 over them. Each length is the bar's token. The bar
  * itself (its soft edge) reaches higher. `floatGap` stands a floating control over `top`. Pass the bar's `safeArea`,
  * `minimized` and whether it shows an `accessory`.
  */
@@ -1620,7 +1627,7 @@ export function useTabBarMetrics({ safeArea = true, minimized = false, accessory
     accessoryHeight,
     accessoryGap,
     top: bottom + capsuleHeight + (accessoryHeight > 0 ? accessoryGap + accessoryHeight : 0),
-    floatGap: theme.isAndroid ? theme.length("--tab-bar-float-gap-android", 16) : theme.length("--tab-bar-float-gap", theme.length("--tab-bar-accessory-gap", 8)),
+    floatGap: theme.isAndroid ? theme.length("--tab-bar-float-gap-android", 14) : theme.length("--tab-bar-float-gap", theme.length("--tab-bar-accessory-gap", 8)),
   })
   // Android's bar does not minimize: its accessory stands over the tabs
   if (theme.isAndroid) {

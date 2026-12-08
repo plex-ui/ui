@@ -1011,35 +1011,44 @@ const SPOTLIGHT_SHADOW = "0 4px 12px rgba(0, 0, 0, 0.12)"
  * control is placed again (it moved, the window turned), so the holes follow their controls as the tip does. A measure
  * that comes back after a newer one, or after the tip closed, is dropped.
  */
-function useSpotlightHoles(open: boolean, anchor: MenuAnchor | null, spot: TipSpotlight | null, ownPress?: () => void) {
-  const [holes, setHoles] = useState<SpotlightHole[]>([])
-  // The latest targets and press, read when measuring: an app's inline object is new on each render
-  const latest = useRef({ spot, ownPress })
+function useSpotlightHoles(open: boolean, anchor: MenuAnchor | null, spot: TipSpotlight | null, ownPress?: () => void): SpotlightHole[] {
+  // Only where each target stands is kept; its shape and what a tap in it does are read from the props of each render,
+  // so a handler or `reach` that changes while the tip is open takes effect at once
+  const [boxes, setBoxes] = useState<{ index: number; box: MenuAnchor }[]>([])
+  // The latest targets, read when measuring: an app's inline object is new on each render
+  const latest = useRef(spot)
   useLayoutEffect(() => {
-    latest.current = { spot, ownPress }
+    latest.current = spot
   })
   const generation = useRef(0)
   const lit = spot != null
+  const count = spot?.targets?.length ?? 0
   useEffect(() => {
     const own = ++generation.current
-    const current = latest.current.spot
+    const current = latest.current
     if (!open || !current || !anchor) return
     const targets = current.targets?.length ? current.targets : [{}]
-    const found: (SpotlightHole | null)[] = targets.map(() => null)
+    const found: ({ index: number; box: MenuAnchor } | null)[] = targets.map(() => null)
     let waiting = targets.length
     targets.forEach((target, index) => {
       const done = (box: MenuAnchor) => {
         if (own !== generation.current) return
-        const onPress = current.reach ? (target.onPress ?? (target.target == null ? latest.current.ownPress : undefined)) : undefined
-        found[index] = { box, shape: target.shape ?? "rect", radius: target.radius ?? 12, room: target.room ?? 6, onPress }
+        found[index] = { index, box }
         waiting -= 1
-        if (waiting === 0) setHoles(found.filter((hole): hole is SpotlightHole => hole != null && (hole.box.width > 0 || hole.box.height > 0)))
+        if (waiting === 0) setBoxes(found.filter((each): each is { index: number; box: MenuAnchor } => each != null && (each.box.width > 0 || each.box.height > 0)))
       }
       if (target.target == null) done(anchor)
       else measure(target.target.current as Measurable | null, done)
     })
-  }, [open, anchor, lit])
-  return holes
+  }, [open, anchor, lit, count])
+  if (!spot) return []
+  const targets = spot.targets?.length ? spot.targets : [{} as TipSpotlightTarget]
+  return boxes.flatMap(({ index, box }) => {
+    const target = targets[index]
+    if (!target) return []
+    const onPress = spot.reach ? (target.onPress ?? (target.target == null ? ownPress : undefined)) : undefined
+    return [{ box, shape: target.shape ?? "rect", radius: target.radius ?? 12, room: target.room ?? 6, onPress }]
+  })
 }
 
 /**
@@ -1076,7 +1085,9 @@ function TipPopover({
   const { anchor, place, setTrigger } = useMenuAnchor(open)
   const android = theme.isAndroid
   const spot = spotlight === true ? {} : spotlight || null
-  const holes = useSpotlightHoles(open, anchor, spot, (children as ReactElement<{ onPress?: () => void }> | null)?.props?.onPress)
+  // A tap in the hole round the tip's own control is that control's press, unless it takes none now (disabled, loading)
+  const control = (children as ReactElement<{ onPress?: () => void; disabled?: boolean; loading?: boolean }> | null)?.props
+  const holes = useSpotlightHoles(open, anchor, spot, control && !control.disabled && !control.loading ? control.onPress : undefined)
   const spotDim = spot?.dim ?? (android ? MATERIAL_SCRIM : iosDim(theme))
   // Android's dark hint (Telegram's HintView2) is for a line of words: a tip that says what a feature is and how to use
   // it (a title and words) or offers an action is the inline tip's card at the control, Material's rich tooltip

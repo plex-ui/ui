@@ -7,6 +7,30 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.181.0 (2026-12-08)
+
+### Added
+
+- **A person's row** ([List](/react-native/components/list)): `layout="person"` and `layout="member"` take the platform's picture, given to an [Avatar](/react-native/components/avatar) in `leading` with no size of its own, so a screen passes no number (`useListMetrics().personPicture`). On iOS the row is as it was with a 40 picture; on Android it is Telegram's: `person` its UserCell, 58 tall, the 46 picture 13 in and 6 under the top, the name 16 Medium 70 in and 10 under the top over a 15 status at 32; `member` a group's ManageChatUserCell, 64 tall, the picture 8 under the top, the name 17 at 11.5 over a 14 status at 34.5. Asked for by a teammate.
+- **A recording's red** ([Badge](/react-native/components/badge)): `color="record"` and `theme.colors.record` (`--color-background-record`), the platform's own red for a camera's timer and shutter, the same in both schemes, not a brand's danger: iOS's system red (#FF3B30), Telegram's record red on Android (#F73131). Asked for by a teammate, the owner's.
+- **The sheet's dim for a sheet a screen draws itself** ([Bottom Sheet](/react-native/components/bottom-sheet)): `useSheetScrim()` and `sheetScrim(theme)` give the dim BottomSheet lays under itself; on Android it is the token `--bottom-sheet-android-scrim` (black at 20%). Asked for by a teammate.
+- **A floating control's side** ([List](/react-native/components/list)): `usePageMetrics().floatSide`, Android `--page-float-side-android` (20, Telegram's floating button), iOS `--page-float-side` (the gutter). Asked for by a teammate.
+
+### Changed
+
+- **Android's floating control stands as Telegram's floating button** ([Tab Bar](/react-native/components/tab-bar)): `floatGap` over the bottom tabs is 14 (`--tab-bar-float-gap-android`, 16 before), with `floatSide` 20 from the end, as Telegram's FragmentFloatingButton. Asked for by a teammate.
+- **Android's tab bar accessory is iOS's** ([Tab Bar](/react-native/components/tab-bar)): 48 tall (56 before) and as wide as the tabs' row, their capsule and the circle beside it, as iOS's spans its row; it stretched across the bar before. Telegram has no such capsule. Asked for by a teammate, the owner's.
+- **Android's small page dots are iOS's** ([Page Control](/react-native/components/page-control)): `size="sm"` draws 5 dots 4 apart, the pill 14, on both platforms (4 on Android before). Asked for by a teammate, the owner's.
+- **Android's row description is Telegram's value line** ([List](/react-native/components/list)): its 13sp lines 15.2 apart (Roboto's own line, 16 before) and its first line 0.7 lower, as a TextView with its font's padding, so its first baseline stands where Telegram's TextCheckCell's does (48.7 from the row's top); a row with one line is 64 tall, with two 79 (Telegram's 78.5 and 79.5). Asked for by a teammate.
+- **Android's popup checks a chosen item at its start** ([Menu](/react-native/components/menu)): an item with no icon shows its check at the start in a 26 column, its words 34 past it, as Telegram's `ItemOptions.addChecked`; an item with an icon keeps the check at its end. Asked for by a teammate.
+- **Android's lone checkbox leading a row stands its words at 60** ([List](/react-native/components/list)): as Telegram's CheckBoxCell (its round box at 21, the words 18 after it), where they stood at 63 as a radio row's; radio rows keep theirs. Asked for by a teammate.
+
+### Fixed
+
+- **A popover tip's spotlight takes the latest handlers** ([Tip](/react-native/components/tip)): a tap in a hole ran the handler and `reach` of the moment the tip opened; it now runs those of the latest render, so a handler or `reach` that changes while the tip is open takes effect at once. Codex on 0.180.0.
+- **A spotlight's hole round a disabled control does nothing** ([Tip](/react-native/components/tip)): with `reach`, a tap in the hole round a disabled or loading control ran its press; it no longer does. Codex on 0.180.0.
+- **A spotlight's holes stay out of the web's tab order** ([Tip](/react-native/components/tip)): they were focusable controls with no name; they are now touch targets only, as the dim is. Codex on 0.180.0.
+
 ## @plexui/react-native 0.180.0 (2026-12-08)
 
 ### Added

@@ -1245,6 +1245,8 @@ for (const platform of ["ios", "android"] as const) {
     await expect(dim).toHaveCount(1)
     // Once both holes are measured for this opening and take a tap
     await expect(page.getByTestId("spotlight-tip-spotlight-hole-1")).toHaveCount(1)
+    // A hole is a touch target out of the tab order (its control is the one to reach)
+    expect(await page.getByTestId("spotlight-tip-spotlight-hole-1").getAttribute("tabindex")).toBeNull()
     await page.mouse.click(like.x + like.width / 2, like.y + like.height / 2)
     await expect(page.getByTestId("spotlight-last")).toHaveText("like")
     const pass = (await page.getByTestId("spotlight-pass").boundingBox())!
@@ -1253,3 +1255,142 @@ for (const platform of ["ios", "android"] as const) {
     await expect(dim).toHaveCount(1)
   })
 }
+
+/** A row's own boxes from its top and start: each line of words (its box), the first square picture */
+const rowParts = (page: Page, testID: string) =>
+  page.getByTestId(testID).evaluate((row) => {
+    const at = row.getBoundingClientRect()
+    const words = [...row.querySelectorAll<HTMLElement>("div, span")]
+      .filter((one) => one.childElementCount === 0 && (one.textContent ?? "").trim().length > 0)
+      .map((one) => {
+        const box = one.getBoundingClientRect()
+        return { text: one.textContent!, start: box.left - at.left, top: box.top - at.top, height: box.height, size: getComputedStyle(one).fontSize, line: getComputedStyle(one).lineHeight, face: getComputedStyle(one).fontFamily }
+      })
+    const square = [...row.querySelectorAll<HTMLElement>("*")].map((one) => one.getBoundingClientRect()).find((box) => box.width >= 30 && Math.abs(box.width - box.height) < 0.5)
+    return { height: at.height, words, picture: square ? { size: square.width, start: square.left - at.left, top: square.top - at.top } : null }
+  })
+
+for (const platform of ["android", "ios"] as const) {
+  test(`a person's row takes the platform's picture: Telegram's UserCell and ManageChatUserCell on Android, 40 on iOS (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
+    await expect(page.getByTestId("person-picture")).toHaveText(platform === "android" ? "46" : "40")
+    const person = await rowParts(page, "row-person")
+    const member = await rowParts(page, "row-member")
+    if (platform === "ios") {
+      expect(person.picture!.size).toBeCloseTo(40, 0)
+      expect(member.picture!.size).toBeCloseTo(40, 0)
+      return
+    }
+    // UserCell: 58, the 46 picture 13 in and 6 down, the name 16 Medium 70 in and 10 down, the status 15 at 32
+    expect(person.height).toBeCloseTo(58, 0)
+    expect(person.picture).toEqual({ size: 46, start: 13, top: 6 })
+    expect(person.words.map(({ start, top, size, line }) => ({ start, top, size, line }))).toEqual([
+      { start: 70, top: 10, size: "16px", line: "20px" },
+      { start: 70, top: 32, size: "15px", line: "20px" },
+    ])
+    expect(person.words[0].face).toMatch(/Medium/)
+    // ManageChatUserCell: 64, the picture 8 down, the name 17 at 11.5, the status 14 at 34.5
+    expect(member.height).toBeCloseTo(64, 0)
+    expect(member.picture).toEqual({ size: 46, start: 13, top: 8 })
+    expect(member.words.map(({ top, size }) => ({ top, size }))).toEqual([
+      { top: 11.5, size: "17px" },
+      { top: 34.5, size: "14px" },
+    ])
+  })
+
+  test(`small page dots are the same on both platforms: 5, 4 apart (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "content" })
+    const control = page.getByTestId("media-mark-pages-control")
+    await control.scrollIntoViewIfNeeded()
+    const dots = await control.evaluate((node) =>
+      [...node.querySelectorAll<HTMLElement>("*")]
+        .map((one) => one.getBoundingClientRect())
+        .filter((box) => box.height > 2 && box.height < 8 && box.width < 20)
+        .map((box) => ({ left: box.left, width: box.width, height: box.height })),
+    )
+    const seen = [...new Map(dots.map((dot) => [Math.round(dot.left * 10), dot])).values()].sort((a, b) => a.left - b.left)
+    expect(seen.length).toBe(4)
+    for (const dot of seen) expect([dot.width, dot.height]).toEqual([5, 5])
+    for (let i = 1; i < seen.length; i++) expect(seen[i].left - seen[i - 1].left).toBeCloseTo(9, 1)
+  })
+
+  test(`a sheet's dim, a recording's red and a floating control's side come from Plex UI (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "dark", screen: "probes" })
+    await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
+    await expect(page.getByTestId("sheet-scrim")).toHaveText(platform === "android" ? "rgba(0, 0, 0, 0.2)" : "rgba(0, 0, 0, 0.5)")
+    // The platform's record red, the same at night
+    expect(await page.getByTestId("badge-record").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(platform === "android" ? "rgb(247, 49, 49)" : "rgb(255, 59, 48)")
+    // Telegram's floating button: 20 from the end, 14 over the bottom tabs; iOS at the gutter, 8 over them
+    await expect(page.getByTestId("page-metrics-side")).toHaveText(platform === "android" ? "20" : "16")
+    const under = (await page.getByTestId("page-metrics-under").textContent())!.split(" ").map(Number)
+    expect(under[1]).toBe(platform === "android" ? 14 : 8)
+  })
+}
+
+test("Android's row description stands as Telegram's value line: 15.2 apart, its box 0.7 taller over its first line, 64 and 79 tall", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
+  const one = await rowParts(page, "row-described-one")
+  const two = await rowParts(page, "row-described-two")
+  expect(one.height).toBeCloseTo(63.9, 1)
+  // 4 under the label's box, as before; its first line 0.7 into its box, as a TextView's font padding
+  expect(one.words[1].top).toBeCloseTo(36, 1)
+  expect(one.words[1].height).toBeCloseTo(15.9, 1)
+  expect(one.words[1].line).toBe("15.2px")
+  expect(two.words[1].height).toBeCloseTo(31.1, 1)
+  expect(two.height).toBeCloseTo(79.1, 1)
+})
+
+test("Android's lone checkbox leading a row stands its words 60 in, as Telegram's CheckBoxCell", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
+  const row = await rowParts(page, "row-check-leads")
+  expect(row.words[0].start).toBeCloseTo(60, 0)
+})
+
+test("Android's popup checks a chosen item with no icon at its start, the words 34 past the check, beside an icon at its end", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const place = (item: string) =>
+    page.getByTestId(item).evaluate((node) => {
+      const at = node.getBoundingClientRect()
+      const marks = [...node.querySelectorAll("svg")].map((one) => one.getBoundingClientRect().left - at.left)
+      const words = [...node.querySelectorAll<HTMLElement>("div, span")].find((one) => one.childElementCount === 0 && (one.textContent ?? "").trim().length > 0)!
+      return { marks, words: words.getBoundingClientRect().left - at.left, width: at.width }
+    })
+  await page.getByTestId("checks-plain-row").scrollIntoViewIfNeeded()
+  await page.getByTestId("checks-plain-row").click()
+  await expect(page.getByTestId("checks-plain-newest")).toBeVisible()
+  // Once the popup has unrolled to its size
+  await expect.poll(async () => Math.round((await place("checks-plain-newest")).width)).toBe(196)
+  const plain = await place("checks-plain-newest")
+  expect(plain.marks.length).toBe(1)
+  expect(plain.marks[0]).toBeCloseTo(18, 0)
+  expect(plain.words).toBeCloseTo(52, 0)
+  // An unchosen one keeps its words where the chosen one's are
+  expect((await place("checks-plain-nearest")).words).toBeCloseTo(52, 0)
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("checks-plain-newest")).toHaveCount(0)
+  await page.getByTestId("checks-icon-row").click()
+  await expect(page.getByTestId("checks-icon-cards")).toBeVisible()
+  await expect.poll(async () => Math.round((await place("checks-icon-cards")).width)).toBe(196)
+  const icon = await place("checks-icon-cards")
+  // The icon at 18, the check at the end
+  expect(icon.marks[0]).toBeCloseTo(18, 0)
+  expect(icon.marks[icon.marks.length - 1]).toBeGreaterThan(icon.width - 50)
+})
+
+test("Android's tab bar accessory is 48 tall and as wide as the tabs' row, as iOS's", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "tab-bar" })
+  for (const id of ["tab-bar-accessory", "tab-bar-accessory-minimized"]) {
+    const spans = await page.getByTestId(id).evaluate((bar) => {
+      const list = bar.querySelector('[role="tablist"]')!
+      const accessory = list.previousElementSibling!.getBoundingClientRect()
+      const row = [...list.children].map((one) => one.getBoundingClientRect())
+      return { accessory: [accessory.left, accessory.right, accessory.height], row: [Math.min(...row.map((box) => box.left)), Math.max(...row.map((box) => box.right))] }
+    })
+    expect(spans.accessory[2]).toBeCloseTo(48, 0)
+    expect(spans.accessory[0]).toBeCloseTo(spans.row[0], 0)
+    expect(spans.accessory[1]).toBeCloseTo(spans.row[1], 0)
+  }
+})

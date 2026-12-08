@@ -486,6 +486,9 @@ export function createTheme(options: {
     success: color("--color-background-success-solid"),
     onSuccess: color("--color-text-success-solid"),
     danger: color("--color-background-danger-solid"),
+    // A recording's red is the platform's, not a brand's danger, and keeps its value at night: iOS's system red (its
+    // Camera's), Telegram's record red on Android (RecordControl, 0xFFF73131)
+    record: color("--color-background-record", platform === "android" ? "#F73131" : "#FF3B30"),
     // iOS's screens are black at night (systemBackground); Android's stay on the PlexUI canvas, as android.css
     background: platform === "android" ? color("--gray-0", color("--color-surface")) : color("--mobile-surface-plain-primary", color("--color-surface")),
     groupedBackground:

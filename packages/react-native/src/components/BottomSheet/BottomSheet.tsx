@@ -16,6 +16,7 @@ import { BarBackdrop, SoftBarBottomEdge, SoftBottomEdge } from "../../internal/B
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { withAlpha } from "../../theme/material"
 import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
+import type { Theme } from "../../theme/types"
 import { BarFieldContext, BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { IconButton } from "../IconButton/IconButton"
 import SearchLg from "../../icons/plex/SearchLg"
@@ -1758,7 +1759,7 @@ export function BottomSheetBase({
       onDismiss={close}
       // Back and Escape close the page on top, not the sheet
       onBack={currentPage ? () => currentPage.props.onOpenChange(false) : undefined}
-      scrim={android ? ANDROID_DIM.sheet : iosDim(theme)}
+      scrim={sheetScrim(theme)}
       scrimOpacity={android || reduced ? undefined : sheetDim}
       dismissible={dismissible}
       motion="sheet"
@@ -2369,3 +2370,16 @@ const styles = StyleSheet.create({
   moveLeading: { position: "absolute", top: 0, bottom: 0, start: IOS_BAR_INSET, justifyContent: "center", alignItems: "flex-start" },
   moveTrailing: { position: "absolute", top: 0, bottom: 0, end: IOS_BAR_INSET, justifyContent: "center", alignItems: "flex-end" },
 })
+
+/**
+ * The dim under a sheet, for a sheet a screen draws itself to stand as BottomSheet's: on iOS `--dialog-mobile-scrim`
+ * (black at 20%, 50% at night, as iOS 26), on Android `--bottom-sheet-android-scrim` (black at 20%).
+ */
+export function sheetScrim(theme: Theme): string {
+  return theme.isAndroid ? theme.color("--bottom-sheet-android-scrim", ANDROID_DIM.sheet) : iosDim(theme)
+}
+
+/** `sheetScrim` for the theme in use. */
+export function useSheetScrim(): string {
+  return sheetScrim(useTheme())
+}

@@ -612,7 +612,8 @@ for (const platform of ["ios", "android"] as const) {
     // contentTop: iOS 16, Android 4 (Telegram's first card 4 under its bar)
     // headingTop and introTop: iOS 16 and 8 under its bar (26 and 18 under its buttons), Android 21 and 13 (as far under
     // the glass bar's circles, its foot 5)
-    const [gap, end, lists, top, heading, intro] = platform === "ios" ? [8, 34, 16, 16, 16, 8] : [16, 16, 12, 4, 21, 13]
+    // floatGap: iOS 8, Android 14 (Telegram's floating button over its bottom tabs)
+    const [gap, end, lists, top, heading, intro] = platform === "ios" ? [8, 34, 16, 16, 16, 8] : [14, 16, 12, 4, 21, 13]
     expect(alone).toEqual([16, top, 48, 48, gap, gap, heading, intro, 24, lists])
     expect(barGap).toBe(gap)
     expect(tab).toEqual([16, top, end, barTop + end, gap, barTop + gap, heading, intro, 24, lists])
@@ -5823,7 +5824,8 @@ for (const platform of ["ios", "android"] as const) {
     const values = page.getByTestId(`${id}-values`)
     await values.scrollIntoViewIfNeeded()
     const { pages, card } = JSON.parse((await values.textContent()) ?? "{}")
-    expect(pages.inset).toBe(platform === "ios" ? 5.5 : 6)
+    // Small dots are 5 on both platforms, in the 16 capsule
+    expect(pages.inset).toBe(5.5)
     // The control takes its thickness of room, its dots the inset in from its edges
     const control = page.getByTestId(`${id}-pages`)
     const drawn = await control.evaluate((node) => {

@@ -31,6 +31,8 @@ export type PageMetrics = {
   floatGap: number
   /** From the screen's bottom edge to a floating control's bottom: the tab bar's top (or the safe area) and `floatGap`. */
   floatBottom: number
+  /** From the screen's end edge to a floating control's end (a floating action button). */
+  floatSide: number
 }
 
 export type PageMetricsOptions = {
@@ -53,8 +55,10 @@ export type PageMetricsOptions = {
  * `contentEnd` over nothing
  * `--page-content-padding-bottom` (48), over a tab bar or floating actions iOS `--page-bar-soft-bottom-reach` (34,
  * where a bottom bar's soft edge starts) and Android `--page-content-end-android` (16); `floatGap` the tab bar's
- * (`useTabBarMetrics`). `bottom` and `floatBottom` add what stands at the screen's bottom: a scroll's
- * `paddingBottom` when it runs under it, a floating control's `bottom`.
+ * (`useTabBarMetrics`) and `floatSide` iOS `--page-float-side` (the gutter) and Android `--page-float-side-android`
+ * (20, Telegram's floating button: FragmentFloatingButton, 20 from the end and 14 over the bottom tabs). `bottom` and
+ * `floatBottom` add what stands at the screen's bottom: a scroll's `paddingBottom` when it runs under it, a floating
+ * control's `bottom`.
  */
 export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): PageMetrics {
   const theme = useTheme()
@@ -71,8 +75,9 @@ export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): Pa
         ? theme.length("--page-content-end-android", 16)
         : theme.length("--page-bar-soft-bottom-reach", 34)
   const base = tabBar ? tab.top : Math.max(0, insets.bottom)
+  const gutter = android ? theme.length("--page-gutter-android", 16) : theme.length("--page-gutter", 16)
   return {
-    gutter: android ? theme.length("--page-gutter-android", 16) : theme.length("--page-gutter", 16),
+    gutter,
     listGutter: android ? theme.length("--page-list-gutter-android", 12) : theme.length("--page-gutter", 16),
     contentTop: android ? theme.length("--page-content-padding-top-android", 4) : theme.length("--page-content-padding-top", 16),
     // On Android as far under the bar's circles as iOS's under its buttons (its bar's foot 5, iOS's 10)
@@ -83,5 +88,6 @@ export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): Pa
     bottom: (under ?? Math.max(0, insets.bottom)) + contentEnd,
     floatGap: tab.floatGap,
     floatBottom: base + tab.floatGap,
+    floatSide: android ? theme.length("--page-float-side-android", 20) : theme.length("--page-float-side", gutter),
   }
 }

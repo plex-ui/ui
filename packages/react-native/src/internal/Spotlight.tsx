@@ -1,6 +1,7 @@
-import { Animated, I18nManager, Platform, StyleSheet, useWindowDimensions } from "react-native"
+import { Animated, I18nManager, Platform, StyleSheet, useWindowDimensions, View } from "react-native"
 import Svg, { Path } from "react-native-svg"
-import { Pressable } from "./Pressable"
+
+const yes = () => true
 
 /** A box on the screen, from its top left, as `measureInWindow` gives it. */
 export type SpotlightBox = { x: number; y: number; width: number; height: number }
@@ -32,7 +33,8 @@ function holePath(hole: SpotlightHole) {
 /**
  * A dim over the whole screen with holes round the controls it lights (a tour's tip: what it explains stays lit), the
  * holes cut out of it (even-odd, so they should not overlap), fading with `fade`. A hole with `onPress` takes a tap
- * there (a tap that reaches its control); elsewhere a tap falls to the overlay under it, which closes it.
+ * there (a tap that reaches its control), as a touch target out of the focus order and of what a screen reader reads
+ * (its control is the one to reach); elsewhere a tap falls to the overlay under it, which closes it.
  */
 export function Spotlight({ holes, color, fade, testID }: { holes: SpotlightHole[]; color: string; fade: Animated.Value | Animated.AnimatedInterpolation<number>; testID?: string }) {
   const { width, height } = useWindowDimensions()
@@ -49,11 +51,13 @@ export function Spotlight({ holes, color, fade, testID }: { holes: SpotlightHole
         if (!hole.onPress) return null
         const { left, top, width: w, height: h, radius } = holeBounds(hole)
         return (
-          <Pressable
+          <View
             key={index}
-            importantForAccessibility="no"
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
             aria-hidden
-            onPress={hole.onPress}
+            onStartShouldSetResponder={yes}
+            onResponderRelease={hole.onPress}
             testID={testID ? `${testID}-hole-${index}` : undefined}
             style={[styles.hole, swapped ? { right: left } : { left }, { top, width: w, height: h, borderRadius: radius }]}
           />

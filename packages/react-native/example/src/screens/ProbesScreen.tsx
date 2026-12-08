@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -855,6 +855,8 @@ export function ProbesScreen() {
       <PermissionPromptProbe />
       <SpinnerSizesProbe />
       <SpotlightProbe />
+      <PersonRowsProbe />
+      <ChecksAtStartProbe />
       <Button color="secondary" variant="soft" onPress={() => toast("Rules updated", { description: "Members now see the house rules before they join an event, and a host can add their own lines under them." })} testID="toast-described-plain">
         Toast with a description, no icon
       </Button>
@@ -3395,6 +3397,7 @@ function PageMetricsLine({ testID }: { testID: string }) {
       <Text testID={`${testID}-tab`}>{line(tab)}</Text>
       <Text testID={`${testID}-actions`}>{line(actions)}</Text>
       <Text testID={`${testID}-under`}>{`${bar.top} ${bar.floatGap} ${two.top}`}</Text>
+      <Text testID={`${testID}-side`}>{`${alone.floatSide}`}</Text>
     </View>
   )
 }
@@ -4289,5 +4292,75 @@ function GlintHidden() {
         {hidden ? "Show" : "Hide"}
       </Button>
     </View>
+  )
+}
+
+/**
+ * A person's rows take the platform's picture (an Avatar with no size of its own): Telegram's UserCell and
+ * ManageChatUserCell on Android; a row's two lines of description as Telegram's value lines; a lone checkbox leading
+ * an Android row, its words 60 in; the sheet's dim, the platform's record red
+ */
+function PersonRowsProbe() {
+  const { personPicture } = useListMetrics()
+  return (
+    <View style={{ gap: 12 }}>
+      <List testID="person-rows">
+        <ListItem layout="person" label="Anna Berg" description="last seen recently" leading={<Avatar name="Anna Berg" variant="gradient" />} testID="row-person" />
+        <ListItem layout="member" label="Mia Chen" description="online" leading={<Avatar name="Mia Chen" variant="gradient" />} testID="row-member" />
+        <ListItem label="Quiet hours" description="Notifications wait until the morning, then come in one summary with what you missed" testID="row-described-two" />
+        <ListItem label="Read receipts" description="Others see when you read" testID="row-described-one" />
+        <ListItem label="Muted" trailing={<Checkbox defaultChecked accessibilityLabel="Muted" />} testID="row-check-leads" />
+      </List>
+      <Text testID="person-picture">{`${personPicture}`}</Text>
+      <SheetScrimLine />
+      <Badge color="record" variant="solid" testID="badge-record">
+        REC 0:12
+      </Badge>
+    </View>
+  )
+}
+
+function SheetScrimLine() {
+  return <Text testID="sheet-scrim">{useSheetScrim()}</Text>
+}
+
+/** Checked items in an Android popup: with no icon the check leads the row (Telegram's addChecked), beside an icon it ends it */
+function ChecksAtStartProbe() {
+  const [sort, setSort] = useState("Newest")
+  const [view, setView] = useState("Cards")
+  return (
+    <List testID="check-start-rows">
+      <ListItem
+        label="Sort"
+        value={sort}
+        testID="checks-plain-row"
+        menu={
+          <Menu.Content>
+            {["Newest", "Nearest"].map((option) => (
+              <Menu.Item key={option} checked={sort === option} onSelect={() => setSort(option)} testID={`checks-plain-${option.toLowerCase()}`}>
+                {option}
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        }
+      />
+      <ListItem
+        label="View"
+        value={view}
+        testID="checks-icon-row"
+        menu={
+          <Menu.Content>
+            {[
+              ["Cards", <Home key="cards" />],
+              ["Map", <MapPin key="map" />],
+            ].map(([option, icon]) => (
+              <Menu.Item key={option as string} icon={icon} checked={view === option} onSelect={() => setView(option as string)} testID={`checks-icon-${(option as string).toLowerCase()}`}>
+                {option}
+              </Menu.Item>
+            ))}
+          </Menu.Content>
+        }
+      />
+    </List>
   )
 }

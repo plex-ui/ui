@@ -64,8 +64,8 @@ export type PageControlProps = {
   direction?: "horizontal" | "vertical"
   /**
    * `md`, the platform's own dots (iOS 8pt 8 apart, Android 5dp 6 apart); `sm`, smaller dots for a control over a
-   * photo in a card: 5 apart 4 on iOS (the pill 14 long), 4dp 4 apart on Android, the capsule 16 thick. iOS has one size;
-   * `sm` is the kit's, as an app sets smaller indicator images. @default "md"
+   * photo in a card, the same on both: 5 with 4 apart (the pill 14 long), the capsule 16 thick. iOS has one size; `sm`
+   * is the kit's, as an app sets smaller indicator images. @default "md"
    */
   size?: "sm" | "md"
   /** @default (index, count) => `Page ${index + 1} of ${count}` */
@@ -100,7 +100,7 @@ export type PageControlMetrics = {
 export function pageControlMetrics(theme: Theme, size: "sm" | "md" = "md"): PageControlMetrics {
   const android = theme.isAndroid
   const small = size === "sm"
-  const dot = small ? (android ? 4 : 5) : android ? ANDROID_DOT : theme.length("--page-control-dot-size", 8)
+  const dot = small ? 5 : android ? ANDROID_DOT : theme.length("--page-control-dot-size", 8)
   const gap = small ? 4 : android ? ANDROID_GAP : theme.length("--page-control-gap", 8)
   const padding = small ? 6 : theme.length("--page-control-padding-inline", 12)
   const thickness = small ? 16 : theme.length("--page-control-height", 24)

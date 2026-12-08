@@ -136,7 +136,7 @@ Both platforms' own badges are a count or a dot on a tab or an icon (TabBar draw
 
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "Text, and an icon before it" },
-  { prop: "color", type: '"secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution"', default: '"secondary"', description: "Semantic color" },
+  { prop: "color", type: '"secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution" | "record"', default: '"secondary"', description: "Semantic color. `record` is a recording's red (a camera's timer), the platform's own and the same in both schemes, not a brand's danger: iOS's system red, Telegram's record red on Android (`theme.colors.record`, `--color-background-record`)" },
   { prop: "variant", type: '"soft" | "solid" | "outline" | "counter" | "label"', default: '"soft"', description: "Fill style: counter is a solid capsule, as an unread count; label a capsule, as a label over content" },
   { prop: "size", type: '"sm" | "md" | "lg" | "xl"', default: '"sm"; a counter\'s and a label\'s "md"', description: "Height: 20, 22, 24 or 36 points; a label 20, 24, 28 or 32 round a 12, 13, 15 or 17 label; a counter its count 11, 13, 15 or 17 (20.666 tall round 13)" },
   { prop: "pill", type: "boolean", default: "false", description: "Fully rounded, with a wider gutter" },

@@ -277,7 +277,7 @@ export function useMenuAnchor(open: boolean) {
 /**
  * A menu of actions from a trigger: iOS 26's pop-up menu (glass, radius 34, 250 wide, 17/20 rows of 42 with the
  * symbol at the leading edge, `--menu-*` of the phone layer), Android's popup (white, 12dp corners, 48dp
- * items in Regular 16, groups parted by an 8dp band, a chosen option checked at the leading edge, unrolling from its
+ * items in Regular 16, groups parted by an 8dp band, a chosen option checked at the start (at the end beside an icon), unrolling from its
  * trigger). Opened from a List row (a row's ⋮), Android dims the screen to black at 40% around the row, which stays
  * lit, and sets the popup 8 under the row at its end edge. Parts as @plexui/ui: `Menu.Trigger`, `Menu.Content`,
  * `Menu.Item`, `Menu.Separator`, `Menu.Label`.
@@ -2088,13 +2088,16 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
   const ripple = useRipple(androidSelector(theme.scheme), theme.isAndroid && !nativeRipple, theme.reducedMotion)
   if (theme.isAndroid) {
     // Android's popup item: 48dp, 18 in, Regular 16 in the text color, a 24dp icon at 18 with the text 20 past it (62
-    // in), a 13 gray description; red for a destructive item. A chosen option shows the bare check at the end, 18
-    // after the text; a row that opens a submenu shows its arrow 8 after the text. Keyboard focus shows as the text
-    // color at 12%
+    // in), a 13 gray description; red for a destructive item. A chosen option shows the bare check, as Telegram's
+    // ItemOptions.addChecked: at the start of an item with no icon, in a 26 column with the words 34 in from it (52
+    // in), and at the end of one with an icon, 18 after the text; a row that opens a submenu shows its arrow 8 after
+    // the text. Keyboard focus shows as the text color at 12%
     const m = theme.material
     const chosen = surface.check && !!checked && !stay
     const color = danger ? dangerText(theme) : m.onSurface
-    const trailCheck = surface.check && !opens && !stay
+    const checkSlot = surface.check && !opens && !stay
+    const leadCheck = checkSlot && !icon
+    const trailCheck = checkSlot && !leadCheck
     return (
       <CascadeRow>
         <Pressable
@@ -2115,7 +2118,9 @@ function MenuRow({ children, icon, description, danger = false, disabled = false
           ]}
         >
           {ripple.layer}
-          {icon ? (
+          {leadCheck ? (
+            <View style={styles.androidLeadCheck}>{chosen ? <PopupCheck color={color} /> : null}</View>
+          ) : icon ? (
             <View style={[styles.androidIcon, mirrored(rtl && stay != null && !opens)]}>
               <IconDefaultsProvider size={24} color={color}>
                 {icon}
@@ -2789,6 +2794,7 @@ const styles = StyleSheet.create({
   androidIcon: { width: 24, marginEnd: ANDROID_ICON_GAP, alignItems: "center" },
   // A chosen option's check at the end: a 24dp column 18 after the text (the 26 glyph box centered on it)
   androidTrailCheck: { width: 24, marginStart: 18, alignItems: "center", justifyContent: "center" },
+  androidLeadCheck: { width: 26, marginEnd: 8, alignItems: "center", justifyContent: "center" },
   // The submenu arrow: 24dp at the end, the text 8 before it
   androidArrow: { width: 24, marginStart: 8, alignItems: "center" },
   androidSeparator: { height: 8 },

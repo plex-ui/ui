@@ -134,7 +134,7 @@ for (const platform of ["ios", "android"] as const) {
   test(`a tab bar's metrics tell its accessory's capsule and gap, the top a screen keeps clear (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "tab-bar" })
     const told = await page.getByTestId("tab-bar-accessory-metrics").textContent()
-    expect(told).toBe(platform === "ios" ? "Capsule 62 at 21, accessory 48 8 over it, top 139" : "Capsule 56 at 8, accessory 56 8 over it, top 128")
+    expect(told).toBe(platform === "ios" ? "Capsule 62 at 21, accessory 48 8 over it, top 139" : "Capsule 56 at 8, accessory 48 8 over it, top 120")
     // The drawn bar: its accessory's capsule, as high as told, stands that top over the bar's bottom
     const drawn = await page.getByTestId("tab-bar-accessory").evaluate((bar, height) => {
       const box = bar.getBoundingClientRect()
@@ -143,8 +143,8 @@ for (const platform of ["ios", "android"] as const) {
         return rect.width > 200 && Math.abs(rect.height - height) < 0.5
       })
       return Math.max(...capsules.map((element) => box.bottom - element.getBoundingClientRect().top))
-    }, platform === "ios" ? 48 : 56)
-    expect(drawn).toBeCloseTo(platform === "ios" ? 139 : 128, 0)
+    }, 48)
+    expect(drawn).toBeCloseTo(platform === "ios" ? 139 : 120, 0)
   })
 }
 

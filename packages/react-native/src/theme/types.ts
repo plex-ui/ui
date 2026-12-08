@@ -95,6 +95,11 @@ export type ThemeColors = {
   onSuccess: string
   /** The destructive color as a fill (`--color-background-danger-solid`). */
   danger: string
+  /**
+   * A recording's red, a camera's timer and shutter while it records (`--color-background-record`): the platform's own,
+   * not a brand's danger, the same in both schemes: iOS's system red (#FF3B30), Telegram's record red on Android (#F73131).
+   */
+  record: string
   /** The canvas of a plain screen. */
   background: string
   /** The canvas of a grouped screen (iOS grouped lists). */

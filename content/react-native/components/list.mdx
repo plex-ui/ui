@@ -266,7 +266,7 @@ Returns `{ rowInset, radius, sectionGap, top, headerTop }`: where a row's text s
 
 ### usePageMetrics
 
-`usePageMetrics({ tabBar, actions })` returns `{ gutter, listGutter, contentTop, headingTop, introTop, introEnd, contentEnd, bottom, floatGap, floatBottom }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
+`usePageMetrics({ tabBar, actions })` returns `{ gutter, listGutter, contentTop, headingTop, introTop, introEnd, contentEnd, bottom, floatGap, floatBottom, floatSide }`: where a screen of an app's own stands its lists, cards and fields. Each value comes from the kit's page tokens, the web Page's, and a brand can set any of them:
 
 - `gutter`: from the screen's sides to the blocks. On iOS it is `--page-gutter`: 16, or 20 from 414pt wide, iOS's layout margin. On Android it is `--page-gutter-android`: 16, Material's compact margin.
 - `listGutter`: from the screen's sides to the section cards of a screen of lists, such as a settings screen. On Android it is `--page-list-gutter-android`: 12, Telegram's settings cards, their footers 12 beyond them. On iOS it is the gutter, where an inset grouped list stands.
@@ -280,6 +280,7 @@ Returns `{ rowInset, radius, sectionGap, top, headerTop }`: where a row's text s
 - `bottom`: what stands at the screen's bottom (or the safe area) plus `contentEnd`, a scroll's `paddingBottom` when it runs under it.
 - `floatGap`: the tab bar's, from `useTabBarMetrics`.
 - `floatBottom`: the tab bar's top (or the safe area) plus `floatGap`, a floating control's `bottom`.
+- `floatSide`: a floating control's `end`: on iOS `--page-float-side` (the gutter), on Android `--page-float-side-android` (20), as Telegram stands its floating button 20 from the end and 14 over its bottom tabs.
 
 An app's own numbers go in its brand's tokens, for example `--page-content-padding-top: 8px` and `--page-content-padding-bottom: 24px`.
 

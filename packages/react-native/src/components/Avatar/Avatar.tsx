@@ -238,7 +238,8 @@ export function Avatar({ name, imageUrl, source: sourceProp, color = "secondary"
     setShown(pictureKey)
     setFailed(false)
   }
-  const size = sizeProp ?? theme.length("--avatar-size", 28)
+  const rowSize = useContext(AvatarSizeContext)
+  const size = sizeProp ?? rowSize ?? theme.length("--avatar-size", 28)
   const label = overflowCount ? overflowText(overflowCount) : null
   // The gradient draws a person, not a count: `+N` keeps a flat fill (`variant="gradient"`'s the soft one)
   const gradient = (variant === "gradient" || gradientProp) && !label
@@ -400,6 +401,9 @@ const COUNT_EM = 0.635
  * the middle of what shows of it. Not part of the API.
  */
 const AvatarUnderContext = createContext(0)
+
+/** The size a row gives the avatars in it with no size of their own (a person row's picture). Not exported from the package. */
+export const AvatarSizeContext = createContext<number | null>(null)
 
 /**
  * The circle that cuts an avatar, in its own points (the one before it in a see-through AvatarGroup, grown by the

@@ -16,7 +16,7 @@ import type { FontWeightName, Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, TextColorProvider, type TextProps } from "../Text/Text"
 
-export type BadgeColor = "secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution"
+export type BadgeColor = "secondary" | "accent" | "success" | "danger" | "warning" | "info" | "discovery" | "caution" | "record"
 export type BadgeVariant = "solid" | "soft" | "outline" | "counter" | "label"
 export type BadgeSize = "sm" | "md" | "lg" | "xl"
 
@@ -145,7 +145,7 @@ type BadgeMaterial = "flat" | "glass" | "clear"
 export function labelBadgeColors(theme: Theme, color: BadgeColor, material: BadgeMaterial = "flat") {
   const dark = theme.scheme === "dark"
   const quiet = color === "secondary"
-  const solid = quiet ? null : { background: theme.color(`--color-background-${color}-solid`), text: theme.color(`--color-text-${color}-solid`, "#FFFFFF") }
+  const solid = quiet ? null : color === "record" ? recordSolid(theme) : { background: theme.color(`--color-background-${color}-solid`), text: theme.color(`--color-text-${color}-solid`, "#FFFFFF") }
   if (material === "clear" && quiet) {
     return {
       background: theme.isAndroid ? androidClearFill(theme) : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"),
@@ -162,7 +162,13 @@ export function labelBadgeColors(theme: Theme, color: BadgeColor, material: Badg
   }
 }
 
+/** A recording's badge: the platform's record red (`theme.colors.record`) under white words, in both schemes. */
+function recordSolid(theme: Theme) {
+  return { background: theme.colors.record, text: theme.color("--color-text-record-solid", "#FFFFFF") }
+}
+
 export function counterBadgeColors(theme: Theme, color: BadgeColor) {
+  if (color === "record") return { ...recordSolid(theme), border: undefined }
   const tone = color === "secondary" ? "accent" : color
   return { background: theme.color(`--color-background-${tone}-solid`), text: theme.color(`--color-text-${tone}-solid`, "#FFFFFF"), border: undefined }
 }
@@ -170,6 +176,13 @@ export function counterBadgeColors(theme: Theme, color: BadgeColor) {
 export function badgeColors(theme: Theme, variant: BadgeVariant, color: BadgeColor) {
   if (variant === "counter") return counterBadgeColors(theme, color)
   if (variant === "label") return labelBadgeColors(theme, color)
+  // A recording's red: solid, its soft fill the red at 15% under the red, its outline the red
+  if (color === "record") {
+    const red = theme.colors.record
+    if (variant === "solid") return { ...recordSolid(theme), border: undefined }
+    if (variant === "outline") return { background: "transparent", text: red, border: red }
+    return { background: withAlpha(red, 0.15), text: red, border: undefined }
+  }
   // The accent has a solid and a soft step and one text color (styles' accent tokens): soft on the soft fill, the
   // outline's text and line in that text color
   if (color === "accent") {
