@@ -159,6 +159,7 @@ export function ProbesScreen() {
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
   const [timer, setTimer] = useState(1)
+  const [dense, setDense] = useState(40)
   const [theme, setTheme] = useState("Light")
   // Selects at a row's end: the picks written as labels, options in groups, and the pickers in a sheet
   const [alerts, setAlerts] = useState(["messages"])
@@ -252,6 +253,10 @@ export function ProbesScreen() {
           aria-label="Timer"
           testID="timer"
         />
+      </List>
+      {/* Ticks too dense for a dot each: the plain track */}
+      <List testID="dense-ticks-list">
+        <Slider min={0} max={100} step={0.01} ticks value={dense} onChange={setDense} aria-label="Fine" testID="dense-ticks" />
       </List>
       <ListStack gap={10} testID="stack">
         <List testID="stack-a">

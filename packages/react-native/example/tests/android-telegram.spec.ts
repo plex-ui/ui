@@ -904,6 +904,7 @@ for (const platform of ["android", "ios"] as const) {
   test(`a system prompt's permission draws its group's Material icon on Android, none on iOS (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const starts = { notifications: "M200-200q-17", location: "M480-107q-14", camera: "M480-260q75" } as const
+    const inks: string[] = []
     for (const [permission, start] of Object.entries(starts) as [keyof typeof starts, string][]) {
       await page.getByTestId(`open-permission-${permission}`).scrollIntoViewIfNeeded()
       await page.getByTestId(`open-permission-${permission}`).click()
@@ -913,6 +914,10 @@ for (const platform of ["android", "ios"] as const) {
       if (platform === "android") {
         await expect(icon).toHaveCount(1)
         await expect.poll(async () => Math.round((await icon.locator("xpath=ancestor::*[local-name()='svg'][1]").boundingBox())!.width)).toBe(32)
+        // In the primary, as each group's icon (Codex on 0.182.0: the camera's drew in SVG's black)
+        const ink = await icon.evaluate((node) => getComputedStyle(node).fill)
+        expect(ink).not.toBe("rgb(0, 0, 0)")
+        inks.push(ink)
         // Nothing else stands for it: no other permission's icon
         for (const [other, its] of Object.entries(starts)) if (other !== permission) await expect(dialog.locator(`path[d^="${its}"]`)).toHaveCount(0)
       } else {
@@ -921,6 +926,7 @@ for (const platform of ["android", "ios"] as const) {
       await page.getByTestId("permission-deny").click()
       await expect(page.getByTestId("permission-deny")).toHaveCount(0)
     }
+    expect(new Set(inks).size).toBeLessThanOrEqual(1)
   })
 }
 
@@ -1519,4 +1525,31 @@ test("Android's stepped slider is Telegram's: a cell of 74, 6 dots on a 2 line 4
   // A List's footer stands under the cell
   const footer = (await page.getByTestId("timer-list").getByText("The photo goes once it has been seen this long").boundingBox())!
   expect(footer.y).toBeGreaterThanOrEqual(look.box.y + look.box.height - 0.5)
+})
+
+// Steps too dense for a dot each (10,000 of them) keep Android's plain track, not a view per step (Codex on 0.182.0)
+test("Android's stepped slider keeps the plain track when its steps are too many for a dot each", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const dense = page.getByTestId("dense-ticks")
+  await dense.scrollIntoViewIfNeeded()
+  await expect(dense).toBeVisible()
+  await expect(dense.getByTestId("slider-step-dot")).toHaveCount(0)
+  await expect(dense.getByTestId("slider-step-line")).toHaveCount(0)
+  await expect(page.getByTestId("timer").getByTestId("slider-step-dot")).toHaveCount(5)
+})
+
+// Android's bottom bar's long menu, opened up and listed from its button, starts at its foot: Note 1 by the button, as
+// iOS's (Codex on 0.182.0: it opened on the templates)
+test("Android's long menu opened up starts at its foot, its first item by the button", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("bar-menus-open").click()
+  await page.getByTestId("bar-menu-br").click()
+  const menu = page.getByRole("menu", { name: "Compose" })
+  await expect(menu).toBeVisible()
+  await page.waitForTimeout(700)
+  const panel = await menu.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+  const first = await menu.getByText("Note 1", { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect)
+  expect(first.bottom).toBeLessThan(panel.bottom + 1)
+  expect(first.top).toBeGreaterThan(panel.bottom - 80)
+  await expect(menu.getByText("Note 1", { exact: true })).toBeInViewport()
 })

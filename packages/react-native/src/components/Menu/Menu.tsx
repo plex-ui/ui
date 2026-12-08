@@ -1,5 +1,5 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from "react"
-import { Animated, Easing, I18nManager, Keyboard, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
+import { Animated, Easing, I18nManager, Keyboard, PanResponder, Platform, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useDrawnSearchKeys, useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { keyboardTiming } from "../SystemKeyboard/SystemKeyboard"
@@ -618,7 +618,7 @@ function nearestFirst(children: ReactNode, path = ""): ReactNode[] {
  * A long menu scrolls inside the screen. One listed from its button (opened up) starts at its foot, its first item
  * nearest the button, as UIKit shows a long menu's first items wherever they stand.
  */
-function MenuScroll({ fromFoot, children }: { fromFoot: boolean; children: ReactNode }) {
+function MenuScroll({ fromFoot, children, style, onLayout }: { fromFoot: boolean; children: ReactNode; style?: StyleProp<ViewStyle>; onLayout?: (event: LayoutChangeEvent) => void }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   // Its own height and its content's, as they come: it goes to its foot once, when it first runs past the screen or
   // learns it opened up (its place is known once it is measured, after both heights came)
@@ -636,9 +636,12 @@ function MenuScroll({ fromFoot, children }: { fromFoot: boolean; children: React
   return (
     <ScrollView
       ref={scroll}
-      style={styles.scroll}
+      style={style ?? styles.scroll}
       bounces={false}
-      onLayout={(event) => place({ own: event.nativeEvent.layout.height })}
+      onLayout={(event) => {
+        place({ own: event.nativeEvent.layout.height })
+        onLayout?.(event)
+      }}
       onContentSizeChange={(_, height) => place({ content: height })}
     >
       {children}
@@ -1495,23 +1498,24 @@ function swipeBackGesture(swipe: Animated.Value) {
   }
 }
 
-type PageProps = { children: ReactNode; width?: number; minWidth: number; maxWidth: number; maxHeight: number; onSize: (size: Size) => void; style?: StyleProp<ViewStyle> }
+type PageProps = { children: ReactNode; width?: number; minWidth: number; maxWidth: number; maxHeight: number; onSize: (size: Size) => void; style?: StyleProp<ViewStyle>; fromFoot?: boolean }
 
 /**
  * A page of an Android popup: its rows in a plain View, measured (a ScrollView does not tell its parent its width),
  * and in a ScrollView at the width they took when they are taller than the screen. It reports its size.
  */
-function AndroidPage({ children, width, minWidth, maxWidth, maxHeight, onSize, style }: PageProps) {
+function AndroidPage({ children, width, minWidth, maxWidth, maxHeight, onSize, style, fromFoot = false }: PageProps) {
   const [natural, setNatural] = useState<Size | null>(null)
   if (natural != null && natural.height > maxHeight) {
+    // Listed from its button (opened up, its first item nearest the button), a long page starts at its foot
     return (
-      <ScrollView
+      <MenuScroll
+        fromFoot={fromFoot}
         style={[styles.androidPage, { width: natural.width, height: maxHeight }, style]}
-        bounces={false}
         onLayout={(event) => onSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
       >
         {children}
-      </ScrollView>
+      </MenuScroll>
     )
   }
   return (
@@ -1643,6 +1647,9 @@ function AndroidMenuSurface({ open, anchor, row: given, header = false, hold = f
     : cramped
       ? Math.max(0, barOver ? window.height - bottomEdge - onElement : onElement - topEdge)
       : Math.max(roomUnder, roomOver)
+  // A lifted element's submenu takes the room under it, as its menu does: taller, it would cover the element and its bar
+  // (Codex on 0.182.0)
+  const subMaxHeight = lifts ? Math.max(0, window.height - bottomEdge - rowUnder) : maxHeight
   const barWidth = barSize?.width ?? 0
   const barCentre = bar ? row.box.x + row.box.width / 2 : 0
   const barStart = !bar ? 0 : barCentre < window.width / 3 ? row.box.x : barCentre > (window.width * 2) / 3 ? row.box.x + row.box.width - barWidth : barCentre - barWidth / 2
@@ -1950,7 +1957,7 @@ function AndroidMenuSurface({ open, anchor, row: given, header = false, hold = f
                     ]}
                   >
                     <CascadeContext.Provider value={cascade}>
-                      <AndroidPage key={openings} width={morphing ? size.width : width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={(measured) => setSize(sameSize(measured))} style={header ? styles.androidHeaderPage : undefined}>
+                      <AndroidPage key={openings} width={morphing ? size.width : width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} fromFoot={items !== children} onSize={(measured) => setSize(sameSize(measured))} style={header ? styles.androidHeaderPage : undefined}>
                         <SurfaceContext.Provider value={surface}>{groupLabels(items)}</SurfaceContext.Provider>
                       </AndroidPage>
                     </CascadeContext.Provider>
@@ -1965,7 +1972,7 @@ function AndroidMenuSurface({ open, anchor, row: given, header = false, hold = f
                       pointerEvents="box-none"
                       style={[styles.androidSubPage, startEdge, { width: maxWidth, transform: [{ translateX: swipe.interpolate({ inputRange: [0, 1], outputRange: [span || window.width, 0] }) }] }]}
                     >
-                      <AndroidPage width={width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={onSubSize} style={[{ backgroundColor: background }, header ? styles.androidHeaderPage : null]}>
+                      <AndroidPage width={width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={subMaxHeight} onSize={onSubSize} style={[{ backgroundColor: background }, header ? styles.androidHeaderPage : null]}>
                         {subItems}
                       </AndroidPage>
                     </Animated.View>

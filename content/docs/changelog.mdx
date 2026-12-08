@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.182.1 (2026-12-09)
+
+### Fixed
+
+- **Android's stepped slider with steps too many for a dot each** ([Slider](/react-native/components/slider)): `ticks` over 10,000 steps (`step={0.01}` over 0 to 100) drew a dot and a line for each; past 20 steps the slider keeps Android's plain track. Found by Codex on 0.182.0.
+- **A lifted element's submenu covered it** ([ContextMenu](/react-native/components/context-menu)): on Android, a submenu taller than its menu under a lifted message stood over the message and its reactions; it now takes the room under them and scrolls. Found by Codex on 0.182.0.
+- **Android's long menu opened up started at its far end** ([Menu](/react-native/components/menu)): a menu listed from its button that scrolls now opens at its foot, its first item by the button, as iOS's. Found by Codex on 0.182.0.
+- **The camera's permission icon in its color** ([Dialog](/react-native/components/dialog)): `permission="camera"` drew its icon in black, not the primary, on Android. Found by Codex on 0.182.0.
+
 ## @plexui/react-native 0.182.0 (2026-12-08)
 
 ### Added

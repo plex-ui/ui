@@ -54,7 +54,8 @@ type SliderBaseProps = {
    * Telegram's stepped slider (its SlideChooseView, STEP_CELL): a 2dp line in the switch's track color, the part passed
    * in the range's color, broken 2 either side of a 6 dot at each step, the dot the color of its side, a 12 thumb with
    * a 24 halo at 31% while held, gliding 60ms to each step; with `marks` the words 13 in the gray text, the chosen one
-   * in the accent's words, their baseline 20 over the line, and in a List's cell Telegram's 74 with 22 at the sides.
+   * in the accent's words, their baseline 20 over the line, and in a List's cell Telegram's 74 with 22 at the sides. Up to
+   * 20 steps: more keep Android's plain track.
    *
    * An array of values puts iOS's dot at those values only, as Settings' Balance marks its ends and its middle under
    * a slider of fine steps; they draw the dots and do not hold the thumb (Android draws none). @default false
@@ -119,6 +120,8 @@ const ANDROID_TRACK = 3
  */
 const STEP_CELL = { height: 74, side: 22, baseline: 28, track: 48, dot: 6, gap: 2, line: 2, thumb: 12, halo: 24, haloAlpha: 80 / 255 } as const
 /** Where Roboto's baseline stands under the top of a line of `size` on `lineHeight`. */
+/** The most steps Telegram's stepped cell draws a dot each for: about 15 apart on a phone's track. */
+const STEP_CELL_MOST = 20
 const robotoBaseline = (lineHeight: number, size: number) => (lineHeight - size * (2400 / 2048)) / 2 + size * (1900 / 2048)
 /**
  * The slider: a thumb glides to its new place in 60ms (an ease-out, cubic-bezier(0, 0, 0.58, 1)) on a stepped track
@@ -211,7 +214,9 @@ export function Slider(props: SliderProps) {
   const gap = props.range === true ? (props.minStepsBetweenThumbs ?? 0) * step : 0
   // Android's slider of whole steps is Telegram's stepped one (STEP_CELL): its first and last dots stand 3 in
   const stepTotal = step > 0 ? (max - min) / step : 0
-  const stepCell = android && !vertical && props.range !== true && props.ticks === true && Math.round(stepTotal) >= 1 && Math.abs(stepTotal - Math.round(stepTotal)) < 1e-6
+  // Telegram's cell is a few choices: steps too many for a dot each (past STEP_CELL_MOST) keep the plain track (Codex on 0.182.0)
+  const stepCell =
+    android && !vertical && props.range !== true && props.ticks === true && Math.round(stepTotal) >= 1 && Math.round(stepTotal) <= STEP_CELL_MOST && Math.abs(stepTotal - Math.round(stepTotal)) < 1e-6
   // The thumb's length along the track: its center runs from half of it to the end less half of it, as UISlider and
   // Android keep it on the track (Android's 32dp selector; the stepped one's end dots)
   const thumb = stepCell ? STEP_CELL.dot : android ? 32 : theme.length("--slider-thumb-width", 38)
