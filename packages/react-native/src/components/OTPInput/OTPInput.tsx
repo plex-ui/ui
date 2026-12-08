@@ -78,9 +78,12 @@ const sameCells = (a: string[], b: string[]) => a.length === b.length && a.every
  * The digits typed into a cell that held `old`: a cell keeps its digit until the new one replaces it, so the field
  * holds the old digit and the typed ones, before or after it as the caret stood.
  */
-function typedInto(text: string, old: string): string {
+function typedInto(text: string, old: string, length: number): string {
   const digits = text.replace(/\D/g, "")
   if (!old || digits.length < 2) return digits
+  // A whole code replaces the cell's digit (an autofill or the keyboard's offer sets the value); typed or pasted beside
+  // it, the digit stays out of what was typed
+  if (length > 2 && digits.length === length) return digits
   if (digits.startsWith(old)) return digits.slice(old.length)
   if (digits.endsWith(old)) return digits.slice(0, -old.length)
   return digits
@@ -331,7 +334,7 @@ export function OTPInput({
   const handleChangeText = (index: number, text: string) => {
     if (disabled) return
     const current = shown.current
-    const typed = typedInto(text, current[index])
+    const typed = typedInto(text, current[index], length)
     const nextDigits = [...current]
     if (!typed) {
       nextDigits[index] = ""

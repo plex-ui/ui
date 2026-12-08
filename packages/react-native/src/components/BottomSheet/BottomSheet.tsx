@@ -16,7 +16,9 @@ import { BarBackdrop, SoftBarBottomEdge, SoftBottomEdge } from "../../internal/B
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { withAlpha } from "../../theme/material"
 import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
-import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
+import { BarFieldContext, BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
+import { IconButton } from "../IconButton/IconButton"
+import SearchLg from "../../icons/plex/SearchLg"
 import { NavigationButton } from "../NavigationButton/NavigationButton"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { isIconElement } from "../../internal/leadingPicture"
@@ -186,10 +188,12 @@ export type BottomSheetToolbarProps = {
    * Where the search stands. "bottom": at the sheet's foot, as iOS 26's `.searchable` over a list in a sheet. "top":
    * under the sheet's bar, as iOS 27.2's `.searchable(placement: .navigationBarDrawer(displayMode: .always))`: the field
    * 44 tall, 10 under the bar's row and in line with Close, the content scrolling under both into one soft edge; while
-   * active the bar goes and the field rises into its row, the X 10.67 after it. Android sets it at the top of the
-   * content either way. @default "bottom"
+   * active the bar goes and the field rises into its row, the X 10.67 after it. Android searches from the sheet's bar
+   * either way (see `BottomSheet.Toolbar`). @default "bottom"
    */
   placement?: "bottom" | "top"
+  /** Android: the accessible name of the magnifier at the bar's end that opens the search. @default "Search" */
+  searchLabel?: string
   /**
    * The edge across the sheet under a bar at its foot while rows run on under it (iOS). `"soft"`: iOS 26's soft edge,
    * the rows blurred and faded into the sheet's color behind the controls. `"none"`: no edge; the rows stay sharp up to
@@ -206,9 +210,13 @@ export type BottomSheetToolbarProps = {
  * only while rows run on under the field, not in a sheet whose rows end over it); the field stands
  * 28 from the sheet's sides and 28 over the screen's edge, and over the keyboard 8 from the sides and 7 over it, an
  * ending X 12 after it (iOS 27.2). In a sheet as tall as its content the sheet keeps the height it had at its fullest,
- * so a query that leaves fewer rows does not move the field. On Android the search stands at the top of the content,
- * under the sheet's title, as Material's. With `placement="top"` it stands under the sheet's bar instead (iOS 27.2's
- * search in the navigation bar's drawer). A child of `BottomSheet` or of a `BottomSheet.Page`, which lays it out.
+ * so a query that leaves fewer rows does not move the field. With `placement="top"` it stands under the sheet's bar
+ * instead (iOS 27.2's search in the navigation bar's drawer). On Android a sheet with a bar searches from it, as a
+ * screen's bar does (Telegram's location sheet): a magnifier at the bar's end; pressed, the bar's row turns into the
+ * field (the bar's 46dp capsule, its words 18 in, no magnifier of its own), which takes the focus, after the
+ * `Toolbar.Trailing` close in the bar's leading place, which ends the search; the list stays where it stands. The search
+ * stays open while `active`. A sheet with no bar stands the field at the top of its content. A child of `BottomSheet`
+ * or of a `BottomSheet.Page`, which lays it out.
  */
 function BottomSheetToolbar(_: BottomSheetToolbarProps) {
   return null
@@ -837,6 +845,22 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
   // (69 in all). Content scrolled under it shows through the sheet's color at
   // 63% over a light blur, let go over its last 32dp (12 past the bar), with no line
   const barItem = useMemoBarItem(background)
+  // Android: the search of the sheet's bar (BottomSheet.Toolbar) opens from a magnifier at the bar's end, as a screen's
+  // bar search (Telegram's location sheet, ChatAttachAlertLocationLayout): open, the bar's row is the field after the
+  // search's close. A search active (its field focused, or holding a query) stays open; one ended closes
+  const barSearch = android && bar && toolbar != null
+  const searchActive = toolbar?.props.active === true
+  const [searchTapped, setSearchTapped] = useState(false)
+  const [wasActive, setWasActive] = useState(searchActive)
+  if (wasActive !== searchActive) {
+    setWasActive(searchActive)
+    if (!searchActive) setSearchTapped(false)
+  }
+  const searchOpen = barSearch && (searchActive || searchTapped)
+  const searchParts = useMemo(() => (barSearch ? searchPartsOf(toolbar.props.children) : null), [barSearch, toolbar])
+  // The field opened by the magnifier takes the focus as it comes; one open on a query does not
+  const focusOnOpen = searchTapped && !searchActive
+  const searchField = useMemo(() => ({ height: 46, raised: scrolled, canvas: background, opened: { focus: focusOnOpen } }), [scrolled, background, focusOnOpen])
   // iOS: the bar's 44 circles, its confirm the prominent one
   const iosBarItem = useMemo(() => iosBarItemStyle(closeSize, background), [closeSize, background])
   // A screen under another takes no touch and is not read; one in a move takes no touch
@@ -900,16 +924,48 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
     bar ? (
       <Animated.View {...reach} onStartShouldSetResponderCapture={frame.chrome} onLayout={(event) => (setBarWidth(event.nativeEvent.layout.width), setAndroidBarHeight(Math.max(ANDROID_BAR_HEIGHT, event.nativeEvent.layout.height)))} style={[styles.androidBar, { paddingHorizontal: androidInline }, motion]}>
         <SheetBarFade fill={background} shown={scrolled} corners={topCorners} />
-        <Animated.View style={[styles.androidCircle, { width: leadingWidth(46, androidInline, 6) }, items?.leading]}>
-          {leading ? <BarItemContext.Provider value={barItem}>{leading}</BarItemContext.Provider> : null}
-        </Animated.View>
-        <View style={styles.androidHeading}>
-          {title == null ? null : <Text nativeID={titleId} accessibilityRole="header" weight="medium" align="center" numberOfLines={2} color={m.onSurface} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
-            {title}
-          </Text>}
-        </View>
-        {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle */}
-        <Animated.View onLayout={onTrailingLayout} style={[styles.androidTrailing, items?.trailing]}>{action ? <BarItemContext.Provider value={barItem}>{action}</BarItemContext.Provider> : null}</Animated.View>
+        {searchOpen && searchParts ? (
+          // The search's close where the bar's leading item stood, the field across the rest of the row: one toolbar,
+          // so a focus moving from the field to its close (a press on it in a browser) keeps the search
+          <View accessibilityRole="toolbar" style={styles.androidSearchRow}>
+            <Animated.View style={[styles.androidCircle, items?.leading]}>
+              <BarItemContext.Provider value={barItem}>
+                {searchParts.end ?? <NavigationButton action="close" onPress={() => setSearchTapped(false)} />}
+              </BarItemContext.Provider>
+            </Animated.View>
+            <View style={styles.androidSearch}>
+              <BarFieldContext.Provider value={searchField}>{searchParts.field}</BarFieldContext.Provider>
+            </View>
+          </View>
+        ) : (
+          <>
+            <Animated.View style={[styles.androidCircle, { width: leadingWidth(46, androidInline, 6) }, items?.leading]}>
+              {leading ? <BarItemContext.Provider value={barItem}>{leading}</BarItemContext.Provider> : null}
+            </Animated.View>
+            <View style={styles.androidHeading}>
+              {title == null ? null : <Text nativeID={titleId} accessibilityRole="header" weight="medium" align="center" numberOfLines={2} color={m.onSurface} style={{ fontSize: titleType.fontSize, lineHeight: titleType.lineHeight }}>
+                {title}
+              </Text>}
+            </View>
+            {/* The trailing action takes its own width: Android's confirm is a word on a pill, wider than a circle; the
+                search's magnifier stands before it */}
+            <Animated.View onLayout={onTrailingLayout} style={[styles.androidTrailing, barSearch && action ? styles.androidTrailingRow : null, items?.trailing]}>
+              {barSearch || action ? (
+                <BarItemContext.Provider value={barItem}>
+                  {barSearch ? (
+                    <IconButton
+                      icon={<SearchLg />}
+                      accessibilityLabel={toolbar?.props.searchLabel ?? "Search"}
+                      onPress={() => setSearchTapped(true)}
+                      testID={toolbar?.props.testID ? `${toolbar.props.testID}-open` : undefined}
+                    />
+                  ) : null}
+                  {action}
+                </BarItemContext.Provider>
+              ) : null}
+            </Animated.View>
+          </>
+        )}
       </Animated.View>
     ) : bleed || backdrop ? null : (
       <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidGrip} />
@@ -1135,8 +1191,8 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
             mediaTestID={mediaTestID}
           />
         ) : null}
-        {/* Android: a search at the top of the content, under the sheet's title, as Material's */}
-        {android && toolbar ? (
+        {/* Android with no bar: a search at the top of the content (with a bar it opens from the bar) */}
+        {android && toolbar && !bar ? (
           <View testID={toolbar.props.testID} style={styles.androidToolbar}>
             <Toolbar placement="top" background="none" safeArea={false} canvasColor={background} style={ANDROID_TOOLBAR}>
               {toolbar.props.children}
@@ -2139,6 +2195,18 @@ const ITEMS_AWAY = { leading: { opacity: 0 }, trailing: { opacity: 0 } }
 const PAGE_FOCUS = { outlineWidth: 0, outlineStyle: "none" as "solid" }
 
 /** The item of an Android sheet's bar: a 46dp glass circle solved against the sheet's color. */
+/** A sheet's search bar's parts: its field (a `Toolbar.Content`'s), and its close (a `Toolbar.Trailing`'s) */
+function searchPartsOf(children: ReactNode): { field: ReactNode; end: ReactNode | null } {
+  let field: ReactNode = null
+  let end: ReactNode | null = null
+  for (const child of flattenChildren(children)) {
+    if (!isValidElement<{ children?: ReactNode }>(child)) continue
+    if (child.type === Toolbar.Content) field = child.props.children
+    else if (child.type === Toolbar.Trailing) end = child.props.children ?? null
+  }
+  return { field, end }
+}
+
 function useMemoBarItem(canvas: string): BarItemStyle {
   return useMemo(() => ({ height: 46, fontSize: 15, lineHeight: 20, weight: "medium", prominentWeight: "medium", iconSize: 24, gutter: 16, canvas }), [canvas])
 }
@@ -2202,6 +2270,9 @@ const styles = StyleSheet.create({
   androidCircle: { width: 46, height: 46 },
   androidTrailing: { minWidth: 46, height: 46, alignItems: "flex-end", justifyContent: "center" },
   androidHeading: { flex: 1, minWidth: 0, alignItems: "center", justifyContent: "center" },
+  androidSearch: { flex: 1, minWidth: 0, justifyContent: "center" },
+  androidSearchRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  androidTrailingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   // The grip's room over a sheet's content with no bar: 12 over it, its 4 and 4 under it
   androidGrip: { height: 20 },
   androidGripOver: { position: "absolute", top: 12, start: 0, end: 0, alignItems: "center", zIndex: 2 },

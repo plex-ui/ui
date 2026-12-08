@@ -490,7 +490,7 @@ export function hasCheckedItems(children: ReactNode): boolean {
 }
 MenuContent.displayName = "Menu.Content"
 
-/** Some item draws an icon (a row draws one only when its `icon` is truthy): its words then start after it (62 in). */
+/** Some item draws an icon (a row draws one only when its `icon` is truthy): its words then start after it (61 in). */
 function hasIconItems(children: ReactNode): boolean {
   return Children.toArray(children).some((child) =>
     isValidElement<{ icon?: ReactNode; children?: ReactNode }>(child)
@@ -507,7 +507,7 @@ const LabelIconsContext = createContext(false)
 
 /**
  * The items with each Menu.Label told whether its own group, the items up to the next label or separator, draws icons:
- * on Android a label stands on its items' line of words, 18 in, or 62 after their icons.
+ * on Android a label stands on its items' line of words, 18 in, or 61 after their icons.
  */
 function groupLabels(children: ReactNode): ReactNode {
   const items = flattenChildren(children)
@@ -2326,7 +2326,7 @@ export function MenuLabel({ children }: { children: ReactNode }) {
   const icons = useContext(LabelIconsContext)
   if (theme.isAndroid) {
     // Android's text in a popup: the dialog's text color, 8 above and under it, on the items' words' line (18 in, or
-    // 62 after their icons)
+    // 61 after their icons)
     return (
       <CascadeRow>
         <View style={[styles.androidLabel, icons ? styles.androidLabelIcons : null]}>
@@ -2736,6 +2736,9 @@ export function MenuAccessoryItem({ children, onPress, accessibilityLabel, selec
   )
 }
 
+/** Android: the words 19 after an item's 24dp icon, 61 in as Telegram's */
+const ANDROID_ICON_GAP = 19
+
 const styles = StyleSheet.create({
   accessory: { position: "absolute", flexDirection: "row", alignItems: "center" },
   accessoryRow: { flexDirection: "row", alignItems: "center" },
@@ -2768,8 +2771,8 @@ const styles = StyleSheet.create({
   androidSubPage: { position: "absolute", top: 0, alignItems: "flex-start" },
   gone: { opacity: 0 },
   androidItem: { minHeight: 48, flexDirection: "row", alignItems: "center", paddingHorizontal: 18, paddingVertical: 6, outlineWidth: 0, outlineStyle: "none" as "solid" },
-  // The 24dp icon at 18, the text 20 after it (62 in)
-  androidIcon: { width: 24, marginEnd: 20, alignItems: "center" },
+  // The 24dp icon at 18, the text 19 after it: 61 in, Telegram's ActionBarMenuSubItem (its text at 43 from the 18)
+  androidIcon: { width: 24, marginEnd: ANDROID_ICON_GAP, alignItems: "center" },
   // A chosen option's check at the end: a 24dp column 18 after the text (the 26 glyph box centered on it)
   androidTrailCheck: { width: 24, marginStart: 18, alignItems: "center", justifyContent: "center" },
   // The submenu arrow: 24dp at the end, the text 8 before it
@@ -2777,7 +2780,7 @@ const styles = StyleSheet.create({
   androidSeparator: { height: 8 },
   androidLabel: { paddingHorizontal: 18, paddingVertical: 8 },
   // The words of items with icons: the icon's 24 at 18 and 20 after it
-  androidLabelIcons: { paddingStart: 18 + 24 + 20 },
+  androidLabelIcons: { paddingStart: 18 + 24 + ANDROID_ICON_GAP },
   iosItem: { flexDirection: "row", alignItems: "center", borderCurve: "continuous" },
   // The check column (13), 8.5 before the label (6 of the row gap and 2.5): the label stands 27.5 in, as `--menu-check-label-inset`
   check: { alignItems: "center", overflow: "visible" },

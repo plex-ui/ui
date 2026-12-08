@@ -214,6 +214,9 @@ for (const platform of ["ios", "android"] as const) {
     await page.getByTestId("kbd-code-open").scrollIntoViewIfNeeded()
     await page.getByTestId("kbd-code-open").click()
     const cells = page.getByTestId("kbd-otp").locator("input")
+    // A code there already: the offered one replaces it whole, even from a cell whose digit ends it (the third, 3)
+    await cells.nth(0).fill("123456")
+    await expect(page.getByTestId("kbd-done")).toHaveText("123456")
     await cells.nth(2).click()
     const code = page.getByTestId("keyboard-code")
     await expect(code).toContainText("482913")
@@ -299,4 +302,15 @@ test("keys that do not rise stand up in the frame the field takes focus, their i
   await expect(page.getByTestId("keyboard")).toHaveCount(0)
   const all = await rise()
   expect(all.slice(up.length).filter((value) => value > 1 && value < height - 1).length).toBeGreaterThan(3)
+})
+
+// A hidden keyboard mounted with a mirrored one holds the page: the mirror's hold before its claim gives way to it, no
+// keys drawn and no inset
+test("a mirrored keyboard mounted with a hidden one draws no keys and publishes no inset", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("kbd-mirror-hidden").scrollIntoViewIfNeeded()
+  await page.getByTestId("kbd-mirror-hidden").click()
+  await expect(page.getByTestId("kbd-probe")).toBeVisible()
+  await expect.poll(async () => page.getByTestId("keyboard").count()).toBe(0)
+  await expect(page.getByTestId("kbd-inset")).toHaveText("0")
 })

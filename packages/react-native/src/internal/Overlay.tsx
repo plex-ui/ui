@@ -479,7 +479,7 @@ export function glassOpacity(progress: Animated.Value, open: boolean) {
 /** The scrim of Material's modal surfaces: `scrim` at 32%. */
 export const MATERIAL_SCRIM = "rgba(0, 0, 0, 0.32)"
 /** Android's dims: black at 50% behind an alert, at 20% behind a sheet. */
-export const ANDROID_DIM = { dialog: "rgba(0, 0, 0, 0.5)", sheet: "rgba(0, 0, 0, 0.2)" }
+export const ANDROID_DIM = { dialog: "rgba(0, 0, 0, 0.5)", sheet: "rgba(0, 0, 0, 0.2)", prompt: "rgba(0, 0, 0, 0.6)" }
 /** The dim behind an iOS alert or sheet: `--dialog-mobile-scrim`, 20% black in light and 50% in dark, as native iOS 26. */
 export const iosDim = (theme: Theme) => theme.color("--dialog-mobile-scrim", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.5)" : "rgba(0, 0, 0, 0.2)")
 

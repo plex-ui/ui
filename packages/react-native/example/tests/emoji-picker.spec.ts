@@ -55,11 +55,44 @@ test("iOS: the search stands in the bar's drawer, the grid 8 a row of 40 in rows
   expect(await label(page, 1, 0)).toBe("Grinning face")
 })
 
-test("Android: the search at the top of the content under the title, the grid 8 square columns", async ({ page }) => {
+test("Android: the search opens from the bar's magnifier, the bar's row its field after the X; the grid 8 square columns", async ({ page }) => {
   await openPicker(page, "android")
   const close = (await page.getByRole("button", { name: "Close", exact: true }).boundingBox())!
-  const field = (await page.getByTestId("chat-emoji-field").boundingBox())!
-  expect(field.y).toBeGreaterThan(close.y + close.height)
+  // No field until the magnifier at the bar's end opens one, in line with Close, 12 from the sheet's side
+  await expect(page.getByTestId("chat-emoji-field")).toHaveCount(0)
+  const magnifier = page.getByTestId("chat-emoji-search-open")
+  const glass = (await magnifier.boundingBox())!
+  const panel = (await sheet(page).boundingBox())!
+  expect(glass.width).toBeCloseTo(46, 0)
+  expect(glass.y + glass.height / 2).toBeCloseTo(close.y + close.height / 2, 0)
+  expect(panel.x + panel.width - (glass.x + glass.width)).toBeCloseTo(12, 0)
+  await magnifier.click()
+  // The bar's row is the field now: the title gone, the X where Close stood, the field the bar's 46 capsule across
+  // the rest of the row, focused, its words 18 in with no magnifier of its own
+  const field = page.getByTestId("chat-emoji-field")
+  const words = field.locator("input")
+  await expect(words).toBeFocused()
+  await expect(sheet(page).getByRole("heading", { name: "Emoji", exact: true })).toHaveCount(0)
+  const cancel = (await page.getByRole("button", { name: "Cancel", exact: true }).boundingBox())!
+  expect(cancel.x).toBeCloseTo(close.x, 0)
+  expect(cancel.y).toBeCloseTo(close.y, 0)
+  // The capsule is the field's box; the words' input inside it
+  const capsule = await field.evaluate((box) => {
+    const outer = box.getBoundingClientRect()
+    const input = box.querySelector("input")!
+    return { x: outer.x, right: outer.right, y: outer.y, height: outer.height, text: input.getBoundingClientRect().x - outer.x, glyphs: box.querySelectorAll("svg").length }
+  })
+  expect(capsule.height).toBeCloseTo(46, 0)
+  expect(capsule.y + capsule.height / 2).toBeCloseTo(close.y + close.height / 2, 0)
+  expect(capsule.x - (cancel.x + cancel.width)).toBeCloseTo(6, 0)
+  expect(panel.x + panel.width - capsule.right).toBeCloseTo(12, 0)
+  expect(capsule.text).toBeCloseTo(18, 0)
+  expect(capsule.glyphs).toBe(0)
+  // The X ends the search: the bar back, its title and its magnifier
+  await page.getByRole("button", { name: "Cancel", exact: true }).click()
+  await expect(field).toHaveCount(0)
+  await expect(sheet(page).getByRole("heading", { name: "Emoji", exact: true })).toBeVisible()
+  await expect(magnifier).toBeVisible()
   const grid = (await page.getByTestId("chat-emoji-grid").boundingBox())!
   const first = (await sheet(page).locator('[data-emoji="1:0"]').boundingBox())!
   const next = (await sheet(page).locator('[data-emoji="2:0"]').boundingBox())!
@@ -88,7 +121,9 @@ for (const platform of ["ios", "android"] as const) {
 
   test(`a search finds the emoji its words begin a word of, in one grid; the X ends it (${platform})`, async ({ page }) => {
     await openPicker(page, platform)
-    await page.getByTestId("chat-emoji-field").click()
+    // Android opens it from the bar's magnifier, the field taking the focus
+    if (platform === "android") await page.getByTestId("chat-emoji-search-open").click()
+    else await page.getByTestId("chat-emoji-field").click()
     await page.keyboard.type("cat")
     const found = ALL.filter(([, name]) => name.toLowerCase().split(/[\s\-_,.:;()&]+/).some((word) => word.startsWith("cat")))
     await expect(cells(page)).toHaveCount(found.length)
@@ -105,7 +140,9 @@ for (const platform of ["ios", "android"] as const) {
     await page.keyboard.type(" grin")
     await expect(cells(page)).toHaveCount(found.filter(([, name]) => /\bgrin/i.test(name)).length)
     await page.getByRole("button", { name: "Cancel", exact: true }).click()
-    await expect(sheet(page).getByRole("textbox", { name: "Search Emoji" })).toHaveValue("")
+    // Android's bar gives its row back to the title, the field gone
+    if (platform === "android") await expect(sheet(page).getByRole("textbox", { name: "Search Emoji" })).toHaveCount(0)
+    else await expect(sheet(page).getByRole("textbox", { name: "Search Emoji" })).toHaveValue("")
     await expect(sheet(page).getByRole("heading", { name: "Frequently Used" })).toBeVisible()
     await expect(sheet(page).getByRole("heading", { name: "Emoji", exact: true })).toBeVisible()
   })

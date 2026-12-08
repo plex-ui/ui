@@ -665,8 +665,9 @@ function Bubble({
   }
   const named = a11y.accessibilityLabel != null
   const timeInk = timeColor(theme, direction)
+  const timeType = messageTimeType(theme)
   const timeText = (color: string) => (
-    <Text weight="regular" numberOfLines={1} style={{ fontSize: MESSAGE_TIME.size, lineHeight: MESSAGE_TIME.lineHeight, color }}>
+    <Text weight="regular" numberOfLines={1} style={{ fontSize: timeType.size, lineHeight: timeType.lineHeight, color }}>
       {editedWords != null ? `${editedWords} ` : null}
       {time}
     </Text>
@@ -738,7 +739,7 @@ function Bubble({
   const editedRoom = editedWords != null ? `${editedWords.replace(/ /g, "\u00a0")}\u00a0` : ""
   const room =
     timeAt === "line" && timeWords != null ? (
-      <RNText style={{ fontSize: MESSAGE_TIME.size, letterSpacing: theme.tracking(MESSAGE_TIME.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: MESSAGE_TIME.lineHeight } : null) }}>
+      <RNText style={{ fontSize: timeType.size, letterSpacing: theme.tracking(timeType.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: timeType.lineHeight } : null) }}>
         {` \u2068${theme.isAndroid ? "\u00a0" : "\u202f"}${repliesRoom}${editedRoom}${timeWords.replace(/ /g, "\u00a0")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
       </RNText>
     ) : null
@@ -851,7 +852,7 @@ function Bubble({
   const wordsEndAtStart = timeAt === "line" && (wordsRunRightToLeft(children) ?? rtl) !== rtl
   const lineTime =
     timeAt === "line"
-      ? timeBlock(timeInk, checksInk, true, [styles.timeOver, { bottom: timeBottom(m) }, wordsEndAtStart ? { start: m.padX } : { end: m.padX }])
+      ? timeBlock(timeInk, checksInk, true, [styles.timeOver, { bottom: timeBottom(m, timeType) }, wordsEndAtStart ? { start: m.padX } : { end: m.padX }])
       : null
   // Over a photo, white in a dark capsule at its corner
   const photoTime =
@@ -1556,6 +1557,14 @@ const REACTED = { baseline: 29 / 3, out: 1, bottom: 17 / 3, gap: 6, under: 6 }
  */
 export const MESSAGE_TIME = { size: 11, lineHeight: 13, drop: 4, rowBottom: 0.5, pill: { height: 18, inset: 6, padding: 7, fill: "rgba(0, 0, 0, 0.3)", color: "#ffffff" } } as const
 
+/** Android's time: 12 on a line of 14, Telegram's `chat_timePaint` (its checks on the time's baseline as ever). */
+export const MESSAGE_TIME_ANDROID = { size: 12, lineHeight: 14 } as const
+
+/** The time's type on the theme's platform: iOS's 11 on 13, Android's 12 on 14. */
+export function messageTimeType(theme: Theme): { size: number; lineHeight: number } {
+  return theme.isAndroid ? MESSAGE_TIME_ANDROID : MESSAGE_TIME
+}
+
 /**
  * The messenger's checks after the time of an outgoing message, as its open-source iOS code draws them: 11 by 9 (its
  * 11 of 17), a stroke of 0.99 with round ends and joins from 1 in; the sent one 1 after the time, the read one's second
@@ -1705,13 +1714,14 @@ export type MessageMediaBadgeProps = {
  */
 function MessageMediaBadge({ children, corner = "top-start", style, testID }: MessageMediaBadgeProps) {
   const p = MESSAGE_TIME.pill
+  const t = messageTimeType(useTheme())
   const [edge, side] = corner.split("-") as ["top" | "bottom", "start" | "end"]
   return (
     <MarkCapsule pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, { [edge]: p.inset, [side]: p.inset }, style]}>
-      <IconDefaultsProvider size={MESSAGE_TIME.lineHeight - 1} color={p.color}>
+      <IconDefaultsProvider size={t.lineHeight - 1} color={p.color}>
       <TextColorProvider value={p.color}>
         {hasWords(children) ? (
-          <Text weight="regular" numberOfLines={1} style={{ fontSize: MESSAGE_TIME.size, lineHeight: MESSAGE_TIME.lineHeight, color: p.color }}>
+          <Text weight="regular" numberOfLines={1} style={{ fontSize: t.size, lineHeight: t.lineHeight, color: p.color }}>
             {children}
           </Text>
         ) : (
@@ -1825,7 +1835,7 @@ const repliesWords = (count: number) => (count === 1 ? "1 reply" : `${count} rep
 
 /** The thread's arrow and count before the time; a name of its own for assistive technologies, or none. */
 function RepliesMark({ count, color, label }: { count: number; color: string; label?: string }) {
-  const t = MESSAGE_TIME
+  const t = messageTimeType(useTheme())
   const r = MESSAGE_REPLIES
   return (
     <View
@@ -1848,8 +1858,11 @@ function RepliesMark({ count, color, label }: { count: number; color: string; la
 /** The checks: a clock while sending, one when sent, two when read. A name of its own for assistive technologies, or none. */
 function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: string; label?: string }) {
   const r = MESSAGE_RECEIPT
+  // On the time's line, the checks on its baseline
+  const t = messageTimeType(useTheme())
+  const top = checkTop(t)
   const check = (path: string, start: number) => (
-    <Svg {...UNSEEN} width={r.width} height={r.height} viewBox={`-1 -1 ${r.width} ${r.height}`} style={[styles.check, { start }]}>
+    <Svg {...UNSEEN} width={r.width} height={r.height} viewBox={`-1 -1 ${r.width} ${r.height}`} style={[styles.check, { start, top }]}>
       <Path d={path} stroke={color} strokeWidth={r.stroke} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </Svg>
   )
@@ -1857,7 +1870,7 @@ function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: st
     <View
       {...(label != null ? { accessible: true, accessibilityRole: "image" as const, accessibilityLabel: label } : UNSEEN)}
       pointerEvents="none"
-      style={styles.receipt}
+      style={[styles.receipt, { height: t.lineHeight }]}
     >
       {receipt === "sending" ? <MessageClock color={color} /> : check(CHECK_FULL, r.sent)}
       {receipt === "read" ? check(CHECK_PARTIAL, r.read) : null}
@@ -1865,12 +1878,20 @@ function Receipt({ receipt, color, label }: { receipt: MessageReceipt; color: st
   )
 }
 
+/** The checks' top on the time's line: their foot on its baseline */
+function checkTop(time: { size: number; lineHeight: number }) {
+  return baselineIn(time.lineHeight, time.size) - MESSAGE_RECEIPT.top
+}
+
 /** A box the browser can turn on its own (an element's `animate`, the Web Animations API). */
 type Turnable = { animate?: (keyframes: object[], options: object) => { cancel: () => void } }
 
 /** The clock, also drawn by a conversation's row while its last message sends (`style` places it there). */
 export function MessageClock({ color, style }: { color: string; style?: StyleProp<ViewStyle> }) {
-  const still = useTheme().reducedMotion
+  const theme = useTheme()
+  const still = theme.reducedMotion
+  // On the time's line, as the checks
+  const clockTop = checkTop(messageTimeType(theme))
   const c = MESSAGE_CLOCK
   const [hour] = useState(() => new Animated.Value(0))
   const [minute] = useState(() => new Animated.Value(0))
@@ -1907,7 +1928,7 @@ export function MessageClock({ color, style }: { color: string; style?: StylePro
     </Animated.View>
   )
   return (
-    <View style={[styles.check, { start: c.start, width: c.size, height: c.size, marginTop: -c.rise }, style]}>
+    <View style={[styles.check, { top: clockTop, start: c.start, width: c.size, height: c.size, marginTop: -c.rise }, style]}>
       <Svg {...UNSEEN} width={c.size} height={c.size} style={box}>
         <Circle cx={half} cy={half} r={half - c.stroke / 2} stroke={color} strokeWidth={c.stroke} fill="none" />
       </Svg>
@@ -2005,9 +2026,9 @@ function timeColor(theme: Theme, direction: MessageDirection): string {
  * How far over the bubble's foot the time on the last line stands: its baseline 4 under the line's (a line's baseline
  * is half its leading and the face's descent over its foot: the faces' box 1.21 of their size, the descent 0.24).
  */
-function timeBottom(m: Metrics): number {
+function timeBottom(m: Metrics, time: { size: number; lineHeight: number }): number {
   const foot = (lineHeight: number, size: number) => lineHeight - baselineIn(lineHeight, size)
-  return m.padBottom + foot(m.lineHeight, m.fontSize) - MESSAGE_TIME.drop - foot(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size)
+  return m.padBottom + foot(m.lineHeight, m.fontSize) - MESSAGE_TIME.drop - foot(time.lineHeight, time.size)
 }
 
 /**
@@ -2251,7 +2272,7 @@ const styles = StyleSheet.create({
   replyInRow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   repliesArrow: { position: "absolute", start: 0 },
   receipt: { width: MESSAGE_RECEIPT.room, height: MESSAGE_TIME.lineHeight },
-  check: { position: "absolute", top: baselineIn(MESSAGE_TIME.lineHeight, MESSAGE_TIME.size) - MESSAGE_RECEIPT.top },
+  check: { position: "absolute", top: checkTop(MESSAGE_TIME) },
   avatar: { position: "absolute", bottom: 0 },
   markButton: { alignSelf: "flex-start" },
   markClear: { backgroundColor: "transparent" },

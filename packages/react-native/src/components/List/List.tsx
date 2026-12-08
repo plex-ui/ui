@@ -1,4 +1,4 @@
-import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type RefObject } from "react"
+import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type RefObject } from "react"
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Pressable } from "../../internal/Pressable"
@@ -18,7 +18,8 @@ import { StackSlotContext, type SectionShape, type SlotEnds, type SlotNode } fro
 import { cssBox } from "../../internal/cssBox"
 import { mirrored, useRTL } from "../../internal/direction"
 import { LiftedCopyContext, ListLiftContext, PlainRowsContext, RowActionContext, RowEndContext, RowFrameContext, RowHoldContext, RowStartContext, holdProps, iosRowInset, usePlainRows, type RowEnd, type RowFrame } from "../../internal/row"
-import { accentText, androidGray, controlHighlight, dangerText, divider, withAlpha } from "../../theme/material"
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
+import { accentText, androidGray, controlHighlight, dangerText, divider, oklchFrom, oklchLightness, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Button, ListActionContext, buttonColors, buttonMetrics } from "../Button/Button"
@@ -454,6 +455,11 @@ export function List({
   // A plain list's header and footer at its rows' text, the screen's margin
   const footerSides = cssBox(theme, "--field-group-footer-padding", [8, inset, 6, inset])
   const footerBox = plainRows ? { ...footerSides, left: inset, right: inset } : footerSides
+  // The words under the section, and an error in their place: iOS's footnote (13/16); Android's 14, Telegram's
+  // TextInfoPrivacyCell
+  const footerType = theme.isAndroid
+    ? { fontSize: 14, lineHeight: 18 }
+    : { fontSize: theme.length("--field-group-footer-font-size", 13), lineHeight: theme.length("--field-group-footer-line-height", 16) }
   const groupTitleType = increased
     ? { fontSize: 20, lineHeight: 25 }
     : { fontSize: theme.length("--field-group-title-font-size", 17), lineHeight: theme.length("--field-group-title-line-height", 22) }
@@ -530,20 +536,19 @@ export function List({
           said={error ?? footer}
           error={error != null}
           action={footerAction}
-          type={{ fontSize: theme.length("--field-group-footer-font-size", 13), lineHeight: theme.length("--field-group-footer-line-height", 16) }}
+          type={footerType}
           color={error != null ? errorColor(theme) : theme.colors.labelSecondary}
           actionColor={theme.colors.labelSecondary}
           style={{ paddingTop: footerBox.top, paddingEnd: footerBox.right, paddingBottom: footerBox.bottom, paddingStart: footerBox.left }}
         />
       ) : error != null || footer != null ? (
-        // An error takes the footer's place and type (13/16, 8 under the section), only in the danger color
+        // An error takes the footer's place and type (iOS 13/16, 8 under the section; Android 14), only in the danger color
         <FieldDescription
           color={error != null ? errorColor(theme) : theme.colors.labelSecondary}
           accessibilityLiveRegion={error != null ? "polite" : undefined}
           containerStyle={{ paddingTop: footerBox.top, paddingEnd: footerBox.right, paddingBottom: footerBox.bottom, paddingStart: footerBox.left }}
           style={{
-            fontSize: theme.length("--field-group-footer-font-size", 13),
-            lineHeight: theme.length("--field-group-footer-line-height", 16),
+            ...footerType,
             paddingTop: footerBox.top,
             paddingEnd: footerBox.right,
             paddingBottom: footerBox.bottom,
@@ -888,7 +893,10 @@ export type ListItemProps = {
    * option with no text of its own: the row is a choice with its mark first (a language list), and its press chooses it.
    */
   leading?: ReactNode
-  /** The fill of the leading tile; the symbol turns white on it. */
+  /**
+   * The fill of the leading tile; the symbol turns white on it. On Android the tile runs from a lighter tone of it at
+   * its top down to the color itself, as Telegram's settings tiles.
+   */
   leadingColor?: string
   /**
    * The leading picture's size when it is not a symbol (a 40 photo, a 32 avatar): the row takes its height from the
@@ -1013,7 +1021,8 @@ export type ListItemProps = {
  * row. On Android a row of a settings screen: 50dp tall at least (64 with a description, its text 12 from the row's
  * top and bottom), the label 16sp, the description 13sp in the secondary label under it, the value 16sp in the accent
  * at the end, 14 from it, no chevron (Telegram's TextCell); the text 20 in, or 71 after a 24dp symbol at 21, or 65
- * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 8), or 64 after a RadioGroup
+ * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 8, a lighter tone of the color at its
+ * top running down to it, Telegram's settings tile), or 64 after a RadioGroup
  * option's 20dp ring at 22; a lone Checkbox at the end of a row with no `leading` leads it instead, its 20dp circle 22
  * in (a multi-select list); a 1px divider from the text's start to the card's end.
  */
@@ -1842,6 +1851,36 @@ function usePictureFrame(leading: ReactNode, onSize: (width: number, height: num
   return ref
 }
 
+/**
+ * Android's tile, as Telegram's settings draw theirs (IconBackgroundColors): a lighter tone at its top running down to
+ * the color at its foot, the top 0.075 lighter in Oklch with the color's chroma and hue (Telegram's pairs differ by
+ * 0.056 to 0.094, 0.075 on average: its blue #1CA5ED over #1488E1, its red #F45255 over #DF3955). A color that cannot
+ * be read stays flat.
+ */
+function TileGradient({ color }: { color: string }) {
+  const id = `tile${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
+  const lightness = oklchLightness(color)
+  if (lightness == null) return null
+  const top = oklchFrom(color, { lightness: Math.min(1, lightness + ANDROID_TILE_LIFT), chroma: 1 })
+  return (
+    // The drawing fills the tile's box: a box of its own over it, the svg as large as that box
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={top} />
+            <Stop offset="1" stopColor={color} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" rx={8} ry={8} fill={`url(#${id})`} />
+      </Svg>
+    </View>
+  )
+}
+
+/** How much lighter Android's tile is at its top than at its foot, in Oklch lightness */
+const ANDROID_TILE_LIFT = 0.075
+
 function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0 }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const chevron = drillIn || turn != null
@@ -2170,8 +2209,10 @@ function AndroidContent({
                 }
           }
         >
+          {tile && leadingColor ? <TileGradient color={leadingColor} /> : null}
           <IconDefaultsProvider size={24} color={tile ? "#ffffff" : symbol}>
-            {leading}
+            {/* Over the gradient: a box of its own, as the browser paints a placed box over a bare drawing */}
+            {tile && leadingColor ? <View>{leading}</View> : leading}
           </IconDefaultsProvider>
         </View>
       )}

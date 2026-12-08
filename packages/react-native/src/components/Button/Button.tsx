@@ -164,6 +164,11 @@ export const BarFieldContext = createContext<{
   row?: boolean
   /** The color of the screen under the bar. */
   canvas?: string
+  /**
+   * The bar's own search, opened from its magnifier (an Android sheet's bar search): the field draws no start adornment
+   * (the magnifier stood at the bar's end), and takes the focus as it comes when `focus` is set.
+   */
+  opened?: { focus: boolean }
 } | null>(null)
 
 /**

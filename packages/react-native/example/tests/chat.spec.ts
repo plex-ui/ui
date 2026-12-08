@@ -939,12 +939,13 @@ for (const platform of ["ios", "android"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })
     await page.getByTestId("chat-time-line").scrollIntoViewIfNeeded()
     const padX = platform === "ios" ? 10 : 9
-    // On the last line where it has room: the bubble keeps one line, the time ends where the text ends, 11 regular,
-    // its baseline 4 under the words'; the room kept for it is unseen and read with the words, the drawn time not
+    // On the last line where it has room: the bubble keeps one line, the time ends where the text ends, 11 regular
+    // (Android's 12, Telegram's), its baseline 4 under the words'; the room kept for it is unseen and read with the
+    // words, the drawn time not
     const line = await timeIn(page, "chat-time-line", "09:40")
     expect(line.bubble.height).toBeCloseTo(platform === "ios" ? 33 : 31.5, 0)
     expect(line.bubble.x + line.bubble.width - (line.time.x + line.time.width)).toBeCloseTo(padX, 0)
-    expect(line.timeSize).toBe("11px")
+    expect(line.timeSize).toBe(platform === "ios" ? "11px" : "12px")
     expect(line.timeBaseline - line.words!.baseline).toBeCloseTo(4, 0)
     expect(line.timeHidden).toBe(true)
     expect(line.room).toBeTruthy()

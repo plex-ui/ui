@@ -416,3 +416,22 @@ for (const platform of ["ios", "android"] as const) {
     })
   }
 }
+
+// Android's current page in the scheme's accent, as its words take it: the lighter accent at night, not the day's
+test("Android's current page takes the scheme's accent: the night's lighter one, as the words", async ({ page }) => {
+  const current = async (scheme: "light" | "dark") => {
+    await openGallery(page, { platform: "android", scheme, screen: "lists" })
+    const dots = page.getByTestId("pages-four")
+    await dots.scrollIntoViewIfNeeded()
+    const gray = scheme === "dark" ? "rgb(85, 85, 85)" : "rgb(187, 187, 187)"
+    const fills = await dots.evaluate((node) => [...new Set([...node.querySelectorAll("*")].map((one) => getComputedStyle(one).backgroundColor))])
+    const words = await page.evaluate(() => [...new Set([...document.querySelectorAll("div")].map((one) => getComputedStyle(one).color))])
+    const on = fills.filter((fill) => fill !== gray && fill !== "rgba(0, 0, 0, 0)")
+    expect(on).toHaveLength(1)
+    return { on: on[0], inWords: words.includes(on[0]) }
+  }
+  const day = await current("light")
+  const night = await current("dark")
+  expect(night.on).not.toBe(day.on)
+  expect(night.inWords).toBe(true)
+})

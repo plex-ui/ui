@@ -7,6 +7,29 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.169.0 (2026-12-08)
+
+### Added
+
+- **Android's location prompt chooses its accuracy** ([Dialog](/react-native/components/dialog)): `accuracy` sets the accuracy choice in a `variant="system"` prompt, as Android 17 draws it between the question and the answers: two cards side by side, 10 apart, 149 tall, corners 20, each its radio and its words (Precise, Approximate, `accuracyLabels`) over a small map of the kit's own; the chosen one in the primary container inside a 3.4 line of the primary, its radio a filled check, the other on the surface inside a 2 line of the outline. `onAccuracyChange` hears a press. iOS draws none. Asked for by a teammate.
+
+### Changed
+
+- **Android's sheet searches from its bar** ([Bottom Sheet](/react-native/components/bottom-sheet), [Emoji Picker](/react-native/components/emoji-picker)): a `BottomSheet.Toolbar` in a sheet with a bar is a magnifier at the bar's end, before an action; pressed, the bar's row turns into the field (the bar's 46dp capsule, its words 18 in, no magnifier of its own), which takes the focus, after the [`Toolbar.Trailing`](/react-native/components/toolbar) close in the place of the bar's Close, which ends the search; the list stays where it stands. It stood at the top of the content, under the title, as Material's. As a screen's bar search, and Telegram's location sheet. `searchLabel` names the magnifier. A sheet with no bar keeps the field at the top of its content. Asked for by a teammate, the owner's one search from the icon at the top.
+- **Android's permission prompt is Android 16 and 17's** ([Dialog](/react-native/components/dialog)): `variant="system"` stands 26.7 from the screen's sides in the surface container high over a 60% dim, the question in headline small (24 on 32, regular), and the answers pills of the primary under white 16 Medium words, 40 tall in a 48 target and 16 apart, 24 under the question and over the card's foot. It was Android 12 to 14's: a white card, a 20 Medium title and tonal blocks touching each other. Asked for by a teammate.
+- **Android's settings tile runs Telegram's gradient** ([List](/react-native/components/list)): a `leadingColor` tile runs from a lighter tone of the color at its top (0.075 lighter in Oklch) down to the color itself, as Telegram's `IconBackgroundColors` (its blue #1CA5ED over #1488E1). It was flat. Asked for by a teammate.
+- **Android's popup menu sets its words 61 in after an icon** ([Menu](/react-native/components/menu)), as Telegram's `ActionBarMenuSubItem` (the item's 18 and the text's 43); a label over a group with icons follows. They stood at 62. Asked for by a teammate.
+- **Android's list footer is 14** ([List](/react-native/components/list)): the words under a section, and an error in their place, are 14 on a line of 18, as Telegram's `TextInfoPrivacyCell`; they were iOS's footnote, 13/16. Asked for by a teammate.
+- **Android's message time is 12** ([Message](/react-native/components/message)), as Telegram's `chat_timePaint`, on a line of 14, its checks and a thread's count on its baseline (`MESSAGE_TIME_ANDROID`, `messageTimeType(theme)`). It was 11. Asked for by a teammate.
+
+### Fixed
+
+- **A growing field takes a press on its own words** ([Input](/react-native/components/input), [Textarea](/react-native/components/textarea)): the unseen measure of a `multiline` `autoResize` field's text stood over it and took the press, so a field holding a few lines could be focused only at its edges. The measure now takes none. Asked for by a teammate.
+- **Android's current page takes the night's accent** ([Page Control](/react-native/components/page-control)): at night the current page is the lighter accent the words take, 3:1 over a dark material where the day's stood at 2.78:1. Asked for by a teammate.
+- **The keyboard's code replaces a code already typed** ([OTP Input](/react-native/components/otp-input)): a whole code typed into a cell whose digit begins or ends it is taken whole, not with that digit stripped (482913 from the third cell of 123456 gave 124829).
+- **A hidden keyboard holds the page from a mirrored one mounted with it** ([System Keyboard](/react-native/components/system-keyboard)): the mirror's hold before its claim gives way, so it draws no keys and publishes no inset.
+
+
 ## @plexui/react-native 0.168.0 (2026-12-08)
 
 ### Added

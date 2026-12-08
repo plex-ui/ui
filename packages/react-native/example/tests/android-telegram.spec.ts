@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Page } from "@playwright/test"
 import { openGallery } from "./gallery"
 
 // Telegram Android's look, parts 4 to 6: the numbers Plex's Android bar, dialog and buttons took from it
@@ -191,7 +191,7 @@ test("Android's words that start a block stand on one line: a menu's label, a li
   const list = page.getByTestId("footer-line")
   const [row, footer] = await Promise.all([left(list.getByText("Row words", { exact: true })), left(list.getByText("Footer words", { exact: true }))])
   expect(footer).toBeCloseTo(row, 0)
-  // A menu's label on its items' words' line, with no icons (18) and with them (62, the overlays' menu)
+  // A menu's label on its items' words' line, with no icons (18) and with them (61, the overlays' menu)
   await page.getByTestId("open-label-menu").click()
   const menu = page.getByTestId("label-menu")
   await expect(menu).toBeVisible()
@@ -206,7 +206,7 @@ test("Android's words that start a block stand on one line: a menu's label, a li
   const [edit, rename, send, gmail] = await Promise.all(["Edit", "Rename", "Send with", "Gmail"].map((words) => left(mixed.getByText(words, { exact: true }))))
   expect(edit).toBeCloseTo(rename, 0)
   expect(send).toBeCloseTo(gmail, 0)
-  expect(rename - gmail).toBeCloseTo(44, 0)
+  expect(rename - gmail).toBeCloseTo(43, 0)
   // A group of a submenu's row with an icon: its label on the row's words, after the icon
   const [organize, move] = await Promise.all(["Organize", "Move to"].map((words) => left(mixed.getByText(words, { exact: true }))))
   expect(organize).toBeCloseTo(move, 0)
@@ -275,46 +275,112 @@ test("Android's glass chip is a capsule of its bar's glass: 46 tall, Medium 15 1
   expect(on.height).toBeCloseTo(46, 0)
 })
 
-test("a system prompt on Android is Android's permission prompt: icon and title centered, the answers stacked in the order given", async ({ page }) => {
+/** The prompt's card (its 28 corners), its icon, its question and its answers' targets and pills. */
+async function promptParts(page: Page, answers: string[]) {
+  return page.getByRole("alertdialog").evaluate((node, ids) => {
+    const card = [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")!
+    const rect = card.getBoundingClientRect()
+    const svg = card.querySelector("svg")!.getBoundingClientRect()
+    const title = card.querySelector<HTMLElement>('[role="heading"]')!
+    const titleBox = title.getBoundingClientRect()
+    const style = getComputedStyle(title)
+    return {
+      card: { left: rect.left, width: rect.width, top: rect.top, bottom: rect.bottom, fill: getComputedStyle(card).backgroundColor },
+      icon: { size: svg.width, middle: svg.left + svg.width / 2 - (rect.left + rect.width / 2), top: svg.top - rect.top, bottom: svg.bottom },
+      title: { top: titleBox.top, bottom: titleBox.bottom, align: style.textAlign, size: style.fontSize, line: style.lineHeight, weight: style.fontWeight },
+      answers: ids.map((id) => {
+        const target = document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!
+        const pill = [...target.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).backgroundColor !== "rgba(0, 0, 0, 0)")!
+        const box = pill.getBoundingClientRect()
+        const words = [...pill.querySelectorAll<HTMLElement>("*")].find((one) => one.textContent && !one.children.length)!
+        return { target: target.getBoundingClientRect().height, left: box.left, width: box.width, top: box.top, bottom: box.bottom, height: box.height, radius: getComputedStyle(pill).borderTopLeftRadius, fill: getComputedStyle(pill).backgroundColor, ink: getComputedStyle(words).color, size: getComputedStyle(words).fontSize }
+      }),
+    }
+  }, answers)
+}
+
+test("a system prompt on Android is Android 16 and 17's permission prompt: the card 26.7 in, the question in headline small, the answers pills of the primary", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("open-system-prompt").scrollIntoViewIfNeeded()
   await page.getByTestId("open-system-prompt").click()
-  // Once it has grown in (Android's dialog scales up as it opens)
+  // Once it has grown in (Android's dialog scales up as it opens): 26.7 from the screen's sides
   const width = () => page.getByRole("alertdialog").evaluate((node) => [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")?.getBoundingClientRect().width ?? 0)
-  await expect.poll(width).toBeCloseTo(393 - 32, 0)
-  const answers = await Promise.all(["system-allow", "system-once", "system-deny"].map((id) =>
-    page.getByTestId(id).evaluate((node) => {
-      const style = getComputedStyle(node)
-      return { ...(node.getBoundingClientRect().toJSON() as DOMRect), top: node.getBoundingClientRect().top, radii: [style.borderTopLeftRadius, style.borderBottomLeftRadius], fill: style.backgroundColor }
-    }),
-  ))
-  const panel = await page.getByRole("alertdialog").evaluate((node) => {
-    const panel = [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")!
-    const rect = panel.getBoundingClientRect()
-    const svg = panel.querySelector("svg")!.getBoundingClientRect()
-    const title = panel.querySelector('[role="heading"]')!
-    return { left: rect.left, width: rect.width, top: rect.top, icon: { size: svg.width, middle: svg.left + svg.width / 2 - (rect.left + rect.width / 2), top: svg.top - rect.top }, align: getComputedStyle(title).textAlign, titleSize: getComputedStyle(title).fontSize }
-  })
-  // 16 from the screen's sides, 28 corners; the icon 32 in the middle 24 under the top; the title 20, centered
-  expect(panel.width).toBeCloseTo(393 - 32, 0)
-  expect(panel.icon.size).toBeCloseTo(32, 0)
-  expect(panel.icon.middle).toBeCloseTo(0, 0)
-  expect(panel.icon.top).toBeCloseTo(24, 0)
-  expect(panel.align).toBe("center")
-  expect(panel.titleSize).toBe("20px")
-  // Top to bottom in the order given, full width 24 in, 56 tall, 4 apart; the group's ends 12, its joins 4
+  await expect.poll(width).toBeCloseTo(393 - 2 * 26.7, 0)
+  const { card, icon, title, answers } = await promptParts(page, ["system-allow", "system-once", "system-deny"])
+  // The icon 32 in the middle 24 under the top; the question 12 under it, 24 on 32, regular, centered
+  expect(icon.size).toBeCloseTo(32, 0)
+  expect(icon.middle).toBeCloseTo(0, 0)
+  expect(icon.top).toBeCloseTo(24, 0)
+  expect(title.top - icon.bottom).toBeCloseTo(12, 0)
+  expect(title.align).toBe("center")
+  expect([title.size, title.line, title.weight]).toEqual(["24px", "32px", "400"])
+  // Top to bottom in the order given, 24 under the question: pills 40 tall in 48 targets, 16 apart, across the card 24
+  // in, the primary under white words of 16; 24 over the card's foot
+  expect(answers[0].top - title.bottom).toBeCloseTo(24, 0)
   for (const [index, answer] of answers.entries()) {
-    expect(answer.width).toBeCloseTo(panel.width - 48, 0)
-    expect(answer.left).toBeCloseTo(panel.left + 24, 0)
-    expect(answer.height).toBeCloseTo(56, 0)
-    if (index > 0) expect(answer.top - (answers[index - 1].top + answers[index - 1].height)).toBeCloseTo(4, 0)
+    expect(answer.target).toBeCloseTo(48, 0)
+    expect(answer.height).toBeCloseTo(40, 0)
+    expect(answer.radius).toBe("20px")
+    expect(answer.width).toBeCloseTo(card.width - 48, 0)
+    expect(answer.left).toBeCloseTo(card.left + 24, 0)
+    expect(answer.ink).toBe("rgb(255, 255, 255)")
+    expect(answer.size).toBe("16px")
+    expect(answer.fill).toBe(answers[0].fill)
+    if (index > 0) expect(answer.top - answers[index - 1].bottom).toBeCloseTo(16, 0)
   }
-  expect(answers[0].radii).toEqual(["12px", "4px"])
-  expect(answers[1].radii).toEqual(["4px", "4px"])
-  expect(answers[2].radii).toEqual(["4px", "12px"])
-  expect(answers[0].fill).toBe(answers[2].fill)
+  expect(card.bottom - answers[2].bottom).toBeCloseTo(24, 0)
+  expect(card.fill).not.toBe("rgb(255, 255, 255)")
+  // The dim: black at 60%
+  const dim = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("div")].map((one) => getComputedStyle(one).backgroundColor).find((fill) => /^rgba\(0, 0, 0, 0\.6\)$/.test(fill)) ?? null)
+  expect(dim).toBe("rgba(0, 0, 0, 0.6)")
   await page.getByTestId("system-deny").click()
   await expect(page.getByTestId("system-deny")).toHaveCount(0)
+})
+
+test("Android's location prompt chooses its accuracy on two cards over small maps, Precise first, the answers 24 under them", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-location-prompt").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-location-prompt").click()
+  const width = () => page.getByRole("alertdialog").evaluate((node) => [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")?.getBoundingClientRect().width ?? 0)
+  await expect.poll(width).toBeCloseTo(393 - 2 * 26.7, 0)
+  const cards = () =>
+    Promise.all(["precise", "approximate"].map((kind) =>
+      page.getByTestId(`dialog-accuracy-${kind}`).evaluate((node) => {
+        const style = getComputedStyle(node)
+        const box = node.getBoundingClientRect()
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height, radius: style.borderTopLeftRadius, line: parseFloat(style.borderTopWidth), border: style.borderTopColor, fill: style.backgroundColor, checked: node.getAttribute("aria-checked"), map: node.querySelectorAll("svg").length }
+      }),
+    ))
+  const { card, title, answers } = await promptParts(page, ["location-while", "location-once", "location-deny"])
+  const [precise, approximate] = await cards()
+  // Side by side across the content, 10 apart, 149 tall, corners 20, 24 under the question; a radio and a map each
+  expect(precise.top - title.bottom).toBeCloseTo(24, 0)
+  expect(precise.left).toBeCloseTo(card.left + 24, 0)
+  expect(approximate.right).toBeCloseTo(card.left + card.width - 24, 0)
+  expect(approximate.left - precise.right).toBeCloseTo(10, 0)
+  expect(precise.width).toBeCloseTo(approximate.width, 0)
+  expect(precise.height).toBeCloseTo(149, 0)
+  expect(precise.radius).toBe("20px")
+  expect(precise.map).toBe(2)
+  // Precise chosen first: in the primary container inside a 3.4 line of the primary (the answers' fill); the other on
+  // the surface inside a 2 line of the outline
+  expect(precise.checked).toBe("true")
+  expect(approximate.checked).toBe("false")
+  // A border is drawn in whole device pixels: the 3.4 line 3 at one pixel to the point
+  expect(precise.line).toBeCloseTo(3.4, 0)
+  expect(approximate.line).toBeCloseTo(2, 1)
+  expect(precise.border).toBe(answers[0].fill)
+  expect(approximate.border).not.toBe(precise.border)
+  expect(precise.fill).not.toBe(approximate.fill)
+  // The answers 24 under the cards
+  expect(answers[0].top - precise.bottom).toBeCloseTo(24, 0)
+  // A press on the other card chooses it
+  await page.getByTestId("dialog-accuracy-approximate").click()
+  const [after, chosen] = await cards()
+  expect(after.checked).toBe("false")
+  expect(chosen.checked).toBe("true")
+  expect(chosen.border).toBe(answers[0].fill)
+  await expect(page.getByTestId("location-accuracy")).toHaveText("approximate")
 })
 
 test("an Android field row's words stand on the rows' text line, as the words under its card", async ({ page }) => {
@@ -668,4 +734,27 @@ test("Android's page field shows a short error in its label's place and a long o
   await expect(page.getByRole("textbox", { name: "Password", exact: true })).toHaveAccessibleDescription(long)
   await expect.poll(() => drawn("Taken")).toEqual([{ inBox: true, lines: 1 }])
   await expect(page.getByRole("textbox", { name: "Nickname", exact: true })).toHaveAccessibleDescription("Taken")
+})
+
+// Android's settings tile runs Telegram's gradient (IconBackgroundColors): lighter at its top than at its foot, the
+// icon white over it
+test("Android's settings tile runs from a lighter tone at its top down to its color, its icon over the gradient", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "lists" })
+  const row = page.getByTestId("row-notifications")
+  await row.scrollIntoViewIfNeeded()
+  const tile = await row.evaluate((node) => {
+    const rect = node.querySelector("rect[fill^='url(']")!
+    const box = rect.getBoundingClientRect()
+    const stops = [...node.querySelectorAll("stop")].map((stop) => stop.getAttribute("stop-color") ?? stop.getAttribute("stopColor"))
+    const icon = [...node.querySelectorAll("path")].find((path) => path.getAttribute("fill") === "#ffffff" || path.getAttribute("stroke") === "#ffffff")!
+    const at = icon.getBoundingClientRect()
+    const hit = document.elementFromPoint(at.x + at.width / 2, at.y + 2)
+    return { width: box.width, height: box.height, radius: rect.getAttribute("rx"), stops, iconOnTop: hit === icon || icon.closest("svg")!.contains(hit) }
+  })
+  expect(tile.width).toBeCloseTo(28, 0)
+  expect(tile.height).toBeCloseTo(28, 0)
+  expect(tile.radius).toBe("8")
+  expect(tile.stops).toHaveLength(2)
+  expect(tile.stops[0]).not.toBe(tile.stops[1])
+  expect(tile.iconOnTop).toBe(true)
 })

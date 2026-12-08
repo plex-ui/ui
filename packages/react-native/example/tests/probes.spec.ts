@@ -4498,18 +4498,36 @@ test(`a content-height sheet keeps its fullest height while its search leaves fe
   await expect.poll(async () => (await box(page, "sheet-search-field")).top).toBeCloseTo(before.top, 0)
 })
 
-test(`a sheet's search stands at the top of its content on Android, under the title`, async ({ page }) => {
+test(`on Android a sheet searches from its bar: the magnifier opens the field in the bar's row, the close ends it and clears it`, async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("sheet-search-open").click()
-  // Once the sheet has come up
-  await settledBox(page, "sheet-search-field")
-  const [title, field, first] = await Promise.all([
-    page.getByTestId("sheet-search").getByText("Cities", { exact: true }).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect),
-    box(page, "sheet-search-field"),
-    box(page, "sheet-search-row-Amsterdam"),
-  ])
-  expect(field.top).toBeGreaterThan(title.bottom)
-  expect(first.top).toBeGreaterThan(field.bottom)
+  // Once the sheet has come up: the magnifier at the bar's end, no field in the content
+  const glass = await settledBox(page, "sheet-search-bar-open")
+  await expect(page.getByTestId("sheet-search-field")).toHaveCount(0)
+  const title = page.getByTestId("sheet-search").getByText("Cities", { exact: true })
+  const heading = await title.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+  expect(glass.top + glass.height / 2).toBeCloseTo(heading.top + heading.height / 2, 0)
+  const first = await box(page, "sheet-search-row-Amsterdam")
+  // Pressed: the field in the bar's row, focused, the title gone; the list where it stood
+  await page.getByTestId("sheet-search-bar-open").click()
+  const words = page.getByTestId("sheet-search-field").locator("input")
+  await expect(words).toBeFocused()
+  await expect(title).toHaveCount(0)
+  const field = await box(page, "sheet-search-field")
+  expect(field.top + field.height / 2).toBeCloseTo(glass.top + glass.height / 2, 0)
+  expect((await box(page, "sheet-search-row-Amsterdam")).top).toBeCloseTo(first.top, 0)
+  await page.keyboard.type("Zur")
+  await expect(page.getByTestId("sheet-search-row-Amsterdam")).toHaveCount(0)
+  // A query keeps it open with the keyboard down
+  await words.blur()
+  await expect(words).toHaveValue("Zur")
+  // The close where the bar's Close stood ends it: the query cleared, the bar's title and magnifier back
+  await page.getByTestId("sheet-search-end").click()
+  await expect(page.getByTestId("sheet-search-field")).toHaveCount(0)
+  await expect(title).toBeVisible()
+  await expect(page.getByTestId("sheet-search-row-Amsterdam")).toBeVisible()
+  await page.getByTestId("sheet-search-bar-open").click()
+  await expect(words).toHaveValue("")
 })
 
 test(`a sheet's search stands on its footer's actions, and the sheet keeps its name while searching (ios)`, async ({ page }) => {
@@ -6992,7 +7010,8 @@ for (const platform of ["ios", "android"] as const) {
   test(`a sheet's blur at its top rounds its own top corners as the sheet's, so a browser paints no rectangle over them (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("sheet-search-open").click()
-    await settledBox(page, "sheet-search-field")
+    // Android's search waits behind its bar's magnifier
+    await settledBox(page, platform === "android" ? "sheet-search-bar-open" : "sheet-search-field")
     await page.getByTestId("sheet-search-row-Zurich").evaluate((row) => {
       let node: HTMLElement | null = row
       while (node && !(node.scrollHeight > node.clientHeight + 1 && getComputedStyle(node).overflowY !== "visible")) node = node.parentElement

@@ -3,10 +3,10 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, type DialogAccuracy } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
-import { Bell, Bolt, Chat, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
+import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
 import { createTokenResolver, tokenLayers } from "@plexui/styles/tokens"
@@ -57,12 +57,12 @@ const CURRENCIES = [
  * A count at the end of the line under a section (`footerAction`) whatever the section says at its start, and the same
  * line under content that is not a list (FieldNote); a theme nested later reads Reduce Motion on its first frame.
  */
-type KeyProbeKind = "code" | "mirror-mount" | "mirror-later" | "standing"
+type KeyProbeKind = "code" | "mirror-mount" | "mirror-later" | "standing" | "mirror-hidden"
 
 /** A drawn keyboard with a code to offer, or a linked view's field to stand up for, and its inset as it publishes it */
 function KeyboardProbe({ kind }: { kind: KeyProbeKind }) {
   const [done, setDone] = useState("")
-  const [mirror, setMirror] = useState<{ kind: "text" } | null>(kind === "mirror-mount" ? { kind: "text" } : null)
+  const [mirror, setMirror] = useState<{ kind: "text" } | null>(kind === "mirror-mount" || kind === "mirror-hidden" ? { kind: "text" } : null)
   const inset = useKeyboardInset()
   return (
     <View testID="kbd-probe" style={{ gap: 8 }}>
@@ -80,6 +80,8 @@ function KeyboardProbe({ kind }: { kind: KeyProbeKind }) {
           <Input placeholder="Own" accessibilityLabel="Own field" testID="kbd-own" />
         </View>
       )}
+      {/* A hidden keyboard mounted with a mirrored one, before it: the page wants none, so the mirror draws none */}
+      {kind === "mirror-hidden" ? <SystemKeyboard mode="hidden" /> : null}
       <SystemKeyboard oneTimeCode={kind === "code" ? "482913" : undefined} mirror={mirror} rise={kind !== "standing"} />
     </View>
   )
@@ -651,6 +653,9 @@ export function ProbesScreen() {
         </Button>
         <Button size="sm" onPress={() => setKeyProbe("standing")} testID="kbd-standing">
           Standing keys
+        </Button>
+        <Button size="sm" onPress={() => setKeyProbe("mirror-hidden")} testID="kbd-mirror-hidden">
+          Mirror under a hidden keyboard
         </Button>
       </View>
       {keyProbe ? <KeyboardProbe key={keyProbe} kind={keyProbe} /> : null}
@@ -2919,12 +2924,34 @@ function HintActionsProbe() {
   )
 }
 
-/** A system prompt: on Android the permission prompt of Android 12 and later, the answers in the order given. */
+/**
+ * A system prompt: on Android the permission prompt of Android 12 and later, the answers in the order given; the
+ * location one with its choice of accuracy over two cards, the chosen one written under the button.
+ */
 function SystemPromptProbe() {
   const [open, setOpen] = useState(false)
+  const [location, setLocation] = useState(false)
+  const [accuracy, setAccuracy] = useState<DialogAccuracy>("precise")
   return (
     <View>
       <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-system-prompt">System prompt</Button>
+      <Button color="secondary" variant="soft" onPress={() => setLocation(true)} testID="open-location-prompt">Location prompt</Button>
+      <Text testID="location-accuracy">{accuracy}</Text>
+      <Dialog
+        open={location}
+        onOpenChange={setLocation}
+        variant="system"
+        image={<MapPin />}
+        title="Allow Plex to access this device's location?"
+        accuracy={accuracy}
+        onAccuracyChange={setAccuracy}
+        actions={[
+          { label: "While using the app", testID: "location-while" },
+          { label: "Only this time", testID: "location-once" },
+          { label: "Don't allow", variant: "cancel", testID: "location-deny" },
+        ]}
+        testID="location-prompt"
+      />
       <Dialog
         open={open}
         onOpenChange={setOpen}

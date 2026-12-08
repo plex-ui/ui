@@ -643,8 +643,10 @@ export function SystemKeyboard({ mode = "auto", field: still, language: own, one
   const rank = mode === "hidden" ? 1 : 0
   useEffect(() => (present && !local ? claim(id, rank) : undefined), [present, local, id, rank])
   // Before its claim (an effect) a keyboard takes a page no other keyboard holds at once: a mirror given at the first
-  // render stands up from the first frame
-  const owning = useSyncExternalStore(subscribeOwner, () => owner === id, () => false) || (present && !local && owner == null)
+  // render stands up from the first frame. That hold is part of what it reads, so another's claim (a hidden one mounted
+  // with it) takes it back
+  const provisional = present && !local
+  const owning = useSyncExternalStore(subscribeOwner, () => owner === id || (provisional && owner == null), () => false)
   const drawing = local || owning
   const focused = useFocusedField(enabled && drawing && !still)
   // The page's own focused field, else the one a linked view mirrors

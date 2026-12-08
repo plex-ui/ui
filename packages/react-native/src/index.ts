@@ -156,7 +156,7 @@ export { EMOJI_CATEGORY_BAR } from "./components/EmojiPicker/strip"
 export { EMOJI_PICKER, EmojiPicker, type EmojiPickerEmoji, type EmojiPickerGroup, type EmojiPickerProps } from "./components/EmojiPicker/EmojiPicker"
 export { EMOJI_KEYBOARD, EMOJI_KEYBOARD_GRID, EmojiKeyboard, type EmojiKeyboardProps } from "./components/EmojiKeyboard/EmojiKeyboard"
 export { OverlayRestore, type OverlayRestoreProps } from "./internal/Overlay"
-export { Dialog, type DialogAction, type DialogProps } from "./components/Dialog/Dialog"
+export { Dialog, type DialogAccuracy, type DialogAction, type DialogProps } from "./components/Dialog/Dialog"
 export { Toaster, toast, type ToasterProps, type ToastId, type ToastOptions, type ToastT, type ToastType } from "./components/Toast/Toast"
 
 export { AVATAR_PERSON_HUES, Avatar, AvatarGroup, avatarGradient, avatarInitials, avatarPersonHue, type AvatarColor, type AvatarGroupProps, type AvatarProps, type AvatarVariant } from "./components/Avatar/Avatar"
@@ -197,10 +197,12 @@ export {
   MESSAGE_ROLE,
   MESSAGE_SERVICE_PHOTO,
   MESSAGE_TIME,
+  MESSAGE_TIME_ANDROID,
   MESSAGE_UNREAD,
   formatReplies,
   messageCanvasColor,
   messageColors,
+  messageTimeType,
   type MessageDirection,
   type MessageGroup,
   type MessageProps,

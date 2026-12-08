@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Animated, Easing, Platform, StyleSheet, View, type AccessibilityActionEvent, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import { isRTL } from "../../internal/direction"
 import { curves } from "../../internal/motion"
+import { accentText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -281,7 +282,9 @@ export function PageControl({
     x += dotWidth(kind, index) + gap
   })
   const onColor = tone === "onColor"
-  const on = onColor ? "#FFFFFF" : android ? theme.material.primary : theme.color("--page-control-dot-color-current", theme.colors.text)
+  // Android's current page in the scheme's accent, as its words take it: the lighter one at night, 3:1 over a dark
+  // material where the day's would not be
+  const on = onColor ? "#FFFFFF" : android ? accentText(theme) : theme.color("--page-control-dot-color-current", theme.colors.text)
   // Android's page dots: #BBBBBB, #555555 in a dark theme
   const off = onColor ? "rgba(255, 255, 255, 0.4)" : android ? (theme.scheme === "dark" ? "#555555" : "#BBBBBB") : theme.color("--page-control-dot-color", theme.colors.labelTertiary)
   // Android's current dot is drawn over the gray ones (it stretches between pages) unless the pages' scroll drives the

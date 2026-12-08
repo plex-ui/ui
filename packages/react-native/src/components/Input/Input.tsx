@@ -584,12 +584,12 @@ export function InputField({
   disabled = false,
   invalid = false,
   onClear,
-  startAdornment,
   endAdornment,
   pill = false,
   style,
   testID,
   label: ownLabel,
+  startAdornment: ownStartAdornment,
   required: ownRequired,
   shift: ownShift,
   labelError: ownLabelError,
@@ -633,6 +633,8 @@ export function InputField({
   // `readOnly={false}` cannot unlock a disabled field
   const locked = disabled || readOnly
   const barField = useContext(BarFieldContext)
+  // A bar's search opened from its magnifier draws none at its start
+  const startAdornment = barField?.opened ? undefined : ownStartAdornment
   const inSheet = useContext(InSheetContext)
   const fixedHeight = useContext(FieldHeightContext)
   // At an iOS row's end the field is the row's value, as the web's field in a `[data-row]`: it fills the room after the
@@ -660,6 +662,13 @@ export function InputField({
     },
     [callerRef],
   )
+  // A bar's search opened from its magnifier takes the focus as it comes
+  const focusOnOpen = barField?.opened?.focus === true
+  useEffect(() => {
+    if (focusOnOpen) input.current?.focus()
+    // Only as it comes: a later render does not take the focus back
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // In a MentionList: it hears the text, the caret and the keys, and puts an option's text in as typing would
   const mention = useContext(MentionFieldContext)
   const change = (next: string) => {
@@ -904,16 +913,14 @@ export function InputField({
           </>
         ) : null}
         {multiline && autoResize ? (
-          <NativeText
-            aria-hidden
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            onLayout={(event) => setMeasured(event.nativeEvent.layout.height)}
-            style={[styles.mirror, look.text, theme.font("regular")]}
-          >
-            {/* A last empty line keeps its height: Text drops a trailing line break */}
-            {`${text || rest.placeholder || " "}\u200b`}
-          </NativeText>
+          // The measure of the text's height stands over the field unseen and takes no press: a press on the words
+          // reaches the field under it
+          <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.mirror}>
+            <NativeText onLayout={(event) => setMeasured(event.nativeEvent.layout.height)} style={[look.text, theme.font("regular")]}>
+              {/* A last empty line keeps its height: Text drops a trailing line break */}
+              {`${text || rest.placeholder || " "}\u200b`}
+            </NativeText>
+          </View>
         ) : null}
         <TextInput
           {...rest}

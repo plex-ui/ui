@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react"
+import Svg, { Circle, Path, Rect } from "react-native-svg"
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -8,7 +9,7 @@ import { useRipple } from "../../internal/ripple"
 import { buttonColors } from "../Button/Button"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { androidDialogMotion, canTransformGlass, glassOpacity, iosDim, OpenedOnce, Overlay, ANDROID_DIALOG, ANDROID_DIM } from "../../internal/Overlay"
-import { withAlpha, dangerText } from "../../theme/material"
+import { withAlpha, dangerText, mix } from "../../theme/material"
 import { ThemeProvider, useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Text } from "../Text/Text"
@@ -63,12 +64,23 @@ export type DialogProps = {
   actionColor?: "accent" | "primary"
   /**
    * `system`: the look of the system's own prompt (a permission's: location, notifications, the camera). On Android the
-   * prompt of Android 12 and later (GrantPermissionsActivity): `image` (the permission's icon) 32 in the accent in the
-   * middle over a centered 20 Medium title, the answers top to bottom in the order given as one rounded group of
-   * full-width tonal buttons (56 tall, 4 apart, corners 12 at the group's ends and 4 between), 28 corners. On iOS the
-   * alert, as iOS draws its own prompts. @default "default"
+   * prompt of Android 16 and 17 (GrantPermissionsActivity): a card 26.7 from the screen's sides in the surface container
+   * high, corners 28, 24 inside, over a 60% dim; `image` (the permission's icon) 32 in the primary in the middle, the
+   * question 12 under it in headline small (24 on 32) centered; the answers top to bottom in the order given, each a
+   * pill in the primary across the card, 40 tall in a 48 target and 16 apart, 24 under the question. On iOS the alert,
+   * as iOS draws its own prompts. @default "default"
    */
   variant?: "default" | "system"
+  /**
+   * Android's location prompt (`variant="system"`): the accuracy choice between the question and the answers, two cards
+   * side by side, Precise and Approximate, each its radio and its words over a small map (the kit's own), the chosen one
+   * in the primary container inside a line of the primary. The choice shown; `onAccuracyChange` hears a press. None, no
+   * choice. iOS draws none.
+   */
+  accuracy?: DialogAccuracy
+  onAccuracyChange?: (accuracy: DialogAccuracy) => void
+  /** The accuracy cards' words. @default { precise: "Precise", approximate: "Approximate" } */
+  accuracyLabels?: { precise: string; approximate: string }
   testID?: string
 }
 
@@ -92,7 +104,7 @@ export function Dialog({ actionColor = "accent", ...props }: DialogProps) {
   )
 }
 
-function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", testID }: Omit<DialogProps, "actionColor">) {
+function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", accuracy, onAccuracyChange, accuracyLabels, testID }: Omit<DialogProps, "actionColor">) {
   const theme = useTheme()
   const close = () => onOpenChange(false)
   const run = (action: DialogAction) => {
@@ -123,9 +135,20 @@ function DialogView({ open, onOpenChange, title, description, image, actions = [
       : { accessibilityRole: "alert" as const, accessibilityViewIsModal: true }
   if (theme.isAndroid) {
     return (
-      <AndroidFrame open={open} onClose={close} dismissible={dismissible ?? true} a11y={a11y} testID={testID}>
+      <AndroidFrame open={open} onClose={close} dismissible={dismissible ?? true} a11y={a11y} scrim={variant === "system" ? ANDROID_DIM.prompt : undefined} testID={testID}>
         {variant === "system" ? (
-          <AndroidSystemPrompt theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids}>
+          <AndroidSystemPrompt
+            theme={theme}
+            title={title}
+            description={description}
+            image={image}
+            actions={actions}
+            run={run}
+            ids={ids}
+            accuracy={accuracy}
+            onAccuracyChange={onAccuracyChange}
+            accuracyLabels={accuracyLabels}
+          >
             {children}
           </AndroidSystemPrompt>
         ) : (
@@ -178,6 +201,8 @@ type FrameProps = {
   /** The role and names of the dialog's element. */
   a11y: Record<string, unknown>
   testID?: string
+  /** The dim under it. @default Android's dialog dim, black at 50% */
+  scrim?: string
   children: ReactNode
 }
 
@@ -187,7 +212,7 @@ type FrameProps = {
  * and the fade over 150ms on a decelerate cubic, the same curves both ways. The dim fades on its own, at an even
  * pace over 110ms both ways (the window's dim). With reduced motion it only fades, with the dim.
  */
-function AndroidFrame({ open, onClose, dismissible, a11y, testID, children }: FrameProps) {
+function AndroidFrame({ open, onClose, dismissible, a11y, scrim = ANDROID_DIM.dialog, testID, children }: FrameProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   // Android's modal window draws edge to edge and does not resize for the keyboard: the dialog rises by its height
@@ -202,7 +227,7 @@ function AndroidFrame({ open, onClose, dismissible, a11y, testID, children }: Fr
     <Overlay
       open={open}
       onDismiss={onClose}
-      scrim={ANDROID_DIM.dialog}
+      scrim={scrim}
       dismissible={dismissible}
       motion="dialog"
       scrimOpacity={reduced ? undefined : androidDim}
@@ -626,19 +651,22 @@ function AndroidDialogButton({ theme, action, run, onWidth }: { theme: Theme; ac
   )
 }
 
+export type DialogAccuracy = "precise" | "approximate"
+
 /**
- * Android's own permission prompt (12 and later, PermissionController's grant_permissions_material3): 24 inside, the
- * icon 32 in the accent 12 over the centered title (the window title's 20, Medium), an app's words 18 under it in 16; the
- * answers top to bottom, each full width 24 in, at least 56 tall, 4 apart (2 over and under each), Medium 14 in the
- * text color on the tonal accent, the group's ends rounded 12 and its joins 4, 22 under the last; the window's 28 corners.
+ * Android's own permission prompt as Android 16 and 17 draw it (PermissionController's GrantPermissionsActivity, a
+ * Pixel's layout): a card 26.7 from the screen's sides, at most 560, its corners 28 and 24 inside, in the surface
+ * container high; the icon 32 in the primary, 12 over the question in headline small (24 on 32) centered; for location
+ * the accuracy cards 24 under it; the answers 24 under that, top to bottom, each a pill in the primary with its words
+ * in 16 Medium, 40 tall in a 48 target and 16 apart, 24 over the card's foot. The colors are the theme's, where a phone
+ * takes its wallpaper's.
  */
-function AndroidSystemPrompt({ theme, title, description, image, actions, run, ids, children }: PanelProps) {
+function AndroidSystemPrompt({ theme, title, description, image, actions, run, ids, accuracy, onAccuracyChange, accuracyLabels, children }: PanelProps & SystemPromptProps) {
   const m = theme.material
   const { width: screen } = useWindowDimensions()
-  // The dialog window's 95% of a phone's width, less its insets: 16 from the screen's sides, at most 560
-  const width = Math.min(screen - 32, 560)
+  const width = Math.min(screen - 2 * PROMPT.side, 560)
   return (
-    <View style={[styles.android, styles.system, { width, backgroundColor: androidDialogBackground(theme) }]}>
+    <View style={[styles.android, styles.system, { width, backgroundColor: m.surfaceContainerHigh }]}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.systemText} bounces={false}>
         {image != null ? (
           <View style={styles.systemIcon}>
@@ -648,21 +676,22 @@ function AndroidSystemPrompt({ theme, title, description, image, actions, run, i
           </View>
         ) : null}
         {title != null ? (
-          <Text nativeID={ids.title} color={m.onSurface} accessibilityRole="header" style={[styles.systemTitle, theme.font("medium")]}>
+          <Text nativeID={ids.title} color={m.onSurface} accessibilityRole="header" style={[styles.systemTitle, theme.font("regular")]}>
             {title}
           </Text>
         ) : null}
         {description != null ? (
-          <Text nativeID={ids.description} color={m.onSurfaceVariant} style={[styles.systemMessage, title == null ? null : { marginTop: 18 }]}>
+          <Text nativeID={ids.description} color={m.onSurfaceVariant} style={[styles.systemMessage, title == null ? null : { marginTop: 16 }]}>
             {description}
           </Text>
         ) : null}
+        {accuracy != null ? <AccuracyChoice theme={theme} value={accuracy} onChange={onAccuracyChange} labels={accuracyLabels} width={width - 2 * PROMPT.inset} /> : null}
         {children != null ? <View style={styles.androidContent}>{children}</View> : null}
       </ScrollView>
       {actions.length ? (
         <View style={styles.systemActions}>
           {actions.map((action, index) => (
-            <AndroidSystemAnswer key={index} theme={theme} action={action} run={run} first={index === 0} last={index === actions.length - 1} />
+            <AndroidSystemAnswer key={index} theme={theme} action={action} run={run} />
           ))}
         </View>
       ) : null}
@@ -670,14 +699,19 @@ function AndroidSystemPrompt({ theme, title, description, image, actions, run, i
   )
 }
 
-/** One answer of Android's permission prompt: a full-width tonal button, its corners by its place in the group. */
-function AndroidSystemAnswer({ theme, action, run, first, last }: { theme: Theme; action: DialogAction; run: (action: DialogAction) => void; first: boolean; last: boolean }) {
+type SystemPromptProps = Pick<DialogProps, "accuracy" | "onAccuracyChange" | "accuracyLabels">
+
+/** Android 16 and 17's prompt: the card's side room, the answers' pill and target, the room between them */
+const PROMPT = { side: 26.7, pill: 40, target: 48, gap: 16, inset: 24 }
+/** The accuracy cards' gap */
+const ACCURACY_GAP = 10
+
+/** One answer of Android's permission prompt: a pill in the primary across the card, 40 tall in a 48 target. */
+function AndroidSystemAnswer({ theme, action, run }: { theme: Theme; action: DialogAction; run: (action: DialogAction) => void }) {
   const m = theme.material
-  const press = withAlpha(m.onSurface, 0.1)
+  const press = withAlpha(m.onPrimary, 0.1)
   const nativeRipple = Platform.OS === "android"
   const ripple = useRipple(press, !nativeRipple, theme.reducedMotion)
-  const outer = 12
-  const inner = 4
   return (
     <Pressable
       accessibilityRole="button"
@@ -686,25 +720,111 @@ function AndroidSystemAnswer({ theme, action, run, first, last }: { theme: Theme
       onPress={() => run(action)}
       onPressIn={nativeRipple ? undefined : ripple.start}
       onPressOut={nativeRipple ? undefined : ripple.end}
-      android_ripple={nativeRipple ? { color: press, foreground: true } : undefined}
       testID={action.testID}
+      style={styles.systemTarget}
+    >
+      <View style={[styles.systemAnswer, { backgroundColor: m.primary, opacity: action.disabled ? 0.5 : 1 }]}>
+        {/* The ripple inside the pill, which clips it */}
+        {nativeRipple ? null : ripple.layer}
+        <Text color={m.onPrimary} style={[styles.systemLabel, theme.font("medium")]}>
+          {action.label}
+        </Text>
+      </View>
+    </Pressable>
+  )
+}
+
+/**
+ * Android's location accuracy: two cards side by side, 10 apart, corners 20, each its radio and its words over a small
+ * map; the chosen one in the primary container inside a 3.4 line of the primary, its radio a filled check, the other
+ * on the card's surface inside a 2 line of the outline.
+ */
+function AccuracyChoice({ theme, value, onChange, labels, width }: { theme: Theme; value: DialogAccuracy; onChange?: (accuracy: DialogAccuracy) => void; labels?: { precise: string; approximate: string }; width: number }) {
+  const words = { precise: labels?.precise ?? "Precise", approximate: labels?.approximate ?? "Approximate" }
+  // Two halves of the row whatever their words and lines: a flexed card's line and words would tip the share
+  const half = (width - ACCURACY_GAP) / 2
+  return (
+    <View accessibilityRole="radiogroup" style={styles.accuracy}>
+      {(["precise", "approximate"] as const).map((kind) => (
+        <AccuracyCard key={kind} theme={theme} kind={kind} label={words[kind]} chosen={value === kind} onPress={() => onChange?.(kind)} width={half} />
+      ))}
+    </View>
+  )
+}
+
+function AccuracyCard({ theme, kind, label, chosen, onPress, width }: { theme: Theme; kind: DialogAccuracy; label: string; chosen: boolean; onPress: () => void; width: number }) {
+  const m = theme.material
+  const line = chosen ? 3.4 : 2
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: chosen }}
+      aria-checked={chosen}
+      accessibilityLabel={label}
+      onPress={onPress}
+      testID={`dialog-accuracy-${kind}`}
       style={[
-        styles.systemAnswer,
-        {
-          backgroundColor: m.primaryContainer,
-          opacity: action.disabled ? 0.5 : 1,
-          borderTopLeftRadius: first ? outer : inner,
-          borderTopRightRadius: first ? outer : inner,
-          borderBottomLeftRadius: last ? outer : inner,
-          borderBottomRightRadius: last ? outer : inner,
-        },
+        styles.accuracyCard,
+        { width },
+        { backgroundColor: chosen ? m.primaryContainer : m.surface, borderColor: chosen ? m.primary : m.outline, borderWidth: line, padding: 12 - line },
       ]}
     >
-      {ripple.layer}
-      <Text color={m.onSurface} style={[styles.systemLabel, theme.font("medium")]}>
-        {action.label}
-      </Text>
+      <View style={styles.accuracyHead}>
+        <AccuracyRadio theme={theme} chosen={chosen} />
+        <Text color={chosen ? m.onPrimaryContainer : m.onSurface} numberOfLines={1} style={[styles.accuracyLabel, theme.font("medium")]}>
+          {label}
+        </Text>
+      </View>
+      <View style={styles.accuracyMap}>
+        <AccuracyMap theme={theme} kind={kind} />
+      </View>
     </Pressable>
+  )
+}
+
+/** The radio of an accuracy card: a filled check when chosen, a ring of the outline when not. */
+function AccuracyRadio({ theme, chosen }: { theme: Theme; chosen: boolean }) {
+  const m = theme.material
+  return (
+    <Svg width={20} height={20} viewBox="0 0 20 20">
+      {chosen ? (
+        <>
+          <Circle cx={10} cy={10} r={10} fill={m.primary} />
+          <Path d="M5.6 10.2 8.6 13.1 14.4 7.2" stroke={m.onPrimary} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </>
+      ) : (
+        <Circle cx={10} cy={10} r={9} stroke={m.outline} strokeWidth={2} fill="none" />
+      )}
+    </Svg>
+  )
+}
+
+/**
+ * The kit's small map, drawn in the theme's colors: blocks of land between streets, a river, a park. Precise marks
+ * one spot with a pin's dot; Approximate a wide circle over the area.
+ */
+function AccuracyMap({ theme, kind }: { theme: Theme; kind: DialogAccuracy }) {
+  const m = theme.material
+  const dark = theme.scheme === "dark"
+  const land = dark ? m.surfaceContainerHighest : mix(m.surfaceContainerHighest, "#ffffff", 0.7)
+  const street = dark ? m.surfaceBright : "#ffffff"
+  const water = mix(m.primary, land, dark ? 0.35 : 0.25)
+  const park = mix("#34A853", land, dark ? 0.3 : 0.22)
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice">
+      <Rect x={0} y={0} width={120} height={90} fill={land} />
+      <Path d="M-4 70 C 24 60 40 82 70 72 S 110 54 126 60 L 126 94 L -4 94 Z" fill={water} />
+      <Rect x={78} y={8} width={30} height={22} rx={3} fill={park} />
+      <Path d="M0 22 H120 M0 46 H120 M30 0 V64 M62 0 V70 M94 0 V60 M8 0 L46 64" stroke={street} strokeWidth={3} fill="none" />
+      {kind === "precise" ? (
+        <>
+          <Circle cx={60} cy={40} r={9} fill={withAlpha(m.primary, 0.22)} />
+          <Circle cx={60} cy={40} r={5.5} fill={m.primary} stroke="#ffffff" strokeWidth={2} />
+        </>
+      ) : (
+        <Circle cx={60} cy={40} r={30} fill={withAlpha(m.primary, 0.22)} stroke={m.primary} strokeWidth={1.5} />
+      )}
+    </Svg>
   )
 }
 
@@ -758,11 +878,19 @@ const styles = StyleSheet.create({
   },
   androidLabel: { fontSize: 16, lineHeight: 20, textAlign: "center" },
   system: { borderRadius: 28 },
-  systemText: { padding: 24, alignItems: "stretch" },
+  // The answers' targets stand 4 over and under their pills: the text 24 - 4 over the first, the card's foot 24 - 4
+  // under the last, the targets 16 - 8 apart
+  systemText: { paddingTop: PROMPT.inset, paddingHorizontal: PROMPT.inset, paddingBottom: PROMPT.inset - (PROMPT.target - PROMPT.pill) / 2, alignItems: "stretch" },
   systemIcon: { alignSelf: "center", width: 32, height: 32, alignItems: "center", justifyContent: "center", marginBottom: 12 },
-  systemTitle: { fontSize: 20, lineHeight: 24, textAlign: "center" },
-  systemMessage: { fontSize: 16, lineHeight: 20, textAlign: "center" },
-  systemActions: { paddingBottom: 22 },
-  systemAnswer: { minHeight: 56, marginHorizontal: 24, marginVertical: 2, paddingHorizontal: 16, paddingVertical: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  systemLabel: { fontSize: 14, lineHeight: 20, textAlign: "center" },
+  systemTitle: { fontSize: 24, lineHeight: 32, textAlign: "center" },
+  systemMessage: { fontSize: 14, lineHeight: 20, textAlign: "center" },
+  systemActions: { paddingHorizontal: PROMPT.inset, paddingBottom: PROMPT.inset - (PROMPT.target - PROMPT.pill) / 2, gap: PROMPT.gap - (PROMPT.target - PROMPT.pill) },
+  systemTarget: { minHeight: PROMPT.target, justifyContent: "center" },
+  systemAnswer: { minHeight: PROMPT.pill, borderRadius: PROMPT.pill / 2, paddingHorizontal: 24, paddingVertical: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  systemLabel: { fontSize: 16, lineHeight: 24, textAlign: "center" },
+  accuracy: { flexDirection: "row", gap: ACCURACY_GAP, marginTop: 24 },
+  accuracyCard: { height: 149, borderRadius: 20, gap: 10, overflow: "hidden" },
+  accuracyHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  accuracyLabel: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
+  accuracyMap: { flex: 1, borderRadius: 10, overflow: "hidden" },
 })

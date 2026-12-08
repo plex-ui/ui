@@ -40,7 +40,8 @@ export type EmojiPickerProps = {
  * A sheet to pick an emoji from: a search field under the sheet's bar over a grid of the app's emoji in groups, each
  * under its heading, the ones used lately first. On iOS the field stands in the bar's drawer, as iOS 27.2's searchable
  * sheet sets it, the grid scrolling under both; while the search is active the bar goes, the field rises into its row
- * and an X ends the search. On Android the field stands at the top of the content, under the title. The grid draws
+ * and an X ends the search. On Android the search opens from a magnifier at the bar's end, the bar's row turning into
+ * the field after the X. The grid draws
  * only the rows near the screen, so thousands of emoji scroll as a short list does. A search finds the emoji every
  * word typed begins a word of (in its name or keywords), in one grid without headings.
  */

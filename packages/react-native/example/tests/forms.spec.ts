@@ -202,3 +202,19 @@ for (const scheme of ["light", "dark"] as const) {
     expect(webPair("--android-hint")[scheme]).toBe(drawn.label)
   })
 }
+
+// A growing field's measure of its text stands over it unseen: a press on the words reaches the field, its focus there
+for (const platform of ["ios", "android"] as const) {
+  test(`a growing field takes a press on its own words: the measure over it takes none (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "fields-more" })
+    const field = page.getByPlaceholder("Anything the team should know")
+    await field.scrollIntoViewIfNeeded()
+    await field.fill("One line\nTwo lines\nThree lines\nFour lines")
+    await field.blur()
+    const box = (await field.boundingBox())!
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName ?? null, [box.x + box.width / 2, box.y + box.height / 2])
+    expect(hit).toBe("TEXTAREA")
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await expect(field).toBeFocused()
+  })
+}
