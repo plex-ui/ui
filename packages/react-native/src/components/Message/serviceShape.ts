@@ -121,6 +121,99 @@ export function serviceShapePath(lines: readonly ServiceShapeLine[], width: numb
   return d
 }
 
+/**
+ * Telegram's service pill on Android, as its ChatActionCell builds it (buildPillPath): 8 past the words at each side
+ * and 3 over the first line and under the last, corners of 11; a line narrower than the next by no more than 24.5
+ * (1.5 corners and an inner one) takes its width, from the top down and back up; where a narrower line meets a wider
+ * one their corners are hollowed with a radius of 8 (6 for a line narrower than both its neighbours), 3 in.
+ */
+export const ANDROID_SERVICE_SHAPE = { corner: 11, cornerIn: 8, cornerInSmall: 6, offset: 3, pad: 3 } as const
+
+const at = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * The outline of a service line of several lines on Android, one path: `lines` its lines with words (their widths and
+ * tops under the first), `pitch` the words' line height and `x` the middle the lines are centred on; its top is 0.
+ */
+export function androidServiceShapePath(lines: readonly ServiceShapeLine[], pitch: number, x: number): string {
+  const { corner, cornerIn, cornerInSmall, offset, pad } = ANDROID_SERVICE_SHAPE
+  const count = lines.length
+  if (!count) return ""
+  const within = 1.5 * corner + cornerIn
+  const widths: number[] = []
+  let prev = 0
+  for (let a = 0; a < count; a++) {
+    let width = lines[a].width
+    if (a !== 0 && prev - width > 0 && prev - width <= within) width = prev
+    widths.push(width)
+    prev = width
+  }
+  for (let a = count - 2; a >= 0; a--) {
+    let width = widths[a]
+    if (prev - width > 0 && prev - width <= within) width = prev
+    widths[a] = width
+    prev = width
+  }
+  // Android's Path.arcTo: a line to the arc's start, then the arc of the oval in the rectangle, from `start` degrees
+  // through `sweep` (clockwise when positive)
+  let d = `M${at(x)} 0`
+  const arcTo = (left: number, top: number, right: number, bottom: number, start: number, sweep: number) => {
+    const rx = (right - left) / 2
+    const ry = (bottom - top) / 2
+    const cx = left + rx
+    const cy = top + ry
+    const rad = (degrees: number) => (degrees * Math.PI) / 180
+    const sx = cx + rx * Math.cos(rad(start))
+    const sy = cy + ry * Math.sin(rad(start))
+    const ex = cx + rx * Math.cos(rad(start + sweep))
+    const ey = cy + ry * Math.sin(rad(start + sweep))
+    d += `L${at(sx)} ${at(sy)}A${at(rx)} ${at(ry)} 0 0 ${sweep > 0 ? 1 : 0} ${at(ex)} ${at(ey)}`
+  }
+  const rest = corner - offset
+  const heights: number[] = []
+  let y = 0
+  let previousBottom = 0
+  for (let a = 0; a < count; a++) {
+    const width = widths[a]
+    const next = a < count - 1 ? widths[a + 1] : 0
+    const bottom = lines[a].top + pitch
+    let height = bottom - previousBottom
+    if (a === 0 || width > prev) height += pad
+    if (a === count - 1 || width > next) height += pad
+    previousBottom = bottom
+    const start = x + width / 2
+    const inner = a !== count - 1 && width < next && a !== 0 && width < prev ? cornerInSmall : cornerIn
+    if (a === 0 || width > prev) arcTo(start - offset - corner, y, start + rest, y + corner * 2, -90, 90)
+    else if (width < prev) arcTo(start + rest, y, start + rest + inner * 2, y + inner * 2, -90, -90)
+    y += height
+    if (a !== count - 1 && width < next) {
+      y -= pad
+      height -= pad
+    }
+    if (a !== 0 && width < prev) {
+      y -= pad
+      height -= pad
+    }
+    heights.push(height)
+    if (a === count - 1 || width > next) arcTo(start - offset - corner, y - corner * 2, start + rest, y, 0, 90)
+    else if (width < next) arcTo(start + rest, y - inner * 2, start + rest + inner * 2, y, 180, -90)
+    prev = width
+  }
+  for (let a = count - 1; a >= 0; a--) {
+    const before = a !== 0 ? widths[a - 1] : 0
+    const width = widths[a]
+    const next = a !== count - 1 ? widths[a + 1] : 0
+    const start = x - width / 2
+    const inner = a !== count - 1 && width < next && a !== 0 && width < before ? cornerInSmall : cornerIn
+    if (a === count - 1 || width > next) arcTo(start - rest, y - corner * 2, start + offset + corner, y, 90, 90)
+    else if (width < next) arcTo(start - rest - inner * 2, y - inner * 2, start - rest, y, 90, -90)
+    y -= heights[a]
+    if (a === 0 || width > before) arcTo(start - rest, y, start + offset + corner, y + corner * 2, 180, 90)
+    else if (width < before) arcTo(start - rest - inner * 2, y, start - rest, y + inner * 2, 0, -90)
+  }
+  return d + "Z"
+}
+
 type DomRect = { left: number; right: number; top: number; width: number }
 type DomNode = {
   nodeType: number

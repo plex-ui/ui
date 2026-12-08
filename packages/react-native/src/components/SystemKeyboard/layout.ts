@@ -30,6 +30,7 @@ export type KeyRole =
   | "tool"
   | "suggestion"
   | "autofill"
+  | "code"
   | "divider"
 
 /** `key`: a key's own fill; `mod`: a function key's (Gboard); `accent`: the tinted return key; `none`: no fill */
@@ -54,6 +55,8 @@ export type KeySpec = {
   icon?: string
   /** How far the label stands below the key's middle, in points: iOS sets its symbols off it (`@` and `.` high) */
   nudge?: number
+  /** A code's source over it ("From Messages"), on iOS's bar */
+  source?: string
   /** The label's size where its keyboard sets it apart (Gboard's number pad: its comma and period larger) */
   size?: number
   /** A tool Gboard cannot offer here, drawn dimmed */
@@ -85,6 +88,11 @@ export type KeyboardLayoutOptions = {
   autocorrect?: boolean
   /** The field takes several lines: its default return key is a new line (Android's single-line default is Done) */
   multiline?: boolean
+  /**
+   * A one-time code the bar over the keys offers, the field asking for one: iOS's QuickType bar, "From Messages" over
+   * the code across it; Gboard's strip, the code in its middle. A pad that has no bar takes one over its keys.
+   */
+  code?: string
   /**
    * The phone's language, a BCP 47 tag: the letters its keyboard lays out (French AZERTY, German QWERTZ, Spanish Ñ,
    * Portuguese and English QWERTY), and on iOS its code in the space bar's corner. @default "en"
@@ -201,7 +209,28 @@ const HIDE_RISE = 24.1
 const HIDE_X = 43.05
 const GBOARD_PAD_SYMBOL = { size: 30, nudge: -0.6 }
 
-function iosText({ kind, returnKey = "default", width, caps, autocorrect, language }: KeyboardLayoutOptions): KeyboardLayout {
+/** iOS's QuickType bar offering a code from the messages: one cell across the bar, the source over the code */
+function iosCode(code: string, width: number): KeySpec {
+  return key({ id: "code", role: "code", x: 0, y: 3, w: width, h: 44, fill: "none", radius: 0, label: code, source: "From Messages" })
+}
+
+/** Gboard's strip offering a code from the messages: the code in its middle third */
+function gboardCode(code: string, width: number): KeySpec {
+  return key({ id: "code", role: "code", x: width / 3, y: 4, w: width / 3, h: 40, fill: "none", radius: 0, label: code })
+}
+
+/** A pad's keys moved down under a bar of `bar` that a code brings: the bar's own height on top of the pad's */
+function underBar(layout: KeyboardLayout, bar: number, code: KeySpec): KeyboardLayout {
+  const keys = layout.keys.map((spec) => ({ ...spec, y: spec.y + bar }))
+  return { ...layout, height: layout.height + bar, keys: [code, ...keys] }
+}
+
+// iOS's pad under the QuickType bar a code brings, the text keyboard's 44 over the pad's own 24
+const IOS_PAD_BAR = 44
+// Gboard's pad under the strip a code brings: the text keyboard's rows stand 52.19 down, the pad's 8
+const GBOARD_PAD_BAR = 44.19
+
+function iosText({ kind, returnKey = "default", width, caps, autocorrect, language, code: offered }: KeyboardLayoutOptions): KeyboardLayout {
   const { side, gap, rowTop, rowPitch, rowHeight: h, radius } = IOS
   const k = (width - 2 * side - 9 * gap) / 10
   const scale = k / 33.5
@@ -257,6 +286,10 @@ function iosText({ kind, returnKey = "default", width, caps, autocorrect, langua
   // dictation, so no microphone
   keys.push(key({ id: "globe", role: "globe", x: 42.67 - 16, y: 295 - 16, w: 32, h: 32, fill: "none", radius: 0, icon: "globe" }))
   if (kind !== "url" && !password) keys.push(key({ id: "mic", role: "mic", x: width - 42.67 - 16, y: 295 - 16, w: 32, h: 32, fill: "none", radius: 0, icon: "mic" }))
+  if (offered) {
+    keys.push(iosCode(offered, width))
+    return { platform: "ios", height: IOS.height, navigationBar: 0, radius: IOS.panel, keys }
+  }
   if (password) {
     // A password's bar offers the saved passwords: one cell between two dividers 30.33 in from the sides
     const inset = 30.33
@@ -289,7 +322,7 @@ function iosPad({ kind, width }: KeyboardLayoutOptions): KeyboardLayout {
   return { platform: "ios", height: IOS_PAD.height, navigationBar: 0, radius: IOS.panel, keys }
 }
 
-function gboardText({ kind, returnKey = "default", width, caps, language }: KeyboardLayoutOptions): KeyboardLayout {
+function gboardText({ kind, returnKey = "default", width, caps, language, code }: KeyboardLayoutOptions): KeyboardLayout {
   const { side, gap, rowTop, rowPitch, rowHeight: h, radius } = GBOARD
   const k = (width - 2 * side - 9 * gap) / 10
   const scale = k / 35.43
@@ -342,9 +375,10 @@ function gboardText({ kind, returnKey = "default", width, caps, language }: Keyb
   keys.push(key({ id: "space", role: "space", x, y: y(3), w: dotX - gap - x, h, fill: "key", radius }))
   keys.push(key({ id: "key-dot", role: "symbol", x: dotX, y: y(3), w: k, h, fill: "mod", radius, label: ".", nudge: GBOARD_DOT_NUDGE }))
   keys.push(key({ id: "return", role: "return", x: returnX, y: y(3), w: wide, h, fill: "mod", radius: h / 2, icon: ANDROID_RETURN[returnKey] }))
-  // Over the keys: Gboard's tools, or a row of digits over a password's keys
+  // Over the keys: Gboard's tools, a code it offers, or a row of digits over a password's keys
   const pitch = (width - 2 * 22.7) / 6
-  if (password) {
+  if (code) keys.push(gboardCode(code, width))
+  else if (password) {
     Array.from("1234567890").forEach((digit, i) =>
       keys.push(key({ id: `top-${digit}`, role: "label", x: side + i * (k + gap), y: 4, w: k, h: 40, fill: "none", radius: 0, label: digit })),
     )
@@ -400,8 +434,13 @@ const PADS: KeyboardKind[] = ["number", "decimal", "phone"]
 /** The keys of the system keyboard for a field, at a screen's width */
 export function keyboardLayout(options: KeyboardLayoutOptions): KeyboardLayout {
   const pad = PADS.includes(options.kind)
-  if (options.platform === "ios") return pad ? iosPad(options) : iosText(options)
+  const code = options.code || undefined
+  if (options.platform === "ios") {
+    if (!pad) return iosText({ ...options, code })
+    return code ? underBar(iosPad(options), IOS_PAD_BAR, iosCode(code, options.width)) : iosPad(options)
+  }
   // React Native's Android field with no returnKeyType ends on Done, unless it takes several lines
   const android = (options.returnKey ?? "default") === "default" && !options.multiline ? { ...options, returnKey: "done" as const } : options
-  return pad ? gboardPad(android) : gboardText(android)
+  if (!pad) return gboardText({ ...android, code })
+  return code ? underBar(gboardPad(android), GBOARD_PAD_BAR, gboardCode(code, options.width)) : gboardPad(android)
 }

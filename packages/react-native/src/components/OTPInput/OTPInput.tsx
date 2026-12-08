@@ -224,13 +224,16 @@ function CodeBox({ digit, look, disabled, reducedMotion, children }: { digit: st
   )
 }
 
-/** The first cell takes a code the keyboard suggests: from the messages on iOS and the web, from the SMS on Android. */
+/**
+ * Each cell takes a code the keyboard suggests: from the messages on iOS and the web, from the SMS on Android; whichever
+ * cell has the focus, the whole code fills the field from its first cell.
+ */
 const ONE_TIME_CODE = Platform.OS === "android" ? "sms-otp" : "one-time-code"
 
 /**
  * A field for a one-time code, one digit per cell: Plex UI's OTPInput. Typing fills a cell and moves to the next,
- * Backspace clears the cell or the one before it, a paste or an autofilled code fills the cells from the one it lands
- * in, and `onComplete` is called once every cell holds a digit. Each digit keeps its cell: typing into a later empty
+ * Backspace clears the cell or the one before it, a paste fills the cells from the one it lands in (a whole code, as
+ * an autofilled one, from the first), and `onComplete` is called once every cell holds a digit. Each digit keeps its cell: typing into a later empty
  * cell keeps the digit there, and clearing a cell in the middle does not move the others. iOS draws the web's phone
  * cells (44 by 52pt capsules); Android outlined code boxes with the accent on the box with focus, whose digits slide
  * or grow in and shrink away, and whose row shakes when an error appears.
@@ -335,8 +338,8 @@ export function OTPInput({
       commitDigits(nextDigits)
       return
     }
-    // One digit, or a paste or an autofilled code: written from this cell on
-    let writeIndex = index
+    // One digit, or a paste or an autofilled code: written from this cell on, a whole code from the first cell
+    let writeIndex = typed.length >= length ? 0 : index
     for (const digit of typed) {
       if (writeIndex >= length) break
       nextDigits[writeIndex] = digit
@@ -438,7 +441,7 @@ export function OTPInput({
               editable={!disabled}
               readOnly={disabled}
               inputMode="numeric"
-              autoComplete={index === 0 ? ONE_TIME_CODE : "off"}
+              autoComplete={ONE_TIME_CODE}
               autoCorrect={false}
               spellCheck={false}
               accessibilityLabel={cellName(index)}

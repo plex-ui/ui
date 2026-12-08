@@ -203,3 +203,100 @@ for (const platform of ["ios", "android"] as const) {
     })
   }
 }
+
+// A field that asks for a one-time code is offered the code the app gives, as a phone offers one from its messages:
+// iOS's QuickType bar ("From Messages" over the code) over the pad, Gboard's strip with the code over its pad, each a
+// bar over the pad's own keys. A press types the whole code in: every cell of the OTPInput filled, the field complete,
+// its focus kept
+for (const platform of ["ios", "android"] as const) {
+  test(`the keyboard offers the app's code to a field that asks for one, and a press types it in: ${platform}`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("kbd-code-open").scrollIntoViewIfNeeded()
+    await page.getByTestId("kbd-code-open").click()
+    const cells = page.getByTestId("kbd-otp").locator("input")
+    await cells.nth(2).click()
+    const code = page.getByTestId("keyboard-code")
+    await expect(code).toContainText("482913")
+    if (platform === "ios") await expect(code).toContainText("From Messages")
+    await expect.poll(async () => (await drawnKeys(page)).bottom).toBe(0)
+    // The pad under a bar: iOS's 308 and its 44, Gboard's 292.19 and its 44.19
+    expect((await drawnKeys(page)).height).toBeCloseTo(platform === "ios" ? 352 : 336.38, 0)
+    await code.click()
+    await expect(page.getByTestId("kbd-done")).toHaveText("482913")
+    expect(await cells.evaluateAll((inputs) => (inputs as HTMLInputElement[]).map((input) => input.value).join(""))).toBe("482913")
+    await expect.poll(() => cells.evaluateAll((inputs) => inputs.includes(document.activeElement as Element))).toBe(true)
+  })
+}
+
+// A field focused in a linked view (`mirror`): the keyboard stands up for it while the page's own fields have none,
+// up from the first frame when it is there at mount, rising as for a focus when it comes later, going when it goes;
+// a field of the page's own takes over while it has focus
+test("a mirrored field given at mount has the keyboard up from its first frame, its inset published", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("kbd-mirror-mount").scrollIntoViewIfNeeded()
+  const rise = await recordRise(page)
+  await page.getByTestId("kbd-mirror-mount").click()
+  await expect.poll(async () => (await drawnKeys(page)).bottom).toBe(0)
+  const frames = await rise()
+  const height = frames[frames.length - 1]
+  expect(frames[0]).toBeCloseTo(height, 0)
+  await expect.poll(async () => Number(await page.getByTestId("kbd-inset").textContent())).toBeGreaterThan(300)
+})
+
+test("a mirror set later rises as a focus does and goes when it is cleared; the page's own focus keeps the keys up", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("kbd-mirror-later").scrollIntoViewIfNeeded()
+  await page.getByTestId("kbd-mirror-later").click()
+  const keyboard = page.getByTestId("keyboard")
+  await expect(keyboard).toHaveCount(0)
+  const rise = await recordRise(page)
+  await page.getByTestId("kbd-mirror-on").click()
+  await expect.poll(async () => (await drawnKeys(page)).bottom).toBe(0)
+  const up = await rise()
+  const height = up[up.length - 1]
+  expect(up.filter((value) => value > 1 && value < height - 1).length).toBeGreaterThan(3)
+  await expect.poll(async () => Number(await page.getByTestId("kbd-inset").textContent())).toBeGreaterThan(200)
+  // The page's own field over the mirror, and its blur: up all along, never dipping, the mirror holding the keys
+  const hold = await recordRise(page)
+  await page.getByLabel("Own field", { exact: true }).focus()
+  await page.getByLabel("Own field", { exact: true }).blur()
+  await page.waitForTimeout(400)
+  expect((await drawnKeys(page)).bottom).toBe(0)
+  expect((await hold()).every((value) => Math.abs(value - height) < 1)).toBe(true)
+  // The mirror cleared: the keys go (the press sent to the button, which the keys may stand over)
+  await page.getByTestId("kbd-mirror-off").dispatchEvent("click")
+  await expect(keyboard).toHaveCount(0)
+})
+
+// A screen shown as it stands (`rise={false}`): keys asked for stand up at once, in the frame the field takes focus,
+// their inset published standing; going down keeps its motion
+test("keys that do not rise stand up in the frame the field takes focus, their inset standing, and still slide down", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("kbd-standing").scrollIntoViewIfNeeded()
+  await page.getByTestId("kbd-standing").click()
+  const rise = await recordRise(page)
+  // The field focused and the inset read in the same frame as the keys' place
+  await page.evaluate(() => {
+    const view = window as unknown as { first?: { rise: number; inset: string | null } }
+    const field = document.querySelector<HTMLInputElement>("[aria-label='Own field']")!
+    field.addEventListener("focus", () => {
+      requestAnimationFrame(() => {
+        const panel = document.querySelector("[data-testid='keyboard']")
+        view.first = { rise: panel ? window.innerHeight - panel.getBoundingClientRect().top : 0, inset: document.querySelector("[data-testid='kbd-inset']")?.textContent ?? null }
+      })
+    }, { once: true })
+  })
+  await page.getByLabel("Own field", { exact: true }).focus()
+  await expect.poll(async () => (await drawnKeys(page)).bottom).toBe(0)
+  const up = await rise()
+  const height = up[up.length - 1]
+  expect(up.filter((value) => value > 1 && value < height - 1)).toEqual([])
+  const first = await page.evaluate(() => (window as unknown as { first?: { rise: number; inset: string | null } }).first)
+  expect(first?.rise).toBeCloseTo(height, 0)
+  expect(Number(first?.inset)).toBeGreaterThan(200)
+  // Down it slides, as ever
+  await page.getByLabel("Own field", { exact: true }).blur()
+  await expect(page.getByTestId("keyboard")).toHaveCount(0)
+  const all = await rise()
+  expect(all.slice(up.length).filter((value) => value > 1 && value < height - 1).length).toBeGreaterThan(3)
+})

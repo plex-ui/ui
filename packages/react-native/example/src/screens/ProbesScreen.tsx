@@ -57,6 +57,34 @@ const CURRENCIES = [
  * A count at the end of the line under a section (`footerAction`) whatever the section says at its start, and the same
  * line under content that is not a list (FieldNote); a theme nested later reads Reduce Motion on its first frame.
  */
+type KeyProbeKind = "code" | "mirror-mount" | "mirror-later" | "standing"
+
+/** A drawn keyboard with a code to offer, or a linked view's field to stand up for, and its inset as it publishes it */
+function KeyboardProbe({ kind }: { kind: KeyProbeKind }) {
+  const [done, setDone] = useState("")
+  const [mirror, setMirror] = useState<{ kind: "text" } | null>(kind === "mirror-mount" ? { kind: "text" } : null)
+  const inset = useKeyboardInset()
+  return (
+    <View testID="kbd-probe" style={{ gap: 8 }}>
+      {kind === "code" ? <OTPInput testID="kbd-otp" onComplete={setDone} /> : null}
+      <Text testID="kbd-done">{done || "none"}</Text>
+      <Text testID="kbd-inset">{String(Math.round(inset))}</Text>
+      {kind === "code" ? null : (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button size="sm" onPress={() => setMirror({ kind: "text" })} testID="kbd-mirror-on">
+            Mirror on
+          </Button>
+          <Button size="sm" onPress={() => setMirror(null)} testID="kbd-mirror-off">
+            Mirror off
+          </Button>
+          <Input placeholder="Own" accessibilityLabel="Own field" testID="kbd-own" />
+        </View>
+      )}
+      <SystemKeyboard oneTimeCode={kind === "code" ? "482913" : undefined} mirror={mirror} rise={kind !== "standing"} />
+    </View>
+  )
+}
+
 function FooterCountProbe() {
   const [nested, setNested] = useState(false)
   return (
@@ -144,6 +172,7 @@ export function ProbesScreen() {
   // A bar whose title gives way to a search field over the move: the move fades its parts, the search swaps at once
   const [searchMove, setSearchMove] = useState(false)
   const [autoCode, setAutoCode] = useState("")
+  const [keyProbe, setKeyProbe] = useState<KeyProbeKind | null>(null)
   // A large title's bar over a scroll held at a point, told as a number or as an animated value
   const [collapseY, setCollapseY] = useState(0)
   const [collapseAnimated, setCollapseAnimated] = useState(false)
@@ -609,6 +638,22 @@ export function ProbesScreen() {
         </Button>
       </View>
       {autoCode ? <OTPInput key={autoCode} value={autoCode} autoFocus testID="otp-autofocus" /> : null}
+      {/* The drawn keyboard offering a code from the messages, and standing up for a linked view's field */}
+      <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+        <Button size="sm" onPress={() => setKeyProbe("code")} testID="kbd-code-open">
+          Code keys
+        </Button>
+        <Button size="sm" onPress={() => setKeyProbe("mirror-mount")} testID="kbd-mirror-mount">
+          Mirror at mount
+        </Button>
+        <Button size="sm" onPress={() => setKeyProbe("mirror-later")} testID="kbd-mirror-later">
+          Mirror later
+        </Button>
+        <Button size="sm" onPress={() => setKeyProbe("standing")} testID="kbd-standing">
+          Standing keys
+        </Button>
+      </View>
+      {keyProbe ? <KeyboardProbe key={keyProbe} kind={keyProbe} /> : null}
       <Button size="sm" onPress={() => setSearchMove((old) => !old)} testID="swap-toggle">
         {searchMove ? "Search" : "Title"}
       </Button>

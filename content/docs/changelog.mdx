@@ -7,6 +7,23 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.168.0 (2026-12-08)
+
+### Added
+
+- **The drawn keyboard offers a one-time code** ([System Keyboard](/react-native/components/system-keyboard)): `oneTimeCode` is the code the keyboard offers a field that asks for one (`autoComplete="sms-otp"`, `autocomplete="one-time-code"` on the web), as a phone offers the one in its messages: iOS's QuickType bar over the pad, "From Messages" over the code, and Gboard's strip with the code in its middle. A press types the whole code into the field, so an [OTP Input](/react-native/components/otp-input) fills every cell and completes. Asked for by a teammate.
+- **The drawn keyboard stands up for a field in a linked view** ([System Keyboard](/react-native/components/system-keyboard)): `mirror` takes a field focused in another frame showing the same app; while none of the page's own fields has focus the keyboard is up for it, with the same motion and inset, up from the first frame when given at the first render. A blur is now read a frame later, so a focus that moves to the linked view keeps the keys up. Asked for by a teammate.
+- **The drawn keyboard can stand up at once** ([System Keyboard](/react-native/components/system-keyboard)): with `rise={false}` keys asked for stand up in the frame the field takes focus, their inset published standing, for a screen shown as it stands (a page opened at a step whose field takes focus as it appears); going down keeps its motion. Asked for by a teammate.
+
+### Changed
+
+- **Every code cell takes an autofilled code** ([OTP Input](/react-native/components/otp-input)): each cell asks for a one-time code, and a whole code fills the field from its first cell whichever cell has the focus. Only the first cell asked for one, and a code landing in a later cell filled from there on.
+
+- **Android's service line is Telegram's service message** ([Message](/react-native/components/message)): `Message.System` stands in the date's pill and words, 14 Medium on a line of 16.67, 3 over and under them, 8 at their sides and corners of 11. It was a plain 12 gray line. A line that wraps stands in one stepped pill, as Telegram's `ChatActionCell` builds it: a line narrower than the next by no more than 24.5 takes its width, and where a narrower line meets a wider one the corners are hollowed with a radius of 8. Asked for by a teammate.
+- **Android's date and service pills show on any canvas** ([Message](/react-native/components/message)): they take Telegram's colors for a plain canvas (its compact chat), black at 5% over the canvas under black words, and white at 10% under white words at night. They were the surface container under the variant ink, which matched a canvas of that gray and vanished on it. `--message-pill-background` and `--message-pill-color` still set an app's own. Asked for by a teammate.
+
+---
+
 ## 0.71.3 (2026-12-08)
 
 `@plexui/ui` 0.71.3, `@plexui/vue` 0.51.3, `@plexui/styles` 0.17.45 and `@plexui/react-native` 0.167.0.

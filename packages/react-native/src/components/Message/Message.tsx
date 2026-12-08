@@ -38,7 +38,7 @@ import { baselineIn } from "./baseline"
 import { MessagePinned } from "./MessagePinned"
 import { MESSENGER_GREEN, ownBubble } from "./ownBubble"
 import { formatReactionCount, messageReactionItems, type MessageReactions } from "./reactions"
-import { SERVICE_SHAPE, serviceShapePath, webLineWidths, type ServiceShapeLine } from "./serviceShape"
+import { ANDROID_SERVICE_SHAPE, SERVICE_SHAPE, androidServiceShapePath, serviceShapePath, webLineWidths, type ServiceShapeLine } from "./serviceShape"
 
 export type MessageDirection = "incoming" | "outgoing"
 
@@ -1277,8 +1277,7 @@ function MessageTime({ day, time, children, style, testID }: MessageTimeProps) {
     )
   }
   const p = MESSAGE_PILL_ANDROID
-  const background = theme.color("--message-pill-background", theme.material.surfaceContainerHigh)
-  const color = theme.color("--message-pill-color", theme.material.onSurfaceVariant)
+  const { background, color } = androidPillColors(theme)
   return (
     <View testID={testID} accessibilityRole="header" style={[styles.pillRow, { marginTop: p.top, marginBottom: p.bottom }, style]}>
       <View style={[styles.pill, { borderRadius: p.radius, paddingVertical: p.padding, paddingHorizontal: p.inset, backgroundColor: background }]}>
@@ -1313,23 +1312,49 @@ export type MessageSystemProps = {
 
 /**
  * A quiet line between messages, centered: what happened in the conversation, not a message. On iOS the messenger's
- * service pill (13 regular 7 in, 22 tall a line); on Android Google Messages' 12 in the variant gray. A name in it is
- * a `Text` with `weight="semibold"`, as the messenger sets who did it: a Text set in words takes their size and color.
- * `photo` stands under it, the group's new photo, as the messenger shows one.
+ * service pill (13 regular 7 in, 22 tall a line); on Android Telegram's service message, in the date's pill and words
+ * (14 Medium, 3 over and under them and 8 at their sides, corners of 11), its lines wrapping in one pill. A name in it
+ * is a `Text` with `weight="semibold"`, as the messenger sets who did it: a Text set in words takes their size and
+ * color. `photo` stands under it, the group's new photo, as the messenger shows one.
  */
 function MessageSystem({ children, photo, style, testID }: MessageSystemProps) {
   const theme = useTheme()
   // Words, with any inline text among them, are set in the line's text; a Text of its own takes its color
   const words = hasWords(children)
   if (!theme.isAndroid) return <ServiceLine words={words} photo={photo} style={style} testID={testID}>{children}</ServiceLine>
-  const color = theme.material.onSurfaceVariant
+  return <AndroidServiceLine words={words} photo={photo} style={style} testID={testID}>{children}</AndroidServiceLine>
+}
+MessageSystem.displayName = "Message.System"
+
+/**
+ * Android's service line: Telegram's, in the date's pill and words; lines that wrap stand in one stepped pill
+ * (ANDROID_SERVICE_SHAPE), from the lines' widths as they are laid out, a pill round them all until those are known.
+ */
+function AndroidServiceLine({ words, photo, children, style, testID }: { words: boolean; photo?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const theme = useTheme()
+  const p = MESSAGE_PILL_ANDROID
+  const { background, color } = androidPillColors(theme)
+  const { box, width, lines, pitch, onLayout, onTextLayout } = useServiceLines(words, p.lineHeight)
+  const shaped = words && lines.length > 1 && width > 0
+  const height = (lines[lines.length - 1]?.top ?? 0) + pitch + 2 * ANDROID_SERVICE_SHAPE.pad
   return (
-    <View testID={testID} style={[styles.center, styles.centerAndroid, style]}>
+    <View testID={testID} style={[styles.pillRow, { marginTop: p.top, marginBottom: p.bottom }, style]}>
       <TextColorProvider value={color}>
         {words ? (
-          <Text variant="caption1" weight="regular" align="center" style={{ color }}>
-            {children}
-          </Text>
+          <View
+            ref={box}
+            onLayout={onLayout}
+            style={[styles.pill, { borderRadius: p.radius, paddingVertical: p.padding, paddingHorizontal: p.inset }, shaped ? null : { backgroundColor: background }]}
+          >
+            {shaped ? (
+              <Svg {...UNSEEN} pointerEvents="none" width={width} height={height} style={styles.serviceShape}>
+                <Path d={androidServiceShapePath(lines, pitch, width / 2)} fill={background} />
+              </Svg>
+            ) : null}
+            <Text weight="medium" align="center" onTextLayout={onTextLayout} style={{ fontSize: p.size, lineHeight: p.lineHeight, color }}>
+              {children}
+            </Text>
+          </View>
         ) : (
           children
         )}
@@ -1342,7 +1367,6 @@ function MessageSystem({ children, photo, style, testID }: MessageSystemProps) {
     </View>
   )
 }
-MessageSystem.displayName = "Message.System"
 
 export type MessageUnreadProps = {
   /** The words in the band. @default "Unread Messages" */
@@ -1393,19 +1417,14 @@ function MessageUnread({ children = "Unread Messages", style, testID }: MessageU
 MessageUnread.displayName = "Message.Unread"
 
 /**
- * iOS's service line: one line a capsule 22 tall, its words 7 in; several lines each a capsule of its own, as the
- * messenger draws them (SERVICE_SHAPE), from the lines' widths as they are laid out (`onTextLayout`; on the web their
- * boxes), a capsule round them all until those are known.
+ * A service line's lines with words as laid out (their widths and tops under the first) and the words' line height,
+ * with the width of the box they stand in (`box`, `onLayout`; `onTextLayout` for its Text): larger text makes the
+ * lines taller and farther apart, and the shape grows with them; a blank line leaves a gap. The web lays the words out
+ * without telling their lines: the box and its lines are read from the page after each layout.
  */
-function ServiceLine({ words, photo, children, style, testID }: { words: boolean; photo?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
-  const theme = useTheme()
-  const pill = pillColors(theme, true)
-  // The messenger's lines 22 tall each, their text 15.67 apart: the pill 3.17 over the first and under the last
-  const line = theme.length("--message-service-line-height", MESSAGE_PILL.serviceLine)
+function useServiceLines(words: boolean, line: number) {
   const box = useRef<ComponentRef<typeof View>>(null)
   const [width, setWidth] = useState(0)
-  // Its lines with words as laid out (their widths and tops) and the words' line height: larger text makes the lines
-  // taller and farther apart, and the capsules grow with them; a blank line leaves a gap
   const [laid, setLaid] = useState<{ lines: ServiceShapeLine[]; pitch: number }>({ lines: [], pitch: line })
   const keepLines = useCallback((lines: ServiceShapeLine[], pitch: number) => {
     const near = (a: number, b: number) => Math.abs(a - b) < 0.5
@@ -1415,8 +1434,6 @@ function ServiceLine({ words, photo, children, style, testID }: { words: boolean
         : { lines, pitch },
     )
   }, [])
-  // The web lays the words out without telling their lines: the box and its lines are read from the page after each
-  // layout
   const web = Platform.OS === "web"
   const readPage = useCallback(() => {
     const read = webLineWidths(box.current)
@@ -1440,7 +1457,20 @@ function ServiceLine({ words, photo, children, style, testID }: { words: boolean
       shown[0]?.height ?? line,
     )
   }
-  const { lines, pitch } = laid
+  return { box, width, lines: laid.lines, pitch: laid.pitch, onLayout, onTextLayout: web ? undefined : onTextLayout }
+}
+
+/**
+ * iOS's service line: one line a capsule 22 tall, its words 7 in; several lines each a capsule of its own, as the
+ * messenger draws them (SERVICE_SHAPE), from the lines' widths as they are laid out (`onTextLayout`; on the web their
+ * boxes), a capsule round them all until those are known.
+ */
+function ServiceLine({ words, photo, children, style, testID }: { words: boolean; photo?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
+  const theme = useTheme()
+  const pill = pillColors(theme, true)
+  // The messenger's lines 22 tall each, their text 15.67 apart: the pill 3.17 over the first and under the last
+  const line = theme.length("--message-service-line-height", MESSAGE_PILL.serviceLine)
+  const { box, width, lines, pitch, onLayout, onTextLayout } = useServiceLines(words, line)
   const shaped = words && lines.length > 1 && width > 0
   // The page rounds a line height it reports (15.6667): a capsule grows only with a line grown
   const capsule = MESSAGE_PILL.height + (pitch - line > 0.5 ? pitch - line : 0)
@@ -1470,7 +1500,7 @@ function ServiceLine({ words, photo, children, style, testID }: { words: boolean
         ) : null}
         <TextColorProvider value={pill.color}>
           {words ? (
-            <Text weight="regular" align="center" onTextLayout={web ? undefined : onTextLayout} style={{ fontSize: MESSAGE_PILL.size, lineHeight: line, color: pill.color }}>
+            <Text weight="regular" align="center" onTextLayout={onTextLayout} style={{ fontSize: MESSAGE_PILL.size, lineHeight: line, color: pill.color }}>
               {children}
             </Text>
           ) : (
@@ -1935,11 +1965,24 @@ export const MESSAGE_UNREAD = {
 export const MESSAGE_PILL = { height: 22, size: 13, dateInset: 6, serviceInset: 7, margin: 6, serviceTop: 2 / 3, serviceBottom: 2, serviceLine: 47 / 3, edge: 16, serviceEdge: 34.5 } as const
 
 /**
- * Telegram's date pill on Android, as its ChatActionCell draws it: the words 14 Medium on Roboto's line of 16.67, 3 over
- * and under them and 8 at their sides, corners of 11; 4 under what stands over it and 8 over what follows. In the kit's
- * surface container under its variant ink (--message-pill-background, --message-pill-color), as the unread strip.
+ * Telegram's date and service pill on Android, as its ChatActionCell draws them: the words 14 Medium on Roboto's line of
+ * 16.67, 3 over and under them and 8 at their sides, corners of 11; 4 under what stands over it and 8 over what follows.
  */
 export const MESSAGE_PILL_ANDROID = { size: 14, lineHeight: 50 / 3, padding: 3, inset: 8, radius: 11, top: 4, bottom: 8 } as const
+/**
+ * The pill's colors on Android, Telegram's on a plain canvas (its compact chat, chat_compact_actionBackground and
+ * actionText): black at 5% over the canvas under black words, white at 10% under white ones at night, flattened over
+ * the canvas, so the pill shows on whatever canvas an app sets (--message-canvas). An app's own:
+ * --message-pill-background, --message-pill-color.
+ */
+function androidPillColors(theme: Theme): { background: string; color: string } {
+  const dark = theme.scheme === "dark"
+  const canvas = messageCanvasColor(theme)
+  return {
+    background: theme.color("--message-pill-background", dark ? tint("#ffffff", canvas, 0.1) : tint("#000000", canvas, 0.05)),
+    color: theme.color("--message-pill-color", dark ? "#ffffff" : "#000000"),
+  }
+}
 function pillColors(theme: Theme, service: boolean): { background: string; color: string } {
   const dark = theme.scheme === "dark"
   const date = theme.color("--message-pill-background", dark ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.8)")
@@ -2230,6 +2273,5 @@ const styles = StyleSheet.create({
   status: { flexDirection: "row", alignItems: "center" },
   statusMark: { marginEnd: 4 },
   center: { alignSelf: "stretch", alignItems: "center" },
-  centerAndroid: { marginTop: 8, marginBottom: 8, paddingHorizontal: 16 },
   unread: { alignSelf: "stretch", justifyContent: "center" },
 })

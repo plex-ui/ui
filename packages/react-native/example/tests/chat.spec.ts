@@ -1715,6 +1715,58 @@ test("Android: the date is Telegram's pill, 14 medium on 16.67, 3 over and under
   expect(look.centered).toBe(true)
 })
 
+// Android's service lines are Telegram's service messages, in the date's pill and words; on a plain canvas the pills
+// are Telegram's compact chat's (chat_compact_actionBackground, actionText): black at 5% over the canvas under black
+// words, white at 10% under white ones at night, so they show on whatever canvas the app sets
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android: a service line is Telegram's in the date's pill, both a tint of the canvas (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "chat" })
+    const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number)
+    for (const [id, words] of [["group-day", "Today"], ["group-service", "created the group"]] as const) {
+      const row = page.getByTestId(id)
+      await row.scrollIntoViewIfNeeded()
+      const look = await row.getByText(words, { exact: false }).last().evaluate((node) => {
+        let text: Element = node
+        while (text.parentElement && !getComputedStyle(text.parentElement).backgroundColor.match(/rgba?\((?!0, 0, 0, 0\))/)) text = text.parentElement
+        const pill = text.parentElement as HTMLElement
+        let canvas: Element | null = pill.parentElement
+        while (canvas && getComputedStyle(canvas).backgroundColor === "rgba(0, 0, 0, 0)") canvas = canvas.parentElement
+        const style = getComputedStyle(node)
+        return {
+          fill: getComputedStyle(pill).backgroundColor,
+          canvas: getComputedStyle(canvas ?? document.body).backgroundColor,
+          radius: getComputedStyle(pill).borderTopLeftRadius,
+          height: pill.getBoundingClientRect().height,
+          color: style.color,
+          size: style.fontSize,
+          medium: style.fontFamily.includes("Medium") || style.fontWeight === "500",
+        }
+      })
+      const [r, g, b] = rgb(look.canvas)
+      const want = scheme === "light" ? [r, g, b].map((c) => c * 0.95) : [r, g, b].map((c) => c * 0.9 + 255 * 0.1)
+      rgb(look.fill).slice(0, 3).forEach((c, i) => expect(Math.abs(c - want[i]), `${id} fill ${look.fill} on ${look.canvas}`).toBeLessThanOrEqual(1))
+      expect(look.color, id).toBe(scheme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)")
+      expect(look.radius, id).toBe("11px")
+      expect(look.height, id).toBeCloseTo(50 / 3 + 6, 0)
+      expect(look.size, id).toBe("14px")
+      expect(look.medium, id).toBe(true)
+    }
+    // A line that wraps stands in one stepped pill of the same fill, as Telegram's: its lines 16.67 apart, 3 over the
+    // first and under the last
+    const renamed = page.getByTestId("group-service-renamed")
+    await renamed.scrollIntoViewIfNeeded()
+    const shape = await renamed.evaluate((row) => {
+      const svg = row.querySelector("svg")
+      const path = svg?.querySelector("path")
+      return { height: svg?.getBoundingClientRect().height ?? 0, fill: path ? getComputedStyle(path).fill : "", d: path?.getAttribute("d") ?? "" }
+    })
+    expect(shape.height).toBeCloseTo((50 / 3) * 2 + 6, 0)
+    expect(shape.d.length).toBeGreaterThan(20)
+    const day = await page.getByTestId("group-day").getByText("Today").evaluate((node) => getComputedStyle(node.parentElement as Element).backgroundColor)
+    expect(shape.fill).toBe(day)
+  })
+}
+
 test("Android: a reply's quote as Telegram's in the primary, and the role after the name over the bubble", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   const quote = page.getByTestId("chat-reply-in-reply")
