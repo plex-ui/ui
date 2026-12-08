@@ -330,6 +330,8 @@ function ComposerRoot({
   const { fontScale } = useWindowDimensions()
   const [textLayout, setTextLayout] = useState<{ count: number; line: number } | null>(null)
   const [measured, setMeasured] = useState(0)
+  // The "+"'s menu open on its own (uncontrolled), so Android's paperclip stays while it is
+  const [addMenuShown, setAddMenuShown] = useState(false)
   const line = textLayout?.line ?? m.lineHeight * (web ? 1 : fontScale)
   const counted = textLayout ? textLayout.count : measured > 0 ? Math.round(measured / line) : 1
   const lines = Math.min(Math.max(1, maxLines), Math.max(1, counted))
@@ -478,7 +480,13 @@ function ComposerRoot({
     )
     if (addMenu == null) return button
     return (
-      <Menu open={addMenuOpen} onOpenChange={onAddMenuOpenChange}>
+      <Menu
+        open={addMenuOpen}
+        onOpenChange={(open) => {
+          setAddMenuShown(open)
+          onAddMenuOpenChange?.(open)
+        }}
+      >
         <Menu.Trigger>{button}</Menu.Trigger>
         <Menu.Content align="start">
           {addMenu}
@@ -626,10 +634,12 @@ function ComposerRoot({
     </ComposerButton>
   ) : null
 
+  // Android's paperclip goes while the field holds text, as Telegram's, unless its menu is open
+  const addAway = android && hasText && !(addMenuOpen ?? addMenuShown)
   const fieldContent = (
     <>
       {/* Android's paperclip at the field's end goes while the field holds text, as Telegram's */}
-      <View style={[styles.fieldText, { paddingStart: m.textStart, paddingEnd: endAdornment || (!android && sendable) || (android && addButton && !hasText) ? 0 : m.textEnd }]}>
+      <View style={[styles.fieldText, { paddingStart: m.textStart, paddingEnd: endAdornment || (!android && sendable) || (android && addButton && !addAway) ? 0 : m.textEnd }]}>
         <View style={{ paddingVertical: (m.height - m.lineHeight) / 2 }}>{input}</View>
       </View>
       {endAdornment != null ? (
@@ -637,7 +647,9 @@ function ComposerRoot({
           <ComposerContext.Provider value={{ disabled }}>{endAdornment}</ComposerContext.Provider>
         </View>
       ) : null}
-      {android && !hasText ? addButton : null}
+      {/* Kept while hidden, so its menu keeps its state and the app can still open it (Codex on 0.178.0): it shows
+          again while its menu is open */}
+      {android && addButton ? <View style={addAway ? styles.away : null}>{addButton}</View> : null}
       {/* The send in the field's end (Telegram's island's on Android, the microphone in its place while empty) */}
       {sendButton}
     </>
@@ -910,6 +922,7 @@ const styles = StyleSheet.create({
   input: { margin: 0, padding: 0, textAlignVertical: "top" },
   adornment: { flexDirection: "row", alignItems: "center" },
   androidAdd: { width: 48, alignItems: "center", justifyContent: "center" },
+  away: { display: "none" },
   // A button stands on the row's foot and the field's, as the field grows (a Button stands at its top by default)
   end: { alignSelf: "flex-end" },
   androidSend: { alignItems: "center", justifyContent: "center" },

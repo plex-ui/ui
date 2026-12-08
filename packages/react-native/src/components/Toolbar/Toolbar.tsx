@@ -500,6 +500,9 @@ export const TOOLBAR_CONVERSATION = {
   androidGlass: { capsule: 46, avatar: 42, avatarStart: 3, gap: 7.66, end: 17.33, name: 17.5, nameLine: 21, nameBaseline: 19.24, status: 13.5, statusLine: 17, statusBaseline: 37.53 },
 } as const
 
+/** A capsule's corners at any height (Telegram's title grows with the system's larger text). */
+const CAPSULE_RADIUS = 999
+
 /** Where a line of `size` on `lineHeight` puts its baseline under its top, in Roboto (Telegram's face), as React Native centers it */
 const robotoBaseline = (lineHeight: number, size: number) => (lineHeight - size * (2400 / 2048)) / 2 + size * (1900 / 2048)
 
@@ -805,6 +808,8 @@ function TelegramTitle({ title, role }: { title: ToolbarTitleProps; role: object
   // The lines' boxes round Telegram's baselines
   const nameTop = t.nameBaseline - robotoBaseline(t.nameLine, t.name)
   const statusTop = t.statusBaseline - robotoBaseline(t.statusLine, t.status) - nameTop - t.nameLine
+  // What is left under the status, so a capsule of the system's larger text grows round its lines (Codex on 0.178.0)
+  const statusFoot = t.capsule - (nameTop + t.nameLine + statusTop + t.statusLine)
   const dotsIn = TYPING_DOTS.centers[0] - TYPING_DOTS.max / 2
   const status = typing ? (
     <View style={styles.startTyping}>
@@ -823,12 +828,12 @@ function TelegramTitle({ title, role }: { title: ToolbarTitleProps; role: object
     </Text>
   )
   return (
-    <Pressable {...role} onPress={press} disabled={!press} style={[styles.telegramTitle, glass, { height: t.capsule, borderRadius: t.capsule / 2, paddingStart: t.avatarStart, paddingEnd: t.end }]}>
+    <Pressable {...role} onPress={press} disabled={!press} style={[styles.telegramTitle, glass, { minHeight: t.capsule, borderRadius: CAPSULE_RADIUS, paddingStart: t.avatarStart, paddingEnd: t.end }]}>
       {({ pressed }: { pressed: boolean }) => (
         <>
-          {pressed && press ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: t.capsule / 2, backgroundColor: withAlpha(theme.material.onSurface, 0.1) }]} /> : null}
+          {pressed && press ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: CAPSULE_RADIUS, backgroundColor: withAlpha(theme.material.onSurface, 0.1) }]} /> : null}
           {avatarAt(title.avatar, t.avatar)}
-          <View style={[styles.conversationName, styles.startLines, { marginStart: t.gap }, subtitle ? { alignSelf: "flex-start", paddingTop: nameTop } : null]}>
+          <View style={[styles.conversationName, styles.startLines, { marginStart: t.gap }, subtitle ? { alignSelf: "flex-start", paddingTop: nameTop, paddingBottom: statusFoot } : null]}>
             <Text numberOfLines={1} weight="medium" style={nameLine}>
               {title.children}
             </Text>

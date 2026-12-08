@@ -566,6 +566,22 @@ test("Android: a conversation's glass bar as Telegram's chat, the picture, the n
   const long = await measure("chat-bar-telegram-long", "Saturday ride to the lake, everyone")
   expect(long.capsule.x - (long.back!.x + long.back!.width)).toBeCloseTo(long.actions!.x - (long.capsule.x + long.capsule.width), 0)
   expect(long.font[3]).toBe(true)
+  // The system's larger text: the capsule grows round its lines, nothing cut (Codex on 0.178.0)
+  const grown = await page.getByTestId("chat-bar-telegram").evaluate((bar) => {
+    const title = bar.querySelector('[role="button"][aria-label="Lake trip"]')!
+    for (const element of Array.from(title.querySelectorAll("div"))) {
+      if (element.children.length === 0 && (element.textContent === "Lake trip" || element.textContent === "3 members")) {
+        const style = (element as HTMLElement).style
+        style.fontSize = `${parseFloat(getComputedStyle(element).fontSize) * 1.3}px`
+        style.lineHeight = `${parseFloat(getComputedStyle(element).lineHeight) * 1.3}px`
+      }
+    }
+    const capsule = title.getBoundingClientRect()
+    const status = Array.from(title.querySelectorAll("div")).find((element) => element.textContent === "3 members" && element.children.length === 0)!.getBoundingClientRect()
+    return { height: capsule.height, statusFoot: capsule.bottom - status.bottom }
+  })
+  expect(grown.height).toBeGreaterThan(48)
+  expect(grown.statusFoot).toBeGreaterThan(0)
   // Pressed, the details open
   await page.getByTestId("chat-bar-telegram").getByRole("button", { name: "Lake trip" }).click()
   await expect(page.getByText(/Details opened: 1/)).toBeVisible()

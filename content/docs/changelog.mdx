@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.178.1 (2026-12-08)
+
+### Fixed
+
+- **Android's paperclip keeps its menu while the field holds text** ([Message](/react-native/components/message)): the paperclip went with its whole menu as text came, so an app's `addMenuOpen` over a draft opened nothing, and the menu opened by itself once the field was emptied. The paperclip is now only hidden: its menu stays, the app can open it over a draft, and the paperclip shows again while its menu is open. From Codex on 0.178.0.
+- **Android's Telegram title grows with the system's larger text** ([Toolbar](/react-native/components/toolbar)): the capsule was 46 tall at any text size, cutting off the status under a name in the system's larger text. It is now at least 46 and grows round its lines, keeping its corners round. From Codex on 0.178.0.
+
 ## @plexui/react-native 0.178.0 (2026-12-08)
 
 ### Changed

@@ -105,7 +105,7 @@ test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the 
   expect(await page.getByTestId("chat-composer-input").evaluate((element) => getComputedStyle(element).fontSize)).toBe("18px")
   // With text the paperclip makes room for the words and the send stands at the end
   await type(page, "Ok")
-  await expect(page.getByTestId("chat-composer-add")).toHaveCount(0)
+  await expect(page.getByTestId("chat-composer-add")).toBeHidden()
   // Measured again: the page may have moved as the field took the words
   const typed = await fieldBox(page)
   // Its touch the island's slot of 44 at its end (Codex on 0.164.0), the circle of 36 in it
@@ -124,7 +124,7 @@ test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the 
   await page.getByTestId("chat-composer-send").click()
   await expect(page.getByText("Sent: Ok")).toBeVisible()
   // Sent, the field is empty again: the paperclip is back
-  await expect(page.getByTestId("chat-composer-add")).toHaveCount(1)
+  await expect(page.getByTestId("chat-composer-add")).toBeVisible()
   await expect(page.getByTestId("chat-composer-send")).toHaveCount(0)
 })
 
@@ -221,7 +221,7 @@ test("Android: Telegram's microphone in the island's end while the field is empt
   await expect(page.getByText(/Voice: 1$/)).toBeVisible()
   await page.getByTestId("chat-voice-input").fill("Ok")
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
-  await expect(page.getByTestId("chat-voice-add")).toHaveCount(0)
+  await expect(page.getByTestId("chat-voice-add")).toBeHidden()
   const send = await rect(page, "chat-voice-send")
   expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
   const primary = await page.getByTestId("chat-voice-send").locator(":scope > div").first().evaluate((element) => getComputedStyle(element).backgroundColor)
@@ -389,6 +389,35 @@ test("the app holds the \"+\"'s menu: opens it, a choice closes it, and a press 
   await page.keyboard.press("Escape")
   await expect(menu).toHaveCount(0)
   await expect(state).toHaveText("Closed, chose Photos")
+})
+
+/**
+ * Android's paperclip goes while the field holds text, its menu kept (Codex on 0.178.0): the app still opens it over a
+ * draft, the paperclip showing again while it is open, and it goes again as the menu closes.
+ */
+test("Android: over a draft the app still opens the paperclip's menu, the paperclip back while it is open", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "composer" })
+  const state = page.getByTestId("composer-menu-state")
+  const add = page.getByTestId("composer-menu-add")
+  await expect(add).toBeVisible()
+  await page.getByTestId("composer-menu").getByRole("textbox").fill("A draft")
+  await expect(add).toBeHidden()
+  await page.getByTestId("composer-menu-open").click()
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await expect(state).toHaveText("Open, chose None")
+  await expect(add).toBeVisible()
+  await page.getByRole("menuitem", { name: "Photos" }).click()
+  await expect(menu).toHaveCount(0)
+  await expect(state).toHaveText("Closed, chose Photos")
+  await expect(add).toBeHidden()
+  // Emptied, the paperclip is back and its press opens the menu; nothing opens by itself on the way
+  await page.getByTestId("composer-menu").getByRole("textbox").fill("")
+  await expect(add).toBeVisible()
+  await expect(menu).toHaveCount(0)
+  await add.click()
+  await expect(menu).toBeVisible()
+  await expect(state).toHaveText("Open, chose Photos")
 })
 
 test("Android: the field takes a brand's fill from --composer-field-background, Material's surface container without it", async ({ page }) => {
