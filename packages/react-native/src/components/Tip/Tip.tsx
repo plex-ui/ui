@@ -882,8 +882,14 @@ function TipShape({ size, edge, at, corners, arrow, fill, rim }: { size: { width
  * screen, 242 on white and 28 on black, so it reads on a plain and a grouped background alike, with its hairline rim
  * (the label color at 5% fading inward over 1pt); Android the card of the screen's cells.
  */
-function inlineCard(theme: Theme) {
-  const fill = theme.isAndroid ? theme.colors.groupedSurface : theme.color("--tip-mobile-background", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(13, 13, 13, 0.05)")
+function inlineCard(theme: Theme, overrides: Readonly<Record<string, string>> | undefined) {
+  // Android's card is a grouped list's card, unless a brand sets the tip's own fill (one that reads on a plain page as
+  // on a grouped one)
+  const fill = theme.isAndroid
+    ? overrides?.["--tip-mobile-background"] != null
+      ? theme.color("--tip-mobile-background", theme.colors.groupedSurface)
+      : theme.colors.groupedSurface
+    : theme.color("--tip-mobile-background", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.1)" : "rgba(13, 13, 13, 0.05)")
   const rimColor = theme.color("--tip-mobile-rim-color", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.05)" : "rgba(13, 13, 13, 0.05)")
   const rim: ViewStyle | null = theme.isAndroid ? null : { boxShadow: `inset 0 0 1px 0.5px ${rimColor}` }
   return { fill, rimColor, rim }
@@ -901,7 +907,7 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
   const theme = useTheme()
   const m = metricsOf(theme)
   const { arrow } = m
-  const { fill, rimColor, rim: cardRim } = inlineCard(theme)
+  const { fill, rimColor, rim: cardRim } = inlineCard(theme, useThemeOverrides())
   const groupCard = useContext(TipGroupContext) && arrowEdge == null
   // The tip's size, for an arrow set off the middle: it keeps clear of the far corner too. Both sides are measured
   // from the first layout (React Native Web observes a view only from its mount), the edge's length read from the
@@ -1020,7 +1026,8 @@ function TipPopover({
   const arrow = hint ? HINT_ARROW : metricsOf(theme).arrow
   const padding = 16
   const width = Math.min(theme.length("--tip-popover-width", 300), window.width - padding * 2)
-  const fill = hint ? HINT.fill : card ? inlineCard(theme).fill : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
+  const overrides = useThemeOverrides()
+  const fill = hint ? HINT.fill : card ? inlineCard(theme, overrides).fill : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
   const under = useOpaqueGlass()
   const solid = !android && material === "solid"
   const solidFill = theme.color("--tip-popover-background", theme.colors.surfaceElevated)
@@ -1195,7 +1202,7 @@ function TipGroup({ children, spacing = 0, style, testID }: TipGroupProps) {
   const android = theme.isAndroid
   const reduced = theme.reducedMotion
   const m = metricsOf(theme)
-  const card = inlineCard(theme)
+  const card = inlineCard(theme, useThemeOverrides())
   const current = groupTip(children)
   const key = current?.key ?? null
   // The place's height over a move, how much of the tip that comes shows and how much of the one that goes

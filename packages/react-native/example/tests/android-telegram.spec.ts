@@ -927,6 +927,9 @@ test("Android's titled sheet is Telegram's birthday picker: the title at the sta
   expect([Math.round(head.x - frame.x), Math.round(head.y - frame.y)]).toEqual([22, 12])
   const save = (await page.getByTestId("titled-save").boundingBox())!
   const remove = (await page.getByTestId("titled-delete").boundingBox())!
+  // The first action 15 under the content
+  const wheels = (await page.getByTestId("titled-wheels").boundingBox())!
+  expect(Math.round(save.y - wheels.y - wheels.height)).toBe(15)
   expect([Math.round(save.x - frame.x), Math.round(frame.x + frame.width - save.x - save.width), Math.round(save.height)]).toEqual([16, 16, 48])
   expect(await page.getByTestId("titled-save").evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("24px")
   expect([Math.round(remove.y - save.y - save.height), Math.round(remove.height)]).toEqual([4, 48])
@@ -934,4 +937,39 @@ test("Android's titled sheet is Telegram's birthday picker: the title at the sta
   // The dim closes it
   await page.keyboard.press("Escape")
   await expect(sheet).toHaveCount(0)
+})
+
+// A popup's heading a step quieter than its items: Telegram's popup gray (dialogTextGray2, #757575), the secondary label
+// at night
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's menu label is a step quieter than its items (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "overlays" })
+    await page.getByTestId("open-menu").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-menu").click()
+    const label = await page.getByTestId("menu").getByText("Document", { exact: true }).evaluate((node) => getComputedStyle(node).color)
+    const item = await page.getByTestId("menu-rename").getByText("Rename", { exact: true }).evaluate((node) => getComputedStyle(node).color)
+    expect(label).not.toBe(item)
+    if (scheme === "light") expect(label).toBe("rgb(117, 117, 117)")
+  })
+}
+
+// The chat list's preview and time in the secondary label, as Android's other secondary words and iOS's
+test("Android's chat list draws its preview and time in the secondary label", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "conversations" })
+  const secondary = await page.getByText("React Native", { exact: true }).evaluate((node) => getComputedStyle(node).color)
+  const row = page.getByTestId("row-pinned-read")
+  expect(await row.getByText("See you at the station 🚉").evaluate((node) => getComputedStyle(node).color)).toBe(secondary)
+  expect(await row.getByText("9:12", { exact: true }).evaluate((node) => getComputedStyle(node).color)).toBe(secondary)
+})
+
+// A brand's own tip fill (`--tip-mobile-background`) holds on Android too
+test("Android's inline tip takes a brand's own fill", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("tip-brand-fill").scrollIntoViewIfNeeded()
+  const fill = await page.getByTestId("tip-brand-fill").evaluate((root) => {
+    const nodes = [root, ...Array.from(root.querySelectorAll("*"))] as HTMLElement[]
+    const card = nodes.find((node) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(node).backgroundColor))
+    return card ? getComputedStyle(card).backgroundColor : null
+  })
+  expect(fill).toBe("rgb(238, 240, 243)")
 })

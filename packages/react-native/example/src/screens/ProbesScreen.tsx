@@ -455,6 +455,10 @@ export function ProbesScreen() {
       />
       {/* An arrow near the tip's start: TipKit's corner gives way to it; keepCorners keeps the corner round, the arrow
           clear of it */}
+      {/* A brand's own tip fill, on Android too (one that reads on a plain page) */}
+      <ThemeProvider brand={{ tokens: { "--tip-mobile-background": "#EEF0F3" } }}>
+        <Tip title="Brand fill" description="A tip on the brand's own fill." testID="tip-brand-fill" />
+      </ThemeProvider>
       <Tip arrowEdge="top" arrowOffset={12} title="Filter" description="Show only what you want to see." testID="tip-corner-yield" />
       <Tip arrowEdge="top" arrowOffset={12} keepCorners title="Filter" description="Show only what you want to see." testID="tip-corner-keep" />
       {/* A side arrow on a title-only tip: an edge too short for both corners whole and the arrow's foot */}
@@ -3007,10 +3011,13 @@ function TitledSheetProbe() {
     <View>
       <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-titled-sheet">Titled sheet</Button>
       <BottomSheet open={open} onOpenChange={setOpen} title="Your birthday" header="title" testID="titled-sheet">
-        <DatePicker display="wheels" value={day} onChange={setDay} locale="en-US" />
+        <DatePicker display="wheels" value={day} onChange={setDay} locale="en-US" testID="titled-wheels" />
         <BottomSheet.Footer>
-          <Button onPress={() => setOpen(false)} testID="titled-save">Save</Button>
-          <Button variant="ghost" color="accent" onPress={() => setOpen(false)} testID="titled-delete">Delete</Button>
+          {/* In a fragment, as a pair shown together: each still takes the foot's defaults */}
+          <>
+            <Button onPress={() => setOpen(false)} testID="titled-save">Save</Button>
+            <Button variant="ghost" color="accent" onPress={() => setOpen(false)} testID="titled-delete">Delete</Button>
+          </>
         </BottomSheet.Footer>
       </BottomSheet>
     </View>

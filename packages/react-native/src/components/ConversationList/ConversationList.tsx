@@ -194,7 +194,9 @@ function rowColors(theme: Theme) {
     const value = theme.value(`light-dark(var(--gray-${light}), var(--gray-${dark}))`)
     return typeof value === "string" ? value : theme.colors.labelTertiary
   }
-  const secondary = android ? theme.material.onSurfaceVariant : theme.colors.labelSecondary
+  // The preview, the time and the clock in the secondary label on both platforms, as Android's other secondary words (a
+  // row's description, a price) and Telegram's light gray, not Material's darker on-surface-variant
+  const secondary = theme.colors.labelSecondary
   return {
     title: theme.color("--conversation-title-color", android ? theme.material.onSurface : theme.colors.text),
     message: theme.color("--conversation-message-color", secondary),

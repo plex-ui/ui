@@ -2325,12 +2325,13 @@ export function MenuLabel({ children }: { children: ReactNode }) {
   const surface = useContext(SurfaceContext)
   const icons = useContext(LabelIconsContext)
   if (theme.isAndroid) {
-    // Android's text in a popup: the dialog's text color, 8 above and under it, on the items' words' line (18 in, or
-    // 61 after their icons)
+    // Android's heading in a popup: a step quieter than the items' ink, Telegram's popup gray (dialogTextGray2, a
+    // profile's subtitle in its ItemOptions, 13), 8 above and under it, on the items' words' line (18 in, or 61 after
+    // their icons)
     return (
       <CascadeRow>
         <View style={[styles.androidLabel, icons ? styles.androidLabelIcons : null]}>
-          <Text color={theme.material.onSurface} style={{ fontSize: 13, lineHeight: 16 }}>
+          <Text color={androidGray(theme, "popupText")} style={{ fontSize: 13, lineHeight: 16 }}>
             {children}
           </Text>
         </View>

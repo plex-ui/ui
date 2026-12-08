@@ -1,7 +1,7 @@
 import type { ComponentRef, ReactNode } from "react"
 import { Platform, StyleSheet, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
-import ArrowRightLg from "../../icons/plex/ArrowRightLg"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
+import { MaterialChevronRight } from "../Icon/material"
 import { mirrored, useRTL } from "../../internal/direction"
 import { Pressable } from "../../internal/Pressable"
 import { useTheme } from "../../theme/ThemeProvider"
@@ -15,11 +15,11 @@ export type SectionHeadingProps = {
    */
   children: ReactNode
   /**
-   * Opens the whole collection: the heading is a button, with a chevron after the title on iOS (Music's and the App
-   * Store's) and an arrow at its end on Android.
+   * Opens the whole collection: the heading is a button, with a chevron after the title (iOS's, as Music's and the
+   * App Store's; on Android Material's chevron).
    */
   onPress?: () => void
-  /** Shows the chevron (the arrow on Android). @default true with `onPress` */
+  /** Shows the chevron. @default true with `onPress` */
   chevron?: boolean
   /** Something at the heading's end, such as a "See All" button. */
   trailing?: ReactNode
@@ -63,13 +63,13 @@ const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-androi
  * (and its weight, where it sets `--section-heading-font-weight`: a face of one weight is not made bold; untracked, or
  * as `--section-heading-letter-spacing` says),
  * 32 under the section before it and 12 over its content (`--section-heading-space-before`, `--section-heading-space-after`,
- * and `-android` on Android), to what the content shows when it says the room it keeps inside its frame (`contentInsets`). With `onPress` it opens the whole collection, a chevron after the title (an arrow at the
- * end on Android). Announced as a header, or as a button when it opens something.
+ * and `-android` on Android), to what the content shows when it says the room it keeps inside its frame (`contentInsets`). With `onPress` it opens the whole collection, a chevron after the title (Material's on
+ * Android). Announced as a header, or as a button when it opens something.
  */
 export function SectionHeading({ children, onPress, chevron = onPress != null, trailing, first = false, contentInsets, accessibilityLabel, testID, style }: SectionHeadingProps) {
   const theme = useTheme()
   const android = theme.isAndroid
-  // The chevron and the arrow point the way the heading reads
+  // The chevron points the way the heading reads
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const fontSize = theme.length(token(theme, "--section-heading-font-size"), 22)
   const lineHeight = theme.length(token(theme, "--section-heading-line-height"), 28)
@@ -101,11 +101,13 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
       {children}
     </Text>
   )
-  // iOS: the chevron right after the words, in the secondary label; Android: the arrow at the row's end
+  // The chevron right after the words, on the title's line, in the secondary label: iOS's own, and on Android Material's
+  // chevron_right (24, its glyph 8 in from its start, so it stands 8 after the words), as Native Android keeps iOS's
+  // structure with the platform's control
   const mark = chevron ? (
     android ? (
       <View style={mirrored(rtl)}>
-        <ArrowRightLg size={24} color={theme.material.onSurfaceVariant} />
+        <MaterialChevronRight size={24} color={theme.colors.labelSecondary} />
       </View>
     ) : (
       <View style={[styles.chevron, mirrored(rtl)]}>
@@ -114,17 +116,12 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
     )
   ) : null
   const words = (
-    <View style={[styles.words, android ? styles.grow : null]}>
+    <View style={styles.words}>
       {title}
-      {android ? null : mark}
+      {mark}
     </View>
   )
-  const row = (pressed: boolean) => (
-    <View style={[styles.row, pressed ? styles.pressed : null]}>
-      {words}
-      {android ? mark : null}
-    </View>
-  )
+  const row = (pressed: boolean) => <View style={[styles.row, pressed ? styles.pressed : null]}>{words}</View>
   const end = trailing != null ? <View style={styles.trailing}>{trailing}</View> : null
   return (
     <View ref={ref} testID={testID} style={[styles.heading, space, style]}>

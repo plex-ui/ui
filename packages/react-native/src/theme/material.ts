@@ -263,7 +263,7 @@ export function divider(theme: Theme): string {
  * under a card (Telegram's TextInfoPrivacyCell: #808080, the secondary label at night). An app sets the field's two
  * (`--android-field-line`, `--android-hint`) to make its fields stronger at rest.
  */
-export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "fieldLine" | "hint" | "popupGap" | "menuBand" | "footer"): string {
+export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "fieldLine" | "hint" | "popupGap" | "menuBand" | "footer" | "popupText"): string {
   const dark = theme.scheme === "dark"
   switch (role) {
     case "switchOff":
@@ -280,6 +280,10 @@ export function androidGray(theme: Theme, role: "switchOff" | "checkboxRing" | "
       return withAlpha(theme.colors.text, 0.06)
     case "footer":
       return dark ? theme.colors.labelSecondary : "#808080"
+    // A popup's quieter words, a step under its items' ink: Telegram's dialogTextGray2 (#757575, a profile's subtitle in
+    // its ItemOptions), the secondary label at night (`--android-menu-label`)
+    case "popupText":
+      return theme.color("--android-menu-label", dark ? theme.colors.labelSecondary : "#757575")
   }
 }
 

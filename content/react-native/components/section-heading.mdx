@@ -1,7 +1,7 @@
 ---
 title: Section Heading
 description: The heading of a page's section, over a row of cards, that can open the whole collection.
-metaDescription: The heading of a page's section as iOS 26's Music and App Store set one over a row of cards, Title 2 bold in the brand's display face, 12 over its content and 32 under the section before it, with a chevron that opens the whole collection; Material's Title Large with an arrow on Android.
+metaDescription: The heading of a page's section as iOS 26's Music and App Store set one over a row of cards, Title 2 bold in the brand's display face, 12 over its content and 32 under the section before it, with a chevron that opens the whole collection; Material's Title Large with Material's chevron on Android.
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
@@ -14,7 +14,7 @@ import { RNExample } from "@/components/docs/react-native/RNExample"
 
 <ComponentPreview details={<>
   <p>A page of sections, as Music's Listen Now or the App Store's Today, names each one with a heading over its content. On iOS the title is Title 2 bold (22/28), 12 over the section's content and 32 under the section before it; the first heading of a page takes <code>first</code> and no room over it. On Android it is Material's Title Large (22/28). Content that keeps room inside its own frame, such as a List row's 8 over its picture or a strip's room over its circles, says so with <code>contentInsets</code>, and the 32 and the 12 run to what it shows.</p>
-  <p>With <code>onPress</code> the heading opens the whole collection: it is a button named by its title (or <code>accessibilityLabel</code>), with a chevron right after the words in the secondary label on iOS and an arrow at its end on Android, both turned over in a right-to-left layout; its target reaches 8 over and under the 28 line. Without it the heading is announced as a header. <code>trailing</code> puts something at its end, such as a See All button.</p>
+  <p>With <code>onPress</code> the heading opens the whole collection: it is a button named by its title (or <code>accessibilityLabel</code>), with a chevron right after the words on their line in the secondary label (iOS's own, and Material's chevron on Android, its glyph 8dp after the words), turned over in a right-to-left layout; its target reaches 8 over and under the 28 line. Without it the heading is announced as a header. <code>trailing</code> puts something at its end, such as a See All button.</p>
   <p>A brand sets the face with <code>--section-heading-font-family</code> (its display face), its weight with <code>--section-heading-font-weight</code> (a face of one weight is not made bold), its tracking with <code>--section-heading-letter-spacing</code> (in points or in <code>em</code> of the size; the brand&apos;s face is untracked otherwise, not tracked as the system&apos;s at that size), the size with <code>--section-heading-font-size</code> and <code>--section-heading-line-height</code>, and the room with <code>--section-heading-space-before</code> (32) and <code>--section-heading-space-after</code> (12); on Android the weight, the tracking, the size and the room take <code>-android</code> after their names. A React Native <code>Text</code> in the title sets its own face or weight over the heading&apos;s (a system face where the brand&apos;s lacks a glyph) and keeps the heading&apos;s size and line.</p>
 </>} code={`import { SectionHeading } from "@plexui/react-native"
 
@@ -29,15 +29,15 @@ import { RNExample } from "@/components/docs/react-native/RNExample"
 
 | | iOS 26 | Android |
 | --- | --- | --- |
-| Native component | None: a section's header in Music and the App Store (Title 2 bold with a chevron) | None: a section's header in Google Play (Title Large with an arrow) |
-| Look | Title 2 bold, a chevron after the words that opens the collection | Title Large, an arrow at the end |
+| Native component | None: a section's header in Music and the App Store (Title 2 bold with a chevron) | None: a section's header in Google Play (Title Large), with iOS's chevron after the words |
+| Look | Title 2 bold, a chevron after the words that opens the collection | Title Large, Material's chevron after the words |
 
 ## API
 
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The section's title, in the heading's type; a React Native Text in it may set its own face or weight" },
-  { prop: "onPress", type: "() => void", description: "Opens the whole collection: the heading is a button, with a chevron after the title on iOS and an arrow at its end on Android" },
-  { prop: "chevron", type: "boolean", default: "true with onPress", description: "Shows the chevron (the arrow on Android)" },
+  { prop: "onPress", type: "() => void", description: "Opens the whole collection: the heading is a button, with a chevron after the title (Material's on Android)" },
+  { prop: "chevron", type: "boolean", default: "true with onPress", description: "Shows the chevron" },
   { prop: "trailing", type: "ReactNode", description: "Something at the heading's end, such as a See All button" },
   { prop: "first", type: "boolean", default: "false", description: "The heading starts the page: no room over it" },
   { prop: "contentInsets", type: "{ before?: number; after?: number }", default: "{ before: 0, after: 0 }", description: "The room the content around the heading keeps inside its own frame, taken off the heading's space so the 32 over it and the 12 under it run to what shows: before, the room under the last of the section above (a List row's 8 under its picture); after, the room over what the content under it shows (a strip's over its circles)" },

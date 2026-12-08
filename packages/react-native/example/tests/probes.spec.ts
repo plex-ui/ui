@@ -4884,8 +4884,8 @@ for (const platform of ["ios", "android"] as const) {
 
 /**
  * SectionHeading: a page's section title in Title 2 bold (Material's Title Large on Android), 12 over its content and
- * 32 under the section before it; one that opens its collection is a button with a chevron right after its words on
- * iOS and an arrow at its end on Android.
+ * 32 under the section before it; one that opens its collection is a button with a chevron right after its words, on
+ * their line (Material's chevron on Android).
  */
 for (const platform of ["ios", "android"] as const) {
   test(`a section heading names its section, 12 over its content and 32 under the one before, and opens its collection (${platform})`, async ({ page }) => {
@@ -4912,7 +4912,19 @@ for (const platform of ["ios", "android"] as const) {
       const range = document.createRange()
       range.selectNodeContents(words)
       const svg = root.querySelector("svg")!.getBoundingClientRect()
-      return { size: style.fontSize, line: style.lineHeight, weight: style.fontWeight, family: style.fontFamily, wordsEnd: range.getBoundingClientRect().right, mark: { left: svg.left, right: svg.right }, end: root.getBoundingClientRect().right }
+      const glyph = root.querySelector("svg path")!.getBoundingClientRect()
+      const line = words.getBoundingClientRect()
+      return {
+        size: style.fontSize,
+        line: style.lineHeight,
+        weight: style.fontWeight,
+        family: style.fontFamily,
+        wordsEnd: range.getBoundingClientRect().right,
+        mark: { left: svg.left, right: svg.right },
+        glyph: { left: glyph.left, middle: glyph.top + glyph.height / 2 },
+        lineMiddle: line.top + line.height / 2,
+        end: root.getBoundingClientRect().right,
+      }
     })
     expect(type).toMatchObject({ size: "22px", line: "28px" })
     if (platform === "ios") {
@@ -4921,8 +4933,13 @@ for (const platform of ["ios", "android"] as const) {
       expect(type.mark.left - type.wordsEnd).toBeGreaterThan(2)
       expect(type.mark.left - type.wordsEnd).toBeLessThan(10)
     } else {
-      expect(type.mark.right).toBeCloseTo(type.end, 0)
+      // Material's chevron right after the words (its glyph 8 in its 24 frame), not at the row's end
+      expect(type.glyph.left - type.wordsEnd).toBeGreaterThan(4)
+      expect(type.glyph.left - type.wordsEnd).toBeLessThan(12)
+      expect(type.end - type.mark.right).toBeGreaterThan(40)
     }
+    // On the words' line
+    expect(Math.abs(type.glyph.middle - type.lineMiddle)).toBeLessThan(2)
     await opens.click()
     await expect(page.getByTestId("heading-state")).toHaveText("Opened 1")
     // Its target reaches 8 over and under the words' line, to 44, in a browser too

@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.173.0 (2026-12-08)
+
+### Changed
+
+- **Android's section heading opens with a chevron after its words** ([Section Heading](/react-native/components/section-heading)): Material's chevron right after the title on its line, in the secondary label, as iOS's chevron stands, in place of Material's arrow at the row's end. Asked for by a teammate, the owner's.
+- **Android's menu label is a step quieter than its items** ([Menu](/react-native/components/menu)): Telegram's popup gray (dialogTextGray2, #757575; the secondary label at night; `--android-menu-label`), its 13sp, its inset and its 8 over and under kept. It was the items' ink. Asked for by a teammate, the owner's.
+- **Android's chat list draws its preview, time and clock in the secondary label** ([Conversation List](/react-native/components/conversation-list)): as Android's other secondary words and iOS's, Telegram's light gray, not Material's darker on-surface-variant. Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **Android's inline tip takes a brand's own fill** ([Tip](/react-native/components/tip)): `--tip-mobile-background`, which iOS takes, holds on Android too where a brand sets it, so a tip on a plain white page keeps its card; without it the card is a grouped list's card. Asked for by a teammate, the owner's.
+- **Android's titled sheet goes with its screen, and its foot keeps Telegram's spacing** ([Bottom Sheet](/react-native/components/bottom-sheet)): its title hides from a screen reader and moves with the content as a `BottomSheet.Page` comes over it; Buttons grouped in a fragment in its footer take the 48 and the pill too; the first action stands 15 under the content (23 under a sheet as tall as its content in 0.172.0).
+
 ## @plexui/react-native 0.172.0 (2026-12-08)
 
 ### Added

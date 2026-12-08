@@ -990,11 +990,12 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
     ) : bleed || backdrop ? null : titled ? (
       // Telegram's titled sheet (its birthday picker): the title 22 from the side and 12 from the top, 20 Medium in the
       // text color, 4 over the content; the sheet takes the drag here too
-      <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidTitled}>
+      // It goes with its screen as a page comes over it: hidden from a screen reader and moving with the content
+      <Animated.View {...reach} onStartShouldSetResponderCapture={frame.chrome} style={[styles.androidTitled, motion]}>
         <Text nativeID={titleId} accessibilityRole="header" weight="medium" numberOfLines={2} color={m.onSurface} style={styles.androidTitledText}>
           {title}
         </Text>
-      </View>
+      </Animated.View>
     ) : (
       <View onStartShouldSetResponderCapture={frame.chrome} style={styles.androidGrip} />
     )
@@ -1195,8 +1196,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
                 { paddingHorizontal: androidInline },
                 // 24 under the bar's row: 82 under a one-line title; a hero's media from the sheet's top
                 bleed || titled ? { paddingTop: 0 } : bar ? { paddingTop: androidContentTop } : null,
-                // Over a footer: 8 above its height, which reaches over the sheet's bottom padding
-                footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
+                // Over a footer: 8 above its height, which reaches over the sheet's bottom padding; a titled sheet's
+                // foot keeps its own 15 over its first action
+                footer ? { paddingBottom: (titled ? 0 : 8) + Math.max(0, footerHeight - androidBottom) } : null,
               ]
             : iosContent,
           // A sheet of a fixed height (a detent, a page) gives its content its whole room: a last block that grows (a
@@ -2218,7 +2220,8 @@ const TITLED_FOOT = { side: 16, top: 15, gap: 4, bottom: 16 }
  * a filled one a pill (its corners 24), a text one under it; a Button's own size and shape win.
  */
 function titledActions(children: ReactNode) {
-  return Children.map(children, (child) => {
+  // Fragments opened, so actions grouped in one (a Save and a Delete shown together) take the defaults too
+  return flattenChildren(children).map((child) => {
     if (!isValidElement(child) || child.type !== Button) return child
     const props = child.props as ButtonProps
     return cloneElement(child as ReactElement<ButtonProps>, {
