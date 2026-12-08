@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react"
-import { Animated, Easing, PixelRatio, Platform, StyleSheet, Text as NativeText, TextInput, View, processColor, type PressableProps, type StyleProp, type TextInputProps, type ViewProps, type ViewStyle } from "react-native"
+import { Animated, Easing, PixelRatio, Platform, StyleSheet, Text as NativeText, TextInput, View, processColor, type PressableProps, type StyleProp, type TextInputProps, type TextStyle, type ViewProps, type ViewStyle } from "react-native"
 import { MentionFieldContext } from "../../internal/mentionField"
 import { Pressable } from "../../internal/Pressable"
 import { Text } from "../Text/Text"
@@ -15,7 +15,8 @@ import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarFieldContext, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { MaterialCancelFilled, MaterialClose } from "../Icon/material"
+import { MaterialCancelFilled, MaterialClose, TelegramSearch } from "../Icon/material"
+import SearchGlyph from "../../icons/plex/Search"
 import { InSheetContext } from "../BottomSheet/context"
 
 export type InputVariant = "outline" | "soft" | "ghost"
@@ -37,6 +38,13 @@ export type InputProps = Omit<TextInputProps, "editable" | "style"> & {
   onClear?: () => void
   startAdornment?: ReactNode
   endAdornment?: ReactNode
+  /**
+   * A search field: `soft` unless a variant is given, with the platform's own magnifier at its start when no
+   * `startAdornment` is (Android's Telegram's, about 14 drawn in its 24 frame at 60%; iOS's at the field's icon size in
+   * the secondary label), so a screen passes none. On Android a `soft` field with a `startAdornment` and no label is the
+   * search field too.
+   */
+  search?: boolean
   /** A capsule. */
   pill?: boolean
   style?: StyleProp<ViewStyle>
@@ -145,13 +153,15 @@ export function fieldLook(
   if (theme.isAndroid) {
     const m = theme.material
     if (search) {
-      // Android's search field: Telegram's search under a bar (FragmentSearchField), a 40dp pill of the bar circles'
-      // glass (laid on in the field), a 24dp magnifier 12dp in and the text 48dp in, Regular 15, the hint at 50%, the
-      // icons at 60%, the caret in the accent; its clear button's 48 target reaching over and under the 40
+      // Android's search field: Telegram's (FragmentSearchField) on a section's gray and under a floating header (its
+      // chat search), a 40dp capsule of the card's color with a soft shadow (createRoundRectDrawableShadowed: 2 soft,
+      // 0.33 down, black at 6.7%), no glass; a 24dp magnifier 12dp in (Telegram's own glyph, about 14 drawn, when the
+      // field is given none) and the text 48dp in, Regular 15, the hint at 50%, the icons at 60%, the caret in the
+      // accent; its clear button's 48 target reaching over and under the 40
       const off = withAlpha(m.onSurface, 0.38)
       const icon = state.disabled ? off : withAlpha(m.onSurface, 0.6)
       return {
-        box: { minHeight: 40, borderRadius: 20, backgroundColor: withAlpha(m.onSurface, theme.scheme === "dark" ? 0.07 : 0.05) } as ViewStyle,
+        box: { minHeight: 40, borderRadius: 20, backgroundColor: barSurface(m, theme.scheme), boxShadow: "0 0.33px 2px rgba(0, 0, 0, 0.067)" } as ViewStyle,
         glass: false,
         frame: null as FieldFrame | null,
         gap: 12,
@@ -159,7 +169,8 @@ export function fieldLook(
         placeholder: withAlpha(m.onSurface, 0.5),
         icon,
         trailingIcon: icon,
-        caret: m.primary,
+        // The caret in the focus accent, as Telegram's search field's (key_groupcreate_cursor): the lighter one at night
+        caret: focusAccent(theme),
         iconSize: 24,
         clearSize: 24,
         clearTarget: 48,
@@ -233,8 +244,9 @@ export function fieldLook(
       placeholder: hint,
       icon: m.onSurfaceVariant,
       trailingIcon: state.invalid ? dangerText(theme) : m.onSurfaceVariant,
-      // A card's bare field takes the caret in the text color (a card's edit row), the others the accent
-      caret: state.invalid ? dangerText(theme) : ghost ? m.onSurface : m.primary,
+      // A card's bare field takes the caret in the text color (a card's edit row, Telegram's EditTextCell), the others
+      // the focus accent of their line, the lighter one at night (Telegram's OutlineTextContainerView)
+      caret: state.invalid ? dangerText(theme) : ghost ? m.onSurface : focusAccent(theme),
       iconSize: 24,
       clearSize: 24,
       // A 48dp touch slot for a trailing icon
@@ -579,7 +591,7 @@ export type FieldExtras = {
 
 /** The field itself; TextField passes it a floating label on Android. */
 export function InputField({
-  variant = "outline",
+  variant: givenVariant,
   size = "md",
   disabled = false,
   invalid = false,
@@ -589,7 +601,8 @@ export function InputField({
   style,
   testID,
   label: ownLabel,
-  startAdornment: ownStartAdornment,
+  startAdornment: givenStartAdornment,
+  search: searchProp = false,
   required: ownRequired,
   shift: ownShift,
   labelError: ownLabelError,
@@ -610,6 +623,8 @@ export function InputField({
   cursorColor,
   ...rest
 }: InputProps & FieldExtras) {
+  // A search field is soft unless it is given a variant
+  const variant: InputVariant = givenVariant ?? (searchProp ? "soft" : "outline")
   const theme = useTheme()
   // A Field's label, floated in the field on Android (FloatLabelContext); the field's own wins
   const floatLabel = useContext(FloatLabelContext)
@@ -633,6 +648,8 @@ export function InputField({
   // `readOnly={false}` cannot unlock a disabled field
   const locked = disabled || readOnly
   const barField = useContext(BarFieldContext)
+  // A search field's own magnifier where it is given none (Android's bar field has none of its own)
+  const ownStartAdornment = givenStartAdornment ?? (searchProp && !(theme.isAndroid && barField) ? theme.isAndroid ? <TelegramSearch aria-hidden /> : <SearchGlyph aria-hidden /> : undefined)
   // A bar's search opened from its magnifier draws none at its start
   const startAdornment = barField?.opened ? undefined : ownStartAdornment
   const inSheet = useContext(InSheetContext)
@@ -702,7 +719,7 @@ export function InputField({
   }, [fillsRow, rowEnd])
   // Android's search field: a filled field with a magnifier and no label, on a screen or a sheet; a field in a bar,
   // in its own row or in a row under it, is the search of its bar
-  const search = theme.isAndroid && !barField && variant === "soft" && !!startAdornment && label == null
+  const search = theme.isAndroid && !barField && variant === "soft" && (!!startAdornment || searchProp) && label == null
   const barSearch = theme.isAndroid && !!barField
   const androidGlass = useAndroidGlass("bar", barField?.canvas)
   // Android's field on a line of its own in a card is the card's edit row (Telegram's EditTextCell, its words 17) whatever
@@ -712,8 +729,9 @@ export function InputField({
     { variant: theme.isAndroid && stacked ? "ghost" : variant, size, pill, startAdornment: !!startAdornment, bar: barField, label: label != null, search, inSheet, fixedHeight },
     { focused, filled, disabled, invalid },
   )
-  // A bar's search and a screen's search on Android stand in the bar circles' glass, as Telegram's
-  const look = barSearch || search
+  // A bar's search on Android stands in the bar circles' glass, as Telegram's; a screen's or a sheet's search is its own
+  // opaque capsule
+  const look = barSearch
     ? { ...fieldLookOf, box: { ...fieldLookOf.box, ...androidGlass } as ViewStyle }
     : bare
     ? {
@@ -726,6 +744,8 @@ export function InputField({
         gutter: 0,
       }
     : fieldLookOf
+  // A field in a card's row keeps the caret in the text's color, as a card's edit row (an error's in its color)
+  const caret = theme.isAndroid && fillsRow && !invalid ? look.text.color : look.caret
   const floating = theme.isAndroid && label != null && !barField
   const outlined = variant === "outline"
   const [float] = useState(() => new Animated.Value(filled ? 1 : 0))
@@ -969,12 +989,14 @@ export function InputField({
           placeholder={floating && !up ? undefined : rest.placeholder}
           // A caller's own colors win over the platform's
           placeholderTextColor={placeholderTextColor ?? look.placeholder}
-          selectionColor={selectionColor ?? look.caret}
-          cursorColor={cursorColor ?? look.caret}
+          selectionColor={selectionColor ?? caret}
+          cursorColor={cursorColor ?? caret}
           style={[
             styles.input,
             look.text,
             theme.font("regular"),
+            // The browser draws the caret in the text's color unless told: Android's in the field's own
+            theme.isAndroid && Platform.OS === "web" ? ({ caretColor: cursorColor ?? selectionColor ?? caret } as TextStyle) : null,
             // A label floated inside the field (8 to 24) sets the text under it
             { paddingTop: padding.top, paddingBottom: padding.bottom },
             valueRight ? { textAlign: Platform.OS === "web" && rtl ? "left" : "right" } : null,

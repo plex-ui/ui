@@ -842,6 +842,9 @@ export function ProbesScreen() {
       <RestoreProbe />
       <DisabledActionProbe />
       <GroupedToggleProbe />
+      <FillStackProbe />
+      <ClearOverColourProbe />
+      <ValueElementProbe />
       <SystemPromptProbe />
       <RowEndsProbe />
       <CardFieldProbe />
@@ -2978,6 +2981,51 @@ function SystemPromptProbe() {
   )
 }
 
+/** Android's clear control over a colour (Telegram's header buttons), over a light one, and over a photo (no colour). */
+function ClearOverColourProbe() {
+  return (
+    <View style={{ flexDirection: "row" }}>
+      <View style={{ backgroundColor: "#5E2B97", padding: 12 }}>
+        <IconButton icon={<Share />} mobileMaterial="clear" overColor="#5E2B97" accessibilityLabel="Share" testID="clear-over-purple" />
+      </View>
+      <View style={{ backgroundColor: "#F4E3A1", padding: 12 }}>
+        <IconButton icon={<Share />} mobileMaterial="clear" overColor="#F4E3A1" accessibilityLabel="Share" testID="clear-over-light" />
+      </View>
+      <View style={{ backgroundColor: "#5E2B97", padding: 12 }}>
+        <IconButton icon={<Share />} mobileMaterial="clear" accessibilityLabel="Share" testID="clear-over-none" />
+      </View>
+    </View>
+  )
+}
+
+/** A row's value given as an element takes the row's value color, as a value given as words. */
+function ValueElementProbe() {
+  return (
+    <List testID="value-element">
+      <ListItem label="Monthly" value="€9.99" valueColor="secondary" testID="value-element-words" />
+      <ListItem label="Yearly" value={<Text>€79.99</Text>} valueColor="secondary" testID="value-element-node" />
+    </List>
+  )
+}
+
+/** A large sheet whose search finds nothing: the ListStack fills, its empty message centered in the room under the field. */
+function FillStackProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-fill-stack">Fill stack</Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Places" detent="large" testID="fill-stack-sheet">
+        <ListStack fill end={false} testID="fill-stack">
+          <Input variant="soft" startAdornment={<Search />} placeholder="Search places" defaultValue="Zzz" testID="fill-stack-field" />
+          <EmptyMessage testID="fill-stack-empty">
+            <EmptyMessage.Title>No results</EmptyMessage.Title>
+          </EmptyMessage>
+        </ListStack>
+      </BottomSheet>
+    </View>
+  )
+}
+
 /** A sheet turned grouped and back keeps its content: a field's text stays (a color changes, nothing remounts). */
 function GroupedToggleProbe() {
   const [open, setOpen] = useState(false)
@@ -2985,11 +3033,21 @@ function GroupedToggleProbe() {
   return (
     <View>
       <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-grouped-toggle">Grouped toggle</Button>
-      <BottomSheet open={open} onOpenChange={setOpen} title="Countries" grouped={grouped} testID="grouped-toggle-sheet">
+      {/* With Android's grip asked for (a sheet of the app's own that moves between heights) */}
+      <BottomSheet open={open} onOpenChange={setOpen} title="Countries" grouped={grouped} grip testID="grouped-toggle-sheet">
         <Input placeholder="Search" accessibilityLabel="Search countries" testID="grouped-toggle-field" />
         <Button color="secondary" variant="soft" onPress={() => setGrouped((was) => !was)} testID="grouped-toggle">
           {grouped ? "Plain" : "Grouped"}
         </Button>
+        <List testID="grouped-toggle-list">
+          <ListItem label="France" />
+        </List>
+        {/* A part's own brand inside the sheet keeps the sheet's cards */}
+        <ThemeProvider brand={{ tokens: { "--color-text-accent": "#D9480F" } }}>
+          <List testID="grouped-toggle-branded">
+            <ListItem label="Spain" />
+          </List>
+        </ThemeProvider>
       </BottomSheet>
     </View>
   )

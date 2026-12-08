@@ -774,9 +774,10 @@ function ActionRow({ item }: { item: ReactNode }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ disabled: !!disabled, busy: loading }}
+        accessibilityState={{ disabled: !!disabled || inert, busy: loading }}
         aria-busy={loading}
-        disabled={disabled ?? undefined}
+        // Inert (loading) as the Button is: disabled to a screen reader and out of the tab order, drawn as it is
+        disabled={!!disabled || inert}
         onPress={press}
         testID={testID}
         style={({ pressed }) => [styles.androidRow, pressed && !inert ? { backgroundColor: controlHighlight(theme.scheme) } : null]}
@@ -798,9 +799,9 @@ function ActionRow({ item }: { item: ReactNode }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !!disabled, busy: loading }}
+      accessibilityState={{ disabled: !!disabled || inert, busy: loading }}
       aria-busy={loading}
-      disabled={disabled ?? undefined}
+      disabled={!!disabled || inert}
       onPress={press}
       testID={testID}
       style={({ pressed }) => [styles.row, { borderTopColor: theme.color("--color-border", theme.colors.border) }, pressed && !inert ? { backgroundColor: theme.color("--alpha-05") } : null]}
@@ -1063,12 +1064,12 @@ function TipPopover({
           const corners = placement.size && length != null ? tipCorners(theme, edge, placement.arrow, length, radius, arrow, keepCorners) : undefined
           if (card) {
             // The inline tip's card and its caret one shape in the card's fill, lifted as a card over content is
-            // (Material's level 2: a shadow that follows the caret in a browser, the card's box elsewhere); the plain
-            // rounded card until it is laid out
+            // (Material's level 2: a shadow that follows the caret in a browser, the card's rounded box elsewhere, so its
+            // corners keep their radius); the plain rounded card until it is laid out
             const lift = Platform.OS === "web" ? ({ filter: dropShadows(elevationShadow.level2) } as ViewStyle) : { boxShadow: elevationShadow.level2 }
             const round = { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
             return (
-              <View testID={testID ? `${testID}-card` : undefined} style={[placement.size ? null : { backgroundColor: fill, borderRadius: radius }, lift]}>
+              <View testID={testID ? `${testID}-card` : undefined} style={[{ borderRadius: radius }, placement.size ? null : { backgroundColor: fill }, lift]}>
                 {placement.size ? <TipShape size={placement.size} edge={edge} at={placement.arrow} corners={round} arrow={arrow} fill={fill} rim="transparent" /> : null}
                 {body}
               </View>

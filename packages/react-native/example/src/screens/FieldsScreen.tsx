@@ -1,5 +1,4 @@
 import { Input, OTPInput, Select, Text, TextField, useTheme } from "@plexui/react-native"
-import { Search } from "@plexui/react-native/icons"
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { Section } from "../demo"
@@ -25,12 +24,11 @@ export function FieldsScreen() {
           <Input placeholder="Full name" value={name} onChangeText={setName} onClear={() => setName("")} accessibilityLabel="Full name" />
           <Input variant="soft" placeholder="Promo code" />
           <Input
-            variant="soft"
+            search
             value={query}
             onChangeText={setQuery}
             onClear={() => setQuery("")}
             inputMode="search"
-            startAdornment={<Search />}
             placeholder="Search"
             testID="input-search"
             accessibilityLabel="Search"

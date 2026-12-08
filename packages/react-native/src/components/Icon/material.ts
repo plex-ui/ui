@@ -35,6 +35,12 @@ export const MaterialCancel = createIcon("MaterialCancel", "0 -960 960 960", [
 ])
 
 /** `close`: a 14dp X of 2dp strokes in a 24dp box (`Icons.Filled.Close`, the snackbar's dismiss action, an app bar's close). */
+/**
+ * Telegram's search glyph (`outline_search_1_24`), its search field's magnifier: about 14 drawn in a 24 frame, a 1.5
+ * stroke with round ends.
+ */
+export const TelegramSearch = createIcon("TelegramSearch", "0 0 24 24", [["path", { d: "M15.75 10.75a5 5 0 1 1-10 0a5 5 0 1 1 10 0ZM14.29 14.29L18.4 18.4", fill: "none", stroke: 0, strokeWidth: 1.5, strokeLinecap: "round" }]])
+
 export const MaterialClose = createIcon("MaterialClose", "0 -960 960 960", [["path", { d: "m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z", fill: 0 }]])
 
 /**

@@ -10,7 +10,7 @@ import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { curves } from "../../internal/motion"
-import { accentText, androidClearFill, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
+import { accentText, androidClearFill, androidClearOver, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -61,6 +61,13 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
    * the gray glass of iOS 27.2 (`--button-disabled-glass`), the same element. Android keeps its flat fill.
    */
   mobileMaterial?: "glass" | "flat" | "clear" | "clear-light"
+  /**
+   * Android, with `mobileMaterial="clear"`: the colour the button stands over (a header or a page of a colour of its
+   * own). Its circle is Telegram's profile header button: that colour, more saturated and darker (lighter over a dark
+   * one), at 15% over it, its glyph white, black over a light colour. Unset (a photo or a video under it), the dark
+   * circle. A Toolbar's `overColor` reaches its buttons. iOS's clear glass shows what is under it itself.
+   */
+  overColor?: string
   /** A button as wide and tall: an icon alone. */
   uniform?: boolean
   /** Takes the whole width. */
@@ -127,6 +134,8 @@ export type BarItemStyle = {
   raised?: boolean
   /** The color of the screen under the bar: Android's see-through glass is solved against it. */
   canvas?: string
+  /** Android: the colour a bar's clear controls stand over (Toolbar's `overColor`), which their circles lift. */
+  overColor?: string
   /**
    * An opaque Android bar: its icons stand plain in their 48dp targets, with no circle of their own, and its prominent
    * action is the accent's ink, as Android's classic bars draw them.
@@ -673,6 +682,7 @@ function ButtonBody({
   shape: shapeProp,
   pill = false,
   mobileMaterial,
+  overColor,
   uniform = false,
   block = false,
   labelLines = 1,
@@ -770,7 +780,9 @@ function ButtonBody({
   // Over a bright color (a glow, a light gradient) iOS 26's clear glass turns light and its glyph dark: a white frost
   // (`--mobile-glass-clear-light-background`) and a dark label (`--mobile-glass-clear-light-label`)
   const bright = clear ? mobileMaterial === "clear-light" : groupClear === "clear-light"
-  const clearLabel = !clear && !groupClear ? "" : bright ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)") : theme.color("--mobile-glass-clear-label", "#f5f5f5")
+  // Android over a colour (`overColor`, a bar's): Telegram's header button, the colour lifted under its own glyph
+  const over = theme.isAndroid && (clear || groupClear != null) ? androidClearOver(overColor ?? bar?.overColor ?? "") : undefined
+  const clearLabel = !clear && !groupClear ? "" : over ? over.label : bright ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)") : theme.color("--mobile-glass-clear-label", "#f5f5f5")
   // `.glass` under a tint draws its label in the tint itself, not the lighter label a soft button takes in dark (iOS
   // 27.2 Fitness: Plan Preview is #BAFD4F on its glass, the fill of its Done circle)
   const glassTint =
@@ -802,13 +814,18 @@ function ButtonBody({
         ...barred,
         text: disabled ? withAlpha(clearLabel, 0.4) : clearLabel,
         pressedText: undefined,
-        // Android has no glass: over a photo its circle is dark, so the label reads on a white frame too
-        background: bright
+        // Android has no glass: over a photo its circle is dark, so the label reads on a white frame too; over a colour
+        // it is the colour lifted
+        background: over
+          ? over.fill
+          : bright
           ? theme.color("--mobile-glass-clear-light-background", "rgba(255, 255, 255, 0.42)")
           : theme.isAndroid
             ? androidClearFill(theme)
             : theme.color("--mobile-glass-clear-background", "rgba(153, 153, 153, 0.17)"),
-        pressed: bright
+        pressed: over
+          ? over.pressed
+          : bright
           ? theme.color("--mobile-glass-clear-light-background-active", "rgba(255, 255, 255, 0.6)")
           : theme.isAndroid
             ? androidClearFill(theme, true)
@@ -839,7 +856,7 @@ function ButtonBody({
   const card = theme.isAndroid && !!bar && !bar.plain && !clear && (wantsGlass || (accentAction && disabled && !bar.inGroup))
   const androidGlass = useAndroidGlass("bar", bar?.canvas)
   // Android's clear gray, over a light blur on the web
-  const androidClear = useAndroidClear(clear, bright)
+  const androidClear = useAndroidClear(clear && !over, bright)
   if (glass && !bar) {
     // The Liquid Glass text button of the iOS 27 kit: Medium (`--button-glass-font-weight`), 17/22 at md and lg, 12 a side
     const glassWeight = theme.length("--button-glass-font-weight", 510)

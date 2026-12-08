@@ -26,7 +26,7 @@ import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { curves } from "../../internal/motion"
-import { androidClearFill, divider, withAlpha } from "../../theme/material"
+import { androidClearFill, androidClearOver, divider, withAlpha } from "../../theme/material"
 import { textOf } from "../../internal/children"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -98,6 +98,13 @@ export type ToolbarProps = ViewProps & {
    * @default the theme's background
    */
   canvasColor?: string
+  /**
+   * Android: the colour the bar stands over (a header or a page of a colour of its own). Its clear controls
+   * (`mobileMaterial="clear"`, a clear Toolbar.Group) are Telegram's profile header buttons: that colour, more saturated
+   * and darker (lighter over a dark one), at 15% over it, their glyphs white, black over a light colour. Unset (a photo
+   * or a video under the bar), their dark circle. iOS's clear glass shows what is under it itself.
+   */
+  overColor?: string
   /** Pads the bar for the status bar or the home indicator. @default true */
   safeArea?: boolean
   /**
@@ -244,9 +251,11 @@ const GROUP_PADDING = 4
 function AndroidGroup({ item, children, style, onLayout, ...rest }: ViewProps & { item: BarItemStyle }) {
   const theme = useTheme()
   const barGlass = useAndroidGlass("bar", item.canvas)
-  // Clear, Android has no glass: the clear button's dark fill, black at 50% (over a light blur on the web)
-  const clearStyle = useAndroidClear(item.material != null, item.material === "clear-light")
-  const glass = item.material ? [{ backgroundColor: clearFill(theme, item.material) }, clearStyle] : barGlass
+  // Clear, Android has no glass: the clear button's dark fill, black at 50% (over a light blur on the web); over a
+  // colour (`overColor`), the colour lifted, as Telegram's header buttons
+  const over = item.material ? androidClearOver(item.overColor ?? "") : undefined
+  const clearStyle = useAndroidClear(item.material != null && !over, item.material === "clear-light")
+  const glass = item.material ? [{ backgroundColor: over?.fill ?? clearFill(theme, item.material) }, clearStyle] : barGlass
   const [width] = useState(() => new Animated.Value(0))
   const [opacity] = useState(() => new Animated.Value(1))
   const filled = useRef<boolean | null>(null)
@@ -371,9 +380,12 @@ function ToolbarLabel({ children, style, ...rest }: ToolbarLabelProps) {
   const theme = useTheme()
   const item = useContext(BarItemContext)
   // In a group of clear glass, the clear glass's label
+  const over = theme.isAndroid && item?.inGroup && item.material ? androidClearOver(item.overColor ?? "") : undefined
   const clearLabel =
     item?.inGroup && item.material
-      ? item.material === "clear-light"
+      ? over
+        ? over.label
+        : item.material === "clear-light"
         ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)")
         : theme.color("--mobile-glass-clear-label", "#f5f5f5")
       : undefined
@@ -969,6 +981,7 @@ function ToolbarRoot({
   titleShown,
   liftOnScroll = false,
   canvasColor,
+  overColor,
   safeArea = true,
   gutter: gutterProp,
   floating = false,
@@ -1092,7 +1105,7 @@ function ToolbarRoot({
   // The large title rides the content; the rows ride it as far as where they stop
   const titleRide = useMemo(() => (collapsing && scrollY != null ? rideScroll(scrollY) : undefined), [collapsing, scrollY])
   const rowsRide = useMemo(() => (collapsing && scrollY != null ? rideScroll(scrollY, pinAt ?? 0) : undefined), [collapsing, scrollY, pinAt])
-  const item = { ...barItem(theme, placement, plain), raised: scrolled, canvas }
+  const item = { ...barItem(theme, placement, plain), raised: scrolled, canvas, overColor }
   // What a row's tabs reach past to stand edge to edge
   const rowEdge = useMemo(() => ({ left: gutter + (safeArea ? insets.left : 0), right: gutter + (safeArea ? insets.right : 0) }), [gutter, safeArea, insets.left, insets.right])
   const veil = withAlpha(canvas, parseFloat(String(theme.token("--page-bar-veil-opacity") ?? "55")) / 100)

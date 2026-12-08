@@ -58,7 +58,7 @@ export default function App() {
 }
 ```
 
-`viewportWidth` is the width the phone layer is laid out for, in place of the window's: a phone drawn in a frame inside a wider window, such as a gallery or a review page, sets the frame's width (402 for an iPhone 17 Pro). A nested `ThemeProvider` takes its parent's.
+`viewportWidth` is the width the phone layer is laid out for, in place of the window's: a phone drawn in a frame inside a wider window, such as a gallery or a review page, sets the frame's width (402 for an iPhone 17 Pro). A nested `ThemeProvider` takes its parent's. Inside a grouped BottomSheet a nested `ThemeProvider` of the same scheme and platform (a part's own brand) keeps the cards' color the sheet gives, unless its brand sets `--mobile-surface-grouped-secondary` itself.
 
 ## Icons
 

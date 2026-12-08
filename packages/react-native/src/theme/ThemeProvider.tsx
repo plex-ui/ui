@@ -91,6 +91,8 @@ type ThemeSettings = {
   overrides: Record<string, string> | undefined
   fonts: FontFamilies | undefined
   viewportWidth: number | undefined
+  /** The cards' color a part on a surface of its own gives (a grouped sheet's), for the scheme and platform it is for */
+  groupedSurface?: { color: string; scheme: ColorScheme; platform: PlatformStyle }
 }
 const ThemeSettingsContext = createContext<ThemeSettings | null>(null)
 
@@ -545,20 +547,23 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
   const shape = buttonShape ?? parent?.buttonShape
   // A tracking a brand sets is its own even when it is the kit's expression (an app that keeps Inter's on Roboto)
   const ownTracking = overrides?.["--font-sans-tracking"] != null ? true : undefined
-  const theme = useMemo(
-    () =>
-      createTheme({
-        resolver,
-        scheme: resolvedScheme,
-        platform: resolvedPlatform,
-        fonts: JSON.parse(facesKey) ?? undefined,
-        reducedMotion,
-        selectionColor: selection,
-        buttonShape: shape,
-        ownTracking,
-      }),
-    [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape, ownTracking],
-  )
+  // The cards' color a grouped sheet around gives keeps to a nested provider of the same scheme and platform, unless
+  // its own brand sets the cards' color: a part's own brand inside a sheet keeps the sheet's cards
+  const given = parent?.groupedSurface
+  const keptSurface = given != null && given.scheme === resolvedScheme && given.platform === resolvedPlatform && own?.["--mobile-surface-grouped-secondary"] == null ? given : undefined
+  const theme = useMemo(() => {
+    const made = createTheme({
+      resolver,
+      scheme: resolvedScheme,
+      platform: resolvedPlatform,
+      fonts: JSON.parse(facesKey) ?? undefined,
+      reducedMotion,
+      selectionColor: selection,
+      buttonShape: shape,
+      ownTracking,
+    })
+    return keptSurface ? { ...made, colors: { ...made.colors, groupedSurface: keptSurface.color } } : made
+  }, [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape, ownTracking, keptSurface])
   const settings = useMemo<ThemeSettings>(
     () => ({
       scheme: wantedScheme,
@@ -568,8 +573,9 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
       overrides: JSON.parse(overridesKey) ?? undefined,
       fonts: JSON.parse(facesKey) ?? undefined,
       viewportWidth: viewportWidth ?? parent?.viewportWidth,
+      groupedSurface: keptSurface,
     }),
-    [wantedScheme, resolvedPlatform, chosenSelection, shape, overridesKey, facesKey, viewportWidth, parent?.viewportWidth],
+    [wantedScheme, resolvedPlatform, chosenSelection, shape, overridesKey, facesKey, viewportWidth, parent?.viewportWidth, keptSurface],
   )
   return (
     <ThemeSettingsContext.Provider value={settings}>
@@ -617,5 +623,12 @@ export function ZoomedTheme({ zoom, children }: { zoom: number; children: ReactN
 export function GroupedSurfaceProvider({ surface, children }: { surface: string; children: ReactNode }) {
   const theme = useTheme()
   const value = useMemo(() => ({ ...theme, colors: { ...theme.colors, groupedSurface: surface } }), [theme, surface])
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  // A ThemeProvider nested inside (a part's own brand) keeps the cards' color for the same scheme and platform
+  const parent = useContext(ThemeSettingsContext)
+  const settings = useMemo<ThemeSettings | null>(
+    () => (parent ? { ...parent, groupedSurface: { color: surface, scheme: theme.scheme, platform: theme.platform } } : null),
+    [parent, surface, theme.scheme, theme.platform],
+  )
+  const inner = <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  return settings ? <ThemeSettingsContext.Provider value={settings}>{inner}</ThemeSettingsContext.Provider> : inner
 }

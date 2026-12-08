@@ -126,6 +126,13 @@ export type BottomSheetProps = {
    */
   floating?: boolean | "auto"
   /**
+   * Android: Telegram's grip, 36 by 4, 12 under the sheet's top, as its attachment sheet draws it on a sheet that drags
+   * between two heights. A sheet of one height has none (Telegram's sheets of choices, its birthday picker; iOS shows
+   * no grabber on a sheet whose height does not change), as every Plex UI sheet is: set it for a sheet of your own that
+   * moves between heights. The room over the content stays either way. iOS draws no grabber. @default false
+   */
+  grip?: boolean
+  /**
    * The bar's trailing action, across from Close: a `NavigationButton action="confirm"` that applies the sheet's
    * draft, as Maps' filter panels. In the bar a confirm is its prominent action: on iOS the accent circle, the bar's
    * gray glass while `disabled` (nothing changed yet), the same element as it turns on.
@@ -746,6 +753,8 @@ type SheetScreenProps = {
   mediaTestID?: string
   /** Android's grip's test id. */
   gripTestID?: string
+  /** Android: the grip drawn (a sheet that drags between heights). */
+  grip?: boolean
   /** The screen's key: the root's, or a page's. */
   screen: string
   title?: ReactNode
@@ -778,7 +787,7 @@ type SheetScreenProps = {
  * One screen of a sheet, its root or a page: the bar (iOS's over the content, Android's after it), the content that
  * scrolls, and a footer pinned under it. Each keeps its own scroll, its bar's measures and its footer's height.
  */
-function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
+function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, title, hero, titleId: titleIdProp, leading, action, bar, children, footer, toolbar, contentStyle, grouped, page, motion, items, hidden = false, still = false }: SheetScreenProps) {
   const theme = useTheme()
   const m = theme.material
   const { android, androidInline, closeSize, titleType, floatInset, keyboard, drawnKeyboard, androidBottom, insetBottom, fixedHeight, topRadius } = frame
@@ -1171,6 +1180,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
                 footer ? { paddingBottom: 8 + Math.max(0, footerHeight - androidBottom) } : null,
               ]
             : iosContent,
+          // A sheet of a fixed height (a detent, a page) gives its content its whole room: a last block that grows (a
+          // ListStack with `fill`, an EmptyMessage) takes the room left under a search
+          page || fixedHeight != null ? styles.grow : null,
           contentStyle,
           // Under a backdrop the content's top is set last, the one the backdrop reaches over: a shorthand of the app's
           // reads alike on every platform (React Native's own paddingTop wins over it, the web's last style would not)
@@ -1211,7 +1223,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
       {android && bar ? header : null}
       {/* Telegram's grip: 36x4, 12 under the sheet's top, over its bar; it goes as a large sheet's top meets the window's
           (its corners going square), and over a hero's media */}
-      {android && !bleed ? (
+      {android && grip && !bleed ? (
         <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={gripTestID} style={[styles.androidGripOver, motion]}>
           <Animated.View
             style={[
@@ -1320,6 +1332,7 @@ export function BottomSheetBase({
   androidClose = true,
   zoomFrom,
   zoomRadius,
+  grip = false,
 }: BottomSheetProps & SheetExit) {
   const theme = useTheme()
   // A hero names the sheet from its content: the bar keeps Close alone
@@ -1807,6 +1820,7 @@ export function BottomSheetBase({
               frame={meetsTop ? { ...frame, topRadius: cornerAt(progress) } : frame}
               mediaTestID={testID ? `${testID}-hero-media` : undefined}
               gripTestID={testID ? `${testID}-grip` : undefined}
+              grip={grip}
               screen={ROOT}
               title={title}
               hero={hero}
@@ -1875,6 +1889,7 @@ export function BottomSheetBase({
                       leading={pageBack(page)}
                       action={page.props.action}
                       bar
+                      grip={grip}
                       footer={pageFooter}
                       toolbar={pageToolbar}
                       contentStyle={page.props.contentStyle}

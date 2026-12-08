@@ -265,8 +265,9 @@ function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
         color: "primary",
         glyph: true,
         accessibilityLabel: name,
-        // Drawn only: no press, no name and no tab stop of its own, the tile has them
-        ...({ accessible: false, focusable: false, ...NO_TAB } as object),
+        // Drawn only: no press, no name, no role and no tab stop of its own, the tile has them (on the web no button
+        // inside the tile's button)
+        ...({ accessible: false, focusable: false, accessibilityRole: "none", ...NO_TAB } as object),
       })
     : null
   // Its fill, if it draws one (a brand's solid mark), kept to a 32 disc round the glyph, clear of the label and the

@@ -45,11 +45,8 @@ for (const platform of ["ios", "android"] as const) {
       const avatar = (await page.getByTestId("sheet").getByRole("button").filter({ hasNotText: /Copy|Mail|Close/ }).first().boundingBox())!
       const ring = close.y + close.height / 2 + 23
       expect(Math.round(Math.min(avatar.y, first.y) - ring)).toBe(24)
-      // Telegram's grip over the bar: 36x4, 12 under the sheet's top, in its middle
-      const frame = (await page.getByRole("dialog", { name: "Share" }).boundingBox())!
-      const grip = (await page.getByTestId("sheet-grip").locator("div").first().boundingBox())!
-      expect([Math.round(grip.width), Math.round(grip.height), Math.round(grip.y - frame.y)]).toEqual([36, 4, 12])
-      expect(Math.round(grip.x + grip.width / 2)).toBe(Math.round(frame.x + frame.width / 2))
+      // A sheet of one height draws no grip, as Telegram's sheets but its attachment sheet
+      await expect(page.getByTestId("sheet-grip")).toHaveCount(0)
     }
     await expectOverlay(page, `sheet-${platform}-light.png`)
     // A tap on the dim closes it
@@ -58,14 +55,11 @@ for (const platform of ["ios", "android"] as const) {
 
     await page.getByTestId("open-actions").click()
     if (platform === "android") {
-      // Telegram's sheet of choices: a 36x4 grip 12 under the top, in its middle; the big title, 20 in the text color on
-      // the card's words' line (12 + 20 in), not the gray of the message under it; the sheet's corners 24
+      // Telegram's sheet of choices: no grip (one height); the big title, 20 in the text color on the card's words'
+      // line (12 + 20 in), not the gray of the message under it; the sheet's corners 24
       await page.waitForTimeout(400)
       const sheet = page.getByRole("dialog", { name: "Photo" })
-      const frame = (await sheet.boundingBox())!
-      const grip = (await page.getByTestId("actions-grip").locator("div").first().boundingBox())!
-      expect([Math.round(grip.width), Math.round(grip.height), Math.round(grip.y - frame.y)]).toEqual([36, 4, 12])
-      expect(Math.round(grip.x + grip.width / 2)).toBe(Math.round(PHONE.width / 2))
+      await expect(page.getByTestId("actions-grip")).toHaveCount(0)
       expect(await sheet.evaluate((node) => getComputedStyle(node).borderTopLeftRadius)).toBe("24px")
       const title = await page.getByRole("heading", { name: "Photo" }).evaluate((node) => ({ size: getComputedStyle(node).fontSize, color: getComputedStyle(node).color, left: node.getBoundingClientRect().left }))
       const message = await page.getByText("What would you like to do with it?").evaluate((node) => getComputedStyle(node).color)

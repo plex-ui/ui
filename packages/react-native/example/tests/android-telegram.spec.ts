@@ -592,7 +592,7 @@ test("Android's bar search is Telegram's: its words 18, 18 in from the glass cap
   expect(look).toEqual({ start: 18, height: 46, size: "18px", glyphs: 0 })
 })
 
-test("Android's search field is Telegram's glass pill: 40 tall with words in it, its clear button inside", async ({ page }) => {
+test("Android's search field is Telegram's capsule: 40 tall, the card's color with a soft shadow, its own magnifier, its clear button inside", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "fields" })
   const field = page.getByTestId("input-search")
   await field.scrollIntoViewIfNeeded()
@@ -602,13 +602,31 @@ test("Android's search field is Telegram's glass pill: 40 tall with words in it,
       let node: HTMLElement | null = input as HTMLElement
       while (node && getComputedStyle(node).borderTopLeftRadius !== "20px") node = node.parentElement
       const style = getComputedStyle(node!)
-      return { height: node!.getBoundingClientRect().height, fill: style.backgroundColor, shadow: style.boxShadow }
+      return { height: node!.getBoundingClientRect().height, fill: style.backgroundColor, shadow: style.boxShadow, filter: style.backdropFilter }
     })
   const empty = await pill()
   expect(empty.height).toBeCloseTo(40, 0)
-  // The glass: an opaque near-white fill with the rim and the soft shadow, not a flat 5% gray
-  expect(empty.fill).not.toMatch(/rgba\(.*, 0\.0\d+\)/)
-  expect(empty.shadow).toContain("2.33px 8px")
+  // Telegram's FragmentSearchField: an opaque white capsule with a soft shadow (2 soft, 0.33 down, black at 6.7%), no glass
+  expect(empty.fill).toBe("rgb(255, 255, 255)")
+  expect(empty.shadow).toBe("rgba(0, 0, 0, 0.067) 0px 0.33px 2px 0px")
+  expect(empty.filter ?? "none").toBe("none")
+  // Its own magnifier, given none: Telegram's glyph about 14 drawn in a 24 frame 12 from the start, a 1.5 stroke at 60%,
+  // the words 48 in
+  const glyph = await field.evaluate((root) => {
+    const svg = root.querySelector("svg")!
+    const path = svg.querySelector("path")!
+    const box = root.getBoundingClientRect()
+    const drawn = path.getBoundingClientRect()
+    return {
+      frame: Math.round(svg.getBoundingClientRect().width),
+      start: Math.round(svg.getBoundingClientRect().x - box.x),
+      drawn: Math.round(drawn.width),
+      stroke: path.getAttribute("stroke-width"),
+      color: getComputedStyle(path).stroke,
+      words: Math.round(root.querySelector("input")!.getBoundingClientRect().x - box.x),
+    }
+  })
+  expect(glyph).toEqual({ frame: 24, start: 12, drawn: 13, stroke: "1.5", color: "rgba(13, 13, 13, 0.6)", words: 48 })
   await field.locator("input").fill("Lis")
   // The field's own clear button: in the field's box, after its words
   const clear = field.locator('xpath=ancestor::*[.//*[@role="button" and @aria-label="Clear"]][1]//*[@role="button" and @aria-label="Clear"]').first()
@@ -800,4 +818,92 @@ test("Android's settings tile runs from a lighter tone at its top down to its co
   expect(tile.stops).toHaveLength(2)
   expect(tile.stops[0]).not.toBe(tile.stops[1])
   expect(tile.iconOnTop).toBe(true)
+})
+
+// Android's grip only where a sheet asks for it (one that drags between heights, Telegram's attachment sheet): 36x4,
+// 12 under the sheet's top, in its middle
+test("Android's sheet draws Telegram's grip when asked: 36 by 4, 12 under its top, in its middle", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-grouped-toggle").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-grouped-toggle").click()
+  await page.waitForTimeout(500)
+  const frame = (await page.getByRole("dialog", { name: "Countries" }).boundingBox())!
+  const grip = (await page.getByTestId("grouped-toggle-sheet-grip").locator("div").first().boundingBox())!
+  expect([Math.round(grip.width), Math.round(grip.height), Math.round(grip.y - frame.y)]).toEqual([36, 4, 12])
+  expect(Math.round(grip.x + grip.width / 2)).toBe(Math.round(frame.x + frame.width / 2))
+})
+
+// Telegram's header buttons over a colour (ProfileButtonsGlass): the colour adapted (saturation +0.5, brightness -0.28,
+// +0.28 on a dark one) at 15% over it, the glyph white, black over a light colour; over a photo the dark tint
+test("Android's clear control over a colour is Telegram's header button: the colour lifted at 15%, its glyph white or black", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("clear-over-purple").scrollIntoViewIfNeeded()
+  const look = (id: string) =>
+    page.getByTestId(id).evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, glyph: getComputedStyle(node.querySelector("svg path")!).fill }))
+  const purple = await look("clear-over-purple")
+  // #5E2B97 (perceived 0.24): saturation +0.5 to 1, brightness 0.59 - 0.28 = 0.31: rgb(38, 0, 80)
+  expect(purple.fill).toBe("rgba(38, 0, 80, 0.15)")
+  expect(purple.glyph).toBe("rgb(255, 255, 255)")
+  const light = await look("clear-over-light")
+  expect(light.fill).toMatch(/, 0\.15\)$/)
+  expect(light.glyph).toBe("rgb(0, 0, 0)")
+  expect((await look("clear-over-none")).fill).toBe("rgba(0, 0, 0, 0.5)")
+})
+
+// A row's value given as an element takes the row's value color on Android, as iOS's
+test("Android's row value given as an element takes valueColor, as words do", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("value-element").scrollIntoViewIfNeeded()
+  const color = (id: string, words: string) => page.getByTestId(id).getByText(words, { exact: true }).evaluate((node) => getComputedStyle(node).color)
+  const words = await color("value-element-words", "€9.99")
+  expect(await color("value-element-node", "€79.99")).toBe(words)
+  expect(await color("value-element-node", "Yearly")).not.toBe(words)
+})
+
+// The caret in the focus accent where Telegram tints it (the outlined field, the search field), the text's color in a
+// card's field, and a code box's caret in its line's accent, at night too
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's caret takes the focus accent in an outlined and a search field, the text's color in a card's field (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "fields" })
+    const caret = (node: Element) => getComputedStyle(node).caretColor
+    const search = page.getByTestId("input-search").locator("input")
+    await search.scrollIntoViewIfNeeded()
+    await search.focus()
+    const searchCaret = await search.evaluate(caret)
+    const outlined = page.getByRole("textbox", { name: "Full name" })
+    await outlined.focus()
+    const line = await outlined.evaluate((input) => {
+      let node: HTMLElement | null = input as HTMLElement
+      while (node && !(parseFloat(getComputedStyle(node).borderTopWidth) > 1)) node = node.parentElement
+      return node ? getComputedStyle(node).borderTopColor : null
+    })
+    const outlinedCaret = await outlined.evaluate(caret)
+    expect(outlinedCaret).toBe(searchCaret)
+    if (line) expect(outlinedCaret).toBe(line)
+    expect(outlinedCaret).not.toBe(await outlined.evaluate((node) => getComputedStyle(node).color))
+    // A code box's caret in its line's accent
+    const code = page.getByTestId("otp-code").locator("input").nth(4)
+    await code.scrollIntoViewIfNeeded()
+    await code.focus()
+    expect(await code.evaluate(caret)).toBe(outlinedCaret)
+  })
+}
+
+// A grouped sheet's cards keep their color under a nested ThemeProvider (a part's own brand), at night on Android too,
+// where the cards are surfaceContainerHigh on the sheet's surfaceContainer
+test("Android at night: a list under a nested ThemeProvider in a grouped sheet keeps the sheet's cards", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "dark", screen: "probes" })
+  await page.getByTestId("open-grouped-toggle").scrollIntoViewIfNeeded()
+  await page.getByTestId("open-grouped-toggle").click()
+  await page.getByTestId("grouped-toggle").click()
+  await page.waitForTimeout(300)
+  const fill = (id: string) =>
+    page.getByTestId(id).evaluate((root) => {
+      const nodes = [root, ...Array.from(root.querySelectorAll("*"))] as HTMLElement[]
+      const card = nodes.find((node) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(node).backgroundColor))
+      return card ? getComputedStyle(card).backgroundColor : null
+    })
+  const own = await fill("grouped-toggle-list")
+  expect(own).not.toBeNull()
+  expect(await fill("grouped-toggle-branded")).toBe(own)
 })

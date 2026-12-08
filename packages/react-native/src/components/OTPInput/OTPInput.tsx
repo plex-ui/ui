@@ -78,12 +78,13 @@ const sameCells = (a: string[], b: string[]) => a.length === b.length && a.every
  * The digits typed into a cell that held `old`: a cell keeps its digit until the new one replaces it, so the field
  * holds the old digit and the typed ones, before or after it as the caret stood.
  */
-function typedInto(text: string, old: string, replaced: boolean): string {
+function typedInto(text: string, old: string, replaced: boolean | null, length: number): string {
   const digits = text.replace(/\D/g, "")
   if (!old || digits.length < 2) return digits
   // A code that replaced the cell's value (an autofill, the drawn keyboard's offer: an input of replacement text) is
-  // taken whole; typed or pasted beside the digit, the digit stays out of what was typed
-  if (replaced) return digits
+  // taken whole; typed or pasted beside the digit, the digit stays out of what was typed. Where the input does not
+  // say how it came (a phone's own field, iOS's and Android's change events), a whole code replaced the digit
+  if (replaced === true || (replaced === null && length > 2 && digits.length === length)) return digits
   if (digits.startsWith(old)) return digits.slice(old.length)
   if (digits.endsWith(old)) return digits.slice(0, -old.length)
   return digits
@@ -282,7 +283,7 @@ export function OTPInput({
   const shown = useRef(digits)
   // The cell's last input replaced its value whole (the browser's autofill, the drawn keyboard's code): read from the
   // input event's type, which comes before its text
-  const replacing = useRef(false)
+  const replacing = useRef<boolean | null>(null)
   useLayoutEffect(() => {
     shown.current = digits
   }, [digits])
@@ -337,8 +338,8 @@ export function OTPInput({
   const handleChangeText = (index: number, text: string) => {
     if (disabled) return
     const current = shown.current
-    const typed = typedInto(text, current[index], replacing.current)
-    replacing.current = false
+    const typed = typedInto(text, current[index], replacing.current, length)
+    replacing.current = null
     const nextDigits = [...current]
     if (!typed) {
       nextDigits[index] = ""
@@ -440,7 +441,9 @@ export function OTPInput({
               {...(Platform.OS === "web" ? { disabled } : null)}
               value={digits[index]}
               onChange={(event) => {
-                replacing.current = (event.nativeEvent as { inputType?: string }).inputType === "insertReplacementText"
+                // The web's input event says how the text came; a phone's change event does not (null)
+                const kind = (event.nativeEvent as { inputType?: string }).inputType
+                replacing.current = typeof kind === "string" ? kind === "insertReplacementText" : null
               }}
               onChangeText={(text) => handleChangeText(index, text)}
               onKeyPress={(event) => handleKeyPress(index, event)}

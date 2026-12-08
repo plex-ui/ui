@@ -189,6 +189,53 @@ export function androidClearFill(theme: Theme, active = false): string {
     : theme.color("--android-clear-background", "rgba(0, 0, 0, 0.5)")
 }
 
+/** Telegram's perceived brightness of a color, 0-1 (AndroidUtilities.computePerceivedBrightness). */
+function perceived(r: number, g: number, b: number): number {
+  return (r * 0.2126 + g * 0.7152 + b * 0.0722) / 255
+}
+
+/** A color's saturation and brightness moved in HSV, as Telegram's Theme.adaptHSV (a gray's saturation left alone). */
+function adaptHSV(r: number, g: number, b: number, sat: number, val: number): [number, number, number] {
+  const max = Math.max(r, g, b) / 255
+  const min = Math.min(r, g, b) / 255
+  const d = max - min
+  let h = 0
+  if (d > 0) {
+    if (max === r / 255) h = ((g - b) / 255 / d) % 6
+    else if (max === g / 255) h = (b - r) / 255 / d + 2
+    else h = (r - g) / 255 / d + 4
+    h = (h * 60 + 360) % 360
+  }
+  let s = max === 0 ? 0 : d / max
+  if (s > 0.1 && s < 0.9) s = Math.min(1, Math.max(0, s + sat))
+  const v = Math.min(1, Math.max(0, max + val))
+  const c = v * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = v - c
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)]
+}
+
+/**
+ * Android's clear control over a colour (a header of a colour of its own), as Telegram's profile header buttons
+ * (ProfileActivity's ProfileButtonsGlass): the colour under it adapted as PeerColorActivity.adaptProfileEmojiColor does
+ * (saturation +0.5, brightness +0.28 on a dark colour, its perceived brightness under 0.2, else -0.28) and laid at 15%
+ * over it, 25% held; its glyph white, black where the circle comes out light (perceived brightness over 0.72). None
+ * where the colour cannot be read.
+ */
+export function androidClearOver(color: string): { fill: string; pressed: string; label: string } | undefined {
+  const c = channels(color)
+  if (!c) return undefined
+  const dark = perceived(c[0], c[1], c[2]) < 0.2
+  const [r, g, b] = adaptHSV(c[0], c[1], c[2], 0.5, dark ? 0.28 : -0.28)
+  const mixed = [0, 1, 2].map((i) => Math.round([r, g, b][i] * 0.15 + c[i] * 0.85))
+  return {
+    fill: `rgba(${r}, ${g}, ${b}, 0.15)`,
+    pressed: `rgba(${r}, ${g}, ${b}, 0.25)`,
+    label: perceived(mixed[0], mixed[1], mixed[2]) > 0.72 ? "#000000" : "#FFFFFF",
+  }
+}
+
 /**
  * Red text on Android, as destructive and error text (regular and bold): the Plex danger color over a light card
  * (#CC2929 on white), and a lighter red at night (#EE686F in the dark themes): the Plex danger soft text

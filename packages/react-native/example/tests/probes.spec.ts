@@ -412,6 +412,9 @@ for (const platform of ["ios", "android"] as const) {
     // The labels out of the tab order: the buttons alone take the focus
     const stops = await page.getByTestId("tiles-brand").evaluate((node) => [...node.querySelectorAll('[tabindex="0"]')].map((element) => element.getAttribute("data-testid")))
     expect(stops).toEqual(["tile-plain", "tile-uplift", "tile-spread"])
+    // No button inside a button: on Android, where the tile is the button, its control has no role of its own
+    const nested = await page.getByTestId("tiles-brand").evaluate((node) => node.querySelectorAll('button button, [role="button"] [role="button"], button [role="button"], [role="button"] button').length)
+    expect(nested).toBe(0)
     await page.getByTestId("tile-uplift-label").click()
     await expect(page.getByTestId("tiles-pressed")).toHaveText("message message uplift")
     // A long label in two lines, not cut, the row as tall as it; on Android one line in the tile, which keeps its 54
@@ -7419,3 +7422,22 @@ test("Android's Roboto is untracked, as Telegram's; the kit's Inter and a brand'
   expect(await spacing("track-kit")).toBeLessThan(0)
   await expect(page.getByTestId("track-factory")).toHaveText(String(16 * -0.02))
 })
+
+// A ListStack that fills: in a large sheet its last block takes the room under the field, an empty message centered in
+// it (iOS's ContentUnavailableView.search, Telegram's empty search)
+for (const platform of ["ios", "android"] as const) {
+  test(`a filling ListStack centers its empty message in the room under a sheet's search (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-fill-stack").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-fill-stack").click()
+    await page.waitForTimeout(600)
+    const field = (await page.getByTestId("fill-stack-field").boundingBox())!
+    const stack = (await page.getByTestId("fill-stack").boundingBox())!
+    const sheet = (await page.getByRole("dialog", { name: "Places" }).boundingBox())!
+    const words = (await page.getByTestId("fill-stack-empty").getByText("No results").boundingBox())!
+    // The stack reaches the sheet's lower part, and the message stands in the middle of the room under the field
+    expect(stack.y + stack.height).toBeGreaterThan(sheet.y + sheet.height * 0.75)
+    const middle = (field.y + field.height + stack.y + stack.height) / 2
+    expect(Math.abs(words.y + words.height / 2 - middle)).toBeLessThan(40)
+  })
+}

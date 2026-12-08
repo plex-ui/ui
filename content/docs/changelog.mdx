@@ -7,6 +7,30 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.171.0 (2026-12-08)
+
+### Added
+
+- **Android's clear control over a colour is Telegram's header button** ([Button](/react-native/components/button), [Toolbar](/react-native/components/toolbar)): `overColor` names the colour a clear control stands over (a header or a page of a colour of its own), on a Button or on a Toolbar for all its clear controls and its clear groups. Its circle is Telegram's profile header button (ProfileButtonsGlass): the colour with its saturation 0.5 up and its brightness 0.28 down (up over a dark colour), at 15% over it, 25% held, its glyph white, black over a light colour. Unset, a clear control keeps the dark circle of a photo or a video. iOS's clear glass shows the colour itself. Asked for by a teammate, the owner's.
+- **A search field with its own magnifier** ([Input](/react-native/components/input)): `search` makes a search field, soft unless a variant is given, with the platform's magnifier at its start when no `startAdornment` is: on Android Telegram's (about 14 drawn in its 24 frame, a 1.5 stroke, at 60%), on iOS the field's own at its icon size in the secondary label. Asked for by a teammate, the owner's.
+- **A [ListStack](/react-native/components/list) that fills** ([List](/react-native/components/list)): `fill` lets a ListStack take the room its parent leaves it and its last block the room under the blocks before it, so an [EmptyMessage](/react-native/components/empty-message) centers in the room under a search, as iOS's ContentUnavailableView.search and Telegram's empty search. A sheet at a detent (or a page of it) gives its content its whole height. Asked for by a teammate.
+- **Android's sheet grip when asked** ([Bottom Sheet](/react-native/components/bottom-sheet)): `grip` draws Telegram's grip (36 by 4, 12 under the top) on a sheet of the app's own that drags between heights.
+
+### Changed
+
+- **Android's search field is Telegram's capsule** ([Input](/react-native/components/input)): an opaque capsule of the card's color with a soft shadow (2 soft, 0.33 down, black at 6.7%), as Telegram's FragmentSearchField on a section's gray and under a floating header (its chat search), not the bar circles' glass with its rim. Asked for by a teammate, the owner's.
+- **Android's sheet draws no grip of its own** ([Bottom Sheet](/react-native/components/bottom-sheet)): Telegram draws its grip only on a sheet that drags between two heights (its attachment sheet); a sheet of one height has none (its sheets of choices, its birthday picker), as iOS shows no grabber on a sheet whose height does not change. Every Plex UI sheet holds one height. Asked for by a teammate, the owner's.
+- **Android's caret in the focus accent** ([Input](/react-native/components/input), [OTP Input](/react-native/components/otp-input)): the outlined field's and the search field's caret in the accent of the field's focus line (its lighter text at night), as Telegram's outlined field and search field, in a browser too; a code box's caret in the same accent as its line, at night too (it was the accent's fill beside a line in the accent's text). A card's field keeps the caret in the text's color, as Telegram's EditTextCell. Asked for by a teammate.
+
+### Fixed
+
+- **A row's value given as an element takes its color on Android** ([List](/react-native/components/list)): `valueColor` reaches a [`Text`](/react-native/components/text) of the app's own given as the value, as on iOS; on Android it stayed the text's color.
+- **A nested ThemeProvider keeps a grouped sheet's cards** ([Theme](/react-native/components)): a part's own brand inside a grouped sheet kept the theme's own grouped surface, so on Android at night its cards took the sheet's color, with no edge. It now keeps the cards' color the sheet gives, unless its brand sets `--mobile-surface-grouped-secondary`. Asked for by a teammate.
+- **An action tile's control is no button inside a button** ([Action Tiles](/react-native/components/action-tiles)): the control drawn in a tile's glyph place has no role of its own, so a browser gets no `<button>` inside the tile's. Asked for by a teammate.
+- **A phone's code autofill is taken whole again** ([OTP Input](/react-native/components/otp-input)): iOS's and Android's change events do not say how the text came, so a whole code there replaces the cell's digit, as before 0.170.0; a browser's input event still tells a paste from a replacement.
+- **A loading tip action is inert to assistive technologies too** ([Tip](/react-native/components/tip)): disabled to a screen reader and out of the tab order, as its [Button](/react-native/components/button) is.
+- **Android's tip card keeps its round corners in its shadow on a phone** ([Tip](/react-native/components/tip)): the native shadow follows the card's 16 corners once laid out.
+
 ## @plexui/react-native 0.170.0 (2026-12-08)
 
 ### Changed

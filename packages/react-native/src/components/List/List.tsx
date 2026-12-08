@@ -27,7 +27,7 @@ import { Checkbox, type CheckboxProps } from "../Checkbox/Checkbox"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { RadioContext, RadioGroup, type RadioGroupContext, type RadioGroupItemProps } from "../RadioGroup/RadioGroup"
 import { Switch, SwitchTrack, type SwitchProps } from "../Switch/Switch"
-import { Text } from "../Text/Text"
+import { Text, TextColorProvider } from "../Text/Text"
 import { Menu, hasCheckedItems } from "../Menu/Menu"
 import { MaterialExpandMore } from "../Icon/material"
 import { stiffSpring } from "../../internal/motion"
@@ -758,6 +758,12 @@ export type ListStackProps = {
    * screen spaces its top itself. @default false
    */
   start?: boolean
+  /**
+   * The stack takes the room its parent leaves it (a sheet's content at a detent, a screen's), and its last block the
+   * room under the blocks before it: an EmptyMessage there centers in the room under a search field, as iOS's
+   * ContentUnavailableView.search and Telegram's empty search. @default false
+   */
+  fill?: boolean
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -773,7 +779,7 @@ export type ListStackProps = {
  * and no footer, as a Form sets a view outside a Section in a section of its own (iOS 27.2: 35 from its neighbors);
  * two such blocks keep `gap`. The stack ends with the room of a Form (`end`).
  */
-export function ListStack({ children, gap = 0, end = true, start = false, style, testID }: ListStackProps) {
+export function ListStack({ children, gap = 0, end = true, start = false, fill = false, style, testID }: ListStackProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const items = flattenChildren(children)
@@ -870,12 +876,12 @@ export function ListStack({ children, gap = 0, end = true, start = false, style,
   const top = !start || items.length === 0 ? 0 : theme.isAndroid ? theme.length("--page-content-padding-top-android", 4) : head?.header ? (head.prominent ? IOS_START.prominent : IOS_START.header) : IOS_START.rows
   return (
     // Set only when it is some, so a padding of the app's own (`padding` in `style`) keeps the top without `start`
-    <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, top > 0 ? { paddingTop: top } : null, style]} testID={testID}>
+    <View ref={host} onLayout={relayout} style={[{ paddingBottom: bottom }, top > 0 ? { paddingTop: top } : null, fill ? styles.stackFill : null, style]} testID={testID}>
       {items.map((child, index) => (
         <View
           key={isValidElement(child) && child.key != null ? child.key : index}
           ref={placeRefs[index] as never}
-          style={index > 0 ? { marginTop: space(ends(index - 1)?.last ?? null, ends(index)?.first ?? null) } : null}
+          style={[index > 0 ? { marginTop: space(ends(index - 1)?.last ?? null, ends(index)?.first ?? null) } : null, fill && index === items.length - 1 ? styles.stackFill : null]}
         >
           <StackSlotContext.Provider value={slots[index]}>{child}</StackSlotContext.Provider>
         </View>
@@ -2058,9 +2064,11 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
             {value != null && !below ? (
               // A long value wraps within the 60% the end takes, as the web's, rather than losing its end; set at the
               // row's end (a phone turns "right" over in a right-to-left layout itself, the web does not)
-              <Text {...unread(quiet)} color={valueColor === "accent" && !disabled ? theme.colors.accent : secondary} style={[labelType, styles.shrink, { textAlign: Platform.OS === "web" && rtl ? "left" : "right" }]}>
-                {value}
-              </Text>
+              <TextColorProvider value={valueColor === "accent" && !disabled ? theme.colors.accent : secondary}>
+                <Text {...unread(quiet)} color={valueColor === "accent" && !disabled ? theme.colors.accent : secondary} style={[labelType, styles.shrink, { textAlign: Platform.OS === "web" && rtl ? "left" : "right" }]}>
+                  {value}
+                </Text>
+              </TextColorProvider>
             ) : null}
             {trailing != null ? (
               <View style={fill ? styles.grow : startsColumn ? styles.keepStart : styles.keep} onLayout={onTrailingLayout}>
@@ -2248,9 +2256,12 @@ function AndroidContent({
         ) : null}
       </View>
       {value != null && !below ? (
-        <Text {...unread(quiet)} color={dim(valueColor === "accent" ? accentText(theme) : theme.material.onSurfaceVariant)} numberOfLines={1} style={[styles.androidLabel, styles.androidValue, { marginEnd: valueEnd - ANDROID_INSET }]}>
-          {value}
-        </Text>
+        // A value given as an element (a Text of the app's own) takes the value's color too, as iOS's
+        <TextColorProvider value={dim(valueColor === "accent" ? accentText(theme) : theme.material.onSurfaceVariant)}>
+          <Text {...unread(quiet)} color={dim(valueColor === "accent" ? accentText(theme) : theme.material.onSurfaceVariant)} numberOfLines={1} style={[styles.androidLabel, styles.androidValue, { marginEnd: valueEnd - ANDROID_INSET }]}>
+            {value}
+          </Text>
+        </TextColorProvider>
       ) : null}
       {trailing != null ? (
         <View
@@ -2299,6 +2310,8 @@ const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number
 }
 
 const styles = StyleSheet.create({
+  // A ListStack that fills: the stack takes its parent's room, its last block the room left
+  stackFill: { flexGrow: 1 },
   // Select's row chevrons (Select.tsx rowChevrons)
   pickerChevrons: { width: 8.5, height: 22, marginStart: -2, marginEnd: 2, alignItems: "center", justifyContent: "center", overflow: "visible" },
   // Android's picker row draws no mark: the menu's anchor at the row's end, the row placing the menu
