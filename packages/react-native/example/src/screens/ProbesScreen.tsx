@@ -3030,6 +3030,9 @@ function ValueElementProbe() {
     <List testID="value-element">
       <ListItem label="Monthly" value="€9.99" valueColor="secondary" testID="value-element-words" />
       <ListItem label="Yearly" value={<Text>€79.99</Text>} valueColor="secondary" testID="value-element-node" />
+      {/* A plan's badge after the value: 6 after it on Android, the row's 8 on iOS; a switch keeps its own gap */}
+      <ListItem label="Distance" value="Any" valueColor="secondary" valueMark={<View testID="value-mark-dot" style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: "#7A5AF8" }} />} testID="value-mark-row" />
+      <ListItem label="Only verified" value="On" valueColor="secondary" valueMark={<View testID="value-mark-dot-switch" style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: "#7A5AF8" }} />} trailing={<Switch defaultChecked accessibilityLabel="Only verified" testID="value-mark-switch" />} testID="value-mark-switch-row" />
     </List>
   )
 }

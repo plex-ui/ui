@@ -862,6 +862,30 @@ test("Android's row value given as an element takes valueColor, as words do", as
   expect(await color("value-element-node", "Yearly")).not.toBe(words)
 })
 
+// A small mark after a row's value stands 6 after it on Android, as Telegram's lock after a cell's words; a switch at
+// the end keeps Material's 16 after the mark. iOS keeps the row's 8.
+for (const platform of ["android", "ios"] as const) {
+  test(`${platform}: a row's value mark stands ${platform === "android" ? 6 : 8} after the value, centered on its line`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("value-mark-row").scrollIntoViewIfNeeded()
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!
+    const words = async (row: string, text: string) => (await page.getByTestId(row).getByText(text, { exact: true }).boundingBox())!
+    const value = await words("value-mark-row", "Any")
+    const dot = await box("value-mark-dot")
+    expect(Math.round(dot.x - value.x - value.width)).toBe(platform === "android" ? 6 : 8)
+    expect(Math.abs(dot.y + dot.height / 2 - (value.y + value.height / 2))).toBeLessThanOrEqual(1)
+    // The value's line keeps the mark: the row's value still stands at the end, not below
+    const label = await words("value-mark-row", "Distance")
+    expect(Math.abs(value.y + value.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(1)
+    // Before a switch: 6 (8) after the value, the control its own gap after the mark
+    const on = await words("value-mark-switch-row", "On")
+    const dot2 = await box("value-mark-dot-switch")
+    const control = await box("value-mark-switch")
+    expect(Math.round(dot2.x - on.x - on.width)).toBe(platform === "android" ? 6 : 8)
+    expect(Math.round(control.x - dot2.x - dot2.width)).toBe(platform === "android" ? 16 : 8)
+  })
+}
+
 // The caret in the focus accent where Telegram tints it (the outlined field, the search field), the text's color in a
 // card's field, and a code box's caret in its line's accent, at night too
 for (const scheme of ["light", "dark"] as const) {

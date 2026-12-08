@@ -927,6 +927,13 @@ export type ListItemProps = {
    */
   valuePlacement?: "end" | "below" | "auto"
   /**
+   * A small mark that belongs to the value, after it at the row's end (a plan's badge, a lock): 6 after the value on
+   * Android, as Telegram sets a cell's lock after its words (`TextCell`'s drawable padding), where a control at the
+   * end keeps Material's 16; on iOS the row's 8, as anything after the value. Without a value at the end it stands
+   * where the value would.
+   */
+  valueMark?: ReactNode
+  /**
    * A control at the end: a Badge, a Checkbox, an Input (on iOS a field fills the room after the label, its text at the
    * row's end, as the web's form row). For a switch give `checked` and `onCheckedChange` instead. A Switch or a
    * Checkbox here, in a row without `onPress`, toggles on a press anywhere on the row, as the web's phone rows; the
@@ -1041,6 +1048,7 @@ export function ListItem({
   value,
   valuePlacement: placement,
   valueColor,
+  valueMark,
   trailing: trailingProp,
   action,
   selected,
@@ -1276,9 +1284,9 @@ export function ListItem({
     return (
       <RowFrameContext.Provider value={frame}>
         {theme.isAndroid ? (
-          <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
+          <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} leadingMark={atStart != null || checkLeads} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent fresh={fresh} indent={indent} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent fresh={fresh} indent={indent} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : leadingSize} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -1785,7 +1793,7 @@ export function RowHighlight({ on, last, color }: { on: boolean; last: boolean; 
   )
 }
 
-type ContentProps = Pick<ListItemProps, "label" | "description" | "leading" | "leadingSize" | "value" | "trailing" | "error"> & {
+type ContentProps = Pick<ListItemProps, "label" | "description" | "leading" | "leadingSize" | "value" | "valueMark" | "trailing" | "error"> & {
   theme: Theme
   /** The end is a switch, a checkbox or a radio: with `columns` it stays at the row's edge. */
   edgeControl?: boolean
@@ -1801,7 +1809,7 @@ type ContentProps = Pick<ListItemProps, "label" | "description" | "leading" | "l
   fresh?: boolean
 }
 
-type Widths = { row: number; label: number; value: number; trailing: number }
+type Widths = { row: number; label: number; value: number; mark: number; trailing: number }
 
 /**
  * Whether a row's value goes under its label: `below`, or `auto` when the label and the value do not fit beside each
@@ -1816,7 +1824,7 @@ function useValueBelow(
   fits: (widths: Widths) => boolean,
   watch = false,
 ) {
-  const [widths, setWidths] = useState<Widths>({ row: 0, label: 0, value: 0, trailing: 0 })
+  const [widths, setWidths] = useState<Widths>({ row: 0, label: 0, value: 0, mark: 0, trailing: 0 })
   const measure = (key: keyof Widths) => (event: LayoutChangeEvent) => {
     const width = event.nativeEvent.layout.width
     setWidths((old) => (old[key] === width ? old : { ...old, [key]: width }))
@@ -1836,7 +1844,7 @@ function useValueBelow(
   // A row a select may hand its value to (`watch`) measures itself from its first frame: a layout handler set once the
   // value comes hears nothing until the row's size changes, and the row would read 0 wide
   const measuring = auto || watch
-  return { below, probe, onRowLayout: measuring ? measure("row") : undefined, onTrailingLayout: measuring ? measure("trailing") : undefined }
+  return { below, probe, onRowLayout: measuring ? measure("row") : undefined, onMarkLayout: measuring ? measure("mark") : undefined, onTrailingLayout: measuring ? measure("trailing") : undefined }
 }
 
 /**
@@ -1887,7 +1895,7 @@ function TileGradient({ color }: { color: string }) {
 /** How much lighter Android's tile is at its top than at its foot, in Oklch lightness */
 const ANDROID_TILE_LIFT = 0.075
 
-function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0 }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number }) {
+function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, valueMark, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0 }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const chevron = drillIn || turn != null
   // A plain list's rows: the text at the screen's margin, the hairline to the screen's edge
@@ -1947,9 +1955,9 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   // With an error the label and the control stand on a line of their own over it
   const line = (parts: ReactNode) => (error != null ? <View onLayout={place("line")} style={[styles.iosLine, { gap: below ? disclosureGap : gap }]}>{parts}</View> : parts)
   // The end holds the value, the control and the chevron (its 20pt glyph 5 into each side), within 60% of the row
-  const { below, probe, onRowLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: labelType, value: labelType }, (widths) => {
+  const { below, probe, onRowLayout, onMarkLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: labelType, value: labelType }, (widths) => {
     const room = widths.row - inset
-    const end = widths.value + (trailing != null ? disclosureGap + widths.trailing : 0) + (chevron ? disclosureGap + 10 : 0)
+    const end = widths.value + (valueMark != null ? disclosureGap + widths.mark : 0) + (trailing != null ? disclosureGap + widths.trailing : 0) + (chevron ? disclosureGap + 10 : 0)
     return end <= room * 0.6 + 0.5 && widths.label + gap + end <= room + 0.5
   }, handValue != null)
   // The selection circle at the row's inset, its 44 target reaching past it, the content 40.67 in from the inset
@@ -2059,7 +2067,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
             </FieldDescription>
           ) : null}
         </View>
-        {(value != null && !below) || trailing != null || chevron ? (
+        {(value != null && !below) || valueMark != null || trailing != null || chevron ? (
           <View style={[fill || columns ? styles.endFill : styles.end, columns && !startsColumn ? styles.endAtEdge : null, { gap: disclosureGap }]}>
             {value != null && !below ? (
               // A long value wraps within the 60% the end takes, as the web's, rather than losing its end; set at the
@@ -2069,6 +2077,12 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
                   {value}
                 </Text>
               </TextColorProvider>
+            ) : null}
+            {valueMark != null ? (
+              // The row's 8 after its value, as anything at the end
+              <View style={styles.keep} onLayout={onMarkLayout}>
+                {valueMark}
+              </View>
             ) : null}
             {trailing != null ? (
               <View style={fill ? styles.grow : startsColumn ? styles.keepStart : styles.keep} onLayout={onTrailingLayout}>
@@ -2141,6 +2155,7 @@ function AndroidContent({
   leadingMark = false,
   value,
   valuePlacement,
+  valueMark,
   trailing,
   edgeControl = false,
   quiet = false,
@@ -2186,8 +2201,8 @@ function AndroidContent({
   // (Telegram's value at 17 and its switch at 22 differ; one line for all of them reads as one column)
   const valueEnd = ANDROID_INSET
   // At the end the value takes half the row at most, 16 from the label and from a control
-  const { below, probe, onRowLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: styles.androidLabel, value: styles.androidLabel }, (widths) => {
-    const end = 16 + widths.value + (trailing != null ? 16 + widths.trailing : 0)
+  const { below, probe, onRowLayout, onMarkLayout, onTrailingLayout } = useValueBelow(valuePlacement, label, value, { label: styles.androidLabel, value: styles.androidLabel }, (widths) => {
+    const end = 16 + widths.value + (valueMark != null ? 6 + widths.mark : 0) + (trailing != null ? 16 + widths.trailing : 0)
     return widths.value <= (widths.row - ANDROID_TEXT_INSET - ANDROID_INSET) * 0.5 + 0.5 && widths.label + end <= widths.row - textStart - valueEnd + 0.5
   }, handValue != null)
   // A field at the end fills the room after the label, as on iOS; a select opens from the whole row
@@ -2264,6 +2279,12 @@ function AndroidContent({
             {value}
           </Text>
         </TextColorProvider>
+      ) : null}
+      {valueMark != null ? (
+        // 6 after its value, as Telegram's lock after a cell's words; where no value ends the row, 16 after the label
+        <View style={[styles.androidValueMark, { marginStart: value != null && !below ? 6 : 16 }]} onLayout={onMarkLayout}>
+          {valueMark}
+        </View>
       ) : null}
       {trailing != null ? (
         <View
@@ -2368,6 +2389,7 @@ const styles = StyleSheet.create({
   androidLabel: { fontSize: 16, lineHeight: 20 },
   androidDescription: { fontSize: 13, lineHeight: 16 },
   androidValue: { flexShrink: 1, maxWidth: "50%", marginStart: 16, textAlign: "right" },
+  androidValueMark: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   androidEnd: { flexDirection: "row", alignItems: "center", justifyContent: "center", flexShrink: 0, marginStart: 16 },
   // A field that fills the end stretches across it
   androidEndFill: { flex: 1, minWidth: 0, justifyContent: "center", marginStart: 16 },
