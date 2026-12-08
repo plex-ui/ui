@@ -327,6 +327,8 @@ for (const [platform, scheme] of [
 ] as const) {
   test(`the panel's look: ${platform} ${scheme}`, async ({ page }) => {
     await openPanel(page, platform, scheme)
+    // The pointer off the panel, so no part of it is drawn hovered
+    await page.mouse.move(0, 0)
     await expect(page.getByTestId("chat-panel")).toHaveScreenshot(`emoji-keyboard-${platform}-${scheme}.png`)
   })
 }

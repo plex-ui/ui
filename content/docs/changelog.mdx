@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.162.0 (2026-12-08)
+
+### Changed
+
+- **Android's chat bubble is Telegram's** ([Message](/react-native/components/message)): asked for by a teammate, from the owner's review against Telegram (`android-telegram-rest`). It was Google Messages' bubble: radius 20 with 4 inside a run, no tail, 16 words on 24 with 8 over and under and 16 at the sides, 8 from the screen's sides, 16 between runs. It is now Telegram's, as its MessageDrawable and ChatMessageCell draw it:
+  - Radius 17, with 6 inside a run on the sender's side.
+  - The tail on the last bubble of a run. The body's side runs down to 11 over the foot, then curves out to a tip 5.4 out on the foot, and the corner over it is square. A photo alone keeps no tail, as Telegram's media bubble.
+  - The words 16 on lines of 19, 7 over them, 5.5 under them and 9 at the sides, so one line is 31.5 tall.
+  - 2 between the bubbles of a run and 7 between runs. The body stands 11 from the screen's edge on the sender's side, and a group's bubble 59 in, after the 42 picture at 6.
+
+---
+
 ## @plexui/react-native 0.161.0 (2026-12-08)
 
 ### Changed

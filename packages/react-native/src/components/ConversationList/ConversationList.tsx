@@ -11,6 +11,7 @@ import { useRipple } from "../../internal/ripple"
 import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import { holdProps } from "../../internal/row"
 import { controlHighlight, divider, withAlpha } from "../../theme/material"
+import { Separator } from "../Separator/Separator"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Avatar } from "../Avatar/Avatar"
@@ -320,10 +321,9 @@ function ConversationListItem({
   )
   // Android: Telegram's divider under a row from 72 to the end, none under the last
   const androidSeparator = last ? null : (
-    <View
-      pointerEvents="none"
-      style={[styles.separator, { start: CONVERSATION_LIST.android.separatorStart, end: 0, backgroundColor: colors.separator }]}
-    />
+    <View pointerEvents="none" style={[styles.separator, { start: CONVERSATION_LIST.android.separatorStart, end: 0 }]}>
+      <Separator style={{ backgroundColor: colors.separator }} />
+    </View>
   )
   const separator = android ? androidSeparator : last && !lastSeparator ? null : (
       <View

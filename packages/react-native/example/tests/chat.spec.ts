@@ -85,22 +85,33 @@ test("iOS at night: the incoming gray of Messages' dark scheme", async ({ page }
   expect(words).toBe("rgb(255, 255, 255)")
 })
 
-test("Android: Google Messages' corners, no tails, 2 within a run and 16 between", async ({ page }) => {
+test("Android: Telegram's bubble, radius 17 and 6 in a run, its tail on the last, 2 within a run and 7 between", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
-  // Small corners between the bubbles of a run, on the sender's side
-  expect(await corners(page, "chat-in-1")).toEqual(["20px", "20px", "20px", "4px"])
-  expect(await corners(page, "chat-in-2")).toEqual(["4px", "20px", "20px", "20px"])
-  expect(await corners(page, "chat-out-2")).toEqual(["20px", "20px", "4px", "20px"])
-  expect(await corners(page, "chat-out-3")).toEqual(["20px", "4px", "20px", "20px"])
-  expect(await tails(page, "chat-out-3")).toBe(0)
+  // Small corners between the bubbles of a run, on the sender's side; the last of a run square over its tail
+  expect(await corners(page, "chat-in-1")).toEqual(["17px", "17px", "17px", "6px"])
+  expect(await corners(page, "chat-in-2")).toEqual(["6px", "17px", "17px", "0px"])
+  expect(await corners(page, "chat-out-2")).toEqual(["17px", "17px", "6px", "17px"])
+  expect(await corners(page, "chat-out-3")).toEqual(["17px", "6px", "0px", "17px"])
+  expect(await tails(page, "chat-out-2")).toBe(0)
+  // Telegram's tail: from the body's side 11 over the foot out to its tip on the foot, in the bubble's color
+  const last = await box(page, "chat-out-3")
+  const tail = (await page.getByTestId("chat-out-3-bubble").locator("svg").boundingBox())!
+  expect(tail.y + tail.height).toBeCloseTo(last.y + last.height, 1)
+  expect(tail.height).toBeCloseTo(11, 1)
+  expect(tail.x).toBeCloseTo(last.x + last.width, 1)
+  expect(tail.width).toBeCloseTo(6, 1)
+  expect(await page.getByTestId("chat-out-3-bubble").locator("svg path").evaluate((element) => getComputedStyle(element).fill)).toBe(await fill(page, "chat-out-3"))
   const in1 = await box(page, "chat-in-1")
   const in2 = await box(page, "chat-in-2")
+  const inTail = (await page.getByTestId("chat-in-2-bubble").locator("svg").boundingBox())!
+  expect(in2.x - inTail.x).toBeCloseTo(6, 1)
   expect(Math.abs(in2.y - (in1.y + in1.height) - 2)).toBeLessThan(0.6)
   const out2 = await box(page, "chat-out-2")
-  expect(Math.abs(out2.y - (in2.y + in2.height) - 16)).toBeLessThan(0.6)
-  // 8 from the sides; one line of 24 and 8 a side
-  expect(Math.abs(in1.x - 8)).toBeLessThan(0.6)
-  expect(Math.abs(in1.height - 40)).toBeLessThan(0.6)
+  expect(Math.abs(out2.y - (in2.y + in2.height) - 7)).toBeLessThan(0.6)
+  // 11 from the sides; one line of 19, 7 over it and 5.5 under it
+  expect(Math.abs(in1.x - 11)).toBeLessThan(0.6)
+  expect(Math.abs(last.x + last.width - 393 + 11)).toBeLessThan(0.6)
+  expect(Math.abs(in1.height - 31.5)).toBeLessThan(0.6)
 })
 
 test("a failed send retries: the red mark on iOS, a press on the bubble on Android", async ({ page }) => {
@@ -704,7 +715,7 @@ for (const platform of ["ios", "android"] as const) {
     expect(mine.pictures[0].x - mine.chip.x).toBeCloseTo(35, 1)
     // In a row 6 apart, 1 out from the bubble's text, 5.67 over the bubble's foot; read as a list
     expect(mine.chip.x - (heart.chip.x + heart.chip.width)).toBeCloseTo(6, 1)
-    const padX = platform === "ios" ? 10 : 16
+    const padX = platform === "ios" ? 10 : 9
     expect(heart.chip.x - heart.bubble.x).toBeCloseTo(padX - 1, 1)
     expect(heart.bubble.y + heart.bubble.height - (heart.chip.y + heart.chip.height)).toBeCloseTo(17 / 3, 1)
     expect(mine.list).toBe("list")
@@ -866,11 +877,11 @@ for (const platform of ["ios", "android"] as const) {
   test(`the time in the bubble: on the last line, at the reactions' end, over a photo (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "chat" })
     await page.getByTestId("chat-time-line").scrollIntoViewIfNeeded()
-    const padX = platform === "ios" ? 10 : 16
+    const padX = platform === "ios" ? 10 : 9
     // On the last line where it has room: the bubble keeps one line, the time ends where the text ends, 11 regular,
     // its baseline 4 under the words'; the room kept for it is unseen and read with the words, the drawn time not
     const line = await timeIn(page, "chat-time-line", "09:40")
-    expect(line.bubble.height).toBeCloseTo(platform === "ios" ? 33 : 40, 0)
+    expect(line.bubble.height).toBeCloseTo(platform === "ios" ? 33 : 31.5, 0)
     expect(line.bubble.x + line.bubble.width - (line.time.x + line.time.width)).toBeCloseTo(padX, 0)
     expect(line.timeSize).toBe("11px")
     expect(line.timeBaseline - line.words!.baseline).toBeCloseTo(4, 0)
@@ -1278,7 +1289,7 @@ test("Android group chat: the name over the bubble, the picture 42 at 6, the che
   const name = await textBaseline(page, "group-anna-1", /^Anna$/)
   expect(name.y).toBeLessThan(anna.y)
   const last = await box(page, "group-anna-2")
-  expect(last.x - group.x).toBe(56)
+  expect(last.x - group.x).toBe(59)
   const avatar = await page.getByTestId("group-anna-2").evaluate((row) => {
     const found = Array.from(row.querySelectorAll("div")).find((element) => getComputedStyle(element).position === "absolute" && element.getBoundingClientRect().x < row.getBoundingClientRect().x + 50)
     return found!.getBoundingClientRect()

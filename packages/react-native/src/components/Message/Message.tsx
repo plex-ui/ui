@@ -226,18 +226,19 @@ type Metrics = {
  * sender's side (its 3 and the tail's column of 6, the drawn bubble 1 inside its frame) and at least 41 from the other
  * (the screen less 36, the edges and the column); text 17 on lines of 22.67, 10 in at the sides, its first baseline
  * 21.67 under the top and the foot 11.33 under the last, so one line is 33 tall; 2 between the bubbles of a run, 6.67
- * between runs (2.33 a side and the drawn bubble's 1). Google Messages (Material 3) on Android: radius 20 and 4
- * between the bubbles of a run on the sender's side, 16/24 text 16 and 8 in, 2 between bubbles of a run, 16 between
- * runs, 8 from the sides, at most 82% of the row.
+ * between runs (2.33 a side and the drawn bubble's 1). Telegram on Android (its MessageDrawable and ChatMessageCell):
+ * radius 17 and 6 between the bubbles of a run on the sender's side, the tail on the last of a run (ANDROID_TAIL); the
+ * body 11 from the screen's edge on the sender's side (the tail's column of 8 and the drawable's 3); text 16 on lines of
+ * 19 (Roboto's own), 9 in at the sides, 7 under the top and 5.5 over the foot; 2 between bubbles of a run, 7 between
+ * runs; at most 82% of the row.
  */
 function metrics(theme: Theme): Metrics {
   const ios = !theme.isAndroid
   const fontSize = theme.length("--message-font-size", ios ? 17 : 16)
-  const lineHeight = theme.length("--message-line-height", ios ? 68 / 3 : 24)
+  const lineHeight = theme.length("--message-line-height", ios ? 68 / 3 : 19)
   const baseline = baselineIn(lineHeight, fontSize)
-  const padY = theme.length("--message-padding-block", 8)
-  const gutter = theme.length("--message-gutter", ios ? 10 : 8)
-  const padX = theme.length("--message-padding-inline", ios ? 10 : 16)
+  const gutter = theme.length("--message-gutter", ios ? 10 : 11)
+  const padX = theme.length("--message-padding-inline", ios ? 10 : 9)
   // The messenger's name in a group's bubble: semibold 14 (its 17pt text's 14/17), on a line of 17, its baseline 19
   // under the bubble's top, the words' first baseline 40.67 (measured at 3x)
   const authorSize = theme.length("--message-author-font-size", 14)
@@ -253,19 +254,19 @@ function metrics(theme: Theme): Metrics {
     // The messenger's least bubble, 40 by 35 with the tail's column, drawn 1 inside: 32 wide, so a tail never reaches
     // the other corner
     minWidth: ios ? theme.length("--message-min-width", 32) : 0,
-    radius: theme.length("--message-radius", ios ? 16 : 20),
-    joinRadius: theme.length("--message-join-radius", ios ? 8 : 4),
+    radius: theme.length("--message-radius", ios ? 16 : 17),
+    joinRadius: theme.length("--message-join-radius", ios ? 8 : 6),
     padX,
     // iOS places the text by its baselines, the messenger's, whatever the face's own line
-    padTop: ios ? theme.length("--message-first-baseline", 65 / 3) - baseline : padY,
-    padBottom: ios ? theme.length("--message-last-baseline-foot", 34 / 3) - (lineHeight - baseline) : padY,
+    padTop: ios ? theme.length("--message-first-baseline", 65 / 3) - baseline : theme.length("--message-padding-block", 7),
+    padBottom: ios ? theme.length("--message-last-baseline-foot", 34 / 3) - (lineHeight - baseline) : theme.length("--message-padding-block", 5.5),
     fontSize,
     lineHeight,
     gap: theme.length("--message-gap", 2),
-    groupGap: theme.length("--message-group-gap", ios ? 20 / 3 : 16),
+    groupGap: theme.length("--message-group-gap", ios ? 20 / 3 : 7),
     statusTop: ios ? 6 : 4,
     statusInset: ios ? padX : 16,
-    tail: ios,
+    tail: true,
     // A photo in the bubble stands 1 in from its edge, its corners 1 less, the bubble's fill a rim round it (the
     // messenger's media 2 inside the bubble's frame, which is drawn 1 inside); Google Messages' photo is the bubble
     mediaRim: ios ? theme.length("--message-media-inset", 1) : 0,
@@ -375,6 +376,15 @@ const TAIL = { width: 16.5, top: 17, tip: 4.75 } as const
 const TAIL_BOX = { inside: Math.ceil(TAIL.width), outside: Math.ceil(TAIL.tip) } as const
 const TAIL_RIGHT = "M -16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 0 4.75 0 L 4.5 0 Q -9 0 -9 -8.5 V -8 H -16.5 Z"
 const TAIL_LEFT = "M 16.5 -17 H 0 V -8.5 A 11.5 10.5 0 0 1 -4.75 0 L -4.5 0 Q 9 0 9 -8.5 V -8 H 16.5 Z"
+
+/**
+ * Telegram's tail on Android, as its MessageDrawable draws it (x out from the body's side, y up from its foot): the
+ * body's side runs straight down to 11 over the foot, then a quarter of an ellipse of 6.5 by 10 bows out to 5.71 at 1.07
+ * up, and a line to the tip on the foot, 5.4 out; the body's corner there is square. Drawn in a box 6 out, whole points.
+ */
+const ANDROID_TAIL = { width: 6, height: 11 } as const
+const ANDROID_TAIL_RIGHT = "M 0 -11 A 6.5 10 0 0 0 5.71 -1.07 L 5.4 0 L 0 0 Z"
+const ANDROID_TAIL_LEFT = "M 0 -11 A 6.5 10 0 0 1 -5.71 -1.07 L -5.4 0 L 0 0 Z"
 
 /** The tail's inner curve, from its foot by the tip back up into the body: TAIL_RIGHT's quadratic, at `t`. */
 function tailCurve(t: number): { x: number; y: number } {
@@ -536,16 +546,19 @@ function Bubble({
   // A photo, the last of a run, has the tail as well, the messenger's, unless reactions stand under it: drawn by the
   // bubble itself, the picture into the tail, as a view is cut by a rectangle with round corners alone
   const hasReacted = reacted != null && reacted !== false
-  const photo = m.tail && media && !quotedMedia && !hasReacted && (group === "single" || group === "last") ? photoOf(children) : null
+  // Telegram's photo on Android is a media bubble of its own, without the tail
+  const photo = m.tail && !theme.isAndroid && media && !quotedMedia && !hasReacted && (group === "single" || group === "last") ? photoOf(children) : null
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null)
   const clipId = `photo${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`
   // The corners between the bubbles of a run are smaller on the sender's side (the tail's corner keeps its radius)
   const joinTop = group === "middle" || group === "last"
   const joinBottom = group === "first" || group === "middle"
   const corner = (join: boolean) => (join ? m.joinRadius : m.radius)
+  // Telegram's tail on Android leaves the body's corner over it square
+  const tailCorner = tail && theme.isAndroid ? 0 : corner(joinBottom)
   const corners: ViewStyle = outgoing
-    ? { borderTopEndRadius: corner(joinTop), borderBottomEndRadius: corner(joinBottom), borderTopStartRadius: m.radius, borderBottomStartRadius: m.radius }
-    : { borderTopStartRadius: corner(joinTop), borderBottomStartRadius: corner(joinBottom), borderTopEndRadius: m.radius, borderBottomEndRadius: m.radius }
+    ? { borderTopEndRadius: corner(joinTop), borderBottomEndRadius: tailCorner, borderTopStartRadius: m.radius, borderBottomStartRadius: m.radius }
+    : { borderTopStartRadius: corner(joinTop), borderBottomStartRadius: tailCorner, borderTopEndRadius: m.radius, borderBottomEndRadius: m.radius }
   // A photo inside the bubble's rim: its corners the bubble's less the rim, so they stay concentric
   const rim = media ? m.mediaRim : 0
   const mediaFrame: ViewStyle | null = rim > 0 ? { padding: rim, backgroundColor: colors.background } : null
@@ -651,7 +664,18 @@ function Bubble({
   // the body's corner, so it is drawn first, under the words
   const { ref, rtl } = useRTL<ComponentRef<typeof View>>()
   const left = outgoing === rtl
-  const tailShape = tail ? (
+  const tailShape = !tail ? null : theme.isAndroid ? (
+    <Svg
+      {...UNSEEN}
+      pointerEvents="none"
+      width={ANDROID_TAIL.width}
+      height={ANDROID_TAIL.height}
+      viewBox={`${left ? -ANDROID_TAIL.width : 0} ${-ANDROID_TAIL.height} ${ANDROID_TAIL.width} ${ANDROID_TAIL.height}`}
+      style={[styles.tail, outgoing ? { end: -ANDROID_TAIL.width } : { start: -ANDROID_TAIL.width }]}
+    >
+      <Path d={left ? ANDROID_TAIL_LEFT : ANDROID_TAIL_RIGHT} fill={colors.background} />
+    </Svg>
+  ) : (
     <Svg
       {...UNSEEN}
       pointerEvents="none"
@@ -662,7 +686,7 @@ function Bubble({
     >
       <Path d={left ? TAIL_LEFT : TAIL_RIGHT} fill={colors.background} />
     </Svg>
-  ) : null
+  )
   // The time's room at the end of the last line: an unseen copy in the time's size, its spaces kept together, after a
   // space it may wrap at, so it goes onto a line of its own where the last one has no room; on iOS a space and a narrow
   // one between the words and the time (4.64 in Inter at 11), as the messenger keeps, two spaces on Android. A screen
