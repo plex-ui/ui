@@ -2502,7 +2502,8 @@ test("a slider in a List is Balance's cell: marks over the track, a dot at each 
   expect(cell.right - control.right).toBeCloseTo(20, 0)
   const middle = control.top + control.height / 2
   expect(cell.bottom - middle).toBeCloseTo(25, 0)
-  const text = async (label: string) => (await page.getByText(label, { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON())) as DOMRect
+  // Within the cell: a picture's initial elsewhere on the page may read the same
+  const text = async (label: string) => (await page.getByTestId("balance").getByText(label, { exact: true }).evaluate((element) => element.getBoundingClientRect().toJSON())) as DOMRect
   const left = await text("L")
   const right = await text("R")
   const value = await text("0.00")

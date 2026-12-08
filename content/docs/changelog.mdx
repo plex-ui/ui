@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.176.0 (2026-12-08)
+
+### Added
+
+- **Android's three-line chat list** ([Conversation List](/react-native/components/conversation-list)): `lines={3}` draws Telegram's three-line layout as its DialogCell does: a row of 76, the picture 56 at 11 from the start and the top, the words from 78, the preview in two lines, or an author's line of its own (14 Medium) over one, the counter's box from 42.33; the divider stays at 72. The default stays Telegram's two lines; iOS keeps its rows. Asked for by a teammate, the owner's.
+- **Android's chat list from a page's gutter** ([Conversation List](/react-native/components/conversation-list)): `--conversation-start-android` (11 by default, Telegram's) sets where the picture starts; the words and the divider follow it. Asked for by a teammate, the owner's.
+- **The strip's pictures on a page's gutter** ([Avatar Strip](/react-native/components/conversation-list#avatar-strip)): `pictureInset` (and `--avatar-strip-picture-inset` for a theme) measures the strip's inset to its first picture, not to the item round it. Asked for by a teammate, the owner's.
+
 ## @plexui/react-native 0.175.0 (2026-12-08)
 
 ### Added

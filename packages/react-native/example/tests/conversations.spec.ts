@@ -512,3 +512,79 @@ for (const platform of ["ios", "android"] as const) {
     expect(Math.abs(await centering("probe-strip-sm-tile"))).toBeLessThan(0.1)
   })
 }
+
+// Android: Telegram's three-line chat list (DialogCell, SharedConfig.useThreeLinesLayout)
+test("Android's three-line chat list: a 76 row, a 56 picture at 11, the preview in two lines, an author's line of its own", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-three-lines").scrollIntoViewIfNeeded()
+  const measure = (id: string, words: string[]) =>
+    page.getByTestId(id).evaluate((element, words) => {
+      const row = element.getBoundingClientRect()
+      const img = [...element.querySelectorAll("img")].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0].getBoundingClientRect()
+      const leaf = (text: string) => [...element.querySelectorAll("div")].find((node) => node.textContent === text && node.children.length === 0)!.getBoundingClientRect()
+      return {
+        height: row.height,
+        picture: { left: img.left - row.left, top: img.top - row.top, width: img.width },
+        words: words.map((text) => { const box = leaf(text); return { left: box.left - row.left, top: box.top - row.top, height: box.height } }),
+      }
+    }, words)
+  const two = await measure("probe-three-two", ["Lake trip", "The cabin is booked for Saturday, bring warm clothes and the board games please"])
+  expect(Math.round(two.height)).toBe(76)
+  expect(two.picture).toEqual({ left: 11, top: 11, width: 56 })
+  const [name, preview] = two.words
+  expect(Math.round(name.left)).toBe(78)
+  // The name's 22 box round Telegram's line from 10; the preview from 32 in two lines of 19
+  expect(name.top).toBeCloseTo(8.37, 0)
+  expect(preview.top).toBeCloseTo(31.29, 0)
+  expect(Math.round(preview.height)).toBe(38)
+  // The counter's middle in Telegram's 23 box from 42.33
+  const count = (await page.getByTestId("probe-three-count").boundingBox())!
+  const row = (await page.getByTestId("probe-three-two").boundingBox())!
+  expect(Math.abs(count.y + count.height / 2 - row.y - (42.33 + 11.5))).toBeLessThanOrEqual(1)
+  // An author's name a line of its own, Medium 14, over one line of the message
+  const group = await measure("probe-three-author", ["Anna", "Who has the next book?"])
+  expect(Math.round(group.height)).toBe(76)
+  const [author, words] = group.words
+  expect(author.top).toBeCloseTo(30.7, 0)
+  expect(words.top).toBeCloseTo(50.29, 0)
+  const authorStyle = await page.getByTestId("probe-three-author").getByText("Anna", { exact: true }).evaluate((node) => ({ size: getComputedStyle(node).fontSize, family: getComputedStyle(node).fontFamily, weight: getComputedStyle(node).fontWeight }))
+  expect(authorStyle.size).toBe("14px")
+  expect(/Medium|500/.test(authorStyle.family) || authorStyle.weight === "500").toBe(true)
+  // A one-line preview keeps the row's 76
+  expect(Math.round((await measure("probe-three-one", ["Mia Chen"])).height)).toBe(76)
+})
+
+// A page's gutter: the picture where `--conversation-start-android` sets it, the words and the divider following it
+test("Android's chat list starts its picture at --conversation-start-android, its words and divider with it", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-start-16").scrollIntoViewIfNeeded()
+  const placed = await page.getByTestId("probe-start-16-a").evaluate((element) => {
+    const row = element.getBoundingClientRect()
+    const img = element.querySelector("img")!.getBoundingClientRect()
+    const name = [...element.querySelectorAll("div")].find((node) => node.textContent === "Mia Chen" && node.children.length === 0)!.getBoundingClientRect()
+    const line = [...element.querySelectorAll("div")].map((node) => node.getBoundingClientRect()).find((box) => box.height > 0 && box.height <= 1 && box.bottom >= row.bottom - 1)!
+    return { picture: img.left - row.left, words: name.left - row.left, divider: line.left - row.left }
+  })
+  expect(placed.picture).toBe(16)
+  expect(Math.round(placed.words)).toBe(16 + 52 + 13)
+  expect(Math.round(placed.divider)).toBe(72 + 5)
+})
+
+// The strip's first picture on a page's gutter, whatever room the item keeps round it
+for (const platform of ["ios", "android"] as const) {
+  test(`${platform}: the strip's pictureInset puts its first picture that far in`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("probe-strip-inset").scrollIntoViewIfNeeded()
+    const strip = (await page.getByTestId("probe-strip-inset").boundingBox())!
+    const left = await page.getByTestId("probe-strip-inset-anna").evaluate((element) => element.querySelector("img")!.getBoundingClientRect().left)
+    expect(left - strip.x).toBeCloseTo(16, 0)
+  })
+}
+
+// iOS keeps its own rows in a list of three lines
+test("iOS keeps its own chat rows whatever the list's lines", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("probe-three-lines").scrollIntoViewIfNeeded()
+  const width = await page.getByTestId("probe-three-two").evaluate((element) => element.querySelector("img")!.getBoundingClientRect().width)
+  expect(width).toBe(60)
+})

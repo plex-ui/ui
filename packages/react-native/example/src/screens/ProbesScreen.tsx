@@ -1283,6 +1283,27 @@ export function ProbesScreen() {
         <ConversationList.Item title="Mia Chen" source={mia} media={lake} time="8:11" testID="probe-photo-only" />
         <ConversationList.Item title="Book club" source={lake} author="Bartholomew Montgomery-Wellington" media={lake} message="Photo" time="8:10" unreadCount={4} unreadTestID="probe-photo-author-count" testID="probe-photo-author" />
       </ConversationList>
+      {/* Android: Telegram's three-line chat list (a 56 picture, the preview in two lines, an author's line of its own) */}
+      <ConversationList lines={3} testID="probe-three-lines">
+        <ConversationList.Item title="Lake trip" source={lake} message="The cabin is booked for Saturday, bring warm clothes and the board games please" time="9:41" unreadCount={3} unreadTestID="probe-three-count" testID="probe-three-two" />
+        <ConversationList.Item title="Book club" source={lake} author="Anna" message="Who has the next book?" time="9:12" pinned testID="probe-three-author" />
+        <ConversationList.Item title="Mia Chen" source={mia} message="See you" time="9:05" testID="probe-three-one" />
+      </ConversationList>
+      {/* A page's gutter: the chat list's picture and the strip's first picture 16 in */}
+      <ThemeProvider brand={{ tokens: { "--conversation-start-android": "16px" } }}>
+        <ConversationList testID="probe-start-16">
+          <ConversationList.Item title="Mia Chen" source={mia} message="See you" time="9:05" testID="probe-start-16-a" />
+          <ConversationList.Item title="Anna Berg" source={anna} message="Typing soon" time="9:01" testID="probe-start-16-b" />
+        </ConversationList>
+      </ThemeProvider>
+      <AvatarStrip
+        pictureInset={16}
+        items={[
+          { key: "anna", label: "Anna", source: anna, seen: false, onPress: () => {}, testID: "probe-strip-inset-anna" },
+          { key: "mia", label: "Mia", source: mia, seen: true, onPress: () => {} },
+        ]}
+        testID="probe-strip-inset"
+      />
       <IconDialogProbe />
       <NestedSheetProbe />
       <ThemeProvider brand={{ tokens: { "--color-text-danger-solid": "#123456" } }}>

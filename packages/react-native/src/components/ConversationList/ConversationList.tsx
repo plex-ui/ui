@@ -87,12 +87,17 @@ export const CONVERSATION_LIST = {
     online: { size: 12, ring: 2, inset: 0 },
     typing: { start: -3, top: 0, alpha: 0.85 },
     media: { size: 18, radius: 2, inset: 1, cut: 23 },
+    // Telegram's three-line chat list (SharedConfig.useThreeLinesLayout; DialogCell): a row of 76, the picture 56 at 11
+    // from the start and the top, the words from 78; the name's line from 10, the time's from 13; the preview's first line
+    // from 32 in two lines (spaced 1 more), or an author's line (14 Medium, Telegram's #424449) from 32 over one line from
+    // 51; the counter's 23 box from 42.33. Its tops are the lines' tops in Roboto, set here on the lines' baselines.
+    three: { height: 76, avatar: 56, top: 11, gap: 11, nameTop: 10, messageTop: 32, authorMessageTop: 51, author: { size: 14, lineHeight: 19 }, counterTop: 42.33, counterBox: 23 },
   },
 } as const
 
 /** Where a row of a ConversationList stands: the last one, and whether a pinned one is the last of the pinned. */
-type Place = { last: boolean; pinnedEnd: boolean; lastSeparator: boolean }
-const PlaceContext = createContext<Place>({ last: false, pinnedEnd: false, lastSeparator: true })
+type Place = { last: boolean; pinnedEnd: boolean; lastSeparator: boolean; lines: 2 | 3 }
+const PlaceContext = createContext<Place>({ last: false, pinnedEnd: false, lastSeparator: true, lines: 2 })
 
 /** The `pinned` of a row, through the elements a row may be wrapped in (a ContextMenu and its Trigger). */
 function pinnedOf(node: ReactNode): boolean {
@@ -110,6 +115,13 @@ export type ConversationListProps = {
    * it, as the system's own lists end. @default true
    */
   lastSeparator?: boolean
+  /**
+   * Android: Telegram's chat list view. `2`, its two lines: a row of 70, the picture 52, one line of the preview (an
+   * author's name before it). `3`, its three lines (Telegram's three-line layout): a row of 76, the picture 56, the
+   * preview in two lines, or an author's line of its own over one line, as iOS's. iOS keeps its own rows either way.
+   * @default 2
+   */
+  lines?: 2 | 3
   style?: StyleProp<ViewStyle>
   testID?: string
 }
@@ -118,12 +130,12 @@ export type ConversationListProps = {
  * The conversations of a messenger, one row each. It knows which row is last and which ends the pinned ones, for the
  * hairlines under them (iOS); the rows stand on the screen's own color, edge to edge.
  */
-function ConversationListRoot({ children, lastSeparator = true, style, testID }: ConversationListProps) {
+function ConversationListRoot({ children, lastSeparator = true, lines = 2, style, testID }: ConversationListProps) {
   const rows = flattenChildren(children).filter(isValidElement) as ReactElement[]
   return (
     <View testID={testID} accessibilityRole={Platform.OS === "web" ? undefined : "list"} role="list" style={style}>
       {rows.map((row, index) => (
-        <PlaceContext.Provider key={row.key ?? index} value={{ last: index === rows.length - 1, pinnedEnd: pinnedOf(row) && !pinnedOf(rows[index + 1]), lastSeparator }}>
+        <PlaceContext.Provider key={row.key ?? index} value={{ last: index === rows.length - 1, pinnedEnd: pinnedOf(row) && !pinnedOf(rows[index + 1]), lastSeparator, lines }}>
           {row}
         </PlaceContext.Provider>
       ))}
@@ -257,7 +269,10 @@ function ConversationListItem({
 }: ConversationListItemProps) {
   const theme = useTheme()
   const android = theme.isAndroid
-  const { last, pinnedEnd, lastSeparator } = useContext(PlaceContext)
+  const { last, pinnedEnd, lastSeparator, lines } = useContext(PlaceContext)
+  const three = android && lines === 3
+  // Android's picture from the start (Telegram's 11), the words and the divider following it: a page lines it up on its gutter
+  const androidStart = theme.length("--conversation-start-android", CONVERSATION_LIST.android.start)
   const colors = rowColors(theme)
   const [held, setHeld] = useState(false)
   const nativeRipple = android && Platform.OS === "android"
@@ -265,7 +280,11 @@ function ConversationListItem({
   const drawnRipple = android && !nativeRipple
   const count = unreadCount != null && unreadCount > 0 ? unreadCount : 0
   const name = textOf(title)
-  const size = android ? theme.length("--conversation-avatar-size-android", CONVERSATION_LIST.android.avatar) : theme.length("--conversation-avatar-size", CONVERSATION_LIST.ios.avatar)
+  const size = three
+    ? CONVERSATION_LIST.android.three.avatar
+    : android
+      ? theme.length("--conversation-avatar-size-android", CONVERSATION_LIST.android.avatar)
+      : theme.length("--conversation-avatar-size", CONVERSATION_LIST.ios.avatar)
   const drawn = isValidElement(avatar) ? (
     avatar.type === Avatar ? (
       cloneElement(avatar as ReactElement<{ size?: number }>, { size })
@@ -317,13 +336,14 @@ function ConversationListItem({
     else ripple.end()
   }
   const content = android ? (
-    <AndroidContent {...{ theme, colors, picture, title, message, author, time, count, muted, pinned, status, media, unreadTestID }} typing={typingWords} />
+    <AndroidContent {...{ theme, colors, picture, title, message, author, time, count, muted, pinned, status, media, unreadTestID, three }} start={androidStart} typing={typingWords} />
   ) : (
     <IOSContent {...{ theme, colors, picture, title, message, author, time, count, muted, pinned, status, media, unreadTestID }} typing={typingWords} />
   )
-  // Android: Telegram's divider under a row from 72 to the end, none under the last
+  // Android: Telegram's divider under a row from 72 to the end (in either layout), none under the last; with the picture
+  // where a page sets it
   const androidSeparator = last ? null : (
-    <View pointerEvents="none" style={[styles.separator, { start: CONVERSATION_LIST.android.separatorStart, end: 0 }]}>
+    <View pointerEvents="none" style={[styles.separator, { start: CONVERSATION_LIST.android.separatorStart + androidStart - CONVERSATION_LIST.android.start, end: 0 }]}>
       <Separator style={{ backgroundColor: colors.separator }} />
     </View>
   )
@@ -341,7 +361,7 @@ function ConversationListItem({
     )
   const ios = CONVERSATION_LIST.ios
   const rowStyle: StyleProp<ViewStyle> = android
-    ? [styles.row, { minHeight: theme.length("--conversation-row-height-android", CONVERSATION_LIST.android.height) }]
+    ? [styles.row, { minHeight: three ? CONVERSATION_LIST.android.three.height : theme.length("--conversation-row-height-android", CONVERSATION_LIST.android.height) }]
     : [styles.row, { minHeight: theme.length("--conversation-row-height", ios.height), backgroundColor: pinned ? colors.pinnedBackground : undefined }]
   const pressable = onPress != null || onLongPress != null
   if (!pressable) {
@@ -383,7 +403,14 @@ type ContentProps = Pick<ConversationListItemProps, "title" | "message" | "autho
   count: number
   muted: boolean
   pinned: boolean
+  /** Android: Telegram's three-line layout */
+  three?: boolean
+  /** Android: the picture's start */
+  start?: number
 }
+
+/** Where a line of `size` on `lineHeight` puts its baseline under its top, in Roboto (Telegram's face), as React Native centers it */
+const robotoBaseline = (lineHeight: number, size: number) => (lineHeight - size * (2400 / 2048)) / 2 + size * (1900 / 2048)
 
 /**
  * iOS: the lines placed on the messenger's baselines. The first line is the title's box; the time, the checks and
@@ -459,14 +486,16 @@ function IOSContent({ theme, colors, picture, title, message, author, time, stat
 }
 
 /** Android: Telegram's DialogCell; an unread conversation tells itself by its counter alone, as Telegram's. */
-function AndroidContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID }: ContentProps) {
+function AndroidContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID, three = false, start: pictureStart }: ContentProps) {
   const m = CONVERSATION_LIST.android
   const element = message != null && message !== false && typeof message !== "string" && typeof message !== "number"
   const strong = colors.message
   const weight = "regular" as const
   const secondLine = typing != null || media != null || (message != null && message !== false)
+  const start = pictureStart ?? m.start
+  if (three) return <AndroidThreeLines {...{ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID, start }} />
   return (
-    <View style={[styles.androidRow, { paddingStart: m.start, paddingEnd: m.end, paddingVertical: m.paddingY }]}>
+    <View style={[styles.androidRow, { paddingStart: start, paddingEnd: m.end, paddingVertical: m.paddingY }]}>
       {picture}
       <View style={[styles.column, { marginStart: m.gap }]}>
         <View style={[styles.line, styles.centered]}>
@@ -519,6 +548,72 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
         </View>
       </View>
     </View>
+  )
+}
+
+/**
+ * Android: Telegram's three-line chat list. The lines stand where its DialogCell draws them, from the row's top, so a
+ * larger text size grows the row rather than overlapping it: the name and the time on one line, the preview in two
+ * lines under it (an author's name a line of its own over one), the counter or the pin in Telegram's 23 box from 42.33.
+ */
+function AndroidThreeLines({ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID, start }: ContentProps & { start: number }) {
+  const m = CONVERSATION_LIST.android
+  const t = m.three
+  const titleType = { fontSize: m.title.size, lineHeight: m.title.lineHeight }
+  const messageType = { fontSize: m.message.size, lineHeight: m.message.lineHeight }
+  const authorType = { fontSize: t.author.size, lineHeight: t.author.lineHeight }
+  // Each line's box from Telegram's text top: its baseline kept, its box set round it
+  const titleTop = t.nameTop + m.title.size * (1900 / 2048) - robotoBaseline(m.title.lineHeight, m.title.size)
+  const firstLine = titleTop + m.title.lineHeight
+  const lineTop = (top: number, type: { fontSize: number; lineHeight: number }) => top + type.fontSize * (1900 / 2048) - robotoBaseline(type.lineHeight, type.fontSize)
+  const messageTop = lineTop(t.messageTop, author && typing == null ? authorType : messageType)
+  const afterAuthor = lineTop(t.authorMessageTop, messageType) - lineTop(t.messageTop, authorType) - t.author.lineHeight
+  const messageBox = m.message.lineHeight * 2
+  const bottom = t.height - lineTop(t.messageTop, messageType) - messageBox
+  const hasEnd = count > 0 || pinned
+  return (
+    <>
+      <View style={{ marginTop: t.top, marginStart: start, marginEnd: t.gap }}>{picture}</View>
+      <View style={[styles.column, { marginEnd: m.end, paddingBottom: Math.max(0, bottom) }]}>
+        <View style={[styles.line, styles.centered, { marginTop: titleTop }]}>
+          <View style={[styles.titleGroup, { marginEnd: m.gap / 2 }]}>
+            <Text numberOfLines={1} weight="medium" style={[styles.shrink, titleType, { color: colors.title }]}>
+              {title}
+            </Text>
+            {muted ? <SoundOffSpeaker size={m.muted.icon} color={colors.mutedIcon} style={{ marginStart: m.muted.gap }} /> : null}
+          </View>
+          {status ? <StatusMark status={status} colors={colors} size={m.status} /> : null}
+          {time ? (
+            <Text numberOfLines={1} weight="regular" style={[styles.keep, { fontSize: m.time.size, lineHeight: m.time.lineHeight, color: colors.time }]}>
+              {time}
+            </Text>
+          ) : null}
+        </View>
+        <View style={[styles.line, { marginTop: messageTop - firstLine }]}>
+          <View style={[styles.grow, { minHeight: messageBox - (messageTop - lineTop(t.messageTop, messageType)) }]}>
+            {typing != null ? (
+              <Typing theme={theme} words={typing} color={colors.message} type={messageType} />
+            ) : author ? (
+              <>
+                <Text numberOfLines={1} weight="medium" style={[authorType, { color: colors.author }]}>
+                  {author}
+                </Text>
+                <View style={{ marginTop: afterAuthor }}>
+                  <Preview message={message} lines={1} type={[messageType, { color: colors.message }]} weight="regular" media={media} theme={theme} />
+                </View>
+              </>
+            ) : (
+              <Preview message={message} lines={2} type={[messageType, { color: colors.message }]} weight="regular" media={media} theme={theme} />
+            )}
+          </View>
+          {hasEnd ? (
+            <View style={{ marginStart: m.counter.gap, marginTop: t.counterTop - messageTop, height: t.counterBox, justifyContent: "center" }}>
+              <Badges theme={theme} colors={colors} count={count} muted={muted} pinned={pinned} testID={unreadTestID} />
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </>
   )
 }
 

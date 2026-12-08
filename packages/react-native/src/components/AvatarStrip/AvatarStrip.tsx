@@ -110,6 +110,13 @@ export type AvatarStripProps = {
    * all fit they share the width out evenly, a lone one centered. @default "start"
    */
   align?: "start" | "spread"
+  /**
+   * The first picture's edge from the strip's start (and the last's from its end), so the pictures line up on a page's
+   * gutter with its headings: the item's room round its picture is taken off the strip's inset. Unset, the inset is
+   * measured to the items (`--avatar-strip-inset`); `--avatar-strip-picture-inset` sets this for a whole theme. It
+   * holds down to the item's room round its picture (an inset of 0 to the items).
+   */
+  pictureInset?: number
   /** The screen's color under the strip, for the gap round a ring and the rim round a counter and a "+" (the theme's background by default). */
   canvasColor?: string
   /** A name for the strip itself, for a screen reader. */
@@ -143,7 +150,7 @@ type Geometry = ReturnType<typeof stripGeometry>
  * see, names under them, scrolling sideways when they do not fit. The first item may be the reader's own picture with
  * a "+", or a tile with a symbol and a counter.
  */
-export function AvatarStrip({ items, size = "lg", align = "start", canvasColor, accessibilityLabel, style, testID }: AvatarStripProps) {
+export function AvatarStrip({ items, size = "lg", align = "start", pictureInset, canvasColor, accessibilityLabel, style, testID }: AvatarStripProps) {
   const theme = useTheme()
   const g = stripGeometry(theme, size)
   const { m, labelTop, item: itemWidth } = g
@@ -156,7 +163,9 @@ export function AvatarStrip({ items, size = "lg", align = "start", canvasColor, 
   // The item as tall as the name's line under the ring at least (a larger text size grows it)
   const itemHeight = Math.ceil(labelTop + m.label.lineHeight) + (second ? m.sublabel.lineHeight : 0)
   const spacing = theme.length("--avatar-strip-spacing", m.spacing)
-  const side = theme.length("--avatar-strip-inset", m.side)
+  // To the items, or to the first picture: the item's room round its picture taken off
+  const toPicture = pictureInset ?? theme.length("--avatar-strip-picture-inset", Number.NaN)
+  const side = Number.isFinite(toPicture) ? Math.max(0, toPicture - (itemWidth - g.avatarSize) / 2) : theme.length("--avatar-strip-inset", m.side)
   const content = items.length * itemWidth + Math.max(0, items.length - 1) * spacing + side * 2
   const spread = align === "spread" && width > 0 && content < width && items.length > 1
   const room = width - side * 2 - items.length * itemWidth
