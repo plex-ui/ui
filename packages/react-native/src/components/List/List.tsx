@@ -2257,8 +2257,10 @@ function AndroidContent({
       </View>
       {value != null && !below ? (
         // A value given as an element (a Text of the app's own) takes the value's color too, as iOS's
-        <TextColorProvider value={dim(valueColor === "accent" ? accentText(theme) : theme.material.onSurfaceVariant)}>
-          <Text {...unread(quiet)} color={dim(valueColor === "accent" ? accentText(theme) : theme.material.onSurfaceVariant)} numberOfLines={1} style={[styles.androidLabel, styles.androidValue, { marginEnd: valueEnd - ANDROID_INSET }]}>
+        // "secondary" is the secondary label, as iOS's and Android's other secondary words (a description, a chat's
+        // preview), not Material's darker on-surface-variant
+        <TextColorProvider value={dim(valueColor === "accent" ? accentText(theme) : theme.colors.labelSecondary)}>
+          <Text {...unread(quiet)} color={dim(valueColor === "accent" ? accentText(theme) : theme.colors.labelSecondary)} numberOfLines={1} style={[styles.androidLabel, styles.androidValue, { marginEnd: valueEnd - ANDROID_INSET }]}>
             {value}
           </Text>
         </TextColorProvider>

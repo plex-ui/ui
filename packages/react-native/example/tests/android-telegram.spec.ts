@@ -857,6 +857,8 @@ test("Android's row value given as an element takes valueColor, as words do", as
   const color = (id: string, words: string) => page.getByTestId(id).getByText(words, { exact: true }).evaluate((node) => getComputedStyle(node).color)
   const words = await color("value-element-words", "€9.99")
   expect(await color("value-element-node", "€79.99")).toBe(words)
+  // "secondary" is the secondary label, as Android's other secondary words (the gallery's own)
+  expect(words).toBe(await page.getByText("React Native", { exact: true }).evaluate((node) => getComputedStyle(node).color))
   expect(await color("value-element-node", "Yearly")).not.toBe(words)
 })
 

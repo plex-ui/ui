@@ -287,7 +287,7 @@ export function Select<T extends SelectOption>(props: SelectProps<T>) {
           // A value row's value: 16sp in the accent, the placeholder in the hint's gray, faded to half when disabled
           <Text
             numberOfLines={1}
-            color={withAlpha(shownLabel != null ? (row?.valueColor === "secondary" ? m.onSurfaceVariant : m.primary) : withAlpha(m.onSurface, 0.35), disabled ? 0.5 : 1)}
+            color={withAlpha(shownLabel != null ? (row?.valueColor === "secondary" ? theme.colors.labelSecondary : m.primary) : withAlpha(m.onSurface, 0.35), disabled ? 0.5 : 1)}
             style={[stacked ? styles.grow : styles.shrink, styles.androidValue, stacked ? styles.startText : null]}
           >
             {shownLabel ?? placeholder}
