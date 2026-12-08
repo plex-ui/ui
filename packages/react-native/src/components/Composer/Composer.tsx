@@ -18,7 +18,7 @@ import ChevronDownLg from "../../icons/plex/ChevronDownLg"
 import Mic from "../../icons/plex/Mic"
 import PlusCircle from "../../icons/plex/PlusCircle"
 import PlusLg from "../../icons/plex/PlusLg"
-import { SoftBottomEdge } from "../../internal/BarBackdrop"
+import { SoftBottomEdge, useAndroidGlass } from "../../internal/BarBackdrop"
 import { Glass } from "../../internal/Glass"
 import { MentionFieldContext } from "../../internal/mentionField"
 import { useBrowserKeyboard, useKeyboardHeight, useKeyboardInset, useKeyboardPanel, useKeyboardPanelShown, useKeyboardRise } from "../../internal/keyboard"
@@ -144,14 +144,15 @@ type Metrics = {
  * screen's sides and 28 from its bottom edge without the keyboard (its rest over a home indicator of 20: 18 in and 8
  * over it), 8 from the sides and over the keyboard with it; 17pt text 12 in, on lines of 20 with 1 between them (21),
  * 9.5 from the field's top and foot; its hint black at 40%. The send button in the field, there once there is text, a
- * 40×34 accent capsule 3 in from the field's end and foot (the bar's prominent Button at 34). Google Messages on
- * Android: a field capsule of 56 in the surface container, its add 24 from its start and the text at 49.5, 16sp on
- * 24; the send button a 56dp circle in the primary 8 from it; 8 from the screen's sides and over the keyboard or the
- * navigation bar.
+ * 40×34 accent capsule 3 in from the field's end and foot (the bar's prominent Button at 34). Telegram on Android (its
+ * ChatActivityEnterView and ChatInputViewsContainer): one glass island 44 tall with corners of 22, 7 from the screen's
+ * sides and 9 over the keyboard or the navigation bar; the add in a slot of 44 2 in from its start, the text 18 on
+ * Roboto's line of 21.33 from 52 in; the send a 36 circle in the primary 4 in from the island's end and foot, the
+ * microphone in that slot of 44 while the field is empty.
  */
 function metrics(theme: Theme, keyboard: boolean): Metrics {
   if (theme.isAndroid) {
-    return { side: 8, bottom: 8, gap: 8, height: 56, radius: 28, fontSize: 16, lineHeight: 24, textStart: 20, textEnd: 16 }
+    return { side: 7, bottom: 9, gap: 0, height: 44, radius: 22, fontSize: 18, lineHeight: 64 / 3, textStart: 16, textEnd: 2 }
   }
   return {
     side: keyboard ? 8 : 26,
@@ -175,7 +176,7 @@ export type ComposerMetrics = {
   side: number
   /**
    * From the screen's bottom edge to the row's foot at rest, the safe area in it (iOS 28 over a home indicator of 34;
-   * Android 8 over the navigation bar), or from the keyboard's top with it up (8).
+   * Android 9 over the navigation bar), or from the keyboard's top with it up (8 on iOS, 9 on Android).
    */
   bottom: number
   /** Between the row's circles and the field. */
@@ -190,16 +191,16 @@ export type ComposerMetrics = {
 
 /**
  * From the screen's bottom edge to the composer's row with no keyboard: on iOS 6 into a home indicator's inset (28 over
- * its 34), 16 at the least, as a bottom bar; on Android 8 over the navigation bar
+ * its 34), 16 at the least, as a bottom bar; on Android 9 over the navigation bar
  */
 const restBottomOf = (theme: Theme, inset: number) => (theme.isAndroid ? metrics(theme, false).bottom + inset : Math.max(16, inset - 6))
 
 /**
  * A Composer's measures, for a part of the app's own that stands with it (a reply quoted over the field, as
  * `accessory`): iOS 26 from the sides and 28 from the bottom edge over a home indicator (8 and 8 with the keyboard up),
- * the circles 6 from the field, which is 40 tall with corners of 20; Android 8 from the sides and over the navigation
- * bar or the keyboard, the field 56 with corners of 28 and 8 from the send circle. `accessoryGap`: 8 between the
- * accessory and the field on both.
+ * the circles 6 from the field, which is 40 tall with corners of 20; Android Telegram's glass island, 7 from the sides
+ * and 9 over the navigation bar or the keyboard, 44 tall with corners of 22, the send in it (`gap` 0). `accessoryGap`: 8
+ * between the accessory and the field on both.
  */
 export function useComposerMetrics({ keyboard = false }: { keyboard?: boolean } = {}): ComposerMetrics {
   const theme = useTheme()
@@ -219,14 +220,15 @@ const EDGE_IOS = { over: 20, tail: 60, alpha: 0.85, stops: [0, 0.072, 0.144, 0.2
 const ADORNMENT_IOS = { width: 32, end: 4 }
 /** The composer's disabled state, for the controls inside its field. */
 const ComposerContext = createContext({ disabled: false })
-/** Google Messages' text after its add: 49.5 from the field's start, the add's slot 48. */
-const ANDROID_TEXT_AFTER_ADD = 1.5
+/** Telegram's island on Android: the add's slot of 44 2 in, the text from 52; the send a circle of 36 4 in. */
+const ANDROID_ADD = { slot: 44, start: 2, textAfter: 6 } as const
+const ANDROID_SEND = { size: 36, inset: 4 } as const
 
 /**
- * A message's composer at the end of a chat screen, as iOS 27's Messages and Google Messages draw it: a "+" that adds
- * (or opens a menu), a field that grows with its text, and a send button once there is text. On iOS the "+" and the
- * field are glass over the transcript; on Android the field is Material's surface container with the add inside it and
- * the send button a circle in the primary color. Between its parts touches reach what is under it.
+ * A message's composer at the end of a chat screen, as iOS 27's Messages and Telegram on Android draw it: a "+" that
+ * adds (or opens a menu), a field that grows with its text, and a send button once there is text. On iOS the "+" and
+ * the field are glass over the transcript; on Android one glass island over it holds the add, the field and the send, a
+ * circle in the primary color. Between its parts touches reach what is under it.
  */
 function ComposerRoot({
   value,
@@ -428,9 +430,10 @@ function ComposerRoot({
   // does: iOS's tertiary label (the kit's disabled button label), Material's on-surface at 38%
   const dimmed = disabledInk(theme)
   const textColorValue = disabled ? dimmed : android ? theme.material.onSurface : theme.colors.text
-  // Android's field: Material's surface container, unless a brand sets the field's own fill (a screen of that gray,
-  // grouped, would hide it: the field takes its cards' color there)
-  const fieldFill = android ? theme.color("--composer-field-background", theme.material.surfaceContainer) : undefined
+  // Android's field: Telegram's glass island over the screen (the bar controls' glass), unless a brand sets the field's
+  // own fill (a screen of that gray, grouped, would hide it: the field takes its cards' color there)
+  const androidGlass = useAndroidGlass("bar", canvasColor ?? theme.material.surface)
+  const fieldFill = android ? theme.color("--composer-field-background", androidGlass.backgroundColor as string) : undefined
   const placeholderColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.color("--composer-placeholder-color", withAlpha(theme.colors.text, 0.4))
   const iconColor = disabled ? dimmed : android ? theme.material.onSurfaceVariant : theme.colors.text
 
@@ -445,7 +448,7 @@ function ComposerRoot({
         accessibilityState={{ disabled: addOff }}
         onPress={addMenu == null ? onAdd : undefined}
         disabled={addOff}
-        style={[styles.androidAdd, { height: m.height }]}
+        style={[styles.androidAdd, { width: ANDROID_ADD.slot, height: m.height, marginStart: ANDROID_ADD.start }]}
         testID={testID ? `${testID}-add` : undefined}
       >
         {addIcon != null ? (
@@ -559,19 +562,16 @@ function ComposerRoot({
   // text it goes, as the messenger's slides off the screen, and the field runs on to the composer's end, the send in it
   const voice = onVoice != null && !hasText && !sendable
   const voiceButton = !voice ? null : android ? (
+    // Telegram's microphone: in the send's slot of 44 at the island's end, in the icons' ink
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={voiceLabel}
       onPress={onVoice}
       disabled={disabled}
-      style={[
-        styles.androidSend,
-        // Disabled, Material's disabled filled button: the container the on-surface color at 12%, the icon at 38%
-        { width: m.height, height: m.height, borderRadius: m.height / 2, backgroundColor: disabled ? withAlpha(theme.material.onSurface, 0.12) : theme.material.primaryContainer },
-      ]}
+      style={[styles.androidSend, { width: m.height, height: m.height }]}
       testID={testID ? `${testID}-voice` : undefined}
     >
-      <Mic size={icon} color={disabled ? dimmed : theme.material.onPrimaryContainer} />
+      <Mic size={icon} color={iconColor} />
     </Pressable>
   ) : (
     <ComposerButton bar={barItem} uniform variant="ghost" accessibilityLabel={voiceLabel} onPress={onVoice} disabled={disabled} style={styles.end} testID={testID ? `${testID}-voice` : undefined}>
@@ -588,8 +588,15 @@ function ComposerRoot({
       disabled={!canSend}
       style={[
         styles.androidSend,
-        // Material's disabled filled button with no text: the container in the text color at 12%, the icon at 38%
-        { width: m.height, height: m.height, borderRadius: m.height / 2, backgroundColor: canSend ? theme.material.primary : withAlpha(theme.material.onSurface, 0.12) },
+        // Telegram's send: a circle of 36 in the primary, 4 in from the island's end and foot. Material's disabled
+        // filled button with no text: the container in the text color at 12%, the icon at 38%
+        {
+          width: ANDROID_SEND.size,
+          height: ANDROID_SEND.size,
+          borderRadius: ANDROID_SEND.size / 2,
+          margin: ANDROID_SEND.inset,
+          backgroundColor: canSend ? theme.material.primary : withAlpha(theme.material.onSurface, 0.12),
+        },
       ]}
       testID={testID ? `${testID}-send` : undefined}
     >
@@ -612,7 +619,7 @@ function ComposerRoot({
   const fieldContent = (
     <>
       {android ? addButton : null}
-      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_TEXT_AFTER_ADD : m.textStart, paddingEnd: endAdornment || (!android && sendable) ? 0 : m.textEnd }]}>
+      <View style={[styles.fieldText, { paddingStart: android && addButton ? ANDROID_ADD.textAfter : m.textStart, paddingEnd: endAdornment || (!android && sendable) ? 0 : m.textEnd }]}>
         <View style={{ paddingVertical: (m.height - m.lineHeight) / 2 }}>{input}</View>
       </View>
       {endAdornment != null ? (
@@ -620,13 +627,12 @@ function ComposerRoot({
           <ComposerContext.Provider value={{ disabled }}>{endAdornment}</ComposerContext.Provider>
         </View>
       ) : null}
-      {android ? null : sendButton}
+      {/* The send in the field's end (Telegram's island's on Android, the microphone in its place while empty) */}
+      {sendButton}
     </>
   )
   const field = android ? (
-    <View
-      style={[styles.field, { minHeight: fieldHeight, borderRadius: lines > 1 ? m.radius : fieldHeight / 2, backgroundColor: fieldFill }]}
-    >
+    <View style={[styles.field, androidGlass, { minHeight: fieldHeight, borderRadius: m.radius, backgroundColor: fieldFill }]}>
       {fieldContent}
     </View>
   ) : (
@@ -649,10 +655,6 @@ function ComposerRoot({
         style,
       ]}
     >
-      {floating && android ? (
-        // Google Messages's composer stands on the screen's surface, the transcript ending over it, never under its row
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: canvasColor ?? theme.material.surface }]} />
-      ) : null}
       {floating && !android ? (
         // The canvas over the transcript behind the composer, fading in from 20 over it (a dimmed composer keeps it)
         <SoftBottomEdge
@@ -681,7 +683,7 @@ function ComposerRoot({
       <View pointerEvents="box-none" style={[styles.row, { gap: m.gap }]}>
         {android ? null : addButton}
         {field}
-        {android ? sendButton : voiceButton}
+        {android ? null : voiceButton}
       </View>
       <ScrollButton
         shown={scrollButton != null}

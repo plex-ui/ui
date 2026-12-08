@@ -79,20 +79,32 @@ test("between its parts touches reach what is under the composer", async ({ page
   expect(await page.getByTestId("chat-composer-add").evaluate((element) => getComputedStyle(element).pointerEvents)).not.toBe("none")
 })
 
-test("Android: Google Messages' field of 56 with the add inside, a send circle of 56 8 after it", async ({ page }) => {
+test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the add 2 in, the text from 52, a send circle of 36 4 in", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   const root = await rect(page, "chat-composer")
   const box = await fieldBox(page)
-  expect(Math.round(box.height)).toBe(56)
-  expect(Math.abs(box.x - root.x - 8)).toBeLessThan(0.6)
+  expect(Math.round(box.height)).toBe(44)
+  expect(Math.abs(box.x - root.x - 7)).toBeLessThan(0.6)
+  expect(Math.abs(root.x + root.width - (box.x + box.width) - 7)).toBeLessThan(0.6)
+  const island = await page.getByTestId("chat-composer-input").evaluate((input) => {
+    let element = input as HTMLElement
+    while (element.parentElement && getComputedStyle(element).borderTopLeftRadius === "0px") element = element.parentElement
+    const style = getComputedStyle(element)
+    return { radius: style.borderTopLeftRadius, shadow: style.boxShadow, fill: style.backgroundColor }
+  })
+  // The bar controls' glass: a see-through card, its rims and its shadow
+  expect(island.radius).toBe("22px")
+  expect(island.shadow).not.toBe("none")
+  expect(island.fill).toMatch(/^rgba\(.*, 0\.8\)$/)
   const add = await rect(page, "chat-composer-add")
-  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([0, 48])
+  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([2, 44])
   const input = await rect(page, "chat-composer-input")
-  expect(Math.abs(input.x - box.x - 49.5)).toBeLessThan(0.6)
+  expect(Math.abs(input.x - box.x - 52)).toBeLessThan(0.6)
+  expect(await page.getByTestId("chat-composer-input").evaluate((element) => getComputedStyle(element).fontSize)).toBe("18px")
   const send = await rect(page, "chat-composer-send")
-  expect([Math.round(send.width), Math.round(send.height)]).toEqual([56, 56])
-  expect(Math.abs(send.x - (box.x + box.width) - 8)).toBeLessThan(0.6)
-  expect(Math.abs(root.x + root.width - (send.x + send.width) - 8)).toBeLessThan(0.6)
+  expect([Math.round(send.width), Math.round(send.height)]).toEqual([36, 36])
+  expect(Math.abs(box.x + box.width - (send.x + send.width) - 4)).toBeLessThan(0.6)
+  expect(Math.abs(box.y + box.height - (send.y + send.height) - 4)).toBeLessThan(0.6)
   // Empty, the send button is Material's disabled one; with text, the primary
   await expect(page.getByTestId("chat-composer-send")).toBeDisabled()
   const empty = await page.getByTestId("chat-composer-send").evaluate((element) => getComputedStyle(element).backgroundColor)
@@ -177,17 +189,18 @@ test("iOS: a paperclip and a microphone circle of 40 after the field; with text 
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(1)
 })
 
-test("Android: the end circle records while the field is empty, in the primary container, and sends with text", async ({ page }) => {
+test("Android: Telegram's microphone in the island's end while the field is empty, the send circle in its place with text", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
   const box = await voiceField(page)
   const voice = await rect(page, "chat-voice-voice")
-  expect([Math.round(voice.width), Math.round(voice.height)]).toEqual([56, 56])
-  expect(Math.abs(voice.x - (box.x + box.width) - 8)).toBeLessThan(0.6)
+  expect([Math.round(voice.width), Math.round(voice.height)]).toEqual([44, 44])
+  expect(Math.abs(box.x + box.width - (voice.x + voice.width))).toBeLessThan(0.6)
   const container = await page.getByTestId("chat-voice-voice").evaluate((element) => getComputedStyle(element).backgroundColor)
-  // The paperclip inside the field's start
+  expect(container).toBe("rgba(0, 0, 0, 0)")
+  // The paperclip inside the island's start
   const add = await rect(page, "chat-voice-add")
-  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([0, 48])
+  expect([Math.round(add.x - box.x), Math.round(add.width)]).toEqual([2, 44])
   // Every icon at the kit's 24 on Android
   for (const id of ["chat-voice-add", "chat-voice-voice"]) {
     expect(await page.getByTestId(id).locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(24)
@@ -197,7 +210,7 @@ test("Android: the end circle records while the field is empty, in the primary c
   await page.getByTestId("chat-voice-input").fill("Ok")
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
   const send = await rect(page, "chat-voice-send")
-  expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
+  expect(Math.abs(send.x - voice.x - 4)).toBeLessThan(0.6)
   const primary = await page.getByTestId("chat-voice-send").evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(primary).not.toBe(container)
   await page.getByTestId("chat-voice-send").click()
@@ -601,7 +614,7 @@ test("ios: the Room's pinned message stands under its bar, and a press shows the
   expect(pad - 8).toBeCloseTo(box.y + box.height + 10, 0)
 })
 
-test("android: a floating composer stands on the screen's surface, the transcript ending over its row", async ({ page }) => {
+test("android: a floating composer is Telegram's island over the transcript, no fill of the screen under its row", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "room" })
   const fill = await page.getByTestId("room-composer").evaluate((root) => {
     const box = root.getBoundingClientRect()
@@ -612,8 +625,7 @@ test("android: a floating composer stands on the screen's surface, the transcrip
     })
     return layer ? getComputedStyle(layer).backgroundColor : null
   })
-  const canvas = await page.getByTestId("room").evaluate((element) => getComputedStyle(element).backgroundColor)
-  expect(fill).toBe(canvas)
+  expect(fill).toBeNull()
 })
 
 /**

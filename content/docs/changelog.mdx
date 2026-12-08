@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.164.0 (2026-12-08)
+
+### Changed
+
+- **Android's composer is Telegram's** ([Composer](/react-native/components/message#composer)): it was Google Messages's, a field capsule of 56 in the surface container with a send circle of 56 after it, standing on the screen's surface. It is now Telegram's glass island, from its code:
+  - one island 44 tall with corners of 22, in the bar controls' glass, 7 from the screen's sides and 9 over the navigation bar or the keyboard, the transcript running under it;
+  - the add in a slot of 44 2 in from its start, the text 18 from 52 in;
+  - the send a circle of 36 in the primary color, 4 in from the island's end and foot; while the field is empty with `onVoice`, the microphone in that slot of 44 in the icons' ink.
+
+  `useComposerMetrics()` gives 7, 9, 44 and 22 on Android, and `gap` 0 (the send is in the island). `--composer-field-background` still sets the island's fill.
+
+---
+
 ## @plexui/react-native 0.163.0 (2026-12-08)
 
 ### Changed

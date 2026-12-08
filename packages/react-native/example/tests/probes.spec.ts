@@ -642,12 +642,13 @@ for (const platform of ["ios", "android"] as const) {
     // Android's glass chip is its bar's capsule, 46
     expect(await read("kit-metrics-chip")).toEqual(ios ? [40, 44, 8, 44, 44, 8, 36, 44, 8] : [32, 48, 8, 46, 48, 8, 32, 48, 8])
     // A composer's side, bottom, gap, height, radius and accessory gap at rest, its bottom from the screen's edge with the
-    // safe area in it (iOS 6 into it, 16 at the least; Android 8 over it), then over the keyboard (8 over its top)
-    const [side, gap, height, radius] = ios ? [26, 6, 40, 20] : [8, 8, 56, 28]
-    for (const [inset, bottom] of ios ? [[34, 28], [24, 18], [0, 16]] : [[34, 42], [24, 32], [0, 8]]) {
+    // safe area in it (iOS 6 into it, 16 at the least; Android Telegram's 9 over it), then over the keyboard (8 over its
+    // top on iOS, 9 on Android); Android's island 7 from the sides, the send in it
+    const [side, gap, height, radius] = ios ? [26, 6, 40, 20] : [7, 0, 44, 22]
+    for (const [inset, bottom] of ios ? [[34, 28], [24, 18], [0, 16]] : [[34, 43], [24, 33], [0, 9]]) {
       expect(await read(`kit-metrics-composer-${inset}`)).toEqual([side, bottom, gap, height, radius, 8])
     }
-    expect(await read("kit-metrics-composer-keys")).toEqual([8, 8, gap, height, radius, 8])
+    expect(await read("kit-metrics-composer-keys")).toEqual(ios ? [8, 8, gap, height, radius, 8] : [7, 9, gap, height, radius, 8])
     expect(await read("kit-metrics-edge")).toEqual([32])
   })
 
@@ -7227,7 +7228,7 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
-test("over a safe area and the keyboard drawn in the browser, a Composer in a sheet's Footer stands 8 over the keys (android)", async ({ page }) => {
+test("over a safe area and the keyboard drawn in the browser, a Composer in a sheet's Footer stands Telegram's 9 over the keys (android)", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await showLateProbes(page)
   await page.getByTestId("open-composer-inset-sheet").scrollIntoViewIfNeeded()
@@ -7240,7 +7241,7 @@ test("over a safe area and the keyboard drawn in the browser, a Composer in a sh
   await page.waitForTimeout(800)
   const keys = (await page.getByTestId("keyboard").boundingBox())!
   const content = await composer.evaluate((element) => element.getBoundingClientRect().bottom - parseFloat(getComputedStyle(element).paddingBottom))
-  expect(keys.y - content).toBeCloseTo(8, 0)
+  expect(keys.y - content).toBeCloseTo(9, 0)
 })
 
 for (const platform of ["ios", "android"] as const) {
