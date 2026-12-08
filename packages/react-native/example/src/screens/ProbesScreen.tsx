@@ -1374,6 +1374,11 @@ function LateProbes() {
       <CommentPinProbe />
         <CommentPinPaddedProbe />
         <ReactionChipProbe />
+        {/* The app's own gutter on a chip it does not size (Codex on 0.160.0) */}
+        <ReactionChip.Group style={{ marginBottom: 24, marginHorizontal: 16 }}>
+          <ReactionChip emoji="❤️" count={3} testID="reaction-plain" />
+          <ReactionChip emoji="❤️" count={3} gutterSize="xl" testID="reaction-own-gutter" />
+        </ReactionChip.Group>
         <MentionListProbe />
         <MentionSheetProbe />
         <MentionRowSheetProbe />

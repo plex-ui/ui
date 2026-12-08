@@ -598,6 +598,11 @@ test("Android's reaction chip is Telegram's: 26 tall with round ends, its count 
   expect(look.size).toBe("13px")
   expect(look.family.includes("Medium") || look.weight === "500").toBe(true)
   expect((await page.getByTestId("reaction-add").boundingBox())!.height).toBeCloseTo(26, 0)
+  // The app's own gutter still widens a chip it does not size, which stays 26 (Codex on 0.160.0)
+  const plain = (await page.getByTestId("reaction-plain").boundingBox())!
+  const own = (await page.getByTestId("reaction-own-gutter").boundingBox())!
+  expect(own.height).toBeCloseTo(26, 0)
+  expect(own.width).toBeGreaterThan(plain.width + 4)
 })
 
 test("Android's spinner is Telegram's RadialProgressView: 40 by default, a 3 round-capped arc growing from 4 to 270 and back", async ({ page }) => {

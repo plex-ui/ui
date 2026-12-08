@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.161.0 (2026-12-08)
+
+### Changed
+
+- **Android's chat list row is Telegram's** ([ConversationList](/react-native/components/conversation-list)): asked for by a teammate, from the owner's review against Telegram (`android-telegram-rest`). It was Material 3's two-line list item, as Google Messages sets it: 72 tall, a 40 picture 16 in, time 11, a 16 badge, no dividers, an unread row in bold. It is now Telegram's `DialogCell`: 70 tall, a 52 picture 11 in, the words 76 in, the name 16 Medium, the message 15 in the gray 4 under it, the time 12 in the gray, a 20.67 counter with its digits 13 Medium, and a divider under each row but the last from 72 to the end. An unread conversation tells itself by its counter alone.
+
+### Fixed
+
+- **A reaction chip's own gutter and icon size on Android** ([ReactionChip](/react-native/components/reaction-chip)): Codex on 0.160.0. 0.160.0's Telegram measures for a chip the app does not size overwrote its `gutterSize` and `iconSize`, so the app's own gutter or icon size was lost. The chip's measures now stand in for its size's, and those two props still win over them; the chip stays 26 tall.
+
+---
+
 ## @plexui/react-native 0.160.0 (2026-12-08)
 
 ### Changed

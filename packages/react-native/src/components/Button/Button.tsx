@@ -692,14 +692,15 @@ function ButtonBody({
   // A pill, an icon button and a text button are round on Android; a button with a label and a fill square
   // Unset, an icon, a ghost or a pill is round and one with words takes the app's choice (ThemeProvider's `buttonShape`)
   const shape = shapeProp ?? (pill || uniform || variant === "ghost" ? "round" : theme.buttonShape)
-  const sized = buttonMetrics(theme, size, shape, uniform)
+  // A part's own measures (a reaction chip's) stand for the size's, and the button's own iconSize and gutterSize still
+  // win over them (Codex on 0.160.0)
   const ownMetrics = useContext(ButtonMetricsContext)
+  const sized = { ...buttonMetrics(theme, size, shape, uniform), ...ownMetrics }
   const base: Metrics = {
     ...sized,
     // Android draws a bar's icons at 24dp whatever size the iOS glyph asks for
     iconSize: iconSize && !(theme.isAndroid && bar) ? theme.length(`--control-icon-size-${iconSize}`, sized.iconSize) : sized.iconSize,
     gutter: gutterSize ? theme.length(`--control-gutter-${gutterSize}`, sized.gutter) : sized.gutter,
-    ...ownMetrics,
   }
   const neutral = (color === "primary" || color === "secondary") && (variant === "soft" || variant === "ghost")
   // A solid primary button is a bar's prominent action, in the accent on both platforms; iOS also sets its label

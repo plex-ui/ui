@@ -10,7 +10,7 @@ import { Pressable } from "../../internal/Pressable"
 import { useRipple } from "../../internal/ripple"
 import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import { holdProps } from "../../internal/row"
-import { controlHighlight, withAlpha } from "../../theme/material"
+import { controlHighlight, divider, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { Avatar } from "../Avatar/Avatar"
@@ -37,9 +37,9 @@ export type ConversationStatus = "sending" | "sent" | "read" | "failed"
  * end, its 10 green #4CC91F. Someone typing: the messenger's three dots (24 by 16, 3 before the words' start) in the
  * message's gray at 0.85, then "typing" 15, 1 lower than the message's first line, in its place. A photo in the last
  * message: its thumbnail 18 across, corners of 2, 1 in and 1 down on the message's first line, the words 23 in on that
- * line only. Android is Material 3's two-line list item (Compose's ListItem): 72 high, a 40 picture 16 in, the words 16 after it, 16 before
- * the end; the title Body Large 16/24, the preview Body Medium 14/20, the time Label Small 11/16, Material's large
- * badge (16 high, digits Label Small) for the count; no hairlines.
+ * line only. Android is Telegram's chat list (DialogCell): 70 high, a 52 picture 11 in, the words 76 in, 16 before the
+ * end; the name 16 Medium, the message 15 in the gray, 4 under it, the time 12 in the gray; the counter 20.67 high,
+ * its digits 13 Medium; a divider under a row from 72 to the end (none under the last).
  */
 export const CONVERSATION_LIST = {
   ios: {
@@ -66,20 +66,23 @@ export const CONVERSATION_LIST = {
     media: { size: 18, radius: 2, inset: 1, cut: 23 },
   },
   android: {
-    height: 72,
-    avatar: 40,
-    start: 16,
-    gap: 16,
+    height: 70,
+    avatar: 52,
+    start: 11,
+    gap: 13,
     end: 16,
     paddingY: 8,
-    title: { size: 16, lineHeight: 24 },
-    message: { size: 14, lineHeight: 20 },
-    time: { size: 11, lineHeight: 16 },
-    counter: { height: 16, padding: 4, size: 11, gap: 8 },
+    title: { size: 16, lineHeight: 22 },
+    // 15/19, as iOS's: a thumbnail rides its baseline where a caption-less one is placed from the line's top
+    message: { size: 15, lineHeight: 19 },
+    lineGap: 4,
+    time: { size: 12, lineHeight: 16 },
+    counter: { height: 20.67, padding: 6, size: 13, gap: 8 },
+    separatorStart: 72,
     pin: { box: 16, icon: 16 },
     muted: { icon: 16, gap: 4 },
     status: 20,
-    // The messenger's dot, thumbnail and typing line, on the 40 picture's edge and the one line
+    // The messenger's dot, thumbnail and typing line, on the 52 picture's edge and the one line
     online: { size: 12, ring: 2, inset: 0 },
     typing: { start: -3, top: 0, alpha: 0.85 },
     media: { size: 18, radius: 2, inset: 1, cut: 23 },
@@ -209,7 +212,7 @@ function rowColors(theme: Theme) {
     pinnedBackground: theme.color("--conversation-pinned-background", "transparent"),
     press: theme.color("--conversation-press-background", gray(150, 50)),
     pinnedPress: theme.color("--conversation-pinned-press-background", theme.color("--conversation-press-background", gray(150, 50))),
-    separator: theme.color("--conversation-separator-color", theme.colors.separator),
+    separator: theme.color("--conversation-separator-color", android ? divider(theme) : theme.colors.separator),
     online: theme.color("--conversation-online-color", "#4CC91F"),
   }
 }
@@ -315,7 +318,14 @@ function ConversationListItem({
   ) : (
     <IOSContent {...{ theme, colors, picture, title, message, author, time, count, muted, pinned, status, media, unreadTestID }} typing={typingWords} />
   )
-  const separator = android || (last && !lastSeparator) ? null : (
+  // Android: Telegram's divider under a row from 72 to the end, none under the last
+  const androidSeparator = last ? null : (
+    <View
+      pointerEvents="none"
+      style={[styles.separator, { start: CONVERSATION_LIST.android.separatorStart, end: 0, backgroundColor: colors.separator }]}
+    />
+  )
+  const separator = android ? androidSeparator : last && !lastSeparator ? null : (
       <View
         pointerEvents="none"
         style={[
@@ -446,13 +456,12 @@ function IOSContent({ theme, colors, picture, title, message, author, time, stat
   )
 }
 
-/** Android: Material 3's two-line item; an unread conversation's title, message and time in bold, as Google Messages. */
+/** Android: Telegram's DialogCell; an unread conversation tells itself by its counter alone, as Telegram's. */
 function AndroidContent({ theme, colors, picture, title, message, author, time, status, count, muted, pinned, typing, media, unreadTestID }: ContentProps) {
   const m = CONVERSATION_LIST.android
-  const unread = count > 0
   const element = message != null && message !== false && typeof message !== "string" && typeof message !== "number"
-  const strong = unread ? colors.title : colors.message
-  const weight = unread ? ("bold" as const) : ("regular" as const)
+  const strong = colors.message
+  const weight = "regular" as const
   const secondLine = typing != null || media != null || (message != null && message !== false)
   return (
     <View style={[styles.androidRow, { paddingStart: m.start, paddingEnd: m.end, paddingVertical: m.paddingY }]}>
@@ -460,21 +469,21 @@ function AndroidContent({ theme, colors, picture, title, message, author, time, 
       <View style={[styles.column, { marginStart: m.gap }]}>
         <View style={[styles.line, styles.centered]}>
           <View style={[styles.titleGroup, { marginEnd: m.gap / 2 }]}>
-            <Text numberOfLines={1} weight={weight} style={[styles.shrink, { fontSize: m.title.size, lineHeight: m.title.lineHeight, color: colors.title }]}>
+            <Text numberOfLines={1} weight="medium" style={[styles.shrink, { fontSize: m.title.size, lineHeight: m.title.lineHeight, color: colors.title }]}>
               {title}
             </Text>
             {muted ? <SoundOffSpeaker size={m.muted.icon} color={colors.mutedIcon} style={{ marginStart: m.muted.gap }} /> : null}
           </View>
           {status ? <StatusMark status={status} colors={colors} size={m.status} /> : null}
           {time ? (
-            <Text numberOfLines={1} weight={unread ? "bold" : "medium"} style={[styles.keep, { fontSize: m.time.size, lineHeight: m.time.lineHeight, color: unread ? colors.title : colors.time }]}>
+            <Text numberOfLines={1} weight="regular" style={[styles.keep, { fontSize: m.time.size, lineHeight: m.time.lineHeight, color: colors.time }]}>
               {time}
             </Text>
           ) : null}
         </View>
         {/* The message's line touching the title's, further only by a step a brand sets (titleDescriptionGap); a line of
             badges alone is no message under the title */}
-        <View style={[styles.line, styles.centered, { marginTop: secondLine ? titleDescriptionGap(theme, { fontSize: m.title.size, lineHeight: m.title.lineHeight }, { fontSize: m.message.size, lineHeight: m.message.lineHeight }, 0) : 0 }]}>
+        <View style={[styles.line, styles.centered, { marginTop: secondLine ? titleDescriptionGap(theme, { fontSize: m.title.size, lineHeight: m.title.lineHeight }, { fontSize: m.message.size, lineHeight: m.message.lineHeight }, m.lineGap) : 0 }]}>
           <View style={styles.grow}>
             {typing != null ? (
               <Typing theme={theme} words={typing} color={colors.message} type={{ fontSize: m.message.size, lineHeight: m.message.lineHeight }} />

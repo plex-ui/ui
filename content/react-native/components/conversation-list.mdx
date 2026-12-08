@@ -1,7 +1,7 @@
 ---
 title: Conversation List
 description: A messenger's conversations, a row each with its picture, name, last message, time, unread count and state, and the people's stories over them.
-metaDescription: A messenger's chat list as iOS messengers draw it and as Material 3's two-line list item on Android, with the last message in two lines, a group's author, the time, the unread counter, muted and pinned conversations, online and typing, a photo's thumbnail, the reader's own message's checks, and the stories over the list as a photo app draws them.
+metaDescription: A messenger's chat list as iOS messengers draw it and as Telegram's chat list on Android, with the last message in two lines, a group's author, the time, the unread counter, muted and pinned conversations, online and typing, a photo's thumbnail, the reader's own message's checks, and the stories over the list as a photo app draws them.
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
@@ -104,8 +104,8 @@ const [pinned, setPinned] = useState(true)
 <ComponentPreview details={<>
   <p>A messenger&apos;s chats: the bar with Edit, the title and a filled compose button, the people over the list in an <code>AvatarStrip</code>, then a row for each conversation. The settings over the example set the strip (its first item, a second line under the names, its size, its alignment) and the first row; <code>chats</code> takes the list away, leaving the bar and the strip. A touch and hold on Sam Rivera opens its menu.</p>
   <p>On iOS a row is drawn as a messenger&apos;s open-source chat list draws it at the default text size: 76 tall, the picture 60 from 16 in and 8 down, the words from 86 to 16 before the end. The name is 16 semibold on a baseline 23.33 down, the time 14 at the end on 23. The last message is 15 in the secondary gray on baselines 42.33 and 61.33, so there is as much room between the name and the message as between the message&apos;s lines, and every row keeps both lines, so one line, two lines and no message make rows of one height. A hairline runs under each row from the words&apos; start to 16 before the end; under the last pinned row and the last row it runs across.</p>
-  <p>On Android a row is Material 3&apos;s two-line list item, as Google Messages sets its conversations: 72 tall, a 40 picture 16 in, the name Body Large 16/24 and the message Body Medium 14/20, the time Label Small 11/16 at the end, no hairlines. An unread conversation sets its name, its message and its time in bold.</p>
-  <p><code>unreadCount</code> puts a counter at the row&apos;s end: on iOS 20 tall from 39 down with its digits 12 semibold, 5 in from its ends; on Android Material&apos;s large badge, 16 tall. It is the accent&apos;s, and gray when the conversation is <code>muted</code>. Counts from a thousand are shortened as the messenger shortens them: 1.2K, 12K, 1M (<code>formatConversationCount</code>).</p>
+  <p>On Android a row is Telegram&apos;s chat list row (DialogCell): 70 tall, a 52 picture 11 in, the words 76 in, the name 16 Medium, the message 15 in the gray 4 under it, the time 12 in the gray at the end, a divider under each row but the last from 72 to the end. An unread conversation tells itself by its counter alone, as Telegram&apos;s.</p>
+  <p><code>unreadCount</code> puts a counter at the row&apos;s end: on iOS 20 tall from 39 down with its digits 12 semibold, 5 in from its ends; on Android Telegram&apos;s, 20.67 tall with its digits 13 Medium. It is the accent&apos;s, and gray when the conversation is <code>muted</code>. Counts from a thousand are shortened as the messenger shortens them: 1.2K, 12K, 1M (<code>formatConversationCount</code>).</p>
   <p><code>status</code> is the state of the last message when it is the reader&apos;s own, drawn before the time: a clock while it is <code>sending</code>, one check once <code>sent</code>, two once <code>read</code>, in the accent, and a red mark with &quot;!&quot; when it <code>failed</code>.</p>
   <p><code>author</code> names who wrote the last message in a group. On iOS it has a line of its own in the title&apos;s color over one line of the message (baselines 42.33 and 58.33); on Android it stands before the message, &quot;Leo: Who has the long rope?&quot;.</p>
   <p><code>online</code> puts the messenger&apos;s green dot on the picture: 14 across with a ring of 2 in the row&apos;s ground (the pressed gray while the row is held), 2 in from the picture&apos;s bottom end. <code>typing</code> takes the message&apos;s place with the messenger&apos;s three dots and &quot;typing&quot;, or the words given, as &quot;Anna is typing&quot; in a group, in the message&apos;s gray. <code>media</code> is the photo or the video the last message holds: its thumbnail, 18 across with corners of 2, at the start of the message&apos;s first line, as the messenger shows a photo with &quot;Photo&quot; or its caption after it; only that line makes way for it. Other kinds of message are words the app writes, as the messenger writes them: &quot;Voice Message&quot;, &quot;Sticker 😂&quot;, a file&apos;s name.</p>
@@ -125,12 +125,12 @@ const [pinned, setPinned] = useState(true)
 
 | | iOS 26 | Android |
 | --- | --- | --- |
-| Native component | None: a messenger&apos;s chat list | None: Material 3&apos;s two-line list item, as Google Messages&apos;s conversations |
-| Row | 76 tall, a 60 picture 16 in, two lines of the message always kept, a hairline from the words&apos; start | 72 tall, a 40 picture 16 in, one line of the message, no hairlines |
-| `unreadCount` | A 20 counter from 39 down, the accent&apos;s, gray when muted | Material&apos;s large badge, 16 tall; the row&apos;s words in bold |
+| Native component | None: a messenger&apos;s chat list | None: Telegram&apos;s chat list row (DialogCell) |
+| Row | 76 tall, a 60 picture 16 in, two lines of the message always kept, a hairline from the words&apos; start | 70 tall, a 52 picture 11 in, the words 76 in, one line of the message, a divider from 72 |
+| `unreadCount` | A 20 counter from 39 down, the accent&apos;s, gray when muted | Telegram&apos;s 20.67 counter, its digits 13 Medium |
 | `author` | A line of its own over one line of the message | Before the message, on its line |
 | `pinned` | The pin at the end while nothing is unread | The pin at the end while nothing is unread |
-| `online`, `typing`, `media` | A 14 green dot 2 in from the picture&apos;s corner; the three dots and &quot;typing&quot; on the message&apos;s first line; an 18 thumbnail before it | A 12 dot on the 40 picture&apos;s corner; the same typing line and thumbnail on the one line |
+| `online`, `typing`, `media` | A 14 green dot 2 in from the picture&apos;s corner; the three dots and &quot;typing&quot; on the message&apos;s first line; an 18 thumbnail before it | A 12 dot on the 52 picture&apos;s corner; the same typing line and thumbnail on the one line |
 | `status` | A clock, one check, two checks in the accent, a red mark, before the time | The same, before the time |
 | Press | The row&apos;s gray highlight | A ripple |
 | `AvatarStrip` | A photo app&apos;s stories: 79.33 in a gradient ring reaching 46.33, items 104.67 wide from the start | The same |

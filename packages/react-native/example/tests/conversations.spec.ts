@@ -56,7 +56,7 @@ async function row(page: Page, testID: string) {
       label: root.getAttribute("aria-label"),
       role: root.getAttribute("role"),
       leaves: leaves.map((element) => ({ text: element.textContent, box: at(element), baseline: baseline(element), font: font(element) })),
-      picture: at(square(60) ?? square(40)),
+      picture: at(square(60) ?? square(52) ?? square(40)),
       line: line ? { ...at(line)!, color: getComputedStyle(line).backgroundColor } : null,
     }
   })
@@ -333,22 +333,32 @@ test.describe("iOS", () => {
 test.describe("Android", () => {
   test.beforeEach(async ({ page }) => openGallery(page, { platform: "android", scheme: "light", screen: "conversations" }))
 
-  test("Material's two-line item: 72 high, the picture 40 16 in, no hairlines; unread in bold with Material's badge", async ({ page }) => {
+  test("Telegram's DialogCell: 70 high, the picture 52 11 in, the words 76 in, a divider from 72 but under the last; unread by its counter alone", async ({ page }) => {
     const unread = await row(page, "row-unread")
     const read = await row(page, "row-sent")
-    expect(unread.height).toBeCloseTo(72, 1)
-    expect(read.height).toBeCloseTo(72, 1)
-    expect(unread.picture!.x).toBeCloseTo(16, 1)
-    expect(unread.picture!.width).toBe(40)
-    expect(unread.picture!.y + 20).toBeCloseTo(36, 1)
-    expect(unread.line).toBeNull()
+    expect(unread.height).toBeCloseTo(70, 1)
+    expect(read.height).toBeCloseTo(70, 1)
+    expect(unread.picture!.x).toBeCloseTo(11, 1)
+    expect(unread.picture!.width).toBe(52)
+    expect(unread.picture!.y + 26).toBeCloseTo(35, 1)
+    expect(unread.line!.x).toBeCloseTo(72, 1)
+    expect(unread.line!.x + unread.line!.width).toBeCloseTo(unread.width, 1)
+    expect((await row(page, "row-empty")).line).toBeNull()
     const title = leaf(unread, "Sam Rivera")
-    expect(title.box!.x).toBeCloseTo(72, 1)
+    expect(title.box!.x).toBeCloseTo(76, 1)
     expect(title.font!.size).toBe("16px")
-    expect(Number(title.font!.weight)).toBeGreaterThanOrEqual(700)
-    expect(Number(leaf(read, "Ola Nowak").font!.weight)).toBeLessThan(500)
-    expect(leaf(read, "Happy birthday! 🎉").font!.size).toBe("14px")
-    expect(leaf(read, "Mon").font!.size).toBe("11px")
+    expect(Number(title.font!.weight)).toBe(500)
+    const name = leaf(read, "Ola Nowak")
+    expect(Number(name.font!.weight)).toBe(500)
+    const message = leaf(read, "Happy birthday! 🎉")
+    expect(message.font!.size).toBe("15px")
+    expect(Number(message.font!.weight)).toBeLessThan(500)
+    expect(message.font!.color).toBe(leaf(read, "Mon").font!.color)
+    expect(message.box!.y - (name.box!.y + name.box!.height)).toBeCloseTo(4, 1)
+    expect(leaf(read, "Mon").font!.size).toBe("12px")
+    // No bold for unread: its time and message keep their weight and gray
+    expect(Number(leaf(unread, "8:57").font!.weight)).toBeLessThan(500)
+    expect(leaf(unread, "8:57").font!.color).toBe(leaf(read, "Mon").font!.color)
     // The author before the message, on its one line
     const muted = await row(page, "row-muted")
     expect(leaf(muted, "Leo: Who has the long rope?")).toBeTruthy()
@@ -356,8 +366,9 @@ test.describe("Android", () => {
     await expect(page.getByTestId("row-photo").getByText("Photo", { exact: true })).toBeVisible()
     const thumb = await page.getByTestId("row-photo").evaluate((root) => Array.from(root.querySelectorAll("img")).some((img) => Math.abs(img.getBoundingClientRect().width - 18) < 0.1))
     expect(thumb).toBe(true)
-    const badge = await page.getByTestId("row-unread").getByText("12", { exact: true }).evaluate((element) => element.parentElement!.getBoundingClientRect().height)
-    expect(badge).toBeCloseTo(16, 1)
+    const badge = await page.getByTestId("row-unread").getByText("12", { exact: true }).evaluate((element) => ({ height: element.parentElement!.getBoundingClientRect().height, size: getComputedStyle(element).fontSize }))
+    expect(badge.height).toBeCloseTo(20.67, 1)
+    expect(badge.size).toBe("13px")
   })
 
   test("the strip is the same stories: items 104.67 wide edge to edge, the ring 3.33 wide", async ({ page }) => {
@@ -371,9 +382,9 @@ test.describe("Android", () => {
     expect(items[0]!.x).toBeCloseTo(0, 1)
     expect(items[1]!.x - items[0]!.x).toBeCloseTo(104.67, 1)
     expect(items.find((item) => item.ring != null)!.ring).toBeCloseTo(3.33, 2)
-    // Android keeps the Avatar's own initial, half the picture in semibold
+    // Android keeps the Avatar's own initial, half the 52 picture in semibold
     const letters = await page.getByTestId("row-sending").evaluate((item) => getComputedStyle(item.querySelector("svg text")!).fontSize)
-    expect(letters).toBe("20px")
+    expect(letters).toBe("26px")
   })
 })
 
