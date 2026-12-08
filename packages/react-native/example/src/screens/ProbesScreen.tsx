@@ -2880,13 +2880,22 @@ function FieldErrorsProbe() {
   )
 }
 
-/** Android's hint with the app's Buttons (one loading) and a symbol-sized picture. */
+/**
+ * Android's popover tips: one with the app's Buttons (one loading) and a symbol-sized picture, the inline tip's card;
+ * one of words alone, Telegram's dark hint.
+ */
 function HintActionsProbe() {
   const [open, setOpen] = useState(false)
   const [went, setWent] = useState(0)
   const [barOpen, setBarOpen] = useState(false)
+  const [wordsOpen, setWordsOpen] = useState(false)
   return (
     <View style={{ alignItems: "flex-start" }}>
+      <Tip.Popover open={wordsOpen} onOpenChange={setWordsOpen} side="bottom" title="Swipe a chat to the left to pin it at the top of the list, over the others" testID="tip-hint-words">
+        <Button color="secondary" variant="soft" onPress={() => setWordsOpen(true)} testID="open-hint-words">
+          Hint words
+        </Button>
+      </Tip.Popover>
       <Tip.Popover
         open={open}
         onOpenChange={setOpen}

@@ -453,7 +453,40 @@ test("Android's date wheels are Telegram's: five rows of 54 in 18, the middle be
 })
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`Android's popover tip is Telegram's hint: #282828 at 90%, no shadow, 8 corners, white 14 words, the arrow one shape with it (${scheme})`, async ({ page }) => {
+  test(`Android's popover tip of words alone is Telegram's hint: #282828 at 90%, no shadow, white 14 words, the arrow one shape with it (${scheme})`, async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    await openGallery(page, { platform: "android", scheme, screen: "probes" })
+    await page.getByTestId("open-hint-words").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-hint-words").click()
+    const words = "Swipe a chat to the left to pin it at the top of the list, over the others"
+    const tip = page.getByTestId("tip-hint-words").getByRole("dialog", { name: words })
+    await expect(tip).toBeVisible()
+    await page.waitForTimeout(400)
+    const look = await tip.evaluate((panel, words) => {
+      const rect = panel.getBoundingClientRect()
+      const shape = [...panel.querySelectorAll("svg path")].find((path) => (path.getAttribute("fill") ?? "none") !== "none")!
+      const svg = shape.closest("svg")!.getBoundingClientRect()
+      const shadows = [panel, ...panel.querySelectorAll<HTMLElement>("*")].map((one) => getComputedStyle(one).boxShadow).filter((shadow) => shadow !== "none")
+      const title = [...panel.querySelectorAll<HTMLElement>("*")].find((one) => one.childElementCount === 0 && one.textContent === words)!
+      const range = document.createRange()
+      range.selectNodeContents(title)
+      const box = range.getBoundingClientRect()
+      const style = getComputedStyle(title)
+      return { fill: shape.getAttribute("fill"), shadows, arrow: rect.top - svg.top, start: box.left - rect.left, top: title.getBoundingClientRect().top - rect.top, size: style.fontSize, medium: /Medium|500/.test(style.fontFamily) || style.fontWeight === "500", color: style.color }
+    }, words)
+    expect(look.fill).toBe("rgba(40, 40, 40, 0.9)")
+    expect(look.shadows).toEqual([])
+    // The arrow 6 over the hint's top, part of its outline
+    expect(look.arrow).toBeCloseTo(6, 0)
+    // Words alone: 11 from the side, 6 over the first line, however many lines; regular 14 in white
+    expect(look.start).toBeCloseTo(11, 0)
+    expect(look.top).toBeCloseTo(6, 0)
+    expect(look.size).toBe("14px")
+    expect(look.medium).toBe(false)
+    expect(look.color).toBe("rgb(255, 255, 255)")
+  })
+
+  test(`Android's popover tip with a title and words is the inline tip's card at the control, lifted, its caret in the card's fill (${scheme})`, async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 })
     await openGallery(page, { platform: "android", scheme, screen: "messages" })
     await page.getByTestId("open-tip-popover").scrollIntoViewIfNeeded()
@@ -465,24 +498,34 @@ for (const scheme of ["light", "dark"] as const) {
       const rect = panel.getBoundingClientRect()
       const shape = [...panel.querySelectorAll("svg path")].find((path) => (path.getAttribute("fill") ?? "none") !== "none")!
       const svg = shape.closest("svg")!.getBoundingClientRect()
-      const shadows = [panel, ...panel.querySelectorAll<HTMLElement>("*")].map((one) => getComputedStyle(one).boxShadow).filter((shadow) => shadow !== "none")
-      const title = [...panel.querySelectorAll<HTMLElement>("*")].find((one) => one.childElementCount === 0 && one.textContent === "Filter the list")!
-      const range = document.createRange()
-      range.selectNodeContents(title)
-      const words = range.getBoundingClientRect()
-      const style = getComputedStyle(title)
-      return { fill: shape.getAttribute("fill"), shadows, arrow: rect.top - svg.top, start: words.left - rect.left, top: title.getBoundingClientRect().top - rect.top, size: style.fontSize, weight: /Medium|500/.test(style.fontFamily) || style.fontWeight === "500", color: style.color }
+      const lifted = [panel, ...panel.querySelectorAll<HTMLElement>("*")].some((one) => getComputedStyle(one).filter.includes("drop-shadow"))
+      const leaf = (text: string) => [...panel.querySelectorAll<HTMLElement>("*")].find((one) => one.childElementCount === 0 && one.textContent === text)!
+      const title = leaf("Filter the list")
+      const words = leaf("Show only the items from the last week, month or year.")
+      const t = getComputedStyle(title)
+      const w = getComputedStyle(words)
+      return {
+        fill: shape.getAttribute("fill"),
+        lifted,
+        arrow: rect.top - svg.top,
+        width: rect.width,
+        start: title.getBoundingClientRect().left - rect.left,
+        title: { size: t.fontSize, line: t.lineHeight, medium: /Medium|500/.test(t.fontFamily) || t.fontWeight === "500", color: t.color },
+        words: { size: w.fontSize, line: w.lineHeight, color: w.color },
+        close: panel.querySelectorAll('[role="button"][aria-label="Close tip"]').length,
+      }
     })
-    expect(look.fill).toBe("rgba(40, 40, 40, 0.9)")
-    expect(look.shadows).toEqual([])
-    // The arrow 6 over the hint's top, part of its outline
-    expect(look.arrow).toBeCloseTo(6, 0)
-    // Several lines: 15 from the side, 8 over the first; the title Medium 14 in white
-    expect(look.start).toBeCloseTo(15, 0)
-    expect(look.top).toBeCloseTo(8, 0)
-    expect(look.size).toBe("14px")
-    expect(look.weight).toBe(true)
-    expect(look.color).toBe("rgb(255, 255, 255)")
+    // The card's fill, not the dark hint's; lifted by a shadow that follows the caret; Material's 8 caret over its top
+    expect(look.fill).not.toBe("rgba(40, 40, 40, 0.9)")
+    expect(look.lifted).toBe(true)
+    expect(look.arrow).toBeCloseTo(8, 0)
+    expect(look.width).toBeCloseTo(300, 0)
+    // The inline tip's words: 16 in, the title Medium 16 on 24, the words 14 on 20 in another color, Close in the corner
+    expect(look.start).toBeCloseTo(16, 0)
+    expect(look.title).toMatchObject({ size: "16px", line: "24px", medium: true })
+    expect(look.words).toMatchObject({ size: "14px", line: "20px" })
+    expect(look.words.color).not.toBe(look.title.color)
+    expect(look.close).toBe(1)
   })
 }
 
@@ -513,7 +556,7 @@ test("on Android what stands at a row's end ends on one line, 21 from the card's
   for (const end of [value, badge, select, track]) expect(edge - end).toBeCloseTo(21, 0)
 })
 
-test("Android's hint keeps the app's Buttons (a loading one takes no press) and a larger picture in its frame", async ({ page }) => {
+test("Android's popover tip keeps the app's Buttons (a loading one takes no press) and a larger picture in its frame", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("open-hint-actions").scrollIntoViewIfNeeded()
   await page.getByTestId("open-hint-actions").click()
@@ -525,8 +568,8 @@ test("Android's hint keeps the app's Buttons (a loading one takes no press) and 
   await expect(page.getByTestId("hint-went")).toHaveText("went 1")
   // The symbol in a frame of its own size, not collapsed
   const frame = await tip.evaluate((panel) => {
-    // Not the hint's own shape, nor a button's glyph: the picture's
-    const svg = [...panel.querySelectorAll("svg")].find((one) => !one.querySelector('path[fill="rgba(40, 40, 40, 0.9)"]') && !one.closest('[role="button"]'))!
+    // Not the tip's own shape (as wide as the tip), nor a button's glyph: the picture's
+    const svg = [...panel.querySelectorAll("svg")].find((one) => one.getBoundingClientRect().width < 60 && !one.closest('[role="button"]'))!
     const rect = svg.parentElement!.getBoundingClientRect()
     return { width: rect.width, height: rect.height }
   })
@@ -576,7 +619,7 @@ test("Android's search field is Telegram's glass pill: 40 tall with words in it,
   expect([Math.round(target.width), Math.round(target.height)]).toEqual([48, 48])
 })
 
-test("Android's hint opened from a bar's slot keeps its actions in the hint's look, not the bar's", async ({ page }) => {
+test("Android's popover tip opened from a bar's slot keeps its actions in the tip's look, not the bar's", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("open-hint-bar").scrollIntoViewIfNeeded()
   await page.getByTestId("open-hint-bar").click()

@@ -228,6 +228,15 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("kbd-done")).toHaveText("482913")
     expect(await cells.evaluateAll((inputs) => (inputs as HTMLInputElement[]).map((input) => input.value).join(""))).toBe("482913")
     await expect.poll(() => cells.evaluateAll((inputs) => inputs.includes(document.activeElement as Element))).toBe(true)
+    // A paste beside a cell's digit is not a whole code, though it makes as many digits: 78901 pasted after the second
+    // cell's 8 is written from that cell on
+    await cells.nth(1).evaluate((input: HTMLInputElement) => {
+      input.focus()
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!
+      setter.call(input, `${input.value}78901`)
+      input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertFromPaste", data: "78901" }))
+    })
+    await expect(page.getByTestId("kbd-done")).toHaveText("478901")
   })
 }
 

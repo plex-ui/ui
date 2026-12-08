@@ -710,22 +710,23 @@ const ACCURACY_GAP = 10
 function AndroidSystemAnswer({ theme, action, run }: { theme: Theme; action: DialogAction; run: (action: DialogAction) => void }) {
   const m = theme.material
   const press = withAlpha(m.onPrimary, 0.1)
-  const nativeRipple = Platform.OS === "android"
-  const ripple = useRipple(press, !nativeRipple, theme.reducedMotion)
+  // The kit's own ripple on every platform: the press target is 48 round a 40 pill, and the pill clips the ripple, which
+  // a native ripple on the target would not be
+  const ripple = useRipple(press, true, theme.reducedMotion)
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: !!action.disabled }}
       disabled={action.disabled}
       onPress={() => run(action)}
-      onPressIn={nativeRipple ? undefined : ripple.start}
-      onPressOut={nativeRipple ? undefined : ripple.end}
+      onPressIn={ripple.start}
+      onPressOut={ripple.end}
       testID={action.testID}
       style={styles.systemTarget}
     >
       <View style={[styles.systemAnswer, { backgroundColor: m.primary, opacity: action.disabled ? 0.5 : 1 }]}>
         {/* The ripple inside the pill, which clips it */}
-        {nativeRipple ? null : ripple.layer}
+        {ripple.layer}
         <Text color={m.onPrimary} style={[styles.systemLabel, theme.font("medium")]}>
           {action.label}
         </Text>

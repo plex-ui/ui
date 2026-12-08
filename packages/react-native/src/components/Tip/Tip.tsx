@@ -1,5 +1,5 @@
 import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react"
-import { Animated, Easing, I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
+import { ActivityIndicator, Animated, Easing, I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
 import X from "../../icons/plex/X"
@@ -8,7 +8,7 @@ import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
-import { accentText, controlHighlight, dangerText } from "../../theme/material"
+import { accentText, controlHighlight, dangerText, elevationShadow } from "../../theme/material"
 import { ThemeProvider, useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarItemContext, Button, GlassSurfaceContext, ListActionContext, type ButtonColor, type ButtonProps } from "../Button/Button"
@@ -752,7 +752,21 @@ function ActionButton({ item }: { item: ReactNode }) {
 function ActionRow({ item }: { item: ReactNode }) {
   const theme = useTheme()
   if (!isValidElement(item) || item.type !== Button) return <>{item}</>
-  const { color = "primary", children, onPress, disabled, accessibilityLabel, testID } = (item as ReactElement<ButtonProps & { color?: ButtonColor }>).props
+  const { color = "primary", children, onPress, disabled, loading = false, accessibilityLabel, testID } = (item as ReactElement<ButtonProps & { color?: ButtonColor }>).props
+  // The Button's loading and inert kept: a loading action takes no press, its words held in place under a spinner
+  const inert = (item as ReactElement<ButtonProps>).props.inert ?? loading
+  const press = inert ? undefined : (onPress as ((event: GestureResponderEvent) => void) | undefined)
+  const busy = (ink: string, words: ReactNode) =>
+    loading ? (
+      <View>
+        <View style={styles.rowHidden}>{words}</View>
+        <View style={styles.rowSpinner}>
+          <ActivityIndicator size="small" color={ink} />
+        </View>
+      </View>
+    ) : (
+      words
+    )
   if (theme.isAndroid) {
     // Material's text button: 40dp, 12dp in, the label in the accent (red for a danger action), a press layer behind
     const label = disabled ? theme.colors.labelTertiary : color === "danger" ? dangerText(theme) : accentText(theme)
@@ -760,15 +774,19 @@ function ActionRow({ item }: { item: ReactNode }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
-        accessibilityState={{ disabled: !!disabled }}
+        accessibilityState={{ disabled: !!disabled, busy: loading }}
+        aria-busy={loading}
         disabled={disabled ?? undefined}
-        onPress={onPress as ((event: GestureResponderEvent) => void) | undefined}
+        onPress={press}
         testID={testID}
-        style={({ pressed }) => [styles.androidRow, pressed ? { backgroundColor: controlHighlight(theme.scheme) } : null]}
+        style={({ pressed }) => [styles.androidRow, pressed && !inert ? { backgroundColor: controlHighlight(theme.scheme) } : null]}
       >
-        <Text variant="subheadline" weight="medium" color={label}>
-          {children as ReactNode}
-        </Text>
+        {busy(
+          label,
+          <Text variant="subheadline" weight="medium" color={label}>
+            {children as ReactNode}
+          </Text>,
+        )}
       </Pressable>
     )
   }
@@ -780,15 +798,19 @@ function ActionRow({ item }: { item: ReactNode }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, busy: loading }}
+      aria-busy={loading}
       disabled={disabled ?? undefined}
-      onPress={onPress as ((event: GestureResponderEvent) => void) | undefined}
+      onPress={press}
       testID={testID}
-      style={({ pressed }) => [styles.row, { borderTopColor: theme.color("--color-border", theme.colors.border) }, pressed ? { backgroundColor: theme.color("--alpha-05") } : null]}
+      style={({ pressed }) => [styles.row, { borderTopColor: theme.color("--color-border", theme.colors.border) }, pressed && !inert ? { backgroundColor: theme.color("--alpha-05") } : null]}
     >
-      <Text variant="body" color={disabled ? theme.colors.labelTertiary : ink}>
-        {children as ReactNode}
-      </Text>
+      {busy(
+        disabled ? theme.colors.labelTertiary : ink,
+        <Text variant="body" color={disabled ? theme.colors.labelTertiary : ink}>
+          {children as ReactNode}
+        </Text>,
+      )}
     </Pressable>
   )
 }
@@ -960,8 +982,9 @@ export type TipPopoverProps = TipContentProps & {
 
 /**
  * A tip anchored to a control, as @plexui/ui's Tip.Popover on a phone (TipKit's popover tip): the tip's content on the
- * iOS 27 alert's glass with the kit's popover shadow, 300 wide, its arrow pointing at the control; on Android the
- * popup surface of the Plex Android look with Material's caret. It does not take the focus.
+ * iOS 27 alert's glass with the kit's popover shadow, 300 wide, its arrow pointing at the control; on Android, with a
+ * title and words or an action, the inline tip's card lifted at the control with Material's caret (the rich tooltip),
+ * and words alone Telegram's dark hint. It does not take the focus.
  */
 function TipPopover({
   open: controlledOpen,
@@ -989,20 +1012,24 @@ function TipPopover({
   }
   const { anchor, place, setTrigger } = useMenuAnchor(open)
   const android = theme.isAndroid
-  const arrow = android ? HINT_ARROW : metricsOf(theme).arrow
+  // Android's dark hint (Telegram's HintView2) is for a line of words: a tip that says what a feature is and how to use
+  // it (a title and words) or offers an action is the inline tip's card at the control, Material's rich tooltip
+  const card = android && ((isRenderable(content.title) && isRenderable(content.description)) || isRenderable(content.actions))
+  const hint = android && !card
+  const arrow = hint ? HINT_ARROW : metricsOf(theme).arrow
   const padding = 16
   const width = Math.min(theme.length("--tip-popover-width", 300), window.width - padding * 2)
-  const fill = android ? HINT.fill : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
+  const fill = hint ? HINT.fill : card ? inlineCard(theme).fill : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
   const under = useOpaqueGlass()
   const solid = !android && material === "solid"
   const solidFill = theme.color("--tip-popover-background", theme.colors.surfaceElevated)
   // In a browser the tip and its arrow are one glass (or one solid shape); elsewhere the glass and the arrow in its
   // fill (iOS 26's own glass on the tip), and where nothing blurs both on the glass's opaque surface
   const webGlass = !android && Platform.OS === "web" && (solid || under == null)
-  const body = android ? (
+  const body = hint ? (
     <HintBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} />
   ) : (
-    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!solid} />
+    <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!android && !solid} />
   )
   const solidShadow = theme.token("--tip-popover-shadow")
   return (
@@ -1020,20 +1047,33 @@ function TipPopover({
         // Radix adds the arrow's height to the offset: the distance is to the arrow's point
         sideOffset={sideOffset + arrow.height}
         collisionPadding={padding}
-        arrow={{ width: arrow.width, padding: (android ? HINT.nearest : arrowNearest(theme, arrow, keepCorners ? metricsOf(theme).radius : undefined)) - arrow.width / 2 }}
+        arrow={{ width: arrow.width, padding: (hint ? HINT.nearest : arrowNearest(theme, arrow, keepCorners ? metricsOf(theme).radius : undefined)) - arrow.width / 2 }}
         glass={!android && !solid}
         autoFocus={false}
         role="dialog"
         aria-label={textOf(content.title) || undefined}
         testID={testID}
         // Android's hint is as wide as its words, up to the tip's width
-        style={[android ? { maxWidth: width } : { width }, style]}
+        style={[hint ? { maxWidth: width } : { width }, style]}
       >
         {(placement) => {
           const edge = opposite[placement.side]
           const { radius } = metricsOf(theme)
           const length = placement.size ? (edge === "top" || edge === "bottom" ? placement.size.width : placement.size.height) : null
           const corners = placement.size && length != null ? tipCorners(theme, edge, placement.arrow, length, radius, arrow, keepCorners) : undefined
+          if (card) {
+            // The inline tip's card and its caret one shape in the card's fill, lifted as a card over content is
+            // (Material's level 2: a shadow that follows the caret in a browser, the card's box elsewhere); the plain
+            // rounded card until it is laid out
+            const lift = Platform.OS === "web" ? ({ filter: dropShadows(elevationShadow.level2) } as ViewStyle) : { boxShadow: elevationShadow.level2 }
+            const round = { topLeft: radius, topRight: radius, bottomLeft: radius, bottomRight: radius }
+            return (
+              <View testID={testID ? `${testID}-card` : undefined} style={[placement.size ? null : { backgroundColor: fill, borderRadius: radius }, lift]}>
+                {placement.size ? <TipShape size={placement.size} edge={edge} at={placement.arrow} corners={round} arrow={arrow} fill={fill} rim="transparent" /> : null}
+                {body}
+              </View>
+            )
+          }
           if (android) {
             // The hint and its arrow one shape in one see-through fill, no shadow; the plain rounded fill until it is
             // laid out
@@ -1376,6 +1416,8 @@ const styles = StyleSheet.create({
   androidActions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   row: { minHeight: 46, paddingVertical: 12, borderTopWidth: 1, justifyContent: "center" },
   androidRow: { alignSelf: "flex-start", minHeight: 40, paddingHorizontal: 12, borderRadius: 20, justifyContent: "center" },
+  rowHidden: { opacity: 0 },
+  rowSpinner: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
   close: { position: "absolute", alignItems: "center", justifyContent: "center" },
   closeGlyph: { width: "100%", height: "100%", alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.5 },

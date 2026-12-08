@@ -619,8 +619,11 @@ function typeIntoFocused(code: string) {
   const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set
   if (setter) setter.call(field, code)
   else field.value = code
-  const EventType = (globalThis as { Event?: new (type: string, init: { bubbles: boolean }) => unknown }).Event
-  if (EventType) field.dispatchEvent(new EventType("input", { bubbles: true }))
+  // An input of replacement text, as the browser's autofill sends: a field that keeps a digit (a code cell) takes the
+  // code whole rather than typed beside it
+  const scope = globalThis as { InputEvent?: new (type: string, init: { bubbles: boolean; inputType: string; data: string }) => unknown; Event?: new (type: string, init: { bubbles: boolean }) => unknown }
+  if (scope.InputEvent) field.dispatchEvent(new scope.InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: code }))
+  else if (scope.Event) field.dispatchEvent(new scope.Event("input", { bubbles: true }))
 }
 
 /**

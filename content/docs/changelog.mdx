@@ -7,6 +7,19 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.170.0 (2026-12-08)
+
+### Changed
+
+- **Android's popover tip with a title and words is the inline tip's card** ([Tip](/react-native/components/tip)): `Tip.Popover` with a description or an action draws the inline tip's card at its control, as Material's rich tooltip: the card's surface, corners 16, 16 in, the title 16/24 Medium over its words 14/20 in the secondary color, the actions text buttons in the accent, Close in the corner, its caret in the card's fill and the lift of a card over content (level 2), 300 wide. A tip of words alone keeps Telegram's dark hint, which is for a line of words. It was the dark hint for every tip. Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **A tip's text action keeps its [Button](/react-native/components/button)'s loading** ([Tip](/react-native/components/tip)): an action drawn as a row (iOS) or a text button (Android) from a loading or inert Button takes no press, a spinner over its words, busy for assistive technologies.
+- **A paste beside a code cell's digit is written from that cell** ([OTP Input](/react-native/components/otp-input)): only a code that replaces a cell's value (the browser's autofill, the drawn keyboard's offer, an input of replacement text) is taken whole from the first cell; a paste that makes as many digits with the digit kept is not (78901 pasted after a 2 gave 278901 from the first cell in 0.169.0).
+- **An Android sheet keeps its name while it searches** ([Bottom Sheet](/react-native/components/bottom-sheet)): the search takes the bar's title, and an unseen title keeps the dialog named for a screen reader, as on iOS.
+- **Android's permission prompt answers ripple on a phone** ([Dialog](/react-native/components/dialog)): the kit's ripple inside the pill on every platform; on a phone they had no pressed look in 0.169.0.
+
 ## @plexui/react-native 0.169.0 (2026-12-08)
 
 ### Added

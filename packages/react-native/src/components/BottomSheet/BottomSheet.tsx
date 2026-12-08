@@ -1121,9 +1121,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, screen, title, hero, titl
           </View>
         </Animated.View>
       ) : null}
-      {/* The search took the bar and its title: the sheet keeps its name for a screen reader (the dialog's
-          aria-labelledby) in a title no one sees */}
-      {searching && title != null && hero == null ? (
+      {/* The search took the bar and its title (iOS's drawer, Android's bar row): the sheet keeps its name for a screen
+          reader (the dialog's aria-labelledby) in a title no one sees */}
+      {(searching || searchOpen) && title != null && hero == null ? (
         <Text nativeID={titleId} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.unseenTitle}>
           {title}
         </Text>

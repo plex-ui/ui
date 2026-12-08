@@ -4504,7 +4504,8 @@ test(`on Android a sheet searches from its bar: the magnifier opens the field in
   // Once the sheet has come up: the magnifier at the bar's end, no field in the content
   const glass = await settledBox(page, "sheet-search-bar-open")
   await expect(page.getByTestId("sheet-search-field")).toHaveCount(0)
-  const title = page.getByTestId("sheet-search").getByText("Cities", { exact: true })
+  // The bar's title, the heading (an unseen title keeps the sheet's name while it searches)
+  const title = page.getByTestId("sheet-search").getByRole("heading", { name: "Cities", exact: true })
   const heading = await title.evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
   expect(glass.top + glass.height / 2).toBeCloseTo(heading.top + heading.height / 2, 0)
   const first = await box(page, "sheet-search-row-Amsterdam")
@@ -4512,6 +4513,8 @@ test(`on Android a sheet searches from its bar: the magnifier opens the field in
   await page.getByTestId("sheet-search-bar-open").click()
   const words = page.getByTestId("sheet-search-field").locator("input")
   await expect(words).toBeFocused()
+  // The bar's title gone, the sheet keeps its name for a screen reader
+  await expect(page.getByRole("dialog", { name: "Cities" })).toBeVisible()
   await expect(title).toHaveCount(0)
   const field = await box(page, "sheet-search-field")
   expect(field.top + field.height / 2).toBeCloseTo(glass.top + glass.height / 2, 0)

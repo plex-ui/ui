@@ -78,12 +78,12 @@ const sameCells = (a: string[], b: string[]) => a.length === b.length && a.every
  * The digits typed into a cell that held `old`: a cell keeps its digit until the new one replaces it, so the field
  * holds the old digit and the typed ones, before or after it as the caret stood.
  */
-function typedInto(text: string, old: string, length: number): string {
+function typedInto(text: string, old: string, replaced: boolean): string {
   const digits = text.replace(/\D/g, "")
   if (!old || digits.length < 2) return digits
-  // A whole code replaces the cell's digit (an autofill or the keyboard's offer sets the value); typed or pasted beside
-  // it, the digit stays out of what was typed
-  if (length > 2 && digits.length === length) return digits
+  // A code that replaced the cell's value (an autofill, the drawn keyboard's offer: an input of replacement text) is
+  // taken whole; typed or pasted beside the digit, the digit stays out of what was typed
+  if (replaced) return digits
   if (digits.startsWith(old)) return digits.slice(old.length)
   if (digits.endsWith(old)) return digits.slice(0, -old.length)
   return digits
@@ -280,6 +280,9 @@ export function OTPInput({
   // The cells as shown, for the events between two renders: a Backspace and the text change it makes arrive one
   // after the other, before the first has rendered
   const shown = useRef(digits)
+  // The cell's last input replaced its value whole (the browser's autofill, the drawn keyboard's code): read from the
+  // input event's type, which comes before its text
+  const replacing = useRef(false)
   useLayoutEffect(() => {
     shown.current = digits
   }, [digits])
@@ -334,7 +337,8 @@ export function OTPInput({
   const handleChangeText = (index: number, text: string) => {
     if (disabled) return
     const current = shown.current
-    const typed = typedInto(text, current[index], length)
+    const typed = typedInto(text, current[index], replacing.current)
+    replacing.current = false
     const nextDigits = [...current]
     if (!typed) {
       nextDigits[index] = ""
@@ -435,6 +439,9 @@ export function OTPInput({
               // The web's own field is disabled: out of the tab order, as the web's
               {...(Platform.OS === "web" ? { disabled } : null)}
               value={digits[index]}
+              onChange={(event) => {
+                replacing.current = (event.nativeEvent as { inputType?: string }).inputType === "insertReplacementText"
+              }}
               onChangeText={(text) => handleChangeText(index, text)}
               onKeyPress={(event) => handleKeyPress(index, event)}
               onFocus={() => {
