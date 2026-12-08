@@ -550,14 +550,16 @@ type SurfaceProps = MenuContentProps & {
    */
   bottomBar?: boolean
   /**
-   * A button's menu (Menu.Content): on iOS, opened up from its button, its first item stands nearest the button, as
-   * UIKit's automatic order lists a menu from where it is touched. A context menu over its element and a field's list
-   * keep their order.
+   * A button's menu (Menu.Content): opened up from its button, its first item stands nearest the button, as UIKit's
+   * automatic order lists a menu from where it is touched, on Android too, so a menu reads in one order on both. A
+   * context menu over its element and a field's list keep their order.
    */
   nearFirst?: boolean
   /**
    * A context menu's touch and hold (ContextMenu): on iOS the screen dims and blurs but the element, drawn again
-   * over the dimming as its lifted `preview`, and the menu stands 16 from it, by the third of the screen it is in.
+   * over the dimming as its lifted `preview`, and the menu stands 16 from it, by the third of the screen it is in. On
+   * Android (with `row`, an element that draws its own shape) the same dim and blur and the copy, Android's bar over it
+   * and its popup under it, the three moved together to fit.
    */
   context?: { preview: ReactNode; radius: number; bare?: boolean }
   /** A context menu's accessory (ContextMenu.Accessory): a bar of items over the lifted element, the menu under it. */
@@ -1534,7 +1536,7 @@ function AndroidPage({ children, width, minWidth, maxWidth, maxHeight, onSize, s
  * width back, shrinks to 0.95 under a dim of up to 25% black, and the popup's size turns into the submenu's; Back, a
  * drag towards the end or a flick takes it back.
  */
-function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, onClose, align = "start", width, check = false, multiple = false, cover, accessory, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
+function AndroidMenuSurface({ open, anchor, row: given, header = false, hold = false, onClose, align = "start", width, check = false, multiple = false, cover, context, accessory, nearFirst = false, children, "aria-label": ariaLabel, testID }: SurfaceProps) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const window = useWindowDimensions()
@@ -1601,6 +1603,22 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
   const bottomEdge = Math.max(insets.bottom + margin, web && keysUnder > 0 ? keysUnder + margin : 0)
   // The start edges line up (Compose's MenuPosition follows the layout direction)
   const alignsLeft = (align === "start") !== rtl
+  // A context menu's element that draws its own shape (a message) lifts as on iOS: its copy over the blurred dim, the
+  // bar over it and the popup under it, the three moved together so they fit between the safe areas, 8 from them; the
+  // popup's rows scroll in what the element and the bar leave. An element too tall for that is not moved, the popup
+  // covering it as below
+  const lifting = context != null && given != null
+  const liftBar = lifting && accessory != null ? ACCESSORY.android.off + (barSize?.height ?? ACCESSORY.android.height) : 0
+  const liftRoom = lifting ? window.height - topEdge - bottomEdge - liftBar - given.box.height - ROW_MENU_GAP : 0
+  const lifts = lifting && liftRoom >= ACCESSORY_MENU_MIN
+  const liftBy = (() => {
+    if (!lifts) return 0
+    const stackTop = given.box.y - liftBar
+    const stackFoot = given.box.y + given.box.height + ROW_MENU_GAP + (size?.height ?? 0)
+    const up = window.height - bottomEdge - stackFoot
+    return up < 0 ? Math.max(up, topEdge - stackTop) : Math.max(0, topEdge - stackTop)
+  })()
+  const row = lifts ? { ...given, box: { ...given.box, y: given.box.y + liftBy } } : given
   // A context menu's accessory bar: 8 over the element when it fits there, else 8 under it; by the third of the
   // screen the element is in, as iOS sets it, 16 from the screen's sides
   const bar = accessory != null && row != null
@@ -1616,9 +1634,11 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
   // the popup stands 8 from the bar on the element's side, as a popup stands over its anchor when it fits nowhere else
   const roomUnder = window.height - bottomEdge - rowUnder
   const roomOver = rowOverFoot - topEdge
-  const cramped = bar && Math.max(roomUnder, roomOver) < ACCESSORY_MENU_MIN
+  const cramped = !lifts && bar && Math.max(roomUnder, roomOver) < ACCESSORY_MENU_MIN
   const onElement = !cramped ? 0 : barOver ? barTopAt + barHeight + ROW_MENU_GAP : barTopAt - ROW_MENU_GAP
-  const maxHeight = !bar
+  const maxHeight = lifts
+    ? liftRoom
+    : !bar
     ? window.height - topEdge - bottomEdge
     : cramped
       ? Math.max(0, barOver ? window.height - bottomEdge - onElement : onElement - topEdge)
@@ -1660,6 +1680,8 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
   const swapped = Platform.OS !== "web" && I18nManager.isRTL && I18nManager.doLeftAndRightSwapInRTL
   const horizontal = swapped ? { right: left } : { left }
   const fromBottom = main?.fromBottom ?? false
+  // A button's menu opened up from it lists its first item nearest the button, as iOS's (one order on both)
+  const items = nearFirst && fromBottom && given == null ? nearestFirst(children) : children
   const placed = size != null
   // The entrance: the unroll's 150ms and 16 a row, and the last row's 180 after it. From a List row the popup does not
   // unroll: it fades in whole over 150ms as it grows from 0.95 with a slight overshoot over 200
@@ -1836,9 +1858,31 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
           const shift = reduced ? null : opening ? drop : drop ? Animated.add(drop, lift) : lift
           const popIn = popping && opening && !reduced
           const opacity = reduced || !opening ? progress : popping ? popFade : 1
+          // The lifted copy goes from the element's place to where it stands lifted, and up with the bar onto its sheet
+          const liftMotion = progress.interpolate({ inputRange: [0, 1], outputRange: [0, liftBy] })
+          const copyShift = expanded && barLift < 0 ? Animated.add(liftMotion, grow.interpolate({ inputRange: [0, 1], outputRange: [0, barLift] })) : liftMotion
           return (
             <>
-              {row ? (
+              {lifting && given ? (
+                <>
+                  {/* The screen dims as iOS's (black at 20%, 50% at night) over a 30px blur on the web */}
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      { backgroundColor: theme.color("--context-menu-dimming-background", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.5)" : "rgba(0, 0, 0, 0.2)"), opacity: popIn ? popFade : progress },
+                      web ? ({ backdropFilter: "blur(30px)", WebkitBackdropFilter: "blur(30px)" } as ViewStyle) : null,
+                    ]}
+                  />
+                  <Animated.View
+                    pointerEvents="none"
+                    testID={testID ? `${testID}-lifted` : undefined}
+                    style={[styles.lifted, swapped ? { right: given.box.x } : { left: given.box.x }, { top: given.box.y, width: given.box.width, height: given.box.height, transform: [{ translateY: copyShift }] }]}
+                  >
+                    {context.preview}
+                  </Animated.View>
+                </>
+              ) : row ? (
                 <RowDim row={row} fade={popIn ? popFade : progress} alpha={dimAlpha} width={window.width} height={window.height} />
               ) : (
                 <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(0, 0, 0, ${dimAlpha})`, opacity: progress }]} />
@@ -1907,7 +1951,7 @@ function AndroidMenuSurface({ open, anchor, row, header = false, hold = false, o
                   >
                     <CascadeContext.Provider value={cascade}>
                       <AndroidPage key={openings} width={morphing ? size.width : width} minWidth={minWidth} maxWidth={maxWidth} maxHeight={maxHeight} onSize={(measured) => setSize(sameSize(measured))} style={header ? styles.androidHeaderPage : undefined}>
-                        <SurfaceContext.Provider value={surface}>{groupLabels(children)}</SurfaceContext.Provider>
+                        <SurfaceContext.Provider value={surface}>{groupLabels(items)}</SurfaceContext.Provider>
                       </AndroidPage>
                     </CascadeContext.Provider>
                     {/* The menu darkens behind the submenu, up to 25% black */}
@@ -2772,6 +2816,7 @@ const styles = StyleSheet.create({
   trailing: { flexShrink: 0, alignItems: "center", justifyContent: "center" },
   accessoryItem: { alignItems: "center", justifyContent: "center" },
   preview: { position: "absolute", overflow: "hidden" },
+  lifted: { position: "absolute", overflow: "visible" },
   trigger: { alignSelf: "flex-start" },
   surface: { position: "absolute", outlineWidth: 0, outlineStyle: "none" as "solid" },
   // The morph's clip: the glass's own shape, which a small frame turns round

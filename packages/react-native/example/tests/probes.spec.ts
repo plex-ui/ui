@@ -130,6 +130,7 @@ for (const platform of ["ios", "android"] as const) {
 
   test(`a pressable label takes touches ${platform === "ios" ? 44 : 48} tall in a browser (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("badge-press").scrollIntoViewIfNeeded()
     const badge = await box(page, "badge-press")
     const reach = ((platform === "ios" ? 44 : 48) - badge.height) / 2
     const x = badge.left + badge.width / 2
@@ -647,8 +648,8 @@ for (const platform of ["ios", "android"] as const) {
     expect(await read("kit-metrics-chip")).toEqual(ios ? [40, 44, 8, 44, 44, 8, 36, 44, 8] : [32, 48, 8, 46, 48, 8, 32, 48, 8])
     // A composer's side, bottom, gap, height, radius and accessory gap at rest, its bottom from the screen's edge with the
     // safe area in it (iOS 6 into it, 16 at the least; Android Telegram's 9 over it), then over the keyboard (8 over its
-    // top on iOS, 9 on Android); Android's island 7 from the sides, the send in it
-    const [side, gap, height, radius] = ios ? [26, 6, 40, 20] : [7, 0, 44, 22]
+    // top on iOS, 9 on Android); Android's circles and field 7 from the sides and 6 apart, as iOS's in Telegram's sizes
+    const [side, gap, height, radius] = ios ? [26, 6, 40, 20] : [7, 6, 44, 22]
     for (const [inset, bottom] of ios ? [[34, 28], [24, 18], [0, 16]] : [[34, 43], [24, 33], [0, 9]]) {
       expect(await read(`kit-metrics-composer-${inset}`)).toEqual([side, bottom, gap, height, radius, 8])
     }
@@ -2517,7 +2518,7 @@ test("a slider in a List is Balance's cell: marks over the track, a dot at each 
   expect(value.left + value.width / 2).toBeCloseTo(control.left + control.width / 2, 0)
   expect(value.top).toBeCloseTo(left.top, 0)
   // Five steps from -1 to 1: a dot at each, where the 38 thumb's centre stands on it
-  const dots = await page.getByTestId("slider-tick").evaluateAll((elements) =>
+  const dots = await page.getByTestId("balance").getByTestId("slider-tick").evaluateAll((elements) =>
     elements.map((element) => ({ ...(element.getBoundingClientRect().toJSON() as DOMRect), color: getComputedStyle(element).backgroundColor })),
   )
   expect(dots).toHaveLength(5)
@@ -4250,7 +4251,8 @@ test("a bar's menus stand on their buttons' corners, a bottom bar's 3pt past its
   }
 })
 
-test("a bottom bar's menu keeps its order on Android (android)", async ({ page }) => {
+// Android's bottom bar's menu, opened up, lists its first item nearest the button, as iOS's: one order on both (the owner's)
+test("a bottom bar's menu lists its first item nearest the button on Android too (android)", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("bar-menus-open").click()
   await page.getByTestId("bar-menu-tl").click()
@@ -4260,7 +4262,7 @@ test("a bottom bar's menu keeps its order on Android (android)", async ({ page }
   await page.getByTestId("bar-menu-bl").click()
   const menu = page.getByRole("menu", { name: "Folders" })
   await expect(menu).toBeVisible()
-  expect(await menu.getByRole("menuitem").allTextContents()).toEqual(BAR_ITEMS)
+  expect(await menu.getByRole("menuitem").allTextContents()).toEqual([...BAR_ITEMS].reverse())
 })
 
 /**
@@ -4956,6 +4958,38 @@ for (const platform of ["ios", "android"] as const) {
     await page.waitForTimeout(150)
     await expect(page.getByTestId("heading-state")).toHaveText("Opened 3")
   })
+
+  // The chevron's middle on the capitals' middle, as iOS sets a symbol beside words: in the system face, and in a
+  // display face whose capitals stand high in a tight line (Georgia 24 on 26.4, its metrics the brand's) (a teammate's)
+  test(`a section heading's chevron stands on its capitals' middle, in a brand's face too (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("heading-brand-opens").scrollIntoViewIfNeeded()
+    for (const id of ["heading-opens", "heading-brand-opens"]) {
+      const at = await page.getByTestId(id).evaluate((root) => {
+        const words = Array.from(root.querySelectorAll("*")).find((node) => !node.children.length && (node.textContent ?? "").trim().length > 3 && !node.closest("svg"))!
+        const style = getComputedStyle(words)
+        // The baseline: a mark of no height standing on it
+        const foot = document.createElement("span")
+        foot.style.cssText = "display:inline-block;width:0;height:0;vertical-align:baseline"
+        words.appendChild(foot)
+        const baseline = foot.getBoundingClientRect().bottom
+        foot.remove()
+        const context = document.createElement("canvas").getContext("2d")!
+        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        const cap = context.measureText("H").actualBoundingBoxAscent
+        const glyph = root.querySelector("svg path")!.getBoundingClientRect()
+        const line = words.getBoundingClientRect()
+        return { capMiddle: baseline - cap / 2, glyph: glyph.top + glyph.height / 2, line: line.height, size: style.fontSize, family: style.fontFamily, row: root.getBoundingClientRect().height }
+      })
+      expect(Math.abs(at.glyph - at.capMiddle), `${id}: ${JSON.stringify(at)}`).toBeLessThan(0.75)
+      if (id === "heading-brand-opens") {
+        expect(at.size).toBe("24px")
+        expect(at.family).toContain("Georgia")
+        // The row as tall as the words' line: the chevron takes no room of its own over or under it
+        expect(at.row).toBeCloseTo(26.4, 0)
+      }
+    }
+  })
 }
 
 /**
@@ -5403,9 +5437,10 @@ test("a section heading takes the brand's weight", async ({ page }) => {
   expect(await trackingOf("heading-brand")).toBe(0)
 })
 
-/** A bottom scroll edge under buttons that float higher: iOS's bar edge raised to 46 above their top, full below. */
-test("a bottom scroll edge reaches 46 above the floating buttons' top, as iOS's bar edge raised", async ({ page }) => {
-  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+/** A bottom scroll edge under buttons that float higher: iOS's bar edge raised to 46 above their top, full below; Android's the same. */
+for (const platform of ["ios", "android"] as const)
+test(`a bottom scroll edge reaches 46 above the floating buttons' top, as iOS's bar edge raised (${platform})`, async ({ page }) => {
+  await openGallery(page, { platform, scheme: "light", screen: "probes" })
   const edge = page.getByTestId("edge-reach")
   await edge.scrollIntoViewIfNeeded()
   const look = await edge.evaluate((node) => {

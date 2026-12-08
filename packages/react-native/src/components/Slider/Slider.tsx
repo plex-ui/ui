@@ -5,6 +5,7 @@ import { iosRowInset, usePlainRows } from "../../internal/row"
 import { textOf } from "../../internal/children"
 import { isRTL } from "../../internal/direction"
 import { withAlpha } from "../../theme/material"
+import { androidSwitchOff } from "../Switch/Switch"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { materialType } from "../../theme/typography"
@@ -49,8 +50,11 @@ type SliderBaseProps = {
    * A mark at each step. iOS 27.2's ticks: a 3pt dot 8.5pt under the track's middle where the thumb stands on the
    * step (`--slider-tick-*`), the thumb covering its own, where the steps stand 9pt or more apart; horizontal only.
    * They hold the thumb as iOS's do: it stays on its step under a finger's first travel, gives way, and runs to the
-   * next step on a spring as the value moves on, the fill with it. A press on the thumb keeps its value. Android draws no dots, as Android's seek bar
-   * of steps: the plain track, the thumb gliding 60ms to each step it snaps to.
+   * next step on a spring as the value moves on, the fill with it. A press on the thumb keeps its value. Android draws
+   * Telegram's stepped slider (its SlideChooseView, STEP_CELL): a 2dp line in the switch's track color, the part passed
+   * in the range's color, broken 2 either side of a 6 dot at each step, the dot the color of its side, a 12 thumb with
+   * a 24 halo at 31% while held, gliding 60ms to each step; with `marks` the words 13 in the gray text, the chosen one
+   * in the accent's words, their baseline 20 over the line, and in a List's cell Telegram's 74 with 22 at the sides.
    *
    * An array of values puts iOS's dot at those values only, as Settings' Balance marks its ends and its middle under
    * a slider of fine steps; they draw the dots and do not hold the thumb (Android draws none). @default false
@@ -108,6 +112,14 @@ const CELL_MARKS_BASELINE = 25
 const CELL_TRACK_BOTTOM = 25
 /** Android's slider: a 3dp track, a 12dp thumb (16 while held) whose center runs 16 in from either end. */
 const ANDROID_TRACK = 3
+/**
+ * Telegram's stepped slider (SlideChooseView), its cell 74 tall: the words' baseline 28 under its top and 22 in from
+ * its sides, the line's middle 48 under its top; a 6 dot at each step, the 2 line broken 2 either side of it; the
+ * thumb 12, a 24 halo at 31% (80 of 255) while held.
+ */
+const STEP_CELL = { height: 74, side: 22, baseline: 28, track: 48, dot: 6, gap: 2, line: 2, thumb: 12, halo: 24, haloAlpha: 80 / 255 } as const
+/** Where Roboto's baseline stands under the top of a line of `size` on `lineHeight`. */
+const robotoBaseline = (lineHeight: number, size: number) => (lineHeight - size * (2400 / 2048)) / 2 + size * (1900 / 2048)
 /**
  * The slider: a thumb glides to its new place in 60ms (an ease-out, cubic-bezier(0, 0, 0.58, 1)) on a stepped track
  * or when the value is set from outside; under a finger on a fine track it follows at once.
@@ -197,9 +209,12 @@ export function Slider(props: SliderProps) {
   const values = props.range === true ? props.value : [props.value]
   const resetValue = props.range === true ? undefined : props.resetValue
   const gap = props.range === true ? (props.minStepsBetweenThumbs ?? 0) * step : 0
+  // Android's slider of whole steps is Telegram's stepped one (STEP_CELL): its first and last dots stand 3 in
+  const stepTotal = step > 0 ? (max - min) / step : 0
+  const stepCell = android && !vertical && props.range !== true && props.ticks === true && Math.round(stepTotal) >= 1 && Math.abs(stepTotal - Math.round(stepTotal)) < 1e-6
   // The thumb's length along the track: its center runs from half of it to the end less half of it, as UISlider and
-  // Android keep it on the track (Android's 32dp selector)
-  const thumb = android ? 32 : theme.length("--slider-thumb-width", 38)
+  // Android keep it on the track (Android's 32dp selector; the stepped one's end dots)
+  const thumb = stepCell ? STEP_CELL.dot : android ? 32 : theme.length("--slider-thumb-width", 38)
   const thumbAcross = android ? 32 : theme.length("--slider-thumb-height", 24)
   // Android's track answers in the 48dp minimum touch size
   const control = android ? 48 : theme.length("--slider-control-height", 52)
@@ -535,6 +550,7 @@ export function Slider(props: SliderProps) {
           rangeColor={rangeColor}
           trackColor={trackColor}
           edge={thumb / 2}
+          steps={stepCell ? steps : 0}
         />
       ) : (
         <IOSTrack
@@ -571,7 +587,9 @@ export function Slider(props: SliderProps) {
   // The marks over the track push it down by what they stand above it: Android's reach 8dp into its 48dp, iOS's
   // baseline stands 31 over the track's middle
   const markType = android ? ANDROID_MARK : { fontSize: theme.length("--slider-mark-font-size", 15), lineHeight: theme.length("--slider-mark-line-height", 20) }
-  const markGap = android ? -MARKS_OVERLAP : Math.max(0, theme.length("--slider-marks-baseline", 31) - control / 2 - (markType.lineHeight - baselineIn(markType.fontSize, markType.lineHeight)))
+  // Telegram's stepped slider: the words' baseline 20 over the line's middle (28 and 48 under its cell's top)
+  const stepMarkTop = STEP_CELL.baseline - robotoBaseline(ANDROID_MARK.lineHeight, ANDROID_MARK.fontSize)
+  const markGap = stepCell ? STEP_CELL.track - control / 2 - ANDROID_MARK.lineHeight - stepMarkTop : android ? -MARKS_OVERLAP : Math.max(0, theme.length("--slider-marks-baseline", 31) - control / 2 - (markType.lineHeight - baselineIn(markType.fontSize, markType.lineHeight)))
   const marked = !vertical && marks.length > 0
   const lift = marked ? markType.lineHeight + markGap : 0
   // In a List's cell: the row's insets; with marks on iOS, Balance's 81pt cell
@@ -579,6 +597,9 @@ export function Slider(props: SliderProps) {
   const cellStyle: ViewStyle | null =
     cell == null || vertical
       ? null
+      : stepCell && marked
+        ? // Telegram's cell: 74 tall, the words 22 in from its sides, the line's middle 26 over its end
+          { paddingHorizontal: STEP_CELL.side, paddingTop: stepMarkTop, paddingBottom: STEP_CELL.height - STEP_CELL.track - control / 2, minHeight: STEP_CELL.height }
       : {
           paddingHorizontal: android ? 16 : iosRowInset(theme, plainRows),
           minHeight: theme.length("--field-row-min-height", 52),
@@ -640,6 +661,7 @@ export function Slider(props: SliderProps) {
                 type={markType}
                 gap={markGap}
                 theme={theme}
+                stepped={stepCell}
               />
             ) : null}
             {track}
@@ -714,6 +736,8 @@ type MarksProps = {
   type: { fontSize: number; lineHeight: number }
   gap: number
   theme: Theme
+  /** Telegram's stepped slider: the chosen one in the accent's words. */
+  stepped?: boolean
 }
 
 /**
@@ -724,7 +748,7 @@ type MarksProps = {
  * R. Android: 13dp in the secondary gray, the one a thumb stands on in the accent, the end ones lined up with the
  * thumb's outer edge at either end.
  */
-function Marks({ marks, min, max, center, length, edge, stepLength, type, gap, theme }: MarksProps) {
+function Marks({ marks, min, max, center, length, edge, stepLength, type, gap, theme, stepped = false }: MarksProps) {
   const [widths, setWidths] = useState<Record<number, number>>({})
   const glides = useContext(GlideContext)
   const android = theme.isAndroid
@@ -747,7 +771,7 @@ function Marks({ marks, min, max, center, length, edge, stepLength, type, gap, t
   const measured = length > 0 && lefts.every((left) => left != null)
   const collide = measured && lefts.some((left, index) => index < lefts.length - 1 && (left as number) + widths[sorted[index].value] + MARK_SPACING > (lefts[index + 1] as number))
   const shown = measured && !collide
-  const accent = theme.material.primary
+  const accent = stepped ? "accent" : theme.material.primary
   const color = theme.color("--slider-mark-color", theme.colors.text)
   return (
     <View
@@ -911,12 +935,13 @@ function IOSTrack({
   )
 }
 
-function AndroidTrack({ theme, centers, range, vertical, length, active, disabled, rangeColor, trackColor, edge }: TrackProps & { active: number | null; edge: number }) {
+function AndroidTrack({ theme, centers, range, vertical, length, active, disabled, rangeColor, trackColor, edge, steps }: TrackProps & { active: number | null; edge: number; steps: number }) {
   const m = theme.material
   // Android: the track in the progress background (the text at 8%, 16% at night), the part to the thumb and the
   // thumb in the progress color (the accent here). A disabled slider dims to half
   const on = rangeColor ?? m.primary
   const glides = useContext(GlideContext)
+  if (steps > 0) return <StepTrack theme={theme} center={centers[0]} length={length} active={active != null} disabled={disabled} rangeColor={rangeColor} trackColor={trackColor} edge={edge} steps={steps} />
   const still = theme.reducedMotion
   const off = trackColor ?? withAlpha(m.onSurface, theme.scheme === "dark" ? 0.16 : 0.08)
   const line = ANDROID_TRACK
@@ -936,13 +961,59 @@ function AndroidTrack({ theme, centers, range, vertical, length, active, disable
 }
 
 /**
+ * Telegram's stepped slider (SlideChooseView): a 2 line in the switch's track color, the part passed in the range's
+ * color, broken 2 either side of a 6 dot at each step, the dot the color of its side and the line 3 shorter beside the
+ * chosen step, so the 12 thumb keeps the same 2 round it; the colors follow the thumb as it glides.
+ */
+function StepTrack({ theme, center, length, active, disabled, rangeColor, trackColor, edge, steps }: { theme: Theme; center: number; length: number; active: boolean; disabled: boolean; rangeColor?: string; trackColor?: string; edge: number; steps: number }) {
+  const s = STEP_CELL
+  const glides = useContext(GlideContext)
+  const on = rangeColor ?? theme.material.primary
+  const off = trackColor ?? androidSwitchOff(theme)
+  const pitch = Math.max(0, length - 2 * edge) / steps
+  const at = (index: number) => edge + index * pitch
+  const glide = glides[0]
+  const chosen = pitch > 0 ? Math.round((center - edge) / pitch) : 0
+  // Passed: 0 before the thumb reaches `from`, 1 once it is at `to`
+  const passed = (from: number, to: number) => (glide ? glide.interpolate({ inputRange: [from, Math.max(from + 0.01, to)], outputRange: [0, 1], extrapolate: "clamp" }) : center >= to ? 1 : 0)
+  if (length <= 0) return null
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.center, disabled ? styles.dim : null]}>
+      {Array.from({ length: steps }, (_, index) => {
+        const from = at(index) + s.dot / 2 + s.gap + (index === chosen ? (s.thumb - s.dot) / 2 : 0)
+        const to = at(index + 1) - s.dot / 2 - s.gap - (index + 1 === chosen ? (s.thumb - s.dot) / 2 : 0)
+        const box = span(false, from, to, s.line)
+        return (
+          <View key={`line-${index}`} testID="slider-step-line" style={[box, { backgroundColor: off }]}>
+            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: on, opacity: passed(at(index), at(index + 1)) }]} />
+          </View>
+        )
+      })}
+      {Array.from({ length: steps + 1 }, (_, index) => (
+        <View key={`dot-${index}`} testID="slider-step-dot" style={[span(false, at(index) - s.dot / 2, at(index) + s.dot / 2, s.dot), { borderRadius: s.dot / 2, backgroundColor: off, overflow: "hidden" }]}>
+          <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: on, opacity: index === 0 ? 1 : passed(at(index - 1), at(index)) }]} />
+        </View>
+      ))}
+      {glide ? <AndroidThumb center={glide} held={active} on={on} vertical={false} still={theme.reducedMotion} stepped /> : null}
+    </View>
+  )
+}
+
+/**
  * A thumb on Android. The slider's grows from 12dp to 16 while held, 1dp of radius per 60ms, with a 32dp halo of
  * its color at 16%; the stepped picker's stays 12dp, its 24dp halo at 31% opening in 150ms while held.
  */
-function AndroidThumb({ center, held, on, vertical, still }: { center: Animated.Value; held: boolean; on: string; vertical: boolean; still: boolean }) {
+function AndroidThumb({ center, held, on, vertical, still, stepped = false }: { center: Animated.Value; held: boolean; on: string; vertical: boolean; still: boolean; stepped?: boolean }) {
   const [radius] = useState(() => new Animated.Value(6))
+  const [halo] = useState(() => new Animated.Value(0))
   useEffect(() => {
-    const to = held ? 8 : 6
+    if (!stepped) return
+    halo.stopAnimation()
+    if (still) halo.setValue(held ? 1 : 0)
+    else Animated.timing(halo, { toValue: held ? 1 : 0, duration: 150, easing: Easing.linear, useNativeDriver: false }).start()
+  }, [stepped, held, still, halo])
+  useEffect(() => {
+    const to = held && !stepped ? 8 : 6
     if (still) {
       radius.stopAnimation()
       radius.setValue(to)
@@ -950,7 +1021,16 @@ function AndroidThumb({ center, held, on, vertical, still }: { center: Animated.
     }
     // The radius grows and shrinks 1dp in 60ms
     radius.stopAnimation((from) => Animated.timing(radius, { toValue: to, duration: Math.abs(to - from) * 60, easing: Easing.linear, useNativeDriver: false }).start())
-  }, [held, still, radius])
+  }, [held, still, radius, stepped])
+  if (stepped) {
+    const s = STEP_CELL
+    return (
+      <>
+        <Animated.View style={[moving(vertical, Animated.add(center, -s.halo / 2), s.halo, s.halo), { borderRadius: s.halo / 2, backgroundColor: withAlpha(on, s.haloAlpha), transform: [{ scale: halo }] }]} />
+        <Animated.View testID="slider-thumb" style={[moving(vertical, Animated.add(center, -s.thumb / 2), s.thumb, s.thumb), { borderRadius: s.thumb / 2, backgroundColor: on }]} />
+      </>
+    )
+  }
   return (
     <>
       {held ? <Animated.View style={[moving(vertical, Animated.add(center, -16), 32, 32), { borderRadius: 16, backgroundColor: withAlpha(on, 0.16) }]} /> : null}

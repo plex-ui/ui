@@ -174,7 +174,7 @@ export { Badge, type BadgeColor, type BadgeGlint, type BadgeProps, type BadgeSiz
 export { BottomActions, useBottomActionsMetrics, useHideOnScroll, type BottomActionsBackground, type BottomActionsMetrics, type BottomActionsProps, type HideOnScrollOptions } from "./components/BottomActions/BottomActions"
 export { IntroHeader, type IntroHeaderAlign, type IntroHeaderDescriptionVariant, type IntroHeaderMediaAlign, type IntroHeaderProps } from "./components/IntroHeader/IntroHeader"
 export { Card, type CardGroupProps, type CardHeaderProps, cardColors, cardMetrics, useCardMetrics, type CardColor, type CardMediaProps, type CardProps, type CardSize, type CardVariant } from "./components/Card/Card"
-export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps } from "./components/List/List"
+export { List, ListDisclosure, ListItem, ListStack, useListMetrics, type ListDisclosureProps, type ListItemProps, type ListProps, type ListStackProps, type ListType } from "./components/List/List"
 export { Chip, useChipMetrics, type ChipMetrics, type ChipProps } from "./components/Chip/Chip"
 export { SectionHeading, type SectionHeadingProps } from "./components/SectionHeading/SectionHeading"
 export { Skeleton, type SkeletonProps, type SkeletonTextProps } from "./components/Skeleton/Skeleton"

@@ -41,13 +41,14 @@ A screen with a bar has its edge in the bar: [Toolbar](/react-native/components/
 | --- | --- | --- |
 | Native component | Scroll edge effect, soft | None: the status bar's scrim |
 | Look | The content softened under a wide haze and a veil of the screen's color, from the screen's edge to 34pt past the status bar | The screen's color over a light blur under the status bar |
+| Bottom, over floating buttons (`itemsTop`, `fadeEnd`) | iOS's bottom bar edge raised over them: a blur under a veil of the screen's color | The same, so what scrolls under Telegram's floating tabs and buttons reads softened |
 
 ## API
 
 <PropsTable data={[
   { prop: "edge", type: '"top" | "bottom"', default: '"top"', description: "Under the status bar, or at the bottom of the screen" },
   { prop: "scrolled", type: "boolean", default: "false", description: "Content is under the edge; the top edge shows only then, the bottom one stays" },
-  { prop: "fadeEnd", type: "number", description: "Top edge: where the fade ends, from the screen's top (a bar of buttons under the status bar). The edge then ends there: iOS's soft edge 34pt above it, so the content below the row stays sharp; Android draws the same veil in place of its scrim. Bottom edge: how far up from the screen's bottom it reaches over buttons that float, iOS's bottom bar edge raised to there; none on Android" },
+  { prop: "fadeEnd", type: "number", description: "Top edge: where the fade ends, from the screen's top (a bar of buttons under the status bar). The edge then ends there: iOS's soft edge 34pt above it, so the content below the row stays sharp; Android draws the same veil in place of its scrim. Bottom edge: how far up from the screen's bottom it reaches over buttons that float, iOS's bottom bar edge raised to there, on Android too" },
   { prop: "itemsTop", type: "number", description: "Bottom edge: the top of buttons that float with no bar of their own, from the screen's bottom. The soft edge reaches --scroll-edge-bottom-reach (46) above it; the fade takes it as its row's end. fadeEnd, given too, wins" },
   { prop: "background", type: '"soft" | "fade"', default: '"soft"', description: "soft: iOS 27.2's soft edge, the content softened under a wide haze and a veil of the screen's color. fade: the screen's color alone, no blur, 85% down to the middle of the row's controls (26 above fadeEnd), easing out to nothing 32 past it; iOS and Android alike" },
   { prop: "progress", type: "Animated.Value | AnimatedInterpolation", description: "The edge's strength, 0 to 1, tied to the scroll (iOS shows it over the first 32 or so, SCROLL_EDGE.progress): scrollY.interpolate({ inputRange: [0, SCROLL_EDGE.progress], outputRange: [0, 1], extrapolate: 'clamp' }). The top edge then stands whatever scrolled says" },

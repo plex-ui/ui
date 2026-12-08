@@ -196,38 +196,35 @@ test("a touch and hold lifts the bubble for its menu", async ({ page }) => {
   await expect(page.getByText("Last: Reply")).toBeVisible()
 })
 
-test("Android: the menu's dimming is cut around the bubble's own outline, Telegram's tail lit with it (Codex on 0.162.0)", async ({ page }) => {
+// Android's hold on a message as iOS's (the owner's): the screen dimmed and blurred, the message drawn again over it,
+// hidden in its place; a message low on the screen moves up with its reactions and its menu so the menu fits under it
+test("Android: a hold lifts the message as iOS's, over a dimmed and blurred screen, moved up so the menu fits under it", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   const bubble = page.getByTestId("chat-menu-bubble").first()
-  await bubble.scrollIntoViewIfNeeded()
-  const body = (await bubble.boundingBox())!
+  // Low on the screen, at its foot: the menu would not fit under it where it stands
+  await bubble.evaluate((node) => node.scrollIntoView({ block: "end" }))
+  const viewport = page.viewportSize()!
+  const before = (await bubble.boundingBox())!
+  expect(before.y + before.height).toBeGreaterThan(viewport.height * 0.55)
   await bubble.click({ button: "right" })
-  await expect(page.getByRole("menuitem", { name: "Reply" })).toBeVisible()
-  await page.waitForTimeout(400)
-  // The tail stands out of the bubble's box under its corner: lit in the bubble's color, the screen beside it dimmed
-  const probe = async (x: number, y: number) =>
-    page.evaluate(
-      ([px, py]) =>
-        [...document.querySelectorAll("svg path")]
-          .filter((path) => path.getAttribute("fill-rule") === "evenodd" || path.getAttribute("fillRule") === "evenodd")
-          .some((path) => {
-            const svg = path.ownerSVGElement!
-            const point = svg.createSVGPoint()
-            const box = svg.getBoundingClientRect()
-            point.x = px - box.left
-            point.y = py - box.top
-            return (path as SVGGeometryElement).isPointInFill(point)
-          }),
-      [x, y] as const,
-    )
-  // In the dimming: beside the tail, out past its tip; not under the tail nor the body's square corner
-  expect(await probe(body.x + body.width + 2, body.y + body.height - 1)).toBe(false)
-  expect(await probe(body.x + body.width - 1, body.y + body.height - 1)).toBe(false)
-  expect(await probe(body.x + body.width + 8, body.y + body.height - 1)).toBe(true)
-  expect(await probe(body.x + body.width + 2, body.y + body.height - 14)).toBe(true)
+  const { bar, lifted, menu } = await reactionsLayout(page)
+  // The copy, as wide as the message and where it stood across, moved up; the reactions 8 over it, the menu 8 under it
+  expect(lifted.x).toBeCloseTo(before.x, 0)
+  expect(lifted.width).toBeCloseTo(before.width, 0)
+  expect(lifted.y).toBeLessThan(before.y - 1)
+  expect(lifted.y - (bar.y + bar.height)).toBeCloseTo(8, 0)
+  expect(menu.y - (lifted.y + lifted.height)).toBeCloseTo(8, 0)
+  expect(menu.y + menu.height).toBeLessThanOrEqual(viewport.height - 8 + 0.5)
+  // The message itself hides in its place under its copy
+  expect(await bubble.evaluate((node) => getComputedStyle(node.parentElement as Element).opacity)).toBe("0")
+  // The screen dimmed as iOS's, black at 20% by day over a 30px blur
+  const dim = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>("div")].map((element) => getComputedStyle(element)).find((style) => style.backdropFilter === "blur(30px)")?.backgroundColor,
+  )
+  expect(dim).toBe("rgba(0, 0, 0, 0.2)")
 })
 
-test("Android: Telegram's context menu, a glass reactions pill 48 over the bubble, the popup 200 at the least under it, the chat dimmed 20%", async ({ page }) => {
+test("Android: Telegram's context menu, a glass reactions pill 48 over the bubble, the popup 200 at the least under it, the screen dimmed as iOS's", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "dark", screen: "chat" })
   const bubble = page.getByTestId("chat-menu-bubble").first()
   await bubble.scrollIntoViewIfNeeded()
@@ -237,8 +234,11 @@ test("Android: Telegram's context menu, a glass reactions pill 48 over the bubbl
   await page.waitForTimeout(400)
   const bar = page.getByTestId("chat-menu-reactions")
   const pill = (await bar.boundingBox())!
+  // Over the lifted copy, which stands where the message stood or higher
+  const lifted = (await page.getByTestId("chat-menu-bubble").last().boundingBox())!
+  expect(lifted.y).toBeLessThanOrEqual(body.y + 0.5)
   expect(Math.round(pill.height)).toBe(48)
-  expect(Math.abs(body.y - (pill.y + pill.height) - 8)).toBeLessThan(1)
+  expect(Math.abs(lifted.y - (pill.y + pill.height) - 8)).toBeLessThan(1)
   // The bar controls' glass: a see-through card with its rims
   const look = await bar.evaluate((element) => {
     const layer = [...element.children].map((child) => getComputedStyle(child)).find((style) => style.position === "absolute" && style.backgroundColor !== "rgba(0, 0, 0, 0)")!
@@ -249,12 +249,12 @@ test("Android: Telegram's context menu, a glass reactions pill 48 over the bubbl
   expect(look.shadow).toContain("inset")
   const menu = (await page.getByRole("menu").boundingBox())!
   expect(menu.width).toBeGreaterThanOrEqual(200)
-  expect(menu.y).toBeGreaterThan(body.y + body.height)
-  // Telegram's chat scrim: black at 20%, at night as by day
+  expect(menu.y).toBeGreaterThan(lifted.y + lifted.height)
+  // iOS's dim at night: black at 50% over a 30px blur
   const dim = await page.evaluate(() =>
-    [...document.querySelectorAll("svg path")].filter((path) => (path.getAttribute("fill-rule") ?? path.getAttribute("fillRule")) === "evenodd").map((path) => path.getAttribute("fill-opacity")),
+    [...document.querySelectorAll<HTMLElement>("div")].map((element) => getComputedStyle(element)).find((style) => style.backdropFilter === "blur(30px)")?.backgroundColor,
   )
-  expect(dim).toContain("0.2")
+  expect(dim).toBe("rgba(0, 0, 0, 0.5)")
 })
 
 test("a bubble lifted for its menu stays where it was, its tail nearer the screen's side than 16", async ({ page }) => {
@@ -1840,13 +1840,12 @@ test("Android: the date is Telegram's pill, 14 medium on 16.67, 3 over and under
   expect(look.centered).toBe(true)
 })
 
-// Android's service lines are Telegram's service messages, in the date's pill and words; on a plain canvas the pills
-// are Telegram's compact chat's (chat_compact_actionBackground, actionText): black at 5% over the canvas under black
-// words, white at 10% under white ones at night, so they show on whatever canvas the app sets
+// Android's day and service lines take Telegram's pill's shape and size in iOS's colors (the owner's: one chat on both
+// platforms): white at 80% under the secondary gray by day; black at 20% (the day) or 31, 31, 31 (a service line) under
+// white at night; the day's words medium, a service line's regular, as iOS's
 for (const scheme of ["light", "dark"] as const) {
-  test(`Android: a service line is Telegram's in the date's pill, both a tint of the canvas (${scheme})`, async ({ page }) => {
+  test(`Android: the day and a service line in Telegram's pill, in iOS's colors (${scheme})`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "chat" })
-    const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).map(Number)
     for (const [id, words] of [["group-day", "Today"], ["group-service", "created the group"]] as const) {
       const row = page.getByTestId(id)
       await row.scrollIntoViewIfNeeded()
@@ -1854,27 +1853,24 @@ for (const scheme of ["light", "dark"] as const) {
         let text: Element = node
         while (text.parentElement && !getComputedStyle(text.parentElement).backgroundColor.match(/rgba?\((?!0, 0, 0, 0\))/)) text = text.parentElement
         const pill = text.parentElement as HTMLElement
-        let canvas: Element | null = pill.parentElement
-        while (canvas && getComputedStyle(canvas).backgroundColor === "rgba(0, 0, 0, 0)") canvas = canvas.parentElement
         const style = getComputedStyle(node)
         return {
           fill: getComputedStyle(pill).backgroundColor,
-          canvas: getComputedStyle(canvas ?? document.body).backgroundColor,
           radius: getComputedStyle(pill).borderTopLeftRadius,
           height: pill.getBoundingClientRect().height,
           color: style.color,
           size: style.fontSize,
-          medium: style.fontFamily.includes("Medium") || style.fontWeight === "500",
+          weight: style.fontFamily.includes("Medium") || style.fontWeight === "500" ? "medium" : "regular",
         }
       })
-      const [r, g, b] = rgb(look.canvas)
-      const want = scheme === "light" ? [r, g, b].map((c) => c * 0.95) : [r, g, b].map((c) => c * 0.9 + 255 * 0.1)
-      rgb(look.fill).slice(0, 3).forEach((c, i) => expect(Math.abs(c - want[i]), `${id} fill ${look.fill} on ${look.canvas}`).toBeLessThanOrEqual(1))
-      expect(look.color, id).toBe(scheme === "light" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)")
+      const service = id === "group-service"
+      expect(look.fill, id).toBe(scheme === "light" ? "rgba(255, 255, 255, 0.8)" : service ? "rgb(31, 31, 31)" : "rgba(0, 0, 0, 0.2)")
+      expect(look.color, id).toBe(scheme === "light" ? "rgb(141, 142, 147)" : "rgb(255, 255, 255)")
       expect(look.radius, id).toBe("11px")
       expect(look.height, id).toBeCloseTo(50 / 3 + 6, 0)
       expect(look.size, id).toBe("14px")
-      expect(look.medium, id).toBe(true)
+      // The name in a service line is semibold of its own; the line's own words regular
+      if (!service) expect(look.weight, id).toBe("medium")
     }
     // A line that wraps stands in one stepped pill of the same fill, as Telegram's: its lines 16.67 apart, 3 over the
     // first and under the last
@@ -1887,8 +1883,7 @@ for (const scheme of ["light", "dark"] as const) {
     })
     expect(shape.height).toBeCloseTo((50 / 3) * 2 + 6, 0)
     expect(shape.d.length).toBeGreaterThan(20)
-    const day = await page.getByTestId("group-day").getByText("Today").evaluate((node) => getComputedStyle(node.parentElement as Element).backgroundColor)
-    expect(shape.fill).toBe(day)
+    expect(shape.fill).toBe(scheme === "light" ? "rgba(255, 255, 255, 0.8)" : "rgb(31, 31, 31)")
   })
 }
 

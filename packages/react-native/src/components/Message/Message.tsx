@@ -1253,7 +1253,8 @@ export type MessageTimeProps = {
 
 /**
  * The time between messages, centered: on iOS the messenger's date pill (22 tall and round, 13 medium 6 in, in a row of
- * 34: "Today", "November 28"); on Android Telegram's (MESSAGE_PILL_ANDROID), 22.67 tall with corners of 11, 14 medium.
+ * 34: "Today", "November 28"); on Android Telegram's pill's shape (MESSAGE_PILL_ANDROID), 22.67 tall with corners of 11,
+ * 14 medium, in iOS's colors (its light pill under the secondary label by day, as iOS's at night).
  */
 function MessageTime({ day, time, children, style, testID }: MessageTimeProps) {
   const theme = useTheme()
@@ -1278,7 +1279,7 @@ function MessageTime({ day, time, children, style, testID }: MessageTimeProps) {
     )
   }
   const p = MESSAGE_PILL_ANDROID
-  const { background, color } = androidPillColors(theme)
+  const { background, color } = pillColors(theme, false)
   return (
     <View testID={testID} accessibilityRole="header" style={[styles.pillRow, { marginTop: p.top, marginBottom: p.bottom }, style]}>
       <View style={[styles.pill, { borderRadius: p.radius, paddingVertical: p.padding, paddingHorizontal: p.inset, backgroundColor: background }]}>
@@ -1313,8 +1314,9 @@ export type MessageSystemProps = {
 
 /**
  * A quiet line between messages, centered: what happened in the conversation, not a message. On iOS the messenger's
- * service pill (13 regular 7 in, 22 tall a line); on Android Telegram's service message, in the date's pill and words
- * (14 Medium, 3 over and under them and 8 at their sides, corners of 11), its lines wrapping in one pill. A name in it
+ * service pill (13 regular 7 in, 22 tall a line); on Android Telegram's service message's shape and size (14 on its
+ * line, 3 over and under the words and 8 at their sides, corners of 11), its lines wrapping in one pill, in iOS's colors
+ * and weight (regular words in the secondary label on its light pill by day, as iOS's at night). A name in it
  * is a `Text` with `weight="semibold"`, as the messenger sets who did it: a Text set in words takes their size and
  * color. `photo` stands under it, the group's new photo, as the messenger shows one.
  */
@@ -1334,7 +1336,7 @@ MessageSystem.displayName = "Message.System"
 function AndroidServiceLine({ words, photo, children, style, testID }: { words: boolean; photo?: ReactNode; children?: ReactNode; style?: StyleProp<ViewStyle>; testID?: string }) {
   const theme = useTheme()
   const p = MESSAGE_PILL_ANDROID
-  const { background, color } = androidPillColors(theme)
+  const { background, color } = pillColors(theme, true)
   const { box, width, lines, pitch, onLayout, onTextLayout } = useServiceLines(words, p.lineHeight)
   const shaped = words && lines.length > 1 && width > 0
   const height = (lines[lines.length - 1]?.top ?? 0) + pitch + 2 * ANDROID_SERVICE_SHAPE.pad
@@ -1352,7 +1354,7 @@ function AndroidServiceLine({ words, photo, children, style, testID }: { words: 
                 <Path d={androidServiceShapePath(lines, pitch, width / 2)} fill={background} />
               </Svg>
             ) : null}
-            <Text weight="medium" align="center" onTextLayout={onTextLayout} style={{ fontSize: p.size, lineHeight: p.lineHeight, color }}>
+            <Text weight="regular" align="center" onTextLayout={onTextLayout} style={{ fontSize: p.size, lineHeight: p.lineHeight, color }}>
               {children}
             </Text>
           </View>
@@ -1990,20 +1992,6 @@ export const MESSAGE_PILL = { height: 22, size: 13, dateInset: 6, serviceInset: 
  * 16.67, 3 over and under them and 8 at their sides, corners of 11; 4 under what stands over it and 8 over what follows.
  */
 export const MESSAGE_PILL_ANDROID = { size: 14, lineHeight: 50 / 3, padding: 3, inset: 8, radius: 11, top: 4, bottom: 8 } as const
-/**
- * The pill's colors on Android, Telegram's on a plain canvas (its compact chat, chat_compact_actionBackground and
- * actionText): black at 5% over the canvas under black words, white at 10% under white ones at night, flattened over
- * the canvas, so the pill shows on whatever canvas an app sets (--message-canvas). An app's own:
- * --message-pill-background, --message-pill-color.
- */
-function androidPillColors(theme: Theme): { background: string; color: string } {
-  const dark = theme.scheme === "dark"
-  const canvas = messageCanvasColor(theme)
-  return {
-    background: theme.color("--message-pill-background", dark ? tint("#ffffff", canvas, 0.1) : tint("#000000", canvas, 0.05)),
-    color: theme.color("--message-pill-color", dark ? "#ffffff" : "#000000"),
-  }
-}
 function pillColors(theme: Theme, service: boolean): { background: string; color: string } {
   const dark = theme.scheme === "dark"
   const date = theme.color("--message-pill-background", dark ? "rgba(0, 0, 0, 0.2)" : "rgba(255, 255, 255, 0.8)")

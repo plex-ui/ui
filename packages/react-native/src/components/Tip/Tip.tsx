@@ -7,7 +7,6 @@ import { flattenChildren, isRenderable, textOf } from "../../internal/children"
 import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal/leadingPicture"
 import { FloatingPanel } from "../../internal/FloatingPanel"
 import { CardClose, cardCloseMetrics } from "../../internal/CardClose"
-import { iosDim, MATERIAL_SCRIM } from "../../internal/Overlay"
 import { Spotlight, type SpotlightHole } from "../../internal/Spotlight"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
 import { Glass, useOpaqueGlass, type GlassCorners } from "../../internal/Glass"
@@ -425,11 +424,11 @@ function SolidTipRim({ size, edge, at, corners, arrow, fill }: { size: { width: 
  * outline and stays outside it, so nothing darkens the arrow. A mask, not a clip-path: Chrome in an iframe draws a
  * backdrop filter over the whole box a clip-path cuts (square corners, a band beside the arrow), a mask it keeps to.
  */
-function PopoverGlass({ size, edge, at, corners, arrow, solid = false, faint = false }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; solid?: boolean; faint?: boolean }) {
+function PopoverGlass({ size, edge, at, corners, arrow, solid = false, faint = false, surface }: { size: { width: number; height: number }; edge: TipArrowEdge; at: number; corners: Required<GlassCorners>; arrow: TipArrowMetrics; solid?: boolean; faint?: boolean ; surface?: string }) {
   const theme = useTheme()
   const scheme = theme.scheme === "dark" ? POPOVER_WEB.dark : POPOVER_WEB.light
   // A solid tip is the same shape and shadow on the opaque elevated surface, with nothing blurred under it
-  const fill = solid ? theme.color("--tip-popover-background", theme.colors.surfaceElevated) : theme.color("--tip-popover-mobile-web-background", scheme.fill)
+  const fill = solid ? (surface ?? theme.color("--tip-popover-background", theme.colors.surfaceElevated)) : theme.color("--tip-popover-mobile-web-background", scheme.fill)
   const filterToken = theme.token("--tip-popover-mobile-web-backdrop-filter")
   const filter = solid ? undefined : typeof filterToken === "string" ? filterToken : scheme.filter
   const shadowToken = theme.token("--tip-popover-mobile-web-shadow")
@@ -969,9 +968,10 @@ export type TipPopoverProps = TipContentProps & {
   /** Keeps the corners beside the arrow wholly round, the arrow clear of them, as `Tip`'s. @default false */
   keepCorners?: boolean
   /**
-   * A tour's tip: the platform's dim over the screen (iOS's alert dim, Material's scrim on Android) with a hole round
-   * each control it explains, which stays lit; the holes follow their controls as the tip does, the dim fades with the
-   * tip, and the tip's shadow is faint over it. A tap on the dim closes the tip (`onOpenChange(false)`). `true` lights
+   * A tour's tip: a tour's own dim over the screen (black at 40% by day, 70% at night) with a hole round each control it
+   * explains, which stays lit on a ring of the tip's surface; the holes follow their controls as the tip does, the dim
+   * fades with the tip, the tip stands on the elevated surface (`--tip-spotlight-background`), and its shadow is faint
+   * over it. A tap on the dim closes the tip (`onOpenChange(false)`). `true` lights
    * the tip's own control.
    */
   spotlight?: boolean | TipSpotlight
@@ -999,8 +999,13 @@ export type TipSpotlight = {
   targets?: TipSpotlightTarget[]
   /** A tap in a hole reaches its control (its `onPress`); otherwise it closes the tip as a tap on the dim. @default false */
   reach?: boolean
-  /** The dim's color, in place of the platform's. */
+  /** The dim's color, in place of the tour's (`--tip-spotlight-scrim`: black at 40% by day, 70% at night). */
   dim?: string
+  /**
+   * The hole's room round each control, filled so the control stands on a ring of it in both schemes: a color, or
+   * false for the page under it. @default the tip's own surface (`--tip-spotlight-ring`)
+   */
+  ring?: string | false
 }
 
 /** The popover tip's shadow over a spotlight's dim: faint, the dim sets it apart. */
@@ -1088,7 +1093,12 @@ function TipPopover({
   // A tap in the hole round the tip's own control is that control's press, unless it takes none now (disabled, loading)
   const control = (children as ReactElement<{ onPress?: () => void; disabled?: boolean; loading?: boolean }> | null)?.props
   const holes = useSpotlightHoles(open, anchor, spot, control && !control.disabled && !control.loading ? control.onPress : undefined)
-  const spotDim = spot?.dim ?? (android ? MATERIAL_SCRIM : iosDim(theme))
+  // A tour's own dim, the same on both platforms: black at 40% by day, 70% at night, where less runs the page into the
+  // tip and its rings (the owner's)
+  const spotDim = spot?.dim ?? theme.color("--tip-spotlight-scrim", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(0, 0, 0, 0.4)")
+  // Over a spotlight's dim the tip stands a level up, on the elevated surface, as iOS lifts a popover's colors: at night
+  // the grouped card runs into the dimmed page (the owner's). Android's card; iOS's solid tip is on it already
+  const lift = spot ? (base: string) => theme.color("--tip-spotlight-background", base) : (base: string) => base
   // Android's dark hint (Telegram's HintView2) is for a line of words: a tip that says what a feature is and how to use
   // it (a title and words) or offers an action is the inline tip's card at the control, Material's rich tooltip
   const card = android && ((isRenderable(content.title) && isRenderable(content.description)) || isRenderable(content.actions))
@@ -1097,10 +1107,10 @@ function TipPopover({
   const padding = 16
   const width = Math.min(theme.length("--tip-popover-width", 300), window.width - padding * 2)
   const overrides = useThemeOverrides()
-  const fill = hint ? HINT.fill : card ? inlineCard(theme, overrides).fill : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
+  const fill = hint ? HINT.fill : card ? lift(spot ? theme.colors.surfaceElevated : inlineCard(theme, overrides).fill) : theme.color("--dialog-alert-background", theme.color("--tip-popover-background"))
   const under = useOpaqueGlass()
   const solid = !android && material === "solid"
-  const solidFill = theme.color("--tip-popover-background", theme.colors.surfaceElevated)
+  const solidFill = lift(theme.color("--tip-popover-background", theme.colors.surfaceElevated))
   // In a browser the tip and its arrow are one glass (or one solid shape); elsewhere the glass and the arrow in its
   // fill (iOS 26's own glass on the tip), and where nothing blurs both on the glass's opaque surface
   const webGlass = !android && Platform.OS === "web" && (solid || under == null)
@@ -1110,6 +1120,8 @@ function TipPopover({
     <TipBody {...content} onClose={closeButton ? () => setOpen(false) : undefined} closeLabel={closeLabel} background="transparent" glass={!android && !solid} />
   )
   const solidShadow = theme.token("--tip-popover-shadow")
+  // The holes' room in the tip's own surface, opaque: iOS's popover tip's, Android's card's (or hint's) (the owner's)
+  const ring = spot?.ring === false ? undefined : (spot?.ring ?? theme.color("--tip-spotlight-ring", android ? fill : solidFill))
   return (
     <>
       {/* The control keeps its place in the layout; the tip stands at it and follows it */}
@@ -1131,7 +1143,7 @@ function TipPopover({
         role="dialog"
         aria-label={textOf(content.title) || undefined}
         testID={testID}
-        backdrop={spot ? (progress) => <Spotlight holes={holes} color={spotDim} fade={progress} testID={testID ? `${testID}-spotlight` : undefined} /> : undefined}
+        backdrop={spot ? (progress) => <Spotlight holes={holes} color={spotDim} ring={ring} fade={progress} testID={testID ? `${testID}-spotlight` : undefined} /> : undefined}
         // Android's hint is as wide as its words, up to the tip's width
         style={[hint ? { maxWidth: width } : { width }, style]}
       >
@@ -1170,7 +1182,7 @@ function TipPopover({
           if (webGlass) {
             return (
               <View style={corners ? cornerStyle(corners) : { borderRadius: radius }}>
-                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} solid={solid} faint={spot != null} /> : null}
+                {placement.size && corners ? <PopoverGlass size={placement.size} edge={edge} at={placement.arrow} corners={corners} arrow={arrow} solid={solid} faint={spot != null} surface={solidFill} /> : null}
                 {body}
               </View>
             )

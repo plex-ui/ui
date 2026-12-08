@@ -138,6 +138,25 @@ const ANDROID_HEADER_FOOT = ANDROID_HEADER_ROW - ANDROID_HEADER_TOP - 20
 const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
   theme.isAndroid ? theme.length("--field-group-gap-android", 12) : theme.length("--field-group-gap", 35)
 
+/** A line of type: its size and the line it stands on. */
+export type ListType = { fontSize: number; lineHeight: number }
+
+/** A row's description type: Android's Telegram value line (13 on 15.2), iOS's `--field-row-description-*` (15 on 20). */
+function descriptionTypeOf(theme: Theme): ListType {
+  return theme.isAndroid
+    ? { fontSize: 13, lineHeight: ANDROID_DESCRIPTION_LINE }
+    : { fontSize: theme.length("--field-row-description-font-size", 15), lineHeight: theme.length("--field-row-description-line-height", 20) }
+}
+
+/** A person row's status (`layout`): Android's Telegram cells' (UserCell 15, ManageChatUserCell 14, on 20); iOS the row's description. */
+function statusTypeOf(theme: Theme): { person: ListType; member: ListType } {
+  if (!theme.isAndroid) {
+    const description = descriptionTypeOf(theme)
+    return { person: description, member: description }
+  }
+  return { person: { fontSize: ANDROID_PERSON.person.status, lineHeight: 20 }, member: { fontSize: ANDROID_PERSON.member.status, lineHeight: 20 } }
+}
+
 /**
  * Where a List's rows start their text inside the card, how round the card is and how far apart two sections stand, for
  * a card built beside a List that must line up with it or a block of the app's own spaced as a section: iOS
@@ -146,15 +165,29 @@ const sectionGapOf = (theme: ReturnType<typeof useTheme>) =>
  * it on iOS and leaves none after a footer on Android. `top` and `headerTop`: where a Form's first section stands under a
  * navigation bar's foot on iOS, its card with no header (17.67) or its header's block (1.33), as ListStack's `start`;
  * on Android 4, Telegram's first card under its bar (9 under the bar's circles), its header inside the card.
+ * `descriptionType` and `statusType`: a row's description and a person row's status, for a part set in their words'
+ * flow (rings at the words' size).
  */
-export function useListMetrics(): { rowInset: number; radius: number; sectionGap: number; top: number; headerTop: number; personPicture: number } {
+export function useListMetrics(): {
+  rowInset: number
+  radius: number
+  sectionGap: number
+  top: number
+  headerTop: number
+  personPicture: number
+  /** A row's description type, for a part set in its words' flow. */
+  descriptionType: ListType
+  /** A person row's status type, by its `layout`. */
+  statusType: { person: ListType; member: ListType }
+} {
   const theme = useTheme()
   const sectionGap = sectionGapOf(theme)
   // A Form's first card under an Android bar: the page's own first block's (`usePageMetrics().contentTop`)
   const androidTop = theme.length("--page-content-padding-top-android", 4)
+  const type = { descriptionType: descriptionTypeOf(theme), statusType: statusTypeOf(theme) }
   return theme.isAndroid
-    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme) }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme) }
+    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme), ...type }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), ...type }
 }
 
 /**

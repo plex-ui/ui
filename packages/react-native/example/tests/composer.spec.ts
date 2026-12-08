@@ -79,51 +79,58 @@ test("between its parts touches reach what is under the composer", async ({ page
   expect(await page.getByTestId("chat-composer-add").evaluate((element) => getComputedStyle(element).pointerEvents)).not.toBe("none")
 })
 
-test("Android: Telegram's glass island of 44, corners 22, 7 from the sides; the text from 16, the paperclip at its end while empty, then a send circle of 36 4 in", async ({ page }) => {
+test("Android: iOS's structure in Telegram's sizes, a glass add circle of 44 6 before a glass field of 44 with corners of 22, 7 from the sides; the text from 16, a send circle of 36 4 in once there is text", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   const root = await rect(page, "chat-composer")
   const box = await fieldBox(page)
   expect(Math.round(box.height)).toBe(44)
-  expect(Math.abs(box.x - root.x - 7)).toBeLessThan(0.6)
+  const add = await rect(page, "chat-composer-add")
+  expect([Math.round(add.width), Math.round(add.height)]).toEqual([44, 44])
+  expect(Math.abs(add.x - root.x - 7)).toBeLessThan(0.6)
+  expect(Math.abs(box.x - (add.x + add.width) - 6)).toBeLessThan(0.6)
   expect(Math.abs(root.x + root.width - (box.x + box.width) - 7)).toBeLessThan(0.6)
-  const island = await page.getByTestId("chat-composer-input").evaluate((input) => {
+  const field = await page.getByTestId("chat-composer-input").evaluate((input) => {
     let element = input as HTMLElement
     while (element.parentElement && getComputedStyle(element).borderTopLeftRadius === "0px") element = element.parentElement
     const style = getComputedStyle(element)
     return { radius: style.borderTopLeftRadius, shadow: style.boxShadow, fill: style.backgroundColor }
   })
-  // The bar controls' glass: a see-through card, its rims and its shadow
-  expect(island.radius).toBe("22px")
-  expect(island.shadow).not.toBe("none")
-  expect(island.fill).toMatch(/^rgba\(.*, 0\.8\)$/)
-  // Empty: Telegram's paperclip in a slot of 44 at the island's end, no send (as iOS's)
-  const add = await rect(page, "chat-composer-add")
-  expect([Math.round(box.x + box.width - (add.x + add.width)), Math.round(add.width)]).toEqual([0, 44])
+  const circle = await page.getByTestId("chat-composer-add").evaluate((element) => {
+    const style = getComputedStyle(element)
+    return { radius: style.borderTopLeftRadius, shadow: style.boxShadow, fill: style.backgroundColor }
+  })
+  // Both in the bar controls' glass: a see-through card, its rims and its shadow
+  for (const glass of [field, circle]) {
+    expect(glass.radius).toBe("22px")
+    expect(glass.shadow).not.toBe("none")
+    expect(glass.fill).toMatch(/^rgba\(.*, 0\.8\)$/)
+  }
+  // Empty: no send (as iOS's)
   await expect(page.getByTestId("chat-composer-send")).toHaveCount(0)
   const input = await rect(page, "chat-composer-input")
   expect(Math.abs(input.x - box.x - 16)).toBeLessThan(0.6)
   expect(await page.getByTestId("chat-composer-input").evaluate((element) => getComputedStyle(element).fontSize)).toBe("18px")
-  // With text the paperclip makes room for the words and the send stands at the end
+  // With text the add stays, as iOS's, and the send stands in the field's end
   await type(page, "Ok")
-  await expect(page.getByTestId("chat-composer-add")).toBeHidden()
+  await expect(page.getByTestId("chat-composer-add")).toBeVisible()
   // Measured again: the page may have moved as the field took the words
   const typed = await fieldBox(page)
-  // Its touch the island's slot of 44 at its end (Codex on 0.164.0), the circle of 36 in it
+  // Its touch a slot of 44 at the field's end (Codex on 0.164.0), the circle of 36 in it
   const slot = await rect(page, "chat-composer-send")
   expect([Math.round(slot.width), Math.round(slot.height)]).toEqual([44, 44])
   expect(Math.abs(typed.x + typed.width - (slot.x + slot.width))).toBeLessThan(0.6)
-  const circle = page.getByTestId("chat-composer-send").locator(":scope > div").first()
-  const send = (await circle.boundingBox())!
+  const sendCircle = page.getByTestId("chat-composer-send").locator(":scope > div").first()
+  const send = (await sendCircle.boundingBox())!
   expect([Math.round(send.width), Math.round(send.height)]).toEqual([36, 36])
   expect(Math.abs(typed.x + typed.width - (send.x + send.width) - 4)).toBeLessThan(0.6)
   expect(Math.abs(typed.y + typed.height - (send.y + send.height) - 4)).toBeLessThan(0.6)
   await expect(page.getByTestId("chat-composer-send")).toBeEnabled()
   // In the primary, its arrow in the on-primary
-  const fill = await circle.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const fill = await sendCircle.evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(fill).not.toBe("rgba(0, 0, 0, 0)")
   await page.getByTestId("chat-composer-send").click()
   await expect(page.getByText("Sent: Ok")).toBeVisible()
-  // Sent, the field is empty again: the paperclip is back
+  // Sent, the field is empty again: no send
   await expect(page.getByTestId("chat-composer-add")).toBeVisible()
   await expect(page.getByTestId("chat-composer-send")).toHaveCount(0)
 })
@@ -201,18 +208,21 @@ test("iOS: a paperclip and a microphone circle of 40 after the field; with text 
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(1)
 })
 
-test("Android: Telegram's microphone in the island's end while the field is empty, the send circle in its place with text", async ({ page }) => {
+test("Android: a glass microphone circle of 44 6 after the field while it is empty; with text it goes, the field reaching the end, the send in it", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "chat" })
   await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
+  const root = await rect(page, "chat-voice")
   const box = await voiceField(page)
   const voice = await rect(page, "chat-voice-voice")
   expect([Math.round(voice.width), Math.round(voice.height)]).toEqual([44, 44])
-  expect(Math.abs(box.x + box.width - (voice.x + voice.width))).toBeLessThan(0.6)
+  expect(Math.abs(voice.x - (box.x + box.width) - 6)).toBeLessThan(0.6)
+  expect(Math.abs(root.x + root.width - (voice.x + voice.width) - 7)).toBeLessThan(0.6)
+  // In the glass, as the add's
   const container = await page.getByTestId("chat-voice-voice").evaluate((element) => getComputedStyle(element).backgroundColor)
-  expect(container).toBe("rgba(0, 0, 0, 0)")
-  // Telegram's paperclip inside the island's end, before the microphone
+  expect(container).toMatch(/^rgba\(.*, 0\.8\)$/)
+  // The add a circle of its own before the field
   const add = await rect(page, "chat-voice-add")
-  expect([Math.round(voice.x - (add.x + add.width)), Math.round(add.width)]).toEqual([0, 44])
+  expect([Math.round(box.x - (add.x + add.width)), Math.round(add.width)]).toEqual([6, 44])
   // Every icon at the kit's 24 on Android
   for (const id of ["chat-voice-add", "chat-voice-voice"]) {
     expect(await page.getByTestId(id).locator("svg").evaluate((element) => element.getBoundingClientRect().width)).toBe(24)
@@ -221,9 +231,12 @@ test("Android: Telegram's microphone in the island's end while the field is empt
   await expect(page.getByText(/Voice: 1$/)).toBeVisible()
   await page.getByTestId("chat-voice-input").fill("Ok")
   await expect(page.getByTestId("chat-voice-voice")).toHaveCount(0)
-  await expect(page.getByTestId("chat-voice-add")).toBeHidden()
+  await expect(page.getByTestId("chat-voice-add")).toBeVisible()
+  // The field reaches the composer's end, the send in its end
+  const typed = await voiceField(page)
+  expect(Math.abs(root.x + root.width - (typed.x + typed.width) - 7)).toBeLessThan(0.6)
   const send = await rect(page, "chat-voice-send")
-  expect(Math.abs(send.x - voice.x)).toBeLessThan(0.6)
+  expect(Math.abs(typed.x + typed.width - (send.x + send.width))).toBeLessThan(0.6)
   const primary = await page.getByTestId("chat-voice-send").locator(":scope > div").first().evaluate((element) => getComputedStyle(element).backgroundColor)
   expect(primary).not.toBe(container)
   await page.getByTestId("chat-voice-send").click()
@@ -392,32 +405,37 @@ test("the app holds the \"+\"'s menu: opens it, a choice closes it, and a press 
 })
 
 /**
- * Android's paperclip goes while the field holds text, its menu kept (Codex on 0.178.0): the app still opens it over a
- * draft, the paperclip showing again while it is open, and it goes again as the menu closes.
+ * The add stays over a draft on Android, as iOS's: the app opens its menu over a draft (Codex on 0.178.0), and a press
+ * on it opens it; the menu, opened up from the add, lists its first item nearest it, as iOS's.
  */
-test("Android: over a draft the app still opens the paperclip's menu, the paperclip back while it is open", async ({ page }) => {
+test("Android: over a draft the app opens the add's menu, the add staying; opened up, its first item nearest the add", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "composer" })
   const state = page.getByTestId("composer-menu-state")
   const add = page.getByTestId("composer-menu-add")
   await expect(add).toBeVisible()
   await page.getByTestId("composer-menu").getByRole("textbox").fill("A draft")
-  await expect(add).toBeHidden()
+  await expect(add).toBeVisible()
   await page.getByTestId("composer-menu-open").click()
   const menu = page.getByRole("menu")
   await expect(menu).toBeVisible()
   await expect(state).toHaveText("Open, chose None")
-  await expect(add).toBeVisible()
   await page.getByRole("menuitem", { name: "Photos" }).click()
   await expect(menu).toHaveCount(0)
   await expect(state).toHaveText("Closed, chose Photos")
-  await expect(add).toBeHidden()
-  // Emptied, the paperclip is back and its press opens the menu; nothing opens by itself on the way
   await page.getByTestId("composer-menu").getByRole("textbox").fill("")
-  await expect(add).toBeVisible()
   await expect(menu).toHaveCount(0)
+  // At the screen's foot the menu opens up from the add: the window ends 24 under it
+  const at = (await add.boundingBox())!
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: Math.ceil(at.y + at.height + 24) })
   await add.click()
   await expect(menu).toBeVisible()
   await expect(state).toHaveText("Open, chose Photos")
+  // Opened up from the add, Camera (the first) stands nearest it, under Photos
+  const button = (await add.boundingBox())!
+  await expect.poll(async () => (await menu.boundingBox())!.y < button.y).toBe(true)
+  const camera = (await page.getByRole("menuitem", { name: "Camera" }).boundingBox())!
+  const photos = (await page.getByRole("menuitem", { name: "Photos" }).boundingBox())!
+  expect(camera.y).toBeGreaterThan(photos.y)
 })
 
 test("Android: the field takes a brand's fill from --composer-field-background, Material's surface container without it", async ({ page }) => {
@@ -656,7 +674,7 @@ test("ios: the Room's pinned message stands under its bar, and a press shows the
   expect(pad - 8).toBeCloseTo(box.y + box.height + 10, 0)
 })
 
-test("android: a floating composer is Telegram's island over the transcript, no fill of the screen under its row", async ({ page }) => {
+test("android: a floating composer's circles and field stand over the transcript, no fill of the screen under its row", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "room" })
   const fill = await page.getByTestId("room-composer").evaluate((root) => {
     const box = root.getBoundingClientRect()

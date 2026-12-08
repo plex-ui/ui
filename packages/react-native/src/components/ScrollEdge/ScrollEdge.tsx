@@ -22,7 +22,7 @@ export type ScrollEdgeProps = {
    * Bottom edge over buttons that float with no bar of their own (a bottom Toolbar's glass buttons over a tab bar or a
    * sheet's content): how far the edge reaches up, from the screen's bottom. It is then the soft edge of iOS 27.2's
    * bottom bar raised to there: the blur and the veil full up to 108pt under its end, half about 54 under it, nothing
-   * at it. `itemsTop` says it by the buttons instead. Android draws no bottom edge.
+   * at it. `itemsTop` says it by the buttons instead. Android draws the same edge (the owner's), else no bottom edge.
    */
   fadeEnd?: number
   /**
@@ -60,7 +60,8 @@ export const SCROLL_EDGE = { progress: 32 } as const
  * 59% in dark at the edge, all easing out over the same span; native draws the veil alone. The bottom edge
  * is the soft edge of a bottom bar: a 10pt blur under a veil that grows to 46% at the screen's edge; with `fadeEnd`, the soft
  * edge of iOS's bottom bar raised to that height, under buttons that float higher. On Android the top
- * edge is the soft edge of its top bar over the status bar alone, the bottom one draws nothing. Lay it over the
+ * edge is the soft edge of its top bar over the status bar alone; the bottom one is iOS's over floating buttons
+ * (`fadeEnd`, `itemsTop`), so what scrolls under them reads softened, not cut, else nothing. Lay it over the
  * screen, after the scroll view.
  */
 export function ScrollEdge({ edge = "top", scrolled: scrolledProp = false, canvasColor, fadeEnd: fadeEndProp, itemsTop, background = "soft", progress, testID, style }: ScrollEdgeProps): ReactNode {
@@ -108,7 +109,10 @@ export function ScrollEdge({ edge = "top", scrolled: scrolledProp = false, canva
   // A row under the status bar (a height or a fade's end given): Android takes iOS's edge for it, as a row over
   // content reads on neither platform under the status bar's edge alone
   const row = top && (fadeEnd != null || typeof height === "number")
-  if (theme.isAndroid && !row) {
+  // Android's bottom edge over buttons that float (a fade's end or their top given) is iOS's, the blur and the veil, so
+  // what scrolls under Telegram's floating tabs and buttons reads softened, not cut by them (the owner's)
+  const floatingFoot = !top && fadeEnd != null
+  if (theme.isAndroid && !row && !floatingFoot) {
     if (!top) return null
     return (
       <View pointerEvents="none" testID={testID} style={[{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top }, style]}>

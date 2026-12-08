@@ -486,6 +486,28 @@ export function ChatScreen() {
             </Toolbar>
           </View>
         )}
+        {/* Android's structure in iOS's glass: the picture, the name and its status in one capsule between Back and More (iOS) */}
+        {android ? null : (
+          <View style={styles.bleed}>
+            <Toolbar safeArea={false} testID="chat-bar-capsule">
+              <Toolbar.Leading>
+                <NavigationButton action="back" />
+              </Toolbar.Leading>
+              <Toolbar.Title
+                avatar={<Avatar name="Lake trip" variant="gradient" />}
+                avatarPlacement="capsule"
+                subtitle="3 members"
+                typing={typing ? "Sam" : undefined}
+                onPress={() => setDetails((count) => count + 1)}
+              >
+                Lake trip
+              </Toolbar.Title>
+              <Toolbar.Trailing>
+                <IconButton icon={<DotsHorizontal />} accessibilityLabel="More" onPress={() => setMore((count) => count + 1)} />
+              </Toolbar.Trailing>
+            </Toolbar>
+          </View>
+        )}
         <Button variant="soft" size="sm" onPress={() => setTyping((was) => !was)} testID="chat-bar-typing">
           {typing ? "Stop typing" : "Sam types"}
         </Button>

@@ -3,7 +3,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg"
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { MaterialLocationOn, MaterialNotificationsActive } from "../Icon/material"
+import { MaterialLocationOn, MaterialNotificationsActive, MaterialPhotoCamera } from "../Icon/material"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Glass } from "../../internal/Glass"
 import { useRipple } from "../../internal/ripple"
@@ -75,7 +75,8 @@ export type DialogProps = {
   /**
    * The permission a `system` prompt asks for. On Android its group's icon over the question when no `image` is given,
    * as Android 17's prompt draws it (Material Symbols Rounded, filled): `notifications` the ringing bell
-   * (`notifications_active`), `location` the pin (`location_on`). iOS's own prompts draw no icon, so iOS draws none.
+   * (`notifications_active`), `location` the pin (`location_on`), `camera` the camera (`photo_camera`). iOS's own
+   * prompts draw no icon, so iOS draws none.
    */
   permission?: DialogPermission
   /**
@@ -709,11 +710,11 @@ function AndroidSystemPrompt({ theme, title, description, image, actions, run, i
 type SystemPromptProps = Pick<DialogProps, "accuracy" | "onAccuracyChange" | "accuracyLabels">
 
 /** The permissions whose group icon a `system` prompt draws on Android. */
-export type DialogPermission = "notifications" | "location"
+export type DialogPermission = "notifications" | "location" | "camera"
 
 /** The permission group's icon in Android 17's prompt: the size and the primary from the prompt's icon slot. */
 function PermissionIcon({ permission }: { permission: DialogPermission }) {
-  return permission === "location" ? <MaterialLocationOn /> : <MaterialNotificationsActive />
+  return permission === "location" ? <MaterialLocationOn /> : permission === "camera" ? <MaterialPhotoCamera /> : <MaterialNotificationsActive />
 }
 
 /** Android 16 and 17's prompt: the card's side room, the answers' pill and target, the room between them */

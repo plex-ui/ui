@@ -39,7 +39,7 @@ const shared = {
   // Ticks mark each step, so a ticked slider has few: the marks' quarters
   step: thumbs === "one" ? (ticks ? 25 : Number(step)) : 1,
   marks: marks && !textSize ? scaleMarks : undefined,
-  ticks: ticks && thumbs === "one", // a dot at each step on iOS; Android snaps without dots
+  ticks: ticks && thumbs === "one", // a dot at each step: under the track on iOS, Telegram's stepped line on Android
   // One hue: the fill in green and the track in a light tint of it
   trackColor: colors ? "#61C45433" : undefined,
   rangeColor: colors ? "#61C454" : undefined,
@@ -176,6 +176,7 @@ export const balanceCode = `const [balance, setBalance] = useState(0)
 | --- | --- | --- |
 | Native component | Slider | Slider |
 | Look | A thin track with a white capsule thumb | A 3dp track with a small round thumb in the accent |
+| `ticks` | A 3pt dot under the track at each step, the thumb held on it | Telegram's stepped slider: a 2dp line broken round a 6dp dot at each step, a 12dp thumb; with `marks` in a List, Telegram's 74dp cell |
 
 ## API
 
@@ -187,7 +188,7 @@ export const balanceCode = `const [balance, setBalance] = useState(0)
   { prop: "min", type: "number", default: "0", description: "The least value" },
   { prop: "max", type: "number", default: "100", description: "The greatest value" },
   { prop: "step", type: "number", default: "1", description: "The value snaps to multiples of it from min" },
-  { prop: "ticks", type: "boolean | number[]", default: "false", description: "A mark at each step. iOS: a 3pt dot 8.5pt under the track at each step, where the steps are 9pt or more apart (horizontal only); the ticks hold the thumb and it runs to each new step on a spring, as iOS 27.2's do. Android draws no dots, the thumb snapping to each step; an array of values puts the dots at those values only" },
+  { prop: "ticks", type: "boolean | number[]", default: "false", description: "A mark at each step. iOS: a 3pt dot 8.5pt under the track at each step, where the steps are 9pt or more apart (horizontal only); the ticks hold the thumb and it runs to each new step on a spring, as iOS 27.2's do. Android draws Telegram's stepped slider (SlideChooseView): a 2dp line broken round a 6dp dot at each step, the part passed and its dots in the range's color, a 12dp thumb with a 24dp halo at 31% while held; with marks the chosen word in the accent's words, and in a List's cell Telegram's 74dp with 22dp at the sides. An array of values puts iOS's dots at those values only" },
   { prop: "minStepsBetweenThumbs", type: "number", default: "0", description: "With range: the fewest steps between two thumbs" },
   { prop: "label", type: "ReactNode", description: "The label over the slider, with the value at its end" },
   { prop: "unit", type: "string", description: "A unit after the value (%)" },

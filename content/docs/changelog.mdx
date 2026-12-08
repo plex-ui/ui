@@ -7,6 +7,34 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.182.0 (2026-12-08)
+
+### Added
+
+- **iOS's conversation title in one capsule** ([Toolbar](/react-native/components/toolbar)): `avatarPlacement="capsule"` sets Android's structure in iOS's glass and type: the picture 36 at the start of one glass capsule of 44, the name 17 semibold over its 12 status (or who is typing), the capsule hugging them in the middle of the room between the bar's leading and trailing items and cut short before them, so a chat's bar is one structure on both platforms. Asked for by a teammate, the owner's.
+
+- **The camera's permission prompt** ([Dialog](/react-native/components/dialog)): `permission="camera"` draws Android 17's camera group icon over a `system` prompt's question (Material Symbols Rounded `photo_camera`, filled, 32 in the primary), as `notifications` and `location` do; iOS draws none. Asked for by a teammate.
+
+- **A row's description type for parts in its flow** ([List](/react-native/components/list)): `useListMetrics()` returns `descriptionType` (Android 13 on 15.2, iOS `--field-row-description-*`, 15 on 20) and `statusType` (a person row's status: Android `person` 15 and `member` 14 on 20, iOS the description's), so a part set in a row's words takes their size. Asked for by a teammate.
+
+### Changed
+
+- **Android's hold on a message as iOS's** ([Context Menu](/react-native/components/context-menu), [Message](/react-native/components/message)): an element that draws its own shape (`shape="element"`, a message) lifts as on iOS: the screen behind it dimmed and blurred, the element drawn again over it, the reactions' card 8dp over it and the popup 8dp under it, the three moved up together so the menu fits under the element and no longer stands over the reactions. Android's popup, reactions' card and motion stay. Other elements keep Telegram's lit row in place. Asked for by a teammate, the owner's.
+- **Android's day and service pills in iOS's colors** ([Message](/react-native/components/message)): `Message.Time` and `Message.System` take iOS's pill and words (white at 80% under the secondary gray by day, black at 20% or 31, 31, 31 under white at night), a service line's words regular as iOS's; Telegram's shape, Roboto and sizes stay. On Android's white canvas the light pill shows only its words, as iOS's would; a canvas of iOS's gray (`--message-canvas`) shows it. Asked for by a teammate, the owner's.
+- **Android's composer in iOS's structure** ([Message](/react-native/components/message)): `Composer` on Android is no longer one island: the add a glass circle of 44 before the field, the field a glass capsule of 44, 6 apart, the send Telegram's circle of 36 in the field's end once there is text, the microphone a glass circle of 44 after the field while it is empty, in Android's glass, Roboto and Telegram's sizes. Asked for by a teammate, the owner's.
+
+- **A tour's own dim** ([Tip](/react-native/components/tip)): `Tip.Popover spotlight` no longer takes an alert's dim by platform (iOS's 20% by day, Material's 32%): it dims black at 40% by day and 70% at night on both platforms (less ran the page into the tip and its rings at night), `--tip-spotlight-scrim` for a brand; `spotlight.dim` still sets one tip's. The tip over the dim stands a level up, on the elevated surface, as iOS lifts a popover's colors (Android's card, iOS's solid tip; `--tip-spotlight-background`). Each hole's room round its control is now a ring of the tip's own surface, so the lit control stands on it at night as by day; `--tip-spotlight-ring`, `spotlight.ring` (`false` for the page under it). Asked for by a teammate, the owner's.
+- **Android's button menu opened up lists its first item nearest the button** ([Menu](/react-native/components/menu)): as iOS's, so a menu reads in one order on both platforms (a composer's add menu, opened up from it, from the button). Asked for by a teammate, the owner's.
+
+- **Android's bottom soft edge over floating buttons as iOS's** ([Scroll Edge](/react-native/components/scroll-edge)): `ScrollEdge edge="bottom"` with `itemsTop` or `fadeEnd` drew nothing on Android; it now draws iOS's soft edge there, the blur under a veil of the screen's color to `--scroll-edge-bottom-reach` over the buttons, so what scrolls under the tabs and the buttons floating over them reads softened, not cut. Asked for by a teammate, the owner's.
+
+- **Android's stepped slider as Telegram's** ([Slider](/react-native/components/slider)): a `Slider` with `ticks` on whole steps draws Telegram's SlideChooseView on Android in place of Material's plain track: a 2dp line in the switch's track color, the part passed in the range's color, broken 2 either side of a 6 dot at each step, the dot the color of its side; a 12 thumb with a 24 halo at 31% while held; with `marks` the words 13 in the gray text, the chosen one in the accent's words, their baseline 20 over the line, and in a List's cell Telegram's 74 with the words 22 in from its sides, so a List's footer stands under it. Asked for by a teammate.
+
+### Fixed
+
+- **A section heading's chevron on its capitals** ([SectionHeading](/react-native/components/section-heading)): the chevron centered on the title's line box, so in a brand's display face with its capitals high in a tight line (24 on 26.4) it stood about 3.5 low. Its middle is now the capitals' middle, on both platforms, by the face's metrics (measured in a browser; a brand's `--font-metrics-<family>` on a phone), and it adds no height to the row. Asked for by a teammate, the owner's.
+- **A spotlight's press let go outside its hole is taken back** ([Tip](/react-native/components/tip)): with `reach`, a press dragged out of a hole and let go there ran the control; it no longer does, as a Pressable's. Codex on 0.181.0.
+
 ## @plexui/react-native 0.181.0 (2026-12-08)
 
 ### Added

@@ -453,13 +453,16 @@ export type ToolbarTitleProps = {
    * glass circle at the bar's end, the name over the `subtitle` (a status: "last seen recently") in a glass capsule in
    * the middle, as a messenger's conversation sets its bar; `start`, after the leading items with the name over the
    * `subtitle` beside it, the bar's title from the start, so the trailing items keep their room (a messenger's bar
-   * with a call and More at its end). Android sets Telegram's chat in a glass bar: the picture, the name and the subtitle
-   * in one capsule of the bar's glass in the middle of the room between the bar's sides (TOOLBAR_CONVERSATION.androidGlass);
-   * an opaque bar keeps Google Messages' picture at the start beside the name. @default "top"
+   * with a call and More at its end); `capsule`, Android's structure in iOS's glass and type: the picture at the start
+   * of one glass capsule with the name over the `subtitle`, the capsule hugging them in the middle of the room between
+   * the bar's leading and trailing items, cut short before them (TOOLBAR_CONVERSATION.iosCapsule). Android sets
+   * Telegram's chat in a glass bar whatever this says: the picture, the name and the subtitle in one capsule of the bar's
+   * glass in the middle of the room between the bar's sides (TOOLBAR_CONVERSATION.androidGlass); an opaque bar keeps
+   * Google Messages' picture at the start beside the name. @default "top"
    */
-  avatarPlacement?: "top" | "start" | "end"
+  avatarPlacement?: "top" | "start" | "end" | "capsule"
   /**
-   * Someone in the conversation is typing, on iOS with `avatarPlacement="end"` or `"start"`: the subtitle's place shows the
+   * Someone in the conversation is typing, on iOS with `avatarPlacement="end"`, `"start"` or `"capsule"`: the subtitle's place shows the
    * messenger's three dots before who types, in the accent. `true` writes "typing" (a conversation of two); in a group
    * the name, as the messenger writes it: "Sam", "Sam and Mia", "Sam and 2 others". The status comes back when it is
    * unset; each slides in 4 from above as the other slides 4 down, in 0.2s. Android's Telegram capsule (a glass bar)
@@ -497,6 +500,10 @@ export const TOOLBAR_CONVERSATION = {
   // status 13 regular in the secondary label, their baselines 14 apart and the pair centered on the picture; alone the
   // name stands in the middle of the row. The name is cut short before the trailing items
   iosStart: { avatar: 40, gap: 8.67, name: 17, nameLine: 20, status: 13, statusLine: 16, baselines: 14 },
+  // `avatarPlacement="capsule"`, Telegram's structure in iOS's glass and type: a glass capsule 44 tall (the end
+  // capsule's), the picture 36 in its start concentric with its end (4 in), the name 17 semibold 8 after it over a 12
+  // status (the end capsule's lines), 14 after the longer line
+  iosCapsule: { capsule: 44, avatar: 36, avatarStart: 4, gap: 8, end: 14, name: 17, nameLine: 20, status: 12, statusLine: 16 },
   android: { avatar: 36, start: 8, gap: 12 },
   // Android in a glass bar, as Telegram's chat (ChatAvatarContainer's glass mode in ActionBar's glass): one capsule of
   // the bar's glass 46 tall; the picture 42, 3 from its start and in its middle; the name 17.5 Medium 7.66 after it over
@@ -777,6 +784,7 @@ function ConversationTitle({ title, plain, afterLeading, room }: { title: Toolba
     return <EndTitle title={title} role={role} room={room} />
   }
   if (title.avatarPlacement === "start") return <StartTitle title={title} role={role} afterLeading={afterLeading} />
+  if (title.avatarPlacement === "capsule") return <CapsuleTitle title={title} role={role} />
   const m = TOOLBAR_CONVERSATION.ios
   // The chevron's glyph is 7 of 21 wide and 12.25 tall, 7.875 in from its box's start and 6.125 from its end
   const box = 21
@@ -852,6 +860,56 @@ function TelegramTitle({ title, role }: { title: ToolbarTitleProps; role: object
           </View>
         </>
       )}
+    </Pressable>
+  )
+}
+
+/**
+ * iOS's conversation title as Android's (`avatarPlacement="capsule"`): the picture at the start of one glass capsule,
+ * the name over its status (or who is typing, in the accent after the messenger's three dots), the capsule hugging them
+ * in the middle of the room between the bar's leading and trailing items, no wider, the name cut short in it.
+ */
+function CapsuleTitle({ title, role }: { title: ToolbarTitleProps; role: object }) {
+  const theme = useTheme()
+  const c = TOOLBAR_CONVERSATION.iosCapsule
+  const press = title.onPress
+  const typing = title.typing != null && title.typing !== false
+  const subtitle = typing || (title.subtitle != null && title.subtitle !== false)
+  const statusLine = { fontSize: c.status, lineHeight: c.statusLine }
+  const dotsIn = TYPING_DOTS.centers[0] - TYPING_DOTS.max / 2
+  const status = typing ? (
+    <View style={styles.startTyping}>
+      <View style={{ width: TYPING_DOTS.width, height: c.statusLine, marginStart: -dotsIn }}>
+        <View style={{ position: "absolute", top: (c.statusLine - TYPING_DOTS.height) / 2 }}>
+          <TypingDots color={textColor(theme, "accent")} still={theme.reducedMotion} />
+        </View>
+      </View>
+      <Text numberOfLines={1} color="accent" style={[statusLine, styles.conversationName]}>
+        {title.typing === true ? "typing" : title.typing}
+      </Text>
+    </View>
+  ) : (
+    <Text numberOfLines={1} color={theme.colors.labelSecondary} style={statusLine}>
+      {title.subtitle}
+    </Text>
+  )
+  return (
+    <Pressable {...role} onPress={press} disabled={!press} style={styles.capsuleTitle}>
+      <Glass radius={c.capsule / 2} interactive={!!press} refract style={{ minHeight: c.capsule, maxWidth: "100%", alignSelf: "center" }}>
+        <View style={[styles.telegramTitle, { minHeight: c.capsule, paddingStart: c.avatarStart, paddingEnd: c.end }]}>
+          {avatarAt(title.avatar, c.avatar)}
+          <View style={[styles.conversationName, styles.startLines, { marginStart: c.gap }]}>
+            <Text numberOfLines={1} weight="semibold" style={{ fontSize: c.name, lineHeight: subtitle ? c.nameLine : 22 }}>
+              {title.children}
+            </Text>
+            {subtitle ? (
+              <SwapLine id={typing ? "typing" : "status"} still={theme.reducedMotion} start>
+                {status}
+              </SwapLine>
+            ) : null}
+          </View>
+        </View>
+      </Glass>
     </Pressable>
   )
 }
@@ -1100,7 +1158,7 @@ function ToolbarRoot({
   const avatarPlacement = title?.props.avatarPlacement ?? "top"
   const avatarOnTop = conversation && avatarPlacement === "top"
   // A picture from the start sets the title from the start on iOS too
-  const titleAlign = titleAlignProp ?? (plain || (conversation && (theme.isAndroid || avatarPlacement === "start")) ? "start" : "center")
+  const titleAlign = titleAlignProp ?? (plain || (conversation && (theme.isAndroid || avatarPlacement === "start" || avatarPlacement === "capsule")) ? "start" : "center")
   const bar = { placement, plain }
   // Android's bars keep their title in the row: no large title
   const large = top && titleStyle === "large" && !theme.isAndroid
@@ -2099,6 +2157,8 @@ const styles = StyleSheet.create({
   startLines: { minWidth: 0 },
   // Android's Telegram capsule: no wider than the bar's middle, its words cut short in it
   telegramTitle: { flexDirection: "row", alignItems: "center", maxWidth: "100%", overflow: "hidden" },
+  // The capsule hugs the picture and the lines, in the middle of the room the title takes
+  capsuleTitle: { maxWidth: "100%", alignSelf: "center", alignItems: "center" },
   swapLeaving: { position: "absolute", top: 0, start: 0, end: 0, alignItems: "center" },
   endAvatar: { alignItems: "center", justifyContent: "center" },
   conversationRow: { flexDirection: "row", alignItems: "center", minWidth: 0 },

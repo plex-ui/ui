@@ -64,7 +64,8 @@ const token = (theme: Theme, name: string) => (theme.isAndroid ? `${name}-androi
  * as `--section-heading-letter-spacing` says),
  * 32 under the section before it and 12 over its content (`--section-heading-space-before`, `--section-heading-space-after`,
  * and `-android` on Android), to what the content shows when it says the room it keeps inside its frame (`contentInsets`). With `onPress` it opens the whole collection, a chevron after the title (Material's on
- * Android). Announced as a header, or as a button when it opens something.
+ * Android), its middle on the capitals' middle in the system face and in a brand's (`--font-metrics-<family>`). Announced
+ * as a header, or as a button when it opens something.
  */
 export function SectionHeading({ children, onPress, chevron = onPress != null, trailing, first = false, contentInsets, accessibilityLabel, testID, style }: SectionHeadingProps) {
   const theme = useTheme()
@@ -101,19 +102,19 @@ export function SectionHeading({ children, onPress, chevron = onPress != null, t
       {children}
     </Text>
   )
-  // The chevron right after the words, on the title's line, in the secondary label: iOS's own, and on Android Material's
-  // chevron_right (24, its glyph 8 in from its start, so it stands 8 after the words), as Native Android keeps iOS's
-  // structure with the platform's control
+  // The chevron right after the words, on the title's (last) line, in the secondary label: iOS's own, and on Android
+  // Material's chevron_right (24, its glyph 8 in from its start, so it stands 8 after the words), as Native Android keeps
+  // iOS's structure with the platform's control. Its middle on the capitals' middle, as iOS sets a symbol beside words,
+  // not on the line box's: a brand's display face may set its capitals high in the line (its metrics as the theme reads
+  // them, a brand saying its face's with `--font-metrics-<family>`)
+  const titleFamily = face?.fontFamily ?? (theme.font(weight).fontFamily as string | undefined)
+  const capMiddle = theme.capInset({ fontSize, lineHeight, fontFamily: titleFamily }) + theme.capHeight({ fontSize, fontFamily: titleFamily }) / 2
   const mark = chevron ? (
-    android ? (
+    <View style={[styles.mark, { height: lineHeight, transform: [{ translateY: capMiddle - lineHeight / 2 }] }, android ? null : styles.chevron]}>
       <View style={mirrored(rtl)}>
-        <MaterialChevronRight size={24} color={theme.colors.labelSecondary} />
+        {android ? <MaterialChevronRight size={24} color={theme.colors.labelSecondary} /> : <ChevronRightMd size={20} color={theme.colors.labelSecondary} />}
       </View>
-    ) : (
-      <View style={[styles.chevron, mirrored(rtl)]}>
-        <ChevronRightMd size={20} color={theme.colors.labelSecondary} />
-      </View>
-    )
+    </View>
   ) : null
   const words = (
     <View style={styles.words}>
@@ -157,6 +158,8 @@ const styles = StyleSheet.create({
   words: { flexDirection: "row", alignItems: "center", flexShrink: 1, minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
   chevron: { marginStart: 4 },
+  // The line's height at the words' foot: on the last line, the row no taller for it
+  mark: { alignSelf: "flex-end", justifyContent: "center" },
   trailing: { flexShrink: 0 },
   pressed: { opacity: 0.5 },
   reach: { position: "absolute", left: 0, right: 0, top: -REACH, bottom: -REACH },

@@ -903,7 +903,8 @@ for (const platform of ["ios", "android"] as const) {
 for (const platform of ["android", "ios"] as const) {
   test(`a system prompt's permission draws its group's Material icon on Android, none on iOS (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
-    for (const [permission, start] of [["notifications", "M200-200q-17"], ["location", "M480-107q-14"]] as const) {
+    const starts = { notifications: "M200-200q-17", location: "M480-107q-14", camera: "M480-260q75" } as const
+    for (const [permission, start] of Object.entries(starts) as [keyof typeof starts, string][]) {
       await page.getByTestId(`open-permission-${permission}`).scrollIntoViewIfNeeded()
       await page.getByTestId(`open-permission-${permission}`).click()
       const dialog = page.getByRole("alertdialog")
@@ -913,7 +914,7 @@ for (const platform of ["android", "ios"] as const) {
         await expect(icon).toHaveCount(1)
         await expect.poll(async () => Math.round((await icon.locator("xpath=ancestor::*[local-name()='svg'][1]").boundingBox())!.width)).toBe(32)
         // Nothing else stands for it: no other permission's icon
-        await expect(dialog.locator(`path[d^="${permission === "location" ? "M200-200q-17" : "M480-107q-14"}"]`)).toHaveCount(0)
+        for (const [other, its] of Object.entries(starts)) if (other !== permission) await expect(dialog.locator(`path[d^="${its}"]`)).toHaveCount(0)
       } else {
         await expect(icon).toHaveCount(0)
       }
@@ -1191,14 +1192,14 @@ for (const scheme of ["light", "dark"] as const) {
   })
 }
 
-// A tour's popover tip with a spotlight: the platform's dim over the screen (iOS's alert dim, Material's scrim) with a
+// A tour's popover tip with a spotlight: a tour's dim over the screen (40% by day, 50% at night, both platforms) with a
 // hole round each control it explains, following them; a tap on the dim or in a hole closes it, or with `reach` a tap
 // in a hole runs its control; the tip's shadow faint over the dim
 for (const platform of ["ios", "android"] as const) {
   test(`a popover tip's spotlight dims the screen round its controls, follows them and closes on the dim (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-spotlight").scrollIntoViewIfNeeded()
-    const dim = page.getByTestId("spotlight-tip-spotlight").locator("path")
+    const dim = page.getByTestId("spotlight-tip-spotlight").locator("path").first()
     const holes = async () => {
       const d = (await dim.getAttribute("d"))!
       return d.split("M").slice(1).map((part) => part.match(/^([\d.-]+) ([\d.-]+)/)!.slice(1).map(Number))
@@ -1219,9 +1220,18 @@ for (const platform of ["ios", "android"] as const) {
     }
     await page.getByTestId("open-spotlight").click()
     await expect(dim).toHaveCount(1)
-    expect(await dim.getAttribute("fill")).toBe(platform === "ios" ? "rgba(0, 0, 0, 0.2)" : "rgba(0, 0, 0, 0.32)")
+    // A tour's own dim, one strength on both platforms: 40% by day
+    expect(await dim.getAttribute("fill")).toBe("rgba(0, 0, 0, 0.4)")
     expect((await dim.getAttribute("fill-rule")) ?? (await dim.getAttribute("fillRule"))).toBe("evenodd")
     await expect(expectHoles).toPass({ timeout: 3000 })
+    // Each hole's room a ring of the tip's own surface round its control (the owner's), an opaque color
+    const rings = page.getByTestId("spotlight-tip-spotlight").locator("path")
+    await expect(rings).toHaveCount(3)
+    for (const index of [1, 2]) {
+      const ring = await rings.nth(index).getAttribute("fill")
+      expect(ring).not.toBe("rgba(0, 0, 0, 0.4)")
+      expect(ring).toMatch(/^(#[0-9a-fA-F]{6}|rgb\()/)
+    }
     // The tip's shadow faint over the dim
     const tip = page.getByTestId("spotlight-tip").getByRole("dialog")
     const shadows = await tip.evaluate((node) => [node, ...node.querySelectorAll<HTMLElement>("*")].map((one) => `${getComputedStyle(one).filter} ${getComputedStyle(one).boxShadow}`).join(" "))
@@ -1247,12 +1257,49 @@ for (const platform of ["ios", "android"] as const) {
     await expect(page.getByTestId("spotlight-tip-spotlight-hole-1")).toHaveCount(1)
     // A hole is a touch target out of the tab order (its control is the one to reach)
     expect(await page.getByTestId("spotlight-tip-spotlight-hole-1").getAttribute("tabindex")).toBeNull()
+    // A press dragged out of the hole and let go there is taken back, as a Pressable's
+    await page.mouse.move(like.x + like.width / 2, like.y + like.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(like.x + like.width / 2, like.y - 80, { steps: 4 })
+    await page.mouse.up()
+    await expect(page.getByTestId("spotlight-last")).toHaveText("none")
     await page.mouse.click(like.x + like.width / 2, like.y + like.height / 2)
     await expect(page.getByTestId("spotlight-last")).toHaveText("like")
     const pass = (await page.getByTestId("spotlight-pass").boundingBox())!
     await page.mouse.click(pass.x + pass.width / 2, pass.y + pass.height / 2)
     await expect(page.getByTestId("spotlight-last")).toHaveText("pass")
     await expect(dim).toHaveCount(1)
+  })
+
+  // At night a tour's dim is 70%, the tip a level up on the elevated surface and its rings of it, so the page steps
+  // back and the tip and the lit controls read (the owner's)
+  test(`at night a tour's dim is 70% and its tip stands on the elevated surface, the rings with it (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "dark", screen: "probes" })
+    await page.getByTestId("open-spotlight").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-spotlight").click()
+    const paths = page.getByTestId("spotlight-tip-spotlight").locator("path")
+    await expect(paths).toHaveCount(3)
+    expect(await paths.first().getAttribute("fill")).toBe("rgba(0, 0, 0, 0.7)")
+    const ring = await paths.nth(1).getAttribute("fill")
+    const look = await page.getByTestId("spotlight-tip").getByRole("dialog").evaluate((node, ring) => {
+      const probe = document.createElement("div")
+      document.body.appendChild(probe)
+      const css = (value: string) => {
+        probe.style.color = ""
+        probe.style.color = value
+        return getComputedStyle(probe).color
+      }
+      const fills = [node, ...node.querySelectorAll<HTMLElement | SVGElement>("*")].flatMap((one) => [getComputedStyle(one).backgroundColor, one.getAttribute("fill") ?? ""]).filter((one) => one && one !== "none" && one !== "rgba(0, 0, 0, 0)").map(css)
+      const out = { ring: css(ring!), fills }
+      probe.remove()
+      return out
+    }, ring)
+    // The rings are the tip's own surface, the elevated one, opaque
+    expect(look.ring).toMatch(/^rgb\(/)
+    if (platform === "android") expect(look.fills).toContain(look.ring)
+    // Lighter than the grouped card it stood on before, so it reads on the dimmed page
+    const light = (color: string) => color.match(/[\d.]+/g)!.slice(0, 3).map(Number).reduce((sum, one) => sum + one, 0)
+    expect(light(look.ring)).toBeGreaterThan(3 * 40)
   })
 }
 
@@ -1275,6 +1322,8 @@ for (const platform of ["android", "ios"] as const) {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
     await expect(page.getByTestId("person-picture")).toHaveText(platform === "android" ? "46" : "40")
+    // The row's description and a person row's status type, for parts set in their words' flow
+    await expect(page.getByTestId("list-types")).toHaveText(platform === "android" ? "13/15.2 15/20 14/20" : "15/20 15/20 15/20")
     const person = await rowParts(page, "row-person")
     const member = await rowParts(page, "row-member")
     if (platform === "ios") {
@@ -1393,4 +1442,81 @@ test("Android's tab bar accessory is 48 tall and as wide as the tabs' row, as iO
     expect(spans.accessory[0]).toBeCloseTo(spans.row[0], 0)
     expect(spans.accessory[1]).toBeCloseTo(spans.row[1], 0)
   }
+})
+
+// iOS's conversation title as Android's (`avatarPlacement="capsule"`): one glass capsule of 44 hugging the picture 36
+// 4 in and the name 17 semibold over its 12 status, in the middle of the room between Back and More
+test("iOS's capsule title: one glass capsule of 44 between Back and More, the picture 36 4 in, 17 semibold over 12", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "chat" })
+  const bar = page.getByTestId("chat-bar-capsule")
+  await bar.scrollIntoViewIfNeeded()
+  const look = await bar.evaluate((root) => {
+    const name = [...root.querySelectorAll<HTMLElement>("div, span")].find((node) => node.textContent === "Lake trip" && node.children.length === 0)!
+    const status = [...root.querySelectorAll<HTMLElement>("div, span")].find((node) => node.textContent === "3 members" && node.children.length === 0)!
+    let capsule = name.parentElement as HTMLElement
+    while (capsule && getComputedStyle(capsule).borderTopLeftRadius !== "22px") capsule = capsule.parentElement as HTMLElement
+    const buttons = [...root.querySelectorAll<HTMLElement>('[role="button"]')].map((button) => button.getBoundingClientRect())
+    const box = capsule.getBoundingClientRect()
+    const picture = [...capsule.querySelectorAll<HTMLElement>("div")].map((node) => node.getBoundingClientRect()).find((r) => Math.round(r.width) === 36 && Math.round(r.height) === 36)
+    return {
+      box: { x: box.x, width: box.width, height: box.height },
+      back: buttons[0].right,
+      more: buttons[buttons.length - 1].left,
+      picture: picture ? picture.x - box.x : null,
+      name: { size: getComputedStyle(name).fontSize, semibold: getComputedStyle(name).fontWeight === "600" || getComputedStyle(name).fontFamily.includes("SemiBold"), right: name.getBoundingClientRect().right },
+      status: getComputedStyle(status).fontSize,
+    }
+  })
+  expect(Math.round(look.box.height)).toBe(44)
+  expect(look.picture).toBeCloseTo(4, 0)
+  expect(look.name.size).toBe("17px")
+  expect(look.name.semibold).toBe(true)
+  expect(look.status).toBe("12px")
+  // Hugging its lines (14 after the name), in the middle of the room between the items
+  expect(look.box.x + look.box.width - look.name.right).toBeCloseTo(14, 0)
+  expect(look.box.width).toBeLessThan(look.more - look.back - 20)
+  expect(look.box.x + look.box.width / 2).toBeCloseTo((look.back + look.more) / 2, 0)
+})
+
+// Android's stepped slider as Telegram's SlideChooseView in its cell: 74 tall, a 6 dot at each step on a 2 line 48 under
+// the cell's top, the first and last 25 in (22 and the dot's half), the words 22 in, the chosen one in the accent's words
+test("Android's stepped slider is Telegram's: a cell of 74, 6 dots on a 2 line 48 under its top, 25 in, the chosen word in the accent", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const cell = page.getByTestId("timer")
+  await cell.scrollIntoViewIfNeeded()
+  const look = await cell.evaluate((root) => {
+    const box = root.getBoundingClientRect()
+    const dots = [...root.querySelectorAll<HTMLElement>('[data-testid="slider-step-dot"]')].map((dot) => dot.getBoundingClientRect())
+    const lines = [...root.querySelectorAll<HTMLElement>('[data-testid="slider-step-line"]')].map((line) => line.getBoundingClientRect())
+    const thumb = root.querySelector<HTMLElement>('[data-testid="slider-thumb"]')!.getBoundingClientRect()
+    const word = (text: string) => {
+      const nodes = [...root.querySelectorAll<HTMLElement>("div, span")].filter((node) => node.textContent === text && node.children.length === 0)
+      return nodes.map((node) => ({ box: node.getBoundingClientRect(), color: getComputedStyle(node).color, opacity: getComputedStyle(node.parentElement as Element).opacity }))
+    }
+    return { box: { x: box.x, y: box.y, width: box.width, height: box.height }, dots, lines, thumb, off: word("Off"), last: word("1m"), chosen: word("3s") }
+  })
+  expect(look.box.height).toBeCloseTo(74, 0)
+  expect(look.dots).toHaveLength(5)
+  expect(look.lines).toHaveLength(4)
+  for (const dot of look.dots) {
+    expect(dot.width).toBeCloseTo(6, 0)
+    expect(dot.y + dot.height / 2 - look.box.y).toBeCloseTo(48, 0)
+  }
+  for (const line of look.lines) expect(line.height).toBeCloseTo(2, 0)
+  expect(look.dots[0].x + 3 - look.box.x).toBeCloseTo(25, 0)
+  expect(look.box.x + look.box.width - (look.dots[4].x + 3)).toBeCloseTo(25, 0)
+  // Broken 2 either side of a dot (3 more beside the chosen one's thumb)
+  expect(look.lines[2].x - (look.dots[2].x + 6)).toBeCloseTo(2, 0)
+  // The thumb 12 on the chosen step (1)
+  expect(look.thumb.width).toBeCloseTo(12, 0)
+  expect(look.thumb.x + 6).toBeCloseTo(look.dots[1].x + 3, 0)
+  // The end words 22 in from the cell's sides
+  expect(look.off[0].box.x - look.box.x).toBeCloseTo(22, 0)
+  expect(look.box.x + look.box.width - (look.last[0].box.x + look.last[0].box.width)).toBeCloseTo(22, 0)
+  // The chosen word's accent copy shows, the others' not
+  const shown = (copies: typeof look.chosen) => copies.filter((copy) => copy.opacity !== "0").map((copy) => copy.color)
+  expect(new Set(shown(look.chosen)).size).toBe(2)
+  // A List's footer stands under the cell
+  const footer = (await page.getByTestId("timer-list").getByText("The photo goes once it has been seen this long").boundingBox())!
+  expect(footer.y).toBeGreaterThanOrEqual(look.box.y + look.box.height - 0.5)
 })

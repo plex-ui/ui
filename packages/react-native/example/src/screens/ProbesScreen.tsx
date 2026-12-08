@@ -158,6 +158,7 @@ export function ProbesScreen() {
   // Inline tips one after another in one place, as a tour: the welcome, the next, then none
   // A slider that is a List's row, as Settings' Balance
   const [balance, setBalance] = useState(0)
+  const [timer, setTimer] = useState(1)
   const [theme, setTheme] = useState("Light")
   // Selects at a row's end: the picks written as labels, options in groups, and the pickers in a sheet
   const [alerts, setAlerts] = useState(["messages"])
@@ -236,6 +237,20 @@ export function ProbesScreen() {
           value={balance}
           onChange={setBalance}
           testID="balance"
+        />
+      </List>
+      {/* A stepped slider with a word at each step, a List's row with its footer: Telegram's SlideChooseView on Android */}
+      <List header="Set timer" footer="The photo goes once it has been seen this long" testID="timer-list">
+        <Slider
+          min={0}
+          max={4}
+          step={1}
+          ticks
+          marks={["Off", "3s", "10s", "30s", "1m"].map((label, value) => ({ value, label }))}
+          value={timer}
+          onChange={setTimer}
+          aria-label="Timer"
+          testID="timer"
         />
       </List>
       <ListStack gap={10} testID="stack">
@@ -2987,12 +3002,13 @@ function PermissionPromptProbe() {
     <View>
       <Button color="secondary" variant="soft" onPress={() => setPermission("notifications")} testID="open-permission-notifications">Notifications permission</Button>
       <Button color="secondary" variant="soft" onPress={() => setPermission("location")} testID="open-permission-location">Location permission</Button>
+      <Button color="secondary" variant="soft" onPress={() => setPermission("camera")} testID="open-permission-camera">Camera permission</Button>
       <Dialog
         open={permission != null}
         onOpenChange={(open) => (open ? null : setPermission(null))}
         variant="system"
         permission={permission ?? undefined}
-        title={permission === "location" ? "Allow Plex to access this device's location?" : "Allow Plex to send you notifications?"}
+        title={permission === "location" ? "Allow Plex to access this device's location?" : permission === "camera" ? "Allow Plex to take pictures and record video?" : "Allow Plex to send you notifications?"}
         actions={[
           { label: "Allow", testID: "permission-allow" },
           { label: "Don't allow", variant: "cancel", testID: "permission-deny" },
@@ -4008,6 +4024,23 @@ function SectionHeadingProbe() {
       <ThemeProvider brand={{ tokens: { "--section-heading-font-family": "Georgia" } }}>
         <SectionHeading testID="heading-brand">In the brand's face</SectionHeading>
       </ThemeProvider>
+      {/* A display face whose capitals stand high in a tight line: the chevron on the capitals' middle, not the line's */}
+      <ThemeProvider
+        brand={{
+          tokens: {
+            "--section-heading-font-family": "Georgia",
+            "--font-metrics-georgia": "0.917 0.219 0.692",
+            "--section-heading-font-size": "24px",
+            "--section-heading-line-height": "26.4px",
+            "--section-heading-font-size-android": "24px",
+            "--section-heading-line-height-android": "26.4px",
+          },
+        }}
+      >
+        <SectionHeading onPress={() => setOpened((count) => count + 1)} testID="heading-brand-opens">
+          Connections
+        </SectionHeading>
+      </ThemeProvider>
       <Text variant="footnote" color="secondary" testID="heading-state">{`Opened ${opened}`}</Text>
     </View>
   )
@@ -4301,7 +4334,7 @@ function GlintHidden() {
  * an Android row, its words 60 in; the sheet's dim, the platform's record red
  */
 function PersonRowsProbe() {
-  const { personPicture } = useListMetrics()
+  const { personPicture, descriptionType, statusType } = useListMetrics()
   return (
     <View style={{ gap: 12 }}>
       <List testID="person-rows">
@@ -4312,6 +4345,7 @@ function PersonRowsProbe() {
         <ListItem label="Muted" trailing={<Checkbox defaultChecked accessibilityLabel="Muted" />} testID="row-check-leads" />
       </List>
       <Text testID="person-picture">{`${personPicture}`}</Text>
+      <Text testID="list-types">{[descriptionType, statusType.person, statusType.member].map((type) => `${type.fontSize}/${type.lineHeight}`).join(" ")}</Text>
       <SheetScrimLine />
       <Badge color="record" variant="solid" testID="badge-record">
         REC 0:12

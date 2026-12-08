@@ -185,9 +185,9 @@ function WiredContextMenuTrigger({ children, style, radius, outline, shape = "ca
     <View
       ref={copy ? undefined : (next: unknown) => setTarget(next as Measurable | null, preview, { radius, shape, outline })}
       collapsable={false}
-      // On iOS the element hides under its lifted preview while the menu is open, so it is not drawn twice; Android
-      // keeps it lit in its place
-      style={[{ opacity: open && measured && !theme.isAndroid ? 0 : 1 }, style]}
+      // The element hides under its lifted preview while the menu is open, so it is not drawn twice; Android lifts an
+      // element that draws its own shape (a message) and keeps any other lit in its place
+      style={[{ opacity: open && measured && (!theme.isAndroid || shape === "element") ? 0 : 1 }, style]}
       {...(web
         ? {
             onContextMenu: (event: { preventDefault: () => void }) => {
@@ -233,8 +233,11 @@ function WiredContextMenuContent(props: ContextMenuContentProps) {
   const half = (anchor?.height ?? 60) / 2
   const radius = Math.min(look.radius ?? theme.length("--context-menu-preview-radius", 30), half)
   if (theme.isAndroid) {
-    // Android: Telegram's popup under the element at its end, 200 wide at the least, the screen dimmed 20% around it
-    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 }, outline: look.outline?.(anchor) ?? undefined } : null} cover={false} hold accessory={accessory} onClose={() => setOpen(false)} />
+    // Android: Telegram's popup under the element at its end, 200 wide at the least, the screen dimmed 20% around it; an
+    // element that draws its own shape (a message) lifts as on iOS, its copy over the blurred dim, the bar over it and
+    // the popup under it, moved up together to fit (the owner's)
+    const lift = look.shape === "element" ? { preview, radius, bare: true } : undefined
+    return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} row={anchor ? { box: anchor, radius: { top: look.radius ?? 0, bottom: look.radius ?? 0 }, outline: look.outline?.(anchor) ?? undefined } : null} cover={false} hold context={lift} accessory={accessory} onClose={() => setOpen(false)} />
   }
   return <MenuSurface {...props} check={check} open={open && measured && anchor != null} anchor={anchor} context={{ preview, radius, bare: look.shape === "element" }} accessory={accessory} onClose={() => setOpen(false)} />
 }
