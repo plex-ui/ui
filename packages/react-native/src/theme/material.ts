@@ -217,23 +217,45 @@ function adaptHSV(r: number, g: number, b: number, sat: number, val: number): [n
 }
 
 /**
- * Android's clear control over a colour (a header of a colour of its own), as Telegram's profile header buttons
- * (ProfileActivity's ProfileButtonsGlass): the colour under it adapted as PeerColorActivity.adaptProfileEmojiColor does
- * (saturation +0.5, brightness +0.28 on a dark colour, its perceived brightness under 0.2, else -0.28) and laid at 15%
- * over it; `pressed` the press layer of the same colour over that fill, which takes it to 25%; its glyph white, black
- * where the circle comes out light (perceived brightness over 0.72). None where the colour cannot be read.
+ * Android's clear control over a colour of the screen's own, as Telegram's profile header buttons over the header's own
+ * colour (ProfileActivity.TopView, no peer colour; ProfileButtonsGlass's flat fill): over a light colour (its perceived
+ * brightness over 0.8) a white circle; over a dark one (under 0.2) the colour lifted (adaptHSV +0.02, +0.25) at 35%;
+ * between, the colour adapted as PeerColorActivity.adaptProfileEmojiColor does (saturation +0.5, brightness +0.28 on a
+ * dark colour, else -0.28) at 15%. `strength` raises the alpha of the last two (a brand's
+ * `--mobile-glass-clear-over-alpha-android`, as a contrast token). `pressed` is the press layer of the same colour over
+ * the fill, 10 points deeper; its glyph white, black where the circle comes out light (over 0.72). `rim` is the edge of
+ * Telegram's glass where it catches the light (BlurredBackgroundColorProviderThemed's strokes, 0.55dp): white at 16%
+ * along the top and 8% along the bottom over a darker colour (under 0.721), white with the glass's shadow over a
+ * lighter one. None where the colour cannot be read.
  */
-export function androidClearOver(color: string): { fill: string; pressed: string; label: string } | undefined {
+export function androidClearOver(color: string, strength?: number): { fill: string; pressed: string; label: string; rim: string } | undefined {
   const c = channels(color)
   if (!c) return undefined
-  const dark = perceived(c[0], c[1], c[2]) < 0.2
-  const [r, g, b] = adaptHSV(c[0], c[1], c[2], 0.5, dark ? 0.28 : -0.28)
-  const mixed = [0, 1, 2].map((i) => Math.round([r, g, b][i] * 0.15 + c[i] * 0.85))
+  const brightness = perceived(c[0], c[1], c[2])
+  const light = brightness > 0.8
+  const dark = brightness < 0.2
+  const [r, g, b] = light ? [255, 255, 255] : dark ? adaptHSV(c[0], c[1], c[2], 0.02, 0.25) : adaptHSV(c[0], c[1], c[2], 0.5, perceived(c[0], c[1], c[2]) < 0.2 ? 0.28 : -0.28)
+  const own = light ? 1 : dark ? 0.35 : 0.15
+  const alpha = light || strength == null || !isFinite(strength) ? own : Math.max(own, Math.min(1, strength))
+  // The press: the colour 10 points deeper, its layer over the fill
+  const deeper = Math.min(1, alpha + 0.1)
+  const layer = alpha >= 1 ? 0.1 : (deeper - alpha) / (1 - alpha)
+  const mixed = [0, 1, 2].map((i) => Math.round([r, g, b][i] * alpha + c[i] * (1 - alpha)))
+  const rim =
+    brightness < 0.721
+      ? "inset 0 0.55px 0 rgba(255, 255, 255, 0.157), inset 0 -0.55px 0 rgba(255, 255, 255, 0.078)"
+      : `inset 0 0.55px 0 #FFFFFF, inset 0 -0.55px 0 #FFFFFF, ${elevationShadow.glass}`
   return {
-    fill: `rgba(${r}, ${g}, ${b}, 0.15)`,
-    pressed: `rgba(${r}, ${g}, ${b}, 0.118)`,
+    fill: alpha >= 1 ? `rgb(${r}, ${g}, ${b})` : `rgba(${r}, ${g}, ${b}, ${alpha})`,
+    pressed: light ? "rgba(0, 0, 0, 0.1)" : `rgba(${r}, ${g}, ${b}, ${Math.round(layer * 1000) / 1000})`,
     label: perceived(mixed[0], mixed[1], mixed[2]) > 0.72 ? "#000000" : "#FFFFFF",
+    rim,
   }
+}
+
+/** `androidClearOver` with a brand's strength (`--mobile-glass-clear-over-alpha-android`, 0 to 1). */
+export function androidClearOverOf(theme: Theme, color: string) {
+  return androidClearOver(color, theme.length("--mobile-glass-clear-over-alpha-android", NaN))
 }
 
 /**

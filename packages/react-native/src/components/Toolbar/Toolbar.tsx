@@ -26,7 +26,7 @@ import { TYPING_DOTS, TypingDots } from "../../internal/TypingDots"
 import ChevronRightMd from "../../icons/plex/ChevronRightMd"
 import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { curves } from "../../internal/motion"
-import { androidClearFill, androidClearOver, divider, withAlpha } from "../../theme/material"
+import { androidClearFill, androidClearOverOf, divider, withAlpha } from "../../theme/material"
 import { textOf } from "../../internal/children"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
@@ -100,9 +100,11 @@ export type ToolbarProps = ViewProps & {
   canvasColor?: string
   /**
    * Android: the colour the bar stands over (a header or a page of a colour of its own). Its clear controls
-   * (`mobileMaterial="clear"`, a clear Toolbar.Group) are Telegram's profile header buttons: that colour, more saturated
-   * and darker (lighter over a dark one), at 15% over it, their glyphs white, black over a light colour. Unset (a photo
-   * or a video under the bar), their dark circle. iOS's clear glass shows what is under it itself.
+   * (`mobileMaterial="clear"`, a clear Toolbar.Group) are Telegram's profile header buttons over the header's own
+   * colour: white over a light colour, the colour lifted at 35% over a dark one, between them more saturated and darker
+   * at 15%, their glyphs white, black over a light colour. With content scrolled under the bar they go over to the bar's
+   * glass and its ink, as Telegram's header buttons go over to its simple screens' glass. Unset (a photo or a video
+   * under the bar), their dark circle. iOS's clear glass shows what is under it itself.
    */
   overColor?: string
   /** Pads the bar for the status bar or the home indicator. @default true */
@@ -253,9 +255,11 @@ function AndroidGroup({ item, children, style, onLayout, ...rest }: ViewProps & 
   const barGlass = useAndroidGlass("bar", item.canvas)
   // Clear, Android has no glass: the clear button's dark fill, black at 50% (over a light blur on the web); over a
   // colour (`overColor`), the colour lifted, as Telegram's header buttons
-  const over = item.material ? androidClearOver(item.overColor ?? "") : undefined
-  const clearStyle = useAndroidClear(item.material != null && !over, item.material === "clear-light")
-  const glass = item.material ? [{ backgroundColor: over?.fill ?? clearFill(theme, item.material) }, clearStyle] : barGlass
+  // Over a colour with content scrolled under the bar the capsule goes over to the bar's glass, as a clear circle does
+  const material = item.raised && item.overColor ? undefined : item.material
+  const over = material ? androidClearOverOf(theme, item.overColor ?? "") : undefined
+  const clearStyle = useAndroidClear(material != null && !over, material === "clear-light")
+  const glass = material ? [{ backgroundColor: over?.fill ?? clearFill(theme, material) }, clearStyle, over ? ({ boxShadow: over.rim } as ViewStyle) : null] : barGlass
   const [width] = useState(() => new Animated.Value(0))
   const [opacity] = useState(() => new Animated.Value(1))
   const filled = useRef<boolean | null>(null)
@@ -380,12 +384,13 @@ function ToolbarLabel({ children, style, ...rest }: ToolbarLabelProps) {
   const theme = useTheme()
   const item = useContext(BarItemContext)
   // In a group of clear glass, the clear glass's label
-  const over = theme.isAndroid && item?.inGroup && item.material ? androidClearOver(item.overColor ?? "") : undefined
+  const material = theme.isAndroid && item?.raised && item.overColor ? undefined : item?.material
+  const over = theme.isAndroid && item?.inGroup && material ? androidClearOverOf(theme, item.overColor ?? "") : undefined
   const clearLabel =
-    item?.inGroup && item.material
+    item?.inGroup && material
       ? over
         ? over.label
-        : item.material === "clear-light"
+        : material === "clear-light"
         ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)")
         : theme.color("--mobile-glass-clear-label", "#f5f5f5")
       : undefined

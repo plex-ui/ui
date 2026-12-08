@@ -848,6 +848,7 @@ export function ProbesScreen() {
       <GroupedToggleProbe />
       <FillStackProbe />
       <ClearOverColourProbe />
+      <BarOverColourProbe />
       <ValueElementProbe />
       <TitledSheetProbe />
       <SystemPromptProbe />
@@ -3013,7 +3014,10 @@ function SystemPromptProbe() {
   )
 }
 
-/** Android's clear control over a colour (Telegram's header buttons), over a light one, and over a photo (no colour). */
+/**
+ * Android's clear control over a colour (Telegram's header buttons): over a mid one, a light one, a photo (no colour),
+ * an orange glow and a dark one.
+ */
 function ClearOverColourProbe() {
   return (
     <View style={{ flexDirection: "row" }}>
@@ -3026,6 +3030,48 @@ function ClearOverColourProbe() {
       <View style={{ backgroundColor: "#5E2B97", padding: 12 }}>
         <IconButton icon={<Share />} mobileMaterial="clear" accessibilityLabel="Share" testID="clear-over-none" />
       </View>
+      <View style={{ backgroundColor: "#F05A35", padding: 12 }}>
+        <IconButton icon={<Share />} mobileMaterial="clear" overColor="#F05A35" accessibilityLabel="Share" testID="clear-over-glow" />
+      </View>
+      <View style={{ backgroundColor: "#1B1540", padding: 12 }}>
+        <IconButton icon={<Share />} mobileMaterial="clear" overColor="#1B1540" accessibilityLabel="Share" testID="clear-over-dark" />
+      </View>
+    </View>
+  )
+}
+
+/**
+ * A soft bar over a page of a colour of its own, its cards scrolled under it: the bar's clear circles over the colour
+ * (Telegram's profile header buttons), over a mid colour (the probe's purple), an orange glow, a dark and a light one.
+ */
+function BarOverColourProbe() {
+  return (
+    <View style={{ gap: 8 }}>
+      {[
+        ["purple", "#5E2B97"],
+        ["glow", "#F05A35"],
+        ["dark", "#1B1540"],
+        ["light", "#F4E3A1"],
+      ].map(([name, colour]) => (
+        <View key={name} style={{ height: 150, backgroundColor: colour, overflow: "hidden" }} testID={`bar-over-${name}`}>
+          <View style={{ position: "absolute", top: 18, left: 16, right: 16, gap: 8 }}>
+            {["Be kind and respectful to everyone here", "Keep what is shared here to yourself"].map((line) => (
+              <View key={line} style={{ backgroundColor: "rgba(255, 255, 255, 0.92)", borderRadius: 16, padding: 14 }}>
+                <Text style={{ color: "#111111" }}>{line}</Text>
+              </View>
+            ))}
+          </View>
+          <Toolbar safeArea={false} background="soft" scrolled canvasColor={colour} overColor={colour} style={{ position: "absolute", top: 0, left: 0, right: 0 }}>
+            <Toolbar.Leading>
+              <NavigationButton action="back" mobileMaterial="clear" testID={`bar-over-${name}-back`} />
+            </Toolbar.Leading>
+            <Toolbar.Title>Rules</Toolbar.Title>
+            <Toolbar.Trailing>
+              <IconButton icon={<Share />} mobileMaterial="clear" accessibilityLabel="Share" />
+            </Toolbar.Trailing>
+          </Toolbar>
+        </View>
+      ))}
     </View>
   )
 }

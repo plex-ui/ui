@@ -10,7 +10,7 @@ import { useAndroidGlass } from "../../internal/BarBackdrop"
 import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { curves } from "../../internal/motion"
-import { accentText, androidClearFill, androidClearOver, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
+import { accentText, androidClearFill, androidClearOverOf, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -63,9 +63,12 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   mobileMaterial?: "glass" | "flat" | "clear" | "clear-light"
   /**
    * Android, with `mobileMaterial="clear"`: the colour the button stands over (a header or a page of a colour of its
-   * own). Its circle is Telegram's profile header button: that colour, more saturated and darker (lighter over a dark
-   * one), at 15% over it, its glyph white, black over a light colour. Unset (a photo or a video under it), the dark
-   * circle. A Toolbar's `overColor` reaches its buttons. iOS's clear glass shows what is under it itself.
+   * own). Its circle is Telegram's profile header button over the header's own colour (`androidClearOver`): white over
+   * a light colour, the colour lifted at 35% over a dark one, between them more saturated and darker at 15%, with the
+   * glass's lit rim; its glyph white, black over a light colour. In a bar with content scrolled under it, it goes over
+   * to the bar's glass and its ink, as Telegram's header buttons go over to its simple screens' glass. Unset (a photo or
+   * a video under it), the dark circle. A Toolbar's `overColor` reaches its buttons. iOS's clear glass shows what is
+   * under it itself.
    */
   overColor?: string
   /** A button as wide and tall: an icon alone. */
@@ -772,16 +775,21 @@ function ButtonBody({
   // Clear glass over a photo, a video or a color: the kit's #f5f5f5 label in both themes, on iOS clear glass and on
   // Android (no glass) a dark circle, black at 50% (60% pressed). A bar's circle or capsule takes it too (a close
   // over a glow, as the Camera's controls stand in clear glass), not an item in a group's capsule, which is the glass
-  const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar?.inGroup
+  // Android over a colour with content scrolled under the bar: Telegram's header buttons go over to the glass of the
+  // simple screens (ProfileButtonsGlass's simple progress, the header become a bar), so they read over what passes
+  // under them: the bar's glass circle and its ink
+  const overColour = overColor ?? bar?.overColor
+  const simple = theme.isAndroid && !!bar?.raised && !!overColour
+  const clear = (mobileMaterial === "clear" || mobileMaterial === "clear-light") && neutral && !bar?.inGroup && !simple
   // In a group's capsule of clear glass (Toolbar.Group's `mobileMaterial`) a neutral item takes the clear label, its
   // press the label at 8% as a group's item does, and selected its fill the label at 16% (a ghost's active fill), so
   // it reads over what is under the glass; the glass is the group's
-  const groupClear = bar?.inGroup && neutral ? (bar.material ?? null) : null
+  const groupClear = bar?.inGroup && neutral && !simple ? (bar.material ?? null) : null
   // Over a bright color (a glow, a light gradient) iOS 26's clear glass turns light and its glyph dark: a white frost
   // (`--mobile-glass-clear-light-background`) and a dark label (`--mobile-glass-clear-light-label`)
   const bright = clear ? mobileMaterial === "clear-light" : groupClear === "clear-light"
   // Android over a colour (`overColor`, a bar's): Telegram's header button, the colour lifted under its own glyph
-  const over = theme.isAndroid && (clear || groupClear != null) ? androidClearOver(overColor ?? bar?.overColor ?? "") : undefined
+  const over = theme.isAndroid && (clear || groupClear != null) ? androidClearOverOf(theme, overColour ?? "") : undefined
   const clearLabel = !clear && !groupClear ? "" : over ? over.label : bright ? theme.color("--mobile-glass-clear-light-label", "rgba(0, 0, 0, 0.85)") : theme.color("--mobile-glass-clear-label", "#f5f5f5")
   // `.glass` under a tint draws its label in the tint itself, not the lighter label a soft button takes in dark (iOS
   // 27.2 Fitness: Plan Preview is #BAFD4F on its glass, the fill of its Done circle)
@@ -1163,7 +1171,7 @@ function ButtonBody({
       android_ripple={
         nativeRipple ? { color: pressLayer, foreground: true, ...(dot ? { borderless: true, radius: dot / 2 } : null) } : undefined
       }
-      style={[body, card ? androidGlass : androidClear, { borderRadius: corners }, scales ? { transform: [{ scale }] } : null, style]}
+      style={[body, card ? androidGlass : androidClear, over && clear ? ({ boxShadow: over.rim } as ViewStyle) : null, { borderRadius: corners }, scales ? { transform: [{ scale }] } : null, style]}
     >
       {glassBody}
       {layer}

@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.179.0 (2026-12-08)
+
+### Changed
+
+- **Android's clear controls over a colour are Telegram's header buttons over the header's own colour** ([Button](/react-native/components/button), [Toolbar](/react-native/components/toolbar)): with `overColor`, a clear circle follows the colour's brightness as Telegram's profile does for its own header: a white circle under a black glyph over a light colour (perceived over 0.8), the colour lifted at 35% over a dark one (under 0.2), and between them the colour more saturated and darker at 15%, as before; each with the glass's lit rim. `--mobile-glass-clear-over-alpha-android` raises the last two. Asked for by a teammate, the owner's.
+- **Android's clear controls over a colour go over to the bar's glass with content under the bar** ([Button](/react-native/components/button), [Toolbar](/react-native/components/toolbar)): once content is scrolled under a bar with `overColor`, its clear circles and a clear `Toolbar.Group` become the bar's glass in its ink, as Telegram's header buttons go over to the glass of its simple screens, so they read over what passes under them instead of fading into it. Asked for by a teammate, the owner's.
+- **Android's soft top edge runs 6 past the bar** ([Toolbar](/react-native/components/toolbar)): the screen's color and the blur under the bar reach 6 past its foot, as Telegram's simple screens give their bar (`ActionBar.setExtraHeight`), so the row's controls stand a little further into the edge.
+
 ## @plexui/react-native 0.178.1 (2026-12-08)
 
 ### Fixed

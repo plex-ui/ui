@@ -258,8 +258,9 @@ export function SoftTopFade({ fill, below, tail, stops }: { fill: string; below:
 }
 
 /**
- * The soft edge under Android's top bar: the content blurred under the whole bar, its blur eased out over the last
- * 32dp, under the screen's color at 160/255 eased out over the last 56dp. Where there is no blur (native, or `blur`
+ * The soft edge under Android's top bar: the content blurred under the whole bar and 6dp past its foot (Telegram's
+ * ActionBar.setExtraHeight on its simple screens), its blur eased out over the last 32dp, under the screen's color at
+ * 160/255 eased out over the last 56dp (BaseFragmentSimpleGlass.createActionBarFadeDrawable). Where there is no blur (native, or `blur`
  * 0), the color alone at 210/255, eased out over the last 48dp, as Android's fallback. Each fade eases with
  * cubic-bezier(0.42, 0, 0.58, 1) in eight steps.
  */
@@ -272,7 +273,7 @@ export function SoftTopEdge({ fill, blur, opacity }: { fill: string; blur: numbe
     const mask = fadeMask(filter ? 56 : 48)
     const blurMask = fadeMask(32)
     return (
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={styles.softTop}>
         {filter ? (
           <Animated.View
             style={[StyleSheet.absoluteFill, { maskImage: blurMask, WebkitMaskImage: blurMask, backdropFilter: filter, WebkitBackdropFilter: filter } as ViewStyle, { opacity }]}
@@ -286,7 +287,7 @@ export function SoftTopEdge({ fill, blur, opacity }: { fill: string; blur: numbe
   }
   const stops = fadeStops(210 / 255, 48).map(([alpha, from]) => `${withAlpha(fill, alpha)} ${from}px`)
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+    <Animated.View pointerEvents="none" style={[styles.softTop, { opacity }]}>
       <View style={{ flex: 1, backgroundColor: withAlpha(fill, 210 / 255) }} />
       <View style={{ height: 48, backgroundImage: `linear-gradient(to bottom, ${stops.join(", ")})` } as ViewStyle} />
     </Animated.View>
@@ -585,3 +586,8 @@ export function TabBarFade({
     </Animated.View>
   )
 }
+
+const styles = StyleSheet.create({
+  // The bar's box and Telegram's 6dp past its foot
+  softTop: { position: "absolute", top: 0, left: 0, right: 0, bottom: -6 },
+})

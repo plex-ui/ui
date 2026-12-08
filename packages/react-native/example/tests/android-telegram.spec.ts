@@ -833,21 +833,60 @@ test("Android's sheet draws Telegram's grip when asked: 36 by 4, 12 under its to
   expect(Math.round(grip.x + grip.width / 2)).toBe(Math.round(frame.x + frame.width / 2))
 })
 
-// Telegram's header buttons over a colour (ProfileButtonsGlass): the colour adapted (saturation +0.5, brightness -0.28,
-// +0.28 on a dark one) at 15% over it, the glyph white, black over a light colour; over a photo the dark tint
-test("Android's clear control over a colour is Telegram's header button: the colour lifted at 15%, its glyph white or black", async ({ page }) => {
+// Telegram's header buttons over the header's own colour (ProfileActivity.TopView, ProfileButtonsGlass's flat fill): a
+// white circle over a light colour (perceived over 0.8), the colour lifted (adaptHSV +0.02, +0.25) at 35% over a dark one
+// (under 0.2), between them the colour adapted (saturation +0.5, brightness -0.28) at 15%; the glyph white, black over
+// a light circle; the glass's lit rim (white at 16% and 8% over a darker colour); over a photo the dark tint
+test("Android's clear control over a colour is Telegram's header button: white, lifted at 35% or adapted at 15% by the colour's brightness", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   await page.getByTestId("clear-over-purple").scrollIntoViewIfNeeded()
   const look = (id: string) =>
-    page.getByTestId(id).evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, glyph: getComputedStyle(node.querySelector("svg path")!).fill }))
+    page.getByTestId(id).evaluate((node) => ({
+      fill: getComputedStyle(node).backgroundColor,
+      glyph: getComputedStyle(node.querySelector("svg path")!).fill,
+      rim: getComputedStyle(node).boxShadow,
+    }))
   const purple = await look("clear-over-purple")
   // #5E2B97 (perceived 0.24): saturation +0.5 to 1, brightness 0.59 - 0.28 = 0.31: rgb(38, 0, 80)
   expect(purple.fill).toBe("rgba(38, 0, 80, 0.15)")
   expect(purple.glyph).toBe("rgb(255, 255, 255)")
+  expect(purple.rim).toContain("inset")
+  expect(purple.rim).toContain("rgba(255, 255, 255, 0.157)")
+  // #F05A35, the glow (0.47): between, at 15%
+  expect((await look("clear-over-glow")).fill).toMatch(/, 0\.15\)$/)
+  // #1B1540 (0.10): lifted, saturation 0.67 + 0.02, brightness 0.25 + 0.25: rgb(52, 39, 128) at 35%
+  const dark = await look("clear-over-dark")
+  expect(dark.fill).toBe("rgba(52, 39, 128, 0.35)")
+  expect(dark.glyph).toBe("rgb(255, 255, 255)")
+  // #F4E3A1 (0.89): a white circle, its glyph black
   const light = await look("clear-over-light")
-  expect(light.fill).toMatch(/, 0\.15\)$/)
+  expect(light.fill).toBe("rgb(255, 255, 255)")
   expect(light.glyph).toBe("rgb(0, 0, 0)")
   expect((await look("clear-over-none")).fill).toBe("rgba(0, 0, 0, 0.5)")
+})
+
+// With content scrolled under a bar over a colour, its clear circles go over to the bar's glass and its ink, as Telegram's
+// header buttons go over to the glass of its simple screens (ProfileButtonsGlass.setSimpleProgress); the soft edge runs
+// 6 past the bar's foot (ActionBar.setExtraHeight on Telegram's simple screens)
+test("Android: over a colour with content scrolled under the bar, its clear circles are the bar's glass in its ink", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").scrollIntoViewIfNeeded()
+  await page.getByTestId("show-late-probes").click()
+  const back = page.getByTestId("bar-over-purple-back")
+  await back.scrollIntoViewIfNeeded()
+  const circle = await back.evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, glyph: getComputedStyle(node.querySelector("svg path")!).fill }))
+  // The bar controls' see-through card at 80%, the ink, not the colour's 15% under a white glyph
+  expect(circle.fill).toMatch(/, 0\.8\)$/)
+  expect(circle.glyph).not.toBe("rgb(255, 255, 255)")
+  // The soft edge: the screen's colour eased out to the bar's foot and 6 past it
+  const edge = await page.getByTestId("bar-over-purple").evaluate((page) => {
+    const bar = page.querySelector('[role="toolbar"]')!
+    const masked = Array.from(bar.querySelectorAll("div")).find((element) => (getComputedStyle(element).maskImage || getComputedStyle(element).webkitMaskImage || "none") !== "none")!
+    const layer = masked.parentElement!.getBoundingClientRect()
+    return { foot: layer.bottom - bar.getBoundingClientRect().bottom, top: layer.top - bar.getBoundingClientRect().top }
+  })
+  expect(edge.foot).toBeCloseTo(6, 1)
+  expect(edge.top).toBeCloseTo(0, 1)
 })
 
 // A row's value given as an element takes the row's value color on Android, as iOS's
