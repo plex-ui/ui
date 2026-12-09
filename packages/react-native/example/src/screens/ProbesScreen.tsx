@@ -4344,8 +4344,9 @@ function GlintHidden() {
 }
 
 /**
- * A group off dims its addons with its value: a button of the reader's own before the number (a phone's country) in a
- * form's row, and a prefix in a framed field, each at the value's 0.5
+ * A group off dims its addons with its value: a button of the reader's own before the number (a phone's country) and
+ * the group's own button after it in a form's row, a prefix in a framed field and in Android's soft (search) field,
+ * each at the value's 0.5, once
  */
 function AddonOffProbe() {
   return (
@@ -4361,10 +4362,19 @@ function AddonOffProbe() {
             </InputGroup.Addon>
             <InputGroup.Addon align="inline-end">
               <InputGroup.Text>mobile</InputGroup.Text>
+              <InputGroup.Button uniform accessibilityLabel="Call">
+                <Phone />
+              </InputGroup.Button>
             </InputGroup.Addon>
           </InputGroup>
         </Field>
       </List>
+      <InputGroup variant="soft" disabled testID="addon-off-soft">
+        <InputGroup.Input defaultValue="anna" />
+        <InputGroup.Addon>
+          <InputGroup.Text>@</InputGroup.Text>
+        </InputGroup.Addon>
+      </InputGroup>
       <InputGroup disabled testID="addon-off-frame">
         <InputGroup.Input defaultValue="12.00" inputMode="decimal" />
         <InputGroup.Addon>
@@ -4391,6 +4401,7 @@ function PersonRowsProbe() {
         <ListItem label="Quiet hours" description="Notifications wait until the morning, then come in one summary with what you missed" testID="row-described-two" />
         <ListItem label="Read receipts" description="Others see when you read" testID="row-described-one" />
         <ListItem label="Muted" trailing={<Checkbox defaultChecked accessibilityLabel="Muted" />} testID="row-check-leads" />
+        <ListItem label="Pinned" controlPlacement="end" trailing={<Checkbox defaultChecked accessibilityLabel="Pinned" />} testID="row-check-end" />
       </List>
       <Text testID="person-picture">{`${personPicture}`}</Text>
       <Text testID="person-frame">{`${personInset} ${personGap}`}</Text>

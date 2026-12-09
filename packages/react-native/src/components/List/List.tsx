@@ -1089,10 +1089,16 @@ export type ListItemProps = {
    * `leadingSize`: on iOS a 40 picture as Settings' Family list sets its people, 16 in from the card's side with 16 over
    * and under it and the name 12 past it, so a one- or two-line row is 72 (`--list-person-picture-inset`,
    * `--list-person-picture-margin-block`, `--list-person-picture-gap`); on Android as Telegram's, `person` its UserCell
-   * (58 tall, the 46 picture 20 in, the name 16 Medium 77 in over a 15 status), `member` a group's ManageChatUserCell
-   * (64 tall, the name 17 over a 14 status). @default "row"
+   * (58 tall, the 46 picture 20 in, the name 16 77 in over a 15 status), `member` a group's ManageChatUserCell
+   * (64 tall, the name 17 over a 14 status); the name in the rows' Regular, as iOS's (Telegram sets it Medium). @default "row"
    */
   layout?: "row" | "message" | "person" | "member"
+  /**
+   * Where a lone checkbox (no words of its own) at a row's end stands on Android: `auto` leads the row with it, as
+   * Android's multi-select rows; `end` keeps it at the end, as a radio and as iOS's, so a list's choices mark in one
+   * place (the owner's). iOS keeps it at the end either way. @default "auto"
+   */
+  controlPlacement?: "auto" | "end"
   /** Under a message row's words: the message's reactions (a ReactionChip.Group), its pictures. */
   footer?: ReactNode
   /**
@@ -1150,6 +1156,7 @@ export function ListItem({
   disabled = false,
   destructive = false,
   layout = "row",
+  controlPlacement = "auto",
   footer,
   unread: fresh = false,
   unreadLabel = "Unread",
@@ -1244,9 +1251,10 @@ export function ListItem({
     !switchRow && !onPress && !atEnd && radios != null && isValidElement(leading) && leading.type === RadioGroup.Item
       ? { kind: "radio" as const, element: leading as ReactElement<RadioGroupItemProps> }
       : null
-  // Android's multi-select row: a lone checkbox (no text of its own) at the end of a row with no symbol leads the row
+  // Android's multi-select row: a lone checkbox (no text of its own) at the end of a row with no symbol leads the row,
+  // unless the row keeps it at the end (`controlPlacement`)
   const checkLeads =
-    theme.isAndroid && atEnd?.kind === "checkbox" && leading == null && atEnd.element.props.label == null && atEnd.element.props.description == null
+    theme.isAndroid && controlPlacement !== "end" && atEnd?.kind === "checkbox" && leading == null && atEnd.element.props.label == null && atEnd.element.props.description == null
   const found = atEnd ?? atStart
   const [controlOwn, setControlOwn] = useState<boolean | "indeterminate">(() => (found && found.kind !== "radio" ? (found.element.props.defaultChecked ?? false) : false))
   const rowName = textOf(label) || undefined
@@ -2384,7 +2392,8 @@ function AndroidContent({
             : { paddingVertical: error != null ? 0 : description != null || below ? 12 : fill ? 17 : 15 },
         ]}
       >
-        <Text color={ink} weight={fresh ? "semibold" : who ? "medium" : undefined} style={who ? { fontSize: who.name, lineHeight: 20 } : styles.androidLabel}>
+        {/* A person's name Regular, as the rows' labels beside it and iOS's (the owner's; Telegram sets it Medium) */}
+        <Text color={ink} weight={fresh ? "semibold" : undefined} style={who ? { fontSize: who.name, lineHeight: 20 } : styles.androidLabel}>
           {label}
         </Text>
         {below ? (

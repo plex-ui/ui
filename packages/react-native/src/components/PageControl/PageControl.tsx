@@ -49,7 +49,7 @@ export type PageControlProps = {
    * that has one, nothing for a dot. It takes the dots' colors, the current page's in full and the others dimmed as
    * the dots are, crossing over with them as the pages move, and stands in the dots' line in either direction. iOS
    * fits it into 12pt, as UIPageControl fits a symbol (read on iOS 27.2: a 12pt slot, the dots' spacing on either
-   * side, the capsule growing round it); Android 10dp. A page with an icon keeps it when current, a pill too.
+   * side, the capsule growing round it), Android's `md` the same (`sm` 10dp). A page with an icon keeps it when current, a pill too.
    */
   indicatorIcon?: (index: number) => ReactNode
   /**
@@ -63,7 +63,8 @@ export type PageControlProps = {
    */
   direction?: "horizontal" | "vertical"
   /**
-   * `md`, the platform's own dots (iOS 8pt 8 apart, Android 5dp 6 apart); `sm`, smaller dots for a control over a
+   * `md`, iOS's dots on both, 8 with 8 apart and the pill 20 (`--page-control-dot-size`, `--page-control-gap`; on
+   * Android `--page-control-dot-size-android`, `--page-control-gap-android`); `sm`, smaller dots for a control over a
    * photo in a card, the same on both: 5 with 4 apart (the pill 14 long), the capsule 16 thick. iOS has one size; `sm`
    * is the kit's, as an app sets smaller indicator images. @default "md"
    */
@@ -100,8 +101,9 @@ export type PageControlMetrics = {
 export function pageControlMetrics(theme: Theme, size: "sm" | "md" = "md"): PageControlMetrics {
   const android = theme.isAndroid
   const small = size === "sm"
-  const dot = small ? 5 : android ? ANDROID_DOT : theme.length("--page-control-dot-size", 8)
-  const gap = small ? 4 : android ? ANDROID_GAP : theme.length("--page-control-gap", 8)
+  // `md` at iOS's measure on both (the owner's: Android's 5dp dots read small beside iOS's), each its token
+  const dot = small ? 5 : android ? theme.length("--page-control-dot-size-android", ANDROID_DOT) : theme.length("--page-control-dot-size", 8)
+  const gap = small ? 4 : android ? theme.length("--page-control-gap-android", ANDROID_GAP) : theme.length("--page-control-gap", 8)
   const padding = small ? 6 : theme.length("--page-control-padding-inline", 12)
   const thickness = small ? 16 : theme.length("--page-control-height", 24)
   const target = android ? 48 : theme.length("--page-control-target-size", 44)
@@ -255,21 +257,22 @@ export function PageControl({
   const dotSize = (kind: PageControlDotSize) =>
     kind === "full"
       ? dot
-      : android
+      : android && small
         ? Math.max(2, dot - (kind === "small" ? 1 : 2))
         : (dot / 8) * (kind === "small" ? theme.length("--page-control-dot-size-small", 6) : theme.length("--page-control-dot-size-smaller", 4))
   const pill = indicator === "pill"
   // A pill: the current page two and a half dots long (14 at `sm`), along the direction
   const pillLength = small ? 14 : dot * 2.5
   // The pages' icons in place of their dots (none for a dot), in a square slot: 12pt on iOS (UIPageControl's
-  // measured symbol, half as wide again as a dot), 10dp on Android (twice its dot, so the icon still reads); a slot at
+  // measured symbol, half as wide again as a dot), on Android's `md` too; 10dp at Android's `sm` (twice its dot, so the
+  // icon still reads); a slot at
   // a window's small and smaller ends shrinks as their dots do. A kit icon draws its glyph in about 20 of its 24, so
   // it is drawn a fifth larger than its slot for its glyph to fill it, as a symbol fills UIPageControl's
   const icons = Array.from({ length: Math.max(0, count) }, (_, index) => {
     const icon = indicatorIcon?.(index)
     return icon == null || icon === false ? null : icon
   })
-  const iconSlot = android ? dot * 2 : dot * 1.5
+  const iconSlot = android && small ? dot * 2 : dot * 1.5
   const slot = (kind: PageControlDotSize) => (iconSlot * dotSize(kind)) / dot
   const showsIcon = icons.some((icon, index) => icon != null && sizes[index] !== "hidden")
   const dotWidth = (kind: PageControlDotSize, index: number) => (icons[index] != null ? slot(kind) : pill && index === current ? pillLength : dotSize(kind))
@@ -440,9 +443,9 @@ export const pageControlWeight = (index: number) => ({ inputRange: [index - 1, i
 const IOS_SLIDE = { duration: 250, easing: curves.easeInOut }
 const ANDROID_SLIDE = { duration: 300, easing: Easing.bezier(0.2, 0, 0, 1) }
 
-/** Android's page dots: 5dp, 11dp from one to the next. */
-const ANDROID_DOT = 5
-const ANDROID_GAP = 6
+/** Android's page dots at `md`: iOS's 8, 8 apart (Telegram's were 5dp 6 apart), the pill 20 */
+const ANDROID_DOT = 8
+const ANDROID_GAP = 8
 /** The most pages whose dots Android draws all; more take the window of dots the iOS kit keeps. */
 const ANDROID_MAX_DOTS = 9
 /**

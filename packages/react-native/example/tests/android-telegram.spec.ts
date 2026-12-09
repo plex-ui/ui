@@ -1352,15 +1352,15 @@ for (const platform of ["android", "ios"] as const) {
       expect(hairline).toBeCloseTo(68, 0)
       return
     }
-    // UserCell: 58, the 46 picture 6 down on the text line, 20 in (the owner's one vertical), the name 16 Medium 11
-    // after it (77) and 10 down, the status 15 at 32
+    // UserCell: 58, the 46 picture 6 down on the text line, 20 in (the owner's one vertical), the name 16 11 after it
+    // (77) and 10 down, the status 15 at 32; the name in the rows' Regular, as iOS's (the owner's; Telegram's is Medium)
     expect(person.height).toBeCloseTo(58, 0)
     expect(person.picture).toEqual({ size: 46, start: 20, top: 6 })
     expect(person.words.map(({ start, top, size, line }) => ({ start, top, size, line }))).toEqual([
       { start: 77, top: 10, size: "16px", line: "20px" },
       { start: 77, top: 32, size: "15px", line: "20px" },
     ])
-    expect(person.words[0].face).toMatch(/Medium/)
+    expect(person.words[0].face).not.toMatch(/Medium|SemiBold|Bold/)
     // ManageChatUserCell: 64, the picture 8 down, the name 17 at 11.5, the status 14 at 34.5
     expect(member.height).toBeCloseTo(64, 0)
     expect(member.picture).toEqual({ size: 46, start: 20, top: 8 })
@@ -1652,8 +1652,8 @@ test("Android: one vertical in every block, its first things 20 in and its last 
 })
 
 // Android's glass chip's menu arrow: Material's arrow_drop_down at 24 (10 by 5), about 0.9 of the Medium 15 label's
-// capitals, as a maps app's filter chips; its triangle ending where the 18's did, 17.25 from the capsule's end (the owner's)
-test("Android's glass chip draws its menu arrow at 24, its triangle 10 by 5 and 17 from the capsule's end", async ({ page }) => {
+// capitals, as a maps app's filter chips; 8 after the label and 12 before the capsule's end (the owner's)
+test("Android's glass chip draws its menu arrow at 24, its triangle 10 by 5, 8 after the label and 12 before the capsule's end", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
   const chip = page.getByTestId("glass-lift")
   await chip.scrollIntoViewIfNeeded()
@@ -1661,14 +1661,18 @@ test("Android's glass chip draws its menu arrow at 24, its triangle 10 by 5 and 
     const path = node.querySelector("svg path")!.getBoundingClientRect()
     // The capsule: the tallest layer inside the chip's touch target
     const capsule = [...node.querySelectorAll<HTMLElement>("*")].map((one) => one.getBoundingClientRect()).reduce((a, b) => (b.height > a.height ? b : a))
-    return { width: path.width, height: path.height, end: capsule.right - path.right, capsule: capsule.height, target: node.getBoundingClientRect().height }
+    const words = [...node.querySelectorAll<HTMLElement>("div, span")].find((one) => one.childElementCount === 0 && (one.textContent ?? "").trim() === "All Cuisines")!.getBoundingClientRect()
+    return { width: path.width, height: path.height, end: capsule.right - path.right, after: path.left - words.right, start: words.left - capsule.left, capsule: capsule.height, target: node.getBoundingClientRect().height }
   })
   // The larger arrow adds no height: the capsule stays the bar's 46 in its 48 target (Codex on 0.184.0)
   expect(look.capsule).toBeCloseTo(46, 0)
   expect(look.target).toBeCloseTo(48, 0)
   expect(look.width).toBeCloseTo(10, 0)
   expect(look.height).toBeCloseTo(5, 0)
-  expect(look.end).toBeCloseTo(17.25, 0)
+  // 8 after the label and 12 before the end, no more than the label's 16 from the start (the owner's), as iOS's 6.7 and 11.7
+  expect(look.after).toBeCloseTo(8, 0)
+  expect(look.end).toBeCloseTo(12, 0)
+  expect(look.start).toBeCloseTo(16, 0)
 })
 
 // A group off dims its addons with its value, each at 0.5: a button of the reader's own before a row's number (a
@@ -1684,15 +1688,38 @@ for (const platform of ["android", "ios"] as const) {
           return Math.round(all * 100) / 100
         }
         const field = group.querySelector("input, textarea")
-        const words = [...group.querySelectorAll<HTMLElement>("div, span")].filter((one) => one.childElementCount === 0 && /^(\+1|mobile|\$)$/.test((one.textContent ?? "").trim()))
-        return { field: opacity(field), words: words.map((one) => [one.textContent!.trim(), opacity(one)]) }
+        const words = [...group.querySelectorAll<HTMLElement>("div, span")].filter((one) => one.childElementCount === 0 && /^(\+1|mobile|\$|@)$/.test((one.textContent ?? "").trim()))
+        const call = group.querySelector('[aria-label="Call"]')
+        return { field: opacity(field), words: words.map((one) => [one.textContent!.trim(), opacity(one)]), call: call ? opacity(call) : null }
       })
     await page.getByTestId("addon-off-row").scrollIntoViewIfNeeded()
     const row = await seen("addon-off-row")
     expect(row.field).toBe(0.5)
     expect(row.words).toEqual([["+1", 0.5], ["mobile", 0.5]])
+    // The group's own button dims once, not again in its dimmed addon (Codex on 0.185.1)
+    expect(row.call).toBe(0.5)
     const frame = await seen("addon-off-frame")
     expect(frame.field).toBe(0.5)
     expect(frame.words).toEqual([["$", 0.5]])
+    // Android's soft field dims its words by their color, not its box: the prefix dims itself (Codex on 0.185.1)
+    const soft = await seen("addon-off-soft")
+    expect(soft.words).toEqual([["@", 0.5]])
   })
 }
+
+// Android: a lone checkbox a row keeps at its end (`controlPlacement="end"`) stands there as a radio does, the words at
+// the text line 20 in; without it the checkbox leads the row (the owner's)
+test("Android: a row's lone checkbox kept at the end stands on the end line, its words at the text line", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("person-rows").scrollIntoViewIfNeeded()
+  const look = await page.getByTestId("row-check-end").evaluate((row) => {
+    const at = row.getBoundingClientRect()
+    const box = row.querySelector('[role="checkbox"]')!.getBoundingClientRect()
+    const words = [...row.querySelectorAll<HTMLElement>("div, span")].find((one) => one.childElementCount === 0 && (one.textContent ?? "").trim() === "Pinned")!.getBoundingClientRect()
+    return { boxStart: box.left - at.left, words: words.left - at.left, rowWidth: at.width }
+  })
+  expect(look.words).toBeCloseTo(20, 0)
+  expect(look.boxStart).toBeGreaterThan(look.rowWidth / 2)
+  const leads = await page.getByTestId("row-check-leads").evaluate((row) => row.querySelector('[role="checkbox"]')!.getBoundingClientRect().left - row.getBoundingClientRect().left)
+  expect(leads).toBeLessThan(40)
+})

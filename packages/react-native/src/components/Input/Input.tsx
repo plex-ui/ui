@@ -508,6 +508,11 @@ export function Input(props: InputProps) {
 /** Where an adornment stands, for the button in it. */
 type AdornmentPlace = { side: "start" | "end"; row: boolean }
 const AdornmentContext = createContext<AdornmentPlace | null>(null)
+/**
+ * Whether what stands here is dimmed already for a field that is off (the field's box, or an InputGroup's addon,
+ * at 0.5): a part that dims itself when off (an adornment's button, an InputGroup's text) then does not dim again.
+ */
+export const DimmedContext = createContext(false)
 
 export type InputAdornmentButtonProps = Omit<PressableProps, "children" | "style"> & {
   /** The icon, an element of `@plexui/react-native/icons`: it takes the button's color and size. */
@@ -528,6 +533,7 @@ export type InputAdornmentButtonProps = Omit<PressableProps, "children" | "style
 export function InputAdornmentButton({ children, accessibilityLabel, selected, disabled, style, ...rest }: InputAdornmentButtonProps) {
   const theme = useTheme()
   const place = useContext(AdornmentContext)
+  const dimmed = useContext(DimmedContext)
   const end = place?.side !== "start"
   const android = theme.isAndroid
   const target = android ? 48 : theme.length("--control-size-lg", 44)
@@ -543,7 +549,7 @@ export function InputAdornmentButton({ children, accessibilityLabel, selected, d
       disabled={disabled}
       style={({ pressed }) => [
         styles.adornmentButton,
-        { width: target, height: target, opacity: pressed && !android ? 0.5 : disabled ? 0.5 : 1 },
+        { width: target, height: target, opacity: pressed && !android ? 0.5 : disabled && !dimmed ? 0.5 : 1 },
         end ? { marginEnd: reach } : { marginStart: reach },
         place?.row && !android ? { marginVertical: (line - target) / 2 } : null,
         style,
@@ -834,12 +840,16 @@ export function InputField({
         // ends at the row's end inset, as a form row's clear button
         { marginVertical: -(look.clearTarget - look.text.lineHeight) / 2, marginEnd: -(look.clearTarget - look.clearSize) / 2 }
       : { marginEnd: endAdornment ? theme.length("--input-clear-target-offset", 0) : look.height / 2 - look.clearTarget / 2 - look.gutter }
+  // Off, the box dims what stands in it (Android's search field dims its words and glyphs by their color instead)
+  const boxDims = !!disabled && (StyleSheet.flatten(look.box)?.opacity ?? 1) < 1
   // An adornment stands in a View of its own, centered on the field: a Button in it keeps its own `alignSelf`
   // ("flex-start", for a column) to that View, not to the field's row, where it would rise to the top of a field taller
   // than itself (an IconButton's 40dp in a 50dp field)
   const adornment = (node: ReactNode, side: "start" | "end") => (
     <View style={look.adornmentOffset ? (side === "start" ? { marginStart: look.adornmentOffset } : { marginEnd: look.adornmentOffset }) : null}>
-      <AdornmentContext.Provider value={side === "start" ? (inRow ? ROW_START : FIELD_START) : inRow ? ROW_END : FIELD_END}>{node}</AdornmentContext.Provider>
+      <AdornmentContext.Provider value={side === "start" ? (inRow ? ROW_START : FIELD_START) : inRow ? ROW_END : FIELD_END}>
+        <DimmedContext.Provider value={boxDims}>{node}</DimmedContext.Provider>
+      </AdornmentContext.Provider>
     </View>
   )
   // An error's words take the label's place on Android, as Telegram's page field shows them, when they fit its line at

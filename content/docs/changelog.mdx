@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.186.0 (2026-12-09)
+
+### Added
+
+- **A lone checkbox at the end of an Android row** ([List](/react-native/components/list)): `ListItem controlPlacement="end"` keeps a lone [`Checkbox`](/react-native/components/checkbox) (no words of its own) at the row's end on Android, as a radio and as iOS's, so a list's choices mark in one place; `auto`, the default, still leads the row with it, as Android's multi-select rows.
+
+### Changed
+
+- **Android person rows' names Regular** ([List](/react-native/components/list)): a `layout="person"` or `"member"` row on Android set the name in Medium, as Telegram's UserCell and ManageChatUserCell, beside rows in Regular; it is Regular now, as iOS's. The status under it is unchanged.
+- **One color for a message's checks** ([Message](/react-native/components/message)): in a bubble in the accent or one a brand sets, the checks after the time were the words' color on iOS and the time's 65% on Android; they are the time's on both, as the messenger draws them with the time. `--message-outgoing-check-color` still sets them.
+- **Android's input chip's cross lighter than its label** ([Chip](/react-native/components/chip)): the cross of a `Chip` with `onRemove` was in the label's ink; it is in Material 3's on-surface-variant now, as Material's input chip draws its trailing icon (a chosen or disabled chip's stays the label's).
+- **Android's glass menu chip's arrow closer to its label** ([Chip](/react-native/components/chip)): the triangle stood 13 after the label and 17.25 before the capsule's end, beside the label's 16 from its start; it stands 8 after the label and 12 before the end now, as iOS's chevron (6.7 and 11.7) and a maps app's chips.
+- **Android's page dots at iOS's measure** ([PageControl](/react-native/components/page-control)): `md` drew Telegram's 5dp dots 6 apart, the pill 12.5; it draws iOS's 8 with 8 apart, the pill 20, its icons in iOS's 12 slot. `--page-control-dot-size-android` and `--page-control-gap-android` set them; `sm` stays the same on both.
+
+Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **A disabled group dims each part once** ([InputGroup](/react-native/components/input-group)): since 0.185.1 a disabled group's own icon button in a form row's addon dimmed itself inside its dimmed addon (0.25), and in Android's soft field, which dims its words by their color rather than its box, `InputGroup.Text` no longer dimmed at all. Each part now dims once, at 0.5, wherever it stands. Found by Codex on 0.185.1.
+
 ## @plexui/react-native 0.185.1 (2026-12-09)
 
 ### Fixed

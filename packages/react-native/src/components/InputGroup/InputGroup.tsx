@@ -6,7 +6,7 @@ import { RowEndContext } from "../../internal/row"
 import { useTheme } from "../../theme/ThemeProvider"
 import { Button, buttonColors, type ButtonProps, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { InputAdornmentButton, InputField, type InputProps } from "../Input/Input"
+import { DimmedContext, InputAdornmentButton, InputField, type InputProps } from "../Input/Input"
 import { Text, type TextProps } from "../Text/Text"
 
 type GroupState = { size: ControlSize; pill: boolean; disabled: boolean; invalid: boolean; row: boolean }
@@ -80,11 +80,14 @@ function InputGroupAddon({ children, style }: InputGroupAddonProps) {
 function InputGroupButton({ color = "secondary", variant = "ghost", uniform = false, disabled, children, accessibilityLabel, onPress, style, ...rest }: InputGroupButtonProps) {
   const group = useContext(GroupContext)
   const theme = useTheme()
+  // Off in an addon the group dims already: the button does not dim again (Codex on 0.185.1)
+  const dimmedAround = useContext(DimmedContext)
   if (uniform && variant === "ghost" && group?.row && !theme.isAndroid) {
     // In a row on iOS, as the web's on a phone: a 36pt square (the 44pt row control less 4 above and below) that ends
     // at the row's inset, an 18pt symbol in the ghost button's color
     const size = theme.length("--control-size-lg", 44) - 8
     const off = disabled ?? group.disabled
+    const dimmed = dimmedAround
     return (
       <Pressable
         accessibilityRole="button"
@@ -95,7 +98,7 @@ function InputGroupButton({ color = "secondary", variant = "ghost", uniform = fa
         style={({ pressed }) => [
           styles.rowButton,
           // It overhangs the row's line, as the web's, so the row keeps its 52
-          { width: size, height: size, marginVertical: (theme.length("--field-row-label-line-height", 22) - size) / 2, opacity: off || pressed ? 0.5 : 1 },
+          { width: size, height: size, marginVertical: (theme.length("--field-row-label-line-height", 22) - size) / 2, opacity: (off && !dimmed) || pressed ? 0.5 : 1 },
           style,
         ]}
       >
@@ -130,19 +133,21 @@ function InputGroupButton({ color = "secondary", variant = "ghost", uniform = fa
 }
 
 /**
- * Plain text in an addon (a prefix, a unit, a counter): the field's type in the secondary label. Off, it dims with its
- * addon (the field's box, the group's frame or a row's addon), not again on its own.
+ * Plain text in an addon (a prefix, a unit, a counter): the field's type in the secondary label. Off, it dims to 0.5:
+ * with its addon where that dims already (the field's box, the group's frame or a row's addon), on its own where nothing
+ * does (Android's search field, which dims its words by their color; Codex on 0.185.1).
  */
 function InputGroupText({ style, children, ...rest }: InputGroupTextProps) {
   const theme = useTheme()
   const group = useContext(GroupContext)
+  const dimmed = useContext(DimmedContext)
   const type = theme.isAndroid
     ? group?.row
       ? styles.androidRowText
       : styles.androidText
     : { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
   return (
-    <Text {...rest} color={theme.colors.labelSecondary} numberOfLines={1} style={[type, style]}>
+    <Text {...rest} color={theme.colors.labelSecondary} numberOfLines={1} style={[type, { opacity: group?.disabled && !dimmed ? 0.5 : 1 }, style]}>
       {children}
     </Text>
   )
@@ -199,10 +204,18 @@ export function InputGroup({ variant = "outline", size = "md", pill = false, dis
       <GroupContext.Provider value={state}>
         <View testID={testID} style={[styles.inRow, style]}>
           {/* Off, the addons dim with the value, at its 0.5: a button of the reader's own (a country's code) too */}
-          {start != null ? <View style={{ marginEnd: textPrefix ? 0 : theme.isAndroid ? 4 : 8, opacity: disabled ? 0.5 : 1 }}>{start}</View> : null}
+          {start != null ? (
+            <View style={{ marginEnd: textPrefix ? 0 : theme.isAndroid ? 4 : 8, opacity: disabled ? 0.5 : 1 }}>
+              <DimmedContext.Provider value={disabled}>{start}</DimmedContext.Provider>
+            </View>
+          ) : null}
           {/* On Android a value before its unit stands at the row's end, as a value row's ("72 kg") */}
           <View style={styles.grow}>{field({ variant: "ghost", style: theme.isAndroid ? styles.flush : undefined, valueAtEnd: theme.isAndroid && rowEnd.align !== "start" })}</View>
-          {end != null ? <View style={{ marginStart: theme.isAndroid ? 4 : 8, opacity: disabled ? 0.5 : 1 }}>{end}</View> : null}
+          {end != null ? (
+            <View style={{ marginStart: theme.isAndroid ? 4 : 8, opacity: disabled ? 0.5 : 1 }}>
+              <DimmedContext.Provider value={disabled}>{end}</DimmedContext.Provider>
+            </View>
+          ) : null}
         </View>
       </GroupContext.Provider>
     )
@@ -234,9 +247,17 @@ export function InputGroup({ variant = "outline", size = "md", pill = false, dis
           style,
         ]}
       >
-        {above.length > 0 ? <View style={[styles.blockRow, styles.blockTop]}>{above}</View> : null}
+        {above.length > 0 ? (
+          <View style={[styles.blockRow, styles.blockTop]}>
+            <DimmedContext.Provider value={disabled}>{above}</DimmedContext.Provider>
+          </View>
+        ) : null}
         {field({ variant: "ghost", startAdornment: inline("inline-start"), endAdornment: inline("inline-end") })}
-        {below.length > 0 ? <View style={[styles.blockRow, styles.blockBottom]}>{below}</View> : null}
+        {below.length > 0 ? (
+          <View style={[styles.blockRow, styles.blockBottom]}>
+            <DimmedContext.Provider value={disabled}>{below}</DimmedContext.Provider>
+          </View>
+        ) : null}
       </View>
     </GroupContext.Provider>
   )

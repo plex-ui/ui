@@ -276,11 +276,15 @@ export function Chip({
   const ownChevron = trailingIcon == null && menu && !android
   // Android's arrow_drop_down: Material's 18 in its 32 chip; 24 in the glass chip (46, Medium 15), the triangle 10 by 5,
   // about 0.9 of its capitals as a maps app's filter chips draw it, where 18 read as a speck (the owner's;
-  // `--chip-menu-icon-size-android`). Its triangle ends where the 18's did: the padding takes its larger air back; its box
-  // stands over the label's line, adding no height to the chip (Codex on 0.184.0)
+  // `--chip-menu-icon-size-android`). In the glass chip the triangle stands 8 after the label and 12 before the capsule's
+  // end, as iOS's chevron (6.7 and 11.7) and a maps app's chips (8 and 10), its box's air taken back (the owner's: no more
+  // room to the end than the label's from the start); its box stands over the label's line, adding no height to the chip
+  // (Codex on 0.184.0)
   const ownArrow = trailingIcon == null && menu && android
   const arrowSize = glassy ? theme.length("--chip-menu-icon-size-android", 24) : 18
-  const arrowEnd = glassy && ownArrow ? 12 + (18 * 7) / 24 - (arrowSize * 7) / 24 : 12
+  const arrowAir = (arrowSize * 7) / 24
+  const glassArrow = glassy && ownArrow
+  const arrowEnd = glassArrow ? 12 - arrowAir : 12
   const trailing = trailingIcon ?? (menu ? android ? <MaterialArrowDropDown size={arrowSize} /> : <ChevronDownMd size={chevronSize} /> : null)
   const leadingColor = color
   // A symbol alone (Maps' filter button before its chips): a circle as tall as the chip, named by accessibilityLabel
@@ -397,7 +401,7 @@ export function Chip({
         )
       )}
       {trailing != null ? (
-        <Animated.View style={[ownChevron ? { marginLeft: 0.7 - chevronAir, marginRight: -chevronAir - 0.3 } : null, ownArrow ? { marginVertical: Math.min(0, (label.lineHeight - arrowSize) / 2) } : null, lifts ? { opacity: chevronLight } : null]}>
+        <Animated.View style={[ownChevron ? { marginLeft: 0.7 - chevronAir, marginRight: -chevronAir - 0.3 } : null, ownArrow ? { marginVertical: Math.min(0, (label.lineHeight - arrowSize) / 2) } : null, glassArrow ? { marginStart: 8 - 6 - arrowAir } : null, lifts ? { opacity: chevronLight } : null]}>
           <IconDefaultsProvider size={ownChevron ? chevronSize : iconSize} color={ownChevron && !selected && !disabled ? theme.colors.labelSecondary : leadingColor}>
             {trailing}
           </IconDefaultsProvider>
@@ -577,7 +581,8 @@ export function Chip({
           style={[styles.part, android ? { paddingLeft: 4, paddingRight: 8 } : { width: 44, justifyContent: "center" }, styles.ownRing]}
         >
           <View>
-            {android ? <CloseBold size={18} color={color} /> : <XCircleFilled size={clearSize} color={theme.color("--mobile-label-tertiary")} />}
+            {/* Android: Material 3's input chip's cross in on-surface-variant, lighter than the label (the owner's) */}
+            {android ? <CloseBold size={18} color={selected || disabled ? color : theme.material.onSurfaceVariant} /> : <XCircleFilled size={clearSize} color={theme.color("--mobile-label-tertiary")} />}
             {crossFocus.shown ? <FocusRing theme={theme} radius={(android ? 18 : clearSize) / 2} /> : null}
           </View>
         </Pressable>

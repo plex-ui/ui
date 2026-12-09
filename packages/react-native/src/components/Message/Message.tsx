@@ -316,7 +316,7 @@ export function messageColors(theme: Theme, direction: MessageDirection): { back
  * in it (its reactions). On iOS by day the messenger's own green bubble (made from `--message-outgoing-tint`, its
  * green by default); on Android Material's primary container with
  * the primary; a bubble in the accent (iOS at night) or one a brand sets (`--message-outgoing-background`) takes its
- * words' color for all of them, the time at 65%, as the messenger's bubbles in an accent do. Each has its token:
+ * words' color for all of them, the time and the checks at 65%, as the messenger's bubbles in an accent do. Each has its token:
  * `--message-outgoing-secondary-color`, `--message-outgoing-check-color`, `--message-outgoing-accent-color`; the read
  * checks take `--message-outgoing-check-read-color` (a messenger's blue), the others' color by default.
  */
@@ -350,7 +350,8 @@ function outgoingColors(theme: Theme): OutgoingColors {
   }
   const color = theme.color("--message-outgoing-color", theme.isAndroid ? theme.material.onSurface : theme.color("--color-text-accent-solid", "#ffffff"))
   const secondary = withAlpha(color, 0.65)
-  return tokens({ background: own || theme.colors.accent, color, secondary, check: theme.isAndroid ? secondary : color, accent: color, accentText: color, wash: 0.1 })
+  // The checks in the time's color on both, as the messenger draws them with the time (the owner's)
+  return tokens({ background: own || theme.colors.accent, color, secondary, check: secondary, accent: color, accentText: color, wash: 0.1 })
 }
 
 /**

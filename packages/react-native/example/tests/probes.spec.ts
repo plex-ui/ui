@@ -2769,8 +2769,8 @@ for (const platform of ["ios", "android"] as const) {
   test(`a page's icon stands in place of its dot in the dots' colors, in a row and a column (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     // UIPageControl's indicator image on iOS 27.2: a symbol fitted into 12pt, the dots' spacing on either side, the
-    // capsule thicker by as much as the slot passes a dot; Android's slot is twice its 5dp dot
-    const want = platform === "ios" ? { slot: 12, dot: 8, gap: 8 } : { slot: 10, dot: 5, gap: 6 }
+    // capsule thicker by as much as the slot passes a dot; Android's `md` the same (the owner's)
+    const want = { slot: 12, dot: 8, gap: 8 }
     const mark = (id: string, index: number) => box(page, `${id}-mark-${index}`)
     const [seal, first, second] = await Promise.all([mark("icon-pages", 0), mark("icon-pages", 1), mark("icon-pages", 2)])
     expect(seal.width).toBeCloseTo(want.slot, 1)
