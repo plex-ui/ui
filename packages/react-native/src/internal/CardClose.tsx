@@ -1,6 +1,8 @@
 import { StyleSheet, View } from "react-native"
 import { buttonColors } from "../components/Button/Button"
 import X from "../icons/plex/X"
+import { TelegramClose } from "../components/Icon/material"
+import { withAlpha } from "../theme/material"
 import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
 import { Pressable } from "./Pressable"
@@ -9,16 +11,17 @@ import { Pressable } from "./Pressable"
  * The close of a card that can be dismissed (Tip, Alert): the platform's close in a gray circle at the card's top end.
  * iOS: iOS 26's TipKit close, a 30 circle in the system's secondary fill (120, 120, 128 at 16%, 32% at night) under a
  * semibold cross of 16 in the secondary label, in a 44 target, its centre at the centre of the card's corner arc (26 in
- * from the top and the end of a 26 corner), so the circle is concentric with the corner. Android: Pixel's Settings
- * cards' close, a 28 tonal gray circle under a 20 cross in a 48 target, ending on the card's end line 20 short of its end
- * as a row's switch does, and standing on the line it closes (`CardClose`'s `line`). `clear`: how far from the card's end
- * its words stop, 8 short of the circle.
+ * from the top and the end of a 26 corner), so the circle is concentric with the corner. Android: Telegram's chat list
+ * hint's close (DialogsHintCell: `msg_close`, a 14 cross in its 24 box, in the gray of secondary words, no fill at rest,
+ * a circle of the press's ripple in a 36 target; the owner's), the cross ending on the card's end line 20 short of its
+ * end as a row's switch does, and standing on the line it closes (`CardClose`'s `line`). `clear`: how far from the
+ * card's end its words stop, 8 short of the cross (`circle` is the cross's drawn width there).
  */
 export function cardCloseMetrics(theme: Theme, radius: number) {
   if (theme.isAndroid) {
-    const circle = 28
-    const target = 48
-    return { target, circle, icon: 20, top: 16 - (target - circle) / 2, end: 20 - (target - circle) / 2, clear: 20 + circle + 8 }
+    const circle = 14
+    const target = 36
+    return { target, circle, icon: 24, top: 16 - (target - circle) / 2, end: 20 - (target - circle) / 2, clear: 20 + circle + 8 }
   }
   const circle = 30
   const target = 44
@@ -49,7 +52,13 @@ export function CardClose({ onPress, label, radius, line, testID }: { onPress?: 
       testID={testID}
       style={[styles.target, middle ? styles.inMiddle : { position: "absolute", top, end: m.end }, { width: m.target, height: m.target }]}
     >
-      {({ pressed }) => (
+      {({ pressed }) =>
+        android ? (
+          // No fill at rest: the press's ripple, a circle as large as the target
+          <View style={[styles.circle, { width: m.target, height: m.target, borderRadius: m.target / 2, backgroundColor: pressed ? withAlpha(theme.colors.text, 0.1) : "transparent" }]}>
+            <TelegramClose size={m.icon} color={theme.colors.labelSecondary} />
+          </View>
+        ) : (
         <View
           style={[
             styles.circle,
@@ -60,7 +69,8 @@ export function CardClose({ onPress, label, radius, line, testID }: { onPress?: 
         >
           <X size={m.icon} color={android && pressed && tonal.pressedText ? tonal.pressedText : ink} />
         </View>
-      )}
+        )
+      }
     </Pressable>
   )
   return middle ? (

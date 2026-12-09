@@ -1179,7 +1179,7 @@ test("Android's inline tip takes a brand's own fill", async ({ page }) => {
 // An incoming bubble's time and the composer's hint in the secondary label, as Android's other secondary words and
 // Telegram's light in-bubble time and hint (Material's darker on-surface-variant before)
 for (const scheme of ["light", "dark"] as const) {
-  test(`Android ${scheme}: a bubble's time and the composer's hint are the secondary label`, async ({ page }) => {
+  test(`Android ${scheme}: a bubble's time and the composer's hint are the secondary label, its icons the ink`, async ({ page }) => {
     await openGallery(page, { platform: "android", scheme, screen: "probes" })
     const secondary = await page.getByText("React Native", { exact: true }).evaluate((node) => getComputedStyle(node).color)
     const bubble = page.getByTestId("probe-mixed-message")
@@ -1191,11 +1191,13 @@ for (const scheme of ["light", "dark"] as const) {
     await openGallery(page, { platform: "android", scheme, screen: "chat" })
     const hint = await page.locator("textarea[placeholder], input[placeholder]").first().evaluate((node) => getComputedStyle(node, "::placeholder").color)
     expect(hint).toBe(secondary)
-    // Its icons too, as Telegram's composer's (the paperclip, the microphone)
+    // Its icons in the ink, as iOS's glass circles (the owner's: Android as iOS; they were Telegram's light gray)
+    const words = await page.locator("textarea[placeholder], input[placeholder]").first().evaluate((node) => getComputedStyle(node).color)
     await page.getByTestId("chat-voice").scrollIntoViewIfNeeded()
     for (const id of ["chat-voice-add", "chat-voice-voice"]) {
       const ink = await page.getByTestId(id).locator("svg path").first().evaluate((path) => getComputedStyle(path).fill)
-      expect(ink, id).toBe(secondary)
+      expect(ink, id).toBe(words)
+      expect(ink, id).not.toBe(secondary)
     }
   })
 }
@@ -1624,7 +1626,8 @@ test("Android: one vertical in every block, its first things 20 in and its last 
     const look = await alert.evaluate((root) => {
       const rect = root.getBoundingClientRect()
       const close = root.querySelector<HTMLElement>('[aria-label="Close"], [aria-label="Dismiss"], [role="button"]')!
-      const circle = [...close.querySelectorAll<HTMLElement>("*")].find((node) => Math.round(node.getBoundingClientRect().width) === 28)!.getBoundingClientRect()
+      // Telegram's cross (msg_close), its lines' box
+      const circle = close.querySelector("svg path")!.getBoundingClientRect()
       const words = [...root.querySelectorAll<HTMLElement>("*")].filter((node) => !node.children.length && (node.textContent ?? "").length > 8 && !node.closest("svg"))
       const first = words[0].getBoundingClientRect()
       return { wordsStart: first.left - rect.left, firstMiddle: first.top + Math.min(first.height, 24) / 2 - rect.top, closeEnd: rect.right - circle.right, closeMiddle: circle.top + circle.height / 2 - rect.top, middle: rect.height / 2 }

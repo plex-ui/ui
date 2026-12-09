@@ -196,6 +196,11 @@ export function useListMetrics(): {
   /** A person row's picture from the card's side and its name from the picture (iOS 16 and 12, Android 20 and 11). */
   personInset: number
   personGap: number
+  /**
+   * A section's footer's color, its help under the rows: iOS the secondary label, Android Telegram's footer gray
+   * (TextInfoPrivacyCell, #808080 by day), for a line of help set in the footer's look (under an error, a teammate's).
+   */
+  footerColor: string
   /** A row's description type, for a part set in its words' flow. */
   descriptionType: ListType
   /** A person row's status type, by its `layout`. */
@@ -207,8 +212,8 @@ export function useListMetrics(): {
   const androidTop = theme.length("--page-content-padding-top-android", 4)
   const type = { descriptionType: descriptionTypeOf(theme), statusType: statusTypeOf(theme) }
   return theme.isAndroid
-    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme), personInset: ANDROID_PERSON.person.inset, personGap: ANDROID_PERSON.person.gap, ...type }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), personInset: iosPersonFrame(theme).inset, personGap: iosPersonFrame(theme).gap, ...type }
+    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme), personInset: ANDROID_PERSON.person.inset, personGap: ANDROID_PERSON.person.gap, footerColor: androidGray(theme, "footer"), ...type }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), personInset: iosPersonFrame(theme).inset, personGap: iosPersonFrame(theme).gap, footerColor: theme.colors.labelSecondary, ...type }
 }
 
 /**
@@ -2129,7 +2134,9 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
             if (taller !== tall) setTall(taller)
           }}
         >
-          <IconDefaultsProvider size={leadingColor ? 20 : theme.length("--field-row-icon-symbol-size", 24)} color={leadingColor ? "#ffffff" : disabled ? theme.colors.labelTertiary : theme.colors.accent}>
+          {/* A tile's symbol 24 in its 28, about two thirds of it as Settings' own tiles draw theirs and as Telegram's
+              (the owner's: one share on both; `--field-row-tile-symbol-size`) */}
+          <IconDefaultsProvider size={leadingColor ? theme.length("--field-row-tile-symbol-size", 24) : theme.length("--field-row-icon-symbol-size", 24)} color={leadingColor ? "#ffffff" : disabled ? theme.colors.labelTertiary : theme.colors.accent}>
             {leading}
           </IconDefaultsProvider>
         </View>

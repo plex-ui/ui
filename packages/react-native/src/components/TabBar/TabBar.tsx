@@ -18,7 +18,7 @@ import { tabStop, useTabKeys, type TabKeyEvent, type TabNode } from "../../inter
 
 /** What useTabKeys gives a tab on the web (nothing on a phone). */
 type TabKeyProps = { ref?: (node: TabNode | null) => void; onKeyDown?: (event: TabKeyEvent) => void }
-import { barSurface, mix, stateLayer, withAlpha } from "../../theme/material"
+import { accentText, barSurface, mix, stateLayer, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides, ZoomedTheme } from "../../theme/ThemeProvider"
 import type { SelectionColor, Theme } from "../../theme/types"
 import { IconDefaultsProvider, type IconComponent } from "../Icon/createIcon"
@@ -671,9 +671,11 @@ function AndroidTab({
   // The selected label is a little darker than its symbol in light (#0D7FCF under #1A91E6), the same in dark mode; a
   // disabled tab keeps the ink at 38%
   const off = withAlpha(m.onSurface, 0.38)
-  const iconTo = disabled ? off : m.primary
+  // The selected symbol and label in the accent's words color (the lighter accent at night, which reads as words on the
+  // dark bar, AA), the pill in the fill (a teammate's: the fill at night read under AA)
+  const iconTo = disabled ? off : accentText(theme)
   const iconFrom = disabled ? off : m.onSurface
-  const text = disabled ? off : shown.interpolate({ inputRange: [0, 1], outputRange: [m.onSurface, theme.scheme === "dark" ? m.primary : theme.colors.textAccent] })
+  const text = disabled ? off : shown.interpolate({ inputRange: [0, 1], outputRange: [m.onSurface, accentText(theme)] })
   const card = barSurface(m, theme.scheme)
   const showLabel = !context.labelsHidden
   return (
@@ -1050,8 +1052,10 @@ function TabBarRoot({
   const pillBox = value != null ? boxes?.find((box) => box.value === value) : undefined
   // The selected tab's color: the ink by default (a bar tinted `.primary`), or the accent
   const tone = selectionColor ?? theme.selectionColor
-  const selectedColor = tone === "accent" ? theme.colors.accent : theme.color("--tab-bar-item-color-selected")
-  const minimizedColor = tone === "accent" ? theme.colors.accent : theme.color("--tab-bar-item-color-minimized")
+  // The accent as words: the lighter accent at night, which reads on the dark glass (a teammate's: AA)
+  const accentWords = theme.scheme === "dark" ? theme.colors.textAccent : theme.colors.accent
+  const selectedColor = tone === "accent" ? accentWords : theme.color("--tab-bar-item-color-selected")
+  const minimizedColor = tone === "accent" ? accentWords : theme.color("--tab-bar-item-color-minimized")
   // The lens tints what it passes over only when the selected tab's color is not the others'
   const tinted = selectedColor !== theme.color("--tab-bar-item-color")
   const lens = useSelectionLens({

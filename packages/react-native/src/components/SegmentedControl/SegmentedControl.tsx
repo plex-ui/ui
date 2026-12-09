@@ -10,7 +10,7 @@ import { REFRACTION_TOKEN, refractionFilter, refractsBackdrop } from "../../inte
 import { COPY, LensHole, LensStrips, lensLook, springOf, useSelectionLens, type LensBox, type LensLook } from "../../internal/selectionLens"
 import { curves } from "../../internal/motion"
 import { useTabKeys } from "../../internal/tabKeys"
-import { barShadow, barSurface, withAlpha } from "../../theme/material"
+import { accentText, barShadow, barSurface, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarItemContext, type ControlSize } from "../Button/Button"
@@ -857,8 +857,10 @@ function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor,
   }, [selected, theme.reducedMotion, tint])
   // A tab's label: the inactive gray (#777C7F) to the accent; a disabled segment the ink at 38%
   const idle = theme.colors.labelSecondary
-  const color = off ? withAlpha(m.onSurface, 0.38) : selected ? m.primary : idle
-  const label = off ? color : tint.interpolate({ inputRange: [0, 1], outputRange: [idle, m.primary] })
+  // The chosen segment's symbol and label in the accent's words color (lighter at night, AA on the dark bar), its pill in
+  // the fill (a teammate's)
+  const color = off ? withAlpha(m.onSurface, 0.38) : selected ? accentText(theme) : idle
+  const label = off ? color : tint.interpolate({ inputRange: [0, 1], outputRange: [idle, accentText(theme)] })
   return (
     <Pressable
       {...keys({ value: option.value, disabled: off })}
@@ -910,9 +912,10 @@ function TabsControl({ options, value, select, keys, disabled, showBadges, badge
   const android = theme.isAndroid
   const m = theme.material
   const height = theme.length("--segmented-tabs-height", android ? 48 : 44)
-  const on = theme.color("--segmented-tabs-color-on", android ? m.primary : theme.colors.text)
+  // The chosen tab's words in the accent's words color (lighter at night, AA), its line in the fill
+  const on = theme.color("--segmented-tabs-color-on", android ? accentText(theme) : theme.colors.text)
   const idle = theme.color("--segmented-tabs-color", android ? m.onSurfaceVariant : theme.colors.labelSecondary)
-  const line = theme.color("--segmented-tabs-indicator-color", on)
+  const line = theme.color("--segmented-tabs-indicator-color", android ? m.primary : on)
   const thick = theme.length("--segmented-tabs-indicator-height", android ? 3 : 2)
   const divider = theme.color("--segmented-tabs-divider-color", android ? m.outlineVariant : theme.colors.separator)
   const type = android ? { fontSize: 14, lineHeight: 20 } : { fontSize: 15, lineHeight: 20 }

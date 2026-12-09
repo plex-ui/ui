@@ -59,11 +59,31 @@ for (const platform of ["ios", "android"] as const) {
   // A dismissible card's close is the platform's in a gray circle: iOS 26's TipKit close (30) with its centre at the
   // centre of the 26 corner's arc, concentric with it; Android's as Pixel's Settings cards (28), 16 under the top and 20
   // from the end
-  test(`a tip's and an alert's close is the platform's circle at the card's corner (${platform})`, async ({ page }) => {
+  test(`a tip's and an alert's close is the platform's at the card's corner (${platform})`, async ({ page }) => {
     await page.setViewportSize(PHONE)
     await openGallery(page, { platform, scheme: "light", screen: "messages" })
-    // Android's ends 20 short of the card's end, on the title's line (16 under the top, a 24 line)
-    const [size, fromEnd, fromTop] = platform === "ios" ? [30, 26, 26] : [28, 34, 28]
+    // Android's is Telegram's chat list hint's (msg_close, the owner's): a 14 cross with no fill at rest in a 36 target,
+    // its cross ending 20 short of the card's end, on the title's line (16 under the top, a 24 line)
+    if (platform === "android") {
+      for (const [card, name] of [["tip-inline", "Close tip"], ["alert-storage", "Dismiss"]] as const) {
+        const box = (await page.getByTestId(card).boundingBox())!
+        const button = page.getByTestId(card).getByRole("button", { name })
+        // The lines' box (a box with their strokes is 2 larger each way)
+        const cross = await button.locator("svg path").first().evaluate((path) => {
+          const at = path.getBoundingClientRect()
+          return { x: at.x, y: at.y, width: at.width, height: at.height }
+        })
+        expect(Math.round(cross.width)).toBe(14)
+        expect(box.x + box.width - (cross.x + cross.width)).toBeCloseTo(20, 0)
+        expect(cross.y + cross.height / 2).toBeCloseTo(box.y + 28, 0)
+        const ripple = button.locator("div").first()
+        const look = await ripple.evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, width: node.getBoundingClientRect().width }))
+        expect(look.fill).toBe("rgba(0, 0, 0, 0)")
+        expect(Math.round(look.width)).toBe(36)
+      }
+      return
+    }
+    const [size, fromEnd, fromTop] = [30, 26, 26]
     for (const [card, name] of [["tip-inline", "Close tip"], ["alert-storage", "Dismiss"]] as const) {
       const box = (await page.getByTestId(card).boundingBox())!
       const circle = page.getByTestId(card).getByRole("button", { name }).locator("div").first()

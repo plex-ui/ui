@@ -7,6 +7,26 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.187.0 (2026-12-09)
+
+### Added
+
+- **`useListMetrics().footerColor`** ([List](/react-native/components/list)): a section's footer's color, for a line of help set in its look under an error: on iOS the secondary label, on Android Telegram's footer gray (#808080 by day), which was not public.
+- **`Composer` `sendIcon`** ([Message](/react-native/components/message)): an app's own glyph in the send, on both platforms at the same size.
+
+### Changed
+
+- **Android's search clear as Telegram's** ([Input](/react-native/components/input)): a search field's clear was Material's close (about 14 across); it is Telegram's (CloseProgressDrawable2), two 2dp round-capped lines 11.3 across in a 24dp box, in the magnifier's gray.
+- **Android's card close as Telegram's** ([Alert](/react-native/components/alert), [Tip](/react-native/components/tip)): a dismissible card's close was a 28dp tonal circle under a 20dp cross; it is Telegram's chat list hint's (DialogsHintCell's `msg_close`), a 14dp gray cross in a 36dp target with no fill at rest and a circle of the press's ripple. It stays where it stood: its cross on the card's end line 20 from the end, on the title's line or in the middle of a card of words alone; the words stop 8 before it.
+- **Android's composer as iOS's** ([Message](/react-native/components/message)): the send was Material's paper plane at 24, nearly filling Telegram's 36 circle; it is iOS's arrow up at iOS's glyph size (20) in the circle. The add's and the microphone's glyphs are in the ink, as iOS's, not Telegram's light gray.
+- **iOS's tile symbol at Settings' share** ([List](/react-native/components/list)): a row's symbol on a `leadingColor` tile was 20 in the 28 tile (its glyph about 15 by 16), smaller than Settings' own tiles draw theirs; it is 24, about two thirds of the tile, the same share as Android's (Telegram's). `--field-row-tile-symbol-size` sets it.
+
+Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **An accent selection's words read at night** ([TabBar](/react-native/components/tab-bar), [SegmentedControl](/react-native/components/segmented-control)): a selected tab's symbol and label in an accent selection (iOS's `selectionColor="accent"`, Android's tab bar, segmented control and tabs) took the accent's fill, which reads under AA as words on a dark bar; they take the accent's words color now (its lighter tone at night), the pill, the line and the counts keeping the fill. Asked for by a teammate.
+
 ## @plexui/react-native 0.186.0 (2026-12-09)
 
 ### Added

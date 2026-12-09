@@ -15,7 +15,7 @@ import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarFieldContext, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { MaterialCancelFilled, MaterialClose, TelegramSearch } from "../Icon/material"
+import { MaterialCancelFilled, TelegramSearch, TelegramSearchClear } from "../Icon/material"
 import SearchGlyph from "../../icons/plex/Search"
 import { InSheetContext } from "../BottomSheet/context"
 
@@ -403,7 +403,8 @@ function focusAccent(theme: Theme): string {
 const EASE_OUT_QUINT = Easing.bezier(0.23, 1, 0.32, 1)
 
 /**
- * Android's clear button of a search field, a 24dp cross kept in place and shown while the field has text. In a
+ * Android's clear button of a search field, Telegram's (CloseProgressDrawable2: a 24dp box, two 2dp round-capped lines,
+ * 11.3 across, in the magnifier's gray; the owner's), kept in place and shown while the field has text. In a
  * bar's search it fades in, grows from 0 and turns from 45° over 180ms, decelerating; in a screen's search field it
  * fades in, grows from 0.4 and turns from 90° over 380ms, ease-out quint. At once with reduced motion. Hidden, its
  * place is the field's: a tap there sets the caret in the field.
@@ -461,7 +462,7 @@ function AndroidClear({
       style={[styles.clear, styles.clearStretch, { width: target, minHeight: target }, style]}
     >
       <Animated.View style={{ opacity: shown, transform: [{ scale }, { rotate }] }}>
-        <MaterialClose size={24} color={color} />
+        <TelegramSearchClear size={24} color={color} />
       </Animated.View>
     </Pressable>
   )

@@ -41,6 +41,15 @@ export const MaterialCancel = createIcon("MaterialCancel", "0 -960 960 960", [
  */
 export const TelegramSearch = createIcon("TelegramSearch", "0 0 24 24", [["path", { d: "M15.75 10.75a5 5 0 1 1-10 0a5 5 0 1 1 10 0ZM14.29 14.29L18.4 18.4", fill: "none", stroke: 0, strokeWidth: 1.5, strokeLinecap: "round" }]])
 
+/**
+ * Telegram's search clear (CloseProgressDrawable2): a cross of two 2dp lines with round caps in a 24 box, each arm 8
+ * from the middle at 45° (about 11.3 across).
+ */
+export const TelegramSearchClear = createIcon("TelegramSearchClear", "0 0 24 24", [["path", { d: "M6.34 6.34L17.66 17.66M17.66 6.34L6.34 17.66", fill: "none", stroke: 0, strokeWidth: 2, strokeLinecap: "round" }]])
+
+/** Telegram's `msg_close`: a cross of two 2dp lines with round caps, 14 across in a 24 box (DialogsHintCell's close). */
+export const TelegramClose = createIcon("TelegramClose", "0 0 24 24", [["path", { d: "M5 5L19 19M19 5L5 19", fill: "none", stroke: 0, strokeWidth: 2, strokeLinecap: "round" }]])
+
 export const MaterialClose = createIcon("MaterialClose", "0 -960 960 960", [["path", { d: "m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z", fill: 0 }]])
 
 /**

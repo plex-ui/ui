@@ -30,7 +30,6 @@ import { Badge } from "../Badge/Badge"
 import { formatConversationCount } from "../ConversationList/ConversationList"
 import { BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { MaterialSend } from "../Icon/material"
 import { Menu } from "../Menu/Menu"
 import { textColor } from "../Text/Text"
 import { useToolbarInsetSetter } from "../Toolbar/Toolbar"
@@ -87,6 +86,11 @@ export type ComposerProps = {
   voiceLabel?: string
   /** The name of the send button. @default "Send" */
   sendLabel?: string
+  /**
+   * The send button's glyph: iOS's arrow up on both by default (on Android in Telegram's 36 circle, at iOS's glyph
+   * size, the owner's: one chat on both). An app's own (a paper plane) at the same size.
+   */
+  sendIcon?: ReactNode
   /** Controls inside the field at its end, before the send button (Android: an emoji or a gallery button). */
   endAdornment?: ReactNode
   /** Content over the field, within the composer: a reply or an edit the message belongs to. */
@@ -247,6 +251,7 @@ function ComposerRoot({
   onVoice,
   voiceLabel = "Record Audio",
   sendLabel = "Send",
+  sendIcon,
   endAdornment,
   accessory,
   scrollButton,
@@ -438,8 +443,12 @@ function ComposerRoot({
   const fieldFill = android ? theme.color("--composer-field-background", androidGlass.backgroundColor as string) : undefined
   // Android's hint in the secondary label, as Telegram's light hint and Android's other secondary words; a brand's own on both
   const placeholderColor = disabled ? dimmed : theme.color("--composer-placeholder-color", android ? theme.colors.labelSecondary : withAlpha(theme.colors.text, 0.4))
-  // Android's icons in the secondary label, as Telegram's composer's light gray (chat_messagePanelIcons)
-  const iconColor = disabled ? dimmed : android ? theme.colors.labelSecondary : theme.colors.text
+  // The add's and the microphone's glyphs in the ink on both, as iOS's glass circles (the owner's: Android as iOS; it
+  // was Telegram's light gray, chat_messagePanelIcons)
+  const iconColor = disabled ? dimmed : theme.colors.text
+  // The send's glyph at iOS's size on both (`--control-icon-size-lg`, 20): Material's plane at 24 nearly filled
+  // Telegram's 36 circle
+  const sendGlyph = theme.length("--control-icon-size-lg", 20)
 
   const addButton = (() => {
     if (!onAdd && addMenu == null) return null
@@ -615,7 +624,9 @@ function ComposerRoot({
           },
         ]}
       >
-        <MaterialSend size={icon} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)} />
+        <IconDefaultsProvider size={sendGlyph} color={canSend ? theme.material.onPrimary : withAlpha(theme.material.onSurface, 0.38)}>
+          {sendIcon ?? <ArrowUpLg />}
+        </IconDefaultsProvider>
       </View>
     </Pressable>
   ) : sendable ? (
@@ -628,7 +639,7 @@ function ComposerRoot({
       style={[styles.end, { margin: SEND_IOS.inset }]}
       testID={testID ? `${testID}-send` : undefined}
     >
-      <ArrowUpLg />
+      {sendIcon ?? <ArrowUpLg />}
     </ComposerButton>
   ) : null
 
