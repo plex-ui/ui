@@ -1625,4 +1625,15 @@ test("Android: one vertical in every block, its first things 20 in and its last 
       expect(Math.abs(look.closeMiddle - look.firstMiddle)).toBeLessThan(2)
     }
   }
+  // Every kind of row's divider ends there too: message rows beside plain ones (Codex on 0.183.0)
+  await page.getByTestId("show-late-probes").click()
+  await page.getByTestId("unread-later").scrollIntoViewIfNeeded()
+  const mixed = await page.getByTestId("unread-later").evaluate((row) => {
+    let card = row as HTMLElement
+    while (card && getComputedStyle(card).borderTopLeftRadius !== "16px") card = card.parentElement as HTMLElement
+    const rect = card.getBoundingClientRect()
+    return [...card.querySelectorAll<HTMLElement>("*")].filter((node) => node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().height < 1.1 && node.getBoundingClientRect().width > 100).map((node) => rect.right - node.getBoundingClientRect().right)
+  })
+  expect(mixed.length).toBeGreaterThan(3)
+  for (const at of mixed) expect(at).toBeCloseTo(20, 0)
 })

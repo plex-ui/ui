@@ -1526,7 +1526,7 @@ function RowLine() {
   return last ? null : (
     <View
       pointerEvents="none"
-      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_TEXT_INSET } : { start: iosRowInset(theme, plain), end: plain ? 0 : iosRowInset(theme, plain) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
+      style={[styles.actionSeparator, theme.isAndroid ? { start: ANDROID_TEXT_INSET, end: ANDROID_INSET } : { start: iosRowInset(theme, plain), end: plain ? 0 : iosRowInset(theme, plain) }, { backgroundColor: theme.isAndroid ? divider(theme) : theme.colors.separator }]}
     />
   )
 }
@@ -1612,8 +1612,8 @@ export function ListStackedRow({ label, description, error, disabled = false, ac
   return (
     <View testID={testID} style={[styles.stackedRow, { paddingStart: inset }]}>
       <View style={[styles.stackedColumn, { paddingEnd: inset, paddingVertical: padding, gap: android ? 4 : 0 }]}>
-        {/* iOS stops the line 20 before the group's end, as its rows' text (Settings, iOS 26 and 27) */}
-        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator }, android ? null : { end: plain ? 0 : inset }]} />}
+        {/* iOS stops the line 20 before the group's end, as its rows' text (Settings, iOS 26 and 27); Android on its end line */}
+        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator }, android ? { end: ANDROID_INSET } : { end: plain ? 0 : inset }]} />}
         {labelText != null && action != null ? (
           <View style={[styles.pair, { gap: 8 }, !android && error != null ? { marginBottom: theme.length("--mobile-field-error-offset", 4) } : null]}>
             {labelText}
@@ -1803,8 +1803,8 @@ function MessageContent({ theme, label, value, description, descriptionId, mark,
         </View>
       ) : null}
       <View style={[styles.messageText, { paddingVertical: padding, paddingEnd: inset }]}>
-        {/* From the text's start to the row's inset on iOS, to its edge on Android, as the rows' own */}
-        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator, end: android || plain ? 0 : inset }]} />}
+        {/* From the text's start to the row's inset, on Android its end line 20 short of the card's end, as the rows' own */}
+        {last ? null : <View pointerEvents="none" style={[styles.iosSeparator, { backgroundColor: android ? divider(theme) : theme.colors.separator, end: android ? ANDROID_INSET : plain ? 0 : inset }]} />}
         <View style={[styles.messageHead, { gap, marginBottom: Math.max(0, (endHeight - type.lineHeight) / 2) }]}>
           <View {...unread(quiet)} style={styles.messageWho}>
             <Text color={ink} weight={android && !fresh ? "medium" : "semibold"} numberOfLines={1} style={[type, styles.shrink]}>
