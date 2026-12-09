@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.185.1 (2026-12-09)
+
+### Fixed
+
+- **A disabled group's addons dim with its value** ([InputGroup](/react-native/components/input-group)): in a form's row (`Field row`) a disabled `InputGroup` dimmed its value to 0.5 but left a button of the app's own in an `InputGroup.Addon` (a phone's country before the number) in full ink; its addons dim with the value now. `InputGroup.Text` no longer dims itself on top of its field's dimming, which left a framed field's prefix at 0.25. Asked for by a teammate.
+
 ## @plexui/react-native 0.185.0 (2026-12-09)
 
 ### Changed

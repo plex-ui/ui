@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -876,6 +876,7 @@ export function ProbesScreen() {
       <SpinnerSizesProbe />
       <SpotlightProbe />
       <PersonRowsProbe />
+      <AddonOffProbe />
       <ChecksAtStartProbe />
       <Button color="secondary" variant="soft" onPress={() => toast("Rules updated", { description: "Members now see the house rules before they join an event, and a host can add their own lines under them." })} testID="toast-described-plain">
         Toast with a description, no icon
@@ -4338,6 +4339,38 @@ function GlintHidden() {
       <Button size="sm" color="secondary" variant="soft" onPress={() => setHidden((value) => !value)} testID="badge-glint-hide">
         {hidden ? "Show" : "Hide"}
       </Button>
+    </View>
+  )
+}
+
+/**
+ * A group off dims its addons with its value: a button of the reader's own before the number (a phone's country) in a
+ * form's row, and a prefix in a framed field, each at the value's 0.5
+ */
+function AddonOffProbe() {
+  return (
+    <View style={{ gap: 12 }}>
+      <List>
+        <Field row label="Phone">
+          <InputGroup disabled testID="addon-off-row">
+            <InputGroup.Input defaultValue="555 0100" inputMode="tel" />
+            <InputGroup.Addon>
+              <Pressable accessibilityRole="button" accessibilityLabel="Country" disabled testID="addon-off-country">
+                <Text>+1</Text>
+              </Pressable>
+            </InputGroup.Addon>
+            <InputGroup.Addon align="inline-end">
+              <InputGroup.Text>mobile</InputGroup.Text>
+            </InputGroup.Addon>
+          </InputGroup>
+        </Field>
+      </List>
+      <InputGroup disabled testID="addon-off-frame">
+        <InputGroup.Input defaultValue="12.00" inputMode="decimal" />
+        <InputGroup.Addon>
+          <InputGroup.Text>$</InputGroup.Text>
+        </InputGroup.Addon>
+      </InputGroup>
     </View>
   )
 }

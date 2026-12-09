@@ -1670,3 +1670,29 @@ test("Android's glass chip draws its menu arrow at 24, its triangle 10 by 5 and 
   expect(look.height).toBeCloseTo(5, 0)
   expect(look.end).toBeCloseTo(17.25, 0)
 })
+
+// A group off dims its addons with its value, each at 0.5: a button of the reader's own before a row's number (a
+// phone's country) and a prefix or a unit, in a form's row and in a framed field alike (a teammate's)
+for (const platform of ["android", "ios"] as const) {
+  test(`a group off dims its addons with its value, at its 0.5 (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    const seen = (testID: string) =>
+      page.getByTestId(testID).evaluate((group) => {
+        const opacity = (node: Element | null) => {
+          let all = 1
+          for (let at = node; at && at !== group.parentElement; at = at.parentElement) all *= Number(getComputedStyle(at).opacity)
+          return Math.round(all * 100) / 100
+        }
+        const field = group.querySelector("input, textarea")
+        const words = [...group.querySelectorAll<HTMLElement>("div, span")].filter((one) => one.childElementCount === 0 && /^(\+1|mobile|\$)$/.test((one.textContent ?? "").trim()))
+        return { field: opacity(field), words: words.map((one) => [one.textContent!.trim(), opacity(one)]) }
+      })
+    await page.getByTestId("addon-off-row").scrollIntoViewIfNeeded()
+    const row = await seen("addon-off-row")
+    expect(row.field).toBe(0.5)
+    expect(row.words).toEqual([["+1", 0.5], ["mobile", 0.5]])
+    const frame = await seen("addon-off-frame")
+    expect(frame.field).toBe(0.5)
+    expect(frame.words).toEqual([["$", 0.5]])
+  })
+}

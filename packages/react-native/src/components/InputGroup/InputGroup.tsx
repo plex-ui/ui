@@ -23,7 +23,7 @@ export type InputGroupProps = {
   size?: ControlSize
   /** A capsule. @default false */
   pill?: boolean
-  /** @default false */
+  /** Off: the value and its addons dim to 0.5 together (a button of the reader's own in an addon too), its buttons off. @default false */
   disabled?: boolean
   /** @default false */
   invalid?: boolean
@@ -129,7 +129,10 @@ function InputGroupButton({ color = "secondary", variant = "ghost", uniform = fa
   )
 }
 
-/** Plain text in an addon (a prefix, a unit, a counter): the field's type in the secondary label. */
+/**
+ * Plain text in an addon (a prefix, a unit, a counter): the field's type in the secondary label. Off, it dims with its
+ * addon (the field's box, the group's frame or a row's addon), not again on its own.
+ */
 function InputGroupText({ style, children, ...rest }: InputGroupTextProps) {
   const theme = useTheme()
   const group = useContext(GroupContext)
@@ -139,7 +142,7 @@ function InputGroupText({ style, children, ...rest }: InputGroupTextProps) {
       : styles.androidText
     : { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
   return (
-    <Text {...rest} color={theme.colors.labelSecondary} numberOfLines={1} style={[type, { opacity: group?.disabled ? 0.5 : 1 }, style]}>
+    <Text {...rest} color={theme.colors.labelSecondary} numberOfLines={1} style={[type, style]}>
       {children}
     </Text>
   )
@@ -195,10 +198,11 @@ export function InputGroup({ variant = "outline", size = "md", pill = false, dis
     return (
       <GroupContext.Provider value={state}>
         <View testID={testID} style={[styles.inRow, style]}>
-          {start != null ? <View style={{ marginEnd: textPrefix ? 0 : theme.isAndroid ? 4 : 8 }}>{start}</View> : null}
+          {/* Off, the addons dim with the value, at its 0.5: a button of the reader's own (a country's code) too */}
+          {start != null ? <View style={{ marginEnd: textPrefix ? 0 : theme.isAndroid ? 4 : 8, opacity: disabled ? 0.5 : 1 }}>{start}</View> : null}
           {/* On Android a value before its unit stands at the row's end, as a value row's ("72 kg") */}
           <View style={styles.grow}>{field({ variant: "ghost", style: theme.isAndroid ? styles.flush : undefined, valueAtEnd: theme.isAndroid && rowEnd.align !== "start" })}</View>
-          {end != null ? <View style={{ marginStart: theme.isAndroid ? 4 : 8 }}>{end}</View> : null}
+          {end != null ? <View style={{ marginStart: theme.isAndroid ? 4 : 8, opacity: disabled ? 0.5 : 1 }}>{end}</View> : null}
         </View>
       </GroupContext.Provider>
     )
