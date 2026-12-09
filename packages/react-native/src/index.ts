@@ -244,7 +244,7 @@ export { ElasticScrollView, type ElasticScrollViewProps } from "./components/Ela
 export { usePageMetrics, type PageMetrics, type PageMetricsOptions } from "./components/Page/usePageMetrics"
 export { PageControl, pageControlDots, pageControlMetrics, type PageControlChangeDetails, type PageControlMetrics, type PageControlDotSize, type PageControlProps } from "./components/PageControl/PageControl"
 export { Alert, type AlertColor, type AlertIndicatorSize, type AlertMobileActions, type AlertProps, type AlertVariant } from "./components/Alert/Alert"
-export { Tip, type TipArrowEdge, type TipGroupProps, type TipIconSize, type TipMobileActions, type TipPopoverProps, type TipProps, type TipSpotlight, type TipSpotlightTarget } from "./components/Tip/Tip"
+export { Tip, useTipSpotlightScrim, type TipArrowEdge, type TipGroupProps, type TipGroupSpotlight, type TipIconSize, type TipMobileActions, type TipPopoverProps, type TipProps, type TipSpotlight, type TipSpotlightTarget } from "./components/Tip/Tip"
 export { CopyTooltip, Tooltip, type CopyTooltipProps, type TooltipGutterSize, type TooltipProps, type TriggerDecoratorProps } from "./components/Tooltip/Tooltip"
 export {
   Popover,

@@ -196,8 +196,13 @@ Takes the tip to show now as its child, or nothing.
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "The tip shown now, keyed by what it teaches (<Tip key=\"welcome\" … />), or nothing. A tip with another key takes the place of the one before; a tip without a key is known by its title" },
   { prop: "spacing", type: "number", default: "0", description: "The room between the tip and what follows it, which comes and goes with the tip" },
+  { prop: "spotlight", type: "boolean | TipGroupSpotlight", description: "A tour's tips in the page: the tour's dim over the whole screen while the group shows a tip (--tip-spotlight-scrim, as a tour's Tip.Popover draws it), the tip lit over it where it stands, on the elevated surface (--tip-spotlight-background), the page keeping its room. It comes with a tip and goes with it; a tip that takes another's place keeps it. A tap on the dim, Android's back and the web's Escape run spotlight.onPress, or the tip's own onClose. spotlight.dim sets the dim's color" },
   { prop: "style", type: "StyleProp<ViewStyle>", description: "Style of the place" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />
 
-An inline tip is a note named by its title; a popover tip is a dialog named by its title that does not move the focus. A tap outside a popover tip closes it without reaching what is under it.
+### Hooks
+
+`useTipSpotlightScrim()` gives the tour's dim the tips draw under them, black at 40% by day and 70% at night on both platforms (`--tip-spotlight-scrim`), for a dim of an app's own (one that leaves a tab bar lit).
+
+An inline tip is a note named by its title; a popover tip is a dialog named by its title that does not move the focus. Over a group's spotlight the tip is a dialog named by its title. A tap outside a popover tip closes it without reaching what is under it.

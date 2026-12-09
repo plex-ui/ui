@@ -1,4 +1,4 @@
-import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type RefObject, type ReactNode } from "react"
+import { Children, Fragment, cloneElement, createContext, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentRef, type ReactElement, type RefObject, type ReactNode } from "react"
 import { ActivityIndicator, Animated, Easing, I18nManager, Platform, StyleSheet, View, processColor, useWindowDimensions, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import Svg, { ClipPath, Defs, G, Path } from "react-native-svg"
@@ -6,6 +6,7 @@ import X from "../../icons/plex/X"
 import { flattenChildren, isRenderable, textOf } from "../../internal/children"
 import { LeadingPicture, leadingMetrics, type LeadingSize } from "../../internal/leadingPicture"
 import { FloatingPanel } from "../../internal/FloatingPanel"
+import { Overlay } from "../../internal/Overlay"
 import { CardClose, cardCloseMetrics } from "../../internal/CardClose"
 import { Spotlight, type SpotlightHole } from "../../internal/Spotlight"
 import { anchorProps, type FloatingAlign, type FloatingSide } from "../../internal/floating"
@@ -891,6 +892,19 @@ function inlineCard(theme: Theme, overrides: Readonly<Record<string, string>> | 
 /** In a Tip.Group the group draws an arrowless tip's card, so a tip that takes another's place keeps one card. */
 const TipGroupContext = createContext(false)
 
+/** Over a group's spotlight: the fill a tip that draws its own card (one with an arrow) stands on, the elevated surface. */
+const TipLiftContext = createContext<string | null>(null)
+
+/**
+ * A tour's own dim, the same on both platforms: black at 40% by day, 70% at night (`--tip-spotlight-scrim`), where less
+ * runs the page into the tip and its rings (the owner's). What a tour's tips draw under them (Tip.Popover's and
+ * Tip.Group's `spotlight`), for a dim of an app's own (one that leaves a tab bar lit).
+ */
+export function useTipSpotlightScrim() {
+  const theme = useTheme()
+  return theme.color("--tip-spotlight-scrim", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(0, 0, 0, 0.4)")
+}
+
 /**
  * A tip inside the page, as @plexui/ui's Tip on a phone (TipKit's inline tip): a title, a description, an optional
  * symbol, actions and Close, on the card of a grouped list; `arrowEdge` adds TipKit's annotation arrow. On Android the
@@ -900,7 +914,8 @@ export function Tip({ onClose, closeLabel = "Close tip", arrowEdge, arrowOffset,
   const theme = useTheme()
   const m = metricsOf(theme)
   const { arrow } = m
-  const { fill, rimColor, rim: cardRim } = inlineCard(theme, useThemeOverrides())
+  const { fill: ownFill, rimColor, rim: cardRim } = inlineCard(theme, useThemeOverrides())
+  const fill = useContext(TipLiftContext) ?? ownFill
   const groupCard = useContext(TipGroupContext) && arrowEdge == null
   // The tip's size, for an arrow set off the middle: it keeps clear of the far corner too. Both sides are measured
   // from the first layout (React Native Web observes a view only from its mount), the edge's length read from the
@@ -1102,9 +1117,9 @@ function TipPopover({
   // A tap in the hole round the tip's own control is that control's press, unless it takes none now (disabled, loading)
   const control = (children as ReactElement<{ onPress?: () => void; disabled?: boolean; loading?: boolean }> | null)?.props
   const holes = useSpotlightHoles(open, anchor, spot, control && !control.disabled && !control.loading ? control.onPress : undefined)
-  // A tour's own dim, the same on both platforms: black at 40% by day, 70% at night, where less runs the page into the
-  // tip and its rings (the owner's)
-  const spotDim = spot?.dim ?? theme.color("--tip-spotlight-scrim", theme.scheme === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(0, 0, 0, 0.4)")
+  // A tour's own dim (useTipSpotlightScrim)
+  const scrim = useTipSpotlightScrim()
+  const spotDim = spot?.dim ?? scrim
   // Over a spotlight's dim the tip stands a level up, on the elevated surface, as iOS lifts a popover's colors: at night
   // the grouped card runs into the dimmed page (the owner's). Android's card; iOS's solid tip is on it already
   const lift = spot ? (base: string) => theme.color("--tip-spotlight-background", base) : (base: string) => base
@@ -1233,8 +1248,32 @@ export type TipGroupProps = {
    * TipView: nothing is left where a tip was. @default 0
    */
   spacing?: number
+  /**
+   * A tour's tips in the page: a tour's own dim over the whole screen (`--tip-spotlight-scrim`, as a tour's
+   * Tip.Popover draws it) while the group shows a tip, the tip lit over it on the elevated surface
+   * (`--tip-spotlight-background`) where it stands. It comes with a tip and goes with it, and a tip that takes another's
+   * place keeps it. A tap on the dim, Android's back and the web's Escape run `onPress`, or the tip's own `onClose`.
+   */
+  spotlight?: boolean | TipGroupSpotlight
   style?: StyleProp<ViewStyle>
   testID?: string
+}
+
+/** A Tip.Group's spotlight: its dim and what a tap on it does. */
+export type TipGroupSpotlight = {
+  /** The dim's color, in place of the tour's (`--tip-spotlight-scrim`: black at 40% by day, 70% at night). */
+  dim?: string
+  /** What a tap on the dim runs (a tour skipping the rest). @default the tip's own `onClose` */
+  onPress?: () => void
+}
+
+/** The padding an app's style gives a group, which the group's tip keeps over a spotlight too. */
+function paddingOf(style: StyleProp<ViewStyle>): ViewStyle {
+  const flat = (StyleSheet.flatten(style) as ViewStyle | undefined) ?? {}
+  const keys = ["padding", "paddingHorizontal", "paddingVertical", "paddingTop", "paddingBottom", "paddingLeft", "paddingRight", "paddingStart", "paddingEnd"] as const
+  const kept: ViewStyle = {}
+  for (const key of keys) if (flat[key] != null) (kept as Record<string, unknown>)[key] = flat[key]
+  return kept
 }
 
 /**
@@ -1291,7 +1330,7 @@ function groupTip(children: ReactNode): GroupTip | null {
  * the place moves itself, a tip coming, going or taking another's place with the platform's motion (iOS: TipKit's
  * spring; Android: Compose's AnimatedContent and AnimatedVisibility). With reduced motion the change is at once.
  */
-function TipGroup({ children, spacing = 0, style, testID }: TipGroupProps) {
+function TipGroup({ children, spacing = 0, spotlight, style, testID }: TipGroupProps) {
   const theme = useTheme()
   const android = theme.isAndroid
   const reduced = theme.reducedMotion
@@ -1299,6 +1338,28 @@ function TipGroup({ children, spacing = 0, style, testID }: TipGroupProps) {
   const card = inlineCard(theme, useThemeOverrides())
   const current = groupTip(children)
   const key = current?.key ?? null
+  // A tour's spotlight: while the group shows a tip, the tip stands over the dim in an overlay, where the group stands
+  // on the screen (measured as it lifts, and again as the group is placed anew), the group keeping its room in the page
+  const spot = spotlight === true ? {} : spotlight || null
+  const scrim = useTipSpotlightScrim()
+  const window = useWindowDimensions()
+  const lit = spot != null && current != null
+  const host = useRef<ComponentRef<typeof Animated.View>>(null)
+  const [box, setBox] = useState<MenuAnchor | null>(null)
+  if (!lit && box != null) setBox(null)
+  const asked = useRef(0)
+  const locate = () => {
+    const own = ++asked.current
+    measure(host.current as Measurable | null, (next) => {
+      if (own !== asked.current) return
+      setBox((now) => (now != null && now.x === next.x && now.y === next.y && now.width === next.width && now.height === next.height ? now : next))
+    })
+  }
+  useLayoutEffect(() => {
+    if (lit) locate()
+    else asked.current += 1
+  }, [lit, window.width, window.height])
+  const lifted = lit && box != null
   // The place's height over a move, how much of the tip that comes shows and how much of the one that goes
   const [place] = useState(() => new Animated.Value(0))
   const [incoming] = useState(() => new Animated.Value(1))
@@ -1437,7 +1498,7 @@ function TipGroup({ children, spacing = 0, style, testID }: TipGroupProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the place runs to each height the new tip takes on
   }, [ready, end])
 
-  const measure = (at: string) => (event: LayoutChangeEvent) => {
+  const measureTip = (at: string) => (event: LayoutChangeEvent) => {
     const { height } = event.nativeEvent.layout
     setHeights((now) => (now[at] === height ? now : { ...now, [at]: height }))
     // The new tip's height: the move starts toward it, or turns toward a height it takes on
@@ -1467,34 +1528,64 @@ function TipGroup({ children, spacing = 0, style, testID }: TipGroupProps) {
       : comes
         ? { height: Math.max(0, (move.end ?? 0) - spacing), opacity: incoming, transform: pull(move.end ?? 0) }
         : null
-  const cardLook = [styles.groupCard, { borderRadius: m.radius, backgroundColor: card.fill }, card.rim]
+  // Over the dim the card stands a level up, on the elevated surface, as a tour's popover tip does
+  const lift = lifted ? theme.color("--tip-spotlight-background", theme.colors.surfaceElevated) : null
+  const cardLook = [styles.groupCard, { borderRadius: m.radius, backgroundColor: lift ?? card.fill }, card.rim]
   const room = spacing > 0 ? { paddingBottom: spacing } : null
 
-  return (
-    <Animated.View testID={testID} style={[styles.group, placeStyle, style]}>
+  const body = (
+    <>
       {leavingCard ? <Animated.View pointerEvents="none" style={[cardLook, leavingCard]} /> : null}
       {currentCard ? <Animated.View pointerEvents="none" style={[cardLook, currentCard]} /> : null}
       <TipGroupContext.Provider value>
-        {goes ? (
-          <Animated.View
-            key={goes.key}
-            ref={bindLeaving}
-            pointerEvents="none"
-            importantForAccessibility="no-hide-descendants"
-            accessibilityElementsHidden
-            aria-hidden
-            style={[styles.groupLeaving, room, { opacity: outgoing, transform: pull(goes.height) }]}
-          >
-            {goes.element}
-          </Animated.View>
-        ) : null}
-        {current ? (
-          <Animated.View key={current.key} ref={bindCurrent} onLayout={measure(current.key)} style={[room, currentStyle]}>
-            {current.element}
-          </Animated.View>
-        ) : null}
+        <TipLiftContext.Provider value={lift}>
+          {goes ? (
+            <Animated.View
+              key={goes.key}
+              ref={bindLeaving}
+              pointerEvents="none"
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+              aria-hidden
+              style={[styles.groupLeaving, room, { opacity: outgoing, transform: pull(goes.height) }]}
+            >
+              {goes.element}
+            </Animated.View>
+          ) : null}
+          {current ? (
+            <Animated.View key={current.key} ref={bindCurrent} onLayout={measureTip(current.key)} style={[room, currentStyle]}>
+              {current.element}
+            </Animated.View>
+          ) : null}
+        </TipLiftContext.Provider>
       </TipGroupContext.Provider>
-    </Animated.View>
+    </>
+  )
+  const dismiss = spot?.onPress ?? current?.element.props.onClose
+  return (
+    <>
+      <Animated.View ref={host} onLayout={lifted ? locate : undefined} testID={testID} style={[styles.group, placeStyle, style]}>
+        {/* Lifted, the page keeps the tip's room: its height, or the place's over a move */}
+        {lifted ? (move == null ? <View style={{ height: key != null ? (heights[key] ?? 0) : 0 }} /> : null) : body}
+      </Animated.View>
+      {spot ? (
+        <Overlay open={lifted} onDismiss={() => dismiss?.()} dismissible={dismiss != null} scrim={spot.dim ?? scrim} motion="menu" testID={testID ? `${testID}-spotlight` : undefined}>
+          {(_progress, open, focus) =>
+            open && box != null ? (
+              <View
+                {...focus}
+                role="dialog"
+                aria-label={current ? textOf(current.element.props.title) || undefined : undefined}
+                pointerEvents="box-none"
+                style={[styles.groupLifted, { left: box.x, top: box.y, width: box.width }, focus.style]}
+              >
+                <Animated.View style={[styles.group, placeStyle, paddingOf(style)]}>{body}</Animated.View>
+              </View>
+            ) : null
+          }
+        </Overlay>
+      ) : null}
+    </>
   )
 }
 
@@ -1531,6 +1622,7 @@ const styles = StyleSheet.create({
   group: { alignSelf: "stretch" },
   groupCard: { position: "absolute", top: 0, left: 0, right: 0, borderCurve: "continuous" },
   groupLeaving: { position: "absolute", top: 0, left: 0, right: 0 },
+  groupLifted: { position: "absolute" },
 })
 
 Tip.Popover = TipPopover

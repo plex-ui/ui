@@ -3536,6 +3536,22 @@ for (const platform of ["ios", "android"] as const) {
     expect(share.grouped.left - share.frame.left).toBeCloseTo(start, 0)
     expect(share.plain.left - share.frame.left).toBeCloseTo(0, 0)
     expect(share.frame.right - share.plain.right).toBeCloseTo(0, 0)
+    // Codex on 0.193.0: an app's `padding` leaves the sheet's own side, which is more particular; `paddingInline` 0 takes it off
+    for (const [id, inset, grouped] of [
+      ["open-plain-sheet-padding", `${side} ${side}`, side],
+      ["open-plain-sheet-inline", "0 0", 0],
+    ] as const) {
+      await page.keyboard.press("Escape")
+      await expect(page.getByTestId("plain-sheet-row-2")).toHaveCount(0)
+      await page.getByTestId(id).evaluate((node: HTMLElement) => node.click())
+      await expect(page.getByTestId("plain-sheet-row-2")).toBeVisible()
+      await page.waitForTimeout(800)
+      const now = await read()
+      expect(now.inset).toBe(inset)
+      expect(now.grouped.left - now.frame.left).toBeCloseTo(grouped, 0)
+      expect(now.plain.left - now.frame.left).toBeCloseTo(0, 0)
+      expect(now.frame.right - now.plain.right).toBeCloseTo(0, 0)
+    }
   })
   test(`a large sheet whose top meets the window's draws its top corners square, round to square on its way up; over a status bar they stay round (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
@@ -3956,6 +3972,59 @@ const sampleTipGroup = (page: Page, ms: number) =>
       }),
     ms,
   )
+
+for (const platform of ["ios", "android"] as const) {
+  // A tour's inline tips over its dim (a teammate's, the owner's): the dim over the whole screen while the group shows a
+  // tip, the tip lit where it stood on the elevated surface, the page keeping its room; the next step keeps the dim, a
+  // tap on the dim (and Escape) runs the group's onPress and the dim goes with the tip
+  test(`a tip group's spotlight dims the screen under its tip, the tip lit where it stands (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("tip-spot-stage").scrollIntoViewIfNeeded()
+    const below = await box(page, "tip-spot-below")
+    await page.getByTestId("tip-spot-start").click()
+    await expect(page.getByTestId("tip-spot-welcome")).toBeVisible()
+    await page.waitForTimeout(800)
+    const [group, tip, under] = await Promise.all([box(page, "tip-spot"), box(page, "tip-spot-welcome"), box(page, "tip-spot-below")])
+    // Where the group stands, the page keeping its room under it
+    expect(tip.top).toBeCloseTo(group.top, 0)
+    expect(tip.left).toBeCloseTo(group.left, 0)
+    expect(tip.width).toBeCloseTo(group.width, 0)
+    expect(group.height).toBeCloseTo(tip.height + 12, 0)
+    expect(under.top - group.top).toBeCloseTo(group.height + 12, 0)
+    expect(under.top).toBeGreaterThan(below.top)
+    // The tour's dim over the screen, Plex UI's 40% by day as the hook reads it
+    expect(await page.getByTestId("tip-spot-spotlight").evaluate((root) => getComputedStyle(root.firstElementChild!).backgroundColor)).toBe("rgba(0, 0, 0, 0.4)")
+    await expect(page.getByTestId("tip-spot-scrim")).toHaveText("rgba(0, 0, 0, 0.4) 0")
+    const hit = (x: number, y: number) => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-testid]")?.getAttribute("data-testid") ?? null, [x, y] as const)
+    expect(await hit(under.left + under.width / 2, under.top + under.height / 2)).toBe("tip-spot-spotlight-scrim")
+    // The tip lit on the elevated surface, opaque, and in reach
+    const fill = await page.getByRole("dialog", { name: "Welcome to the feed" }).evaluate((root) => {
+      const card = [...root.querySelectorAll<HTMLElement>("div")].find((node) => getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)")
+      return card ? getComputedStyle(card).backgroundColor : null
+    })
+    expect(fill).toMatch(/^rgb\(/)
+    await page.getByTestId("tip-spot-next").click()
+    await expect(page.getByTestId("tip-spot-filters")).toBeVisible()
+    await page.waitForTimeout(800)
+    // The next step keeps the dim
+    const next = await box(page, "tip-spot-filters")
+    expect(next.top).toBeCloseTo(group.top, 0)
+    expect(await hit(under.left + under.width / 2, (await box(page, "tip-spot-below")).top + under.height / 2)).toBe("tip-spot-spotlight-scrim")
+    // A tap on the dim runs the group's onPress: the tip goes and the dim with it
+    await page.getByTestId("tip-spot-spotlight-scrim").click({ position: { x: 8, y: 8 } })
+    await expect(page.getByTestId("tip-spot-scrim")).toHaveText("rgba(0, 0, 0, 0.4) 1")
+    await expect(page.getByTestId("tip-spot-spotlight")).toHaveCount(0)
+    await expect(page.getByTestId("tip-spot-filters")).toHaveCount(0)
+    await page.waitForTimeout(800)
+    expect((await box(page, "tip-spot-below")).top).toBeCloseTo(below.top, 0)
+    // Escape too
+    await page.getByTestId("tip-spot-start").click()
+    await expect(page.getByTestId("tip-spot-welcome")).toBeVisible()
+    await page.waitForTimeout(500)
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("tip-spot-scrim")).toHaveText("rgba(0, 0, 0, 0.4) 2")
+  })
+}
 
 for (const platform of ["ios", "android"] as const) {
   test(`a tip group's tips take each other's place and go with the platform's motion, what is under them moving (${platform})`, async ({ page }) => {

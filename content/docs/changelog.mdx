@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.194.0 (2026-12-09)
+
+### Added
+
+- **[`Tip`](/react-native/components/tip) `Tip.Group spotlight`**: a tour's tips in the page over the tour's dim. While the group shows a tip, the dim covers the whole screen (`--tip-spotlight-scrim`, as a tour's `Tip.Popover` draws it) and the tip is lit over it where it stands, on the elevated surface (`--tip-spotlight-background`); the page keeps its room. A tip that takes another's place keeps the dim. A tap on the dim, Android's back and the web's Escape run `spotlight.onPress`, or the tip's own `onClose`. Asked for by a teammate, the owner's.
+- **[`Tip`](/react-native/components/tip) `useTipSpotlightScrim()`**: the tour's dim, black at 40% by day and 70% at night, for a dim of an app's own. Asked for by a teammate.
+
+### Fixed
+
+- **[`BottomSheet`](/react-native/components/bottom-sheet) `useSheetInset()`** ([List](/react-native/components/list)): the sides are read as the layout reads the content's style. An app's `padding` leaves the sheet's own side, which is more particular; `paddingInline`, `paddingInlineStart` and `paddingInlineEnd` count; a right-to-left layout reads the screen's left and right the other way round. A plain List in a popover or a menu opened from a sheet keeps to its own panel. Codex's review of 0.193.0.
+
 ## @plexui/react-native 0.193.0 (2026-12-09)
 
 ### Added

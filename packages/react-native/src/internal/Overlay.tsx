@@ -4,7 +4,7 @@ import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
 import { isTypingElement, lastInputKeyboard } from "./a11y"
 import { liquidGlassModule } from "./optional"
-import { SheetFloatInsetContext } from "../components/BottomSheet/context"
+import { NO_SHEET_INSET, SheetFloatInsetContext, SheetInsetContext } from "../components/BottomSheet/context"
 import { criticalSpringEasing } from "./motion"
 import { StackSlotContext } from "./stackSlot"
 import { useStillCopy } from "./stillCopy"
@@ -405,10 +405,13 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
             {...(Platform.OS === "web" ? { onTouchEnd: endTouch as never } : null)}
             testID={testID ? `${testID}-scrim` : undefined}
           />
-          {/* An overlay covers the screen: what it holds stands on the screen's bottom, not a floating sheet's, and
-              its lists are no sections of a ListStack under it */}
+          {/* An overlay covers the screen: what it holds stands on the screen's bottom, not a floating sheet's, its
+              lists are no sections of a ListStack under it, and a plain list in it keeps to its panel, not to the
+              sides of a sheet it was opened from (Codex on 0.193.0) */}
           <StackSlotContext.Provider value={null}>
-            <SheetFloatInsetContext.Provider value={0}>{children(progress, show, focus)}</SheetFloatInsetContext.Provider>
+            <SheetFloatInsetContext.Provider value={0}>
+              <SheetInsetContext.Provider value={NO_SHEET_INSET}>{children(progress, show, focus)}</SheetInsetContext.Provider>
+            </SheetFloatInsetContext.Provider>
           </StackSlotContext.Provider>
           {/* The toasts shown while it is open stand over it, where their actions take a press */}
           <ToastOutlet active={show} />

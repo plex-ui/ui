@@ -2172,17 +2172,23 @@ function ownPaddingTop(style: StyleProp<ViewStyle>) {
 }
 
 /**
- * The content's leading and trailing padding, as the app's `contentStyle` sets it over the sheet's own `side` (the most
- * particular wins, as in the layout: start or left, then horizontal, then all), a share as one of the sheet's `width`.
+ * The content's leading and trailing padding as the layout reads its style, the sheet's own (`side`) under the app's
+ * `contentStyle`: the most particular padding wins whichever sets it (a start, then a side of the screen, then the
+ * horizontal, then all of it, so the sheet's horizontal side outlasts an app's `padding`), the logical aliases with
+ * theirs, the screen's left the leading side unless the row runs right to left (a phone that swaps keeps it), a share
+ * one of the sheet's `width` (Codex on 0.193.0).
  */
 function contentSides(style: StyleProp<ViewStyle>, side: number, width: number) {
-  const set = (StyleSheet.flatten(style) as ViewStyle | undefined) ?? {}
+  const set = (StyleSheet.flatten([{ paddingHorizontal: side }, style]) as ViewStyle | undefined) ?? {}
   const length = (value: unknown) =>
     typeof value === "number" ? value : typeof value === "string" && /^-?\d*\.?\d+%$/.test(value.trim()) ? (parseFloat(value) / 100) * width : undefined
-  const first = (...values: unknown[]) => values.map(length).find((value) => value !== undefined)
+  const first = (...values: unknown[]) => values.map(length).find((value) => value !== undefined) ?? 0
+  const leftLeads = !isRTL() || (Platform.OS !== "web" && I18nManager.doLeftAndRightSwapInRTL)
+  const leading = leftLeads ? set.paddingLeft : set.paddingRight
+  const trailing = leftLeads ? set.paddingRight : set.paddingLeft
   return {
-    start: first(set.paddingStart, set.paddingLeft, set.paddingHorizontal, set.padding) ?? side,
-    end: first(set.paddingEnd, set.paddingRight, set.paddingHorizontal, set.padding) ?? side,
+    start: first(set.paddingInlineStart, set.paddingStart, leading, set.paddingInline, set.paddingHorizontal, set.padding),
+    end: first(set.paddingInlineEnd, set.paddingEnd, trailing, set.paddingInline, set.paddingHorizontal, set.padding),
   }
 }
 

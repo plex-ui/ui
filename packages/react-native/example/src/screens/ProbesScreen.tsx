@@ -1,10 +1,10 @@
 import { memo, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
-import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native"
+import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type ViewStyle } from "react-native"
 import anna from "../../assets/people/anna.jpg"
 import { setToastPlacement, useToastPlacement } from "../toastPlacement"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -609,6 +609,7 @@ export function ProbesScreen() {
       </View>
       {/* A tour's inline tips in one place: each takes the one before's place, the last goes, the block under them moves */}
       <TipGroupProbe />
+      <TipSpotlightGroupProbe />
       {/* A menu round the bar, its trigger in the bar: the bar's copies leave the trigger it measures alone */}
       <View style={{ height: 80, overflow: "hidden" }} testID="move-stage">
         <Menu>
@@ -1629,7 +1630,9 @@ function UnreadRowsProbe() {
  * list those. The line reads useSheetInset.
  */
 function PlainSheetProbe() {
-  const [open, setOpen] = useState<false | "sheet" | "bare" | "share">(false)
+  const [open, setOpen] = useState<false | "sheet" | "bare" | "share" | "padding" | "inline">(false)
+  // Codex on 0.193.0: an app's `padding` under the sheet's own side, which outlasts it; a logical `paddingInline`
+  const contentStyle = { sheet: undefined, bare: { paddingHorizontal: 0 }, share: { paddingHorizontal: "10%" }, padding: { padding: 40 }, inline: { paddingInline: 0 } }
   return (
     <View style={{ gap: 8, marginVertical: 12 }}>
       <Button size="sm" onPress={() => setOpen("sheet")} testID="open-plain-sheet">
@@ -1641,12 +1644,18 @@ function PlainSheetProbe() {
       <Button size="sm" onPress={() => setOpen("share")} testID="open-plain-sheet-share">
         Comments, the sheet's sides a share of it
       </Button>
+      <Button size="sm" onPress={() => setOpen("padding")} testID="open-plain-sheet-padding">
+        Comments, the sheet's padding 40
+      </Button>
+      <Button size="sm" onPress={() => setOpen("inline")} testID="open-plain-sheet-inline">
+        Comments, the sheet's inline padding 0
+      </Button>
       <BottomSheet
         open={open !== false}
-        onOpenChange={(next) => (next ? undefined : setOpen(false))}
+        onOpenChange={(next: boolean) => (next ? undefined : setOpen(false))}
         title="Comments"
         testID="plain-sheet"
-        contentStyle={open === "bare" ? { paddingHorizontal: 0 } : open === "share" ? { paddingHorizontal: "10%" } : undefined}
+        contentStyle={open === false ? undefined : (contentStyle[open] as ViewStyle | undefined)}
       >
         <SheetInsetLine />
         <List surface="plain" header="Today" testID="plain-sheet-list">
@@ -4468,6 +4477,45 @@ function TipGroupProbe() {
         ) : null}
       </Tip.Group>
       <View testID="tip-group-below" style={{ height: 120, borderRadius: 12, backgroundColor: "#ff3b30" }} />
+    </View>
+  )
+}
+
+/**
+ * A tour's inline tips over its dim (a teammate's, the owner's: Current's cards over a dimmed screen): the dim over the
+ * whole screen while the group shows a tip, the tip lit where it stands, the next step keeping the dim; a tap on the
+ * dim skips the rest. The line reads useTipSpotlightScrim.
+ */
+function TipSpotlightGroupProbe() {
+  const [step, setStep] = useState<number | null>(null)
+  const [skipped, setSkipped] = useState(0)
+  const scrim = useTipSpotlightScrim()
+  return (
+    <View style={{ paddingHorizontal: 16, paddingVertical: 24, gap: 12 }} testID="tip-spot-stage">
+      <Button size="sm" testID="tip-spot-start" onPress={() => setStep(0)}>
+        Start the tour over its dim
+      </Button>
+      <Text testID="tip-spot-scrim">{`${scrim} ${skipped}`}</Text>
+      <Tip.Group testID="tip-spot" spacing={12} spotlight={{ onPress: () => (setSkipped((count) => count + 1), setStep(null)) }}>
+        {step === 0 ? (
+          <Tip
+            key="welcome"
+            testID="tip-spot-welcome"
+            icon={<Heart />}
+            title="Welcome to the feed"
+            description="Swipe through the cards to see who is around."
+            actions={
+              <Button testID="tip-spot-next" onPress={() => setStep(1)}>
+                Next
+              </Button>
+            }
+            mobileActions="buttons"
+          />
+        ) : step === 1 ? (
+          <Tip key="filters" testID="tip-spot-filters" icon={<Search />} title="Set your filters" description="Who you see is yours to choose." onClose={() => setStep(null)} />
+        ) : null}
+      </Tip.Group>
+      <View testID="tip-spot-below" style={{ height: 60, borderRadius: 12, backgroundColor: "#0a84ff" }} />
     </View>
   )
 }
