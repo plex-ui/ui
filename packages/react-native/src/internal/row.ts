@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react"
+import { createContext, useContext, type ReactNode } from "react"
 import { Platform, type GestureResponderEvent } from "react-native"
 import type { Theme } from "../theme/types"
 
@@ -65,6 +65,12 @@ export type RowFrame = {
   node: { current: unknown }
   /** The radius of the row's top and of its bottom corners: the card's, where the row meets the card's edge. */
   radius: { top: number; bottom: number }
+  /**
+   * iOS: the row drawn again, for a menu of actions it opens to lift over the dim as iOS's context menu lifts a row
+   * (Phone's recents, Files); `setLifted` hides the row under its lifted copy meanwhile.
+   */
+  preview?: ReactNode
+  setLifted?: (lifted: boolean) => void
 }
 
 export const RowFrameContext = createContext<RowFrame | null>(null)

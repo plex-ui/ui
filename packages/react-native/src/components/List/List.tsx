@@ -1067,8 +1067,10 @@ export type ListItemProps = {
   /**
    * A menu the row opens: a `Menu.Content` with its items. The row is the menu's one button (a press anywhere opens
    * it), and its end draws More as a mark, not a second button: iOS's ellipsis, Android's vertical dots, in a
-   * secondary ghost IconButton's box and color. The menu stands at the More as at a trigger: on iOS at its trailing
-   * edge, on Android under the row at its end, the screen dimmed around the row. A `trailing` takes the More's place.
+   * secondary ghost IconButton's box and color. On iOS a menu of actions lifts the row over the dimmed, blurred screen
+   * on a card of its own, as iOS's context menu over a row (Phone's recents, Files), the menu 16 under it or over it near
+   * the screen's end, with no title; on Android the menu stands under the row at its end, the screen dimmed around the
+   * row. A `trailing` takes the More's place.
    * A menu of options (items with `checked`) is a picker, as a Select at the row's end: iOS draws the menu picker's
    * chevrons (`chevron.up.chevron.down`) after the row's `value`, Android the value alone, in the accent.
    */
@@ -1138,7 +1140,8 @@ export type ListItemProps = {
  * in (a multi-select list); a 1px divider from the text's start to the card's end, none under a row on a tile (Telegram's
  * settings menu draws none between its tiled rows).
  */
-export function ListItem({
+export function ListItem(props: ListItemProps) {
+  const {
   label,
   description,
   leading,
@@ -1173,7 +1176,7 @@ export function ListItem({
   accessibilityLabel,
   accessibilityHint,
   testID,
-}: ListItemProps) {
+  } = props
   const theme = useTheme()
   // A row to pick several from: its Checkbox is the row's control, at its start on iOS and at its end on Android, and
   // the row's press is the toggle, over a press or a menu of the row's own; a disabled row's box is disabled too
@@ -1213,8 +1216,8 @@ export function ListItem({
   const person = layout === "person" || layout === "member" ? layout : null
   const personPicture = personPictureOf(theme)
   const pictureSize = leadingSize ?? (person && leading != null ? personPicture : undefined)
-  const more =
-    menu == null ? null : hasCheckedItems((menu.props as { children?: ReactNode }).children) ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} slot={theme.isAndroid && !message} />
+  const picker = menu != null && hasCheckedItems((menu.props as { children?: ReactNode }).children)
+  const more = menu == null ? null : picker ? <PickerMark disabled={disabled} /> : <MoreMark disabled={disabled} slot={theme.isAndroid && !message} />
   // A message row's own `trailing` (its pictures), measured: centred on the head's line, what overhangs the line is
   // room the words under it keep clear of
   const [trailingHeight, setTrailingHeight] = useState(0)
@@ -1233,6 +1236,15 @@ export function ListItem({
     ) : (
       ((selectionBox != null && theme.isAndroid ? selectionBox : messageTrailing) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />))
     )
+  // iOS: a menu of actions lifts the row over the dim, as iOS's context menu over a row (Phone's recents, Files; a
+  // teammate's, the owner's). Its copy is the row drawn again, its end as it was, taking no presses and opening nothing;
+  // the row hides under it while it is lifted
+  const [liftedOut, setLiftedOut] = useState(false)
+  const preview =
+    menu != null && !picker && !theme.isAndroid && lifted == null ? (
+      <ListItem {...props} menu={undefined} menuOpen={undefined} onMenuOpenChange={undefined} onPress={undefined} onLongPress={undefined} trailing={trailingOwn} testID={undefined} />
+    ) : undefined
+  const rowFrame = preview != null ? { ...frame, preview, setLifted: setLiftedOut } : frame
   const trailing =
     menu != null ? (
       <Menu open={menuShown} onOpenChange={showMenu}>
@@ -1389,12 +1401,12 @@ export function ListItem({
     const mark = leadSelection && control ? <RowStartContext.Provider value>{control.node}</RowStartContext.Provider> : undefined
     if (message)
       return (
-        <RowFrameContext.Provider value={frame}>
+        <RowFrameContext.Provider value={rowFrame}>
           <MessageContent theme={theme} label={label} value={rowValue} description={description} descriptionId={described.id} mark={mark} leading={start} end={theme.isAndroid ? androidEnd : ends} endHeight={trailingProp != null ? trailingHeight : 0} footer={footer} last={last} quiet={apart} disabled={disabled} fresh={fresh} indent={indent} />
         </RowFrameContext.Provider>
       )
     return (
-      <RowFrameContext.Provider value={frame}>
+      <RowFrameContext.Provider value={rowFrame}>
         {theme.isAndroid ? (
           <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : pictureSize} leadingMark={atStart != null ? "radio" : checkLeads ? "checkbox" : false} person={person} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
@@ -1444,7 +1456,7 @@ export function ListItem({
         onPressOut={drawn ? ripple.end : undefined}
         android_ripple={nativeRipple ? { color: highlight, foreground: true } : undefined}
         testID={testID}
-        style={row}
+        style={liftedOut ? [row, styles.liftedOut] : row}
       >
         {({ pressed }) => (
           <RowHoldContext.Provider value={disabled ? null : theme.isAndroid ? hold : setHeld}>
@@ -1496,7 +1508,7 @@ export function ListItem({
       {...(named ? hinted.props : null)}
       accessibilityRole={named && Platform.OS !== "web" ? "text" : undefined}
       role={named && Platform.OS === "web" ? "group" : undefined}
-      style={row}
+      style={liftedOut ? [row, styles.liftedOut] : row}
     >
       {named ? hintNode : null}
       {fresh && !named && control == null ? <Text color="transparent" style={styles.unreadWord}>{unreadLabel}</Text> : null}
@@ -2491,6 +2503,8 @@ const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number
 }
 
 const styles = StyleSheet.create({
+  // A row lifted as its menu's preview (iOS): hidden under its copy
+  liftedOut: { opacity: 0 },
   // A ListStack that fills: the stack takes its parent's room, its last block the room left
   stackFill: { flexGrow: 1 },
   // Select's row chevrons (Select.tsx rowChevrons)

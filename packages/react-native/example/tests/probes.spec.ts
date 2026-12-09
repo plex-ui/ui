@@ -638,6 +638,8 @@ for (const platform of ["ios", "android"] as const) {
     // An app's own numbers through its brand tokens
     expect(brand).toEqual(platform === "ios" ? [16, 8, 24, 24, 12, 12, 20, 28, 20, 16] : [12, 8, 24, 24, 20, 20, 20, 28, 20, 10])
     expect(brandTab[5]).toBe(barTop + (platform === "ios" ? 12 : 20))
+    // Words outside cards: iOS a section's gap, Android Telegram's between its info texts (17 and 10)
+    await expect(page.getByTestId("page-metrics-text")).toHaveText(platform === "ios" ? "35" : "27")
   })
 
   test(`a list's, a chip's, a composer's and a scroll edge's metrics are the kit's, a brand's section gap with them (${platform})`, async ({ page }) => {
@@ -7669,3 +7671,44 @@ for (const platform of ["ios", "android"] as const) {
     expect(keys - foot).toBeCloseTo(platform === "ios" ? 12 : 8, 0)
   })
 }
+
+// iOS: a row's menu of actions lifts the row over the dim as iOS's context menu over a row (Phone's recents, Files),
+// the menu 16 from it; a picker's menu stays at its chevrons, the row in its place (a teammate's, the owner's)
+test("iOS: a row's menu of actions lifts the row on its card over the dim, the menu 16 from it; a picker's does not", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  const row = page.getByTestId("actions-row")
+  await row.evaluate((node) => node.scrollIntoView({ block: "center" }))
+  await page.waitForTimeout(300)
+  await row.click()
+  const menu = page.getByRole("menu")
+  await expect(menu).toBeVisible()
+  await page.waitForTimeout(800)
+  // The row hides under its copy, drawn again over the dim on a card of its own height, its corners half of it
+  expect(await row.evaluate((node) => getComputedStyle(node).opacity)).toBe("0")
+  const copy = await page.getByText("Album", { exact: true }).nth(1).evaluate((node) => {
+    let card = node as HTMLElement
+    while (card.parentElement && getComputedStyle(card).borderTopLeftRadius === "0px") card = card.parentElement
+    const box = card.getBoundingClientRect()
+    return { top: box.top, bottom: box.bottom, height: box.height, radius: getComputedStyle(card).borderTopLeftRadius, presses: node.closest("[role=button]") == null }
+  })
+  // The full-width row scaled in to 16 from the screen's sides, as iOS fits a preview
+  expect(copy.height).toBeCloseTo((52 * (393 - 32)) / 393, 0)
+  expect(copy.radius).toBe("26px")
+  expect(copy.presses).toBe(true)
+  // No title over the menu: its one item, 16 over the copy (the row stands in the screen's lower half) or under it
+  await expect(menu.getByRole("menuitem")).toHaveCount(1)
+  const box = (await menu.boundingBox())!
+  const gap = box.y + box.height <= copy.top ? copy.top - (box.y + box.height) : box.y - copy.bottom
+  expect(gap).toBeCloseTo(16, 0)
+  await page.getByRole("menuitem", { name: "Rename" }).click()
+  await expect(menu).toHaveCount(0)
+  await expect.poll(() => row.evaluate((node) => getComputedStyle(node).opacity)).toBe("1")
+  // A picker's menu opens at its chevrons, the row staying in its place, not drawn again
+  const themes = await page.getByText("Theme", { exact: true }).count()
+  await page.getByTestId("picker-row").click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.waitForTimeout(600)
+  expect(await page.getByTestId("picker-row").evaluate((node) => getComputedStyle(node).opacity)).toBe("1")
+  await expect(page.getByText("Theme", { exact: true })).toHaveCount(themes)
+})

@@ -3481,6 +3481,7 @@ function PageMetricsLine({ testID }: { testID: string }) {
       <Text testID={`${testID}-actions`}>{line(actions)}</Text>
       <Text testID={`${testID}-under`}>{`${bar.top} ${bar.floatGap} ${two.top}`}</Text>
       <Text testID={`${testID}-side`}>{`${alone.floatSide}`}</Text>
+      <Text testID={`${testID}-text`}>{`${alone.textBlockGap}`}</Text>
     </View>
   )
 }

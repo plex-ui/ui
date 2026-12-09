@@ -30,7 +30,7 @@ import { Text } from "../Text/Text"
 export type MenuAnchor = { x: number; y: number; width: number; height: number }
 
 /** The List row a menu opens from, measured with its trigger, and the radius of its top and bottom corners. */
-export type MenuRow = { box: MenuAnchor; radius: RowFrame["radius"]; outline?: string }
+export type MenuRow = { box: MenuAnchor; radius: RowFrame["radius"]; outline?: string; preview?: ReactNode; setLifted?: (lifted: boolean) => void }
 
 /** A context menu's accessory (ContextMenu.Accessory): its items, its name for assistive technologies and a test id. */
 export type MenuAccessory = { children: ReactNode; accessibilityLabel?: string; tail?: boolean; testID?: string }
@@ -256,7 +256,7 @@ export function useMenuAnchor(open: boolean) {
       measure(frame.node.current as Measurable | null, (rowBox) => {
         if (own !== generation.current) return
         setAnchor(box)
-        setRow({ box: rowBox, radius: frame.radius })
+        setRow({ box: rowBox, radius: frame.radius, preview: frame.preview, setLifted: frame.setLifted })
         then?.()
       })
     })
@@ -479,8 +479,27 @@ function MenuContent(props: MenuContentProps) {
 
 function WiredMenuContent(props: MenuContentProps) {
   const menu = useMenu("Menu.Content")
+  const theme = useTheme()
   // A menu whose items say `checked` (true or false) is a set of options: it keeps the checkmark's column, as Select's
-  return <MenuSurface {...props} check={hasCheckedItems(props.children)} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} bottomBar={menu.bottomBar} nearFirst onClose={() => menu.setOpen(false)} onCover={menu.setCovered} />
+  const check = hasCheckedItems(props.children)
+  // iOS: a List row's menu of actions lifts the row over the dim, as iOS's context menu over a row (Phone's recents,
+  // Files' rows; a teammate's, the owner's): the row drawn again on its card, hidden under it, the menu 16 under it or
+  // over it near the screen's end, in its own order and with no title. A picker's menu stays at its chevrons
+  const lift = theme.isIOS && !check && menu.row?.preview != null ? menu.row : null
+  const { setCovered } = menu
+  const setLifted = lift?.setLifted
+  const cover = useCallback(
+    (covered: boolean) => {
+      setCovered(covered)
+      setLifted?.(covered)
+    },
+    [setCovered, setLifted],
+  )
+  if (lift) {
+    const radius = Math.min(theme.length("--context-menu-preview-radius", 30), lift.box.height / 2)
+    return <MenuSurface {...props} check={false} open={menu.open} anchor={lift.box} context={{ preview: lift.preview, radius, hides: true }} onClose={() => menu.setOpen(false)} onCover={cover} />
+  }
+  return <MenuSurface {...props} check={check} open={menu.open} anchor={menu.anchor} row={menu.row} header={menu.header} bottomBar={menu.bottomBar} nearFirst onClose={() => menu.setOpen(false)} onCover={menu.setCovered} />
 }
 
 export function hasCheckedItems(children: ReactNode): boolean {
@@ -561,7 +580,7 @@ type SurfaceProps = MenuContentProps & {
    * Android (with `row`, an element that draws its own shape) the same dim and blur and the copy, Android's bar over it
    * and its popup under it, the three moved together to fit.
    */
-  context?: { preview: ReactNode; radius: number; bare?: boolean }
+  context?: { preview: ReactNode; radius: number; bare?: boolean; hides?: boolean }
   /** A context menu's accessory (ContextMenu.Accessory): a bar of items over the lifted element, the menu under it. */
   accessory?: MenuAccessory | null
   /**
@@ -881,9 +900,11 @@ function IOSMenuSurface({ open, anchor, onClose, align, width, check = false, mu
   // The element the menu stands on is hidden while it does, whatever its size, as UIKit turns a menu's source into the
   // menu (ref-app menu-wide, menu-wide-row, menu-tile, 30.11: a full-width button, a row's label and a 300pt tile are
   // all gone under the panel). A menu opened under its trigger and a context menu's element stay
+  // A lifted List row (`hides`) is hidden under its copy
   const covers =
-    context == null && anchor != null && size != null && anchor.width > 0 &&
-    anchor.x < left + panelWidth && anchor.x + anchor.width > left && anchor.y < top + height && anchor.y + anchor.height > top
+    context != null
+      ? context.hides === true && size != null
+      : anchor != null && size != null && anchor.width > 0 && anchor.x < left + panelWidth && anchor.x + anchor.width > left && anchor.y < top + height && anchor.y + anchor.height > top
   useEffect(() => {
     if (open && size != null) onCover?.(covers)
   }, [open, size, covers, onCover])

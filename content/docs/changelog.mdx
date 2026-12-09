@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.190.0 (2026-12-09)
+
+### Added
+
+- **`usePageMetrics` `textBlockGap`** ([List](/react-native/components/list)): the room between blocks of words outside any card, such as a heading and its words, one after another or after a card. On iOS it is a section's gap, `--page-text-block-gap` (35). On Android it is `--page-text-block-gap-android` (27): Telegram's room between its info texts, wider than the 12 between cards, whose fills hold them apart. Asked for by a teammate.
+
+### Changed
+
+- **[`ListItem`](/react-native/components/list) `menu` on iOS** ([List](/react-native/components/list)): a row's menu of actions lifts the row over the dimmed, blurred screen on a card of its own, as iOS's context menu over a row (Phone's recents, Files). The row hides under its copy, and the menu stands 16 under it, or over it near the screen's end, with no title. A picker's menu (items with `checked`) stays at its chevrons. Asked for by a teammate, the owner's.
+
 ## @plexui/react-native 0.189.0 (2026-12-09)
 
 ### Added

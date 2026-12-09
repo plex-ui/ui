@@ -23,6 +23,12 @@ export type PageMetrics = {
   introTop: number
   /** From an IntroHeader's bottom to the content under it (a field, a list). */
   introEnd: number
+  /**
+   * Between blocks of words outside any card (a heading and its words), one after another or after a card: on iOS a
+   * section's gap, on Android Telegram's between its info texts, wider than a gap between cards, which their fills hold
+   * apart.
+   */
+  textBlockGap: number
   /** After the last block: over nothing, or over what stands at the screen's bottom (a tab bar, floating actions). */
   contentEnd: number
   /** From the screen's bottom edge to the content's end: what stands there (or the safe area) and `contentEnd` over it. */
@@ -51,7 +57,9 @@ export type PageMetricsOptions = {
  * iOS `--page-heading-top` (16, a screen's first heading under a compact bar, 26 under its buttons) and Android
  * `--page-heading-top-android` (21, as far under the glass bar's circles, its foot 5); `introTop` iOS `--page-intro-top`
  * (8, an IntroHeader's symbol's drawing about 24 under the bar's buttons) and Android `--page-intro-top-android` (13, as
- * far under the circles) and `introEnd` `--page-intro-end` (24, the content under the header);
+ * far under the circles) and `introEnd` `--page-intro-end` (24, the content under the header); `textBlockGap` iOS
+ * `--page-text-block-gap` (a section's gap, `--field-group-gap`, 35) and Android `--page-text-block-gap-android` (27:
+ * Telegram's TextInfoPrivacyCell, 17 under its words and 10 over the next's; a teammate's);
  * `contentEnd` over nothing
  * `--page-content-padding-bottom` (48), over a tab bar or floating actions iOS `--page-bar-soft-bottom-reach` (34,
  * where a bottom bar's soft edge starts) and Android `--page-content-end-android` (16); `floatGap` the tab bar's
@@ -84,6 +92,7 @@ export function usePageMetrics({ tabBar, actions }: PageMetricsOptions = {}): Pa
     headingTop: android ? theme.length("--page-heading-top-android", 21) : theme.length("--page-heading-top", 16),
     introTop: android ? theme.length("--page-intro-top-android", 13) : theme.length("--page-intro-top", 8),
     introEnd: theme.length("--page-intro-end", 24),
+    textBlockGap: android ? theme.length("--page-text-block-gap-android", 27) : theme.length("--page-text-block-gap", theme.length("--field-group-gap", 35)),
     contentEnd,
     bottom: (under ?? Math.max(0, insets.bottom)) + contentEnd,
     floatGap: tab.floatGap,
