@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.195.0 (2026-12-09)
+
+### Added
+
+- **[`BottomSheet`](/react-native/components/bottom-sheet) `useSheetSide()`**: the sheet's own side whatever its `contentStyle` sets (20 on iOS, `--bottom-sheet-android-padding-inline` on Android), for content of an app's own that takes the sheet's sides off and sets its parts in by it; 0 outside a sheet and in an overlay opened from one. Asked for by a teammate.
+- **`--bottom-sheet-android-padding-inline`** among the kit's Android lengths (12): `theme.length()` reads it with no fallback, as the sheet does. A brand's own value still wins. Asked for by a teammate.
+
 ## @plexui/react-native 0.194.1 (2026-12-09)
 
 ### Fixed

@@ -59,6 +59,19 @@ export function useSheetInset() {
   return useContext(SheetInsetContext)
 }
 
+export const SheetSideContext = createContext(0)
+
+/**
+ * The side of the sheet around the caller, as the sheet sets its content by default: 20 on iOS (in line with Close),
+ * `--bottom-sheet-android-padding-inline` on Android (12), whatever its `contentStyle` sets in its place. Content of an
+ * app's own that takes the sheet's sides off (`contentStyle={{ paddingHorizontal: 0 }}`) sets its parts in by it; where
+ * the content keeps the sheet's sides, `useSheetInset()` says how far it stands in. 0 outside a sheet and in an overlay
+ * opened from one.
+ */
+export function useSheetSide() {
+  return useContext(SheetSideContext)
+}
+
 /** The bounds of the sheet around the caller: where its top stands at most, and the most it is tall. */
 export type SheetBounds = {
   /** How far under the screen's top the sheet stands at its fullest: the safe area's top, the top gap and the stack's offset. */

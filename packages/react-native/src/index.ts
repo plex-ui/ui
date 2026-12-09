@@ -151,7 +151,7 @@ export { SCROLL_EDGE, ScrollEdge, type ScrollEdgeProps } from "./components/Scro
 export { DatePicker, type DatePickerDisplay, type DatePickerMode, type DatePickerProps } from "./components/DatePicker/DatePicker"
 export { ActionSheet, type ActionSheetAction, type ActionSheetProps } from "./components/ActionSheet/ActionSheet"
 export { BottomSheet, type BottomSheetFooterProps, type BottomSheetHero, type BottomSheetHeroTone, type BottomSheetPageProps, type BottomSheetProps, type BottomSheetToolbarProps, sheetScrim, useSheetScrim, type ZoomSource } from "./components/BottomSheet/BottomSheet"
-export { useInSheet, useSheetBounds, useSheetFloatInset, useSheetInset, useSheetScroll, type SheetBounds, type SheetInset } from "./components/BottomSheet/context"
+export { useInSheet, useSheetBounds, useSheetFloatInset, useSheetInset, useSheetScroll, useSheetSide, type SheetBounds, type SheetInset } from "./components/BottomSheet/context"
 export { EMOJI_CATEGORY_BAR } from "./components/EmojiPicker/strip"
 export { EMOJI_PICKER, EmojiPicker, type EmojiPickerEmoji, type EmojiPickerGroup, type EmojiPickerProps } from "./components/EmojiPicker/EmojiPicker"
 export { EMOJI_KEYBOARD, EMOJI_KEYBOARD_GRID, EmojiKeyboard, type EmojiKeyboardProps } from "./components/EmojiKeyboard/EmojiKeyboard"

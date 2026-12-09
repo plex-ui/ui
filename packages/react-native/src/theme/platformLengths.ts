@@ -54,7 +54,10 @@ const TOOLBAR = {
  */
 const PAGE = { ios: {}, android: { "--page-content-padding-top-android": 4, "--page-heading-top-android": 21, "--page-intro-top-android": 13 } }
 
+/** An Android sheet's content side, Telegram's 12 (`useSheetSide`): an app's own sheet content reads it as the kit's sheet does. */
+const SHEET = { ios: {}, android: { "--bottom-sheet-android-padding-inline": 12 } }
+
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios },
-  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android },
+  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios, ...SHEET.ios },
+  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android, ...SHEET.android },
 }

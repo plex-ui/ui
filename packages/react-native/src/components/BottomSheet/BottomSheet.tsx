@@ -1,5 +1,5 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
-import { InSheetContext, ownsFoot, SheetBoundsContext, SheetFloatInsetContext, SheetInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport, type SheetInset } from "./context"
+import { InSheetContext, ownsFoot, SheetBoundsContext, SheetFloatInsetContext, SheetInsetContext, SheetSideContext, SheetScrollContext, SheetViewportContext, createSheetViewport, type SheetInset } from "./context"
 import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -1134,7 +1134,8 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
   const { forget } = frame
   useEffect(() => () => forget(screen), [forget, screen])
   return (
-    <>
+    // The sheet's own side for all it holds, its bar and footer too (useSheetSide)
+    <SheetSideContext.Provider value={android ? androidInline : IOS_BAR_INSET}>
       {/* The bar's and its drawer's one edge over scrolled content, under both */}
       {drawer && scrolled ? (
         <Animated.View pointerEvents="none" style={[styles.iosDrawerEdge, { height: drawerBottom }, motion]}>
@@ -1344,7 +1345,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
           )}
         </Animated.View>
       ) : null}
-    </>
+    </SheetSideContext.Provider>
   )
 }
 

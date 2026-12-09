@@ -4,7 +4,7 @@ import { useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
 import { isTypingElement, lastInputKeyboard } from "./a11y"
 import { liquidGlassModule } from "./optional"
-import { NO_SHEET_INSET, SheetFloatInsetContext, SheetInsetContext } from "../components/BottomSheet/context"
+import { NO_SHEET_INSET, SheetFloatInsetContext, SheetInsetContext, SheetSideContext } from "../components/BottomSheet/context"
 import { criticalSpringEasing } from "./motion"
 import { StackSlotContext } from "./stackSlot"
 import { useStillCopy } from "./stillCopy"
@@ -410,7 +410,9 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
               sides of a sheet it was opened from (Codex on 0.193.0) */}
           <StackSlotContext.Provider value={null}>
             <SheetFloatInsetContext.Provider value={0}>
-              <SheetInsetContext.Provider value={NO_SHEET_INSET}>{children(progress, show, focus)}</SheetInsetContext.Provider>
+              <SheetSideContext.Provider value={0}>
+                <SheetInsetContext.Provider value={NO_SHEET_INSET}>{children(progress, show, focus)}</SheetInsetContext.Provider>
+              </SheetSideContext.Provider>
             </SheetFloatInsetContext.Provider>
           </StackSlotContext.Provider>
           {/* The toasts shown while it is open stand over it, where their actions take a press */}

@@ -3495,13 +3495,16 @@ for (const platform of ["ios", "android"] as const) {
       const line = await page.getByTestId("plain-sheet-list").evaluate((root) =>
         [...root.querySelectorAll<HTMLElement>("div")].map((node) => node.getBoundingClientRect()).find((box) => box.height > 0 && box.height <= 1)?.right ?? null,
       )
-      return { frame, plain, grouped, card, carded, ben, line, inset: await page.getByTestId("plain-sheet-inset").textContent() }
+      return { frame, plain, grouped, card, carded, ben, line, inset: await page.getByTestId("plain-sheet-inset").textContent(), side: await page.getByTestId("plain-sheet-side").textContent() }
     }
     await page.getByTestId("open-plain-sheet").evaluate((node: HTMLElement) => node.click())
     await expect(page.getByTestId("plain-sheet-row-2")).toBeVisible()
     await page.waitForTimeout(800)
     const sheet = await read()
     expect(sheet.inset).toBe(`${side} ${side}`)
+    // The sheet's own side, and Android's side token read with no fallback (iOS has none)
+    const own = `${side} ${platform === "ios" ? 0 : 12}`
+    expect(sheet.side).toBe(own)
     // The plain list from side to side, its words at its rows' inset (iOS's 16, Android's 20) and its lines to the edge
     expect(sheet.plain.left - sheet.frame.left).toBeCloseTo(0, 0)
     expect(sheet.frame.right - sheet.plain.right).toBeCloseTo(0, 0)
@@ -3520,6 +3523,8 @@ for (const platform of ["ios", "android"] as const) {
     await page.waitForTimeout(800)
     const bare = await read()
     expect(bare.inset).toBe("0 0")
+    // Its own side still the sheet's: content that takes the sides off sets its parts in by it
+    expect(bare.side).toBe(own)
     expect(bare.plain.left - bare.frame.left).toBeCloseTo(0, 0)
     expect(bare.frame.right - bare.plain.right).toBeCloseTo(0, 0)
     expect(bare.grouped.left - bare.frame.left).toBeCloseTo(0, 0)

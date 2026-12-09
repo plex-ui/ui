@@ -4,7 +4,7 @@ import anna from "../../assets/people/anna.jpg"
 import { setToastPlacement, useToastPlacement } from "../toastPlacement"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useSheetSide, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -1677,7 +1677,15 @@ function PlainSheetProbe() {
 
 function SheetInsetLine() {
   const inset = useSheetInset()
-  return <Text testID="plain-sheet-inset">{`${inset.start} ${inset.end}`}</Text>
+  // The sheet's own side whatever the content sets, and Android's side token with no fallback (a teammate's)
+  const side = useSheetSide()
+  const token = useTheme().length("--bottom-sheet-android-padding-inline")
+  return (
+    <>
+      <Text testID="plain-sheet-inset">{`${inset.start} ${inset.end}`}</Text>
+      <Text testID="plain-sheet-side">{`${side} ${token}`}</Text>
+    </>
+  )
 }
 
 /** iOS's plain list across the screen (Mail's, Messages'), and the inset card on a plain screen (Health's) */
