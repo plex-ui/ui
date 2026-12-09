@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.195.1 (2026-12-10)
+
+### Fixed
+
+- **[`BottomSheet`](/react-native/components/bottom-sheet) `useSheetSide()`**: the bar's items that move over a page's push on iOS (a custom `action` among them) read the sheet's side too, where they read 0 till the push ended. Codex's review of 0.195.0.
+
 ## @plexui/react-native 0.195.0 (2026-12-09)
 
 ### Added

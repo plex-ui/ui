@@ -1134,8 +1134,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
   const { forget } = frame
   useEffect(() => () => forget(screen), [forget, screen])
   return (
-    // The sheet's own side for all it holds, its bar and footer too (useSheetSide)
-    <SheetSideContext.Provider value={android ? androidInline : IOS_BAR_INSET}>
+    <>
       {/* The bar's and its drawer's one edge over scrolled content, under both */}
       {drawer && scrolled ? (
         <Animated.View pointerEvents="none" style={[styles.iosDrawerEdge, { height: drawerBottom }, motion]}>
@@ -1345,7 +1344,7 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
           )}
         </Animated.View>
       ) : null}
-    </SheetSideContext.Provider>
+    </>
   )
 }
 
@@ -1794,6 +1793,9 @@ export function BottomSheetBase({
         <InSheetContext.Provider value>
         {/* A floating sheet stands 8 over the screen's bottom: a bottom Toolbar in it takes the safe area less those 8 */}
         <SheetFloatInsetContext.Provider value={floatInset}>
+        {/* The sheet's own side for all it holds: its screens, their bars and footers, and the bar's items moving over a
+            page's push (useSheetSide; Codex on 0.195.0) */}
+        <SheetSideContext.Provider value={android ? androidInline : IOS_BAR_INSET}>
         <SheetBoundsContext.Provider value={bounds}>
         <SheetIdContext.Provider value={sheetId}>
         <View
@@ -1958,6 +1960,7 @@ export function BottomSheetBase({
         </View>
         </SheetIdContext.Provider>
         </SheetBoundsContext.Provider>
+        </SheetSideContext.Provider>
         </SheetFloatInsetContext.Provider>
         </InSheetContext.Provider>
       )}

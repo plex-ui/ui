@@ -3814,6 +3814,34 @@ for (const platform of ["ios", "android"] as const) {
     expect(await page.evaluate(() => document.activeElement?.getAttribute("data-testid"))).toBe("paged-sort")
   })
 
+  // Codex on 0.195.0: the bar's items that move over a page's push read the sheet's side as the bar's own do
+  test(`a sheet's bar items read the sheet's side over a page's push too (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-paged-sheet").click()
+    await expect(page.getByTestId("paged-confirm")).toBeVisible()
+    await page.waitForTimeout(400)
+    const seen = page.evaluate(
+      () =>
+        new Promise<{ unsided: number; most: number }>((resolve) => {
+          let unsided = 0
+          let most = 0
+          const start = performance.now()
+          const tick = () => {
+            unsided = Math.max(unsided, document.querySelectorAll('[data-testid$="confirm-unsided"]').length)
+            most = Math.max(most, document.querySelectorAll('[data-testid="paged-confirm"]').length)
+            if (performance.now() - start < 900) requestAnimationFrame(tick)
+            else resolve({ unsided, most })
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
+    await page.getByTestId("paged-sort").click()
+    const { unsided, most } = await seen
+    expect(unsided).toBe(0)
+    // iOS draws the moving copies of the bar's items over the push, and they read the side too
+    if (platform === "ios") expect(most).toBeGreaterThan(1)
+  })
+
   test(`a sheet's page whose field takes the focus as it mounts keeps it there, and a pop gives it back (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("open-paged-sheet").click()

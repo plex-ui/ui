@@ -1067,7 +1067,7 @@ export function ProbesScreen() {
         }}
         title="Filters"
         detent="medium"
-        action={<NavigationButton action="confirm" onPress={() => setPaged(false)} testID="paged-confirm" />}
+        action={<SideConfirm onPress={() => setPaged(false)} testID="paged-confirm" />}
         testID="paged-sheet"
       >
         <List>
@@ -1083,7 +1083,7 @@ export function ProbesScreen() {
           open={sortPage}
           onOpenChange={setSortPage}
           title="Sort by"
-          action={<NavigationButton action="confirm" onPress={() => setPaged(false)} testID="paged-page-confirm" />}
+          action={<SideConfirm onPress={() => setPaged(false)} testID="paged-page-confirm" />}
           testID="paged-page"
         >
           <List>
@@ -1686,6 +1686,15 @@ function SheetInsetLine() {
       <Text testID="plain-sheet-side">{`${side} ${token}`}</Text>
     </>
   )
+}
+
+/**
+ * The paged sheet's Done, the root's and the Sort page's one item (so it stays as it is over the push), which reads the
+ * sheet's side: its copy moving over a page's push reads it too (Codex on 0.195.0).
+ */
+function SideConfirm({ onPress, testID }: { onPress: () => void; testID: string }) {
+  const side = useSheetSide()
+  return <NavigationButton action="confirm" onPress={onPress} testID={side === 0 ? `${testID}-unsided` : testID} />
 }
 
 /** iOS's plain list across the screen (Mail's, Messages'), and the inset card on a plain screen (Health's) */
