@@ -1267,10 +1267,26 @@ export type TipGroupSpotlight = {
   onPress?: () => void
 }
 
-/** The padding an app's style gives a group, which the group's tip keeps over a spotlight too. */
+/** The padding an app's style gives a group, which the group's tip keeps over a spotlight too, the logical too (Codex on 0.194.0). */
 function paddingOf(style: StyleProp<ViewStyle>): ViewStyle {
   const flat = (StyleSheet.flatten(style) as ViewStyle | undefined) ?? {}
-  const keys = ["padding", "paddingHorizontal", "paddingVertical", "paddingTop", "paddingBottom", "paddingLeft", "paddingRight", "paddingStart", "paddingEnd"] as const
+  const keys = [
+    "padding",
+    "paddingHorizontal",
+    "paddingVertical",
+    "paddingTop",
+    "paddingBottom",
+    "paddingLeft",
+    "paddingRight",
+    "paddingStart",
+    "paddingEnd",
+    "paddingInline",
+    "paddingInlineStart",
+    "paddingInlineEnd",
+    "paddingBlock",
+    "paddingBlockStart",
+    "paddingBlockEnd",
+  ] as const
   const kept: ViewStyle = {}
   for (const key of keys) if (flat[key] != null) (kept as Record<string, unknown>)[key] = flat[key]
   return kept
@@ -1359,6 +1375,15 @@ function TipGroup({ children, spacing = 0, spotlight, style, testID }: TipGroupP
     if (lit) locate()
     else asked.current += 1
   }, [lit, window.width, window.height])
+  // The group placed anew while it is lit (its parent narrower, what is above it taller) is measured again. The listener
+  // stands from the first render: React Native Web observes a view's layout only from its mount (Codex on 0.194.0)
+  const litNow = useRef(lit)
+  useLayoutEffect(() => {
+    litNow.current = lit
+  })
+  const placed = () => {
+    if (litNow.current) locate()
+  }
   const lifted = lit && box != null
   // The place's height over a move, how much of the tip that comes shows and how much of the one that goes
   const [place] = useState(() => new Animated.Value(0))
@@ -1564,7 +1589,7 @@ function TipGroup({ children, spacing = 0, spotlight, style, testID }: TipGroupP
   const dismiss = spot?.onPress ?? current?.element.props.onClose
   return (
     <>
-      <Animated.View ref={host} onLayout={lifted ? locate : undefined} testID={testID} style={[styles.group, placeStyle, style]}>
+      <Animated.View ref={host} onLayout={placed} testID={testID} style={[styles.group, placeStyle, style]}>
         {/* Lifted, the page keeps the tip's room: its height, or the place's over a move */}
         {lifted ? (move == null ? <View style={{ height: key != null ? (heights[key] ?? 0) : 0 }} /> : null) : body}
       </Animated.View>
@@ -1577,7 +1602,8 @@ function TipGroup({ children, spacing = 0, spotlight, style, testID }: TipGroupP
                 role="dialog"
                 aria-label={current ? textOf(current.element.props.title) || undefined : undefined}
                 pointerEvents="box-none"
-                style={[styles.groupLifted, { left: box.x, top: box.y, width: box.width }, focus.style]}
+                // Measured from the screen's left: a phone that swaps sides in a right-to-left layout reads it from the right
+                style={[styles.groupLifted, physical({ left: box.x, top: box.y, width: box.width }), focus.style]}
               >
                 <Animated.View style={[styles.group, placeStyle, paddingOf(style)]}>{body}</Animated.View>
               </View>

@@ -4489,14 +4489,25 @@ function TipGroupProbe() {
 function TipSpotlightGroupProbe() {
   const [step, setStep] = useState<number | null>(null)
   const [skipped, setSkipped] = useState(0)
+  // Codex on 0.194.0: the group's own logical padding, and its parent narrowed while the tip is lit
+  const [narrow, setNarrow] = useState<"no" | "soon" | "yes">("no")
+  useEffect(() => {
+    if (narrow !== "soon") return
+    const timer = setTimeout(() => setNarrow("yes"), 600)
+    return () => clearTimeout(timer)
+  }, [narrow])
   const scrim = useTipSpotlightScrim()
   return (
     <View style={{ paddingHorizontal: 16, paddingVertical: 24, gap: 12 }} testID="tip-spot-stage">
-      <Button size="sm" testID="tip-spot-start" onPress={() => setStep(0)}>
+      <Button size="sm" testID="tip-spot-start" onPress={() => (setNarrow("no"), setStep(0))}>
         Start the tour over its dim
       </Button>
+      <Button size="sm" variant="outline" testID="tip-spot-start-narrow" onPress={() => (setNarrow("soon"), setStep(0))}>
+        Start it, the page narrowing under it
+      </Button>
       <Text testID="tip-spot-scrim">{`${scrim} ${skipped}`}</Text>
-      <Tip.Group testID="tip-spot" spacing={12} spotlight={{ onPress: () => (setSkipped((count) => count + 1), setStep(null)) }}>
+      <View style={{ paddingHorizontal: narrow === "yes" ? 32 : 0 }}>
+      <Tip.Group testID="tip-spot" spacing={12} style={narrow === "no" ? undefined : { paddingInline: 8 }} spotlight={{ onPress: () => (setSkipped((count) => count + 1), setStep(null)) }}>
         {step === 0 ? (
           <Tip
             key="welcome"
@@ -4515,6 +4526,7 @@ function TipSpotlightGroupProbe() {
           <Tip key="filters" testID="tip-spot-filters" icon={<Search />} title="Set your filters" description="Who you see is yours to choose." onClose={() => setStep(null)} />
         ) : null}
       </Tip.Group>
+      </View>
       <View testID="tip-spot-below" style={{ height: 60, borderRadius: 12, backgroundColor: "#0a84ff" }} />
     </View>
   )

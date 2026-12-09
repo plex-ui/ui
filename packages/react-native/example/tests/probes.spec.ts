@@ -4023,6 +4023,16 @@ for (const platform of ["ios", "android"] as const) {
     await page.waitForTimeout(500)
     await page.keyboard.press("Escape")
     await expect(page.getByTestId("tip-spot-scrim")).toHaveText("rgba(0, 0, 0, 0.4) 2")
+
+    // Codex on 0.194.0: the group's logical padding kept over the dim, and the group placed anew while lit followed
+    await page.waitForTimeout(500)
+    await page.getByTestId("tip-spot-start-narrow").click()
+    await expect(page.getByTestId("tip-spot-welcome")).toBeVisible()
+    await page.waitForTimeout(1400)
+    const [narrowed, lit] = await Promise.all([box(page, "tip-spot"), box(page, "tip-spot-welcome")])
+    expect(narrowed.width).toBeCloseTo(group.width - 64, 0)
+    expect(lit.left - narrowed.left).toBeCloseTo(8, 0)
+    expect(narrowed.right - lit.right).toBeCloseTo(8, 0)
   })
 }
 
