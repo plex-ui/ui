@@ -636,7 +636,7 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
         {blur ? <blur.BlurView tint="dark" intensity={100} style={StyleSheet.absoluteFill} /> : null}
         {iconShown ? <View style={styles.panelIcon}>{icon}</View> : null}
         {/* The message ends 12 from the panel's end, 20 short of an action's words */}
-        <View style={[styles.panelText, iconShown ? null : { paddingStart: PANEL.inset }]}>
+        <View style={[styles.panelText, iconShown ? null : styles.panelTextAlone]}>
           <Text weight={described ? "semibold" : "regular"} color="#FFFFFF" style={PANEL.text}>
             {item.title}
           </Text>
@@ -648,9 +648,9 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
         </View>
         {item.action ? (
           <Pressable accessibilityRole="button" disabled={leaving} onPress={act} style={styles.panelAction}>
-            {/* Held, its words dim to 40% */}
+            {/* Held, its words dim to 40%; one line of at most 200, giving way to the message's least room */}
             {({ pressed }) => (
-              <Text weight="regular" color={panelAction(theme)} style={[PANEL.action, pressed ? styles.panelActionHeld : null]}>
+              <Text weight="regular" color={panelAction(theme)} numberOfLines={1} style={[PANEL.action, pressed ? styles.panelActionHeld : null]}>
                 {item.action!.label}
               </Text>
             )}
@@ -757,10 +757,12 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   panelIcon: { width: PANEL.lead, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
-  panelText: { flex: 1, minWidth: 0, paddingVertical: 10, marginEnd: 12 },
+  // At least 8 of its 14s wide beside an action, as the banner keeps its message (Codex on 0.189.0)
+  panelText: { flex: 1, minWidth: 8 * 14, paddingVertical: 10, marginEnd: 12 },
+  panelTextAlone: { paddingStart: PANEL.inset, minWidth: 8 * 14 + PANEL.inset },
   panelDescription: { marginTop: 1 },
   // 8 of its own before its words and 16 after them, the panel's height
-  panelAction: { alignSelf: "stretch", justifyContent: "center", paddingStart: 8, paddingEnd: PANEL.inset },
+  panelAction: { alignSelf: "stretch", justifyContent: "center", paddingStart: 8, paddingEnd: PANEL.inset, flexShrink: 1, maxWidth: 200 + 8 + PANEL.inset },
   panelActionHeld: { opacity: 0.4 },
   cardClose: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
 })

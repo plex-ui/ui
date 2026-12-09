@@ -7,6 +7,13 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.190.1 (2026-12-09)
+
+### Fixed
+
+- **[`Toast`](/react-native/components/toast) on iOS** ([Toast](/react-native/components/toast)): on a narrow phone a long action no longer squeezes the message to a column of a few letters. The message keeps at least eight of its 14s, and the action gives way on one line, at most 200 wide, ending in an ellipsis. Codex's review of 0.189.0.
+- **[`Dialog`](/react-native/components/dialog) on Android** ([Dialog](/react-native/components/dialog)): a long answer wraps within its stacked pill instead of being cut, with about a one-line pill's room over and under its lines. Stacked answers whose labels change so that they fit side by side, such as a long one turning into "OK", stand in a row again. Codex's review of 0.189.0.
+
 ## @plexui/react-native 0.190.0 (2026-12-09)
 
 ### Added

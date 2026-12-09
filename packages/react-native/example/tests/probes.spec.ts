@@ -7712,3 +7712,51 @@ test("iOS: a row's menu of actions lifts the row on its card over the dim, the m
   expect(await page.getByTestId("picker-row").evaluate((node) => getComputedStyle(node).opacity)).toBe("1")
   await expect(page.getByText("Theme", { exact: true })).toHaveCount(themes)
 })
+
+// Codex on 0.189.0: a long answer wraps within its stacked pill, and answers that come to fit go back to a row
+test("Android: a long answer wraps within its stacked pill; once the answers fit, they stand in a row again", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-dialog-long").evaluate((node: HTMLElement) => node.click())
+  await expect(page.getByRole("alertdialog")).toBeVisible()
+  const del = page.getByTestId("long-delete")
+  const cancel = page.getByTestId("long-cancel")
+  const boxes = async () => [(await del.boundingBox())!, (await cancel.boundingBox())!]
+  // Once grown in (Android's dialog scales up from 0.9 as it opens)
+  await expect.poll(async () => (await cancel.boundingBox())!.height).toBeCloseTo(40, 0)
+  // Stacked: the long answer over the cancel, its words on more than one line within its pill, none cut
+  const [pill, under] = await boxes()
+  expect(Math.abs(pill.x - under.x)).toBeLessThan(1)
+  expect(under.y).toBeGreaterThan(pill.y + pill.height - 1)
+  const words = await del.getByText("Delete this account and all associated data permanently").evaluate((node) => {
+    const box = node.getBoundingClientRect()
+    return { left: box.left, right: box.right, height: box.height, line: parseFloat(getComputedStyle(node).lineHeight), cut: node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1 }
+  })
+  expect(words.cut).toBe(false)
+  expect(words.height).toBeGreaterThan(words.line * 1.5)
+  expect(words.left).toBeGreaterThanOrEqual(pill.x)
+  expect(words.right).toBeLessThanOrEqual(pill.x + pill.width)
+  // Its two lines of 20 with about a one-line pill's room over and under them
+  expect(pill.height).toBeGreaterThan(words.height + 15)
+  // The answer turns "OK": the two fit side by side again, on one line, the cancel first
+  await expect(del).toHaveText("OK")
+  await expect.poll(async () => { const [ok, back] = await boxes(); return Math.abs(ok.y - back.y) < 1 && back.x < ok.x }).toBe(true)
+  expect((await del.boundingBox())!.height).toBeCloseTo(40, 0)
+})
+
+// Codex on 0.189.0: on a narrow phone a toast's long action gives way, on one line, to its message's least room
+test("iOS: a toast's long action gives way on one line to its message, which keeps 8 of its 14s at the least", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto("/#platform=ios&scheme=light&brand=plex&screen=overlays&open=toast-long")
+  const panel = page.getByTestId("toaster").getByRole("alert")
+  await expect(panel).toBeVisible()
+  await page.waitForTimeout(600)
+  const box = (await panel.boundingBox())!
+  const message = (await panel.getByText("Your notification preferences have been saved").boundingBox())!
+  const action = (await panel.getByText("Review notification preferences").boundingBox())!
+  expect(message.width).toBeGreaterThanOrEqual(112 - 0.5)
+  expect(box.height).toBeLessThan(100)
+  expect(action.height).toBeCloseTo(22, 0)
+  expect(action.x).toBeGreaterThanOrEqual(message.x + message.width)
+  expect(action.x + action.width).toBeLessThanOrEqual(box.x + box.width - 16 + 0.5)
+})

@@ -48,6 +48,7 @@ export function OverlaysScreen() {
     if (link?.open === "toast") toast("Saved to Photos")
     if (link?.open === "toast-success") toast.success("Payment sent", { description: "$24.00 to Jane" })
     if (link?.open === "toast-action") toast("Message deleted", { action: { label: "Undo", onClick: () => setLast("Undo") } })
+    if (link?.open === "toast-long") toast("Your notification preferences have been saved", { action: { label: "Review notification preferences", onClick: () => setLast("Review") } })
     if (link?.open === "toast-close") toast("Connection lost", { action: { label: "Retry", onClick: () => setLast("Retry") }, closeButton: true, duration: Infinity })
   }, [link])
   return (

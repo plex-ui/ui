@@ -692,22 +692,35 @@ function AndroidDialogPill({ action, filled, block, run, onWidth }: { action: Di
   const primary = useContext(ActionColorContext) === "primary"
   const color: ButtonColor = action.variant === "destructive" ? "danger" : primary ? "primary" : "accent"
   // The kit's own Button (Codex on 0.188.0): its pill of the md size, solid or outlined, with a brand's button tokens
-  return (
+  const pill = (measure: boolean) => (
     <Button
       color={color}
       variant={filled ? "solid" : "outline"}
       size="md"
       pill
-      block={block}
+      block={block && !measure}
       disabled={action.disabled}
-      onPress={() => run(action)}
-      testID={action.testID}
-      // Its own width in a row decides whether the answers fit there; stacked, each takes the dialog's width
-      onLayout={block ? undefined : (event) => onWidth(event.nativeEvent.layout.width)}
-      style={styles.androidPill}
+      onPress={measure ? undefined : () => run(action)}
+      testID={measure ? undefined : action.testID}
+      // In a row one line; stacked, a long answer wraps within its pill (Codex on 0.189.0)
+      labelLines={block && !measure ? 4 : 1}
+      // Its own width decides whether the answers fit in a row: the pill's in a row, a hidden copy's once stacked
+      onLayout={block === measure ? (event) => onWidth(event.nativeEvent.layout.width) : undefined}
+      style={block && !measure ? styles.androidPillWraps : styles.androidPill}
     >
       {action.label}
     </Button>
+  )
+  if (!block) return pill(false)
+  // Stacked, a hidden copy at its own width keeps telling it, so a dialog whose answers come to fit (a shorter label, a
+  // wider window) sets them in a row again (Codex on 0.189.0)
+  return (
+    <>
+      {pill(false)}
+      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.androidPillMeasure}>
+        {pill(true)}
+      </View>
+    </>
   )
 }
 
@@ -1005,6 +1018,10 @@ const styles = StyleSheet.create({
   androidPillRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: GAP, paddingHorizontal: PILL_INSET, paddingTop: 3, paddingBottom: PILL_INSET },
   androidPillStack: { alignItems: "stretch", gap: GAP, paddingHorizontal: PILL_INSET, paddingTop: 3, paddingBottom: PILL_INSET },
   androidPill: { maxWidth: "100%", flexShrink: 0 },
+  // Stacked, a wrapped answer keeps about the room a one-line pill keeps over and under its line of 20 (8 and its rim);
+  // a one-line one stays 40
+  androidPillWraps: { maxWidth: "100%", flexShrink: 0, paddingVertical: 8 },
+  androidPillMeasure: { position: "absolute", top: 0, left: 0, opacity: 0 },
   system: { borderRadius: 28 },
   // The answers' targets stand 4 over and under their pills: the text 24 - 4 over the first, the card's foot 24 - 4
   // under the last, the targets 16 - 8 apart

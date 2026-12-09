@@ -886,6 +886,7 @@ export function ProbesScreen() {
       <SystemPromptProbe />
       <PermissionPromptProbe />
       <DialogStackProbe />
+      <DialogLongAnswerProbe />
       <SpinnerSizesProbe />
       <SpotlightProbe />
       <PersonRowsProbe />
@@ -3132,6 +3133,35 @@ function DialogStackProbe() {
           { label: "Discard changes", variant: "destructive", testID: "stack-discard" },
         ]}
         testID="dialog-stack"
+      />
+    </View>
+  )
+}
+
+/** A dialog whose long answer wraps in its stacked pill, then turns short 1.5s after opening: back in a row. */
+function DialogLongAnswerProbe() {
+  const [open, setOpen] = useState(false)
+  const [short, setShort] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const timer = setTimeout(() => setShort(true), 1500)
+    return () => clearTimeout(timer)
+  }, [open])
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-dialog-long">Delete account?</Button>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) setShort(false)
+        }}
+        title="Delete account?"
+        actions={[
+          { label: "Cancel", variant: "cancel", testID: "long-cancel" },
+          { label: short ? "OK" : "Delete this account and all associated data permanently", variant: "destructive", testID: "long-delete" },
+        ]}
+        testID="dialog-long"
       />
     </View>
   )
