@@ -106,6 +106,11 @@ const ANDROID_INSET = 20
  * 20dp in from the card's edge, Telegram's TextCell and HeaderCell (`leftPadding`, `padding`).
  */
 const ANDROID_TEXT_INSET = 20
+/**
+ * Android: a row's words 20 past its 24dp symbol, at 64 (Telegram's Power saving screen, LiteModeSettingsActivity's
+ * cells; the owner chose it over TextCell's 26, at 70)
+ */
+const ANDROID_SYMBOL_GAP = 20
 // A picture (an avatar, a round icon) on the text line, 20 in, the words 14 past it (Telegram's choice row's gap; its 16 in
 // is the owner's one vertical's 20)
 const ANDROID_PICTURE_INSET = 20
@@ -1126,7 +1131,7 @@ export type ListItemProps = {
  * of a drill-in (`Disclosure`, in the tertiary label, turned over right to left). A row with `checked` is a switch
  * row. On Android a row of a settings screen: 50dp tall at least (64 with a description, its text 12 from the row's
  * top and bottom), the label 16sp, the description 13sp in the secondary label under it, the value 16sp in the accent
- * at the end, 14 from it, no chevron (Telegram's TextCell); the text 20 in, or 71 after a 24dp symbol at 21, or 65
+ * at the end, 14 from it, no chevron (Telegram's TextCell); the text 20 in, or 64 after a 24dp symbol at 20, or 65
  * after a 28dp tile of `leadingColor` at 18 with a 24dp symbol (the tile's corners 10, a lighter tone of the color at its
  * top running down to it, a lit 1dp rim at night: Telegram's settings tile), or 64 after a RadioGroup
  * option's 20dp ring at 22; a lone Checkbox at the end of a row with no `leading` leads it instead, its 20dp circle 22
@@ -2327,7 +2332,8 @@ function AndroidContent({
     }, []),
   )
   // The row's first thing on the text line, 20 in (the owner's one vertical), the words (and the divider) after it at
-  // its own gap: 70 after a symbol (26 past its 24, Telegram's TextCell's), 67 after a tile (19 past its 28), 14 after a
+  // its own gap: 64 after a symbol (20 past its 24, as Telegram's Power saving cells; the owner's, over TextCell's 26),
+  // 67 after a tile (19 past its 28), 14 after a
   // picture (a person's 11), 62 after a radio's mark (22 past its 20) or 59 after a round checkbox's (19), as Telegram's
   // CheckBoxCell's; 20 with none
   const textStart =
@@ -2343,7 +2349,7 @@ function AndroidContent({
             ? ANDROID_TEXT_INSET + 20 + 19
             : leadingMark
               ? ANDROID_TEXT_INSET + 20 + 22
-              : ANDROID_TEXT_INSET + 24 + 26
+              : ANDROID_TEXT_INSET + 24 + ANDROID_SYMBOL_GAP
   // A value that ends the row ends on the row's end line, 20 in, as a select's value, a badge and a switch's track do
   // (Telegram's value at 17 and its switch at 22 differ; one line for all of them reads as one column)
   const valueEnd = ANDROID_INSET
@@ -2530,7 +2536,7 @@ const styles = StyleSheet.create({
   androidFooterPlain: { paddingHorizontal: ANDROID_TEXT_INSET },
   androidRow: { flexDirection: "row", alignItems: "center", minHeight: 50, paddingStart: ANDROID_TEXT_INSET, paddingEnd: ANDROID_INSET },
   // A 24dp symbol at 20, a 28dp tile at 18 with a 24dp symbol, or a choice's 20dp mark at 22: the text at 64
-  androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginEnd: 26 },
+  androidIcon: { minWidth: 24, minHeight: 24, alignItems: "center", justifyContent: "center", marginEnd: ANDROID_SYMBOL_GAP },
   androidWide: { marginStart: ANDROID_PICTURE_INSET - ANDROID_TEXT_INSET, marginEnd: ANDROID_PICTURE_GAP },
   androidMark: { width: 20, alignItems: "center", justifyContent: "center", marginEnd: 22 },
   // A round checkbox's words 60 in, as Telegram's CheckBoxCell (its 21 box at 21, the words 18 after it)

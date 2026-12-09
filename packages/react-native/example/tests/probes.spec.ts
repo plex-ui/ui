@@ -373,14 +373,14 @@ for (const platform of ["ios", "android"] as const) {
       expect(middle(call) - middle(message)).toBeCloseTo(100, 0)
       expect((middle(message) + middle(call)) / 2).toBeCloseTo(row.left + row.width / 2, 0)
     }
-    // The label under the button (on Android inside the tile: the glyph 7 under its top, the label's line 4 under the
-    // glyph), the counter over its top-trailing edge
+    // The label under the button (on Android inside the tile: the glyph 7 under its top, the label's line 3.2 under the
+    // glyph, its baseline on Telegram's 43.8), the counter over its top-trailing edge
     if (android) {
       const glyph = await page.getByTestId("tile-message").first().evaluate((node) => node.querySelector("svg")!.getBoundingClientRect().toJSON() as DOMRect)
       expect(glyph.top - message.top).toBeCloseTo(7, 0)
       expect(glyph.height).toBeCloseTo(24, 0)
       expect(middle(glyph)).toBeCloseTo(middle(message), 0)
-      expect(label.top - glyph.bottom).toBeCloseTo(4, 0)
+      expect(label.top - glyph.bottom).toBeCloseTo(3.2, 1)
       expect(label.height).toBeCloseTo(13, 0)
       // The cards' color, white on the page's gray
       const fill = await page.getByTestId("tile-message").first().evaluate((node) => getComputedStyle(node).backgroundColor)
@@ -407,6 +407,18 @@ for (const platform of ["ios", "android"] as const) {
     expect(uplift.width).toBeCloseTo(plain.width, 0)
     expect(uplift.top).toBeCloseTo(plain.top, 0)
     await expect(page.getByTestId("tile-uplift").first()).toHaveAttribute("aria-label", "Uplift, 2")
+    // On Android its fill shows through the glyph's own 24 disc, 7 under the tile's top and 3.2 over the label's line,
+    // as an icon (it was a 32 disc 3 under the top, meeting the label)
+    if (android) {
+      const disc = await page.getByTestId("tile-uplift").first().evaluate((tile) => {
+        const clip = [...tile.querySelectorAll<HTMLElement>("*")].find((node) => getComputedStyle(node).overflow === "hidden" && parseFloat(getComputedStyle(node).borderTopLeftRadius) > 0)!
+        const at = clip.getBoundingClientRect()
+        return { width: at.width, height: at.height, top: at.top - tile.getBoundingClientRect().top }
+      })
+      expect(disc.width).toBeCloseTo(24, 1)
+      expect(disc.height).toBeCloseTo(24, 1)
+      expect(disc.top).toBeCloseTo(7, 1)
+    }
     // An app's button that keeps the given look draws as the tile's own (Android's tonal colors too)
     const spread = await box("tile-spread")
     const scale = await page.evaluate(() => devicePixelRatio)
@@ -466,15 +478,15 @@ for (const platform of ["ios", "android"] as const) {
       expect(glyph.top).toBeCloseTo(7, 0)
       expect(glyph.minHeight).toBe("54px")
       expect(glyph.overflow).not.toBe("hidden")
-      // A solid control's fill kept to a 32 disc round its glyph, inside the tile and clear of the label
+      // A solid control's fill kept to the glyph's 24 disc, inside the tile and clear of the label
       const disc = await page.getByTestId("tile-uplift").first().evaluate((node) => {
         const tile = node.getBoundingClientRect()
-        const clip = [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).overflow === "hidden" && getComputedStyle(one).borderTopLeftRadius === "16px")!
+        const clip = [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).overflow === "hidden" && getComputedStyle(one).borderTopLeftRadius === "12px")!
         const rect = clip.getBoundingClientRect()
         return { size: rect.width, top: rect.top - tile.top, bottom: rect.bottom - tile.top }
       })
       const upliftLabel = await box("tile-uplift-label")
-      expect(disc.size).toBeCloseTo(32, 0)
+      expect(disc.size).toBeCloseTo(24, 0)
       expect(disc.top).toBeGreaterThanOrEqual(0)
       expect(disc.bottom + (await box("tile-uplift")).top).toBeLessThanOrEqual(upliftLabel.top + 0.5)
     }
@@ -1282,7 +1294,7 @@ for (const platform of ["ios", "android"] as const) {
    */
   test(`a sheet's hero words can stand on its actions' line, a mark over its media (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
-    await expect(page.getByTestId("hero-tokens")).toHaveText(platform === "ios" ? "56 72" : "24 64")
+    await expect(page.getByTestId("hero-tokens")).toHaveText(platform === "ios" ? "56 72 56" : "24 64 56")
     await page.getByTestId("open-actions-hero-sheet").click()
     const sheet = page.getByTestId("hero-sheet")
     const media = page.getByTestId("hero-sheet-hero-media")
@@ -1311,6 +1323,27 @@ for (const platform of ["ios", "android"] as const) {
       return style.fill !== "none" ? style.fill : style.stroke
     })
     expect(paint).toBe("rgb(255, 255, 255)")
+  })
+
+  // `textInset="rows"`: the hero's words on the line of the rows under it (the card's side and the list's row inset:
+  // 40 from the sheet's sides on iOS, 32 on Android), a teammate's
+  test(`a sheet's hero words can stand on its rows' line (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-rows-hero-sheet").click()
+    const sheet = page.getByTestId("hero-sheet")
+    await expect(page.getByTestId("hero-sheet-row")).toBeVisible()
+    await page.waitForTimeout(700)
+    const [frame, title, words] = await Promise.all([
+      sheet.getByRole("dialog").evaluate((node) => node.getBoundingClientRect().left),
+      sheet.getByRole("heading", { name: "What's New" }).evaluate((node) => node.getBoundingClientRect().left),
+      page.getByTestId("hero-sheet-row").evaluate((row) => [...row.querySelectorAll<HTMLElement>("*")].find((node) => node.childElementCount === 0 && node.textContent === "Replies")!.getBoundingClientRect().left),
+    ])
+    expect(title).toBeCloseTo(words, 0)
+    expect(title - frame).toBeCloseTo(platform === "ios" ? 40 : 32, 0)
+    // `iconSize="large"`: the symbol at iOS's 56 on both platforms (a teammate's), on the words' line
+    const symbol = await page.getByTestId("hero-symbol").evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    expect(symbol.width).toBeCloseTo(56, 0)
+    expect(symbol.left).toBeCloseTo(title, 0)
   })
 
   test(`a word in a sheet's bar leaves the title in the bar's middle (${platform})`, async ({ page }) => {

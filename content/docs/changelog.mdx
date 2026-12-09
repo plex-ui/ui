@@ -7,6 +7,30 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.188.0 (2026-12-09)
+
+### Added
+
+- **[`BottomSheet`](/react-native/components/bottom-sheet) `hero.textInset="rows"`** ([Bottom Sheet](/react-native/components/bottom-sheet)): the hero's words on the line of a grouped list's rows under them (the card's side and `useListMetrics().rowInset`: 40 on iOS, 32 on Android), as a sheet of choices. Asked for by a teammate.
+- **[`BottomSheet`](/react-native/components/bottom-sheet) `hero.iconSize="large"`** ([Bottom Sheet](/react-native/components/bottom-sheet)): the hero's symbol at iOS's 56 on both platforms (`--bottom-sheet-hero-icon-size-large`), for a sheet whose title keeps iOS's large type on Android, where the platform's symbol is Material's 24 over its headline. Asked for by a teammate.
+- **[`Dialog`](/react-native/components/dialog) `appName`** ([Dialog](/react-native/components/dialog)): the app's name in a `system` prompt's question, set bold on Android where the title names it, as Android's own prompt does.
+
+### Changed
+
+- **Android's dialog answers as Android 16's** ([Dialog](/react-native/components/dialog)): the actions were Telegram's text buttons in the accent, stacking as a column of words at the end. They are Android 16's answers (Settings' Device name, Modes' Create a mode): the kit's 40 pills with 14 Medium words, 8 apart, 24 under the text and 24 in from the panel's sides and foot. The preferred action (else the last that is not a cancel) is filled in `actionColor`, the others outlined in it, a destructive one red. Answers that do not fit a row stack across the dialog with the preferred first and a cancel last, as iOS's stacked alert. Select's choice dialog and the date picker keep Material's text buttons.
+- **Android's permission prompt in the system's colors** ([Dialog](/react-native/components/dialog)): a `system` prompt took the app's accent, iOS's blue in Plex's palette. It takes Material's baseline scheme (#6750A4, #D0BCFF at night), as the system draws its own prompt whatever the app. The location pin is outlined round its dot, as Android 16 draws it. The accuracy cards' corners are 18 and the chosen one's ring 3.
+
+- **Android's words 20 past a row's symbol** ([List](/react-native/components/list)): a row led by a plain 24 symbol set its words 26 past it, at 70 (Telegram's TextCell). They stand 20 past it, at 64, the divider with them, as Telegram's Power saving cells (LiteModeSettingsActivity). Rows on a tile, after a mark and after a picture keep theirs.
+- **Android's action tiles as Telegram's** ([Action Tiles](/react-native/components/action-tiles)): an app's control in a tile's glyph place (a plan's round mark) showed through a 32 disc, which reached 3 from the tile's top and met the label. It shows through the glyph's own 24 disc, keeping the tile's 7 over it and the label's room under it as an icon does. The label's line stands 3.2 under the glyph (was 4), its baseline 43.8 under the tile's top as Telegram's measured on a phone; the tile stays 54.
+
+Asked for by a teammate, the owner's.
+
+### Fixed
+
+- **Android's radio at a row's end on the checkboxes' middle** ([Radio Group](/react-native/components/radio-group), [List](/react-native/components/list)): a radio's ring at a row's end stood 23 in, 2 past a checkbox's circle (21), so a card of radios beside a card of checkboxes had two middles. It stands 21 in. Asked for by a teammate.
+- **Android's selected tab's label at AA by day** ([TabBar](/react-native/components/tab-bar)): 0.187.0 set it in the accent's fill by day (#0285ff, 3.2:1 on the pill), where it was the accent's words (#026acc, 4.8:1); it is the accent's words both ways again, the lighter one at night. Codex on 0.187.0.
+- **A brand's `--composer-icon-size` sizes Android's send** ([Message](/react-native/components/message)): 0.187.0's send glyph took `--control-icon-size-lg` alone; a brand's `--composer-icon-size` comes first, as on iOS. Codex on 0.187.0.
+
 ## @plexui/react-native 0.187.0 (2026-12-09)
 
 ### Added

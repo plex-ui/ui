@@ -23,12 +23,13 @@ function leading(platform: PlatformStyle) {
 }
 
 /**
- * A sheet's hero: its symbol (iOS 26's 56pt hero symbol, Material's 24dp hero icon) and a mark over its media, a
- * little larger than a message's leading image (64, 56).
+ * A sheet's hero: its symbol (iOS 26's 56pt hero symbol, Material's 24dp hero icon), its large symbol (iOS's 56 on
+ * both, over a title set large as iOS's on Android: a teammate's) and a mark over its media, a little larger than a
+ * message's leading image (64, 56).
  */
 const HERO = {
-  ios: { "--bottom-sheet-hero-icon-size": 56, "--bottom-sheet-hero-media-icon-size": 72 },
-  android: { "--bottom-sheet-hero-icon-size": 24, "--bottom-sheet-hero-media-icon-size": 64 },
+  ios: { "--bottom-sheet-hero-icon-size": 56, "--bottom-sheet-hero-icon-size-large": 56, "--bottom-sheet-hero-media-icon-size": 72 },
+  android: { "--bottom-sheet-hero-icon-size": 24, "--bottom-sheet-hero-icon-size-large": 56, "--bottom-sheet-hero-media-icon-size": 64 },
 } as const
 
 /**

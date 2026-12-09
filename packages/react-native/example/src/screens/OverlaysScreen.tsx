@@ -52,7 +52,7 @@ export function OverlaysScreen() {
   }, [link])
   return (
     <>
-      <Section title="Dialog" note={theme.isAndroid ? "Android alert: 21dp corners, text buttons in the accent" : "iOS 26 alert: glass, 320 wide, capsule actions"}>
+      <Section title="Dialog" note={theme.isAndroid ? "Android alert: 20dp corners, Android 16's pill answers" : "iOS 26 alert: glass, 320 wide, capsule actions"}>
         <Row>
           <Button color="secondary" variant="soft" onPress={() => setDialog("two")} testID="open-dialog">
             Two actions

@@ -675,7 +675,9 @@ function AndroidTab({
   // dark bar, AA), the pill in the fill (a teammate's: the fill at night read under AA)
   const iconTo = disabled ? off : accentText(theme)
   const iconFrom = disabled ? off : m.onSurface
-  const text = disabled ? off : shown.interpolate({ inputRange: [0, 1], outputRange: [m.onSurface, accentText(theme)] })
+  // The label in the accent's words both ways: by day the darker accent (#026acc on the pill, AA; the fill read 3.2:1,
+  // Codex on 0.187.0), at night the lighter one
+  const text = disabled ? off : shown.interpolate({ inputRange: [0, 1], outputRange: [m.onSurface, theme.colors.textAccent] })
   const card = barSurface(m, theme.scheme)
   const showLabel = !context.labelsHidden
   return (

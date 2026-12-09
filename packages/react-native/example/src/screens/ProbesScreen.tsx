@@ -3,7 +3,7 @@ import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, 
 import anna from "../../assets/people/anna.jpg"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -134,7 +134,7 @@ export function ProbesScreen() {
   const [sheet, setSheet] = useState(false)
   // The sheet's title: one that stands in the middle, one that must move off it, one that must be cut
   const [sheetTitle, setSheetTitle] = useState("Albums")
-  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded" | "backdrop-percent" | "symbol-percent" | "backdrop-late">(false)
+  const [heroSheet, setHeroSheet] = useState<false | "closable" | "fixed" | "page" | "actions" | "rows" | "backdrop" | "symbol" | "backdrop-kept" | "symbol-kept" | "backdrop-padded" | "backdrop-percent" | "symbol-percent" | "backdrop-late">(false)
   // The share comes once the sheet is open, its bounds not changing then
   const [lateShare, setLateShare] = useState(false)
   useEffect(() => {
@@ -873,6 +873,7 @@ export function ProbesScreen() {
       <TitledSheetProbe />
       <SystemPromptProbe />
       <PermissionPromptProbe />
+      <DialogStackProbe />
       <SpinnerSizesProbe />
       <SpotlightProbe />
       <PersonRowsProbe />
@@ -950,6 +951,10 @@ export function ProbesScreen() {
       <Button size="sm" onPress={() => setHeroSheet("actions")} testID="open-actions-hero-sheet">
         {"What's New, by its action"}
       </Button>
+      {/* A sheet of choices: the hero's words on its rows' line */}
+      <Button size="sm" onPress={() => setHeroSheet("rows")} testID="open-rows-hero-sheet">
+        {"What's New, over its rows"}
+      </Button>
       {/* The media behind the symbol and the words, from the sheet's top, laid out as the symbol's hero */}
       <Button size="sm" onPress={() => setHeroSheet("backdrop")} testID="open-backdrop-hero-sheet">
         {"What's New, on its picture"}
@@ -988,12 +993,14 @@ export function ProbesScreen() {
         hero={{
           media: heroSymbol ? undefined : <View testID="hero-picture" style={{ width: "100%", height: "100%", backgroundColor: "#E5484D" }} />,
           mediaPlacement: heroBehind ? "backdrop" : undefined,
-          icon: heroBehind || heroSymbol ? <Heart testID="hero-symbol" /> : undefined,
+          icon: heroBehind || heroSymbol || heroSheet === "rows" ? <Heart testID="hero-symbol" /> : undefined,
+          // Over its rows the symbol large, iOS's 56 on both
+          iconSize: heroSheet === "rows" ? "large" : undefined,
           // 4:3 on a 393 phone ends the media inside a pixel (294.75)
           mediaAspectRatio: 4 / 3,
           mediaEdge: heroSheet === "page" || heroSheet === "actions" ? "edge" : undefined,
-          align: heroSheet === "page" || heroSheet === "actions" ? "leading" : undefined,
-          textInset: heroSheet === "actions" ? "actions" : undefined,
+          align: heroSheet === "page" || heroSheet === "actions" || heroSheet === "rows" ? "leading" : undefined,
+          textInset: heroSheet === "actions" ? "actions" : heroSheet === "rows" ? "rows" : undefined,
           mediaIcon: heroSheet === "actions" ? <Heart testID="hero-mark" /> : undefined,
           title: "What's New",
           description: "Replies now quote the message they answer.",
@@ -1003,7 +1010,13 @@ export function ProbesScreen() {
         detent={heroSheet === "backdrop-late" ? "large" : undefined}
         contentStyle={heroSheet === "backdrop-padded" ? { padding: 24 } : heroSheet === "backdrop-percent" || heroSheet === "symbol-percent" || (heroSheet === "backdrop-late" && lateShare) ? { paddingTop: "30%" } : undefined}
       >
-        <Text testID="hero-sheet-body">Threads count their answers under each message.</Text>
+        {heroSheet === "rows" ? (
+          <List testID="hero-sheet-rows">
+            <ListItem label="Replies" testID="hero-sheet-row" />
+          </List>
+        ) : (
+          <Text testID="hero-sheet-body">Threads count their answers under each message.</Text>
+        )}
         <BottomSheet.Footer>
           <Button block onPress={() => setHeroSheet(false)} testID="hero-sheet-done">
             Done
@@ -3022,6 +3035,7 @@ function PermissionPromptProbe() {
         onOpenChange={(open) => (open ? null : setPermission(null))}
         variant="system"
         permission={permission ?? undefined}
+        appName="Plex"
         title={permission === "location" ? "Allow Plex to access this device's location?" : permission === "camera" ? "Allow Plex to take pictures and record video?" : "Allow Plex to send you notifications?"}
         actions={[
           { label: "Allow", testID: "permission-allow" },
@@ -3086,6 +3100,32 @@ function SpinnerSizesProbe() {
 }
 
 /**
+ * Answers that do not fit a row: on Android Android 16's pills stacked across the dialog, the preferred one first and
+ * filled in the ink (`actionColor="primary"`), a destructive one red, the cancel last
+ */
+function DialogStackProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <View>
+      <Button color="secondary" variant="soft" onPress={() => setOpen(true)} testID="open-dialog-stack">Discard changes?</Button>
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        actionColor="primary"
+        title="Discard changes?"
+        description="Your profile has changes that are not saved."
+        actions={[
+          { label: "Save changes", preferred: true, testID: "stack-save" },
+          { label: "Keep editing", variant: "cancel", testID: "stack-keep" },
+          { label: "Discard changes", variant: "destructive", testID: "stack-discard" },
+        ]}
+        testID="dialog-stack"
+      />
+    </View>
+  )
+}
+
+/**
  * A system prompt: on Android the permission prompt of Android 12 and later, the answers in the order given; the
  * location one with its choice of accuracy over two cards, the chosen one written under the button.
  */
@@ -3102,7 +3142,8 @@ function SystemPromptProbe() {
         open={location}
         onOpenChange={setLocation}
         variant="system"
-        image={<MapPin />}
+        permission="location"
+        appName="Plex"
         title="Allow Plex to access this device's location?"
         accuracy={accuracy}
         onAccuracyChange={setAccuracy}
@@ -3392,7 +3433,7 @@ function LeadingTokensLine({ testID }: { testID: string }) {
 /** A sheet hero's lengths as a screen of an app's own reads them from the theme, with no fallback. */
 function HeroTokensLine({ testID }: { testID: string }) {
   const theme = useTheme()
-  return <Text testID={testID}>{["--bottom-sheet-hero-icon-size", "--bottom-sheet-hero-media-icon-size"].map((name) => theme.length(name)).join(" ")}</Text>
+  return <Text testID={testID}>{["--bottom-sheet-hero-icon-size", "--bottom-sheet-hero-media-icon-size", "--bottom-sheet-hero-icon-size-large"].map((name) => theme.length(name)).join(" ")}</Text>
 }
 
 /** A card's measures as a screen of an app's own reads them (useCardMetrics), and a card drawn with them. */
@@ -4403,6 +4444,18 @@ function PersonRowsProbe() {
         <ListItem label="Muted" trailing={<Checkbox defaultChecked accessibilityLabel="Muted" />} testID="row-check-leads" />
         <ListItem label="Pinned" controlPlacement="end" trailing={<Checkbox defaultChecked accessibilityLabel="Pinned" />} testID="row-check-end" />
       </List>
+      {/* Rows led by a plain symbol: on Android the words 20 past its 24, at 64 (the owner's) */}
+      <List testID="symbol-rows">
+        <ListItem label="Notifications" leading={<Bell />} onPress={() => {}} testID="symbol-row" />
+        <ListItem label="Chats" leading={<Chat />} onPress={() => {}} />
+      </List>
+      {/* A radio row over a checkbox row: on Android the ring and the circle share one middle at the card's end */}
+      <RadioGroup aria-label="Plan" defaultValue="monthly">
+        <List testID="mark-column">
+          <ListItem label="Monthly" trailing={<RadioGroup.Item value="monthly" aria-label="Monthly" />} testID="mark-radio" />
+          <ListItem label="Archived" controlPlacement="end" trailing={<Checkbox accessibilityLabel="Archived" />} testID="mark-check" />
+        </List>
+      </RadioGroup>
       <Text testID="person-picture">{`${personPicture}`}</Text>
       <Text testID="person-frame">{`${personInset} ${personGap}`}</Text>
       <Text testID="list-types">{[descriptionType, statusType.person, statusType.member].map((type) => `${type.fontSize}/${type.lineHeight}`).join(" ")}</Text>

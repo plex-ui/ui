@@ -1,13 +1,13 @@
 import { createContext, useContext, useId, useState, type ReactNode } from "react"
 import Svg, { Circle, Path, Rect } from "react-native-svg"
-import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
+import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text as RNText, View, useWindowDimensions } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { IconDefaultsProvider } from "../Icon/createIcon"
-import { MaterialLocationOn, MaterialNotificationsActive, MaterialPhotoCamera } from "../Icon/material"
+import { MaterialLocationOnOutlined, MaterialNotificationsActive, MaterialPhotoCamera } from "../Icon/material"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Glass } from "../../internal/Glass"
 import { useRipple } from "../../internal/ripple"
-import { buttonColors } from "../Button/Button"
+import { buttonColors, buttonMetrics, type ButtonColor } from "../Button/Button"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { androidDialogMotion, canTransformGlass, glassOpacity, iosDim, OpenedOnce, Overlay, ANDROID_DIALOG, ANDROID_DIM } from "../../internal/Overlay"
 import { withAlpha, dangerText, mix } from "../../theme/material"
@@ -20,7 +20,10 @@ export type DialogAction = {
   onPress?: () => void
   /** `cancel` stands first of two side by side on iOS (a stack keeps the order written, as the web); `destructive` in red. */
   variant?: "default" | "cancel" | "destructive"
-  /** The preferred action: semibold on the accent with a white label on iOS (UIAlertController `preferredAction`); on Android it stands last, at the end. */
+  /**
+   * The preferred action: semibold on the accent with a white label on iOS (UIAlertController `preferredAction`); on
+   * Android the filled pill, last in a row, first in a stack.
+   */
   preferred?: boolean
   disabled?: boolean
   /** Keep the dialog open after the action. @default false */
@@ -46,7 +49,12 @@ export type DialogProps = {
    * text, at the start, 16 above it.
    */
   image?: ReactNode
-  /** The actions; two stand side by side on iOS, three or more stack. */
+  /**
+   * The actions; two stand side by side on iOS, three or more stack. On Android Android 16's answers (Settings' Device
+   * name): pills 40 tall, 8 apart, the preferred one (else the last that is not a cancel) filled in `actionColor`, the
+   * others outlined in it, a destructive one red; in a row at the end while they fit, else stacked across the dialog
+   * with the preferred first and a cancel last, as iOS's stacked alert (the owner's, over Telegram's text buttons).
+   */
   actions?: DialogAction[]
   /** Content between the text and the actions, as a text field. */
   children?: ReactNode
@@ -60,30 +68,36 @@ export type DialogProps = {
   /**
    * The colors of the main action: `accent`, as iOS fills an alert's preferred action and Android writes its dialog
    * buttons; `primary`, the main button's own (the solid primary button's fill and label on iOS, the primary ghost
-   * button's text on Android), for an app whose main actions are in its ink. @default "accent"
+   * button's fill and words on Android), for an app whose main actions are in its ink. @default "accent"
    */
   actionColor?: "accent" | "primary"
   /**
    * `system`: the look of the system's own prompt (a permission's: location, notifications, the camera). On Android the
-   * prompt of Android 16 and 17 (GrantPermissionsActivity): a card 26.7 from the screen's sides in the surface container
-   * high, corners 28, 24 inside, over a 60% dim; `image` (the permission's icon) 32 in the primary in the middle, the
-   * question 12 under it in headline small (24 on 32) centered; the answers top to bottom in the order given, each a
-   * pill in the primary across the card, 40 tall in a 48 target and 16 apart, 24 under the question. On iOS the alert,
-   * as iOS draws its own prompts. @default "default"
+   * prompt of Android 16 and 17 (GrantPermissionsActivity) in the system's colors, not the app's: Material's baseline
+   * scheme, as a phone with no colors of its wallpaper draws it (the owner's). A card 26.7 from the screen's sides in
+   * the surface container high, corners 28, 24 inside, over a 60% dim; `image` (the permission's icon) 32 in the
+   * primary in the middle, the question 12 under it in headline small (24 on 32) centered, `appName` in it bold; the
+   * answers top to bottom in the order given, each a pill in the primary across the card, 40 tall in a 48 target and 16
+   * apart, 24 under the question. On iOS the alert, as iOS draws its own prompts. @default "default"
    */
   variant?: "default" | "system"
   /**
+   * The app's name in a `system` prompt's question: on Android set bold where the title names it, as Android's own
+   * prompt (`Allow <b>App</b> to …`). iOS's title is bold throughout.
+   */
+  appName?: string
+  /**
    * The permission a `system` prompt asks for. On Android its group's icon over the question when no `image` is given,
-   * as Android 17's prompt draws it (Material Symbols Rounded, filled): `notifications` the ringing bell
-   * (`notifications_active`), `location` the pin (`location_on`), `camera` the camera (`photo_camera`). iOS's own
-   * prompts draw no icon, so iOS draws none.
+   * as Android's prompt draws it (Material Symbols Rounded): `notifications` the ringing bell (`notifications_active`,
+   * filled), `location` the pin outlined round its dot (`location_on`, as Android 16 draws it), `camera` the camera
+   * (`photo_camera`, filled). iOS's own prompts draw no icon, so iOS draws none.
    */
   permission?: DialogPermission
   /**
    * Android's location prompt (`variant="system"`): the accuracy choice between the question and the answers, two cards
-   * side by side, Precise and Approximate, each its radio and its words over a small map (the kit's own), the chosen one
-   * in the primary container inside a line of the primary. The choice shown; `onAccuracyChange` hears a press. None, no
-   * choice. iOS draws none.
+   * side by side, Precise and Approximate, corners 18, each its radio and its words over a small map (the kit's own),
+   * the chosen one in the primary container inside a 3 ring of the primary. The choice shown; `onAccuracyChange` hears
+   * a press. None, no choice. iOS draws none.
    */
   accuracy?: DialogAccuracy
   onAccuracyChange?: (accuracy: DialogAccuracy) => void
@@ -112,7 +126,7 @@ export function Dialog({ actionColor = "accent", ...props }: DialogProps) {
   )
 }
 
-function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", permission, accuracy, onAccuracyChange, accuracyLabels, testID }: Omit<DialogProps, "actionColor">) {
+function DialogView({ open, onOpenChange, title, description, image, actions = [], children, mobileLayout, dismissible, variant = "default", appName, permission, accuracy, onAccuracyChange, accuracyLabels, testID }: Omit<DialogProps, "actionColor">) {
   const theme = useTheme()
   const close = () => onOpenChange(false)
   const run = (action: DialogAction) => {
@@ -148,6 +162,7 @@ function DialogView({ open, onOpenChange, title, description, image, actions = [
           <AndroidSystemPrompt
             theme={theme}
             title={title}
+            appName={appName}
             description={description}
             image={image ?? (permission != null ? <PermissionIcon permission={permission} /> : null)}
             actions={actions}
@@ -160,7 +175,7 @@ function DialogView({ open, onOpenChange, title, description, image, actions = [
             {children}
           </AndroidSystemPrompt>
         ) : (
-          <AndroidDialog theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids} layout={mobileLayout}>
+          <AndroidDialog theme={theme} title={title} description={description} image={image} actions={actions} run={run} ids={ids} layout={mobileLayout} answers="pill">
             {children}
           </AndroidDialog>
         )}
@@ -393,6 +408,11 @@ type AndroidPanelProps = PanelProps & {
   list?: ReactNode
   /** The buttons in a row or stacked; by default in a row while they fit. */
   layout?: "inline" | "stacked"
+  /**
+   * The answers' look: `pill`, Android 16's (Dialog's); `text`, Material's text buttons, as its choice and date
+   * picker dialogs keep. @default "text"
+   */
+  answers?: "text" | "pill"
 }
 
 /** An iOS alert action's label inset from its capsule's ends. */
@@ -543,7 +563,8 @@ function IOSAction({ theme, action, run, type, grow }: { theme: Theme; action: D
   )
 }
 
-function AndroidDialog({ theme, title, description, image, actions, run, ids, children, list, layout }: AndroidPanelProps) {
+function AndroidDialog({ theme, title, description, image, actions, run, ids, children, list, layout, answers = "text" }: AndroidPanelProps) {
+  const pills = answers === "pill"
   const m = theme.material
   const { width: screen } = useWindowDimensions()
   // Android's alert: 48 from the screen's sides, at most 356 wide
@@ -566,18 +587,17 @@ function AndroidDialog({ theme, title, description, image, actions, run, ids, ch
   // Until the buttons and the row are measured the panel is unseen: its first frame shows them as they stay
   const ready = layout != null || bar.length === 0 || (room > 0 && measured)
   const stacked = layout === "stacked" || (layout !== "inline" && room > 0 && measured && needed > room + 0.5)
-  const order = stacked ? [...bar.keys()].reverse() : [...bar.keys()]
+  // Stacked pills read as iOS's stacked alert: the positive first, the neutral ones in the order written, a cancel
+  // last; Material's stacked text buttons the row's order reversed, the positive on top
+  const order = !stacked ? [...bar.keys()] : pills && positive ? [bar.length - 1, ...[...bar.keys()].slice(0, -1)] : [...bar.keys()].reverse()
   const button = (index: number) => {
     const action = bar[index]
     const key = keys[index]
-    return (
-      <AndroidDialogButton
-        key={key}
-        theme={theme}
-        action={action}
-        run={run}
-        onWidth={(next) => setWidths((current) => (current[key] === next ? current : { ...current, [key]: next }))}
-      />
+    const onWidth = (next: number) => setWidths((current) => (current[key] === next ? current : { ...current, [key]: next }))
+    return pills ? (
+      <AndroidDialogPill key={key} theme={theme} action={action} filled={action === positive} block={stacked} run={run} onWidth={onWidth} />
+    ) : (
+      <AndroidDialogButton key={key} theme={theme} action={action} run={run} onWidth={onWidth} />
     )
   }
   return (
@@ -617,7 +637,10 @@ function AndroidDialog({ theme, title, description, image, actions, run, ids, ch
         </ScrollView>
       )}
       {bar.length ? (
-        <View onLayout={(event) => setRoom(event.nativeEvent.layout.width - 16)} style={stacked ? styles.androidStack : styles.androidActions}>
+        <View
+          onLayout={(event) => setRoom(event.nativeEvent.layout.width - 2 * (pills ? PILL_INSET : 8))}
+          style={pills ? [stacked ? styles.androidPillStack : styles.androidPillRow] : stacked ? styles.androidStack : styles.androidActions}
+        >
           {order.map((index) =>
             // The neutral actions at the start, a space, then the negative and the positive
             !stacked && index === neutral.length && neutral.length ? [<View key="space" style={styles.grow} />, button(index)] : button(index),
@@ -659,6 +682,105 @@ function AndroidDialogButton({ theme, action, run, onWidth }: { theme: Theme; ac
   )
 }
 
+/**
+ * Android 16's dialog answer (Settings' Device name, Modes' Create a mode): the kit's 40 pill (its md Button on Android,
+ * the 14 Medium words 16 in), the positive answer filled in `actionColor` (red for a destructive one), the others
+ * outlined in it; disabled, Material's 38% words. Its press the ripple of its words' color at 10% from the touch point,
+ * clipped to the pill (the platform's on a device), its target 48 (4 over and under). Its width is its words' and
+ * gutters' whatever the stack stretches it to, so a dialog that grows wider can set its answers in a row again.
+ */
+function AndroidDialogPill({ theme, action, filled, block, run, onWidth }: { theme: Theme; action: DialogAction; filled: boolean; block: boolean; run: (action: DialogAction) => void; onWidth: (width: number) => void }) {
+  const primary = useContext(ActionColorContext) === "primary"
+  const color: ButtonColor = action.variant === "destructive" ? "danger" : primary ? "primary" : "accent"
+  const look = buttonColors(theme, color, filled ? "solid" : "outline", !!action.disabled, false)
+  const size = buttonMetrics(theme, "md", "round")
+  const press = withAlpha(look.text, 0.1)
+  const nativeRipple = Platform.OS === "android"
+  const ripple = useRipple(press, !nativeRipple, theme.reducedMotion)
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!action.disabled }}
+      disabled={action.disabled}
+      onPress={() => run(action)}
+      onPressIn={nativeRipple ? undefined : ripple.start}
+      onPressOut={nativeRipple ? undefined : ripple.end}
+      android_ripple={nativeRipple ? { color: press, foreground: true } : undefined}
+      hitSlop={{ top: (48 - size.height) / 2, bottom: (48 - size.height) / 2 }}
+      testID={action.testID}
+      style={[
+        styles.androidPill,
+        // A line on every pill, clear on a filled one, so the two kinds are the same size
+        { minHeight: size.height, borderRadius: size.height / 2, paddingHorizontal: size.gutter - 1, backgroundColor: look.background, borderColor: look.border ?? "transparent" },
+        block ? styles.androidPillBlock : null,
+      ]}
+    >
+      {ripple.layer}
+      <Text
+        color={look.text}
+        onLayout={(event) => onWidth(event.nativeEvent.layout.width + 2 * size.gutter)}
+        style={[{ fontSize: size.fontSize, lineHeight: size.lineHeight }, styles.centered, theme.font("medium")]}
+      >
+        {action.label}
+      </Text>
+    </Pressable>
+  )
+}
+
+/** Android 16's dialog answers' room from the panel's sides and foot, as its text's 24. */
+const PILL_INSET = 24
+
+/**
+ * Material 3's baseline scheme (m3.material.io; Compose material3 `ColorLightTokens` and `ColorDarkTokens`): the
+ * system's own colors, which Android's permission prompt takes from the phone (its wallpaper's tonal palette when it
+ * has one), never from the app that asks.
+ */
+const SYSTEM_COLORS = {
+  light: {
+    primary: "#6750A4",
+    onPrimary: "#FFFFFF",
+    primaryContainer: "#EADDFF",
+    onPrimaryContainer: "#4F378B",
+    surface: "#FEF7FF",
+    surfaceBright: "#FEF7FF",
+    surfaceContainerHigh: "#ECE6F0",
+    surfaceContainerHighest: "#E6E0E9",
+    onSurface: "#1D1B20",
+    onSurfaceVariant: "#49454F",
+    outline: "#79747E",
+  },
+  dark: {
+    primary: "#D0BCFF",
+    onPrimary: "#381E72",
+    primaryContainer: "#4F378B",
+    onPrimaryContainer: "#EADDFF",
+    surface: "#141218",
+    surfaceBright: "#3B383E",
+    surfaceContainerHigh: "#2B2930",
+    surfaceContainerHighest: "#36343B",
+    onSurface: "#E6E0E9",
+    onSurfaceVariant: "#CAC4D0",
+    outline: "#938F99",
+  },
+} as const
+
+const systemColors = (theme: Theme) => SYSTEM_COLORS[theme.scheme === "dark" ? "dark" : "light"]
+
+/** The question with the app's name in it set bold, as Android's prompt (`Allow <b>App</b> to …`). */
+function withAppName(title: ReactNode, appName: string | undefined, theme: Theme): ReactNode {
+  if (typeof title !== "string" || !appName || !title.includes(appName)) return title
+  return title.split(appName).flatMap((part, index) =>
+    index === 0
+      ? [part]
+      : [
+          <RNText key={index} style={theme.font("bold")}>
+            {appName}
+          </RNText>,
+          part,
+        ],
+  )
+}
+
 export type DialogAccuracy = "precise" | "approximate"
 
 /**
@@ -669,8 +791,8 @@ export type DialogAccuracy = "precise" | "approximate"
  * in 16 Medium, 40 tall in a 48 target and 16 apart, 24 over the card's foot. The colors are the theme's, where a phone
  * takes its wallpaper's.
  */
-function AndroidSystemPrompt({ theme, title, description, image, actions, run, ids, accuracy, onAccuracyChange, accuracyLabels, children }: PanelProps & SystemPromptProps) {
-  const m = theme.material
+function AndroidSystemPrompt({ theme, title, appName, description, image, actions, run, ids, accuracy, onAccuracyChange, accuracyLabels, children }: PanelProps & SystemPromptProps & { appName?: string }) {
+  const m = systemColors(theme)
   const { width: screen } = useWindowDimensions()
   const width = Math.min(screen - 2 * PROMPT.side, 560)
   return (
@@ -685,7 +807,7 @@ function AndroidSystemPrompt({ theme, title, description, image, actions, run, i
         ) : null}
         {title != null ? (
           <Text nativeID={ids.title} color={m.onSurface} accessibilityRole="header" style={[styles.systemTitle, theme.font("regular")]}>
-            {title}
+            {withAppName(title, appName, theme)}
           </Text>
         ) : null}
         {description != null ? (
@@ -714,7 +836,7 @@ export type DialogPermission = "notifications" | "location" | "camera"
 
 /** The permission group's icon in Android 17's prompt: the size and the primary from the prompt's icon slot. */
 function PermissionIcon({ permission }: { permission: DialogPermission }) {
-  return permission === "location" ? <MaterialLocationOn /> : permission === "camera" ? <MaterialPhotoCamera /> : <MaterialNotificationsActive />
+  return permission === "location" ? <MaterialLocationOnOutlined /> : permission === "camera" ? <MaterialPhotoCamera /> : <MaterialNotificationsActive />
 }
 
 /** Android 16 and 17's prompt: the card's side room, the answers' pill and target, the room between them */
@@ -724,7 +846,7 @@ const ACCURACY_GAP = 10
 
 /** One answer of Android's permission prompt: a pill in the primary across the card, 40 tall in a 48 target. */
 function AndroidSystemAnswer({ theme, action, run }: { theme: Theme; action: DialogAction; run: (action: DialogAction) => void }) {
-  const m = theme.material
+  const m = systemColors(theme)
   const press = withAlpha(m.onPrimary, 0.1)
   // The kit's own ripple on every platform: the press target is 48 round a 40 pill, and the pill clips the ripple, which
   // a native ripple on the target would not be
@@ -770,8 +892,8 @@ function AccuracyChoice({ theme, value, onChange, labels, width }: { theme: Them
 }
 
 function AccuracyCard({ theme, kind, label, chosen, onPress, width }: { theme: Theme; kind: DialogAccuracy; label: string; chosen: boolean; onPress: () => void; width: number }) {
-  const m = theme.material
-  const line = chosen ? 3.4 : 2
+  const m = systemColors(theme)
+  const line = chosen ? 3 : 2
   return (
     <Pressable
       accessibilityRole="radio"
@@ -801,7 +923,7 @@ function AccuracyCard({ theme, kind, label, chosen, onPress, width }: { theme: T
 
 /** The radio of an accuracy card: a filled check when chosen, a ring of the outline when not. */
 function AccuracyRadio({ theme, chosen }: { theme: Theme; chosen: boolean }) {
-  const m = theme.material
+  const m = systemColors(theme)
   return (
     <Svg width={20} height={20} viewBox="0 0 20 20">
       {chosen ? (
@@ -821,7 +943,7 @@ function AccuracyRadio({ theme, chosen }: { theme: Theme; chosen: boolean }) {
  * one spot with a pin's dot; Approximate a wide circle over the area.
  */
 function AccuracyMap({ theme, kind }: { theme: Theme; kind: DialogAccuracy }) {
-  const m = theme.material
+  const m = systemColors(theme)
   const dark = theme.scheme === "dark"
   const land = dark ? m.surfaceContainerHighest : mix(m.surfaceContainerHighest, "#ffffff", 0.7)
   const street = dark ? m.surfaceBright : "#ffffff"
@@ -894,6 +1016,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   androidLabel: { fontSize: 16, lineHeight: 20, textAlign: "center" },
+  // Android 16's answers: 24 under the text (its 21 and 3) and over the panel's foot, 24 in from its sides, as the
+  // text; 8 apart in a row at the end or in a stack across
+  androidPillRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: GAP, paddingHorizontal: PILL_INSET, paddingTop: 3, paddingBottom: PILL_INSET },
+  androidPillStack: { alignItems: "stretch", gap: GAP, paddingHorizontal: PILL_INSET, paddingTop: 3, paddingBottom: PILL_INSET },
+  androidPill: { maxWidth: "100%", flexShrink: 0, paddingVertical: 9, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  androidPillBlock: { alignSelf: "stretch" },
   system: { borderRadius: 28 },
   // The answers' targets stand 4 over and under their pills: the text 24 - 4 over the first, the card's foot 24 - 4
   // under the last, the targets 16 - 8 apart
@@ -906,7 +1034,7 @@ const styles = StyleSheet.create({
   systemAnswer: { minHeight: PROMPT.pill, borderRadius: PROMPT.pill / 2, paddingHorizontal: 24, paddingVertical: 8, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   systemLabel: { fontSize: 16, lineHeight: 24, textAlign: "center" },
   accuracy: { flexDirection: "row", gap: ACCURACY_GAP, marginTop: 24 },
-  accuracyCard: { height: 149, borderRadius: 20, gap: 10, overflow: "hidden" },
+  accuracyCard: { height: 149, borderRadius: 18, gap: 10, overflow: "hidden" },
   accuracyHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   accuracyLabel: { flexShrink: 1, fontSize: 14, lineHeight: 20 },
   accuracyMap: { flex: 1, borderRadius: 10, overflow: "hidden" },

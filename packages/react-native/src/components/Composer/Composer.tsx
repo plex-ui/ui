@@ -448,7 +448,8 @@ function ComposerRoot({
   const iconColor = disabled ? dimmed : theme.colors.text
   // The send's glyph at iOS's size on both (`--control-icon-size-lg`, 20): Material's plane at 24 nearly filled
   // Telegram's 36 circle
-  const sendGlyph = theme.length("--control-icon-size-lg", 20)
+  // (a brand's `--composer-icon-size` first, as iOS's send takes it: Codex on 0.187.0)
+  const sendGlyph = theme.length("--composer-icon-size", theme.length("--control-icon-size-lg", 20))
 
   const addButton = (() => {
     if (!onAdd && addMenu == null) return null

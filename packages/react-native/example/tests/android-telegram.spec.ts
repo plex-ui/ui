@@ -51,6 +51,18 @@ test("Android's dialog has Telegram's 20 corners", async ({ page }) => {
   expect(radius).toBe(20)
 })
 
+// Android's selected tab: its label in the accent's words both ways, the darker accent by day (AA on the pill; the
+// fill read 3.2:1, Codex on 0.187.0) and the lighter one at night; its pill in the fill
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's selected tab's label is in the accent's words (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "tab-bar" })
+    const bar = page.getByTestId("tab-bar-interactive")
+    await bar.scrollIntoViewIfNeeded()
+    const words = await bar.getByRole("tab", { name: "Home" }).evaluate((tab) => getComputedStyle([...tab.querySelectorAll<HTMLElement>("*")].find((node) => node.childElementCount === 0 && node.textContent === "Home")!).color)
+    expect(words).toBe(scheme === "light" ? "rgb(2, 106, 204)" : "rgb(103, 182, 255)")
+  })
+}
+
 test("Android's tab counter is centered 11 past the tab's middle and 10 under its top, as Telegram's", async ({ page }) => {
   await openGallery(page, { platform: "android", scheme: "light", screen: "tab-bar" })
   const bar = page.getByTestId("tab-bar-interactive")
@@ -354,21 +366,20 @@ test("Android's location prompt chooses its accuracy on two cards over small map
     ))
   const { card, title, answers } = await promptParts(page, ["location-while", "location-once", "location-deny"])
   const [precise, approximate] = await cards()
-  // Side by side across the content, 10 apart, 149 tall, corners 20, 24 under the question; a radio and a map each
+  // Side by side across the content, 10 apart, 149 tall, corners 18, 24 under the question; a radio and a map each
   expect(precise.top - title.bottom).toBeCloseTo(24, 0)
   expect(precise.left).toBeCloseTo(card.left + 24, 0)
   expect(approximate.right).toBeCloseTo(card.left + card.width - 24, 0)
   expect(approximate.left - precise.right).toBeCloseTo(10, 0)
   expect(precise.width).toBeCloseTo(approximate.width, 0)
   expect(precise.height).toBeCloseTo(149, 0)
-  expect(precise.radius).toBe("20px")
+  expect(precise.radius).toBe("18px")
   expect(precise.map).toBe(2)
-  // Precise chosen first: in the primary container inside a 3.4 line of the primary (the answers' fill); the other on
+  // Precise chosen first: in the primary container inside a 3 ring of the primary (the answers' fill); the other on
   // the surface inside a 2 line of the outline
   expect(precise.checked).toBe("true")
   expect(approximate.checked).toBe("false")
-  // A border is drawn in whole device pixels: the 3.4 line 3 at one pixel to the point
-  expect(precise.line).toBeCloseTo(3.4, 0)
+  expect(precise.line).toBeCloseTo(3, 1)
   expect(approximate.line).toBeCloseTo(2, 1)
   expect(precise.border).toBe(answers[0].fill)
   expect(approximate.border).not.toBe(precise.border)
@@ -382,6 +393,119 @@ test("Android's location prompt chooses its accuracy on two cards over small map
   expect(chosen.checked).toBe("true")
   expect(chosen.border).toBe(answers[0].fill)
   await expect(page.getByTestId("location-accuracy")).toHaveText("approximate")
+})
+
+// The prompt is the system's, not the app's: Material's baseline scheme (the owner's, as a phone draws it), the app's
+// name bold in the question, the pin outlined round its dot
+for (const scheme of ["light", "dark"] as const) {
+  test(`Android's permission prompt is in the system's baseline colors, the app's name bold, the pin outlined (${scheme})`, async ({ page }) => {
+    await openGallery(page, { platform: "android", scheme, screen: "probes" })
+    await page.getByTestId("open-location-prompt").evaluate((node: HTMLElement) => node.click())
+    const width = () => page.getByRole("alertdialog").evaluate((node) => [...node.querySelectorAll<HTMLElement>("*")].find((one) => getComputedStyle(one).borderTopLeftRadius === "28px")?.getBoundingClientRect().width ?? 0)
+    await expect.poll(width).toBeCloseTo(393 - 2 * 26.7, 0)
+    const { card, answers } = await promptParts(page, ["location-while", "location-once", "location-deny"])
+    const want = scheme === "light" ? { card: "rgb(236, 230, 240)", primary: "rgb(103, 80, 164)", ink: "rgb(255, 255, 255)", container: "rgb(234, 221, 255)" } : { card: "rgb(43, 41, 48)", primary: "rgb(208, 188, 255)", ink: "rgb(56, 30, 114)", container: "rgb(79, 55, 139)" }
+    expect(card.fill).toBe(want.card)
+    for (const answer of answers) {
+      expect(answer.fill).toBe(want.primary)
+      expect(answer.ink).toBe(want.ink)
+    }
+    const chosen = await page.getByTestId("dialog-accuracy-precise").evaluate((node) => ({ fill: getComputedStyle(node).backgroundColor, ring: getComputedStyle(node).borderTopColor }))
+    expect(chosen).toEqual({ fill: want.container, ring: want.primary })
+    // The app's name bold in the regular question
+    const name = await page.getByRole("alertdialog").getByRole("heading").evaluate((heading) => {
+      const spans = [...heading.querySelectorAll<HTMLElement>("*")].filter((node) => node.textContent === "Plex")
+      // A face of each weight (Inter_700Bold) or the weight itself
+      const weight = (node: HTMLElement) => (/700|Bold/.test(getComputedStyle(node).fontFamily) ? "700" : getComputedStyle(node).fontWeight)
+      return { name: spans.map(weight), question: weight(heading), text: heading.textContent }
+    })
+    expect(name.text).toBe("Allow Plex to access this device's location?")
+    expect(name.question).toBe("400")
+    expect(name.name).toEqual(["700"])
+    // The pin outlined: a dot inside a ring (even-odd), in the primary
+    const pin = page.getByRole("alertdialog").locator('path[d^="M480-480q33"]')
+    await expect(pin).toHaveCount(1)
+    expect(await pin.evaluate((node) => [getComputedStyle(node).fillRule, getComputedStyle(node).fill])).toEqual(["evenodd", want.primary])
+  })
+}
+
+// Android's dialog answers as Android 16's (the owner's, over Telegram's text buttons): pills 40 tall, 8 apart, the
+// preferred filled in `actionColor`, the others outlined, a destructive one red; in a row at the end while they fit,
+// 24 from the panel's sides and foot as its text, else stacked across with the preferred first and the cancel last
+test("Android's dialog answers are Android 16's pills: in a row at the end while they fit, else stacked with the preferred first", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "overlays" })
+  const pills = (ids: string[]) =>
+    page.getByRole("alertdialog").evaluate((dialog, names) => {
+      let panel = dialog as HTMLElement
+      while (panel && getComputedStyle(panel).borderTopLeftRadius !== "20px") panel = panel.firstElementChild as HTMLElement
+      const box = panel.getBoundingClientRect()
+      const words = [...panel.querySelectorAll<HTMLElement>("*")].filter((node) => !node.children.length && (node.textContent ?? "").length > 12)
+      const text = words[words.length - 1].getBoundingClientRect()
+      return {
+        panel: { left: box.left, right: box.right, bottom: box.bottom, width: box.width },
+        textBottom: text.bottom,
+        pills: names.map((name) => {
+          const pill = [...panel.querySelectorAll<HTMLElement>('[role="button"]')].find((node) => node.textContent === name)!
+          const at = pill.getBoundingClientRect()
+          const style = getComputedStyle(pill)
+          const label = [...pill.querySelectorAll<HTMLElement>("*")].find((node) => node.textContent === name && !node.children.length)!
+          return { left: at.left, right: at.right, top: at.top, bottom: at.bottom, width: at.width, height: at.height, radius: style.borderTopLeftRadius, fill: style.backgroundColor, line: style.borderTopColor, words: getComputedStyle(label).color, size: getComputedStyle(label).fontSize }
+        }),
+      }
+    }, ids)
+  // A row: Don't Save at the start, a space, Cancel and Save at the end
+  await page.getByTestId("open-dialog-three").click()
+  await expect(page.getByRole("alertdialog")).toBeVisible()
+  await expect.poll(async () => (await pills(["Save"])).pills[0].height).toBeCloseTo(40, 0)
+  const row = await pills(["Don't Save", "Cancel", "Save"])
+  const [dont, cancel, save] = row.pills
+  for (const pill of row.pills) {
+    expect(pill.height).toBeCloseTo(40, 0)
+    expect(pill.radius).toBe("20px")
+    expect(pill.size).toBe("14px")
+    expect(pill.top).toBeCloseTo(save.top, 0)
+    expect(row.panel.bottom - pill.bottom).toBeCloseTo(24, 0)
+  }
+  expect(dont.left - row.panel.left).toBeCloseTo(24, 0)
+  expect(row.panel.right - save.right).toBeCloseTo(24, 0)
+  expect(save.left - cancel.right).toBeCloseTo(8, 0)
+  expect(cancel.left - dont.right).toBeGreaterThan(8)
+  expect(save.top - row.textBottom).toBeCloseTo(24, 0)
+  // Save filled in the accent under white words; Cancel outlined in it; Don't Save outlined in red
+  expect(save.words).toBe("rgb(255, 255, 255)")
+  expect(save.fill).not.toBe("rgba(0, 0, 0, 0)")
+  expect(cancel.fill).toBe("rgba(0, 0, 0, 0)")
+  expect(cancel.words).toBe(save.fill)
+  expect(dont.fill).toBe("rgba(0, 0, 0, 0)")
+  expect(dont.words).not.toBe(cancel.words)
+  await page.getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByTestId("dialog-three")).toHaveCount(0)
+
+  // A stack: three that do not fit, across the panel 24 in, 8 apart; the preferred first in the ink (`actionColor`
+  // "primary"), the destructive next in red, the cancel last
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("open-dialog-stack").evaluate((node: HTMLElement) => node.click())
+  await expect(page.getByRole("alertdialog")).toBeVisible()
+  // Once grown in (Android's dialog scales up from 0.9 as it opens)
+  await expect.poll(async () => (await pills(["Save changes"])).pills[0].height).toBeCloseTo(40, 0)
+  const stack = await pills(["Save changes", "Discard changes", "Keep editing"])
+  const [first, second, third] = stack.pills
+  for (const [index, pill] of stack.pills.entries()) {
+    expect(pill.height).toBeCloseTo(40, 0)
+    expect(pill.left - stack.panel.left).toBeCloseTo(24, 0)
+    expect(pill.width).toBeCloseTo(stack.panel.width - 48, 0)
+    if (index > 0) expect(pill.top - stack.pills[index - 1].bottom).toBeCloseTo(8, 0)
+  }
+  expect(stack.panel.bottom - third.bottom).toBeCloseTo(24, 0)
+  // The solid primary button's fill, the ink's
+  expect(first.fill).toBe("rgb(24, 24, 24)")
+  expect(first.words).toBe("rgb(255, 255, 255)")
+  expect(second.fill).toBe("rgba(0, 0, 0, 0)")
+  expect(second.words).not.toBe(third.words)
+  expect(third.fill).toBe("rgba(0, 0, 0, 0)")
+  expect(third.words).toBe("rgb(13, 13, 13)")
+  await page.getByTestId("stack-keep").click()
+  await expect(page.getByTestId("stack-keep")).toHaveCount(0)
 })
 
 test("an Android field row's words stand on the rows' text line, as the words under its card", async ({ page }) => {
@@ -900,12 +1024,12 @@ for (const platform of ["ios", "android"] as const) {
   })
 }
 
-// A system prompt naming its permission draws the group's icon on Android as Android 17 does (Material Symbols
-// Rounded, filled): 32 in the primary over the question; iOS's own prompts draw none
+// A system prompt naming its permission draws the group's icon on Android as Android 16 and 17 do (Material Symbols
+// Rounded; the pin outlined): 32 in the primary over the question; iOS's own prompts draw none
 for (const platform of ["android", "ios"] as const) {
   test(`a system prompt's permission draws its group's Material icon on Android, none on iOS (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
-    const starts = { notifications: "M200-200q-17", location: "M480-107q-14", camera: "M480-260q75" } as const
+    const starts = { notifications: "M200-200q-17", location: "M480-480q33", camera: "M480-260q75" } as const
     const inks: string[] = []
     for (const [permission, start] of Object.entries(starts) as [keyof typeof starts, string][]) {
       await page.getByTestId(`open-permission-${permission}`).scrollIntoViewIfNeeded()
@@ -1725,4 +1849,43 @@ test("Android: a row's lone checkbox kept at the end stands on the end line, its
   expect(look.boxStart).toBeGreaterThan(look.rowWidth / 2)
   const leads = await page.getByTestId("row-check-leads").evaluate((row) => row.querySelector('[role="checkbox"]')!.getBoundingClientRect().left - row.getBoundingClientRect().left)
   expect(leads).toBeLessThan(40)
+})
+
+// Android: a row led by a plain symbol sets its words 20 past the symbol's 24, at 64 as Telegram's Power saving cells
+// (the owner's, over TextCell's 70), the divider starting with them; the symbol at the text line, 20 in
+test("Android: a row's words stand 20 past its symbol, at 64, the divider with them", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("symbol-rows").scrollIntoViewIfNeeded()
+  const look = await page.getByTestId("symbol-rows").evaluate((card) => {
+    const start = card.getBoundingClientRect().left
+    const row = card.querySelector<HTMLElement>('[data-testid="symbol-row"]')!
+    const symbol = row.querySelector("svg")!.getBoundingClientRect()
+    const words = [...row.querySelectorAll<HTMLElement>("*")].find((node) => node.childElementCount === 0 && node.textContent === "Notifications")!.getBoundingClientRect()
+    const line = [...card.querySelectorAll<HTMLElement>("*")].find((node) => { const at = node.getBoundingClientRect(); return at.height > 0 && at.height < 1.1 && at.width > 100 })!.getBoundingClientRect()
+    return { symbol: symbol.left - start, size: symbol.width, words: words.left - start, divider: line.left - start }
+  })
+  expect(look.symbol).toBeCloseTo(20, 0)
+  expect(look.size).toBeCloseTo(24, 0)
+  expect(look.words).toBeCloseTo(64, 0)
+  expect(look.divider).toBeCloseTo(64, 0)
+})
+
+// Android: a radio at a row's end and a checkbox kept there share one middle, 30 short of the card's end (each 20
+// across, ending on the end line 20 in), as every mark at a card's end (the owner's: one vertical; the ring stood 2
+// further in)
+test("Android: a row's radio and a checkbox at its end share one middle", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("mark-column").scrollIntoViewIfNeeded()
+  const middles = await page.getByTestId("mark-column").evaluate((card) => {
+    const end = card.getBoundingClientRect().right
+    const ring = (id: string, role: string) => {
+      const target = card.querySelector(`[data-testid="${id}"]`)!.querySelector<HTMLElement>(`[role="${role}"]`)!
+      // The mark: the 20 box inside its 48 target
+      const box = [...target.querySelectorAll<HTMLElement>("*")].find((node) => Math.round(node.getBoundingClientRect().width) === 20)!.getBoundingClientRect()
+      return end - (box.left + box.width / 2)
+    }
+    return { radio: ring("mark-radio", "radio"), check: ring("mark-check", "checkbox") }
+  })
+  expect(middles.check).toBeCloseTo(30, 0)
+  expect(middles.radio).toBeCloseTo(middles.check, 1)
 })

@@ -25,8 +25,9 @@ export type ActionTileButton = {
   mobileMaterial?: "glass"
   /**
    * Android: the tile itself is the button, and a control stands in its glyph's place, drawn and not pressed: given the
-   * round button whose glyph is 24 (`3xl`, ghost in `primary`, the ink), its box centered on the glyph's and a fill of its own kept to a 32
-   * disc round it (a brand's solid mark); the tile takes the press and reads the name.
+   * round button whose glyph is 24 (`3xl`, ghost in `primary`, the ink), its box centered on the glyph's and a fill of
+   * its own kept to the glyph's 24 disc (a brand's solid mark), so it keeps the tile's 7 over and 4 under as an icon
+   * does; the tile takes the press and reads the name.
    */
   glyph?: boolean
   /** The label and the count, as "Message, 3", or the item's own. */
@@ -90,9 +91,11 @@ export type ActionTilesMetrics = {
 
 /**
  * Telegram's profile actions on Android (ProfileActionsView): tiles 54 tall sharing the row, 7 apart, corners 16, a 24
- * glyph 7 under the top and the 11 bold label 4 under it, inside the tile.
+ * glyph 7 under the top and the 11 bold label's line 3.2 under it, its baseline 43.8 under the tile's top as Telegram's
+ * on a phone (its line 4 under the glyph set the baseline 0.8 lower, the owner's). An app's control in the glyph's place
+ * shows through a disc of the glyph's 24 (it was 32, which reached 3 from the top and met the label).
  */
-const ANDROID_TILE = { height: 54, radius: 16, gap: 7, glyph: 24, glyphTop: 7, labelGap: 4, labelLine: 13, controlClip: 32 }
+const ANDROID_TILE = { height: 54, radius: 16, gap: 7, glyph: 24, glyphTop: 7, labelGap: 3.2, labelLine: 13, controlClip: 24 }
 
 /** The measures of a profile's actions on this platform (ActionTiles' own), as `useActionTilesMetrics` gives them. */
 function actionTilesMetrics(theme: Theme): ActionTilesMetrics {
@@ -270,8 +273,8 @@ function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
         ...({ accessible: false, focusable: false, accessibilityRole: "none", ...NO_TAB } as object),
       })
     : null
-  // Its fill, if it draws one (a brand's solid mark), kept to a 32 disc round the glyph, clear of the label and the
-  // tile's edge
+  // Its fill, if it draws one (a brand's solid mark), kept to the glyph's 24 disc, clear of the label and the tile's
+  // edge as the tile's own icon
   const clip = ANDROID_TILE.controlClip
   const inClip = (clip - look.controlBox) / 2
   const glyph =

@@ -49,8 +49,11 @@ const ANDROID_RING = 20
 const ANDROID_REACH = (48 - ANDROID_RING) / 2
 /** A radio row: the text starts 12dp after the ring. */
 const ANDROID_LABEL_GAP = 12
-/** A radio row: the ring at a row's end stands 23dp in from its edge. */
-const ANDROID_ROW_INSET = 23
+/**
+ * A radio row: the ring at a row's end stands 21dp in from its edge, as a checkbox's circle, so every mark at a card's
+ * end shares one middle (the owner's: one vertical; it stood 23 in, 2 past the checkboxes' middle)
+ */
+const ANDROID_ROW_INSET = 21
 
 /**
  * One choice of several. iOS marks the chosen option with the checkmark of a list row, as the phone layer does
@@ -118,7 +121,7 @@ function RadioGroupItem({ value, children, description, disabled: itemDisabled =
     const idle = mix(theme.colors.text, theme.colors.groupedSurface, 0.3)
     const chosen = selectionColor(theme)
     // The 48dp target reaches past the ring without taking room: on the outer side the ring keeps the row's edge, on
-    // the label's side the text starts 12dp after it. At a List row's end the ring stands Android's 23dp in
+    // the label's side the text starts 12dp after it. At a List row's end the ring stands 21dp in, as a checkbox's
     const reach: ViewStyle = inRow
       ? { marginStart: -ANDROID_REACH, marginEnd: -(ANDROID_REACH - (ANDROID_ROW_INSET - ANDROID_ROW_END)) }
       : atStart

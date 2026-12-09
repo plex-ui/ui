@@ -16,6 +16,7 @@ import { BarBackdrop, SoftBarBottomEdge, SoftBottomEdge } from "../../internal/B
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { withAlpha } from "../../theme/material"
 import { GroupedSurfaceProvider, useTheme } from "../../theme/ThemeProvider"
+import { useListMetrics } from "../List/List"
 import type { Theme } from "../../theme/types"
 import { BarFieldContext, BarItemContext, Button, type BarItemStyle, type ButtonProps } from "../Button/Button"
 import { IconButton } from "../IconButton/IconButton"
@@ -56,6 +57,12 @@ export type BottomSheetHero = {
   mediaPlacement?: "above" | "backdrop"
   /** A symbol (an icon of the set, sized and colored by the sheet) or a drawing of the app's own, at its own size. */
   icon?: ReactNode
+  /**
+   * The symbol's size: `"platform"`, the platform's hero (iOS 26's 56pt symbol, Material's 24dp hero icon over its
+   * headline); `"large"`, iOS's 56 on both (`--bottom-sheet-hero-icon-size-large`), for a sheet whose words keep iOS's
+   * structure on Android, its title large. @default "platform"
+   */
+  iconSize?: "platform" | "large"
   /** The sheet's title, large and centered under the symbol (at the start with `align="leading"`). */
   title: ReactNode
   /** A line or two under the title. */
@@ -71,10 +78,12 @@ export type BottomSheetHero = {
   /**
    * The sides the symbol, the title and the description keep: `"content"`, the content's (20pt on iOS, in line with
    * Close); `"actions"`, the line of the Footer's actions (36pt from the screen's sides on iOS, concentric with its
-   * corners; the same as the content's on Android), as a page whose words stand over its action. The media stays edge
-   * to edge. @default "content"
+   * corners; the same as the content's on Android), as a page whose words stand over its action; `"rows"`, the line of
+   * a grouped list's rows under it (the card's side and `useListMetrics().rowInset`: 40 from the screen's sides on
+   * iOS, 32 on Android), as a sheet whose words stand over its choices. The media stays edge to edge.
+   * @default "content"
    */
-  textInset?: "content" | "actions"
+  textInset?: "content" | "actions" | "rows"
   /**
    * A mark over the media's middle, above its fade (decorative, hidden from assistive technology), in a square of
    * `--bottom-sheet-hero-media-icon-size` (72pt on iOS, 64dp on Android): an icon of the set takes that size in white
@@ -2017,9 +2026,11 @@ function SheetHero({
           ? m.onSurfaceVariant
           : theme.colors.labelSecondary
         : theme.color(`--color-text-${tone}-ghost`, theme.colors.accent)
-  const size = theme.length("--bottom-sheet-hero-icon-size")
-  // On the actions' line: further in than the content by the difference, the media still past both
-  const textInset = hero.textInset === "actions" ? Math.max(0, actionsInline - inline) : 0
+  const size = theme.length(hero.iconSize === "large" ? "--bottom-sheet-hero-icon-size-large" : "--bottom-sheet-hero-icon-size")
+  // On the actions' line: further in than the content by the difference, the media still past both; on the rows' line,
+  // further by a grouped list's row inset (its card stands on the content's sides)
+  const { rowInset } = useListMetrics()
+  const textInset = hero.textInset === "actions" ? Math.max(0, actionsInline - inline) : hero.textInset === "rows" ? rowInset : 0
   const mark = theme.length("--bottom-sheet-hero-media-icon-size")
   // The title's line (iOS `--bottom-sheet-hero-title-*`, 28/34; Material's headline small, 24/32) and the description's;
   // the description under it as the platform sets it (iOS 4, Android 16) and as far under the title's words as its own
