@@ -1637,3 +1637,20 @@ test("Android: one vertical in every block, its first things 20 in and its last 
   expect(mixed.length).toBeGreaterThan(3)
   for (const at of mixed) expect(at).toBeCloseTo(20, 0)
 })
+
+// Android's glass chip's menu arrow: Material's arrow_drop_down at 24 (10 by 5), about 0.9 of the Medium 15 label's
+// capitals, as a maps app's filter chips; its triangle ending where the 18's did, 17.25 from the capsule's end (the owner's)
+test("Android's glass chip draws its menu arrow at 24, its triangle 10 by 5 and 17 from the capsule's end", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const chip = page.getByTestId("glass-lift")
+  await chip.scrollIntoViewIfNeeded()
+  const look = await chip.evaluate((node) => {
+    const path = node.querySelector("svg path")!.getBoundingClientRect()
+    // The capsule: the tallest layer inside the chip's touch target
+    const capsule = [...node.querySelectorAll<HTMLElement>("*")].map((one) => one.getBoundingClientRect()).reduce((a, b) => (b.height > a.height ? b : a))
+    return { width: path.width, height: path.height, end: capsule.right - path.right }
+  })
+  expect(look.width).toBeCloseTo(10, 0)
+  expect(look.height).toBeCloseTo(5, 0)
+  expect(look.end).toBeCloseTo(17.25, 0)
+})

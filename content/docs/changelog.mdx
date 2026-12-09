@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.184.0 (2026-12-09)
+
+### Changed
+
+- **Android's glass chip's menu arrow at 24** ([Chip](/react-native/components/chip)): `Chip appearance="glass" menu` drew Material's `arrow_drop_down` at 18dp, a 32dp chip's trailing icon, a triangle of 7.5 by 3.75 that read as a speck beside a Medium 15 label in the 46 capsule. It draws it at 24dp now, 10 by 5, about 0.9 of the label's capitals as a maps app's filter chips draw it, its triangle ending where the 18's did; the 32dp chip keeps 18. `--chip-menu-icon-size-android` sets the glass chip's. Asked for by a teammate, the owner's.
+
 ## @plexui/react-native 0.183.1 (2026-12-09)
 
 ### Fixed

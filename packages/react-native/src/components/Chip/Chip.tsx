@@ -32,7 +32,8 @@ export type ChipProps = {
   trailingIcon?: ReactNode
   /**
    * The chip opens a menu (a filter that picks among options): a chevron after the label (iOS `chevron.down`, Material
-   * `arrow_drop_down`) unless `trailingIcon` is given, and `aria-haspopup` for a screen reader. `true` is a menu;
+   * `arrow_drop_down`: 18dp in a 32dp chip, 24dp in a glass one, `--chip-menu-icon-size-android`) unless `trailingIcon`
+   * is given, and `aria-haspopup` for a screen reader. `true` is a menu;
    * `"listbox"` and `"dialog"` name what it opens.
    */
   menu?: boolean | "menu" | "listbox" | "dialog"
@@ -273,7 +274,13 @@ export function Chip({
   const chevronSize = small ? 16 : 18
   const chevronAir = (chevronSize * 5) / 24
   const ownChevron = trailingIcon == null && menu && !android
-  const trailing = trailingIcon ?? (menu ? android ? <MaterialArrowDropDown size={18} /> : <ChevronDownMd size={chevronSize} /> : null)
+  // Android's arrow_drop_down: Material's 18 in its 32 chip; 24 in the glass chip (46, Medium 15), the triangle 10 by 5,
+  // about 0.9 of its capitals as a maps app's filter chips draw it, where 18 read as a speck (the owner's;
+  // `--chip-menu-icon-size-android`). Its triangle ends where the 18's did: the padding takes its larger air back
+  const ownArrow = trailingIcon == null && menu && android
+  const arrowSize = glassy ? theme.length("--chip-menu-icon-size-android", 24) : 18
+  const arrowEnd = glassy && ownArrow ? 12 + (18 * 7) / 24 - (arrowSize * 7) / 24 : 12
+  const trailing = trailingIcon ?? (menu ? android ? <MaterialArrowDropDown size={arrowSize} /> : <ChevronDownMd size={chevronSize} /> : null)
   const leadingColor = color
   // A symbol alone (Maps' filter button before its chips): a circle as tall as the chip, named by accessibilityLabel
   const symbolOnly = leading != null && (children == null || children === "") && trailing == null && !onRemove
@@ -349,7 +356,7 @@ export function Chip({
     // Android's glass chip: 16 at the ends, 12 before an icon, as its bar's capsule
     paddingLeft: symbolOnly ? (height - iconSize) / 2 : leading != null ? (glassy ? 12 : android ? 8 : small ? 10 : 12) : glassy ? 16 : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
     // Android: 8 after a trailing icon (Compose's FilterChip), iOS 12
-    paddingRight: symbolOnly ? (height - iconSize) / 2 : cross ? 0 : trailing != null ? (glassy ? 12 : android ? 8 : small ? 10 : 12) : glassy ? 16 : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
+    paddingRight: symbolOnly ? (height - iconSize) / 2 : cross ? 0 : trailing != null ? (glassy ? arrowEnd : android ? 8 : small ? 10 : 12) : glassy ? 16 : android ? 12 : glass ? (small ? 10 : 12) : small ? 14 : 16,
     gap: 6,
     // iOS dims a pressed chip; a glass one lifts instead (LIFT)
     opacity: !android && pressed && !owned ? 0.7 : 1,
