@@ -132,6 +132,18 @@ const ANDROID_DESCRIPTION_DROP = 0.7
 function personPictureOf(theme: Theme) {
   return theme.isAndroid ? theme.length("--list-person-picture-android", ANDROID_PERSON.person.picture) : theme.length("--list-person-picture", 40)
 }
+/**
+ * Where a person's picture stands in its row on iOS, as Settings' Family list (iOS 26) sets its people: 16 from the
+ * card's side, the picture centred on the symbols' column, with as much room over and under it (16, the row growing to
+ * fit: a one- or two-line row 72), the name 12 past it (the owner's; the plain row's photo keeps UIKit's 10 and 14).
+ */
+function iosPersonFrame(theme: Theme) {
+  return {
+    inset: theme.length("--list-person-picture-inset", 16),
+    block: theme.length("--list-person-picture-margin-block", 16),
+    gap: theme.length("--list-person-picture-gap", 12),
+  }
+}
 /** Telegram's HeaderCell in a card: a 40dp row, its 20dp line of words centered in the box from 7 under its top to its foot. */
 const ANDROID_HEADER_ROW = 40
 const ANDROID_HEADER_TOP = 7 + (ANDROID_HEADER_ROW - 7 - 20) / 2
@@ -181,6 +193,9 @@ export function useListMetrics(): {
   top: number
   headerTop: number
   personPicture: number
+  /** A person row's picture from the card's side and its name from the picture (iOS 16 and 12, Android 20 and 11). */
+  personInset: number
+  personGap: number
   /** A row's description type, for a part set in its words' flow. */
   descriptionType: ListType
   /** A person row's status type, by its `layout`. */
@@ -192,8 +207,8 @@ export function useListMetrics(): {
   const androidTop = theme.length("--page-content-padding-top-android", 4)
   const type = { descriptionType: descriptionTypeOf(theme), statusType: statusTypeOf(theme) }
   return theme.isAndroid
-    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme), ...type }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), ...type }
+    ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme), personInset: ANDROID_PERSON.person.inset, personGap: ANDROID_PERSON.person.gap, ...type }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), personInset: iosPersonFrame(theme).inset, personGap: iosPersonFrame(theme).gap, ...type }
 }
 
 /**
@@ -1071,9 +1086,11 @@ export type ListItemProps = {
    * `action`, the `menu`'s More, which stands after a `trailing` here) keep to the head's line, so a long message leaves
    * them at its top. `person` and `member`: a person's row (a contact, a chat's members), the picture's size the
    * platform's (`useListMetrics().personPicture`), given to an Avatar in `leading` with no size of its own and taken as
-   * `leadingSize`: on iOS a 40 picture in the row as it is; on Android as Telegram's, `person` its UserCell (58 tall,
-   * the 46 picture 13 in, the name 16 Medium 70 in over a 15 status), `member` a group's ManageChatUserCell (64 tall,
-   * the name 17 over a 14 status). @default "row"
+   * `leadingSize`: on iOS a 40 picture as Settings' Family list sets its people, 16 in from the card's side with 16 over
+   * and under it and the name 12 past it, so a one- or two-line row is 72 (`--list-person-picture-inset`,
+   * `--list-person-picture-margin-block`, `--list-person-picture-gap`); on Android as Telegram's, `person` its UserCell
+   * (58 tall, the 46 picture 20 in, the name 16 Medium 77 in over a 15 status), `member` a group's ManageChatUserCell
+   * (64 tall, the name 17 over a 14 status). @default "row"
    */
   layout?: "row" | "message" | "person" | "member"
   /** Under a message row's words: the message's reactions (a ReactionChip.Group), its pictures. */
@@ -1363,7 +1380,7 @@ export function ListItem({
         {theme.isAndroid ? (
           <AndroidContent fresh={fresh} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "accent"} theme={theme} label={label} description={description} descriptionId={described.id} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : pictureSize} leadingMark={atStart != null ? "radio" : checkLeads ? "checkbox" : false} person={person} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={androidEnd} quiet={apart} edgeControl={found != null || switchRow} error={error} disabled={disabled} destructive={destructive} last={last} />
         ) : (
-          <IOSContent fresh={fresh} indent={indent} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : pictureSize} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
+          <IOSContent fresh={fresh} indent={indent} personRow={person != null} handPress={handPress} handValue={handValue} valueColor={valueColor ?? "secondary"} theme={theme} label={label} description={description} descriptionId={described.id} mark={mark} leading={start} leadingColor={startColor} leadingSize={atStart || checkLeads ? undefined : pictureSize} value={rowValue} valuePlacement={valuePlacement} valueMark={valueMark} trailing={ends} quiet={apart} edgeControl={(found != null && !leadSelection) || switchRow} error={error} chevron={chevron} turn={disclosureRow?.turn} accordion={disclosureRow?.accordion} disabled={disabled} destructive={destructive} last={last} />
         )}
       </RowFrameContext.Provider>
     )
@@ -1981,7 +1998,7 @@ function TileGradient({ color, rim = false }: { color: string; rim?: boolean }) 
 /** How much lighter Android's tile is at its top than at its foot, in Oklch lightness */
 const ANDROID_TILE_LIFT = 0.075
 
-function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, valueMark, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0 }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number }) {
+function IOSContent({ handPress, handValue, valueColor, theme, label, description, descriptionId, mark, leading, leadingColor, leadingSize, value, valuePlacement, valueMark, trailing, edgeControl = false, quiet = false, error, chevron: drillIn, turn, accordion = false, disabled, destructive, last, fresh = false, indent = 0, personRow = false }: ContentProps & { mark?: ReactNode; leadingColor?: string; chevron: boolean; turn?: Animated.Value; accordion?: boolean; last: boolean; handPress: RowEnd["press"]; valueColor: "secondary" | "accent"; indent?: number; personRow?: boolean }) {
   const fieldDescription = useContext(FieldRowDescriptionContext)
   const chevron = drillIn || turn != null
   // A plain list's rows: the text at the screen's margin, the hairline to the screen's edge
@@ -2019,7 +2036,11 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   // header and the footer stand, and the text follows 14 past it, as UIKit's image to text padding
   const [wide, setWide] = useState(() => leadingColor == null && leadingSize != null && leadingSize > tile + 0.5)
   // A picture taller than the tile (a 40 photo) keeps the cell's margins over and under it, 10 as UIKit's content
-  // configuration keeps them: a 40 photo makes a 60 row
+  // configuration keeps them: a 40 photo makes a 60 row. A person's picture stands as Settings' Family list sets it
+  // (iosPersonFrame): 16 from the card's side (after a selection circle, where it follows the circle), 16 over and under
+  // it, the name 12 past it
+  const personFrame = personRow && leading != null && leadingColor == null ? iosPersonFrame(theme) : null
+  const personShift = personFrame != null && mark == null ? personFrame.inset - inset : 0
   const [tall, setTall] = useState(() => leadingColor == null && leadingSize != null && leadingSize > tile + 0.5)
   const picture = usePictureFrame(
     leading,
@@ -2075,7 +2096,7 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
     <>
       {fresh ? (
         <UnreadDot
-          style={{ position: "absolute", start: (inset + indent - dot) / 2, top: (labelTop ?? 0) + (labelType.lineHeight - dot) / 2, opacity: labelTop == null ? 0 : 1 }}
+          style={{ position: "absolute", start: (inset + personShift + indent - dot) / 2, top: (labelTop ?? 0) + (labelType.lineHeight - dot) / 2, opacity: labelTop == null ? 0 : 1 }}
         />
       ) : null}
       {mark != null ? (
@@ -2088,8 +2109,8 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
           {...unread(quiet)}
           style={[
             styles.tile,
-            { minWidth: tile, minHeight: tile, marginStart: wide ? 0 : theme.length("--field-row-icon-offset", -2), marginEnd: theme.length("--field-row-icon-gap", 14) },
-            tall ? { marginVertical: theme.length("--field-row-picture-margin-block", 10) } : null,
+            { minWidth: tile, minHeight: tile, marginStart: personFrame != null ? personShift : wide ? 0 : theme.length("--field-row-icon-offset", -2), marginEnd: personFrame?.gap ?? theme.length("--field-row-icon-gap", 14) },
+            tall || personFrame != null ? { marginVertical: personFrame?.block ?? theme.length("--field-row-picture-margin-block", 10) } : null,
             leadingColor ? { backgroundColor: leadingColor, borderRadius: theme.length("--field-row-icon-radius", 7) } : null,
           ]}
           ref={picture}

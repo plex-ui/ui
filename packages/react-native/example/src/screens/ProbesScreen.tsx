@@ -4348,17 +4348,19 @@ function GlintHidden() {
  * an Android row, its words 60 in; the sheet's dim, the platform's record red
  */
 function PersonRowsProbe() {
-  const { personPicture, descriptionType, statusType } = useListMetrics()
+  const { personPicture, personInset, personGap, descriptionType, statusType } = useListMetrics()
   return (
     <View style={{ gap: 12 }}>
       <List testID="person-rows">
         <ListItem layout="person" label="Anna Berg" description="last seen recently" leading={<Avatar name="Anna Berg" variant="gradient" />} testID="row-person" />
         <ListItem layout="member" label="Mia Chen" description="online" leading={<Avatar name="Mia Chen" variant="gradient" />} testID="row-member" />
+        <ListItem layout="member" label="You" leading={<Avatar name="Ivo Pak" variant="gradient" />} testID="row-member-one" />
         <ListItem label="Quiet hours" description="Notifications wait until the morning, then come in one summary with what you missed" testID="row-described-two" />
         <ListItem label="Read receipts" description="Others see when you read" testID="row-described-one" />
         <ListItem label="Muted" trailing={<Checkbox defaultChecked accessibilityLabel="Muted" />} testID="row-check-leads" />
       </List>
       <Text testID="person-picture">{`${personPicture}`}</Text>
+      <Text testID="person-frame">{`${personInset} ${personGap}`}</Text>
       <Text testID="list-types">{[descriptionType, statusType.person, statusType.member].map((type) => `${type.fontSize}/${type.lineHeight}`).join(" ")}</Text>
       <SheetScrimLine />
       <Badge color="record" variant="solid" testID="badge-record">

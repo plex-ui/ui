@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.185.0 (2026-12-09)
+
+### Changed
+
+- **iOS person rows as Settings' Family list** ([List](/react-native/components/list)): a `layout="person"` or `"member"` row's 40 picture stood 20 from the card's side with 10 over and under it and the name 14 past it, so a one-line row (the "You" member) was 60 and its picture pressed into the card's corner. It stands as iOS 26's Settings sets its people now: 16 from the card's side, 16 over and under it (a one- or two-line row 72), the name 12 past it (68), the hairline from the name. `--list-person-picture-inset`, `--list-person-picture-margin-block` and `--list-person-picture-gap` set them; after a selection circle the picture keeps following the circle. Android stays Telegram's. Asked for by a teammate, the owner's.
+
+### Added
+
+- **`useListMetrics().personInset` and `personGap`** ([List](/react-native/components/list)): a person row's picture from the card's side and its name from the picture, iOS 16 and 12, Android 20 and 11, for a block that lines up with a person's row.
+
 ## @plexui/react-native 0.184.1 (2026-12-09)
 
 ### Fixed
