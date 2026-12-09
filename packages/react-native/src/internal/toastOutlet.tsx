@@ -59,5 +59,6 @@ export function ToastOutlet({ active }: { active: boolean }) {
     () => host,
     () => null,
   )
-  return top && current ? createElement(current.Body, current.props as never) : null
+  // Told it stands over an overlay, whose window the system does not resize for the keyboard
+  return top && current ? createElement(current.Body, { ...current.props, inOverlay: true } as never) : null
 }

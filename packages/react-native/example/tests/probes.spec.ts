@@ -7532,3 +7532,140 @@ for (const platform of ["ios", "android"] as const) {
     expect(Math.abs(words.y + words.height / 2 - middle)).toBeLessThan(40)
   })
 }
+
+// iOS has no toast of its own: the kit's iOS toast is Telegram iOS's panel at the bottom by default (the owner's)
+test("iOS: a toast is Telegram's panel at the bottom: 12 from the sides and the foot, corners 25, words 14 in white, its action Regular 17 in a light accent", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  for (const scheme of ["light", "dark"] as const) {
+    await openGallery(page, { platform: "ios", scheme, screen: "overlays" })
+    await page.getByTestId("toast-success").click()
+    const panel = page.getByTestId("toaster").getByRole("alert")
+    await expect(panel).toHaveCount(1)
+    await page.waitForTimeout(600)
+    const look = await panel.evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      const style = getComputedStyle(node)
+      const words = [...node.querySelectorAll("div")].filter((div) => div.childElementCount === 0 && div.textContent)
+      const icon = node.querySelector("svg")!.getBoundingClientRect()
+      return {
+        left: box.left,
+        right: innerWidth - box.right,
+        foot: innerHeight - box.bottom,
+        height: box.height,
+        radius: style.borderRadius,
+        fill: style.backgroundColor,
+        filter: style.backdropFilter,
+        icon: { left: icon.left - box.left, width: icon.width, middle: icon.top + icon.height / 2 - box.top },
+        words: words.map((div) => {
+          const c = getComputedStyle(div)
+          const r = div.getBoundingClientRect()
+          return { text: div.textContent, size: c.fontSize, line: c.lineHeight, family: c.fontFamily, color: c.color, left: r.left - box.left, top: r.top - box.top }
+        }),
+      }
+    })
+    expect(look.left).toBeCloseTo(12, 0)
+    expect(look.right).toBeCloseTo(12, 0)
+    expect(look.foot).toBeCloseTo(12, 0)
+    expect(look.radius).toBe("25px")
+    // A title over a description: 10 over and under two 17 lines, 1 apart
+    expect(look.height).toBeCloseTo(55, 0)
+    // By day the dark blur (UIBlurEffect(.dark)); at night the tab bar's near-black
+    expect(look.fill).toBe(scheme === "light" ? "rgba(28, 28, 28, 0.73)" : "rgb(28, 28, 29)")
+    expect(look.filter).toBe(scheme === "light" ? "blur(20px) saturate(1.8)" : "none")
+    // The symbol of 24 in the middle of the 50 before the words, in white
+    expect(look.icon.width).toBeCloseTo(24, 0)
+    expect(look.icon.left).toBeCloseTo(13, 0)
+    expect(look.icon.middle).toBeCloseTo(27.5, 0)
+    const [title, description] = look.words
+    expect(title.family).toMatch(/600|SemiBold/)
+    expect(description.family).toMatch(/400|Regular/)
+    for (const words of look.words) {
+      expect(words.size).toBe("14px")
+      expect(words.line).toBe("17px")
+      expect(words.color).toBe("rgb(255, 255, 255)")
+      expect(words.left).toBeCloseTo(50, 0)
+    }
+    expect(title.top).toBeCloseTo(10, 0)
+    expect(description.top).toBeCloseTo(28, 0)
+    // A new toast takes the panel's place: one at a time; without a description one 50 line, its words 16 in
+    await page.getByTestId("toast-action").click()
+    await page.waitForTimeout(600)
+    await expect(panel).toHaveCount(1)
+    await expect(panel).toContainText("Message deleted")
+    const action = await panel.evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      const button = node.querySelector("[role=button]")!
+      const words = button.querySelector("div")!
+      const message = [...node.querySelectorAll("div")].find((div) => div.childElementCount === 0 && div.textContent === "Message deleted")!
+      const c = getComputedStyle(words)
+      return { height: box.height, size: c.fontSize, family: c.fontFamily, color: c.color, end: box.right - words.getBoundingClientRect().right, message: message.getBoundingClientRect().left - box.left }
+    })
+    expect(action.height).toBeCloseTo(50, 0)
+    expect(action.message).toBeCloseTo(16, 0)
+    expect(action.size).toBe("17px")
+    expect(action.family).toMatch(/400|Regular/)
+    expect(action.end).toBeCloseTo(16, 0)
+    // The accent with its hue at 93.3% and its saturation at 61%, as Telegram's undo
+    expect(action.color).toBe("rgb(101, 217, 255)")
+  }
+})
+
+test.describe("a toast on a touch screen", () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  test("iOS: a toast panel swiped down goes", async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    await openGallery(page, { platform: "ios", scheme: "light", screen: "overlays" })
+    await page.getByTestId("toast-plain").evaluate((node: HTMLElement) => node.click())
+    const panel = page.getByTestId("toaster").getByRole("alert")
+    await expect(panel).toHaveCount(1)
+    await page.waitForTimeout(600)
+    await panel.evaluate(async (element) => {
+      const r = element.getBoundingClientRect()
+      const x = r.x + r.width / 2
+      const at = (y: number) => new Touch({ identifier: 1, target: element, clientX: x, clientY: y, pageX: x, pageY: y })
+      const send = (type: string, touch: Touch, down: boolean) =>
+        element.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: down ? [touch] : [], targetTouches: down ? [touch] : [], changedTouches: [touch] }))
+      const y = r.y + r.height / 2
+      send("touchstart", at(y), true)
+      for (let step = 1; step <= 6; step++) {
+        await new Promise((resolve) => setTimeout(resolve, 16))
+        send("touchmove", at(y + step * 10), true)
+      }
+      send("touchend", at(y + 60), false)
+    })
+    await expect(panel).toHaveCount(0, { timeout: 1500 })
+  })
+})
+
+test("iOS: placement=\"top\" keeps iOS 26's glass banners from the top", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("toast-placement").click()
+  await page.getByTestId("toast-probe").click()
+  const banner = page.getByTestId("toaster").getByRole("alert")
+  await expect(banner).toHaveCount(1)
+  await page.waitForTimeout(500)
+  const box = (await banner.boundingBox())!
+  expect(box.y).toBeCloseTo(16, 0)
+  expect(box.height).toBeCloseTo(43, 0)
+})
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a toast stands over the drawn keyboard, as Telegram's bulletin (${platform})`, async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("kbd-mirror-mount").scrollIntoViewIfNeeded()
+    await page.getByTestId("kbd-mirror-mount").click()
+    await expect.poll(async () => Number(await page.getByTestId("kbd-inset").textContent())).toBeGreaterThan(300)
+    await page.waitForTimeout(500)
+    await page.getByTestId("kbd-toast").evaluate((node: HTMLElement) => node.click())
+    const toast = page.getByTestId("toaster").getByRole("alert")
+    await expect(toast).toHaveCount(1)
+    await page.waitForTimeout(800)
+    const keys = await page.getByTestId("keyboard").evaluate((node) => node.getBoundingClientRect().top)
+    const foot = await toast.evaluate((node) => node.getBoundingClientRect().bottom)
+    // iOS's panel 12 over the keys, Android's card 8
+    expect(keys - foot).toBeCloseTo(platform === "ios" ? 12 : 8, 0)
+  })
+}

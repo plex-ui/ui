@@ -11,12 +11,14 @@ import { SafeAreaProvider } from "react-native-safe-area-context"
 import { violetBrand } from "./src/brand"
 import { Gallery } from "./src/Gallery"
 import { initialSettings, settingsFromUrl, type Settings } from "./src/settings"
+import { useToastPlacement } from "./src/toastPlacement"
 
 declare const window: { addEventListener(type: string, listener: () => void): void; removeEventListener(type: string, listener: () => void): void }
 
 export default function App() {
   const [loaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold })
   const system = useColorScheme()
+  const toastPlacement = useToastPlacement()
   const [settings, setSettings] = useState<Settings>(() =>
     initialSettings({ platform: defaultPlatform(), scheme: system === "dark" ? "dark" : "light", brand: "plex", screen: "theme" }),
   )
@@ -46,7 +48,7 @@ export default function App() {
       >
         <StatusBar style={settings.scheme === "dark" ? "light" : "dark"} />
         <Gallery settings={settings} onChange={setSettings} />
-        <Toaster testID="toaster" />
+        <Toaster testID="toaster" placement={toastPlacement} />
       </ThemeProvider>
     </SafeAreaProvider>
   )

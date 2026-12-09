@@ -1,7 +1,7 @@
 ---
 title: Toast
 description: "Brief feedback with sonner's API: a type, a description, an action and a close button."
-metaDescription: "React Native toasts with sonner's API: glass banners from the top on iOS 26, a dark card at the bottom on Android, with types, a description, an action and a close button."
+metaDescription: "React Native toasts with sonner's API: a dark panel at the bottom on iOS as Telegram's, a dark card at the bottom on Android, over the keyboard, with types, a description, an action and a close button."
 ---
 
 import { RNExample } from "@/components/docs/react-native/RNExample"
@@ -21,7 +21,7 @@ const [type, setType] = useState("default") // or "success", "error", "warning",
 const [icon, setIcon] = useState(true) // the type's icon; false passes icon: false
 const [description, setDescription] = useState("none") // or "short", "long"
 const [action, setAction] = useState("none") // or "action"
-const [closeButton, setCloseButton] = useState(false) // Android
+const [closeButton, setCloseButton] = useState(false) // Android; iOS's toasts close with a swipe
 const [persistent, setPersistent] = useState(false) // with an action or a close button
 
 const message = messages[type]
@@ -55,10 +55,10 @@ const show = () => {
 <span id="persistent" />
 
 <ComponentPreview details={<>
-  <p><code>toast()</code> follows sonner on the web: <code>toast("Saved")</code>, <code>toast.success</code>, <code>toast.error</code>, <code>toast.warning</code>, <code>toast.info</code> and <code>toast.dismiss</code>. Render one <code>&lt;Toaster /&gt;</code> near the root of the app, inside the <code>ThemeProvider</code>. On iOS a toast is a glass banner from the top of the screen, up to three at once, swiped up to go; on Android it is a dark card at the bottom, one at a time: a new toast replaces the one shown, which leaves as it comes. The card springs up from under its place and goes back down the same way, a sideways swipe takes it away (past a third of its width, or on a flick), and while it is touched its time stands still, starting again in full as the touch ends. A screen reader announces each toast. While an overlay is open (a sheet, a dialog, a menu) the toasts stand over the one opened last, so a toast&apos;s action takes a press over a sheet&apos;s clear backdrop; a toast shown before keeps its place and its time left as it moves over the overlay and back.</p>
-  <p>Call <code>toast</code> with a message, or <code>toast.success</code>, <code>.error</code>, <code>.warning</code> and <code>.info</code> for the semantic types, which map to Plex UI's success, danger, warning and info tokens. On iOS each of them shows the web Toaster's outline symbol before the title, in its type's outline color, and on Android the same symbol in white; <code>icon: false</code> or <code>null</code> leaves it out, and <code>icon</code> takes an element of your own instead. The options add a <code>description</code> under the message and an <code>action</code> button, which runs its <code>onClick</code> and closes the toast. <code>closeButton</code> adds a close icon at the end of the card on Android; iOS banners have none, a swipe up closes them, so the iOS example does not offer it.</p>
-  <p><code>duration: Infinity</code> keeps a toast open until the user closes it, so give it an action or a close button. A toast stays 4 seconds by default on iOS, and on Android 2.75 seconds, or 5 with an action. <code>toast.dismiss()</code> closes every toast and <code>toast.dismiss(id)</code> one; a toast shown again with the same <code>id</code> is updated in place.</p>
-  <p>On iOS the banner stands 16pt under the status bar, as wide as its message between 14pt gutters and centered, as the web toast on a phone: 21.5pt corners without a description and 24pt with one, a 15pt title in medium (semibold over a description), and its action a solid 34pt capsule with a regular label at the end of the banner. On Android the toast is a dark card with 16dp corners, 16dp from the sides and 8dp above the gesture bar, at least 48dp tall, its text in white (15sp on one line; over a description 14sp medium and 13sp, 8dp from the card's top and foot beside an icon and 14dp with none) and its action a 14sp medium label in a light tint of the accent, whose press shows a rounded tint of that color. The web's <code>toast.promise</code>, its <code>cancel</code> button and <code>compact</code> have no counterpart in React Native's <code>toast</code>.</p>
+  <p><code>toast()</code> follows sonner on the web: <code>toast("Saved")</code>, <code>toast.success</code>, <code>toast.error</code>, <code>toast.warning</code>, <code>toast.info</code> and <code>toast.dismiss</code>. Render one <code>&lt;Toaster /&gt;</code> near the root of the app, inside the <code>ThemeProvider</code>. iOS has no toast of its own (UIKit and SwiftUI offer none; the pills that come from the top are the system&apos;s), so the kit takes a messenger&apos;s: on iOS a toast is Telegram iOS&apos;s dark panel at the bottom, and on Android a dark card at the bottom. Both show one toast at a time: a new toast replaces the one shown, which leaves as it comes. Both stand over <code>bottomOffset</code> (a tab bar or a composer) and over the keyboard while one is up: the one <code>SystemKeyboard</code> draws on the web, iOS&apos;s own, and Android&apos;s over an overlay, whose window the system does not resize. While a toast is touched its time stands still, starting again in full as the touch ends. The iOS panel fades in from 96% on Telegram&apos;s spring and out in a quarter of a second, and a swipe down takes it away. The Android card springs up from under its place and goes back down the same way, and a sideways swipe takes it away (past a third of its width, or on a flick). <code>placement=&quot;top&quot;</code> on the <code>Toaster</code> brings back iOS 26 glass banners from the top of the screen, up to three at once, swiped up to go. A screen reader announces each toast. While an overlay is open (a sheet, a dialog, a menu) the toasts stand over the one opened last, so a toast&apos;s action takes a press over a sheet&apos;s clear backdrop; a toast shown before keeps its place and its time left as it moves over the overlay and back.</p>
+  <p>Call <code>toast</code> with a message, or <code>toast.success</code>, <code>.error</code>, <code>.warning</code> and <code>.info</code> for the semantic types, which map to Plex UI's success, danger, warning and info tokens. Each of them shows the web Toaster&apos;s outline symbol before the title: in white on iOS&apos;s panel and on Android&apos;s card, in its type&apos;s outline color on an iOS banner; <code>icon: false</code> or <code>null</code> leaves it out, and <code>icon</code> takes an element of your own instead. The options add a <code>description</code> under the message and an <code>action</code> button, which runs its <code>onClick</code> and closes the toast. <code>closeButton</code> adds a close icon at the end of the card on Android; iOS&apos;s panels and banners have none, a swipe closes them, so the iOS example does not offer it.</p>
+  <p><code>duration: Infinity</code> keeps a toast open until the user closes it, so give it an action or a close button. By default a toast stays 3 seconds on iOS, as Telegram&apos;s, and 2.75 seconds on Android, or 5 with an action on both; an iOS banner stays 4. <code>toast.dismiss()</code> closes every toast and <code>toast.dismiss(id)</code> one; a toast shown again with the same <code>id</code> is updated in place.</p>
+  <p>On iOS the panel stands 12pt from the sides and 12pt over the home indicator (or the bar or the keyboard), at most 416pt wide: a dark blur (<code>UIBlurEffect(.dark)</code>, expo-blur on a phone and a backdrop filter on the web; at night the tab bar&apos;s near-black, opaque with Reduce Transparency) with 25pt corners, at least 50pt tall, its words 14pt in white 10pt over and under them, a semibold title over a regular description 1pt apart, a 24pt symbol in the 50pt before them (16pt in without one), and its action a regular 17pt label in a light tint of the accent (its hue at 93.3% and its saturation at 61%, as Telegram&apos;s undo) 16pt from the end, dimming to 40% as it is held. An iOS banner (<code>placement=&quot;top&quot;</code>) stands 16pt under the status bar, as wide as its message between 14pt gutters and centered, as the web toast on a phone: 21.5pt corners without a description and 24pt with one, a 15pt title in medium (semibold over a description), and its action a solid 34pt capsule with a regular label at the end of the banner. On Android the toast is a dark card with 16dp corners, 16dp from the sides and 8dp above the gesture bar, at least 48dp tall, its text in white (15sp on one line; over a description 14sp medium and 13sp, 8dp from the card's top and foot beside an icon and 14dp with none) and its action a 14sp medium label in a light tint of the accent, whose press shows a rounded tint of that color. The web's <code>toast.promise</code>, its <code>cancel</code> button and <code>compact</code> have no counterpart in React Native's <code>toast</code>.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="toast/Overview" />
 </ComponentPreview>
@@ -68,7 +68,7 @@ const show = () => {
 | | iOS 26 | Android |
 | --- | --- | --- |
 | Native component | None (a Plex banner; iOS has no system toast) | None (a Plex view drawn as a dark card) |
-| Look | Glass banner from the top | A dark card with 16dp corners at the bottom |
+| Look | Telegram&apos;s dark panel with 25pt corners at the bottom (glass banners from the top with <code>placement=&quot;top&quot;</code>) | A dark card with 16dp corners at the bottom |
 
 Neither platform's system toast is used: on Android the toast is a view of the app, not Material's Snackbar.
 
@@ -91,9 +91,9 @@ Neither platform's system toast is used: on Android the toast is a view of the a
   { prop: "id", type: "string | number", description: "The toast's id; a toast with the same id is updated in place and its time starts again" },
   { prop: "description", type: "ReactNode", description: "A second line under the title" },
   { prop: "action", type: "{ label: string; onClick: () => void }", description: "One action, as sonner's; it closes the toast after its onClick" },
-  { prop: "duration", type: "number", default: "4000; 2750 on Android, 5000 with an action", description: "Milliseconds on screen; Infinity stays until it is dismissed" },
+  { prop: "duration", type: "number", default: "3000 on iOS, 2750 on Android, 5000 with an action; 4000 on an iOS banner", description: "Milliseconds on screen; Infinity stays until it is dismissed" },
   { prop: "icon", type: "ReactNode", description: "A symbol of its own before the title; false or null leaves the type's out" },
-  { prop: "closeButton", type: "boolean", description: "A close button: a close icon at the end of the card on Android. iOS ignores it" },
+  { prop: "closeButton", type: "boolean", description: "A close button: a close icon at the end of the card on Android. iOS ignores it: a swipe closes its toasts" },
   { prop: "closeButtonAriaLabel", type: "string", default: '"Close toast"', description: "Accessible name of the close button" },
   { prop: "onDismiss", type: "() => void", description: "Called when the toast is dismissed" },
 ]} />
@@ -101,8 +101,9 @@ Neither platform's system toast is used: on Android the toast is a view of the a
 ### Toaster
 
 <PropsTable data={[
-  { prop: "visibleToasts", type: "number", default: "3", description: "How many toasts stand at once on iOS; on Android a new toast replaces the one shown" },
-  { prop: "bottomOffset", type: "number", default: "0", description: "Android: the height of a bar at the bottom (a TabBar, a bottom Toolbar, from the screen's edge) that the toast stands 8dp above" },
-  { prop: "topOffset", type: "number", default: "0", description: "iOS: the height of a bar at the top (a Toolbar, from the screen's edge, its safe area included) that the banners stand 16 under, so the bar's back button and title stay readable" },
+  { prop: "placement", type: '"bottom" | "top"', default: '"bottom"', description: "iOS: Telegram's panel at the bottom, one at a time, or iOS 26 glass banners from the top, stacked. Android's card stands at the bottom either way" },
+  { prop: "visibleToasts", type: "number", default: "3", description: "How many banners stand at once on iOS with placement=\"top\"; at the bottom a new toast replaces the one shown" },
+  { prop: "bottomOffset", type: "number", default: "0", description: "The height of a bar at the bottom (a TabBar, a bottom Toolbar, a composer, from the screen's edge) that the toast stands over: 12 on iOS, 8dp on Android. A keyboard standing higher lifts it over itself" },
+  { prop: "topOffset", type: "number", default: "0", description: "iOS with placement=\"top\": the height of a bar at the top (a Toolbar, from the screen's edge, its safe area included) that the banners stand 16 under, so the bar's back button and title stay readable" },
   { prop: "testID", type: "string", description: "Test id" },
 ]} />

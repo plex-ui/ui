@@ -389,6 +389,30 @@ export function oklchLightness(color: string): number | undefined {
   return rgb ? oklchOf(rgb[0], rgb[1], rgb[2])[0] : undefined
 }
 
+/**
+ * A color with its hue, saturation and brightness (HSB) multiplied, each kept within 0–1, its alpha kept, as Telegram's
+ * `UIColor.withMultiplied(hue:saturation:brightness:)`: the color itself where it cannot be read.
+ */
+export function withMultipliedHsb(color: string, hue: number, saturation: number, brightness: number): string {
+  const c = channels(color)
+  if (!c) return color
+  const [r, g, b] = [c[0] / 255, c[1] / 255, c[2] / 255]
+  const max = Math.max(r, g, b)
+  const range = max - Math.min(r, g, b)
+  const sector = range === 0 ? 0 : max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4
+  const clamp = (n: number) => Math.max(0, Math.min(1, n))
+  const h = clamp((sector / 6) * hue)
+  const s = clamp((max === 0 ? 0 : range / max) * saturation)
+  const v = clamp(max * brightness)
+  const i = Math.floor(h * 6) % 6
+  const f = h * 6 - Math.floor(h * 6)
+  const p = v * (1 - s)
+  const q = v * (1 - f * s)
+  const t = v * (1 - (1 - f) * s)
+  const out = [[v, t, p], [q, v, p], [p, v, t], [p, q, v], [t, p, v], [v, p, q]][i]
+  return `rgba(${Math.round(out[0] * 255)}, ${Math.round(out[1] * 255)}, ${Math.round(out[2] * 255)}, ${c[3]})`
+}
+
 export function mix(color: string, base: string, amount: number): string {
   const top = channels(color)
   const under = channels(base)

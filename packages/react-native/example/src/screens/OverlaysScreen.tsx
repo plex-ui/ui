@@ -114,7 +114,7 @@ export function OverlaysScreen() {
           Last: {last}
         </Text>
       </Section>
-      <Section title="Toast" note={theme.isAndroid ? "Android toast: dark, 16dp corners, swiped away sideways" : "iOS 26 glass banners from the top"}>
+      <Section title="Toast" note={theme.isAndroid ? "Android toast: dark, 16dp corners, swiped away sideways" : "iOS: Telegram's dark panel at the bottom"}>
         <Row>
           <Button color="secondary" variant="soft" onPress={() => toast("Saved to Photos")} testID="toast-plain">
             Plain

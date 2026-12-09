@@ -7,6 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.189.0 (2026-12-09)
+
+### Added
+
+- **[`Toaster`](/react-native/components/toast) `placement`** ([Toast](/react-native/components/toast)): iOS's toasts at the bottom (`"bottom"`, the default) or iOS 26 glass banners from the top (`"top"`, the look before). Android's card stands at the bottom either way.
+
+### Changed
+
+- **[`Toast`](/react-native/components/toast) on iOS** ([Toast](/react-native/components/toast)): iOS has no toast of its own, so the kit takes Telegram iOS's panel, at the bottom by default. It is a dark blur (`UIBlurEffect(.dark)`; at night the tab bar's near-black) with 25pt corners, 12 from the sides and over the bottom (`bottomOffset`), at least 50 tall and at most 416 wide. The words are 14 in white (a semibold title over a regular description), with a 24 symbol in white in the 50 before them and the action a regular 17 label in a light tint of the accent, 16 from the end. One toast shows at a time, and a new one replaces it. It fades in from 96% on Telegram's spring and out in 0.25s, and a swipe down takes it away. A touch holds its time, which is 3s, or 5s with an action. Asked for by a teammate; the owner chose it as the default.
+- **[`Toaster`](/react-native/components/toast)** ([Toast](/react-native/components/toast)): the bottom toasts stand over the keyboard, iOS's panel 12 over it and Android's card 8: the keyboard [`SystemKeyboard`](/react-native/components/system-keyboard) draws on the web, iOS's own, and Android's over an overlay, whose window the system does not resize. Asked for by a teammate.
+
+### Fixed
+
+- **[`Dialog`](/react-native/components/dialog) on Android** ([Dialog](/react-native/components/dialog)): Android 16's answers are drawn by the kit's md [`Button`](/react-native/components/button) as a pill, so a brand's `--button-accent-*` height, type and radius reach them. The outline is the kit's. Codex on 0.188.0.
+
 ## @plexui/react-native 0.188.0 (2026-12-09)
 
 ### Added

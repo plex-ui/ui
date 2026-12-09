@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { AccessibilityInfo, Animated, Easing, PanResponder, PixelRatio, Platform, StyleSheet, View, useWindowDimensions } from "react-native"
+import { AccessibilityInfo, Animated, Easing, PanResponder, PixelRatio, Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import CheckCircle from "../../icons/plex/CheckCircle"
@@ -7,12 +7,15 @@ import InfoCircle from "../../icons/plex/InfoCircle"
 import Warning from "../../icons/plex/Warning"
 import XCircle from "../../icons/plex/XCircle"
 import { Glass } from "../../internal/Glass"
+import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
+import { blurModule } from "../../internal/optional"
 import { glassOpacity } from "../../internal/Overlay"
+import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { useToastHost } from "../../internal/toastOutlet"
 import { textOf } from "../../internal/children"
 import { curves, stiffSpring } from "../../internal/motion"
 import { titleDescriptionGap } from "../../internal/titleGap"
-import { mix, withAlpha } from "../../theme/material"
+import { mix, withAlpha, withMultipliedHsb } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { MaterialClose } from "../Icon/material"
@@ -124,31 +127,46 @@ export const toast = Object.assign((title: ReactNode, options?: ToastOptions) =>
 })
 
 export type ToasterProps = {
-  /** How many toasts stand at once on iOS; on Android a new toast card replaces the one shown. @default 3 */
+  /**
+   * iOS: where the toasts stand. iOS has no toast of its own (UIKit and SwiftUI offer none; the pills from the top are
+   * the system's), so the kit takes a messenger's: `"bottom"`, Telegram iOS's panel over `bottomOffset` and the
+   * keyboard, one at a time; `"top"`, iOS 26 glass banners from the top under `topOffset`, stacked. Android's toast
+   * card stands at the bottom either way. @default "bottom"
+   */
+  placement?: "bottom" | "top"
+  /** How many banners stand at once on iOS with `placement="top"`; at the bottom a new toast replaces the one shown. @default 3 */
   visibleToasts?: number
   /**
-   * Android: the height of a bar at the bottom of the screen the toast card stands 8dp above (a TabBar, a bottom
-   * Toolbar, from the bottom edge, its safe area included), as Android lifts its toast card over the bottom tabs.
-   * @default 0 (the toast card stands 8dp over the safe area)
+   * The height of a bar at the bottom of the screen the toasts stand over (a TabBar, a bottom Toolbar, a composer, from
+   * the bottom edge, its safe area included): Android's toast card 8dp above it, iOS's panel 12, as Android and
+   * Telegram lift theirs over the bottom tabs. A keyboard that stands higher lifts them over itself.
+   * @default 0 (over the safe area)
    */
   bottomOffset?: number
   /**
-   * iOS: the height of a bar at the top of the screen the banners stand 16 under (a Toolbar, from the top edge, its
-   * safe area included), so a banner leaves the bar's back button and title readable, as Android's card stands over
-   * `bottomOffset`. @default 0 (16 under the safe area)
+   * iOS with `placement="top"`: the height of a bar at the top of the screen the banners stand 16 under (a Toolbar,
+   * from the top edge, its safe area included), so a banner leaves the bar's back button and title readable.
+   * @default 0 (16 under the safe area)
    */
   topOffset?: number
   testID?: string
 }
 
 /**
- * Where toasts appear. iOS 26: glass banners from the top, 16 under the safe area, as wide as their message between
+ * Where toasts appear. iOS, `placement="bottom"` (the default, the owner's): Telegram iOS's panel
+ * (UndoOverlayControllerNode), a dark blur (`UIBlurEffect(.dark)`; at night over the tab bar's near-black) with corners
+ * of 25, 12 from the sides and above the bottom (`bottomOffset`, or the keyboard), at least 50 tall and at most 416
+ * wide (the largest phone's), its words 14 in white (a semibold title over a description, 1 apart), a symbol in the 50
+ * before them, an action Regular 17 in a light accent 16 from the end; it fades in from 96% (0.3s) on Telegram's spring
+ * (0.5s) and out in 0.25s, one at a time, a new one replacing it; a swipe down takes it away and a touch holds its time;
+ * it stays 3s, 5s with an action, as Telegram's.
+ * `placement="top"`: iOS 26 glass banners from the top, 16 under the safe area, as wide as their message between
  * 14pt gutters and centered (Toast.module.css: radius 24, 21.5 without a description, 12/14 padding, the title 15/17
  * medium, semibold over a description, the description 15/18, an action in the solid 34pt capsule with a regular
  * label; `--toast-mobile-*`), swiped up to go;
  * Android: a toast card at the bottom (a dark card, 16dp corners, 16 from the sides, 48dp for one line, a 24dp
- * icon, Regular 15 in white, the action in a light accent), above `bottomOffset`: one at a time, a new one replacing
- * it; it springs up from under its place, a sideways swipe takes it away, and a touch holds its time. While an overlay
+ * icon, Regular 15 in white, the action in a light accent), above `bottomOffset` (or the keyboard): one at a time, a
+ * new one replacing it; it springs up from under its place, a sideways swipe takes it away, and a touch holds its time. While an overlay
  * is open (a sheet, a dialog, a menu) the toasts stand over the one opened last, where their actions take a press,
  * each where it was and with the time it had left.
  */
@@ -158,13 +176,31 @@ export function Toaster(props: ToasterProps) {
   return covered ? null : <ToasterBody {...props} />
 }
 
-/** The toasts, in the Toaster or over the overlay opened last. */
-function ToasterBody({ visibleToasts = 3, bottomOffset = 0, topOffset = 0, testID }: ToasterProps) {
+/**
+ * The keyboard's height from the screen's bottom edge, for the bottom toasts to stand over it as Telegram's do: the
+ * keyboard SystemKeyboard draws on the web; iOS's own (an iOS window never makes room for it); Android's over an
+ * overlay, whose window draws edge to edge and is not resized (Android reports it over the navigation bar). In the
+ * app's own window Android resizes the window for it (`adjustResize`), and the toasts' place with it.
+ */
+function useToastKeyboard(inOverlay: boolean, navigationBar: number) {
+  const drawn = useKeyboardInset()
+  const system = useKeyboardHeight(Platform.OS === "ios" || (Platform.OS === "android" && inOverlay))
+  if (Platform.OS === "web") return drawn
+  if (Platform.OS === "android") return system > 0 ? system + navigationBar : 0
+  return system
+}
+
+/** The toasts, in the Toaster or over the overlay opened last (`inOverlay`, from its outlet). */
+function ToasterBody({ placement = "bottom", visibleToasts = 3, bottomOffset = 0, topOffset = 0, inOverlay = false, testID }: ToasterProps & { inOverlay?: boolean }) {
   const theme = useTheme()
   const insets = useSafeAreaInsets()
   const all = useSyncExternalStore(subscribe, () => toasts, () => toasts)
+  const keyboard = useToastKeyboard(inOverlay, insets.bottom)
+  // Over the safe area, a bar at the bottom or the keyboard, whichever stands highest
+  const bottom = Math.max(insets.bottom, bottomOffset, keyboard)
+  if (theme.isAndroid) return <BottomToaster all={all} theme={theme} bottom={bottom} testID={testID} />
+  if (placement === "bottom") return <BottomToaster all={all} theme={theme} bottom={bottom} panel sides={{ left: insets.left, right: insets.right }} testID={testID} />
   // iOS keeps every banner mounted, so one past `visibleToasts` keeps its timer, and hides the oldest
-  if (theme.isAndroid) return <AndroidToaster all={all} theme={theme} bottom={Math.max(insets.bottom, bottomOffset)} testID={testID} />
   const shown = all.slice().reverse()
   return (
     <View
@@ -185,19 +221,27 @@ function ToasterBody({ visibleToasts = 3, bottomOffset = 0, topOffset = 0, testI
 }
 
 /**
- * Android's toast cards: the latest one stands 8 over the bottom (or the bar under it) and 16 from the sides; one
- * shown before it leaves as it comes (showing one hides the visible one). They rise from the host's bottom edge,
- * which clips them.
+ * The toasts at the bottom, one at a time: the latest one stands over the bottom (or the bar or the keyboard there);
+ * one shown before it leaves as it comes (showing one hides the visible one). Android's toast cards stand 8 over it
+ * and 16 from the sides, rising from the host's bottom edge, which clips them; iOS's panels (`panel`) 12 over it and
+ * 12 from the sides and the safe area beside them (`sides`), as Telegram's.
  */
-function AndroidToaster({ all, theme, bottom, testID }: { all: ToastT[]; theme: Theme; bottom: number; testID?: string }) {
+function BottomToaster({ all, theme, bottom, panel = false, sides, testID }: { all: ToastT[]; theme: Theme; bottom: number; panel?: boolean; sides?: { left: number; right: number }; testID?: string }) {
   let latest: ToastT | undefined
   for (const item of all) if (!latest || (stamps.get(item.id) ?? 0) >= (stamps.get(latest.id) ?? 0)) latest = item
+  const left = PANEL.margin + (sides?.left ?? 0)
+  const right = PANEL.margin + (sides?.right ?? 0)
   return (
-    <View pointerEvents="box-none" accessibilityLiveRegion="polite" testID={testID} style={[styles.host, styles.androidHost, { bottom }]}>
+    <View
+      pointerEvents="box-none"
+      accessibilityLiveRegion="polite"
+      testID={testID}
+      style={[styles.host, panel ? [styles.panelHost, { paddingLeft: left, paddingRight: right }] : styles.androidHost, { bottom }]}
+    >
       {all.map((item) => (
         // The same wrapper either way, so a toast that is replaced keeps its state as it leaves
-        <View key={item.id} pointerEvents="box-none" style={item === latest ? null : styles.replaced}>
-          <ToastView item={item} theme={theme} hidden={false} replaced={item !== latest} />
+        <View key={item.id} pointerEvents="box-none" style={item === latest ? null : panel ? [styles.replacedPanel, { left, right }] : styles.replaced}>
+          <ToastView item={item} theme={theme} hidden={false} replaced={item !== latest} panel={panel} />
         </View>
       ))}
     </View>
@@ -218,6 +262,48 @@ const ICONS = {
 
 /** The toast card: slate at 92%, near-black at 96% in dark mode. */
 const cardFill = (scheme: "light" | "dark") => (scheme === "dark" ? "rgba(24, 24, 24, 0.96)" : "rgba(39, 47, 56, 0.92)")
+/**
+ * iOS's toast panel, Telegram iOS's (UndoOverlayControllerNode): 12 from the sides and above the bottom, corners of 25,
+ * at least 50 tall, at most 416 wide; its words 14 on a 17 line, 10 over and under them; a symbol of 24 in the 50 before
+ * them (16 in without one); its action Regular 17, 16 from the end, its words 20 past the message's; light, the dark
+ * blur (`UIBlurEffect(.dark)`: on the web the 20px blur, 1.8 saturation and white 0.11 at 73% Apple gives it), opaque
+ * with Reduce Transparency; at night the tab bar's near-black under it, which the blur leaves as it is.
+ */
+const PANEL = {
+  margin: 12,
+  radius: 25,
+  minHeight: 50,
+  maxWidth: 416,
+  lead: 50,
+  icon: 24,
+  inset: 16,
+  text: { fontSize: 14, lineHeight: 17 },
+  action: { fontSize: 17, lineHeight: 22 },
+  tint: "rgba(28, 28, 28, 0.73)",
+  filter: "blur(20px) saturate(180%)",
+  opaque: "#2C2C2E",
+  night: "#1C1C1D",
+} as const
+/** The panel's action: the accent with its hue at 93.3% and its saturation at 61%, as Telegram's undo. */
+const panelAction = (theme: Theme) => withMultipliedHsb(theme.colors.accent, 0.933, 0.61, 1)
+/**
+ * Telegram's spring timing (`kCAMediaTimingFunctionSpring`: a CASpringAnimation of mass 3, stiffness 1000 and damping
+ * 500, overdamped, its settling time fitted to the animation's), as an easing: it leaves at once and eases into place,
+ * most of the way in its first third.
+ */
+const TELEGRAM_SPRING = (() => {
+  const omega = Math.sqrt(1000 / 3)
+  const zeta = 500 / (2 * Math.sqrt(1000 * 3))
+  const root = omega * Math.sqrt(zeta * zeta - 1)
+  const slow = -zeta * omega + root
+  const fast = -zeta * omega - root
+  const at = (t: number) => 1 - (fast * Math.exp(slow * t) - slow * Math.exp(fast * t)) / (fast - slow)
+  // Settled within a thousandth
+  const settle = Math.log((1000 * fast) / (fast - slow)) / -slow
+  const end = at(settle)
+  return (x: number) => (x >= 1 ? 1 : at(x * settle) / end)
+})()
+
 /** The toast card's action (#85CAFF / #6CB7FF): the accent half white, 40% in dark mode. */
 const cardAction = (theme: Theme) => mix("#FFFFFF", theme.material.primary, theme.scheme === "dark" ? 0.4 : 0.5)
 /**
@@ -234,14 +320,18 @@ const CARD_INSET = { block: 8, inline: 16 }
  */
 const CARD_FLING = { velocity: 0.76, spring: stiffSpring(100) }
 
-function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; theme: Theme; hidden: boolean; replaced?: boolean }) {
-  // iOS: the banner's slide and fade; Android: the toast card's spring up. A toast drawn again where it has come in
-  // stands there at once
+function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = false }: { item: ToastT; theme: Theme; hidden: boolean; replaced?: boolean; panel?: boolean }) {
+  // iOS: the banner's slide and fade, the panel's scale; Android: the toast card's spring up. A toast drawn again where
+  // it has come in stands there at once
   const wasLeaving = exiting.get(item.id) === item.version
   const [progress] = useState(() => new Animated.Value(entered.get(item.id) === item.version && !wasLeaving ? 1 : 0))
-  // iOS: the drag up; Android: the swipe sideways
+  // iOS's panel fades on a clock of its own, quicker than its scale
+  const [fade] = useState(() => new Animated.Value(entered.get(item.id) === item.version && !wasLeaving ? 1 : 0))
+  // iOS: the banner's drag up, the panel's down; Android: the swipe sideways
   const [drag] = useState(() => new Animated.Value(0))
   const android = theme.isAndroid
+  const panel = !android && atBottom
+  const reduceTransparency = useReduceTransparency()
   // A tablet (600dp at its narrowest) or a screen in landscape
   const viewport = useWindowDimensions()
   const wide = viewport.width >= viewport.height || viewport.width >= 600
@@ -265,7 +355,11 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
       if (finished) dismiss(item.id)
     }
     if (android && !theme.reducedMotion) Animated.timing(progress, { toValue: 0, ...CARD_EXIT, useNativeDriver: false }).start(done)
-    else Animated.timing(progress, { toValue: 0, duration: theme.reducedMotion ? 0 : 200, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(done)
+    else if (panel) {
+      // Telegram's panel fades out in 0.25s as it shrinks back toward 96%
+      const time = { toValue: 0, duration: theme.reducedMotion ? 0 : 250, easing: curves.easeOut, useNativeDriver: false }
+      Animated.parallel([Animated.timing(progress, time), Animated.timing(fade, time)]).start(done)
+    } else Animated.timing(progress, { toValue: 0, duration: theme.reducedMotion ? 0 : 200, easing: Easing.in(Easing.cubic), useNativeDriver: false }).start(done)
   }
   // The width a toast card is swiped across: its place, the card and the 16 at each side, so at its end it is off the
   // screen
@@ -310,9 +404,9 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
   // Back in its place over 200ms, on the default accelerate-decelerate curve
   const back = () => Animated.timing(drag, { toValue: 0, duration: theme.reducedMotion ? 0 : 200, easing: curves.accelerateDecelerate, useNativeDriver: false }).start()
   // The gesture is made once: it reads the platform and the exit of the current render
-  const live = useRef({ android, leave, swipeAway, fling, back, width: span })
+  const live = useRef({ android, panel, leave, swipeAway, fling, back, width: span })
   useLayoutEffect(() => {
-    live.current = { android, leave, swipeAway, fling, back, width: span }
+    live.current = { android, panel, leave, swipeAway, fling, back, width: span }
   })
   useEffect(() => {
     version.current = item.version
@@ -331,7 +425,8 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
     if (text && Platform.OS === "ios" && !resumed) AccessibilityInfo.announceForAccessibility(text)
     // An update in place starts its time again; `Infinity` stays until it is dismissed, as sonner. Android keeps a
     // a toast 2750ms (its long duration), 5000 with an action (a prolonged one)
-    const duration = item.duration ?? (android ? (item.action ? 5000 : 2750) : 4000)
+    // iOS's panel 3000, 5000 with an action, as Telegram's
+    const duration = item.duration ?? (android || panel ? (item.action ? 5000 : android ? 2750 : 3000) : 4000)
     const timed = Number.isFinite(duration)
     let active = true
     let held = false
@@ -353,6 +448,7 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
     }
     if (resumed) {
       progress.setValue(1)
+      fade.setValue(1)
       const deadline = deadlines.get(item.id)
       if (timed) start(deadline != null ? Math.max(0, deadline - Date.now()) : duration)
     } else if (android && !theme.reducedMotion) {
@@ -364,6 +460,14 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
           if (finished) arm()
         },
       )
+    } else if (panel) {
+      // Telegram's panel: its scale from 96% on its spring over 0.5s, its fade over 0.3s
+      const still = theme.reducedMotion
+      Animated.parallel([
+        Animated.timing(progress, { toValue: 1, duration: still ? 0 : 500, easing: TELEGRAM_SPRING, useNativeDriver: false }),
+        Animated.timing(fade, { toValue: 1, duration: still ? 0 : 300, easing: curves.easeInOut, useNativeDriver: false }),
+      ]).start()
+      arm()
     } else {
       Animated.timing(progress, { toValue: 1, duration: theme.reducedMotion ? 0 : 300, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start()
       arm()
@@ -392,10 +496,11 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
   }, [replaced])
   const [responder] = useState(() =>
     PanResponder.create({
-      // The banner moves up; the toast card sideways, as on Android
+      // The banner moves up, the panel down; the toast card sideways, as on Android
       onMoveShouldSetPanResponder: (_, gesture) => (live.current.android ? Math.abs(gesture.dx) >= 8 && Math.abs(gesture.dx) > Math.abs(gesture.dy) : Math.abs(gesture.dy) > 4),
-      // The banner follows the finger up, and resists the other way; the toast card follows it either way
-      onPanResponderMove: (_, gesture) => drag.setValue(live.current.android ? gesture.dx : Math.min(0, gesture.dy)),
+      // The banner follows the finger up and the panel down, each resisting the other way; the toast card follows it
+      // either way
+      onPanResponderMove: (_, gesture) => drag.setValue(live.current.android ? gesture.dx : live.current.panel ? Math.max(0, gesture.dy) : Math.min(0, gesture.dy)),
       onPanResponderRelease: (_, gesture) => {
         if (live.current.android) {
           // A flick throws it; past a third of its width it goes on that way; else it comes back
@@ -404,7 +509,7 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
           else live.current.back()
           return
         }
-        if (gesture.dy < -24 || Math.abs(gesture.vy) > 0.8) live.current.leave()
+        if (live.current.panel ? gesture.dy > 24 || gesture.vy > 0.8 : gesture.dy < -24 || Math.abs(gesture.vy) > 0.8) live.current.leave()
         else Animated.spring(drag, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start()
       },
       onPanResponderTerminate: () => {
@@ -496,6 +601,64 @@ function ToastView({ item, theme, hidden, replaced = false }: { item: ToastT; th
       </Animated.View>
     )
   }
+  if (panel) {
+    const described = item.description != null
+    const symbol = item.type !== "default" ? ICONS[item.type] : null
+    // A typed panel shows its symbol in white, as Telegram's on its dark panel
+    const icon = item.icon !== undefined ? item.icon : symbol ? <symbol.Icon size={PANEL.icon} color="#FFFFFF" /> : null
+    const iconShown = icon != null && icon !== false
+    const release = () => hold.current?.resume()
+    const night = theme.scheme === "dark"
+    // The dark blur by day: expo-blur's on an iPhone, a backdrop filter on the web; opaque without either
+    const blur = !night && !reduceTransparency && Platform.OS === "ios" ? blurModule() : null
+    const webBlur = !night && !reduceTransparency && Platform.OS === "web"
+    const fill = night ? PANEL.night : blur ? "transparent" : webBlur ? PANEL.tint : PANEL.opaque
+    return (
+      <Animated.View
+        {...responder.panHandlers}
+        accessibilityRole="alert"
+        pointerEvents={touches}
+        // A touch holds its time
+        onTouchStart={() => hold.current?.pause()}
+        onTouchEnd={release}
+        onTouchCancel={release}
+        style={[
+          styles.panel,
+          {
+            backgroundColor: fill,
+            opacity: fade,
+            transform: [{ translateY: drag }, { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
+            display,
+          },
+          webBlur ? ({ backdropFilter: PANEL.filter, WebkitBackdropFilter: PANEL.filter } as ViewStyle) : null,
+        ]}
+      >
+        {blur ? <blur.BlurView tint="dark" intensity={100} style={StyleSheet.absoluteFill} /> : null}
+        {iconShown ? <View style={styles.panelIcon}>{icon}</View> : null}
+        {/* The message ends 12 from the panel's end, 20 short of an action's words */}
+        <View style={[styles.panelText, iconShown ? null : { paddingStart: PANEL.inset }]}>
+          <Text weight={described ? "semibold" : "regular"} color="#FFFFFF" style={PANEL.text}>
+            {item.title}
+          </Text>
+          {described ? (
+            <Text weight="regular" color="#FFFFFF" style={[PANEL.text, styles.panelDescription]}>
+              {item.description}
+            </Text>
+          ) : null}
+        </View>
+        {item.action ? (
+          <Pressable accessibilityRole="button" disabled={leaving} onPress={act} style={styles.panelAction}>
+            {/* Held, its words dim to 40% */}
+            {({ pressed }) => (
+              <Text weight="regular" color={panelAction(theme)} style={[PANEL.action, pressed ? styles.panelActionHeld : null]}>
+                {item.action!.label}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+      </Animated.View>
+    )
+  }
   const described = item.description != null
   const symbol = item.type !== "default" ? ICONS[item.type] : null
   // sonner's `icon: null` takes the type's symbol away, as `false` does
@@ -578,5 +741,26 @@ const styles = StyleSheet.create({
   androidHost: { top: 0, justifyContent: "flex-end", paddingHorizontal: 16, paddingBottom: 8, overflow: "hidden" },
   // A toast card that another replaces, in its place as it leaves
   replaced: { position: "absolute", left: 16, right: 16, bottom: 8 },
+  // iOS's panels' place: the whole screen above the bottom (or the bar or the keyboard there), 12 over it
+  panelHost: { top: 0, justifyContent: "flex-end", paddingBottom: PANEL.margin },
+  // A panel that another replaces, in its place as it leaves (its sides from the host's)
+  replacedPanel: { position: "absolute", bottom: PANEL.margin },
+  panel: {
+    minHeight: PANEL.minHeight,
+    borderRadius: PANEL.radius,
+    borderCurve: "continuous",
+    overflow: "hidden",
+    flexDirection: "row",
+    alignItems: "center",
+    width: "100%",
+    maxWidth: PANEL.maxWidth,
+    alignSelf: "center",
+  },
+  panelIcon: { width: PANEL.lead, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  panelText: { flex: 1, minWidth: 0, paddingVertical: 10, marginEnd: 12 },
+  panelDescription: { marginTop: 1 },
+  // 8 of its own before its words and 16 after them, the panel's height
+  panelAction: { alignSelf: "stretch", justifyContent: "center", paddingStart: 8, paddingEnd: PANEL.inset },
+  panelActionHeld: { opacity: 0.4 },
   cardClose: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
 })

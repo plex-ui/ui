@@ -1,6 +1,7 @@
 import { memo, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from "react"
 import { Animated, Image, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import anna from "../../assets/people/anna.jpg"
+import { setToastPlacement, useToastPlacement } from "../toastPlacement"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
 import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
@@ -69,6 +70,10 @@ function KeyboardProbe({ kind }: { kind: KeyProbeKind }) {
       {kind === "code" ? <OTPInput testID="kbd-otp" onComplete={setDone} /> : null}
       <Text testID="kbd-done">{done || "none"}</Text>
       <Text testID="kbd-inset">{String(Math.round(inset))}</Text>
+      {/* A save with the keys up: the toast stands over them */}
+      <Button size="sm" onPress={() => toast.success("Saved", { description: "Your profile is up to date" })} testID="kbd-toast">
+        Save
+      </Button>
       {kind === "code" ? null : (
         <View style={{ flexDirection: "row", gap: 8 }}>
           <Button size="sm" onPress={() => setMirror({ kind: "text" })} testID="kbd-mirror-on">
@@ -177,6 +182,7 @@ export function ProbesScreen() {
   const [searchMove, setSearchMove] = useState(false)
   const [autoCode, setAutoCode] = useState("")
   const [keyProbe, setKeyProbe] = useState<KeyProbeKind | null>(null)
+  const toastPlacement = useToastPlacement()
   // A large title's bar over a scroll held at a point, told as a number or as an animated value
   const [collapseY, setCollapseY] = useState(0)
   const [collapseAnimated, setCollapseAnimated] = useState(false)
@@ -674,6 +680,12 @@ export function ProbesScreen() {
         </Button>
         <Button size="sm" onPress={() => setKeyProbe("mirror-later")} testID="kbd-mirror-later">
           Mirror later
+        </Button>
+        <Button size="sm" onPress={() => setToastPlacement(toastPlacement === "top" ? "bottom" : "top")} testID="toast-placement">
+          {toastPlacement === "top" ? "Toasts at the bottom" : "Toasts from the top"}
+        </Button>
+        <Button size="sm" onPress={() => toast("Saved to Photos")} testID="toast-probe">
+          Toast
         </Button>
         <Button size="sm" onPress={() => setKeyProbe("standing")} testID="kbd-standing">
           Standing keys

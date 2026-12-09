@@ -7,7 +7,7 @@ import { MaterialLocationOnOutlined, MaterialNotificationsActive, MaterialPhotoC
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Glass } from "../../internal/Glass"
 import { useRipple } from "../../internal/ripple"
-import { buttonColors, buttonMetrics, type ButtonColor } from "../Button/Button"
+import { Button, buttonColors, type ButtonColor } from "../Button/Button"
 import { useKeyboardHeight, useKeyboardInset } from "../../internal/keyboard"
 import { androidDialogMotion, canTransformGlass, glassOpacity, iosDim, OpenedOnce, Overlay, ANDROID_DIALOG, ANDROID_DIM } from "../../internal/Overlay"
 import { withAlpha, dangerText, mix } from "../../theme/material"
@@ -595,7 +595,7 @@ function AndroidDialog({ theme, title, description, image, actions, run, ids, ch
     const key = keys[index]
     const onWidth = (next: number) => setWidths((current) => (current[key] === next ? current : { ...current, [key]: next }))
     return pills ? (
-      <AndroidDialogPill key={key} theme={theme} action={action} filled={action === positive} block={stacked} run={run} onWidth={onWidth} />
+      <AndroidDialogPill key={key} action={action} filled={action === positive} block={stacked} run={run} onWidth={onWidth} />
     ) : (
       <AndroidDialogButton key={key} theme={theme} action={action} run={run} onWidth={onWidth} />
     )
@@ -683,47 +683,31 @@ function AndroidDialogButton({ theme, action, run, onWidth }: { theme: Theme; ac
 }
 
 /**
- * Android 16's dialog answer (Settings' Device name, Modes' Create a mode): the kit's 40 pill (its md Button on Android,
- * the 14 Medium words 16 in), the positive answer filled in `actionColor` (red for a destructive one), the others
- * outlined in it; disabled, Material's 38% words. Its press the ripple of its words' color at 10% from the touch point,
- * clipped to the pill (the platform's on a device), its target 48 (4 over and under). Its width is its words' and
- * gutters' whatever the stack stretches it to, so a dialog that grows wider can set its answers in a row again.
+ * Android 16's dialog answer (Settings' Device name, Modes' Create a mode): the kit's md Button as a pill (40, the 14
+ * Medium words 16 in, its press and target the Button's), the positive answer filled in `actionColor` (red for a
+ * destructive one), the others outlined in it. Its width in a row is kept as the stack stretches it, so a dialog that
+ * grows wider can set its answers in a row again.
  */
-function AndroidDialogPill({ theme, action, filled, block, run, onWidth }: { theme: Theme; action: DialogAction; filled: boolean; block: boolean; run: (action: DialogAction) => void; onWidth: (width: number) => void }) {
+function AndroidDialogPill({ action, filled, block, run, onWidth }: { action: DialogAction; filled: boolean; block: boolean; run: (action: DialogAction) => void; onWidth: (width: number) => void }) {
   const primary = useContext(ActionColorContext) === "primary"
   const color: ButtonColor = action.variant === "destructive" ? "danger" : primary ? "primary" : "accent"
-  const look = buttonColors(theme, color, filled ? "solid" : "outline", !!action.disabled, false)
-  const size = buttonMetrics(theme, "md", "round")
-  const press = withAlpha(look.text, 0.1)
-  const nativeRipple = Platform.OS === "android"
-  const ripple = useRipple(press, !nativeRipple, theme.reducedMotion)
+  // The kit's own Button (Codex on 0.188.0): its pill of the md size, solid or outlined, with a brand's button tokens
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!action.disabled }}
+    <Button
+      color={color}
+      variant={filled ? "solid" : "outline"}
+      size="md"
+      pill
+      block={block}
       disabled={action.disabled}
       onPress={() => run(action)}
-      onPressIn={nativeRipple ? undefined : ripple.start}
-      onPressOut={nativeRipple ? undefined : ripple.end}
-      android_ripple={nativeRipple ? { color: press, foreground: true } : undefined}
-      hitSlop={{ top: (48 - size.height) / 2, bottom: (48 - size.height) / 2 }}
       testID={action.testID}
-      style={[
-        styles.androidPill,
-        // A line on every pill, clear on a filled one, so the two kinds are the same size
-        { minHeight: size.height, borderRadius: size.height / 2, paddingHorizontal: size.gutter - 1, backgroundColor: look.background, borderColor: look.border ?? "transparent" },
-        block ? styles.androidPillBlock : null,
-      ]}
+      // Its own width in a row decides whether the answers fit there; stacked, each takes the dialog's width
+      onLayout={block ? undefined : (event) => onWidth(event.nativeEvent.layout.width)}
+      style={styles.androidPill}
     >
-      {ripple.layer}
-      <Text
-        color={look.text}
-        onLayout={(event) => onWidth(event.nativeEvent.layout.width + 2 * size.gutter)}
-        style={[{ fontSize: size.fontSize, lineHeight: size.lineHeight }, styles.centered, theme.font("medium")]}
-      >
-        {action.label}
-      </Text>
-    </Pressable>
+      {action.label}
+    </Button>
   )
 }
 
@@ -1020,8 +1004,7 @@ const styles = StyleSheet.create({
   // text; 8 apart in a row at the end or in a stack across
   androidPillRow: { flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: GAP, paddingHorizontal: PILL_INSET, paddingTop: 3, paddingBottom: PILL_INSET },
   androidPillStack: { alignItems: "stretch", gap: GAP, paddingHorizontal: PILL_INSET, paddingTop: 3, paddingBottom: PILL_INSET },
-  androidPill: { maxWidth: "100%", flexShrink: 0, paddingVertical: 9, borderWidth: 1, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  androidPillBlock: { alignSelf: "stretch" },
+  androidPill: { maxWidth: "100%", flexShrink: 0 },
   system: { borderRadius: 28 },
   // The answers' targets stand 4 over and under their pills: the text 24 - 4 over the first, the card's foot 24 - 4
   // under the last, the targets 16 - 8 apart
