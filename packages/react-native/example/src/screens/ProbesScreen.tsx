@@ -3154,13 +3154,13 @@ function DialogStackProbe() {
   )
 }
 
-/** A dialog whose long answer wraps in its stacked pill, then turns short 1.5s after opening: back in a row. */
+/** A dialog whose long answer wraps in its stacked pill, then turns short 3s after opening: back in a row. */
 function DialogLongAnswerProbe() {
   const [open, setOpen] = useState(false)
   const [short, setShort] = useState(false)
   useEffect(() => {
     if (!open) return
-    const timer = setTimeout(() => setShort(true), 1500)
+    const timer = setTimeout(() => setShort(true), 3000)
     return () => clearTimeout(timer)
   }, [open])
   return (

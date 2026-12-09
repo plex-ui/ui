@@ -7738,6 +7738,20 @@ test("Android: a long answer wraps within its stacked pill; once the answers fit
   expect(words.right).toBeLessThanOrEqual(pill.x + pill.width)
   // Its two lines of 20 with about a one-line pill's room over and under them
   expect(pill.height).toBeGreaterThan(words.height + 15)
+  // The hidden copies that measure the answers are out of the keyboard's way: Tab reaches the two answers alone
+  // (Codex on 0.190.1)
+  const copies = await page.getByRole("alertdialog").evaluate((node) =>
+    [...node.querySelectorAll("button, [role=button]")].filter((button) => !button.getAttribute("data-testid")).map((button) => button.closest("[inert]") != null),
+  )
+  expect(copies.length).toBe(2)
+  expect(copies.every(Boolean)).toBe(true)
+  const reached = new Set<string>()
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press("Tab")
+    reached.add(await page.evaluate(() => document.activeElement?.getAttribute("data-testid") ?? (document.activeElement?.closest("[role=alertdialog]") ? "a copy" : "")))
+  }
+  expect(reached.has("a copy")).toBe(false)
+  expect(reached.has("long-delete") && reached.has("long-cancel")).toBe(true)
   // The answer turns "OK": the two fit side by side again, on one line, the cancel first
   await expect(del).toHaveText("OK")
   await expect.poll(async () => { const [ok, back] = await boxes(); return Math.abs(ok.y - back.y) < 1 && back.x < ok.x }).toBe(true)

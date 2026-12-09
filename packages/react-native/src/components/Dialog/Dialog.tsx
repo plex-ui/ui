@@ -2,6 +2,7 @@ import { createContext, useContext, useId, useState, type ReactNode } from "reac
 import Svg, { Circle, Path, Rect } from "react-native-svg"
 import { Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text as RNText, View, useWindowDimensions } from "react-native"
 import { Pressable } from "../../internal/Pressable"
+import { inertAs } from "../../internal/copied"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialLocationOnOutlined, MaterialNotificationsActive, MaterialPhotoCamera } from "../Icon/material"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -717,12 +718,16 @@ function AndroidDialogPill({ action, filled, block, run, onWidth }: { action: Di
   return (
     <>
       {pill(false)}
-      <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.androidPillMeasure}>
+      {/* Inert: out of the keyboard's way on the web as well as the pointer's and the screen reader's (Codex on 0.190.1) */}
+      <View ref={INERT} pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.androidPillMeasure}>
         {pill(true)}
       </View>
     </>
   )
 }
+
+/** A measuring copy of an answer: inert on the web, as the kit's other copies. */
+const INERT = inertAs(true)
 
 /** Android 16's dialog answers' room from the panel's sides and foot, as its text's 24. */
 const PILL_INSET = 24
