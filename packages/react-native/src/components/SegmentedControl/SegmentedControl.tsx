@@ -12,7 +12,7 @@ import { curves } from "../../internal/motion"
 import { useTabKeys } from "../../internal/tabKeys"
 import { accentText, barShadow, barSurface, withAlpha } from "../../theme/material"
 import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
-import type { Theme } from "../../theme/types"
+import type { SelectionColor, Theme } from "../../theme/types"
 import { BarItemContext, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, textStyle } from "../Text/Text"
@@ -67,6 +67,13 @@ export type SegmentedControlProps<T extends string> = {
    * @default "label"
    */
   badgeColor?: "label" | "accent"
+  /**
+   * Android: the selection's color, as TabBar's `selectionColor`. `accent`: the chosen segment a pill of the accent at
+   * 12% with its label in the accent's words. `primary`: the ink, the pill the text color at 12% and the label in the
+   * text color, for a control the accent would stand out on (a colored page; a teammate's). Tabs over pages take it for
+   * the chosen tab's words and its line. iOS's thumb is neutral either way. @default "accent"
+   */
+  selectionColor?: SelectionColor
   /**
    * Where the thumb stands while something else moves the selection, as a fractional index of the segments in their
    * order: a pager under the control passes its scroll position (`Pager`'s `onPageScroll`), 1.5 halfway from the
@@ -217,6 +224,7 @@ function SegmentedControlRoot<T extends string>({
   mobileSegmentWidth = "equal",
   showBadges = false,
   badgeColor = "label",
+  selectionColor = "accent",
   position,
   system,
   style,
@@ -255,7 +263,7 @@ function SegmentedControlRoot<T extends string>({
   const { inRow } = useContext(SegmentedControlRowContext)
   const style_ = theme.token("--segmented-control-style")
   const tabs = style_ === "tabs" || (style_ !== "segmented" && theme.isAndroid && inRow && position != null)
-  const common = { options, value, select, keys, disabled, block, equal: mobileSegmentWidth === "equal" && !counted, showBadges, badgeColor, position, rtl }
+  const common = { options, value, select, keys, disabled, block, equal: mobileSegmentWidth === "equal" && !counted, showBadges, badgeColor, selection: selectionColor, position, rtl }
   // The system control, where it can show everything the segments ask for
   const ui = !tabs && theme.isIOS && (system ?? theme.token("--mobile-system-controls") === "on") ? swiftUIModule() : null
   // SwiftUI's segments are words alone, read as they are, and it speaks of a change only: a segment named apart from
@@ -369,6 +377,8 @@ type ControlProps = {
   equal: boolean
   showBadges: boolean
   badgeColor: "label" | "accent"
+  /** Android: the selection in the accent or in the ink (`selectionColor`). */
+  selection: SelectionColor
   position?: number
   rtl: boolean
 }
@@ -738,9 +748,10 @@ const ANDROID_MOVE = { duration: 320, easing: curves.easeOutQuint }
  * its label in the accent, the others in the secondary gray. The pill slides to a new selection and takes its width.
  * In a bar's row of controls the capsule takes the height of the circles beside it (46dp).
  */
-function AndroidControl({ options, value, select, keys, disabled, block, equal, showBadges, badgeColor, size, position, rtl }: ControlProps & { size: ControlSize }) {
+function AndroidControl({ options, value, select, keys, disabled, block, equal, showBadges, badgeColor, selection, size, position, rtl }: ControlProps & { size: ControlSize }) {
   const theme = useTheme()
   const m = theme.material
+  const pill = withAlpha(selection === "primary" ? theme.colors.text : m.primary, 0.12)
   const bar = useContext(BarItemContext)
   const { inRow } = useContext(SegmentedControlRowContext)
   const height = bar && !inRow ? bar.height : (ANDROID_HEIGHT[size] ?? 36)
@@ -790,12 +801,12 @@ function AndroidControl({ options, value, select, keys, disabled, block, equal, 
           duration={ANDROID_MOVE.duration}
           easing="cubic-bezier(0.23, 1, 0.32, 1)"
           still={theme.reducedMotion || follow}
-          style={[styles.androidPill, { height: inner, borderRadius: inner / 2, backgroundColor: withAlpha(m.primary, 0.12) }]}
+          style={[styles.androidPill, { height: inner, borderRadius: inner / 2, backgroundColor: pill }]}
         />
       ) : frame ? (
         <Animated.View
           pointerEvents="none"
-          style={[styles.androidPill, { height: inner, borderRadius: inner / 2, backgroundColor: withAlpha(m.primary, 0.12), start: x, width }]}
+          style={[styles.androidPill, { height: inner, borderRadius: inner / 2, backgroundColor: pill, start: x, width }]}
         />
       ) : null}
       {options.map((option) => (
@@ -807,6 +818,7 @@ function AndroidControl({ options, value, select, keys, disabled, block, equal, 
           framed={frame}
           showBadges={showBadges}
           badgeColor={badgeColor}
+          selection={selection}
           height={inner}
           // In a filled row equal segments share the width and the others take their label and share what is left; a
           // control that hugs its segments gives equal ones the widest one's width
@@ -828,6 +840,7 @@ type AndroidSegmentProps = {
   framed: boolean
   showBadges: boolean
   badgeColor: "label" | "accent"
+  selection: SelectionColor
   height: number
   size: ViewStyle | null
   keys: ReturnType<typeof useTabKeys>
@@ -836,7 +849,7 @@ type AndroidSegmentProps = {
 }
 
 /** One segment of the capsule: its label turns from the gray to the accent as the pill comes, and back as it goes. */
-function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor, height, size, keys, select, onWidth }: AndroidSegmentProps) {
+function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor, selection, height, size, keys, select, onWidth }: AndroidSegmentProps) {
   const theme = useTheme()
   const m = theme.material
   const [tint] = useState(() => new Animated.Value(selected ? 1 : 0))
@@ -858,9 +871,10 @@ function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor,
   // A tab's label: the inactive gray (#777C7F) to the accent; a disabled segment the ink at 38%
   const idle = theme.colors.labelSecondary
   // The chosen segment's symbol and label in the accent's words color (lighter at night, AA on the dark bar), its pill in
-  // the fill (a teammate's)
-  const color = off ? withAlpha(m.onSurface, 0.38) : selected ? accentText(theme) : idle
-  const label = off ? color : tint.interpolate({ inputRange: [0, 1], outputRange: [idle, accentText(theme)] })
+  // the fill (a teammate's); in the ink, the text color
+  const chosen = selection === "primary" ? theme.colors.text : accentText(theme)
+  const color = off ? withAlpha(m.onSurface, 0.38) : selected ? chosen : idle
+  const label = off ? color : tint.interpolate({ inputRange: [0, 1], outputRange: [idle, chosen] })
   return (
     <Pressable
       {...keys({ value: option.value, disabled: off })}
@@ -877,7 +891,7 @@ function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor,
         { height, borderRadius: height / 2 },
         size,
         // Until the pill is placed the selected segment draws its own
-        selected && !framed ? { backgroundColor: withAlpha(m.primary, 0.12) } : null,
+        selected && !framed ? { backgroundColor: withAlpha(selection === "primary" ? theme.colors.text : m.primary, 0.12) } : null,
       ]}
     >
       {isRenderable(option.icon) ? (
@@ -904,7 +918,7 @@ function AndroidSegment({ option, selected, off, framed, showBadges, badgeColor,
  * `--segmented-tabs-color`, `--segmented-tabs-color-on`, `--segmented-tabs-indicator-color`,
  * `--segmented-tabs-indicator-height`, `--segmented-tabs-divider-color`.
  */
-function TabsControl({ options, value, select, keys, disabled, showBadges, badgeColor, position }: ControlProps) {
+function TabsControl({ options, value, select, keys, disabled, showBadges, badgeColor, selection, position }: ControlProps) {
   const theme = useTheme()
   // In a bar's row the tabs and their divider run to the screen's edges, as Material's tabs under a top app bar
   const { edge } = useContext(SegmentedControlRowContext)
@@ -912,10 +926,12 @@ function TabsControl({ options, value, select, keys, disabled, showBadges, badge
   const android = theme.isAndroid
   const m = theme.material
   const height = theme.length("--segmented-tabs-height", android ? 48 : 44)
-  // The chosen tab's words in the accent's words color (lighter at night, AA), its line in the fill
-  const on = theme.color("--segmented-tabs-color-on", android ? accentText(theme) : theme.colors.text)
+  // The chosen tab's words in the accent's words color (lighter at night, AA), its line in the fill; in the ink both
+  // the text color (`selectionColor="primary"`)
+  const ink = android && selection === "primary"
+  const on = theme.color("--segmented-tabs-color-on", android && !ink ? accentText(theme) : theme.colors.text)
   const idle = theme.color("--segmented-tabs-color", android ? m.onSurfaceVariant : theme.colors.labelSecondary)
-  const line = theme.color("--segmented-tabs-indicator-color", android ? m.primary : on)
+  const line = theme.color("--segmented-tabs-indicator-color", android && !ink ? m.primary : on)
   const thick = theme.length("--segmented-tabs-indicator-height", android ? 3 : 2)
   const divider = theme.color("--segmented-tabs-divider-color", android ? m.outlineVariant : theme.colors.separator)
   const type = android ? { fontSize: 14, lineHeight: 20 } : { fontSize: 15, lineHeight: 20 }

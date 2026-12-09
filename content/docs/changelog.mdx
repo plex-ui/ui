@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.191.0 (2026-12-09)
+
+### Added
+
+- **[`SegmentedControl`](/react-native/components/segmented-control) `selectionColor`** ([SegmentedControl](/react-native/components/segmented-control)): `"accent"` or `"primary"`, the values [TabBar](/react-native/components/tab-bar) takes. On Android `"primary"` sets the selection in the ink: a pill of the text color at 12% with its label in the text color, for a control the accent would stand out on, such as one on a colored page. Tabs over pages take it for the chosen tab's words and its line. The default stays `"accent"`, and iOS's thumb is neutral either way. Asked for by a teammate.
+- **`--android-divider`** ([List](/react-native/components/list)): the web's own name for Android's divider now reaches the phone, so a brand recolors every Android divider: a List's rows, a Separator, a conversation list's and a bar's line. It is `#D9D9D9` by day and `--gray-0` at night unless set. Asked for by a teammate.
+- **`toast()` `image` and `imageShape`** ([Toast](/react-native/components/toast)): a picture at the start in the symbol's place, such as an app's new icon, as Telegram's bulletins show one. On Android it is a circle of 30, 12 from the card's start, with the words at 56, as Telegram's app icon bulletin. On iOS's panel it is 32 with corners of 4, 9 from the start, with the words 9 past it, as Telegram's undo panel's picture; on a top banner it takes the symbol's place. `--toast-image-size` and `--toast-image-radius` set it. Asked for by a teammate.
+
+### Fixed
+
+- **[`ListItem`](/react-native/components/list) `menu` on iOS** ([List](/react-native/components/list)): a lifted row's copy is inert, so its buttons and chips are out of the keyboard's and the screen reader's way. Its parts are drawn without their refs and with no field focused. A message row's More stays the row's own mark in the copy, so its lines stand where the row's stood. The copy is drawn from the row's props: a control in the row that keeps its own state shows the state it was written with, so hold it in the app's state for the copy to match. Codex's review of 0.190.0.
+
 ## @plexui/react-native 0.190.1 (2026-12-09)
 
 ### Fixed

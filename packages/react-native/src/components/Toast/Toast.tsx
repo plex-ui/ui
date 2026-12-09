@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { AccessibilityInfo, Animated, Easing, PanResponder, PixelRatio, Platform, StyleSheet, View, useWindowDimensions, type ViewStyle } from "react-native"
+import { AccessibilityInfo, Animated, Easing, Image, PanResponder, PixelRatio, Platform, StyleSheet, View, useWindowDimensions, type ImageSourcePropType, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import CheckCircle from "../../icons/plex/CheckCircle"
@@ -36,6 +36,16 @@ export type ToastOptions = {
   duration?: number
   /** A symbol of its own before the title (iOS); `null` or `false` shows none, as sonner's `icon: null`. */
   icon?: ReactNode
+  /**
+   * A picture at the start in the symbol's place (an app's new icon, a person), as Telegram's bulletins show one (a
+   * teammate's). Android: a circle of 30 (`--toast-image-size`), 12 from the card's start, the words at 56, as
+   * Telegram's app icon bulletin. iOS: 32 with corners of 4 (`--toast-image-radius`), 9 from the panel's start and the
+   * words 9 past it, as Telegram's undo panel's picture; a top banner's in the symbol's 20. It reads as nothing: the
+   * words say what it shows.
+   */
+  image?: ImageSourcePropType
+  /** The picture's shape. @default "circle" on Android, "rounded" on iOS */
+  imageShape?: "rounded" | "circle"
   /**
    * A close button, as the web's `closeButton`. Android: a close icon at the end of the toast card. iOS banners have
    * none: they close with a swipe up, and the option is ignored there.
@@ -285,6 +295,23 @@ const PANEL = {
   night: "#1C1C1D",
 } as const
 /** The panel's action: the accent with its hue at 93.3% and its saturation at 61%, as Telegram's undo. */
+/** A toast's picture (`image`) at its size and shape in the place it stands. */
+function ToastImage({ item, theme, place }: { item: ToastT; theme: Theme; place: "card" | "panel" | "banner" }) {
+  const size = place === "banner" ? 20 : theme.length("--toast-image-size", place === "card" ? 30 : 32)
+  const shape = item.imageShape ?? (theme.isAndroid ? "circle" : "rounded")
+  const radius = shape === "circle" ? size / 2 : Math.min(size / 2, theme.length("--toast-image-radius", 4))
+  return (
+    <Image
+      source={item.image!}
+      accessible={false}
+      accessibilityIgnoresInvertColors
+      resizeMode="cover"
+      testID="toast-image"
+      style={[{ width: size, height: size, borderRadius: radius }, place === "card" ? styles.cardImage : null]}
+    />
+  )
+}
+
 const panelAction = (theme: Theme) => withMultipliedHsb(theme.colors.accent, 0.933, 0.61, 1)
 /**
  * Telegram's spring timing (`kCAMediaTimingFunctionSpring`: a CASpringAnimation of mass 3, stiffness 1000 and damping
@@ -529,7 +556,7 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
     const described = item.description != null
     const symbol = item.type !== "default" ? ICONS[item.type] : null
     // A typed toast card shows its symbol in white, as Android's icons on the dark card
-    const icon = item.icon !== undefined ? item.icon : symbol ? <symbol.Icon size={24} color="#FFFFFF" /> : null
+    const icon = item.image != null ? null : item.icon !== undefined ? item.icon : symbol ? <symbol.Icon size={24} color="#FFFFFF" /> : null
     const action = cardAction(theme)
     // The card itself never presses down: on Android only a card that is one big button does, and the toast's action is
     // its own button
@@ -560,10 +587,10 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
           },
         ]}
       >
-        {icon ? <View style={styles.cardIcon}>{icon}</View> : null}
+        {item.image != null ? <ToastImage item={item} theme={theme} place="card" /> : icon ? <View style={styles.cardIcon}>{icon}</View> : null}
         {/* Beside an icon two lines stand 8 from the card's top and foot, as Telegram's TwoLineLayout beside its picture;
             with none they keep the one-line card's 14, as nothing else gives the card its room */}
-        <View style={[styles.cardText, described && icon ? styles.cardTwoLines : null]}>
+        <View style={[styles.cardText, described && (icon || item.image != null) ? styles.cardTwoLines : null]}>
           {/* One line: Regular 15; over a subtitle the title is Medium 14, the subtitle 13 */}
           <Text color="#FFFFFF" style={described ? [{ fontSize: 14, lineHeight: 18 }, theme.font("medium")] : { fontSize: 15, lineHeight: 20 }}>
             {item.title}
@@ -606,7 +633,8 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
     const symbol = item.type !== "default" ? ICONS[item.type] : null
     // A typed panel shows its symbol in white, as Telegram's on its dark panel
     const icon = item.icon !== undefined ? item.icon : symbol ? <symbol.Icon size={PANEL.icon} color="#FFFFFF" /> : null
-    const iconShown = icon != null && icon !== false
+    const pictured = item.image != null
+    const iconShown = pictured || (icon != null && icon !== false)
     const release = () => hold.current?.resume()
     const night = theme.scheme === "dark"
     // The dark blur by day: expo-blur's on an iPhone, a backdrop filter on the web; opaque without either
@@ -634,7 +662,14 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
         ]}
       >
         {blur ? <blur.BlurView tint="dark" intensity={100} style={StyleSheet.absoluteFill} /> : null}
-        {iconShown ? <View style={styles.panelIcon}>{icon}</View> : null}
+        {pictured ? (
+          // Telegram's picture: 9 before it and 9 after it, the words past them
+          <View style={styles.panelImage}>
+            <ToastImage item={item} theme={theme} place="panel" />
+          </View>
+        ) : iconShown ? (
+          <View style={styles.panelIcon}>{icon}</View>
+        ) : null}
         {/* The message ends 12 from the panel's end, 20 short of an action's words */}
         <View style={[styles.panelText, iconShown ? null : styles.panelTextAlone]}>
           <Text weight={described ? "semibold" : "regular"} color="#FFFFFF" style={PANEL.text}>
@@ -681,7 +716,13 @@ function ToastView({ item, theme, hidden, replaced = false, panel: atBottom = fa
         {/* The symbol and the message are one piece of the row, so a long message wraps its own lines beside the
             symbol, as the web's; only a button wraps, under them */}
         <View style={styles.iosMessage}>
-          {icon != null && icon !== false ? <View style={styles.iosIcon}>{icon}</View> : null}
+          {item.image != null ? (
+            <View style={styles.iosIcon}>
+              <ToastImage item={item} theme={theme} place="banner" />
+            </View>
+          ) : icon != null && icon !== false ? (
+            <View style={styles.iosIcon}>{icon}</View>
+          ) : null}
           {/* Beside a button the message keeps 8em, and a button that would leave it less wraps under it */}
           <View style={[styles.iosText, item.action ? { minWidth: 8 * 15 } : null]}>
           <Text weight={described ? "semibold" : "medium"} style={{ fontSize: IOS_TITLE.fontSize, lineHeight: IOS_TITLE.lineHeight, fontWeight: titleWeight }}>
@@ -734,6 +775,8 @@ const styles = StyleSheet.create({
   // Android's toast card: a 16dp-cornered card at least 48 tall, the text 16 in (56 past a 24dp icon at 16)
   card: { minHeight: 48, borderRadius: 16, flexDirection: "row", alignItems: "center", paddingStart: 16, maxWidth: 600, alignSelf: "center", width: "100%", overflow: "hidden" },
   cardIcon: { width: 24, height: 24, marginEnd: 16, alignItems: "center", justifyContent: "center" },
+  // Telegram's app icon bulletin: 12 from the card's start (the card's 16 less 4), 8 over and under it, the words at 56
+  cardImage: { marginStart: -4, marginEnd: 14, marginVertical: 8 },
   cardText: { flex: 1, minWidth: 0, paddingVertical: 14 },
   cardTwoLines: { paddingVertical: 8 },
   cardAction: { marginHorizontal: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6, alignItems: "center", justifyContent: "center" },
@@ -757,6 +800,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   panelIcon: { width: PANEL.lead, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  panelImage: { paddingHorizontal: 9, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
   // At least 8 of its 14s wide beside an action, as the banner keeps its message (Codex on 0.189.0)
   panelText: { flex: 1, minWidth: 8 * 14, paddingVertical: 10, marginEnd: 12 },
   panelTextAlone: { paddingStart: PANEL.inset, minWidth: 8 * 14 + PANEL.inset },

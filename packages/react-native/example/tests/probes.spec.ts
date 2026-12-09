@@ -7690,9 +7690,9 @@ test("iOS: a row's menu of actions lifts the row on its card over the dim, the m
     let card = node as HTMLElement
     while (card.parentElement && getComputedStyle(card).borderTopLeftRadius === "0px") card = card.parentElement
     const box = card.getBoundingClientRect()
-    return { top: box.top, bottom: box.bottom, height: box.height, radius: getComputedStyle(card).borderTopLeftRadius, presses: node.closest("[role=button]") == null }
+    return { top: box.top, bottom: box.bottom, height: box.height, radius: getComputedStyle(card).borderTopLeftRadius, presses: node.closest("[inert]") != null }
   })
-  // The full-width row scaled in to 16 from the screen's sides, as iOS fits a preview
+  // Inert (Codex on 0.190.0). The full-width row scaled in to 16 from the screen's sides, as iOS fits a preview
   expect(copy.height).toBeCloseTo((52 * (393 - 32)) / 393, 0)
   expect(copy.radius).toBe("26px")
   expect(copy.presses).toBe(true)
@@ -7759,4 +7759,105 @@ test("iOS: a toast's long action gives way on one line to its message, which kee
   expect(action.height).toBeCloseTo(22, 0)
   expect(action.x).toBeGreaterThanOrEqual(message.x + message.width)
   expect(action.x + action.width).toBeLessThanOrEqual(box.x + box.width - 16 + 0.5)
+})
+
+// A teammate's: Android's segmented selection in the ink, for a control the accent would stand out on
+test("Android: a segmented control's selection in the ink: its label the text color, its pill the text at 12%", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const look = (id: string, word: string) =>
+    page.getByTestId(id).evaluate((node, word) => {
+      const all = [...node.querySelectorAll<HTMLElement>("*")]
+      const label = all.find((element) => element.childElementCount === 0 && element.textContent === word)!
+      const pill = all.map((element) => getComputedStyle(element).backgroundColor).find((color) => /, 0\.12\)$/.test(color))
+      return { label: getComputedStyle(label).color, pill }
+    }, word)
+  await page.getByTestId("seg-ink").scrollIntoViewIfNeeded()
+  await page.waitForTimeout(400)
+  const ink = await look("seg-ink", "All")
+  const rgb = ink.label.match(/\d+/g)!.slice(0, 3).join(", ")
+  expect(ink.pill).toBe(`rgba(${rgb}, 0.12)`)
+  // The text color, dark by day; the accent's selection stays the default
+  expect(rgb.split(", ").map(Number).every((value) => value < 60)).toBe(true)
+  const accent = await look("rows-segments", "All")
+  expect(accent.label).not.toBe(ink.label)
+  expect(accent.pill).not.toBe(ink.pill)
+})
+
+// A teammate's: a brand's Android divider through `--android-divider`, the web's own name for it
+test("Android: a brand's --android-divider colors a list's dividers; the kit's #D9D9D9 otherwise", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  const fills = (id: string) =>
+    page.getByTestId(id).evaluate((node) =>
+      [...node.querySelectorAll<HTMLElement>("*")].map((element) => getComputedStyle(element)).filter((c) => parseFloat(c.height) <= 1.5).map((c) => c.backgroundColor),
+    )
+  await page.getByTestId("divider-brand").scrollIntoViewIfNeeded()
+  expect(await fills("divider-brand")).toContain("rgb(142, 124, 195)")
+  expect(await fills("menu-rows")).toContain("rgb(217, 217, 217)")
+  expect(await fills("menu-rows")).not.toContain("rgb(142, 124, 195)")
+})
+
+// A teammate's: a toast with a picture at its start, as Telegram's bulletin confirms an app's new icon
+for (const platform of ["android", "ios"] as const) {
+  test(`a toast's picture stands at its start as Telegram's (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("toast-image-probe").evaluate((node: HTMLElement) => node.click())
+    const panel = page.getByTestId("toaster").getByRole("alert")
+    await expect(panel).toBeVisible()
+    await page.waitForTimeout(800)
+    const look = await panel.evaluate((node) => {
+      const box = node.getBoundingClientRect()
+      const image = node.querySelector<HTMLElement>('[data-testid="toast-image"]')!
+      const picture = image.getBoundingClientRect()
+      const words = [...node.querySelectorAll<HTMLElement>("div")].find((div) => div.childElementCount === 0 && div.textContent === "App icon changed to Plex")!
+      return {
+        left: picture.left - box.left,
+        width: picture.width,
+        height: picture.height,
+        radius: getComputedStyle(image).borderTopLeftRadius,
+        words: words.getBoundingClientRect().left - box.left,
+        middle: picture.top + picture.height / 2 - (box.top + box.height / 2),
+      }
+    })
+    // Android: Telegram's app icon bulletin, a circle of 30 at 12, the words at 56; iOS: its undo panel's picture, 32
+    // with corners of 4 at 9, the words 9 past it
+    const [size, left, radius, words] = platform === "android" ? [30, 12, "15px", 56] : [32, 9, "4px", 50]
+    expect(look.width).toBeCloseTo(size, 0)
+    expect(look.height).toBeCloseTo(size, 0)
+    expect(look.left).toBeCloseTo(left, 0)
+    expect(look.radius).toBe(radius)
+    expect(look.words).toBeCloseTo(words, 0)
+    expect(Math.abs(look.middle)).toBeLessThan(1)
+  })
+}
+
+// Codex on 0.190.0: a lifted row's copy is inert, and a message's More stays the row's own mark in it, so its lines
+// stand as the row's did
+test("iOS: a lifted message row's copy stands as the row stood, and is out of the keyboard's way", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 })
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
+  const row = page.getByTestId("msg-row")
+  await row.evaluate((node) => node.scrollIntoView({ block: "center" }))
+  await page.waitForTimeout(300)
+  const lines = (node: HTMLElement) => {
+    const texts = [...node.querySelectorAll<HTMLElement>("div[dir], span, div")].filter((text) => text.childElementCount === 0 && text.textContent)
+    const top = node.getBoundingClientRect().top
+    const at = (words: string) => texts.find((text) => text.textContent!.startsWith(words))!.getBoundingClientRect().top - top
+    return { width: node.getBoundingClientRect().width, name: at("Ada Lovelace"), said: at("The title wraps") }
+  }
+  const before = await row.evaluate(lines)
+  await row.getByRole("button", { name: /^Ada Lovelace/ }).evaluate((node: HTMLElement) => node.click())
+  await expect(page.getByRole("menu")).toBeVisible()
+  await page.waitForTimeout(800)
+  const copy = await page.evaluate((source) => {
+    const holder = [...document.querySelectorAll<HTMLElement>("[inert]")].find((node) => node.textContent?.includes("Ada Lovelace"))!
+    const lines = new Function(`return ${source}`)() as (node: HTMLElement) => { width: number; name: number; said: number }
+    const chip = [...holder.querySelectorAll<HTMLElement>("*")].some((node) => node.textContent === "👍")
+    return { ...lines(holder), inert: holder.inert, chip }
+  }, lines.toString())
+  expect(copy.inert).toBe(true)
+  expect(copy.chip).toBe(true)
+  // The copy scaled in to fit: its lines where the row's stood, at its scale
+  const scale = copy.width / before.width
+  expect(copy.said / scale - copy.name / scale).toBeCloseTo(before.said - before.name, 0)
 })

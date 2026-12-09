@@ -272,10 +272,11 @@ export function dangerText(theme: Theme): string {
 /**
  * The divider between the rows of a card on Android: a light gray over a light card (#D9D9D9) and darker than the
  * card at night (#000000 under a #181819 card; the darkest Plex gray, `--gray-0`, the grouped canvas), as the web's
- * `--android-divider`.
+ * `--android-divider`, which a brand sets to recolor it (a list over a colored page; a teammate's): a List's rows, a
+ * Separator, a conversation list's and a bar's line.
  */
 export function divider(theme: Theme): string {
-  return theme.scheme === "dark" ? theme.color("--gray-0", theme.colors.separator) : "#D9D9D9"
+  return theme.color("--android-divider", theme.scheme === "dark" ? theme.color("--gray-0", theme.colors.separator) : "#D9D9D9")
 }
 
 /**

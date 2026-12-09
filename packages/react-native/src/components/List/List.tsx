@@ -1,4 +1,5 @@
 import { cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactElement, type ReactNode, type RefObject } from "react"
+import { copied, inertAs } from "../../internal/copied"
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Pressable } from "../../internal/Pressable"
@@ -1069,8 +1070,9 @@ export type ListItemProps = {
    * it), and its end draws More as a mark, not a second button: iOS's ellipsis, Android's vertical dots, in a
    * secondary ghost IconButton's box and color. On iOS a menu of actions lifts the row over the dimmed, blurred screen
    * on a card of its own, as iOS's context menu over a row (Phone's recents, Files), the menu 16 under it or over it near
-   * the screen's end, with no title; on Android the menu stands under the row at its end, the screen dimmed around the
-   * row. A `trailing` takes the More's place.
+   * the screen's end, with no title. The lifted copy is drawn from the row's props: a control in the row that keeps its
+   * own state shows the state it was written with, so hold it in the app's state for the copy to match. On Android the
+   * menu stands under the row at its end, the screen dimmed around the row. A `trailing` takes the More's place.
    * A menu of options (items with `checked`) is a picker, as a Select at the row's end: iOS draws the menu picker's
    * chevrons (`chevron.up.chevron.down`) after the row's `value`, Android the value alone, in the accent.
    */
@@ -1237,12 +1239,16 @@ export function ListItem(props: ListItemProps) {
       ((selectionBox != null && theme.isAndroid ? selectionBox : messageTrailing) ?? more ?? (selected === undefined ? undefined : <CheckSlot selected={selected} />))
     )
   // iOS: a menu of actions lifts the row over the dim, as iOS's context menu over a row (Phone's recents, Files; a
-  // teammate's, the owner's). Its copy is the row drawn again, its end as it was, taking no presses and opening nothing;
-  // the row hides under it while it is lifted
+  // teammate's, the owner's). Its copy is the row drawn again from its props, its end as it was (the menu's More drawn
+  // as the row's own mark, not as a trailing of the app's, so a message's lines stand as they stood), its parts without
+  // their refs and no field focused, its menu shut; inert, out of the pointer's, the keyboard's and the screen reader's
+  // way (Codex on 0.190.0). The row hides under it while it is lifted
   const [liftedOut, setLiftedOut] = useState(false)
   const preview =
     menu != null && !picker && !theme.isAndroid && lifted == null ? (
-      <ListItem {...props} menu={undefined} menuOpen={undefined} onMenuOpenChange={undefined} onPress={undefined} onLongPress={undefined} trailing={trailingOwn} testID={undefined} />
+      <View ref={INERT} pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <ListItem {...(copiedProps(props) as ListItemProps)} menuOpen={false} onMenuOpenChange={undefined} onPress={undefined} onLongPress={undefined} testID={undefined} />
+      </View>
     ) : undefined
   const rowFrame = preview != null ? { ...frame, preview, setLifted: setLiftedOut } : frame
   const trailing =
@@ -2500,6 +2506,16 @@ const ANDROID_GROUP_DESCRIPTION = { fontSize: 14, lineHeight: 18 }
 const headerStep = (theme: Theme, header: { fontSize: number; lineHeight: number }, kept: number, scale: number) => {
   const grown = (line: { fontSize: number; lineHeight: number }) => ({ fontSize: line.fontSize * scale, lineHeight: line.lineHeight * scale })
   return Math.max(0, titleDescriptionGap(theme, grown(header), grown(ANDROID_GROUP_DESCRIPTION), kept) - kept)
+}
+
+/** A lifted row's copy: inert on the web, as a bar's copy (`copied`). */
+const INERT = inertAs(true)
+
+/** A row's props for its lifted copy: each element in them without its ref, no field focused and no menu open. */
+function copiedProps(props: ListItemProps) {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(props)) out[key] = isValidElement(value) || Array.isArray(value) ? copied(value as ReactNode) : value
+  return out
 }
 
 const styles = StyleSheet.create({

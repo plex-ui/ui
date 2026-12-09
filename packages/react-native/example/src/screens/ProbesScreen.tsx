@@ -10,6 +10,7 @@ import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
 import { EMOJI_GROUPS, EMOJIS } from "../emoji"
 import lake from "../../assets/lake.jpg"
+import appIcon from "../../assets/icon.png"
 import { createTokenResolver, tokenLayers } from "@plexui/styles/tokens"
 
 /** The kit's own tracking expression, as a brand may set it again to keep it on Roboto. */
@@ -687,6 +688,10 @@ export function ProbesScreen() {
         <Button size="sm" onPress={() => toast("Saved to Photos")} testID="toast-probe">
           Toast
         </Button>
+        {/* A toast with a picture: an app's new icon, as Telegram's bulletin confirms one */}
+        <Button size="sm" onPress={() => toast("App icon changed to Plex", { image: appIcon })} testID="toast-image-probe">
+          Toast with a picture
+        </Button>
         <Button size="sm" onPress={() => setKeyProbe("standing")} testID="kbd-standing">
           Standing keys
         </Button>
@@ -1095,6 +1100,17 @@ export function ProbesScreen() {
           <OwnScrollList />
         </BottomSheet>
       ) : null}
+      {/* Android: a selection in the ink, for a control the accent would stand out on; a brand's divider color */}
+      <SegmentedControl aria-label="Results" value="all" onChange={() => {}} selectionColor="primary" testID="seg-ink">
+        <SegmentedControl.Tab value="all">All</SegmentedControl.Tab>
+        <SegmentedControl.Tab value="mine">Mine</SegmentedControl.Tab>
+      </SegmentedControl>
+      <ThemeProvider brand={{ tokens: { "--android-divider": "#8E7CC3" } }}>
+        <List testID="divider-brand">
+          <ListItem label="Lungs" />
+          <ListItem label="Heart" />
+        </List>
+      </ThemeProvider>
       {/* A row whose menu picks an option is a picker (Select's chevrons on iOS); a menu of actions draws More */}
       <List testID="menu-rows">
         <ListItem
