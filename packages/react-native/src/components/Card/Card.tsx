@@ -1,6 +1,7 @@
 import { cloneElement, createContext, isValidElement, useContext, useState, type ReactElement, type ReactNode } from "react"
 import { Image, Platform, StyleSheet, View, type GestureResponderEvent, type ImageSourcePropType, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
+import { NO_SHEET_INSET, SheetInsetContext } from "../BottomSheet/context"
 import { flattenChildren } from "../../internal/children"
 import { space } from "../../internal/spacing"
 import { titleDescriptionGap } from "../../internal/titleGap"
@@ -203,14 +204,19 @@ function CardRoot({ children, variant = "outline", size = "md", color, onPress, 
     outline,
     style,
   ]
+  // A card frames its own content: a plain List in it keeps to the card, in a sheet too
   const content = tint ? (
     <Context.Provider value={{ padding, inset, radius, theme, ink: tint.ink, opens }}>
-      <TextColorProvider value={tint.ink}>
-        <IconDefaultsProvider color={tint.ink}>{body}</IconDefaultsProvider>
-      </TextColorProvider>
+      <SheetInsetContext.Provider value={NO_SHEET_INSET}>
+        <TextColorProvider value={tint.ink}>
+          <IconDefaultsProvider color={tint.ink}>{body}</IconDefaultsProvider>
+        </TextColorProvider>
+      </SheetInsetContext.Provider>
     </Context.Provider>
   ) : (
-    <Context.Provider value={{ padding, inset, radius, theme, opens }}>{body}</Context.Provider>
+    <Context.Provider value={{ padding, inset, radius, theme, opens }}>
+      <SheetInsetContext.Provider value={NO_SHEET_INSET}>{body}</SheetInsetContext.Provider>
+    </Context.Provider>
   )
   if (onPress || interactive) {
     // Android: the press of a row in a section (the settings list selector), as a List row's

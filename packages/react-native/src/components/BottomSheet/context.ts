@@ -41,6 +41,24 @@ export function useSheetFloatInset() {
   return useContext(SheetFloatInsetContext)
 }
 
+/** How far a sheet's content stands in from the sheet's sides: `start` the leading side, `end` the trailing one. */
+export type SheetInset = { start: number; end: number }
+
+/** Outside a sheet, and inside a part that frames its own content (a List, a Card). */
+export const NO_SHEET_INSET: SheetInset = Object.freeze({ start: 0, end: 0 })
+
+export const SheetInsetContext = createContext<SheetInset>(NO_SHEET_INSET)
+
+/**
+ * How far the content of the sheet around the caller stands in from the sheet's sides: 20 on iOS (in line with Close),
+ * `--bottom-sheet-android-padding-inline` on Android (12), or what the sheet's `contentStyle` sets. A plain List runs
+ * out by it to the sheet's sides by itself; a part of an app's own that runs across the sheet (plain rows drawn by
+ * hand, a picture to the edges) takes it off the same way. 0 outside a sheet and inside a List or a Card.
+ */
+export function useSheetInset() {
+  return useContext(SheetInsetContext)
+}
+
 /** The bounds of the sheet around the caller: where its top stands at most, and the most it is tall. */
 export type SheetBounds = {
   /** How far under the screen's top the sheet stands at its fullest: the safe area's top, the top gap and the stack's offset. */

@@ -4,7 +4,7 @@ import anna from "../../assets/people/anna.jpg"
 import { setToastPlacement, useToastPlacement } from "../toastPlacement"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -1565,6 +1565,7 @@ function LateProbes() {
         <MessageRowsProbe />
         <UnreadRowsProbe />
         <PlainListProbe />
+        <PlainSheetProbe />
         <EdgeSheetProbe top={0} />
         <EdgeSheetProbe top={47} />
     </>
@@ -1620,6 +1621,54 @@ function UnreadRowsProbe() {
       <UnreadLaterProbe />
     </View>
   )
+}
+
+/**
+ * A plain list in a sheet runs out to the sheet's sides by itself, its rows' own inset setting their words in (a
+ * teammate's); a grouped list and a plain one in a card keep their places, and a sheet that sets its own sides gives its
+ * list those. The line reads useSheetInset.
+ */
+function PlainSheetProbe() {
+  const [open, setOpen] = useState<false | "sheet" | "bare" | "share">(false)
+  return (
+    <View style={{ gap: 8, marginVertical: 12 }}>
+      <Button size="sm" onPress={() => setOpen("sheet")} testID="open-plain-sheet">
+        Comments, a plain list in a sheet
+      </Button>
+      <Button size="sm" onPress={() => setOpen("bare")} testID="open-plain-sheet-bare">
+        Comments, the sheet's sides set to 0
+      </Button>
+      <Button size="sm" onPress={() => setOpen("share")} testID="open-plain-sheet-share">
+        Comments, the sheet's sides a share of it
+      </Button>
+      <BottomSheet
+        open={open !== false}
+        onOpenChange={(next) => (next ? undefined : setOpen(false))}
+        title="Comments"
+        testID="plain-sheet"
+        contentStyle={open === "bare" ? { paddingHorizontal: 0 } : open === "share" ? { paddingHorizontal: "10%" } : undefined}
+      >
+        <SheetInsetLine />
+        <List surface="plain" header="Today" testID="plain-sheet-list">
+          <ListItem leading={<Avatar name="Ada Lovelace" person={0} variant="solid" size={40} />} leadingSize={40} label="Ada Lovelace" description="Could the title take a step down?" onPress={() => undefined} testID="plain-sheet-row-1" />
+          <ListItem label="Ben Ito" value="1h" onPress={() => undefined} testID="plain-sheet-row-2" />
+        </List>
+        <List testID="plain-sheet-grouped">
+          <ListItem label="Notify me" testID="plain-sheet-grouped-row" />
+        </List>
+        <Card testID="plain-sheet-card">
+          <List surface="plain" testID="plain-sheet-carded">
+            <ListItem label="In a card" />
+          </List>
+        </Card>
+      </BottomSheet>
+    </View>
+  )
+}
+
+function SheetInsetLine() {
+  const inset = useSheetInset()
+  return <Text testID="plain-sheet-inset">{`${inset.start} ${inset.end}`}</Text>
 }
 
 /** iOS's plain list across the screen (Mail's, Messages'), and the inset card on a plain screen (Health's) */

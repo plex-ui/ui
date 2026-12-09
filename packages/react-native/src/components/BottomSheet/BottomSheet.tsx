@@ -1,5 +1,5 @@
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useId, type ComponentRef, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement, type ReactNode, type RefObject } from "react"
-import { InSheetContext, ownsFoot, SheetBoundsContext, SheetFloatInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport } from "./context"
+import { InSheetContext, ownsFoot, SheetBoundsContext, SheetFloatInsetContext, SheetInsetContext, SheetScrollContext, SheetViewportContext, createSheetViewport, type SheetInset } from "./context"
 import { Animated, Easing, I18nManager, PanResponder, Platform, StyleSheet, View, useWindowDimensions, type GestureResponderHandlers, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type PanResponderGestureState, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context"
@@ -938,6 +938,10 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
   // (kept on every layout, so a percentage that comes later finds it: a sheet's bounds may not change then)
   const [contentWidth, setContentWidth] = useState<number | null>(null)
   const appTop = ownTop == null ? undefined : (ownTop.length ?? (ownTop.share ?? 0) * (contentWidth ?? screenWidth))
+  // The content's sides, the sheet's or the app's contentStyle's (a share of the width as the layout reads it): a plain
+  // List in it runs out by them (useSheetInset)
+  const sides = contentSides(contentStyle, android ? androidInline : IOS_BAR_INSET, contentWidth ?? screenWidth)
+  const sheetInset = useMemo<SheetInset>(() => ({ start: sides.start, end: sides.end }), [sides.start, sides.end])
   const gripInContent = backdrop && android && !bar
   // The blur at the sheet's top rounds its own top corners as the sheet's: a browser does not clip a backdrop filter to
   // the sheet's rounded corners, and paints a rectangle over them
@@ -1246,7 +1250,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
           <SheetViewportContext.Provider value={viewport}>
             {/* Always in place, so a sheet turning grouped or plain changes a color and keeps its content (a field's text
                 and focus, a list's scroll), not a remount */}
-            <GroupedSurfaceProvider surface={grouped ? cards : theme.colors.groupedSurface}>{children}</GroupedSurfaceProvider>
+            <SheetInsetContext.Provider value={sheetInset}>
+              <GroupedSurfaceProvider surface={grouped ? cards : theme.colors.groupedSurface}>{children}</GroupedSurfaceProvider>
+            </SheetInsetContext.Provider>
           </SheetViewportContext.Provider>
         </SheetScrollContext.Provider>
       </Animated.ScrollView>
@@ -2163,6 +2169,21 @@ function ownPaddingTop(style: StyleProp<ViewStyle>) {
   if (typeof set === "number") return { length: set }
   if (typeof set === "string" && /^-?\d*\.?\d+%$/.test(set.trim())) return { share: parseFloat(set) / 100 }
   return undefined
+}
+
+/**
+ * The content's leading and trailing padding, as the app's `contentStyle` sets it over the sheet's own `side` (the most
+ * particular wins, as in the layout: start or left, then horizontal, then all), a share as one of the sheet's `width`.
+ */
+function contentSides(style: StyleProp<ViewStyle>, side: number, width: number) {
+  const set = (StyleSheet.flatten(style) as ViewStyle | undefined) ?? {}
+  const length = (value: unknown) =>
+    typeof value === "number" ? value : typeof value === "string" && /^-?\d*\.?\d+%$/.test(value.trim()) ? (parseFloat(value) / 100) * width : undefined
+  const first = (...values: unknown[]) => values.map(length).find((value) => value !== undefined)
+  return {
+    start: first(set.paddingStart, set.paddingLeft, set.paddingHorizontal, set.padding) ?? side,
+    end: first(set.paddingEnd, set.paddingRight, set.paddingHorizontal, set.padding) ?? side,
+  }
 }
 
 /** The least room of a sheet's title between its bar's places, before the leading one stops mirroring the trailing. */

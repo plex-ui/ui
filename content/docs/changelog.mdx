@@ -7,6 +7,16 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.193.0 (2026-12-09)
+
+### Added
+
+- **[`BottomSheet`](/react-native/components/bottom-sheet) `useSheetInset()`**: how far the sheet's content stands in from its sides, `start` and `end` (20 on iOS, `--bottom-sheet-android-padding-inline` on Android, or what the sheet's `contentStyle` sets); 0 outside a sheet and inside a List or a Card. A part of an app's own that runs across the sheet takes it off. Asked for by a teammate.
+
+### Changed
+
+- **[`List`](/react-native/components/list) `surface="plain"` in a sheet**: a plain list in a [`BottomSheet`](/react-native/components/bottom-sheet) runs out to the sheet's sides by itself, as iOS's plain lists run across the screen: its rows' own inset sets their words in (16 on iOS, 20 on Android) and its lines reach the edge, where it kept the sheet's side on top of that inset. A grouped list keeps the sheet's side, and a plain list in a [`Card`](/react-native/components/card) keeps to the card. An app that ran its plain list out by a negative margin of its own drops it. Asked for by a teammate, the owner's.
+
 ## @plexui/react-native 0.192.0 (2026-12-09)
 
 ### Changed

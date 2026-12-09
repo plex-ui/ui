@@ -3479,6 +3479,64 @@ for (const platform of ["ios", "android"] as const) {
       expect(inset.radius).toBe("16px")
     }
   })
+  // A plain list in a sheet runs out to the sheet's sides by itself, its rows' own inset setting their words in (a
+  // teammate's); a grouped list keeps the sheet's side, a plain one in a card keeps to the card, and a sheet that sets its
+  // own sides gives its list those. useSheetInset reads the side
+  test(`a plain list in a sheet runs out to the sheet's sides; useSheetInset tells the side (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("show-late-probes").evaluate((node: HTMLElement) => node.click())
+    const side = platform === "ios" ? 20 : 12
+    const rect = (id: string) => page.getByTestId(id).evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+    const read = async () => {
+      const frame = await page.getByTestId("plain-sheet").getByRole("dialog").evaluate((node) => node.getBoundingClientRect().toJSON() as DOMRect)
+      const [plain, grouped, card, carded] = await Promise.all(["plain-sheet-list", "plain-sheet-grouped", "plain-sheet-card", "plain-sheet-carded"].map(rect))
+      const ben = await page.getByTestId("plain-sheet-row-2").evaluate((row) => [...row.querySelectorAll<HTMLElement>("*")].find((node) => node.childElementCount === 0 && node.textContent === "Ben Ito")!.getBoundingClientRect().left)
+      // The hairline under the first row: a line a pixel or less tall
+      const line = await page.getByTestId("plain-sheet-list").evaluate((root) =>
+        [...root.querySelectorAll<HTMLElement>("div")].map((node) => node.getBoundingClientRect()).find((box) => box.height > 0 && box.height <= 1)?.right ?? null,
+      )
+      return { frame, plain, grouped, card, carded, ben, line, inset: await page.getByTestId("plain-sheet-inset").textContent() }
+    }
+    await page.getByTestId("open-plain-sheet").evaluate((node: HTMLElement) => node.click())
+    await expect(page.getByTestId("plain-sheet-row-2")).toBeVisible()
+    await page.waitForTimeout(800)
+    const sheet = await read()
+    expect(sheet.inset).toBe(`${side} ${side}`)
+    // The plain list from side to side, its words at its rows' inset (iOS's 16, Android's 20) and its lines to the edge
+    expect(sheet.plain.left - sheet.frame.left).toBeCloseTo(0, 0)
+    expect(sheet.frame.right - sheet.plain.right).toBeCloseTo(0, 0)
+    expect(sheet.ben - sheet.frame.left).toBeCloseTo(platform === "ios" ? 16 : 20, 0)
+    if (platform === "ios") expect(sheet.frame.right - sheet.line!).toBeCloseTo(0, 0)
+    // The grouped list keeps the sheet's side; the plain one in a card keeps to the card
+    expect(sheet.grouped.left - sheet.frame.left).toBeCloseTo(side, 0)
+    expect(sheet.frame.right - sheet.grouped.right).toBeCloseTo(side, 0)
+    expect(sheet.carded.left).toBeGreaterThanOrEqual(sheet.card.left - 0.5)
+    expect(sheet.carded.right).toBeLessThanOrEqual(sheet.card.right + 0.5)
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("plain-sheet-row-2")).toHaveCount(0)
+    // The sheet's sides set to 0 by its contentStyle: nothing to run out by
+    await page.getByTestId("open-plain-sheet-bare").evaluate((node: HTMLElement) => node.click())
+    await expect(page.getByTestId("plain-sheet-row-2")).toBeVisible()
+    await page.waitForTimeout(800)
+    const bare = await read()
+    expect(bare.inset).toBe("0 0")
+    expect(bare.plain.left - bare.frame.left).toBeCloseTo(0, 0)
+    expect(bare.frame.right - bare.plain.right).toBeCloseTo(0, 0)
+    expect(bare.grouped.left - bare.frame.left).toBeCloseTo(0, 0)
+    await page.keyboard.press("Escape")
+    await expect(page.getByTestId("plain-sheet-row-2")).toHaveCount(0)
+    // A share of the sheet's width, as the layout reads it
+    await page.getByTestId("open-plain-sheet-share").evaluate((node: HTMLElement) => node.click())
+    await expect(page.getByTestId("plain-sheet-row-2")).toBeVisible()
+    await page.waitForTimeout(800)
+    const share = await read()
+    const [start, end] = share.inset!.split(" ").map(Number)
+    expect(start).toBeCloseTo(share.frame.width / 10, 0)
+    expect(end).toBeCloseTo(share.frame.width / 10, 0)
+    expect(share.grouped.left - share.frame.left).toBeCloseTo(start, 0)
+    expect(share.plain.left - share.frame.left).toBeCloseTo(0, 0)
+    expect(share.frame.right - share.plain.right).toBeCloseTo(0, 0)
+  })
   test(`a large sheet whose top meets the window's draws its top corners square, round to square on its way up; over a status bar they stay round (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await page.getByTestId("show-late-probes").click()

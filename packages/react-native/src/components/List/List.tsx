@@ -2,6 +2,7 @@ import { cloneElement, createContext, isValidElement, useCallback, useContext, u
 import { copied, inertAs } from "../../internal/copied"
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type AccessibilityActionEvent, type GestureResponderEvent, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewStyle } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { NO_SHEET_INSET, SheetInsetContext } from "../BottomSheet/context"
 import { Pressable } from "../../internal/Pressable"
 import CheckMd from "../../icons/plex/CheckMd"
 import Disclosure from "../../icons/plex/Disclosure"
@@ -396,6 +397,10 @@ export function List({
   style,
 }: ListProps) {
   const theme = useTheme()
+  // In a sheet a plain list runs out to the sheet's sides, as a screen sets one at its edges: its rows' own inset sets
+  // their words in and their lines reach the edge (a teammate's). What it holds frames its own content
+  const sheetInset = useContext(SheetInsetContext)
+  const edge = surface === "plain" && (sheetInset.start !== 0 || sheetInset.end !== 0) ? { marginStart: -sheetInset.start, marginEnd: -sheetInset.end } : null
   // Native text grows with the system's font size (the web's does not): an Android header's step reads its lines as drawn
   const { fontScale } = useWindowDimensions()
   const textScale = Platform.OS === "web" ? 1 : fontScale
@@ -454,8 +459,8 @@ export function List({
     const plain = surface === "plain"
     const band = theme.colors.groupedBackground
     return (
-      <IndentContext.Provider value={0}>
-      <View ref={host} onLayout={relayout} testID={testID} style={style}>
+      <IndentContext.Provider value={0}><SheetInsetContext.Provider value={NO_SHEET_INSET}>
+      <View ref={host} onLayout={relayout} testID={testID} style={edge ? [edge, style] : style}>
         <View style={plain ? { backgroundColor: theme.colors.groupedSurface } : [styles.androidCard, { backgroundColor: fill }, unclip]}>
           {header == null && action == null ? null : plain ? (
             <View style={[styles.androidBand, action != null ? styles.androidBandRow : null, { backgroundColor: band }]}>
@@ -536,7 +541,7 @@ export function List({
           </FieldDescription>
         ) : null}
       </View>
-      </IndentContext.Provider>
+      </SheetInsetContext.Provider></IndentContext.Provider>
     )
   }
   const inset = iosRowInset(theme, plainRows)
@@ -554,8 +559,8 @@ export function List({
   const groupDescriptionType = { fontSize: theme.length("--field-group-description-font-size", 15), lineHeight: theme.length("--field-group-description-line-height", 20) }
   return (
     // A list starts at its own edge, also one in a sheet opened from a disclosure group's row
-    <IndentContext.Provider value={0}>
-    <View ref={host} onLayout={relayout} testID={testID} style={style}>
+    <IndentContext.Provider value={0}><SheetInsetContext.Provider value={NO_SHEET_INSET}>
+    <View ref={host} onLayout={relayout} testID={testID} style={edge ? [edge, style] : style}>
       {header != null || description != null || action != null ? (
         <View
           style={{
@@ -647,7 +652,7 @@ export function List({
         </FieldDescription>
       ) : null}
     </View>
-    </IndentContext.Provider>
+    </SheetInsetContext.Provider></IndentContext.Provider>
   )
 }
 
