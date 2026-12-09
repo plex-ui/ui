@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.192.0 (2026-12-09)
+
+### Changed
+
+- **[`ListItem`](/react-native/components/list) `layout="person"` and `"member"` on iOS** ([List](/react-native/components/list)): a person's picture stands on the row's inset, the line the list's header, its footer and its other rows' words share (20 in a card), where it stood 16 in, as Settings' Family list. The name stays 12 past it and the row keeps its 16 over and under the picture. `--list-person-picture-inset` still sets a brand's own distance, and `useListMetrics().personInset` reports the new default. Asked for by a teammate, the owner's one vertical in every block.
+
 ## @plexui/react-native 0.191.1 (2026-12-09)
 
 ### Fixed

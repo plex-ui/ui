@@ -1458,24 +1458,25 @@ for (const platform of ["android", "ios"] as const) {
     await expect(page.getByTestId("person-picture")).toHaveText(platform === "android" ? "46" : "40")
     // The row's description and a person row's status type, for parts set in their words' flow
     await expect(page.getByTestId("list-types")).toHaveText(platform === "android" ? "13/15.2 15/20 14/20" : "15/20 15/20 15/20")
-    await expect(page.getByTestId("person-frame")).toHaveText(platform === "android" ? "20 11" : "16 12")
+    await expect(page.getByTestId("person-frame")).toHaveText(platform === "android" ? "20 11" : "20 12")
     const person = await rowParts(page, "row-person")
     const member = await rowParts(page, "row-member")
     if (platform === "ios") {
-      // Settings' Family list (iOS 26): the 40 picture 16 from the card's side with 16 over and under it, the name 12
-      // past it (68), the hairline from the name; a one-line row as tall as a two-line one, 72 (the owner's)
+      // The 40 picture on the row's inset, 20, where the header and the footer stand (the owner's one vertical; Settings'
+      // Family list stands it 16 in), 16 over and under it as Family's, the name 12 past it (72), the hairline from the
+      // name; a one-line row as tall as a two-line one, 72 (the owner's)
       const one = await rowParts(page, "row-member-one")
       for (const row of [person, member, one]) {
-        expect(row.picture).toEqual({ size: 40, start: 16, top: 16 })
+        expect(row.picture).toEqual({ size: 40, start: 20, top: 16 })
         expect(row.height).toBeCloseTo(72, 0)
-        expect(row.words[0].start).toBeCloseTo(68, 0)
+        expect(row.words[0].start).toBeCloseTo(72, 0)
       }
       const hairline = await page.getByTestId("row-member").evaluate((row) => {
         const at = row.getBoundingClientRect()
         const line = [...row.querySelectorAll<HTMLElement>("*")].map((one) => one.getBoundingClientRect()).find((box) => box.height > 0 && box.height < 1.1 && box.width > 100)
         return line ? line.left - at.left : null
       })
-      expect(hairline).toBeCloseTo(68, 0)
+      expect(hairline).toBeCloseTo(72, 0)
       return
     }
     // UserCell: 58, the 46 picture 6 down on the text line, 20 in (the owner's one vertical), the name 16 11 after it

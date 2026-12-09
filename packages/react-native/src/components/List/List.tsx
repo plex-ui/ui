@@ -139,13 +139,14 @@ function personPictureOf(theme: Theme) {
   return theme.isAndroid ? theme.length("--list-person-picture-android", ANDROID_PERSON.person.picture) : theme.length("--list-person-picture", 40)
 }
 /**
- * Where a person's picture stands in its row on iOS, as Settings' Family list (iOS 26) sets its people: 16 from the
- * card's side, the picture centred on the symbols' column, with as much room over and under it (16, the row growing to
+ * Where a person's picture stands in its row on iOS: on the row's inset, the line the list's header, its footer and its
+ * other rows' words stand on (20 in a card; the owner's one vertical in every block, as Android's person row), where
+ * Settings' Family list (iOS 26) stands it 16 from the card's side; 16 over and under it as Family's (the row growing to
  * fit: a one- or two-line row 72), the name 12 past it (the owner's; the plain row's photo keeps UIKit's 10 and 14).
  */
-function iosPersonFrame(theme: Theme) {
+function iosPersonFrame(theme: Theme, rowInset: number) {
   return {
-    inset: theme.length("--list-person-picture-inset", 16),
+    inset: theme.length("--list-person-picture-inset", rowInset),
     block: theme.length("--list-person-picture-margin-block", 16),
     gap: theme.length("--list-person-picture-gap", 12),
   }
@@ -219,7 +220,7 @@ export function useListMetrics(): {
   const type = { descriptionType: descriptionTypeOf(theme), statusType: statusTypeOf(theme) }
   return theme.isAndroid
     ? { rowInset: ANDROID_TEXT_INSET, radius: ANDROID_CARD_RADIUS, sectionGap, top: androidTop, headerTop: androidTop, personPicture: personPictureOf(theme), personInset: ANDROID_PERSON.person.inset, personGap: ANDROID_PERSON.person.gap, footerColor: androidGray(theme, "footer"), ...type }
-    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), personInset: iosPersonFrame(theme).inset, personGap: iosPersonFrame(theme).gap, footerColor: theme.colors.labelSecondary, ...type }
+    : { rowInset: theme.length("--list-row-inset", 20), radius: theme.length("--field-group-radius", 26), sectionGap, top: IOS_START.rows, headerTop: IOS_START.header, personPicture: personPictureOf(theme), personInset: iosPersonFrame(theme, theme.length("--list-row-inset", 20)).inset, personGap: iosPersonFrame(theme, 0).gap, footerColor: theme.colors.labelSecondary, ...type }
 }
 
 /**
@@ -1100,8 +1101,8 @@ export type ListItemProps = {
    * `action`, the `menu`'s More, which stands after a `trailing` here) keep to the head's line, so a long message leaves
    * them at its top. `person` and `member`: a person's row (a contact, a chat's members), the picture's size the
    * platform's (`useListMetrics().personPicture`), given to an Avatar in `leading` with no size of its own and taken as
-   * `leadingSize`: on iOS a 40 picture as Settings' Family list sets its people, 16 in from the card's side with 16 over
-   * and under it and the name 12 past it, so a one- or two-line row is 72 (`--list-person-picture-inset`,
+   * `leadingSize`: on iOS a 40 picture on the row's inset, the line the list's header and footer stand on (the owner's
+   * one vertical), with 16 over and under it and the name 12 past it, so a one- or two-line row is 72 (`--list-person-picture-inset`,
    * `--list-person-picture-margin-block`, `--list-person-picture-gap`); on Android as Telegram's, `person` its UserCell
    * (58 tall, the 46 picture 20 in, the name 16 77 in over a 15 status), `member` a group's ManageChatUserCell
    * (64 tall, the name 17 over a 14 status); the name in the rows' Regular, as iOS's (Telegram sets it Medium). @default "row"
@@ -2072,10 +2073,9 @@ function IOSContent({ handPress, handValue, valueColor, theme, label, descriptio
   // header and the footer stand, and the text follows 14 past it, as UIKit's image to text padding
   const [wide, setWide] = useState(() => leadingColor == null && leadingSize != null && leadingSize > tile + 0.5)
   // A picture taller than the tile (a 40 photo) keeps the cell's margins over and under it, 10 as UIKit's content
-  // configuration keeps them: a 40 photo makes a 60 row. A person's picture stands as Settings' Family list sets it
-  // (iosPersonFrame): 16 from the card's side (after a selection circle, where it follows the circle), 16 over and under
-  // it, the name 12 past it
-  const personFrame = personRow && leading != null && leadingColor == null ? iosPersonFrame(theme) : null
+  // configuration keeps them: a 40 photo makes a 60 row. A person's picture (iosPersonFrame) stands on the row's inset
+  // (after a selection circle, where it follows the circle), 16 over and under it, the name 12 past it
+  const personFrame = personRow && leading != null && leadingColor == null ? iosPersonFrame(theme, inset) : null
   const personShift = personFrame != null && mark == null ? personFrame.inset - inset : 0
   const [tall, setTall] = useState(() => leadingColor == null && leadingSize != null && leadingSize > tile + 0.5)
   const picture = usePictureFrame(
