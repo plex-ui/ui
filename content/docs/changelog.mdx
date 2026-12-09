@@ -7,6 +7,12 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.184.1 (2026-12-09)
+
+### Fixed
+
+- **Android's glass menu chip keeps its height** ([Chip](/react-native/components/chip)): 0.184.0's 24dp arrow stood taller than the label's 20 line and made `Chip appearance="glass" menu` 50 in a 52 target beside its 46 neighbours (and `useChipMetrics()`'s 46 and 48); the arrow's box stands over the label's line now and the chip is 46 again. Found by Codex on 0.184.0.
+
 ## @plexui/react-native 0.184.0 (2026-12-09)
 
 ### Changed

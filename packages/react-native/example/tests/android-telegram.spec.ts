@@ -1648,8 +1648,11 @@ test("Android's glass chip draws its menu arrow at 24, its triangle 10 by 5 and 
     const path = node.querySelector("svg path")!.getBoundingClientRect()
     // The capsule: the tallest layer inside the chip's touch target
     const capsule = [...node.querySelectorAll<HTMLElement>("*")].map((one) => one.getBoundingClientRect()).reduce((a, b) => (b.height > a.height ? b : a))
-    return { width: path.width, height: path.height, end: capsule.right - path.right }
+    return { width: path.width, height: path.height, end: capsule.right - path.right, capsule: capsule.height, target: node.getBoundingClientRect().height }
   })
+  // The larger arrow adds no height: the capsule stays the bar's 46 in its 48 target (Codex on 0.184.0)
+  expect(look.capsule).toBeCloseTo(46, 0)
+  expect(look.target).toBeCloseTo(48, 0)
   expect(look.width).toBeCloseTo(10, 0)
   expect(look.height).toBeCloseTo(5, 0)
   expect(look.end).toBeCloseTo(17.25, 0)

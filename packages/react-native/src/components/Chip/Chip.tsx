@@ -276,7 +276,8 @@ export function Chip({
   const ownChevron = trailingIcon == null && menu && !android
   // Android's arrow_drop_down: Material's 18 in its 32 chip; 24 in the glass chip (46, Medium 15), the triangle 10 by 5,
   // about 0.9 of its capitals as a maps app's filter chips draw it, where 18 read as a speck (the owner's;
-  // `--chip-menu-icon-size-android`). Its triangle ends where the 18's did: the padding takes its larger air back
+  // `--chip-menu-icon-size-android`). Its triangle ends where the 18's did: the padding takes its larger air back; its box
+  // stands over the label's line, adding no height to the chip (Codex on 0.184.0)
   const ownArrow = trailingIcon == null && menu && android
   const arrowSize = glassy ? theme.length("--chip-menu-icon-size-android", 24) : 18
   const arrowEnd = glassy && ownArrow ? 12 + (18 * 7) / 24 - (arrowSize * 7) / 24 : 12
@@ -396,7 +397,7 @@ export function Chip({
         )
       )}
       {trailing != null ? (
-        <Animated.View style={[ownChevron ? { marginLeft: 0.7 - chevronAir, marginRight: -chevronAir - 0.3 } : null, lifts ? { opacity: chevronLight } : null]}>
+        <Animated.View style={[ownChevron ? { marginLeft: 0.7 - chevronAir, marginRight: -chevronAir - 0.3 } : null, ownArrow ? { marginVertical: Math.min(0, (label.lineHeight - arrowSize) / 2) } : null, lifts ? { opacity: chevronLight } : null]}>
           <IconDefaultsProvider size={ownChevron ? chevronSize : iconSize} color={ownChevron && !selected && !disabled ? theme.colors.labelSecondary : leadingColor}>
             {trailing}
           </IconDefaultsProvider>
