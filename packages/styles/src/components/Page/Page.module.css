@@ -109,6 +109,12 @@
   text-wrap: pretty;
 }
 
+/* Past a Page.Leading the words start where the title does: the leading's width (Page.Bar hands it to the header once
+   mounted; a 36px button till then) and the bar's gap */
+.Head:has(> .Bar > .Leading) > .Description {
+  margin-inline-start: calc(var(--page-bar-leading-width, 36px) + var(--page-bar-gap));
+}
+
 /* The place of a large Toolbar title at the top of the content. It holds the title's margins, so they never merge
    with the margins of the content after it. */
 .LargeTitle {
@@ -399,6 +405,10 @@
     font-size: 13px;
     line-height: 18px;
     text-align: center;
+  }
+
+  .Head:has(> .Bar > .Leading) > .Description {
+    margin-inline-start: 0;
   }
 
   .Leading,

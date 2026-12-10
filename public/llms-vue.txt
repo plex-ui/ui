@@ -867,7 +867,7 @@ Examples: Overview, Leading, Columns
 
 ## Page
 "The frame of an app page: a header and its content in one column, the header a glass bar on a phone."
-Import: import { Page, PageActions, PageBar, PageContent, PageFooter, PageHeader, PageHeading, PageLeading, PageSubtitle, PageTitle } from "@plexui/vue/components/Page"
+Import: import { Page, PageActions, PageBar, PageContent, PageDescription, PageFooter, PageHeader, PageHeading, PageLeading, PageSubtitle, PageTitle } from "@plexui/vue/components/Page"
 Docs: https://plexui.com/vue/components/page
 Props:
   - width ("full" | "wide" | "column") default: "full" — Column that header and content share: edge to edge, 1280px or 768px, centred

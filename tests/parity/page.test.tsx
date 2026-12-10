@@ -123,6 +123,19 @@ describe("Page parity", () => {
     expect(about?.previousElementSibling?.classList.contains("Bar")).toBe(true)
   })
 
+  test("past a leading, the header holds the leading's width for the description (Codex on 0.72.0)", async () => {
+    const tree = createElement(part("Description"), null, "Orders from every channel.")
+    const { container: reactBox } = render(reactTree({}, {}, {}, tree))
+    const reactHead = reactBox.querySelector(".Head") as HTMLElement
+    expect(reactHead.style.getPropertyValue("--page-bar-leading-width")).toMatch(/^\d+(\.\d+)?px$/)
+    cleanup()
+    const vue = mountVue(() => vueTree({}, {}, {}, () => h(PageDescription, null, () => "Orders from every channel.")))
+    await flushVue()
+    const vueHead = vue.container.querySelector(".Head") as HTMLElement
+    expect(vueHead.style.getPropertyValue("--page-bar-leading-width")).toMatch(/^\d+(\.\d+)?px$/)
+    vue.unmount()
+  })
+
   test("parts read the same outside a header", async () => {
     const { react, vue } = await renderPair(
       createElement(part("Title"), { className: "lead" }, "Orders"),

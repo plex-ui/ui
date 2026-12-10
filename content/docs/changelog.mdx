@@ -7,6 +7,17 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## 0.72.1 (2026-12-10)
+
+`@plexui/ui` 0.72.1, `@plexui/vue` 0.52.1 and `@plexui/styles` 0.17.48.
+
+### Fixed
+
+- **[`Page`](/components/page) `Page.Description` past a `Page.Leading`** (React, Vue): on a desktop layout the words start where the title does, past the leading's width and the bar's gap; they started under the Back button. Codex's review of 0.72.0.
+- **[`Page`](/components/page) needs the styles that draw `Page.Description`** (React, Vue): `@plexui/ui` and `@plexui/vue` take `@plexui/styles` `^0.17.48`, where `^0.17.45` let a kept older styles leave the description unstyled. Codex's review of 0.72.0.
+
+---
+
 ## 0.72.0 (2026-12-10)
 
 `@plexui/ui` 0.72.0, `@plexui/vue` 0.52.0 and `@plexui/styles` 0.17.47.

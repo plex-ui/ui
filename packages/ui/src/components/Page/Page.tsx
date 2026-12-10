@@ -247,16 +247,20 @@ function PageBar({ className, ref, ...restProps }: PageSlotProps) {
     const bar = element.current
     if (!bar) return
     const sides = () => bar.querySelectorAll<HTMLElement>(`:scope > .${s.Leading}, :scope > .${s.Actions}`)
+    // A Page.Description stands under the title, past Page.Leading: the header holds the leading's width for it
+    const head = bar.parentElement?.classList.contains(s.Head) ? bar.parentElement : null
     const update = () => {
       const width = Math.max(44, ...Array.from(sides(), (side) => side.offsetWidth))
       bar.style.setProperty("--page-bar-side-width", `${width}px`)
+      const leading = bar.querySelector<HTMLElement>(`:scope > .${s.Leading}`)
+      head?.style.setProperty("--page-bar-leading-width", `${leading?.offsetWidth ?? 0}px`)
     }
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : undefined
     const observeSides = () => { observer?.disconnect(); sides().forEach((side) => observer?.observe(side, { box: "border-box" })); update() }
     observeSides()
     const children = new MutationObserver(observeSides)
     children.observe(bar, { childList: true })
-    return () => { observer?.disconnect(); children.disconnect() }
+    return () => { observer?.disconnect(); children.disconnect(); head?.style.removeProperty("--page-bar-leading-width") }
   }, [])
   return <div ref={setRef} className={clsx(s.Bar, className)} {...restProps} />
 }

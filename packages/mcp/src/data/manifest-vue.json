@@ -4572,6 +4572,7 @@
         "PageActions",
         "PageBar",
         "PageContent",
+        "PageDescription",
         "PageFooter",
         "PageHeader",
         "PageHeading",
@@ -8077,5 +8078,5 @@
       "docsUrl": "https://plexui.com/vue/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-10T07:21:34.042Z"
+  "generatedAt": "2026-12-10T08:40:11.491Z"
 }
