@@ -1447,6 +1447,9 @@ export const tokenLayers: readonly TokenLayer[] = [
       "--page-bar-hard-line": "var(--page-bar-line)",
       "--page-title-font-size": "20px",
       "--page-title-line-height": "26px",
+      "--page-description-font-size": "var(--font-text-sm-size)",
+      "--page-description-line-height": "var(--font-text-sm-line-height)",
+      "--page-description-max-width": "75ch",
       "--page-content-padding-top": "16px",
       "--page-content-padding-bottom": "48px",
       "--popover-radius": "var(--radius-xl)",
@@ -1854,7 +1857,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1670,
+    "order": 1673,
     "tokens": {
       "--radius-2xs": "0.125rem",
       "--radius-xs": "0.25rem",
@@ -1886,7 +1889,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1691,
+    "order": 1694,
     "when": {
       "maxWidth": 767
     },
@@ -1918,7 +1921,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1707,
+    "order": 1710,
     "when": {
       "maxWidth": 767
     },
@@ -1966,7 +1969,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1739,
+    "order": 1742,
     "tokens": {
       "--menu-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
       "--popover-mobile-backdrop-filter": "blur(12px) contrast(0.59) brightness(1.37) saturate(193%)",
@@ -1983,7 +1986,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       0,
       0
     ],
-    "order": 1743,
+    "order": 1746,
     "when": {
       "scheme": "dark"
     },
@@ -2003,7 +2006,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       0
     ],
-    "order": 1754,
+    "order": 1757,
     "when": {
       "maxWidth": 767
     },
@@ -2020,7 +2023,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 1781,
+    "order": 1784,
     "when": {
       "maxWidth": 767
     },
@@ -2513,7 +2516,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2354,
+    "order": 2357,
     "when": {
       "minWidth": 414,
       "maxWidth": 767
@@ -2531,7 +2534,7 @@ export const tokenLayers: readonly TokenLayer[] = [
       1,
       1
     ],
-    "order": 2355,
+    "order": 2358,
     "when": {
       "maxWidth": 575
     },
@@ -3893,6 +3896,9 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--page-control-height": 24,
     "--page-control-padding-inline": 12,
     "--page-control-target-size": 44,
+    "--page-description-font-size": 14,
+    "--page-description-line-height": 20,
+    "--page-description-max-width": "75ch",
     "--page-gutter": 16,
     "--page-gutter-wide": 24,
     "--page-header-padding-bottom": 12,
@@ -5870,6 +5876,9 @@ export const resolvedTokens: { readonly light: Readonly<Record<string, TokenValu
     "--page-control-height": 24,
     "--page-control-padding-inline": 12,
     "--page-control-target-size": 44,
+    "--page-description-font-size": 14,
+    "--page-description-line-height": 20,
+    "--page-description-max-width": "75ch",
     "--page-gutter": 16,
     "--page-gutter-wide": 24,
     "--page-header-padding-bottom": 12,
