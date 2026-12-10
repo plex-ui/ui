@@ -29,6 +29,7 @@ export const demoModules: Record<string, () => Promise<DemoModule>> = {
   'tab-bar': () => import('./TabBarDemos'),
   'tab-view': () => import('./TabViewDemos'),
   checkbox: () => import('./CheckboxDemos'),
+  'picture-choice': () => import('./PictureChoiceDemos'),
   'radio-group': () => import('./RadioGroupDemos'),
   input: () => import('./InputDemos'),
   'otp-input': () => import('./OTPInputDemos'),

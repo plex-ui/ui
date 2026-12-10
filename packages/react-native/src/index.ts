@@ -83,6 +83,7 @@ export {
 } from "./components/SegmentedControl/SegmentedControl"
 
 export { Switch, type SwitchProps } from "./components/Switch/Switch"
+export { PictureChoice, type PictureChoiceOption, type PictureChoiceProps } from "./components/PictureChoice/PictureChoice"
 export {
   KeyboardKeys,
   SystemKeyboard,

@@ -5,6 +5,7 @@ import { openGallery } from "./gallery"
 // it (20 under the sheet's top, 44 tall), a Save in the bar or not; unset, where the bar's soft edge ends (32 under it)
 test("iOS: a sheet's first block stands the app's room under the bar's row, a Save in the bar or not", async ({ page }) => {
   await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
   const firstUnderTop = async (name: string) => {
     await page.getByTestId(`open-gap-${name}`).scrollIntoViewIfNeeded()
     await page.getByTestId(`open-gap-${name}`).click()

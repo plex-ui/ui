@@ -1,0 +1,75 @@
+---
+title: Picture Choice
+description: "A choice of one picture among several, an app's icons: a grid of rounded pictures on iOS, a row of round ones in their tiles on Android, the chosen one ringed."
+metaDescription: "PictureChoice for React Native: an app's icons to choose from, as Telegram's App Icon sets them on each platform, a grid of rounded pictures four across on iOS and a row of round pictures in their tiles on Android, the chosen one ringed in the selection color, sized and cornered by tokens."
+---
+
+import { RNExample } from "@/components/docs/react-native/RNExample"
+
+export const overviewCode = `import { List, PictureChoice } from "@plexui/react-native"
+
+<List header="App icon">
+  <PictureChoice
+    aria-label="App icon"
+    value={icon}
+    onChange={setIcon}
+    options={[
+      { value: "classic", label: "Classic", picture: require("./icons/classic.png") },
+      { value: "night", label: "Night", picture: require("./icons/night.png") },
+      { value: "paper", label: "Paper", picture: require("./icons/paper.png"), bordered: true },
+    ]}
+  />
+</List>`
+
+<UsageBlock>{`import { PictureChoice } from "@plexui/react-native"`}</UsageBlock>
+
+## Examples
+
+### Overview
+
+<ComponentPreview details={<>
+  <p>An app&apos;s icons under a <a href="/react-native/components/list">List</a>&apos;s header, as Telegram sets its App Icon on each platform. On iOS the pictures stand in a grid, four across (five on a tablet): 63pt rounded squares in cells of 74 by 102, their names 12pt under them. The chosen picture is ringed in the selection color on its edge, and its name is medium. A light picture (<code>bordered</code>) keeps a faint ring of its own, so its edge shows on the card.</p>
+  <p>On Android they stand in a row: 42dp circles in 58dp tiles, 18dp from the sides and 24dp apart, their names 13sp under them. The chosen tile&apos;s ring goes from a faint gray to the selection color in 250ms, and its name follows. A row that fits spreads across the width; one that doesn&apos;t scrolls.</p>
+  <p>The ring and the chosen name take the ThemeProvider&apos;s <code>selectionColor</code>. Where it is white or nearly (the primary at night), the ring goes gray (#999999), as Telegram&apos;s does, since a light picture&apos;s edge would swallow it.</p>
+</>} code={overviewCode} previewMinHeight={300}>
+  <RNExample demo="picture-choice/Overview" />
+</ComponentPreview>
+
+## Platforms
+
+| | iOS 27 | Android |
+| --- | --- | --- |
+| Native component | None: an app&apos;s own icon picker (Telegram&apos;s App Icon) | None: an app&apos;s own icon picker (Telegram&apos;s App Icon) |
+| Look | A grid of 63pt rounded squares, four across, names 12pt under them; the chosen one ringed and its name medium | A row of 42dp circles in 58dp tiles, names 13sp under them; the chosen tile ringed 2dp and its name in the selection color |
+
+## API
+
+<PropsTable data={[
+  { prop: "options", type: "PictureChoiceOption[]", description: "The pictures to choose from, in order" },
+  { prop: "value", type: "string", description: "The chosen picture's value" },
+  { prop: "defaultValue", type: "string", description: "The picture chosen at first, when the choice keeps its own value" },
+  { prop: "onChange", type: "(value: string) => void", description: "Another picture chosen" },
+  { prop: "color", type: '"primary" | "accent"', description: "The chosen picture's ring and name: the ThemeProvider's selectionColor unless set" },
+  { prop: "aria-label", type: "string", description: "The choice's name, read as a radio group's" },
+  { prop: "disabled", type: "boolean", description: "Shown, faded, and not chosen" },
+  { prop: "testID", type: "string", description: "Test id of the choice; its options are testID-<value>, their rings testID-<value>-ring" },
+  { prop: "style", type: "StyleProp<ViewStyle>", description: "The choice's box" },
+]} />
+
+### PictureChoiceOption
+
+<PropsTable data={[
+  { prop: "value", type: "string", description: "Its key" },
+  { prop: "label", type: "string", description: "Its name, under the picture on one line" },
+  { prop: "picture", type: "ImageSourcePropType | ReactElement", description: "An image, or a view of the app's own that fills the picture's box" },
+  { prop: "bordered", type: "boolean", description: "A faint ring round a light picture on iOS, so its edge shows" },
+  { prop: "disabled", type: "boolean", description: "Shown, faded, and not chosen" },
+  { prop: "testID", type: "string", description: "Its own test id" },
+]} />
+
+## Styling
+
+- `--picture-choice-size`: a picture's size on iOS (63), its tile's on Android (58)
+- `--picture-choice-picture-size`: the round picture in an Android tile (42); on iOS the picture's size
+- `--picture-choice-radius`: the corners, unset in proportion to the size as an app icon's (15 at 63 on iOS, the tile's 18 at 58 on Android)
+- `--picture-choice-tile-background-android`: an Android tile's fill (#FFFFFF, Telegram's)

@@ -4,7 +4,7 @@ import anna from "../../assets/people/anna.jpg"
 import { setToastPlacement, useToastPlacement } from "../toastPlacement"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useSheetSide, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { PictureChoice, ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useSheetSide, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -232,7 +232,6 @@ export function ProbesScreen() {
     <View style={{ gap: 24 }}>
       <SectionRoomLine />
       <TextLimitsProbe />
-      <ContentGapProbe />
       {/* A slider that is a List's row, as Settings' Balance: L, the value and R over the track, a dot at each step */}
       <List header="Balance" testID="balance-list">
         <Slider
@@ -1572,6 +1571,8 @@ function LateProbes() {
         <PlainSheetProbe />
         <EdgeSheetProbe top={0} />
         <EdgeSheetProbe top={47} />
+        <ContentGapProbe />
+        <PictureChoiceProbe />
     </>
   )
 }
@@ -1675,6 +1676,31 @@ function PlainSheetProbe() {
         </Card>
       </BottomSheet>
     </View>
+  )
+}
+
+// Five icons of plain colors, a white one with a ring of its own (a light edge)
+const ICONS = [
+  { value: "coral", label: "Coral", color: "#E8505B" },
+  { value: "amber", label: "Amber", color: "#F5A623" },
+  { value: "white", label: "Paper", color: "#FFFFFF", bordered: true },
+  { value: "ocean", label: "Ocean", color: "#4A90E2" },
+  { value: "violet", label: "Violet", color: "#9013FE" },
+]
+
+/** An app's icons to choose from, in a list's card under its header (Telegram's App Icon) */
+function PictureChoiceProbe() {
+  const [icon, setIcon] = useState("coral")
+  return (
+    <List header="App icon">
+      <PictureChoice
+        aria-label="App icon"
+        value={icon}
+        onChange={setIcon}
+        testID="icons"
+        options={ICONS.map(({ value, label, color, bordered }) => ({ value, label, bordered, picture: <View style={{ flex: 1, backgroundColor: color }} /> }))}
+      />
+    </List>
   )
 }
 

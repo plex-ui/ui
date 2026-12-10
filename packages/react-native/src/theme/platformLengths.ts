@@ -58,6 +58,12 @@ const PAGE = { ios: {}, android: { "--page-content-padding-top-android": 4, "--p
 const SHEET = { ios: {}, android: { "--bottom-sheet-android-padding-inline": 12 } }
 
 /**
+ * A picture choice's picture (PictureChoice): iOS's app icon of Telegram's, 63 with its corners in proportion; Android's
+ * tile of 58 round a circle of 42.
+ */
+const PICTURE_CHOICE = { ios: { "--picture-choice-size": 63, "--picture-choice-picture-size": 63 }, android: { "--picture-choice-size": 58, "--picture-choice-picture-size": 42 } }
+
+/**
  * A section's room (SectionHeading): 32 under the section before it, 12 over its content, by the names the heading reads
  * on each platform (`-android` on Android), so a layout that keeps a section's room without a heading reads the same.
  */
@@ -67,6 +73,6 @@ const SECTION = {
 } as const
 
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios, ...SHEET.ios, ...SECTION.ios },
-  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android, ...SHEET.android, ...SECTION.android },
+  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios, ...SHEET.ios, ...SECTION.ios, ...PICTURE_CHOICE.ios },
+  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android, ...SHEET.android, ...SECTION.android, ...PICTURE_CHOICE.android },
 }
