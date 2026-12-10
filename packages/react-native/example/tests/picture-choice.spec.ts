@@ -78,3 +78,32 @@ test("iOS at night: the ring goes gray where the selection is nearly white, and 
   expect((await ring("icons-coral-ring"))[0]).toBe("rgb(153, 153, 153)")
   expect((await ring("icons-white-ring"))[1]).toBeGreaterThan(0)
 })
+
+test("Android: a row that fits spreads across the width, one a long name widens scrolls (Codex on 0.198.1)", async ({ page }) => {
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
+  await page.getByTestId("icons-few").scrollIntoViewIfNeeded()
+  const group = await box(page, "icons-few")
+  const last = await box(page, "icons-few-white")
+  expect(Math.round(group.x + group.width - (last.x + last.width))).toBe(18)
+  // The long row scrolls to its last option
+  const scrolls = await page.getByTestId("icons-long").evaluate((node) => {
+    const all = [node, ...node.querySelectorAll("*")] as HTMLElement[]
+    return all.some((element) => element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== "hidden" && getComputedStyle(element).overflowX !== "visible")
+  })
+  expect(scrolls).toBe(true)
+})
+
+test("web: the options rove as a radio group's, one in the Tab order, the arrows choose (Codex on 0.198.1)", async ({ page }) => {
+  await openGallery(page, { platform: "ios", scheme: "light", screen: "probes" })
+  await page.getByTestId("show-late-probes").click()
+  await page.getByTestId("icons").scrollIntoViewIfNeeded()
+  await expect(page.getByTestId("icons-coral")).toHaveAttribute("tabindex", "0")
+  await expect(page.getByTestId("icons-amber")).toHaveAttribute("tabindex", "-1")
+  await page.getByTestId("icons-coral").focus()
+  await page.keyboard.press("ArrowRight")
+  await expect(page.getByTestId("icons-amber")).toHaveAttribute("aria-checked", "true")
+  await expect(page.getByTestId("icons-amber")).toBeFocused()
+  await page.keyboard.press("ArrowLeft")
+  await expect(page.getByTestId("icons-coral")).toHaveAttribute("aria-checked", "true")
+})

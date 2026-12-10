@@ -1700,6 +1700,19 @@ function PictureChoiceProbe() {
         testID="icons"
         options={ICONS.map(({ value, label, color, bordered }) => ({ value, label, bordered, picture: <View style={{ flex: 1, backgroundColor: color }} /> }))}
       />
+      {/* Three that fit spread across the width; four with a long name don't, and scroll (Codex on 0.198.1) */}
+      <PictureChoice
+        aria-label="Few icons"
+        defaultValue="coral"
+        testID="icons-few"
+        options={ICONS.slice(0, 3).map(({ value, label, color }) => ({ value, label, picture: <View style={{ flex: 1, backgroundColor: color }} /> }))}
+      />
+      <PictureChoice
+        aria-label="Long icons"
+        defaultValue="coral"
+        testID="icons-long"
+        options={ICONS.slice(0, 4).map(({ value, label, color }, index) => ({ value, label: index === 3 ? "The ocean at its deepest" : label, picture: <View style={{ flex: 1, backgroundColor: color }} /> }))}
+      />
     </List>
   )
 }

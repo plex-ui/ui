@@ -206,9 +206,9 @@ function AndroidRadio({ progress, idle, chosen }: { progress: Animated.Value; id
 /**
  * The keyboard of a radio group on the web, as WAI-ARIA and Radix: one option in the Tab order (the chosen one, or
  * every option while none is chosen), the arrows move to the next enabled option and choose it, Space chooses the
- * focused one. A phone has no keyboard focus to rove.
+ * focused one. A phone has no keyboard focus to rove. Internal: PictureChoice's options rove the same way.
  */
-function radioKeys(context: Context, value: string, disabled: boolean, selected: boolean) {
+export function radioKeys(context: Context, value: string, disabled: boolean, selected: boolean) {
   if (Platform.OS !== "web") return {}
   const { items } = context
   const move = (step: 1 | -1) => {

@@ -3,6 +3,7 @@ import { Animated, Easing, Image, PixelRatio, Pressable, ScrollView, StyleSheet,
 import { withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
 import type { SelectionColor, Theme } from "../../theme/types"
+import { radioKeys, type RadioGroupContext } from "../RadioGroup/RadioGroup"
 import { androidSwitchOff, selectionColor } from "../Switch/Switch"
 import { Text } from "../Text/Text"
 
@@ -96,19 +97,27 @@ export function PictureChoice<T extends string = string>({ options, value: value
     if (valueProp === undefined) setOwn(next)
     if (next !== value) onChange?.(next)
   }
-  const item = (option: PictureChoiceOption<T>) => ({
-    option,
-    selected: option.value === value,
-    off: !!disabled || !!option.disabled,
-    id: option.testID ?? (testID ? `${testID}-${option.value}` : undefined),
-    press: () => choose(option.value),
-  })
+  // On the web the options rove as a radio group's: one in the Tab order, the arrows move and choose, Space chooses
+  const [registry] = useState<RadioGroupContext["items"]>(() => new Map())
+  const roving: RadioGroupContext = { value, select: (next) => choose(next as T), disabled: !!disabled, items: registry }
+  const item = (option: PictureChoiceOption<T>) => {
+    const selected = option.value === value
+    const off = !!disabled || !!option.disabled
+    return {
+      option,
+      selected,
+      off,
+      id: option.testID ?? (testID ? `${testID}-${option.value}` : undefined),
+      press: () => choose(option.value),
+      keys: radioKeys(roving, option.value, off, selected),
+    }
+  }
   const items = options.map(item)
   const group = { accessibilityRole: "radiogroup" as const, accessibilityLabel: ariaLabel, "aria-label": ariaLabel, testID }
   return theme.isAndroid ? <AndroidRow items={items} theme={theme} color={color} group={group} style={style} /> : <IosGrid items={items} theme={theme} color={color} group={group} style={style} />
 }
 
-type Item<T extends string> = { option: PictureChoiceOption<T>; selected: boolean; off: boolean; id: string | undefined; press: () => void }
+type Item<T extends string> = { option: PictureChoiceOption<T>; selected: boolean; off: boolean; id: string | undefined; press: () => void; keys: ReturnType<typeof radioKeys> }
 type Group = { accessibilityRole: "radiogroup"; accessibilityLabel: string | undefined; "aria-label": string | undefined; testID: string | undefined }
 type LayoutProps<T extends string> = { items: Item<T>[]; theme: Theme; color?: SelectionColor; group: Group; style?: StyleProp<ViewStyle> }
 
@@ -125,9 +134,10 @@ function IosGrid<T extends string>({ items, theme, color, group, style }: Layout
       {rows.map((row, index) => (
         // The cells spread across the width, a last row short of them keeping its columns
         <View key={index} style={styles.row}>
-          {row.map(({ option, selected, off, id, press }) => (
+          {row.map(({ option, selected, off, id, press, keys }) => (
             <Pressable
               key={option.value}
+              {...keys}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
               accessibilityState={{ checked: selected, disabled: off }}
@@ -179,29 +189,37 @@ function IosGrid<T extends string>({ items, theme, color, group, style }: Layout
 
 function AndroidRow<T extends string>({ items, theme, color, group, style }: LayoutProps<T>) {
   const { size, picture, radius } = lengths(theme)
-  const [width, setWidth] = useState(0)
+  // The scroll view's own width and each option's (a long name widens its option past the tile)
+  const [viewport, setViewport] = useState(0)
+  const [widths, setWidths] = useState<Record<string, number>>({})
+  const onWidth = (value: string, width: number) => setWidths((was) => (was[value] === width ? was : { ...was, [value]: width }))
   // Spread across the width where they fit at Telegram's gap, else 24 apart and scrolled
   const count = items.length
-  const fits = width > 0 && count > 1 && ANDROID.side * 2 + size * count + ANDROID.gap * (count - 1) <= width
-  const gap = fits ? (width - ANDROID.side * 2 - size * count) / (count - 1) : ANDROID.gap
+  const measured = items.every(({ option }) => widths[option.value] != null)
+  const total = items.reduce((sum, { option }) => sum + (widths[option.value] ?? size), 0)
+  const fits = viewport > 0 && measured && count > 1 && ANDROID.side * 2 + total + ANDROID.gap * (count - 1) <= viewport
+  const gap = fits ? (viewport - ANDROID.side * 2 - total) / (count - 1) : ANDROID.gap
   return (
-    <View {...group} onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={style}>
+    <View {...group} style={style}>
       <ScrollView
+        onLayout={(event) => setViewport(event.nativeEvent.layout.width)}
         horizontal
         showsHorizontalScrollIndicator={false}
         scrollEnabled={!fits}
         contentContainerStyle={{ paddingHorizontal: ANDROID.side, paddingVertical: ANDROID.padding, gap }}
       >
         {items.map((entry) => (
-          <AndroidItem key={entry.option.value} entry={entry} theme={theme} color={color} size={size} picture={picture} radius={radius} />
+          <AndroidItem key={entry.option.value} entry={entry} theme={theme} color={color} size={size} picture={picture} radius={radius} onWidth={onWidth} />
         ))}
       </ScrollView>
     </View>
   )
 }
 
-function AndroidItem<T extends string>({ entry, theme, color, size, picture, radius }: { entry: Item<T>; theme: Theme; color?: SelectionColor; size: number; picture: number; radius: number }) {
-  const { option, selected, off, id, press } = entry
+type AndroidItemProps<T extends string> = { entry: Item<T>; theme: Theme; color?: SelectionColor; size: number; picture: number; radius: number; onWidth: (value: string, width: number) => void }
+
+function AndroidItem<T extends string>({ entry, theme, color, size, picture, radius, onWidth }: AndroidItemProps<T>) {
+  const { option, selected, off, id, press, keys } = entry
   // The ring and the name go over to the selection color in 250ms (Telegram's), at once with reduced motion
   const [progress] = useState(() => new Animated.Value(selected ? 1 : 0))
   useEffect(() => {
@@ -223,12 +241,14 @@ function AndroidItem<T extends string>({ entry, theme, color, size, picture, rad
   const tile = theme.color("--picture-choice-tile-background-android", "#FFFFFF")
   return (
     <Pressable
+      {...keys}
       accessibilityRole="radio"
       accessibilityLabel={option.label}
       accessibilityState={{ checked: selected, disabled: off }}
       aria-checked={selected}
       disabled={off}
       onPress={press}
+      onLayout={(event) => onWidth(option.value, event.nativeEvent.layout.width)}
       testID={id}
       style={[styles.androidItem, off ? styles.off : null]}
     >
