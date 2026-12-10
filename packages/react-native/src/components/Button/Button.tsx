@@ -11,7 +11,7 @@ import { useRipple } from "../../internal/ripple"
 import { useReduceTransparency } from "../../internal/reduceTransparency"
 import { curves } from "../../internal/motion"
 import { accentText, androidClearFill, androidClearOverOf, barShadow, controlHighlight, dangerText, stateLayer, withAlpha } from "../../theme/material"
-import { useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
+import { useLineGrowth, useTheme, useThemeOverrides } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { Text, TextColorProvider } from "../Text/Text"
@@ -708,6 +708,7 @@ function ButtonBody({
   const overrides = useThemeOverrides()
   const bar = useContext(BarItemContext)
   const onGlass = useContext(GlassSurfaceContext)
+  const lineGrowth = useLineGrowth()
   // A pill, an icon button and a text button are round on Android; a button with a label and a fill square
   // Unset, an icon, a ghost or a pill is round and one with words takes the app's choice (ThemeProvider's `buttonShape`)
   const shape = shapeProp ?? (pill || uniform || variant === "ghost" ? "round" : theme.buttonShape)
@@ -768,6 +769,17 @@ function ButtonBody({
       metrics.pressedRadius = corner
       metrics.selectedRadius = corner
     }
+  }
+  // At a larger text size a button with words grows by its line's growth, so the label keeps its room, as iOS's and
+  // Android's buttons grow with their text; a capsule stays a capsule. A bar's items and an icon alone keep their size
+  const growth = bar || uniform ? 0 : lineGrowth(metrics.lineHeight)
+  if (growth > 0) {
+    const was = metrics.height
+    metrics.height = was + growth
+    const round = (corner: number) => (corner >= was / 2 ? metrics.height / 2 : corner)
+    metrics.radius = round(metrics.radius)
+    metrics.pressedRadius = round(metrics.pressedRadius)
+    metrics.selectedRadius = round(metrics.selectedRadius)
   }
   // iOS buttons show no selected state: a soft or ghost button in glass outside a bar keeps its label's color, and its
   // surface stays the same element as it is selected (a focused one keeps the focus)

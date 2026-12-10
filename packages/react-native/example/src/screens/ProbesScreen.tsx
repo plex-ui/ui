@@ -230,6 +230,7 @@ export function ProbesScreen() {
   )
   return (
     <View style={{ gap: 24 }}>
+      <SectionRoomLine />
       {/* A slider that is a List's row, as Settings' Balance: L, the value and R over the track, a dot at each step */}
       <List header="Balance" testID="balance-list">
         <Slider
@@ -1673,6 +1674,13 @@ function PlainSheetProbe() {
       </BottomSheet>
     </View>
   )
+}
+
+/** A section's room as the kit's lengths give it, by the names SectionHeading reads on the platform (a teammate's). */
+function SectionRoomLine() {
+  const theme = useTheme()
+  const suffix = theme.isAndroid ? "-android" : ""
+  return <Text testID="section-room">{`${theme.length(`--section-heading-space-before${suffix}`)} ${theme.length(`--section-heading-space-after${suffix}`)}`}</Text>
 }
 
 function SheetInsetLine() {

@@ -5,6 +5,7 @@ import { AccessibilityInfo, PixelRatio, Platform, type TextStyle, useColorScheme
 import { normalizeCssColor } from "./cssColor"
 import { materialColors } from "./material"
 import type { BrandTheme, ButtonShape, ColorScheme, FontFamilies, FontWeightName, PlatformStyle, SelectionColor, Theme, ThemeColors } from "./types"
+import { DYNAMIC_TYPE_SCALES, textSizeAt, type DynamicTypeSize } from "./typography"
 
 export type ThemeProviderProps = {
   /** `"system"` follows the device. A nested ThemeProvider takes its parent's. @default "system" */
@@ -47,6 +48,15 @@ export type ThemeProviderProps = {
    * (a gallery, a review page) sets the frame's width, 402 for an iPhone 17 Pro.
    */
   viewportWidth?: number
+  /**
+   * The text size the kit's text is drawn at: an iOS Dynamic Type size by name (`"accessibility2"`), or a factor, as
+   * Android's font scale (1.3). Text, headings, field and button labels grow by it as on a phone, their line heights
+   * with them, and a part that holds words in a height of its own grows so nothing clips; a bar's words keep their size,
+   * as iOS's and Telegram's bars keep theirs, and a large title grows. A browser never follows a system text size, so a
+   * web demo sets it to show the larger sizes; on a phone React Native grows all text by the system's size on top, the
+   * heights as before. A nested ThemeProvider takes its parent's. @default 1 (`"large"`, iOS's default)
+   */
+  textScale?: number | DynamicTypeSize
   children?: ReactNode
 }
 
@@ -91,6 +101,7 @@ type ThemeSettings = {
   overrides: Record<string, string> | undefined
   fonts: FontFamilies | undefined
   viewportWidth: number | undefined
+  textScale: number | undefined
   /** The cards' color a part on a surface of its own gives (a grouped sheet's), for the scheme and platform it is for */
   groupedSurface?: { color: string; scheme: ColorScheme; platform: PlatformStyle }
 }
@@ -404,13 +415,15 @@ export function createTheme(options: {
   reducedMotion?: boolean
   selectionColor?: SelectionColor
   buttonShape?: ButtonShape
+  /** The text size as a factor (ThemeProvider's `textScale`). @default 1 */
+  textScale?: number
   /**
    * The app sets `--font-sans-tracking` itself: Android's Roboto takes it too. @default whether the resolver's tracking
    * is other than the kit's own
    */
   ownTracking?: boolean
 }): Theme {
-  const { resolver, scheme, platform, fonts, reducedMotion = false, selectionColor = "primary", buttonShape = "square" } = options
+  const { resolver, scheme, platform, fonts, reducedMotion = false, selectionColor = "primary", buttonShape = "square", textScale = 1 } = options
   const ownTracking = options.ownTracking ?? resolver.get("--font-sans-tracking", scheme) !== kitTrackingValue()
   // Android's Roboto tracks itself (the token's rule: normal for a face that does), as Telegram sets no spacing on it;
   // Inter's tracking, the kit's, stays for a face of a brand's own or a tracking the brand sets
@@ -427,6 +440,7 @@ export function createTheme(options: {
     return typeof value === "number" ? value : (platformLengths[name] ?? fallback)
   }
   const trackingCache = new Map<number, number>()
+  const textSize = (size: number) => textSizeAt(platform, size, textScale)
   const theme: Theme = {
     scheme,
     platform,
@@ -435,6 +449,9 @@ export function createTheme(options: {
     selectionColor,
     buttonShape,
     reducedMotion,
+    textScale,
+    textSize,
+    lineGrowth: (lineHeight) => (textScale === 1 ? 0 : Math.max(0, textSize(lineHeight) - lineHeight)),
     token,
     color,
     length,
@@ -514,7 +531,7 @@ export function createTheme(options: {
  * Gives its children the Plex UI theme: tokens resolved from @plexui/styles for the scheme, the brand and a phone,
  * and the platform the components draw. Nest one to theme a part of a screen (a dark sheet on a light page).
  */
-export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, brand, fonts: fontsProp, viewportWidth, children }: ThemeProviderProps) {
+export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, brand, fonts: fontsProp, viewportWidth, textScale, children }: ThemeProviderProps) {
   // A nested provider starts from its parent: a dark sheet on a light page keeps the page's platform, brand and faces
   const parent = useContext(ThemeSettingsContext)
   const system = useColorScheme()
@@ -548,6 +565,8 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
   const chosenSelection = selectionColor ?? parent?.selectionColor
   const selection: SelectionColor = chosenSelection ?? (resolvedPlatform === "android" ? "accent" : "primary")
   const shape = buttonShape ?? parent?.buttonShape
+  const givenScale = typeof textScale === "string" ? DYNAMIC_TYPE_SCALES[textScale] : textScale
+  const scale = givenScale != null && Number.isFinite(givenScale) && givenScale > 0 ? givenScale : parent?.textScale
   // A tracking a brand sets is its own even when it is the kit's expression (an app that keeps Inter's on Roboto)
   const ownTracking = overrides?.["--font-sans-tracking"] != null ? true : undefined
   // The cards' color a grouped sheet around gives keeps to a nested provider of the same scheme and platform, unless
@@ -566,9 +585,10 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
       selectionColor: selection,
       buttonShape: shape,
       ownTracking,
+      textScale: scale,
     })
     return keptSurface ? { ...made, colors: { ...made.colors, groupedSurface: keptSurface.color } } : made
-  }, [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape, ownTracking, keptSurface])
+  }, [resolver, resolvedScheme, resolvedPlatform, facesKey, reducedMotion, selection, shape, ownTracking, keptSurface, scale])
   const settings = useMemo<ThemeSettings>(
     () => ({
       scheme: wantedScheme,
@@ -578,9 +598,10 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
       overrides: JSON.parse(overridesKey) ?? undefined,
       fonts: JSON.parse(facesKey) ?? undefined,
       viewportWidth: viewportWidth ?? parent?.viewportWidth,
+      textScale: scale,
       groupedSurface: keptSurface,
     }),
-    [wantedScheme, resolvedPlatform, chosenSelection, shape, overridesKey, facesKey, viewportWidth, parent?.viewportWidth, keptSurface],
+    [wantedScheme, resolvedPlatform, chosenSelection, shape, overridesKey, facesKey, viewportWidth, parent?.viewportWidth, scale, keptSurface],
   )
   return (
     <ThemeSettingsContext.Provider value={settings}>
@@ -588,6 +609,31 @@ export function ThemeProvider({ scheme, platform, selectionColor, buttonShape, b
     </ThemeSettingsContext.Provider>
   )
 }
+
+const FixedTextContext = createContext(false)
+
+/**
+ * Words inside keep their size at any text size, the theme's and the system's (a bar's: iOS's bars keep their titles and
+ * items, Telegram's keep theirs); `fixed={false}` lets a part inside grow again (a large title). Internal.
+ */
+export function FixedTextSize({ fixed = true, children }: { fixed?: boolean; children?: ReactNode }) {
+  return <FixedTextContext.Provider value={fixed}>{children}</FixedTextContext.Provider>
+}
+
+/** Whether the words here keep their size (inside `FixedTextSize`). Internal. */
+export function useFixedTextSize(): boolean {
+  return useContext(FixedTextContext)
+}
+
+/**
+ * How much taller a line of a height is drawn here: the theme's `lineGrowth`, none where words keep their size (a bar).
+ * Internal.
+ */
+export function useLineGrowth(): (lineHeight: number) => number {
+  const theme = useTheme()
+  return useContext(FixedTextContext) ? noGrowth : theme.lineGrowth
+}
+const noGrowth = () => 0
 
 let fallbackTheme: Theme | undefined
 

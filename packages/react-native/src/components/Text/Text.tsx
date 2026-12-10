@@ -1,9 +1,9 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react"
 import { Platform, StyleSheet, Text as RNText, type StyleProp, type TextProps as RNTextProps, type TextStyle } from "react-native"
 import { withAlpha } from "../../theme/material"
-import { useTheme } from "../../theme/ThemeProvider"
+import { useFixedTextSize, useTheme } from "../../theme/ThemeProvider"
 import type { FontWeightName, Theme } from "../../theme/types"
-import { typeStyle, type HeadingSize, type TextSize, type TextVariant } from "../../theme/typography"
+import { textSizeAt, typeStyle, type HeadingSize, type TextSize, type TextVariant } from "../../theme/typography"
 
 export type TextColor =
   | "primary"
@@ -126,6 +126,29 @@ function trackingFor(theme: Theme, style: StyleProp<TextStyle>, mono: boolean | 
   return typeof flat?.fontSize === "number" && flat.letterSpacing === undefined ? { letterSpacing: theme.tracking(flat.fontSize) } : null
 }
 
+/**
+ * A text's size, line and tracking at the theme's text size (ThemeProvider `textScale`), as React Native grows a
+ * phone's text: none for a text that keeps its size (`allowFontScaling={false}`), and no further than
+ * `maxFontSizeMultiplier`. Null at the default size (internal).
+ */
+export function scaledText(
+  theme: Theme,
+  style: StyleProp<TextStyle>,
+  { allowFontScaling, maxFontSizeMultiplier }: Pick<RNTextProps, "allowFontScaling" | "maxFontSizeMultiplier"> = {},
+): TextStyle | null {
+  if (theme.textScale === 1 || allowFontScaling === false) return null
+  const flat = StyleSheet.flatten(style) as TextStyle | undefined
+  if (!flat) return null
+  const capped = maxFontSizeMultiplier != null && maxFontSizeMultiplier >= 1 && theme.textScale > maxFontSizeMultiplier
+  const grow = (size: number) => (capped ? textSizeAt(theme.platform, size, maxFontSizeMultiplier) : theme.textSize(size))
+  const { fontSize, lineHeight, letterSpacing } = flat
+  return {
+    ...(typeof fontSize === "number" ? { fontSize: grow(fontSize) } : null),
+    ...(typeof lineHeight === "number" ? { lineHeight: grow(lineHeight) } : null),
+    ...(typeof letterSpacing === "number" ? { letterSpacing: grow(letterSpacing) } : null),
+  }
+}
+
 // On the web, Chromium and Firefox on a Mac draw text with subpixel smoothing, 11–20% heavier than an iPhone draws the
 // same words; grayscale smoothing draws them within 1–2% of it
 const WEB_SMOOTHING = (Platform.OS === "web" ? { WebkitFontSmoothing: "antialiased", MozOsxFontSmoothing: "grayscale" } : {}) as TextStyle
@@ -142,6 +165,9 @@ const weightNumber = (weight: FontWeightName) =>
  */
 export function Text({ variant, size, weight, color, align, mono, tabularNums, style, children, ...rest }: TextProps) {
   const theme = useTheme()
+  // Words in a bar keep their size, unless they say they grow (a large title)
+  const fixed = useFixedTextSize()
+  const allowFontScaling = rest.allowFontScaling ?? (fixed ? false : undefined)
   const inherited = useContext(TextColorContext)
   const words = useContext(InTextContext)
   const span = words != null && variant == null && size == null && !mono
@@ -153,6 +179,8 @@ export function Text({ variant, size, weight, color, align, mono, tabularNums, s
     style,
     trackingFor(theme, style, mono),
   ]
+  // The words are handed down at their own size, so a span in them grows them once, at its own
+  const scaled = scaledText(theme, drawn, { allowFontScaling, maxFontSizeMultiplier: rest.maxFontSizeMultiplier })
   const flat = StyleSheet.flatten(drawn) as TextStyle
   const { fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle } = flat
   const ink = flat.color
@@ -161,7 +189,7 @@ export function Text({ variant, size, weight, color, align, mono, tabularNums, s
     [fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle, ink],
   )
   return (
-    <RNText {...rest} style={drawn}>
+    <RNText {...rest} allowFontScaling={allowFontScaling} style={scaled ? [drawn, scaled] : drawn}>
       <InTextContext.Provider value={font}>{children}</InTextContext.Provider>
     </RNText>
   )
@@ -175,22 +203,22 @@ export type HeadingProps = Omit<TextProps, "variant" | "size"> & {
 /** A heading of the Plex UI scale, semibold, announced as a header. */
 export function Heading({ size = "md", weight = "semibold", color, align, mono, tabularNums, style, children, ...rest }: HeadingProps) {
   const theme = useTheme()
+  const fixed = useFixedTextSize()
+  const allowFontScaling = rest.allowFontScaling ?? (fixed ? false : undefined)
   const fontSize = theme.length(`--font-heading-${size}-size`, 20)
   const lineHeight = theme.length(`--font-heading-${size}-line-height`, fontSize * 1.3)
+  const drawn: StyleProp<TextStyle>[] = [
+    { ...WEB_SMOOTHING, fontSize, lineHeight },
+    mono ? { ...theme.monoFont, fontWeight: weightNumber(weight), letterSpacing: 0 } : { letterSpacing: theme.tracking(fontSize), ...theme.font(weight) },
+    tabularNums ? { fontVariant: ["tabular-nums"] } : null,
+    { color: textColor(theme, color ?? "primary") },
+    align ? { textAlign: align } : null,
+    style,
+    trackingFor(theme, style, mono),
+  ]
+  const scaled = scaledText(theme, drawn, { allowFontScaling, maxFontSizeMultiplier: rest.maxFontSizeMultiplier })
   return (
-    <RNText
-      accessibilityRole="header"
-      {...rest}
-      style={[
-        { ...WEB_SMOOTHING, fontSize, lineHeight },
-        mono ? { ...theme.monoFont, fontWeight: weightNumber(weight), letterSpacing: 0 } : { letterSpacing: theme.tracking(fontSize), ...theme.font(weight) },
-        tabularNums ? { fontVariant: ["tabular-nums"] } : null,
-        { color: textColor(theme, color ?? "primary") },
-        align ? { textAlign: align } : null,
-        style,
-        trackingFor(theme, style, mono),
-      ]}
-    >
+    <RNText accessibilityRole="header" {...rest} allowFontScaling={allowFontScaling} style={scaled ? [drawn, scaled] : drawn}>
       {children}
     </RNText>
   )

@@ -596,7 +596,8 @@ export function Slider(props: SliderProps) {
   const stepMarkTop = STEP_CELL.baseline - robotoBaseline(ANDROID_MARK.lineHeight, ANDROID_MARK.fontSize)
   const markGap = stepCell ? STEP_CELL.track - control / 2 - ANDROID_MARK.lineHeight - stepMarkTop : android ? -MARKS_OVERLAP : Math.max(0, theme.length("--slider-marks-baseline", 31) - control / 2 - (markType.lineHeight - baselineIn(markType.fontSize, markType.lineHeight)))
   const marked = !vertical && marks.length > 0
-  const lift = marked ? markType.lineHeight + markGap : 0
+  // A larger text size grows the marks' line, and the track goes down by it
+  const lift = marked ? markType.lineHeight + theme.lineGrowth(markType.lineHeight) + markGap : 0
   // In a List's cell: the row's insets; with marks on iOS, Balance's 81pt cell
   const balance = cell != null && !android && marked && label == null
   const cellStyle: ViewStyle | null =
@@ -785,7 +786,7 @@ function Marks({ marks, min, max, center, length, edge, stepLength, type, gap, t
       importantForAccessibility={shown ? "auto" : "no-hide-descendants"}
       aria-hidden={!shown}
       // Android's labels reach 8dp into the 48dp track's upper half
-      style={{ height: type.lineHeight, marginBottom: gap }}
+      style={{ height: type.lineHeight + theme.lineGrowth(type.lineHeight), marginBottom: gap }}
     >
       {sorted.map((mark, index) => {
         const place = { position: "absolute" as const, start: lefts[index] ?? 0, opacity: shown ? 1 : 0 }

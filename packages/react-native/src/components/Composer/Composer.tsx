@@ -336,10 +336,11 @@ function ComposerRoot({
   const [textLayout, setTextLayout] = useState<{ count: number; line: number } | null>(null)
   const [measured, setMeasured] = useState(0)
   // The "+"'s menu open on its own (uncontrolled), so Android's paperclip stays while it is
-  const line = textLayout?.line ?? m.lineHeight * (web ? 1 : fontScale)
+  // At a larger text size (ThemeProvider `textScale`) the field's text and its lines grow with it
+  const line = textLayout?.line ?? theme.textSize(m.lineHeight) * (web ? 1 : fontScale)
   const counted = textLayout ? textLayout.count : measured > 0 ? Math.round(measured / line) : 1
   const lines = Math.min(Math.max(1, maxLines), Math.max(1, counted))
-  const fieldHeight = Math.max(m.height, lines * line + (m.height - m.lineHeight))
+  const fieldHeight = Math.max(m.height + theme.lineGrowth(m.lineHeight), lines * line + (m.height - m.lineHeight))
 
   // Under the field: the keyboard's own room, else the screen's end (iOS stands it 28 from the edge of a phone with a
   // home indicator, as a bottom bar; Android over its navigation bar). A docs stage ends the screen over its drawn
@@ -432,7 +433,7 @@ function ComposerRoot({
     const tag = (event.target as { tagName?: string } | null)?.tagName
     if (tag !== "TEXTAREA" && tag !== "INPUT") event.preventDefault()
   }
-  const textStyle = { fontSize: m.fontSize, lineHeight: m.lineHeight, ...theme.font("regular") }
+  const textStyle = { fontSize: theme.textSize(m.fontSize), lineHeight: theme.textSize(m.lineHeight), ...theme.font("regular") }
   // Disabled, its glass and its field stay as they are and only what is in them dims, as a disabled control's content
   // does: iOS's tertiary label (the kit's disabled button label), Material's on-surface at 38%
   const dimmed = disabledInk(theme)

@@ -28,7 +28,7 @@ import { Avatar, type AvatarProps } from "../Avatar/Avatar"
 import { curves } from "../../internal/motion"
 import { androidClearFill, androidClearOverOf, divider, withAlpha } from "../../theme/material"
 import { textOf } from "../../internal/children"
-import { useTheme } from "../../theme/ThemeProvider"
+import { FixedTextSize, useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { flattenChildren } from "../../internal/children"
 import { BarFieldContext, BarItemContext, type BarItemStyle } from "../Button/Button"
@@ -705,6 +705,8 @@ function BarTitle({
       <Text
         accessibilityRole="header"
         accessibilityLabel={title.accessibilityLabel}
+        // A large title grows with the text size, as iOS's does; the bar's own title keeps its size
+        allowFontScaling={large ? true : undefined}
         numberOfLines={title.numberOfLines ?? 1}
         weight={android ? "medium" : large ? "bold" : "semibold"}
         align={start || large ? "auto" : "center"}
@@ -716,6 +718,7 @@ function BarTitle({
   const second = subtitle ? (
     <Text
       numberOfLines={1}
+      allowFontScaling={large ? true : undefined}
       weight={android || large ? "regular" : "medium"}
       color={android && !plain ? theme.colors.textSecondary : theme.colors.labelSecondary}
       style={sub}
@@ -1109,7 +1112,19 @@ function EndAvatar({ title }: { title: ToolbarTitleProps }) {
  * them and a soft edge under them. Parts: `Toolbar.Leading`, `Toolbar.Title`, `Toolbar.Content`, `Toolbar.Group`, `Toolbar.Trailing`,
  * `Toolbar.Row`, as in @plexui/ui.
  */
-function ToolbarRoot({
+/**
+ * A bar keeps its words' size at any text size, as iOS's bars keep their titles and items (a long press shows them
+ * larger) and Telegram's keep theirs; a large title grows, as iOS's does.
+ */
+function ToolbarRoot(props: ToolbarProps) {
+  return (
+    <FixedTextSize>
+      <ToolbarFrame {...props} />
+    </FixedTextSize>
+  )
+}
+
+function ToolbarFrame({
   placement = "top",
   titleStyle = "inline",
   titleAlign: titleAlignProp,

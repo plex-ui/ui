@@ -1,10 +1,17 @@
 import { expect, type Page } from "@playwright/test"
 
-export type State = { platform: "ios" | "android"; scheme: "light" | "dark"; brand?: "plex" | "violet"; screen: string }
+export type State = {
+  platform: "ios" | "android"
+  scheme: "light" | "dark"
+  brand?: "plex" | "violet"
+  screen: string
+  /** The text size: an iOS Dynamic Type size by name, or Android's font scale. */
+  text?: string
+}
 
 /** Opens a state of the gallery and waits for its screen and fonts. */
-export async function openGallery(page: Page, { platform, scheme, brand = "plex", screen }: State) {
-  await page.goto(`/#platform=${platform}&scheme=${scheme}&brand=${brand}&screen=${screen}`)
+export async function openGallery(page: Page, { platform, scheme, brand = "plex", screen, text }: State) {
+  await page.goto(`/#platform=${platform}&scheme=${scheme}&brand=${brand}&screen=${screen}${text ? `&text=${text}` : ""}`)
   await expect(page.getByTestId(`screen-${screen}`)).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
 }

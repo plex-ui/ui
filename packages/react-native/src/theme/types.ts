@@ -129,6 +129,24 @@ export type Theme = {
   /** The shape of an Android Button with words that sets none (`ThemeProvider`'s `buttonShape`). */
   buttonShape: ButtonShape
   reducedMotion: boolean
+  /**
+   * The text size the ThemeProvider was given (`textScale`), as a factor: 1 at the default size, an iOS Dynamic Type
+   * size's factor or Android's font scale otherwise.
+   */
+  textScale: number
+  /**
+   * A text length (a font size, a line height, a tracking) at the theme's text size, as the platform drawn grows it:
+   * iOS in proportion (Dynamic Type as React Native draws it), Android 14 by its curve, so large text grows less. The
+   * kit's text takes it; an app's own text does the same to follow it (`fontSize: theme.textSize(17)`). On a phone
+   * React Native grows all text by the system's size on top.
+   */
+  textSize(size: number): number
+  /**
+   * How much taller a line of a height is drawn at the theme's text size (`textSize(lineHeight) - lineHeight`): a part
+   * that holds its words in a height of its own grows by it, so they never clip (`height + theme.lineGrowth(22)`). 0
+   * at the default size and the smaller ones: a part keeps its height.
+   */
+  lineGrowth(lineHeight: number): number
   /** A token resolved for the scheme: a color string, a length in px, a time in ms, a number or text. */
   token(name: string): TokenValue | undefined
   /** A color token (`"--color-text"` or `"color-text"`); transparent when it is not a color. */

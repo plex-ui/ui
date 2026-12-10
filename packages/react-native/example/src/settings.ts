@@ -1,4 +1,4 @@
-import type { ColorScheme, PlatformStyle } from "@plexui/react-native"
+import { DYNAMIC_TYPE_SCALES, type ColorScheme, type DynamicTypeSize, type PlatformStyle } from "@plexui/react-native"
 import { createContext } from "react"
 import { Platform } from "react-native"
 
@@ -13,6 +13,16 @@ export type Settings = {
   scroll?: number
   /** An overlay a link opens on its screen (`open=dialog`, `sheet`, `actions`, `menu`, `toast`). */
   open?: string
+  /** The text size (`text=accessibility2`, an iOS Dynamic Type size, or `text=1.3`, Android's font scale). */
+  text?: DynamicTypeSize | number
+}
+
+/** The text size a link names: a Dynamic Type size by name, or a font scale. */
+function textSize(value: string | null): DynamicTypeSize | number | undefined {
+  if (value == null) return undefined
+  if (value in DYNAMIC_TYPE_SCALES) return value as DynamicTypeSize
+  const scale = Number(value)
+  return scale > 0 && scale !== 1 ? scale : undefined
 }
 
 /** The settings of the last link, for a screen to open what it names (`open=`); a new link is a new object. */
@@ -55,5 +65,7 @@ function settingsFrom(search: string, defaults: Settings): Settings {
     screen: query.get("screen") ?? defaults.screen,
     scroll: Number(query.get("scroll")) > 0 ? Number(query.get("scroll")) : undefined,
     open: query.get("open") ?? undefined,
+    // A link without a text size draws the default one, as one without an overlay opens none
+    text: textSize(query.get("text")),
   }
 }

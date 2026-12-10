@@ -16,7 +16,7 @@ export type {
   TokenValue,
 } from "./theme/types"
 export { accentText, barShadow, dangerText, elevatedShadow, elevationShadow, materialColors, stateLayer, withAlpha } from "./theme/material"
-export { materialType, typeStyle, type HeadingSize, type TextSize, type TextVariant, type TypeStyle } from "./theme/typography"
+export { DYNAMIC_TYPE_SCALES, materialType, typeStyle, type DynamicTypeSize, type HeadingSize, type TextSize, type TextVariant, type TypeStyle } from "./theme/typography"
 
 export { Text, Heading, textColor, textStyle, TextColorProvider, type TextProps, type HeadingProps, type TextColor } from "./components/Text/Text"
 export { createIcon, IconDefaultsProvider, type IconComponent, type IconNode, type IconProps } from "./components/Icon"

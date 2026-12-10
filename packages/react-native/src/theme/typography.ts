@@ -76,3 +76,88 @@ export const materialType = {
 /** The Plex UI text and heading scale of @plexui/styles (`--font-text-*`, `--font-heading-*`). */
 export type TextSize = "3xs" | "2xs" | "xs" | "sm" | "md" | "lg"
 export type HeadingSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl"
+
+/**
+ * iOS's Dynamic Type sizes, by SwiftUI's names (Settings › Accessibility › Display & Text Size › Larger Text): `large`
+ * is the default, `accessibility1`–`5` the larger accessibility sizes.
+ */
+export type DynamicTypeSize =
+  | "xSmall"
+  | "small"
+  | "medium"
+  | "large"
+  | "xLarge"
+  | "xxLarge"
+  | "xxxLarge"
+  | "accessibility1"
+  | "accessibility2"
+  | "accessibility3"
+  | "accessibility4"
+  | "accessibility5"
+
+/**
+ * The factor React Native draws text at for each Dynamic Type size on an iPhone (its `fontScale`, from
+ * RCTAccessibilityManager): every text grows in proportion to it.
+ */
+export const DYNAMIC_TYPE_SCALES: Readonly<Record<DynamicTypeSize, number>> = {
+  xSmall: 0.823,
+  small: 0.882,
+  medium: 0.941,
+  large: 1,
+  xLarge: 1.118,
+  xxLarge: 1.235,
+  xxxLarge: 1.353,
+  accessibility1: 1.786,
+  accessibility2: 2.143,
+  accessibility3: 2.643,
+  accessibility4: 3.143,
+  accessibility5: 3.571,
+}
+
+// Android 14's non-linear font scaling (FontScaleConverterFactory): at a scale of 1.05 and over, a size in sp turns to
+// dp by a curve, so large text grows less than small text; between two scales the curves are mixed, and past 2 the
+// scale is plain again. React Native turns its sizes with it (PixelUtil.toPixelFromSP).
+const ANDROID_SP = [8, 10, 12, 14, 18, 20, 24, 30, 100]
+const ANDROID_CURVES: readonly (readonly [number, readonly number[]])[] = [
+  [1.05, [8.4, 10.5, 12.6, 14.8, 18.6, 20.6, 24.4, 30, 100]],
+  [1.1, [8.8, 11, 13.2, 15.6, 19.2, 21.2, 24.8, 30, 100]],
+  [1.15, [9.2, 11.5, 13.8, 16.4, 19.8, 21.8, 25.2, 30, 100]],
+  [1.2, [9.6, 12, 14.4, 17.2, 20.4, 22.4, 25.6, 30, 100]],
+  [1.3, [10.4, 13, 15.6, 18.8, 21.6, 23.6, 26.4, 30, 100]],
+  [1.5, [12, 15, 18, 22, 24, 26, 28, 30, 100]],
+  [1.8, [14.4, 18, 21.6, 24.4, 27.6, 30.8, 32.8, 34.8, 100]],
+  [2, [16, 20, 24, 26, 30, 34, 36, 38, 100]],
+]
+
+function androidCurve(scale: number): readonly number[] | null {
+  // Android keys its curves by the scale's hundredths
+  const key = Math.trunc(scale * 100)
+  const exact = ANDROID_CURVES.find(([at]) => Math.trunc(at * 100) === key)
+  if (exact) return exact[1]
+  const upper = ANDROID_CURVES.findIndex(([at]) => at > scale)
+  if (upper <= 0) return null
+  const [fromScale, from] = ANDROID_CURVES[upper - 1]
+  const [toScale, to] = ANDROID_CURVES[upper]
+  const t = (scale - fromScale) / (toScale - fromScale)
+  return from.map((dp, i) => dp + (to[i] - dp) * t)
+}
+
+/** A size in sp as Android 14 draws it at a font scale, in dp: by its curve at 1.05 and over, in proportion otherwise. */
+export function androidTextSize(size: number, scale: number): number {
+  const curve = scale >= 1.04 ? androidCurve(scale) : null
+  if (!curve) return size * scale
+  const magnitude = Math.abs(size)
+  const sign = Math.sign(size)
+  if (magnitude >= ANDROID_SP[ANDROID_SP.length - 1]) return size * (curve[curve.length - 1] / ANDROID_SP[ANDROID_SP.length - 1])
+  const upper = ANDROID_SP.findIndex((sp) => sp >= magnitude)
+  if (ANDROID_SP[upper] === magnitude) return sign * curve[upper]
+  const fromSp = upper === 0 ? 0 : ANDROID_SP[upper - 1]
+  const fromDp = upper === 0 ? 0 : curve[upper - 1]
+  return sign * (fromDp + ((curve[upper] - fromDp) * (magnitude - fromSp)) / (ANDROID_SP[upper] - fromSp))
+}
+
+/** A text length at a text scale as a platform grows it: iOS in proportion, Android by its curve. */
+export function textSizeAt(platform: PlatformStyle, size: number, scale: number): number {
+  if (scale === 1 || size === 0) return size
+  return platform === "android" ? androidTextSize(size, scale) : size * scale
+}

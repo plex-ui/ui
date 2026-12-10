@@ -57,7 +57,16 @@ const PAGE = { ios: {}, android: { "--page-content-padding-top-android": 4, "--p
 /** An Android sheet's content side, Telegram's 12 (`useSheetSide`): an app's own sheet content reads it as the kit's sheet does. */
 const SHEET = { ios: {}, android: { "--bottom-sheet-android-padding-inline": 12 } }
 
+/**
+ * A section's room (SectionHeading): 32 under the section before it, 12 over its content, by the names the heading reads
+ * on each platform (`-android` on Android), so a layout that keeps a section's room without a heading reads the same.
+ */
+const SECTION = {
+  ios: { "--section-heading-space-before": 32, "--section-heading-space-after": 12 },
+  android: { "--section-heading-space-before-android": 32, "--section-heading-space-after-android": 12 },
+} as const
+
 export const PLATFORM_LENGTHS: Record<PlatformStyle, Readonly<Record<string, number>>> = {
-  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios, ...SHEET.ios },
-  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android, ...SHEET.android },
+  ios: { ...leading("ios"), ...HERO.ios, ...ACTION_TILES.ios, ...TOOLBAR.ios, ...PAGE.ios, ...SHEET.ios, ...SECTION.ios },
+  android: { ...leading("android"), ...HERO.android, ...ACTION_TILES.android, ...TOOLBAR.android, ...PAGE.android, ...SHEET.android, ...SECTION.android },
 }

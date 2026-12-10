@@ -1,4 +1,4 @@
-import { Button, Heading, Text, useTheme } from "@plexui/react-native"
+import { Button, Heading, Text, ThemeProvider, useTheme } from "@plexui/react-native"
 import { useEffect, useRef, useState } from "react"
 import { Platform, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -66,8 +66,9 @@ export function Gallery({ settings, onChange }: { settings: Settings; onChange: 
     // A link's offset and overlay stay in the address until a control of the gallery changes, so a reload keeps them
     if (settings.scroll != null) query.set("scroll", String(settings.scroll))
     if (settings.open != null) query.set("open", settings.open)
+    if (settings.text != null && settings.text !== "large") query.set("text", String(settings.text))
     history.replaceState(null, "", `#${query}`)
-  }, [settings.platform, settings.scheme, settings.brand, settings.scroll, settings.open, screen.id])
+  }, [settings.platform, settings.scheme, settings.brand, settings.scroll, settings.open, settings.text, screen.id])
   // iOS: the grouped background. Android: a settings page stands on the grouped background under its sections,
   // as the docs' screens: a gray window under white cards, and at night a page darker than its cards (#000 under
   // #181819); Material's surfaceContainer was lighter than the cards at night. The others on surface
@@ -90,6 +91,9 @@ export function Gallery({ settings, onChange }: { settings: Settings; onChange: 
   return (
     <View style={[styles.page, { backgroundColor: Platform.OS === "web" ? theme.color("--gray-100") : canvas }]}>
       <View style={[styles.phone, { backgroundColor: canvas }]} testID="gallery">
+        {/* The gallery's own header keeps the default text size; the screens and their overlays take the one a link names
+            (`text=accessibility2`, `text=1.3`) */}
+        <ThemeProvider textScale={1}>
         <View style={[styles.header, { paddingTop: insets.top + 12, backgroundColor: bar, borderColor: theme.colors.border }]}>
           <View style={styles.title}>
             <Heading size="sm">Plex UI</Heading>
@@ -141,6 +145,7 @@ export function Gallery({ settings, onChange }: { settings: Settings; onChange: 
             ))}
           </ScrollView>
         </View>
+        </ThemeProvider>
         <ScrollView
           key={screen.id}
           ref={scroller}

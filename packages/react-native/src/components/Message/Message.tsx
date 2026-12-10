@@ -859,7 +859,7 @@ function Bubble({
   const photoTime =
     timeAt === "photo" ? (
       <MediaMarksContext.Provider value={marks}>
-        {timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, { bottom: MESSAGE_TIME.pill.inset + rim, end: MESSAGE_TIME.pill.inset + rim }], true)}
+        {timeBlock(MESSAGE_TIME.pill.color, MESSAGE_TIME.pill.color, named, [styles.timeOver, styles.timePill, pillGrown(theme), { bottom: MESSAGE_TIME.pill.inset + rim, end: MESSAGE_TIME.pill.inset + rim }], true)}
       </MediaMarksContext.Provider>
     ) : null
   if (hasReacted) {
@@ -1709,6 +1709,14 @@ export type MessageMediaBadgeProps = {
   testID?: string
 }
 
+/** The time's capsule over a picture, grown by its line's growth at a larger text size (none at the default). */
+function pillGrown(theme: Theme): ViewStyle | null {
+  const growth = theme.lineGrowth(messageTimeType(theme).lineHeight)
+  if (growth === 0) return null
+  const height = MESSAGE_TIME.pill.height + growth
+  return { height, borderRadius: height / 2 }
+}
+
 /**
  * A mark at a corner of a message's picture, in the capsule a photo's time stands in (`MESSAGE_TIME.pill`): white 11pt
  * on black at 30%, 18 tall, its words 7 in, 6 from the picture's corner, as the messenger marks its media (a timed
@@ -1717,10 +1725,11 @@ export type MessageMediaBadgeProps = {
  */
 function MessageMediaBadge({ children, corner = "top-start", style, testID }: MessageMediaBadgeProps) {
   const p = MESSAGE_TIME.pill
-  const t = messageTimeType(useTheme())
+  const theme = useTheme()
+  const t = messageTimeType(theme)
   const [edge, side] = corner.split("-") as ["top" | "bottom", "start" | "end"]
   return (
-    <MarkCapsule pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, { [edge]: p.inset, [side]: p.inset }, style]}>
+    <MarkCapsule pointerEvents="none" testID={testID} style={[styles.timeOver, styles.timePill, pillGrown(theme), { [edge]: p.inset, [side]: p.inset }, style]}>
       <IconDefaultsProvider size={t.lineHeight - 1} color={p.color}>
       <TextColorProvider value={p.color}>
         {hasWords(children) ? (

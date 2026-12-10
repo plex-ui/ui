@@ -23,6 +23,7 @@ import { LiftedCopyContext, ListLiftContext, PlainRowsContext, RowActionContext,
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg"
 import { accentText, androidGray, controlHighlight, dangerText, divider, oklchFrom, oklchLightness, withAlpha } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
+import { DYNAMIC_TYPE_SCALES } from "../../theme/typography"
 import type { Theme } from "../../theme/types"
 import { AvatarSizeContext } from "../Avatar/Avatar"
 import { Button, ListActionContext, buttonColors, buttonMetrics } from "../Button/Button"
@@ -1961,12 +1962,15 @@ function useValueBelow(
   watch = false,
 ) {
   const [widths, setWidths] = useState<Widths>({ row: 0, label: 0, value: 0, mark: 0, trailing: 0 })
+  // iOS's rows at an accessibility text size set the value under the label, as a value cell does there
+  const theme = useTheme()
+  const stacked = theme.isIOS && theme.textScale >= DYNAMIC_TYPE_SCALES.accessibility1
   const measure = (key: keyof Widths) => (event: LayoutChangeEvent) => {
     const width = event.nativeEvent.layout.width
     setWidths((old) => (old[key] === width ? old : { ...old, [key]: width }))
   }
   const auto = placement === "auto" && value != null
-  const below = value != null && (placement === "below" || (auto && widths.row > 0 && !fits(widths)))
+  const below = value != null && (placement === "below" || stacked || (auto && widths.row > 0 && !fits(widths)))
   const probe = auto ? (
     <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.probe}>
       <Text numberOfLines={1} style={type.label} onLayout={measure("label")}>

@@ -45,6 +45,7 @@ export default function App() {
         scheme={settings.scheme}
         fonts={interFonts}
         brand={settings.brand === "violet" ? violetBrand : undefined}
+        textScale={settings.text ?? 1}
       >
         <StatusBar style={settings.scheme === "dark" ? "light" : "dark"} />
         <Gallery settings={settings} onChange={setSettings} />

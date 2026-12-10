@@ -11,7 +11,7 @@ import { useRTL } from "../../internal/direction"
 import { springTo, stiffSpring } from "../../internal/motion"
 import { RowEndContext } from "../../internal/row"
 import { androidGray, barShadow, barSurface, withAlpha, dangerText, stateLayer } from "../../theme/material"
-import { useTheme } from "../../theme/ThemeProvider"
+import { useFixedTextSize, useTheme } from "../../theme/ThemeProvider"
 import type { Theme } from "../../theme/types"
 import { BarFieldContext, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -469,7 +469,24 @@ function AndroidClear({
 }
 
 /** Android's floating label: 16 at rest, scaled to 0.75 once it floats. */
-const LABEL = { rest: { fontSize: 16, lineHeight: 20 }, floated: { fontSize: 12, lineHeight: 16 } }
+const LABEL_TYPE = { rest: { fontSize: 16, lineHeight: 20 }, floated: { fontSize: 12, lineHeight: 16 } }
+
+/** A size and line at the theme's text size (the field's own text is React Native's, which the kit's Text does not grow). */
+function grownType<T extends { fontSize: number; lineHeight: number }>(theme: Theme, type: T): T {
+  return { ...type, fontSize: theme.textSize(type.fontSize), lineHeight: theme.textSize(type.lineHeight) }
+}
+
+/** A field's look at the theme's text size: its text grown, its height and least height by the text's line's growth. */
+function grownField<L extends { text: { fontSize: number; lineHeight: number }; height?: number; box: ViewStyle }>(theme: Theme, look: L, fixed: boolean): L {
+  if (fixed || theme.textScale === 1) return look
+  const growth = theme.lineGrowth(look.text.lineHeight)
+  return {
+    ...look,
+    text: grownType(theme, look.text),
+    height: typeof look.height === "number" ? look.height + growth : look.height,
+    box: typeof look.box.minHeight === "number" ? { ...look.box, minHeight: look.box.minHeight + growth } : look.box,
+  }
+}
 
 /** A clipped copy of the outline reaches this far past its window, so only its own edges show. */
 const FAR = -2000
@@ -738,7 +755,7 @@ export function InputField({
   )
   // A bar's search on Android stands in the bar circles' glass, as Telegram's; a screen's or a sheet's search is its own
   // opaque capsule
-  const look = barSearch
+  const lookOf = barSearch
     ? { ...fieldLookOf, box: { ...fieldLookOf.box, ...androidGlass } as ViewStyle }
     : bare
     ? {
@@ -751,6 +768,10 @@ export function InputField({
         gutter: 0,
       }
     : fieldLookOf
+  // At a larger text size the field's words grow, and its height by their line's growth; a bar's field keeps its size
+  const fixedText = useFixedTextSize() || !!barField
+  const look = grownField(theme, lookOf, fixedText)
+  const LABEL = fixedText || theme.textScale === 1 ? LABEL_TYPE : { rest: grownType(theme, LABEL_TYPE.rest), floated: grownType(theme, LABEL_TYPE.floated) }
   // A field in a card's row keeps the caret in the text's color, as a card's edit row (an error's in its color)
   const caret = theme.isAndroid && fillsRow && !invalid ? look.text.color : look.caret
   const floating = theme.isAndroid && label != null && !barField
@@ -808,7 +829,7 @@ export function InputField({
   const padding = bare
     ? { top: 0, bottom: 0 }
     : floating && !outlined
-      ? { top: 26, bottom: 10 }
+      ? { top: 10 + LABEL.floated.lineHeight, bottom: 10 }
       : theme.isAndroid
         ? { top: (look.height - look.text.lineHeight) / 2, bottom: (look.height - look.text.lineHeight) / 2 }
         : fixedHeight != null

@@ -113,12 +113,18 @@ export function TagInput({
   }
   const full = maxTags != null && tags.length >= maxTags
   // iOS's tag: a 44pt line, the pill 6 inside it; Android's chip 32dp
-  const line = android ? 32 : bare ? theme.length("--control-size-lg", 44) : HEIGHT[size]
+  const baseLine = android ? 32 : bare ? theme.length("--control-size-lg", 44) : HEIGHT[size]
   const inset = android ? 0 : bare ? 6 : 4
   const type = android
     ? { fontSize: 14, lineHeight: 18 }
     : { fontSize: theme.length("--field-row-label-font-size", 17), lineHeight: theme.length("--field-row-label-line-height", 22) }
   const fieldType = android ? { fontSize: 17, lineHeight: 20 } : type
+  // At a larger text size a tag's line and the field's grow by their words' growth; the field's own text (React
+  // Native's) takes the size itself, the tags' and the measure's (the kit's Text) grow on their own
+  const tagGrowth = theme.lineGrowth(type.lineHeight)
+  const fieldGrowth = theme.lineGrowth(fieldType.lineHeight)
+  const fieldText = { fontSize: theme.textSize(fieldType.fontSize), lineHeight: theme.textSize(fieldType.lineHeight) }
+  const line = baseLine + tagGrowth
   const ink = theme.colors.text
   const fill = android ? withAlpha(theme.colors.text, 0.05) : theme.color("--color-background-secondary-soft-alpha")
   const badFill = android ? withAlpha(dangerText(theme), 0.1) : theme.color("--color-background-danger-soft-alpha", fill)
@@ -128,7 +134,7 @@ export function TagInput({
   const rowGap = android || bare ? gap : 2
   // The field is as tall as its text: after the last tag it stands in the middle of the tag's line, under the tags a
   // line of its own (28, the web's phone row)
-  const fieldLine = android ? 20 : bare ? 28 : line
+  const fieldLine = android ? 20 + fieldGrowth : bare ? 28 + fieldGrowth : line
   // As wide as its text (or its hint) and a cursor gutter of 10, as the web's: it takes the rest of the last tag's
   // line when that fits, else a line of its own under the tags
   const [textWidth, setTextWidth] = useState(0)
@@ -209,7 +215,7 @@ export function TagInput({
             accessibilityLabel={accessibilityLabel ?? placeholder}
             autoCapitalize="none"
             autoCorrect={false}
-            style={[styles.input, fieldType, theme.font("regular"), { color: ink, height: fieldLine }]}
+            style={[styles.input, fieldText, theme.font("regular"), { color: ink, height: fieldLine }]}
           />
         </View>
       )}
