@@ -231,6 +231,8 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
 
 On Android the content and the actions stand 12dp from the sheet's sides, as a page's groups; a screen that keeps its content at Material's compact 16dp sets `--bottom-sheet-android-padding-inline`. Under the bar, the first block stands 24dp under the bar's row (its Close), as iOS keeps a sheet's first group under its bar, on the sheet and its pages alike: `--bottom-sheet-android-content-gap` sets it.
 
+On iOS the content starts where the bar's soft edge ends, 32pt under the bar (42pt under its row). An app that sets its first block's own room under the row, as Settings' first group under its bar, sets `--bottom-sheet-content-gap` (24, say). The block then stands that far under the row as Close sets it, wherever a Save or another action in the bar would move the row, on the sheet and its pages alike.
+
 ## API
 
 ### BottomSheet

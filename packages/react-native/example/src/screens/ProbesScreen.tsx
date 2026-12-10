@@ -232,6 +232,7 @@ export function ProbesScreen() {
     <View style={{ gap: 24 }}>
       <SectionRoomLine />
       <TextLimitsProbe />
+      <ContentGapProbe />
       {/* A slider that is a List's row, as Settings' Balance: L, the value and R over the track, a dot at each step */}
       <List header="Balance" testID="balance-list">
         <Slider
@@ -1673,6 +1674,40 @@ function PlainSheetProbe() {
           </List>
         </Card>
       </BottomSheet>
+    </View>
+  )
+}
+
+/** A sheet's first block at the app's own room under the bar's row, with a Save in the bar and without, and at the kit's */
+function ContentGapSheet({ name, save }: { name: string; save?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button size="sm" onPress={() => setOpen(true)} testID={`open-gap-${name}`}>
+        {`Gap ${name}`}
+      </Button>
+      <BottomSheet
+        open={open}
+        onOpenChange={setOpen}
+        title={`Gap ${name}`}
+        detent="medium"
+        action={save ? <NavigationButton action="confirm" accessibilityLabel="Save" onPress={() => setOpen(false)} /> : undefined}
+        testID={`gap-sheet-${name}`}
+      >
+        <View style={{ height: 40 }} testID={`gap-first-${name}`} />
+      </BottomSheet>
+    </>
+  )
+}
+
+function ContentGapProbe() {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+      <ThemeProvider brand={{ tokens: { "--bottom-sheet-content-gap": "24px" } }}>
+        <ContentGapSheet name="set" />
+        <ContentGapSheet name="set-save" save />
+      </ThemeProvider>
+      <ContentGapSheet name="kit" />
     </View>
   )
 }

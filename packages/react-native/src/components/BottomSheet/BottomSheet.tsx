@@ -1095,6 +1095,11 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
     cover.current = { top: coverTop, bottom: coverBottom }
   }, [coverTop, coverBottom])
   const bottom = footer ? 16 : Math.max(16, insetBottom - floatInset - keyboard)
+  // Under an iOS bar the content starts where the bar's soft edge ends (--page-bar-soft-tail): 42 under its row. An app
+  // that sets its first block's own room under the row (`--bottom-sheet-content-gap`, as Settings' first group under its
+  // bar) has it under the row as Close sets it, whatever else the bar holds (a Save), on the sheet and its pages alike
+  const iosGap = theme.length("--bottom-sheet-content-gap", Number.NaN)
+  const iosTop = bar ? (Number.isNaN(iosGap) ? iosBarHeight + theme.length("--page-bar-soft-tail", 32) : IOS_BAR_INSET + closeSize + iosGap) : theme.length("--page-bar-soft-tail", 32)
   // How far under the sheet's top the content starts over a backdrop, the top the backdrop reaches over: an app's own
   // paddingTop (a percentage resolved, as the content would), or the sheet's (Android with no bar: its content's top
   // and the grip's room)
@@ -1102,9 +1107,9 @@ function SheetScreen({ frame, mediaTestID, gripTestID, grip = false, screen, tit
     ? null
     : gripInContent
       ? (appTop ?? styles.androidContent.paddingTop) + styles.androidGrip.height
-      : (appTop ?? (android ? androidContentTop : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32)))
+      : (appTop ?? (android ? androidContentTop : iosTop))
   const iosContent = {
-    paddingTop: drawer ? drawerBottom : searching ? IOS_SEARCH_TOP : bleed ? 0 : (bar ? iosBarHeight : 0) + theme.length("--page-bar-soft-tail", 32),
+    paddingTop: drawer ? drawerBottom : searching ? IOS_SEARCH_TOP : bleed ? 0 : iosTop,
     // iOS 26's sheets set their fields and cards 20 from the sides, in line with Close (Health's Medication Name
     // and its lists); the action at the foot stands further in, concentric with the screen's corners
     paddingHorizontal: IOS_BAR_INSET,
