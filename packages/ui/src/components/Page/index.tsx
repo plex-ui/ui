@@ -3,6 +3,7 @@ export {
   type PageBarBackground,
   type PageFooterProps,
   type PageContentProps,
+  type PageDescriptionProps,
   type PageHeaderProps,
   type PageProps,
   type PageSlotProps,

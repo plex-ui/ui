@@ -3,6 +3,7 @@ export {
   PageActions,
   PageBar,
   PageContent,
+  PageDescription,
   PageFooter,
   PageHeader,
   PageHeading,

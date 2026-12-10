@@ -933,6 +933,9 @@
     --page-bar-hard-line: var(--page-bar-line);
     --page-title-font-size: 20px;
     --page-title-line-height: 26px;
+    --page-description-font-size: var(--font-text-sm-size);
+    --page-description-line-height: var(--font-text-sm-line-height);
+    --page-description-max-width: 75ch;
     --page-content-padding-top: 16px;
     --page-content-padding-bottom: 48px;
 

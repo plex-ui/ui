@@ -98,6 +98,17 @@
   gap: 8px;
 }
 
+/* What the page is, in words under the bar (Page.Description): 5 under the title's line, the bar's own air under it,
+   and the content 37 under the words, so they read with the title, not with the content. A line of readable length. */
+.Description {
+  max-width: var(--page-description-max-width);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--page-description-font-size);
+  line-height: var(--page-description-line-height);
+  text-wrap: pretty;
+}
+
 /* The place of a large Toolbar title at the top of the content. It holds the title's margins, so they never merge
    with the margins of the content after it. */
 .LargeTitle {
@@ -378,6 +389,16 @@
     line-height: 18px;
     text-overflow: ellipsis;
     white-space: normal;
+  }
+
+  /* On a phone the bar is one centred row: the words stand under it, centred, in the subtitle's type, and the header
+     grows with them (the content keeps its place under the measured header) */
+  .Description {
+    max-width: none;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
   }
 
   .Leading,
@@ -662,7 +683,8 @@
     }
   }
 
-  [data-platform="android"] .Subtitle {
+  [data-platform="android"] .Subtitle,
+  [data-platform="android"] .Description {
     font-size: 14px;
     line-height: 18px;
   }

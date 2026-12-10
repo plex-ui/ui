@@ -13,6 +13,7 @@ import {
   PageActions,
   PageBar,
   PageContent,
+  PageDescription,
   PageFooter,
   PageHeader,
   PageHeading,
@@ -103,6 +104,23 @@ describe("Page parity", () => {
     )
     expect(vue).toBe(react)
     expect(react).toContain("filters")
+  })
+
+  test("a description stands in the header after the bar, as a paragraph of its own", async () => {
+    const { react, vue } = await renderPair(
+      reactTree({}, {}, {}, createElement(part("Description"), { className: "about", id: "about" }, "Orders from every channel.")),
+      () => vueTree({}, {}, {}, () => h(PageDescription, { class: "about", id: "about" }, () => "Orders from every channel.")),
+    )
+    expect(vue).toBe(react)
+    cleanup()
+    const { container } = render(reactTree({}, {}, {}, createElement(part("Description"), { className: "about", id: "about" }, "Orders from every channel.")))
+    const about = container.querySelector("#about")
+    expect(about?.tagName).toBe("P")
+    expect(about?.classList.contains("Description")).toBe(true)
+    expect(about?.classList.contains("about")).toBe(true)
+    // In the header's column, after the bar
+    expect(about?.parentElement?.classList.contains("Head")).toBe(true)
+    expect(about?.previousElementSibling?.classList.contains("Bar")).toBe(true)
   })
 
   test("parts read the same outside a header", async () => {

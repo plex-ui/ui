@@ -240,6 +240,11 @@ export const PageHeading = part("PageHeading", "div", s.Heading)
 export const PageTitle = part("PageTitle", "h1", s.Title)
 /** Status of the page, a flow container for badges and text (React `Page.Subtitle`). */
 export const PageSubtitle = part("PageSubtitle", "div", s.Subtitle)
+/**
+ * What the page is, in words: a paragraph in `PageHeader` after `PageBar`, under the title on a desktop layout too and
+ * nearer the title than the content (React `Page.Description`).
+ */
+export const PageDescription = part("PageDescription", "p", s.Description)
 /** Buttons on the trailing side of the bar (React `Page.Actions`). */
 export const PageActions = part("PageActions", "div", s.Actions)
 

@@ -36,6 +36,7 @@ export function PageOverviewDemo() {
   const [divider, setDivider] = useState(true);
   const [leading, setLeading] = useState(false);
   const [subtitle, setSubtitle] = useState(false);
+  const [description, setDescription] = useState(false);
   const [actions, setActions] = useState(true);
   const [fill, setFill] = useState(false);
   const [footer, setFooter] = useState(false);
@@ -55,6 +56,7 @@ export function PageOverviewDemo() {
         <DemoControlBoolean name="divider" value={divider} onChange={setDivider} phoneOnly={fill} desktopOnly={unlined} />
         <DemoControlBoolean name="leading" value={leading} onChange={setLeading} />
         <DemoControlBoolean name="subtitle" value={subtitle} onChange={setSubtitle} />
+        <DemoControlBoolean name="description" value={description} onChange={setDescription} />
         <DemoControlBoolean name="actions" value={actions} onChange={setActions} />
         <DemoControlBoolean name="fill" value={fill} onChange={setFill} desktopOnly />
       </div>
@@ -82,6 +84,7 @@ export function PageOverviewDemo() {
                 </Page.Actions>
               )}
             </Page.Bar>
+            {description && <Page.Description>Orders from every channel, newest first.</Page.Description>}
           </Page.Header>
           <Page.Content fill={shownFill}>
             {shownFill ? (

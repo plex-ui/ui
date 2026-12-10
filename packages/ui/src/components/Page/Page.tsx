@@ -285,6 +285,18 @@ function PageSubtitle({ className, ...restProps }: PageSlotProps) {
 }
 PageSubtitle.displayName = "Page.Subtitle"
 
+export type PageDescriptionProps = HTMLAttributes<HTMLParagraphElement> & { ref?: Ref<HTMLParagraphElement> }
+
+/**
+ * What the page is, in words: a paragraph in `Page.Header` after `Page.Bar`, under the title on a desktop layout too and
+ * nearer the title than the content (on a phone under the bar's row, centred). `Page.Subtitle` is the short note beside
+ * the title, such as a count or a status.
+ */
+function PageDescription({ className, ...restProps }: PageDescriptionProps) {
+  return <p className={clsx(s.Description, className)} {...restProps} />
+}
+PageDescription.displayName = "Page.Description"
+
 function PageActions({ className, ...restProps }: PageSlotProps) {
   return <div className={clsx(s.Actions, className)} {...restProps} />
 }
@@ -401,6 +413,7 @@ export const Page = PageRoot as typeof PageRoot & {
   Heading: typeof PageHeading
   Title: typeof PageTitle
   Subtitle: typeof PageSubtitle
+  Description: typeof PageDescription
   Actions: typeof PageActions
   Content: typeof PageContent
   Footer: typeof PageFooter
@@ -411,6 +424,7 @@ Page.Leading = PageLeading
 Page.Heading = PageHeading
 Page.Title = PageTitle
 Page.Subtitle = PageSubtitle
+Page.Description = PageDescription
 Page.Actions = PageActions
 Page.Content = PageContent
 Page.Footer = PageFooter

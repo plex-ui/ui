@@ -12,6 +12,7 @@ const [topBackground, setTopBackground] = useState("glass") // or "soft", "hard"
 const [divider, setDivider] = useState(true) // on desktop without fill; on a phone, under a glass or hard header
 const [leading, setLeading] = useState(false)
 const [subtitle, setSubtitle] = useState(false)
+const [description, setDescription] = useState(false)
 const [actions, setActions] = useState(true)
 const [fill, setFill] = useState(false) // from 768px up
 const [footer, setFooter] = useState(false)
@@ -42,6 +43,7 @@ const [bottomBackground, setBottomBackground] = useState("soft") // or "hard", "
         </Page.Actions>
       )}
     </Page.Bar>
+    {description && <Page.Description>Orders from every channel, newest first.</Page.Description>}
   </Page.Header>
   <Page.Content fill={fill}>
     {fill ? <div className="min-h-0 flex-1 overflow-auto">...</div> : ...}
@@ -70,6 +72,7 @@ const [bottomBackground, setBottomBackground] = useState("soft") // or "hard", "
   <p>The header has no line at rest. Scroll the content: the line comes after 4px and goes again at the top. Turn <code>divider</code> off to keep the header without it. A page with <code>fill</code> does not scroll under its header, so on desktop the line does not come and the divider is offered without <code>fill</code>; on a phone only a glass or hard header draws the line, so there the divider is offered with those.</p>
   <p><code>width</code> belongs to the page, so the line, the title, the buttons and the content always stand in one column. Take <code>full</code> for tables, <code>wide</code> for overviews and <code>column</code> for settings and forms (672px, the readable width of iOS); for any other width set <code>--page-width</code> on the page. This frame is narrower than a screen, so the preview shows both widths at half their size. <code>fill</code> stops the page scrolling from 768px up, so a table can scroll inside itself. On a phone a page takes the width of the screen at every width and scrolls as a whole, so the phone has neither setting.</p>
   <p><code>Page.Heading</code> groups the title with metadata in <code>Page.Subtitle</code>. On a phone the badge and subtitle share a second row below the centered title. The header grows when metadata wraps, and the content keeps the corresponding space below it. <code>Page.Leading</code> holds a Back button or the menu button of a sidebar, before the title; on a phone the title stays centred between it and the actions.</p>
+  <p><code>Page.Description</code> says what the page is, in a paragraph after <code>Page.Bar</code>: on a desktop layout it stands under the title, 5px under its line and well clear of the content, so the words read with the title; on a phone it stands under the bar's row, centred, in the subtitle's type, and the header grows with it. <code>Page.Subtitle</code> stays the short note beside the title, such as a count or a status.</p>
   <p>On a phone <code>background</code> sets how the header and the footer meet the content scrolled under them, as a <a href="/components/toolbar#background">Toolbar</a> does: <code>glass</code>, the header's default, is a translucent, blurred bar with a hairline, <code>soft</code>, the footer's default, blurs the content under a header behind a thin veil of the canvas color and under the footer's actions the bottom edge of iOS 27.2, a blur behind a veil that grows toward the screen's edge, once content runs on under them, <code>hard</code> is an opaque bar with a hairline, and <code>blur</code> blurs the content under the bar, the more toward the screen's edge, with no fill and no line. Glass, hard and blur show themselves once content is under the bar. <code>surface="grouped"</code> gives the phone canvas the gray of grouped rows; desktop colors stay. The footer and its background stand under the preview, as what sits at the bottom of the screen.</p>
 </>} code={overviewCode}>
   <PageOverviewDemo />
@@ -146,6 +149,7 @@ Actions stay below the scrolling `Page.Content`. `background` sets how the foote
 | `Page.Heading` | `<div>` | Title with what stands beside it |
 | `Page.Title` | `<h1>` | Page heading |
 | `Page.Subtitle` | `<div>` | Status of the page, including badges and text |
+| `Page.Description` | `<p>` | What the page is, in words under the title; in `Page.Header` after `Page.Bar` |
 | `Page.Actions` | `<div>` | Buttons on the trailing side of the bar |
 
 ## Styling
@@ -166,6 +170,8 @@ Page reads these component tokens. Override them at any scope to restyle it:
 - `--page-bar-line`: hairline of a glass bar (default `light-dark(rgb(0 0 0 / 10%), var(--color-border))`)
 - `--page-bar-veil`: translucent fill of a glass bar, derived from the current mobile canvas
 - `--page-content-padding-bottom`: bottom of the content (default `48px`)
+- `--page-description-font-size`, `--page-description-line-height`: type of `Page.Description` on a desktop layout (default `var(--font-text-sm-size)`, `var(--font-text-sm-line-height)`)
+- `--page-description-max-width`: longest line of `Page.Description` on a desktop layout (default `75ch`)
 - `--page-content-padding-top`: top of the content on a phone (default `16px`)
 - `--page-gutter`: side gutter on a phone (default `16px`)
 - `--page-gutter-wide`: side gutter and top of the content from 768px up (default `24px`)

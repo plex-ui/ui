@@ -45,6 +45,7 @@ export const overview = frame(`  <Page :width="width" :surface="surface" style="
           <Button color="primary" pill size="md">New order</Button>
         </PageActions>
       </PageBar>
+      <PageDescription v-if="description">Orders from every channel, newest first.</PageDescription>
     </PageHeader>
     <PageContent :fill="fill">
       <div v-if="fill" class="min-h-0 flex-1 overflow-auto pb-6">
@@ -67,6 +68,7 @@ export const overviewControls = [
   { name: "divider", type: "boolean", default: true, phoneOnly: { fill: true }, desktopOnly: { topBackground: ["soft", "blur"] } },
   { name: "leading", type: "boolean", default: false },
   { name: "subtitle", type: "boolean", default: false },
+  { name: "description", type: "boolean", default: false },
   { name: "actions", type: "boolean", default: true },
   { name: "fill", type: "boolean", default: false, desktopOnly: true },
   { name: "footer", type: "boolean", default: false, placement: "bottom" },
@@ -82,6 +84,7 @@ const topBackground = ref("glass"); // or "soft", "hard", "blur"; on a phone
 const divider = ref(true); // on desktop without fill; on a phone, under a glass or hard header
 const leading = ref(false);
 const subtitle = ref(false);
+const description = ref(false);
 const actions = ref(true);
 const fill = ref(false); // from 768px up
 const footer = ref(false);
@@ -107,6 +110,7 @@ const bottomBackground = ref("soft"); // or "hard", "glass", "blur"; on a phone
         <Button color="primary" pill size="md">New order</Button>
       </PageActions>
     </PageBar>
+    <PageDescription v-if="description">Orders from every channel, newest first.</PageDescription>
   </PageHeader>
   <PageContent :fill="fill">
     <div v-if="fill" class="min-h-0 flex-1 overflow-auto">...</div>
@@ -146,6 +150,7 @@ const bottomBackground = ref("soft"); // or "hard", "glass", "blur"; on a phone
   <p>The header has no line at rest. Scroll the content: the line comes after 4px and goes again at the top. Turn <code>divider</code> off to keep the header without it. A page with <code>fill</code> does not scroll under its header, so on desktop the line does not come and the divider is offered without <code>fill</code>; on a phone only a glass or hard header draws the line, so there the divider is offered with those.</p>
   <p><code>width</code> belongs to the page, so the line, the title, the buttons and the content always stand in one column. Take <code>full</code> for tables, <code>wide</code> for overviews and <code>column</code> for settings and forms (672px, the readable width of iOS); for any other width set <code>--page-width</code> on the page. This frame is narrower than a screen, so the preview shows both widths at half their size. <code>fill</code> stops the page scrolling from 768px up, so a table can scroll inside itself. On a phone a page takes the width of the screen at every width and scrolls as a whole, so the phone has neither setting.</p>
   <p><code>PageHeading</code> groups the title with metadata in <code>PageSubtitle</code>. On a phone the badge and subtitle share a second row below the centered title. The header grows when metadata wraps, and the content keeps the corresponding space below it. <code>PageLeading</code> holds a Back button or the menu button of a sidebar, before the title; on a phone the title stays centred between it and the actions.</p>
+  <p><code>PageDescription</code> says what the page is, in a paragraph after <code>PageBar</code>: on a desktop layout it stands under the title, 5px under its line and well clear of the content, so the words read with the title; on a phone it stands under the bar's row, centred, in the subtitle's type, and the header grows with it. <code>PageSubtitle</code> stays the short note beside the title, such as a count or a status.</p>
   <p>On a phone <code>background</code> sets how the header and the footer meet the content scrolled under them, as a <a href="/vue/components/toolbar#background">Toolbar</a> does: <code>glass</code>, the header's default, is a translucent, blurred bar with a hairline, <code>soft</code>, the footer's default, blurs the content under a header behind a thin veil of the canvas color and under the footer's actions the bottom edge of iOS 27.2, a blur behind a veil that grows toward the screen's edge, once content runs on under them, <code>hard</code> is an opaque bar with a hairline, and <code>blur</code> blurs the content under the bar, the more toward the screen's edge, with no fill and no line. Glass, hard and blur show themselves once content is under the bar. <code>surface="grouped"</code> gives the phone canvas the gray of grouped rows; desktop colors stay. The footer and its background stand under the preview, as what sits at the bottom of the screen.</p>
 </>} code={overviewCode}>
   <VueDemo stageClassName={STAGE} state={{ rows }} controls={overviewControls} template={overview} />
@@ -221,6 +226,7 @@ Actions stay below the scrolling `PageContent`. `background` sets how the footer
 | `PageHeading` | `<div>` | Title with what stands beside it |
 | `PageTitle` | `<h1>` | Page heading |
 | `PageSubtitle` | `<div>` | Status of the page, including badges and text |
+| `PageDescription` | `<p>` | What the page is, in words under the title; in `PageHeader` after `PageBar` |
 | `PageActions` | `<div>` | Buttons on the trailing side of the bar |
 
 ## Styling
@@ -241,6 +247,8 @@ Page reads these component tokens. Override them at any scope to restyle it:
 - `--page-bar-line`: hairline of a glass bar (default `light-dark(rgb(0 0 0 / 10%), var(--color-border))`)
 - `--page-bar-veil`: translucent fill of a glass bar, derived from the current mobile canvas
 - `--page-content-padding-bottom`: bottom of the content (default `48px`)
+- `--page-description-font-size`, `--page-description-line-height`: type of `PageDescription` on a desktop layout (default `var(--font-text-sm-size)`, `var(--font-text-sm-line-height)`)
+- `--page-description-max-width`: longest line of `PageDescription` on a desktop layout (default `75ch`)
 - `--page-content-padding-top`: top of the content on a phone (default `16px`)
 - `--page-gutter`: side gutter on a phone (default `16px`)
 - `--page-gutter-wide`: side gutter and top of the content from 768px up (default `24px`)
