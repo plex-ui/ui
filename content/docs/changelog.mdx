@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.196.3 (2026-12-10)
+
+### Fixed
+
+- **[`Text`](/react-native/components/text) in a view inside another's words**: on iOS and Android the words' `allowFontScaling` and `maxFontSizeMultiplier` stop at the view, as React Native's own inheritance does. The theme's text size and the system's now agree there. Before, the theme's size still kept to the words' limits while the system's size didn't. Codex's review of 0.196.2.
+
+---
+
 ## @plexui/react-native 0.196.2 (2026-12-10)
 
 ### Fixed

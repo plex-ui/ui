@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from "react"
+import { createContext, useContext, useMemo, type Context, type ReactNode } from "react"
+import * as ReactNative from "react-native"
 import { Platform, StyleSheet, Text as RNText, type StyleProp, type TextProps as RNTextProps, type TextStyle } from "react-native"
 import { withAlpha } from "../../theme/material"
 import { useFixedTextSize, useTheme } from "../../theme/ThemeProvider"
@@ -80,6 +81,10 @@ const InTextContext = createContext<TextFont | null>(null)
 // its own inheritance (a native text between them with limits of its own); a control resets them (TextColorProvider)
 type TextScaling = Pick<RNTextProps, "allowFontScaling" | "maxFontSizeMultiplier">
 const TextScalingContext = createContext<TextScaling | null>(null)
+
+// Whether a Text stands right in another's words: React Native's own mark, which a View between them clears, as it ends
+// the platform's inheritance (Codex on 0.196.2). The web's port has none, so there the words' limits reach a view in them
+const IN_WORDS: Context<boolean> = (ReactNative as { unstable_TextAncestorContext?: Context<boolean> }).unstable_TextAncestorContext ?? createContext<boolean>(true)
 
 // A text inside a control (a button's label) takes the control's color unless it sets its own
 const TextColorContext = createContext<string | undefined>(undefined)
@@ -175,7 +180,9 @@ export function Text({ variant, size, weight, color, align, mono, tabularNums, s
   const theme = useTheme()
   // Words in a bar keep their size, unless they say they grow (a large title); words in others' keep their limits
   const fixed = useFixedTextSize()
-  const outer = useContext(TextScalingContext)
+  const inWords = useContext(IN_WORDS)
+  const handed = useContext(TextScalingContext)
+  const outer = inWords ? handed : null
   const ownScaling = rest.allowFontScaling ?? (fixed ? false : undefined)
   const allowFontScaling = rest.allowFontScaling ?? outer?.allowFontScaling ?? (fixed ? false : undefined)
   const maxFontSizeMultiplier = rest.maxFontSizeMultiplier ?? outer?.maxFontSizeMultiplier
@@ -218,7 +225,9 @@ export type HeadingProps = Omit<TextProps, "variant" | "size"> & {
 export function Heading({ size = "md", weight = "semibold", color, align, mono, tabularNums, style, children, ...rest }: HeadingProps) {
   const theme = useTheme()
   const fixed = useFixedTextSize()
-  const outer = useContext(TextScalingContext)
+  const inWords = useContext(IN_WORDS)
+  const handed = useContext(TextScalingContext)
+  const outer = inWords ? handed : null
   const ownScaling = rest.allowFontScaling ?? (fixed ? false : undefined)
   const allowFontScaling = rest.allowFontScaling ?? outer?.allowFontScaling ?? (fixed ? false : undefined)
   const maxFontSizeMultiplier = rest.maxFontSizeMultiplier ?? outer?.maxFontSizeMultiplier
