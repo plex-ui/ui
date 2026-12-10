@@ -114,7 +114,8 @@ export const DYNAMIC_TYPE_SCALES: Readonly<Record<DynamicTypeSize, number>> = {
   accessibility5: 3.571,
 }
 
-// Android 14's non-linear font scaling (FontScaleConverterFactory): at a scale of 1.05 and over, a size in sp turns to
+// Android's non-linear font scaling (FontScaleConverterFactory) as Android 15 and later draw it (Android 14 had the curves
+// from 1.15 on, plain scaling under them): at a scale of 1.05 and over, a size in sp turns to
 // dp by a curve, so large text grows less than small text; between two scales the curves are mixed, and past 2 the
 // scale is plain again. React Native turns its sizes with it (PixelUtil.toPixelFromSP).
 const ANDROID_SP = [8, 10, 12, 14, 18, 20, 24, 30, 100]
@@ -142,7 +143,7 @@ function androidCurve(scale: number): readonly number[] | null {
   return from.map((dp, i) => dp + (to[i] - dp) * t)
 }
 
-/** A size in sp as Android 14 draws it at a font scale, in dp: by its curve at 1.05 and over, in proportion otherwise. */
+/** A size in sp as Android 15 and later draw it at a font scale, in dp: by the curve at 1.05 and over, in proportion otherwise. */
 export function androidTextSize(size: number, scale: number): number {
   const curve = scale >= 1.04 ? androidCurve(scale) : null
   if (!curve) return size * scale

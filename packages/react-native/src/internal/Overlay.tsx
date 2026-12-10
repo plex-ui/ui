@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from "react"
 import { Animated, Easing, Modal, Platform, StyleSheet, View, type BlurEvent, type EasingFunction, type ViewStyle } from "react-native"
-import { useTheme } from "../theme/ThemeProvider"
+import { FixedTextSize, useTheme } from "../theme/ThemeProvider"
 import type { Theme } from "../theme/types"
 import { isTypingElement, lastInputKeyboard } from "./a11y"
 import { liquidGlassModule } from "./optional"
@@ -411,7 +411,10 @@ function OverlayLayer({ open, onDismiss, scrim = "transparent", dismissible = tr
           <StackSlotContext.Provider value={null}>
             <SheetFloatInsetContext.Provider value={0}>
               <SheetSideContext.Provider value={0}>
-                <SheetInsetContext.Provider value={NO_SHEET_INSET}>{children(progress, show, focus)}</SheetInsetContext.Provider>
+                {/* A menu or a sheet opened from a bar is no bar: its words take the text size again (Codex on 0.196.0) */}
+                <FixedTextSize fixed={false}>
+                  <SheetInsetContext.Provider value={NO_SHEET_INSET}>{children(progress, show, focus)}</SheetInsetContext.Provider>
+                </FixedTextSize>
               </SheetSideContext.Provider>
             </SheetFloatInsetContext.Provider>
           </StackSlotContext.Provider>

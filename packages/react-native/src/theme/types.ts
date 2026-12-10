@@ -136,7 +136,7 @@ export type Theme = {
   textScale: number
   /**
    * A text length (a font size, a line height, a tracking) at the theme's text size, as the platform drawn grows it:
-   * iOS in proportion (Dynamic Type as React Native draws it), Android 14 by its curve, so large text grows less. The
+   * iOS in proportion (Dynamic Type as React Native draws it), Android by its non-linear curve (Android 15's and later's), so large text grows less. The
    * kit's text takes it; an app's own text does the same to follow it (`fontSize: theme.textSize(17)`). On a phone
    * React Native grows all text by the system's size on top.
    */

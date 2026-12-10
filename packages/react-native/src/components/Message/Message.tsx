@@ -740,7 +740,8 @@ function Bubble({
   const editedRoom = editedWords != null ? `${editedWords.replace(/ /g, "\u00a0")}\u00a0` : ""
   const room =
     timeAt === "line" && timeWords != null ? (
-      <RNText style={{ fontSize: timeType.size, letterSpacing: theme.tracking(timeType.size), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: timeType.lineHeight } : null) }}>
+      // At the text size the time is drawn at (ThemeProvider `textScale`), as the visible time's Text grows it
+      <RNText style={{ fontSize: theme.textSize(timeType.size), letterSpacing: theme.textSize(theme.tracking(timeType.size)), color: "transparent", ...(Platform.OS === "web" ? { lineHeight: theme.textSize(timeType.lineHeight) } : null) }}>
         {` \u2068${theme.isAndroid ? "\u00a0" : "\u202f"}${repliesRoom}${editedRoom}${timeWords.replace(/ /g, "\u00a0")}${checks != null ? RECEIPT_ROOM : ""}\u2069`}
       </RNText>
     ) : null

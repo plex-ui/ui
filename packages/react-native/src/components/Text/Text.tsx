@@ -75,6 +75,11 @@ export function textColor(theme: Theme, color: TextColor | (string & {}) = "prim
 type TextFont = Pick<TextStyle, "fontSize" | "lineHeight" | "letterSpacing" | "fontFamily" | "fontWeight" | "fontStyle" | "color">
 const InTextContext = createContext<TextFont | null>(null)
 
+// A Text in another's words keeps their limits of growth, as React Native's nested text does: whether they grow with the
+// text size and how far (`allowFontScaling`, `maxFontSizeMultiplier`)
+type TextScaling = Pick<RNTextProps, "allowFontScaling" | "maxFontSizeMultiplier">
+const TextScalingContext = createContext<TextScaling | null>(null)
+
 // A text inside a control (a button's label) takes the control's color unless it sets its own
 const TextColorContext = createContext<string | undefined>(undefined)
 
@@ -85,7 +90,9 @@ const TextColorContext = createContext<string | undefined>(undefined)
 export function TextColorProvider({ value, children }: { value: string | undefined; children?: ReactNode }) {
   return (
     <TextColorContext.Provider value={value}>
-      <InTextContext.Provider value={null}>{children}</InTextContext.Provider>
+      <InTextContext.Provider value={null}>
+        <TextScalingContext.Provider value={null}>{children}</TextScalingContext.Provider>
+      </InTextContext.Provider>
     </TextColorContext.Provider>
   )
 }
@@ -165,9 +172,11 @@ const weightNumber = (weight: FontWeightName) =>
  */
 export function Text({ variant, size, weight, color, align, mono, tabularNums, style, children, ...rest }: TextProps) {
   const theme = useTheme()
-  // Words in a bar keep their size, unless they say they grow (a large title)
+  // Words in a bar keep their size, unless they say they grow (a large title); words in others' keep their limits
   const fixed = useFixedTextSize()
-  const allowFontScaling = rest.allowFontScaling ?? (fixed ? false : undefined)
+  const outer = useContext(TextScalingContext)
+  const allowFontScaling = rest.allowFontScaling ?? outer?.allowFontScaling ?? (fixed ? false : undefined)
+  const maxFontSizeMultiplier = rest.maxFontSizeMultiplier ?? outer?.maxFontSizeMultiplier
   const inherited = useContext(TextColorContext)
   const words = useContext(InTextContext)
   const span = words != null && variant == null && size == null && !mono
@@ -180,7 +189,7 @@ export function Text({ variant, size, weight, color, align, mono, tabularNums, s
     trackingFor(theme, style, mono),
   ]
   // The words are handed down at their own size, so a span in them grows them once, at its own
-  const scaled = scaledText(theme, drawn, { allowFontScaling, maxFontSizeMultiplier: rest.maxFontSizeMultiplier })
+  const scaled = scaledText(theme, drawn, { allowFontScaling, maxFontSizeMultiplier })
   const flat = StyleSheet.flatten(drawn) as TextStyle
   const { fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle } = flat
   const ink = flat.color
@@ -188,9 +197,12 @@ export function Text({ variant, size, weight, color, align, mono, tabularNums, s
     () => ({ fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle, color: ink }),
     [fontSize, lineHeight, letterSpacing, fontFamily, fontWeight, fontStyle, ink],
   )
+  const scaling = useMemo<TextScaling>(() => ({ allowFontScaling, maxFontSizeMultiplier }), [allowFontScaling, maxFontSizeMultiplier])
   return (
-    <RNText {...rest} allowFontScaling={allowFontScaling} style={scaled ? [drawn, scaled] : drawn}>
-      <InTextContext.Provider value={font}>{children}</InTextContext.Provider>
+    <RNText {...rest} allowFontScaling={allowFontScaling} maxFontSizeMultiplier={maxFontSizeMultiplier} style={scaled ? [drawn, scaled] : drawn}>
+      <InTextContext.Provider value={font}>
+        <TextScalingContext.Provider value={scaling}>{children}</TextScalingContext.Provider>
+      </InTextContext.Provider>
     </RNText>
   )
 }
@@ -204,7 +216,9 @@ export type HeadingProps = Omit<TextProps, "variant" | "size"> & {
 export function Heading({ size = "md", weight = "semibold", color, align, mono, tabularNums, style, children, ...rest }: HeadingProps) {
   const theme = useTheme()
   const fixed = useFixedTextSize()
-  const allowFontScaling = rest.allowFontScaling ?? (fixed ? false : undefined)
+  const outer = useContext(TextScalingContext)
+  const allowFontScaling = rest.allowFontScaling ?? outer?.allowFontScaling ?? (fixed ? false : undefined)
+  const maxFontSizeMultiplier = rest.maxFontSizeMultiplier ?? outer?.maxFontSizeMultiplier
   const fontSize = theme.length(`--font-heading-${size}-size`, 20)
   const lineHeight = theme.length(`--font-heading-${size}-line-height`, fontSize * 1.3)
   const drawn: StyleProp<TextStyle>[] = [
@@ -216,10 +230,11 @@ export function Heading({ size = "md", weight = "semibold", color, align, mono, 
     style,
     trackingFor(theme, style, mono),
   ]
-  const scaled = scaledText(theme, drawn, { allowFontScaling, maxFontSizeMultiplier: rest.maxFontSizeMultiplier })
+  const scaled = scaledText(theme, drawn, { allowFontScaling, maxFontSizeMultiplier })
+  const scaling = useMemo<TextScaling>(() => ({ allowFontScaling, maxFontSizeMultiplier }), [allowFontScaling, maxFontSizeMultiplier])
   return (
-    <RNText accessibilityRole="header" {...rest} allowFontScaling={allowFontScaling} style={scaled ? [drawn, scaled] : drawn}>
-      {children}
+    <RNText accessibilityRole="header" {...rest} allowFontScaling={allowFontScaling} maxFontSizeMultiplier={maxFontSizeMultiplier} style={scaled ? [drawn, scaled] : drawn}>
+      <TextScalingContext.Provider value={scaling}>{children}</TextScalingContext.Provider>
     </RNText>
   )
 }

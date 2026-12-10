@@ -7,6 +7,18 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.196.1 (2026-12-10)
+
+### Fixed
+
+- **[`Message`](/react-native/components/message) at a larger text size**: the room the words keep for the time grows with the time, which drew over the last words. Codex's review of 0.196.0.
+- **[`Toolbar`](/react-native/components/toolbar) overlays**: a menu or a sheet opened from a bar takes the text size again (the system's on a phone too); it kept the bar's size. Codex's review of 0.196.0.
+- **[`Input`](/react-native/components/input) at a text size**: a bar's search field keeps its size on a phone too, and a field's own `allowFontScaling={false}` and `maxFontSizeMultiplier` hold, as on a phone. Codex's review of 0.196.0.
+- **[`Text`](/react-native/components/text) in another's words** keeps their `allowFontScaling` and `maxFontSizeMultiplier`, as React Native's nested text does. Codex's review of 0.196.0.
+- **`textScale` on Android** follows the curve of Android 15 and later (the docs said Android 14's, which has none under 1.15). Codex's review of 0.196.0.
+
+---
+
 ## @plexui/react-native 0.196.0 (2026-12-10)
 
 ### Added

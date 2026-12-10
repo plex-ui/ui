@@ -231,6 +231,7 @@ export function ProbesScreen() {
   return (
     <View style={{ gap: 24 }}>
       <SectionRoomLine />
+      <TextLimitsProbe />
       {/* A slider that is a List's row, as Settings' Balance: L, the value and R over the track, a dot at each step */}
       <List header="Balance" testID="balance-list">
         <Slider
@@ -1672,6 +1673,40 @@ function PlainSheetProbe() {
           </List>
         </Card>
       </BottomSheet>
+    </View>
+  )
+}
+
+/**
+ * Limits of growth at a text size (Codex on 0.196.0): words in a text that grows no further than 1.3 keep the limit, a
+ * field keeps its own, and a menu opened from a bar's item grows again as the bar's words keep their size.
+ */
+function TextLimitsProbe() {
+  const [open, setOpen] = useState(false)
+  return (
+    <View style={{ gap: 8 }}>
+      <Text testID="limit-outer" maxFontSizeMultiplier={1.3}>
+        Outer <Text testID="limit-inner">inner</Text>
+      </Text>
+      <Input placeholder="Limited" maxFontSizeMultiplier={1.3} testID="limit-input" />
+      <Input placeholder="Fixed" allowFontScaling={false} testID="fixed-input" />
+      <Toolbar safeArea={false}>
+        <Toolbar.Title>Limits</Toolbar.Title>
+        <Toolbar.Trailing>
+          <Menu open={open} onOpenChange={setOpen}>
+            <Menu.Trigger>
+              <Button color="secondary" variant="soft" testID="bar-menu-open">
+                More
+              </Button>
+            </Menu.Trigger>
+            <Menu.Content aria-label="More" testID="bar-menu">
+              <Menu.Item onSelect={() => setOpen(false)} testID="bar-menu-item">
+                Rename
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        </Toolbar.Trailing>
+      </Toolbar>
     </View>
   )
 }

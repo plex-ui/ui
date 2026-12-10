@@ -12,6 +12,7 @@ import { springTo, stiffSpring } from "../../internal/motion"
 import { RowEndContext } from "../../internal/row"
 import { androidGray, barShadow, barSurface, withAlpha, dangerText, stateLayer } from "../../theme/material"
 import { useFixedTextSize, useTheme } from "../../theme/ThemeProvider"
+import { textSizeAt } from "../../theme/typography"
 import type { Theme } from "../../theme/types"
 import { BarFieldContext, type ControlSize } from "../Button/Button"
 import { IconDefaultsProvider } from "../Icon/createIcon"
@@ -471,18 +472,30 @@ function AndroidClear({
 /** Android's floating label: 16 at rest, scaled to 0.75 once it floats. */
 const LABEL_TYPE = { rest: { fontSize: 16, lineHeight: 20 }, floated: { fontSize: 12, lineHeight: 16 } }
 
-/** A size and line at the theme's text size (the field's own text is React Native's, which the kit's Text does not grow). */
-function grownType<T extends { fontSize: number; lineHeight: number }>(theme: Theme, type: T): T {
-  return { ...type, fontSize: theme.textSize(type.fontSize), lineHeight: theme.textSize(type.lineHeight) }
+/**
+ * How a field's text grows at the theme's text size: none where it keeps its size (a bar's field, `allowFontScaling={false}`),
+ * no further than its `maxFontSizeMultiplier`. Null at the default size.
+ */
+function fieldGrowth(theme: Theme, fixed: boolean, maxFontSizeMultiplier: number | null | undefined): ((size: number) => number) | null {
+  if (fixed || theme.textScale === 1) return null
+  if (maxFontSizeMultiplier != null && maxFontSizeMultiplier >= 1 && theme.textScale > maxFontSizeMultiplier) {
+    return (size) => textSizeAt(theme.platform, size, maxFontSizeMultiplier)
+  }
+  return theme.textSize
 }
 
-/** A field's look at the theme's text size: its text grown, its height and least height by the text's line's growth. */
-function grownField<L extends { text: { fontSize: number; lineHeight: number }; height?: number; box: ViewStyle }>(theme: Theme, look: L, fixed: boolean): L {
-  if (fixed || theme.textScale === 1) return look
-  const growth = theme.lineGrowth(look.text.lineHeight)
+/** A size and line grown (the field's own text is React Native's, which the kit's Text does not grow). */
+function grownType<T extends { fontSize: number; lineHeight: number }>(grow: (size: number) => number, type: T): T {
+  return { ...type, fontSize: grow(type.fontSize), lineHeight: grow(type.lineHeight) }
+}
+
+/** A field's look at the text size: its text grown, its height and least height by the text's line's growth. */
+function grownField<L extends { text: { fontSize: number; lineHeight: number }; height?: number; box: ViewStyle }>(grow: ((size: number) => number) | null, look: L): L {
+  if (!grow) return look
+  const growth = Math.max(0, grow(look.text.lineHeight) - look.text.lineHeight)
   return {
     ...look,
-    text: grownType(theme, look.text),
+    text: grownType(grow, look.text),
     height: typeof look.height === "number" ? look.height + growth : look.height,
     box: typeof look.box.minHeight === "number" ? { ...look.box, minHeight: look.box.minHeight + growth } : look.box,
   }
@@ -770,8 +783,11 @@ export function InputField({
     : fieldLookOf
   // At a larger text size the field's words grow, and its height by their line's growth; a bar's field keeps its size
   const fixedText = useFixedTextSize() || !!barField
-  const look = grownField(theme, lookOf, fixedText)
-  const LABEL = fixedText || theme.textScale === 1 ? LABEL_TYPE : { rest: grownType(theme, LABEL_TYPE.rest), floated: grownType(theme, LABEL_TYPE.floated) }
+  // A bar's field keeps its size on a phone too (the system's text size), unless it says otherwise
+  const allowFontScaling = rest.allowFontScaling ?? (fixedText ? false : undefined)
+  const grow = fieldGrowth(theme, allowFontScaling === false, rest.maxFontSizeMultiplier)
+  const look = grownField(grow, lookOf)
+  const LABEL = grow ? { rest: grownType(grow, LABEL_TYPE.rest), floated: grownType(grow, LABEL_TYPE.floated) } : LABEL_TYPE
   // A field in a card's row keeps the caret in the text's color, as a card's edit row (an error's in its color)
   const caret = theme.isAndroid && fillsRow && !invalid ? look.text.color : look.caret
   const floating = theme.isAndroid && label != null && !barField
@@ -976,6 +992,7 @@ export function InputField({
         ) : null}
         <TextInput
           {...rest}
+          allowFontScaling={allowFontScaling}
           ref={setInput}
           accessibilityLabel={rest.accessibilityLabel ?? (typeof label === "string" ? label : undefined)}
           accessibilityState={disabled ? { ...rest.accessibilityState, disabled: true } : rest.accessibilityState}
