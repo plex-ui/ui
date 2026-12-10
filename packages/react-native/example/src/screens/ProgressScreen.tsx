@@ -114,7 +114,7 @@ export function ProgressScreen() {
       <Section title="Indicators" note="A spinner in three sizes, a progress ring and pulsing dots">
         <Row gap={24} style={styles.middle}>
           <Labeled label="14">
-            <LoadingIndicator size={14} />
+            <LoadingIndicator size={14} testID="spinner-plain" />
           </Labeled>
           <Labeled label={theme.isAndroid ? "40" : "20"}>
             <LoadingIndicator aria-label="Loading" testID="spinner-default" />

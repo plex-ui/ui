@@ -23,7 +23,10 @@ export type LoadingIndicatorProps = {
   color?: TextColor | (string & {})
   /** The time of one turn in ms, as the web's `--indicator-rotate-duration`; Android's motion keeps its proportion (its 2s turn at 800). @default 800 */
   duration?: number
-  /** The name read out, as a busy progress indicator; without one the spinner is decorative, as on the web. */
+  /**
+   * The name read out (as "Loading"): with one the spinner is a busy progress bar on every platform (`progressbar`, busy,
+   * the name); without one it is decorative, as on the web, for a spinner whose control already says it is busy.
+   */
   "aria-label"?: string
   accessibilityLabel?: string
   testID?: string
@@ -70,6 +73,8 @@ export function LoadingIndicator({ size: sizeProp, strokeWidth, color, duration 
       accessibilityRole={name != null ? "progressbar" : undefined}
       accessibilityLabel={name}
       accessibilityState={name != null ? { busy: true } : undefined}
+      // The web reads busy from aria-busy only, as Button's
+      aria-busy={name != null || undefined}
       importantForAccessibility={name != null ? undefined : "no-hide-descendants"}
       accessibilityElementsHidden={name == null}
       testID={testID}

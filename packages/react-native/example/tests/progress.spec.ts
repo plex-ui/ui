@@ -43,3 +43,17 @@ for (const platform of ["ios", "android"] as const) {
     await expect(total).toHaveAttribute("aria-label", "$1,309.00")
   })
 }
+
+for (const platform of ["ios", "android"] as const) {
+  test(`a named spinner is a busy progress bar, an unnamed one is decorative, alike on both platforms (${platform})`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await openGallery(page, { platform, scheme: "light", screen: "progress" })
+    const named = page.getByTestId("spinner-default")
+    await expect(named).toHaveAttribute("role", "progressbar")
+    await expect(named).toHaveAttribute("aria-label", "Loading")
+    await expect(named).toHaveAttribute("aria-busy", "true")
+    const plain = page.getByTestId("spinner-plain")
+    await expect(plain).not.toHaveAttribute("role", "progressbar")
+    await expect(plain).not.toHaveAttribute("aria-label")
+  })
+}
