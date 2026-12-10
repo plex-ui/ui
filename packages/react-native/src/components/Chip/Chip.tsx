@@ -15,7 +15,7 @@ import { useTheme } from "../../theme/ThemeProvider"
 import { IconDefaultsProvider } from "../Icon/createIcon"
 import { MaterialArrowDropDown } from "../Icon/material"
 import { SegmentedControlRowContext } from "../SegmentedControl/SegmentedControl"
-import { Text, textStyle } from "../Text/Text"
+import { Text, TextColorProvider, textStyle } from "../Text/Text"
 
 export type ChipProps = {
   /** The label. Leave it out with an `icon` for a chip of the symbol alone, a circle named by `accessibilityLabel`. */
@@ -374,8 +374,9 @@ export function Chip({
       {children}
     </Text>
   )
+  // A chip is no span of the words around it: in a paragraph its label keeps its own face and limits of growth
   const body = (
-    <>
+    <TextColorProvider value={color}>
       {/* In a View: on the web the absolute layer paints over a bare (unpositioned) svg, never over a View */}
       {leading != null ? (
         <Animated.View style={lifts ? { opacity: labelLight } : null}>
@@ -407,7 +408,7 @@ export function Chip({
           </IconDefaultsProvider>
         </Animated.View>
       ) : null}
-    </>
+    </TextColorProvider>
   )
   const run = (value: Animated.Value, toValue: number, duration: number, delay = 0, easing = Easing.linear) => {
     value.stopAnimation()

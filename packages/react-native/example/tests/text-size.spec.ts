@@ -85,6 +85,12 @@ test("limits of growth hold: words in a limited text, a field's own, and a menu 
   const field = (testID: string) => page.getByTestId(testID).locator("input").evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
   expect(await field("limit-input")).toBeCloseTo(22.1, 1)
   expect(await field("fixed-input")).toBe(17)
+  // Words that keep their size: a chip in them grows as one alone (Codex on 0.196.1)
+  expect(await size("fixed-words")).toBe(17)
+  const chipLabel = (testID: string) => page.getByTestId(testID).getByText("Tag", { exact: true }).evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
+  const alone = await chipLabel("chip-alone")
+  expect(alone).toBeGreaterThan(17)
+  expect(await chipLabel("chip-in-fixed")).toBe(alone)
   // The bar's item keeps its size, the menu it opens grows with the text size
   const item = await page.getByText("More", { exact: true }).evaluate((element) => parseFloat(getComputedStyle(element).fontSize))
   await page.getByTestId("bar-menu-open").click()

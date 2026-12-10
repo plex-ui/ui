@@ -1688,6 +1688,11 @@ function TextLimitsProbe() {
       <Text testID="limit-outer" maxFontSizeMultiplier={1.3}>
         Outer <Text testID="limit-inner">inner</Text>
       </Text>
+      {/* A chip is no span of the words: in words that keep their size its label grows as one alone */}
+      <Text allowFontScaling={false} testID="fixed-words">
+        Fixed <Chip testID="chip-in-fixed">Tag</Chip>
+      </Text>
+      <Chip testID="chip-alone">Tag</Chip>
       <Input placeholder="Limited" maxFontSizeMultiplier={1.3} testID="limit-input" />
       <Input placeholder="Fixed" allowFontScaling={false} testID="fixed-input" />
       <Toolbar safeArea={false}>

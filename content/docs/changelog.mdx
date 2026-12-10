@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.196.2 (2026-12-10)
+
+### Fixed
+
+- **[`Text`](/react-native/components/text) in another's words** leaves the platform its own inheritance of `allowFontScaling` and `maxFontSizeMultiplier`, so a native text between them keeps its own limits. The words' limits still hold at the theme's text size. Codex's review of 0.196.1.
+- **[`Chip`](/react-native/components/chip) in a paragraph** is no span of its words: its label keeps its own face and grows as a chip alone, also where the words keep their size. Codex's review of 0.196.1.
+
+---
+
 ## @plexui/react-native 0.196.1 (2026-12-10)
 
 ### Fixed
