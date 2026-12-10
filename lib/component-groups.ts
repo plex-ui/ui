@@ -84,7 +84,8 @@ export const COMPONENT_GROUPS: readonly ComponentGroup[] = [
 
 /**
  * The groups of the React Native pages that have no React page (the others are in their React page's group): the
- * sheets with the overlays, the chip with the selection controls, the list and the text with the content.
+ * sheets with the overlays, the chip and the picture choice with the selection controls, the list and the text with the
+ * content.
  */
 export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> = {
   'action-sheet': 'overlays',
@@ -102,6 +103,7 @@ export const NATIVE_ONLY_GROUPS: Readonly<Record<string, ComponentGroup['id']>> 
   message: 'content',
   pager: 'navigation',
   'phone-input': 'text-input',
+  'picture-choice': 'selection',
   'progress-scale': 'feedback',
   reveal: 'feedback',
   'scroll-edge': 'navigation',
