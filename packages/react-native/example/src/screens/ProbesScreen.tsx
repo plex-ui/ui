@@ -1707,6 +1707,13 @@ function PictureChoiceProbe() {
         testID="icons-few"
         options={ICONS.slice(0, 3).map(({ value, label, color }) => ({ value, label, picture: <View style={{ flex: 1, backgroundColor: color }} /> }))}
       />
+      {/* A chosen value no option has: every option stays in the Tab order (Codex on 0.198.2) */}
+      <PictureChoice
+        aria-label="Missing icon"
+        value="gone"
+        testID="icons-missing"
+        options={ICONS.slice(0, 2).map(({ value, label, color }) => ({ value, label, picture: <View style={{ flex: 1, backgroundColor: color }} /> }))}
+      />
       <PictureChoice
         aria-label="Long icons"
         defaultValue="coral"

@@ -106,4 +106,7 @@ test("web: the options rove as a radio group's, one in the Tab order, the arrows
   await expect(page.getByTestId("icons-amber")).toBeFocused()
   await page.keyboard.press("ArrowLeft")
   await expect(page.getByTestId("icons-coral")).toHaveAttribute("aria-checked", "true")
+  // A chosen value no option has leaves them all in the Tab order (Codex on 0.198.2)
+  await expect(page.getByTestId("icons-missing-coral")).toHaveAttribute("tabindex", "0")
+  await expect(page.getByTestId("icons-missing-amber")).toHaveAttribute("tabindex", "0")
 })

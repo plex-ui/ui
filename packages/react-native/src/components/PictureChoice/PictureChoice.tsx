@@ -99,7 +99,10 @@ export function PictureChoice<T extends string = string>({ options, value: value
   }
   // On the web the options rove as a radio group's: one in the Tab order, the arrows move and choose, Space chooses
   const [registry] = useState<RadioGroupContext["items"]>(() => new Map())
-  const roving: RadioGroupContext = { value, select: (next) => choose(next as T), disabled: !!disabled, items: registry }
+  // A chosen value no enabled option has (one taken away, or turned off) leaves every enabled option in the Tab order,
+  // as while none is chosen, so the keyboard still reaches the group (Codex on 0.198.2)
+  const reachable = options.some((option) => option.value === value && !disabled && !option.disabled)
+  const roving: RadioGroupContext = { value: reachable ? value : undefined, select: (next) => choose(next as T), disabled: !!disabled, items: registry }
   const item = (option: PictureChoiceOption<T>) => {
     const selected = option.value === value
     const off = !!disabled || !!option.disabled
@@ -192,7 +195,9 @@ function AndroidRow<T extends string>({ items, theme, color, group, style }: Lay
   // The scroll view's own width and each option's (a long name widens its option past the tile)
   const [viewport, setViewport] = useState(0)
   const [widths, setWidths] = useState<Record<string, number>>({})
-  const onWidth = (value: string, width: number) => setWidths((was) => (was[value] === width ? was : { ...was, [value]: width }))
+  // A width within a point of the one kept is kept: the layout rounds an option's width to the pixels it lands on, which
+  // the gap moves, and a gap from the new width would move it back, round and round (Codex on 0.198.2)
+  const onWidth = (value: string, width: number) => setWidths((was) => (was[value] != null && Math.abs(was[value] - width) < 1 ? was : { ...was, [value]: width }))
   // Spread across the width where they fit at Telegram's gap, else 24 apart and scrolled
   const count = items.length
   const measured = items.every(({ option }) => widths[option.value] != null)

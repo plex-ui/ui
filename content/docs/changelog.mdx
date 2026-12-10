@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.198.3 (2026-12-10)
+
+### Fixed
+
+- **[`PictureChoice`](/react-native/components/picture-choice) on Android**: an option's width within a point of the one kept is kept. Its width rounded to the pixels it landed on could otherwise move the gap and back again, and the row drew over and over. Codex's review of 0.198.2.
+- **[`PictureChoice`](/react-native/components/picture-choice) on the web**: when the chosen value matches no enabled option, every enabled option stays in the Tab order, so the keyboard still reaches the group. This happens when the chosen option is taken away or turned off. Codex's review of 0.198.2.
+
+---
+
 ## @plexui/react-native 0.198.2 (2026-12-10)
 
 ### Fixed
