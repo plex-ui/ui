@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.196.4 (2026-12-10)
+
+### Fixed
+
+- **[`Text`](/react-native/components/text) under Metro's import transform** (`experimentalImportSupport`): the kit reads only React Native's text-ancestry export, not every lazy export at once. The old read could stop an iOS app from loading where a native module is missing. Codex's review of 0.196.3.
+
+---
+
 ## @plexui/react-native 0.196.3 (2026-12-10)
 
 ### Fixed

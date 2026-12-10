@@ -1,5 +1,4 @@
 import { createContext, useContext, useMemo, type Context, type ReactNode } from "react"
-import * as ReactNative from "react-native"
 import { Platform, StyleSheet, Text as RNText, type StyleProp, type TextProps as RNTextProps, type TextStyle } from "react-native"
 import { withAlpha } from "../../theme/material"
 import { useFixedTextSize, useTheme } from "../../theme/ThemeProvider"
@@ -83,8 +82,12 @@ type TextScaling = Pick<RNTextProps, "allowFontScaling" | "maxFontSizeMultiplier
 const TextScalingContext = createContext<TextScaling | null>(null)
 
 // Whether a Text stands right in another's words: React Native's own mark, which a View between them clears, as it ends
-// the platform's inheritance (Codex on 0.196.2). The web's port has none, so there the words' limits reach a view in them
-const IN_WORDS: Context<boolean> = (ReactNative as { unstable_TextAncestorContext?: Context<boolean> }).unstable_TextAncestorContext ?? createContext<boolean>(true)
+// the platform's inheritance (Codex on 0.196.2). The web's port has none, so there the words' limits reach a view in them.
+// Only that one is read: a namespace import reads every lazy export of React Native under Metro's import transform, and
+// one of them throws on iOS without its native module (Codex on 0.196.3)
+declare const require: (name: string) => unknown
+const IN_WORDS: Context<boolean> =
+  (require("react-native") as { unstable_TextAncestorContext?: Context<boolean> }).unstable_TextAncestorContext ?? createContext<boolean>(true)
 
 // A text inside a control (a button's label) takes the control's color unless it sets its own
 const TextColorContext = createContext<string | undefined>(undefined)
