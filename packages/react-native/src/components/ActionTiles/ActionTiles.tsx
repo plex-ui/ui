@@ -322,21 +322,25 @@ function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
 
 /**
  * A loading action's place in the tiles' shape: iOS's circle over its label's line (a bar in the middle of a box the
- * label's full line, so the row stands as tall as it will when loaded), Android's tile.
+ * label's full line at the theme's text size, so the row stands as tall as it will loaded with labels of a line; one
+ * that wraps to two lines grows it then, its words not known while loading), Android's tile, as tall as a loaded one at the text size.
  */
 function Placeholder({ metrics }: { metrics: ActionTilesMetrics }) {
+  // The label's line as the label sets it, grown with the theme's text size (a tile grows by as much)
+  const growth = useTheme().lineGrowth(metrics.labelLine)
+  const line = metrics.labelLine + growth
   if (metrics.shape === "tile") {
     return (
       <View style={styles.shared}>
-        <Skeleton height={metrics.height} style={{ borderRadius: metrics.radius }} />
+        <Skeleton height={metrics.height + growth} style={{ borderRadius: metrics.radius }} />
       </View>
     )
   }
   return (
     <View style={[styles.tile, pitched(metrics), { minWidth: metrics.height }]}>
       <Skeleton circle width={metrics.height} height={metrics.height} />
-      <View style={{ marginTop: metrics.labelGap, height: metrics.labelLine, justifyContent: "center" }}>
-        <Skeleton width={metrics.height} height={metrics.labelLine * 0.6} />
+      <View style={{ marginTop: metrics.labelGap, height: line, justifyContent: "center" }}>
+        <Skeleton width={metrics.height} height={line * 0.6} />
       </View>
     </View>
   )

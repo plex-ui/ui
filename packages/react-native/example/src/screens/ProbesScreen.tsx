@@ -114,6 +114,10 @@ function FooterCountProbe() {
         <FieldNote testID="field-note-success">
           <FieldSuccess>4/6 photos added</FieldSuccess>
         </FieldNote>
+        {/* A result at the line's end is the action's own: it keeps its type */}
+        <FieldNote action={<FieldSuccess>Synced</FieldSuccess>} testID="field-note-action-success">
+          2 of 6 added
+        </FieldNote>
       </View>
       <Button variant="soft" color="secondary" onPress={() => setNested(true)} testID="mount-nested-theme">
         Mount a nested theme
@@ -2695,6 +2699,17 @@ function ActionTilesProbe() {
       </ThemeProvider>
       {/* Loading: each place in the tiles' own shape, and the measures a screen of its own reads */}
       <ActionTiles testID="tiles-loading" loading items={["one", "two", "three"].map((key) => ({ key, label: "" }))} />
+      {/* At a larger text size, loading and loaded: the label's line grows, and the placeholder's with it */}
+      <ThemeProvider textScale={1.5}>
+        <ActionTiles testID="tiles-loading-scaled" loading items={["one", "two"].map((key) => ({ key, label: "" }))} />
+        <ActionTiles
+          testID="tiles-loaded-scaled"
+          items={[
+            { key: "message", label: "Chat", icon: <Chat /> },
+            { key: "call", label: "Call", icon: <Phone /> },
+          ]}
+        />
+      </ThemeProvider>
       <TilesMetricsLine />
       <Text testID="tiles-pressed">{pressed.join(" ")}</Text>
     </View>

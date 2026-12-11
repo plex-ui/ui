@@ -511,6 +511,11 @@ for (const platform of ["ios", "android"] as const) {
     const loadedRow = (await page.getByTestId("tiles-rtl").boundingBox())!
     expect(loadingRow.height).toBeCloseTo(loadedRow.height, 1)
     if (!android) expect(loadingRow.height).toBeCloseTo(72, 1)
+    // And at a larger text size, the placeholder's line growing as the label's
+    const loadingScaled = (await page.getByTestId("tiles-loading-scaled").boundingBox())!
+    const loadedScaled = (await page.getByTestId("tiles-loaded-scaled").boundingBox())!
+    expect(loadingScaled.height).toBeCloseTo(loadedScaled.height, 1)
+    if (!android) expect(loadedScaled.height).toBeGreaterThan(72 + 2)
   })
 
   /**
@@ -7490,6 +7495,7 @@ for (const platform of ["ios", "android"] as const) {
     const size = (testID: string, words: string) => page.getByTestId(testID).getByText(words, { exact: true }).evaluate((node) => getComputedStyle(node).fontSize)
     expect(await size("field-note-success", "4/6 photos added")).toBe(platform === "ios" ? "13px" : "14px")
     expect(await size("foot-count-success", "Looks good")).toBe(platform === "ios" ? "15px" : "14px")
+    expect(await size("field-note-action-success", "Synced")).toBe(platform === "ios" ? "15px" : "14px")
     expect((await box(page, "field-note-success")).height).toBeCloseTo(platform === "ios" ? 8 + 16 : 11 + 18, 0)
   })
 }

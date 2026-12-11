@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.199.2 (2026-12-11)
+
+### Fixed
+
+- **[`ActionTiles`](/react-native/components/action-tiles) loading at a larger text size**: the placeholder now grows as a loaded tile does. This covers iOS's label line under the circle and Android's whole tile, so the row keeps its height there too. A label that wraps to two lines still grows the row when it loads, since its words aren't known while loading. Codex's review of 0.199.1.
+- **[`FieldNote`](/react-native/components/field)'s `action`**: a [FieldSuccess](/react-native/components/field) at the line's end keeps its own type. Only a FieldSuccess in the note's words takes the note's type and line. Codex's review of 0.199.1.
+
+---
+
 ## @plexui/react-native 0.199.1 (2026-12-11)
 
 ### Fixed

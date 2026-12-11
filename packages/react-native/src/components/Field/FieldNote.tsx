@@ -4,7 +4,6 @@ import { cssBox } from "../../internal/cssBox"
 import { FooterLine } from "../../internal/footerLine"
 import { androidGray, dangerText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
-import { FieldSuccessLineContext } from "./FieldSuccess"
 
 export type FieldNoteProps = {
   /** What the line says: a note on how the content stands (`"4/6 photos added"`), or a FieldSuccess for its result. */
@@ -35,18 +34,17 @@ export function FieldNote({ children, error = false, action, style, nativeID, te
     ? dangerText(theme)
     : theme.color("--field-error-color", theme.color("--color-text-danger-outline", theme.color("--color-text-danger")))
   return (
-    <FieldSuccessLineContext.Provider value={type}>
-      <FooterLine
-        said={children}
-        error={error}
-        action={action}
-        type={type}
-        color={error ? danger : theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
-        actionColor={theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
-        style={[{ paddingTop: top }, style]}
-        nativeID={nativeID}
-        testID={testID}
-      />
-    </FieldSuccessLineContext.Provider>
+    <FooterLine
+      said={children}
+      error={error}
+      action={action}
+      type={type}
+      successLine={type}
+      color={error ? danger : theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
+      actionColor={theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
+      style={[{ paddingTop: top }, style]}
+      nativeID={nativeID}
+      testID={testID}
+    />
   )
 }
