@@ -521,6 +521,11 @@ for (const platform of ["ios", "android"] as const) {
     const loadedTall = (await page.getByTestId("tiles-loaded-tall").boundingBox())!
     expect(loadingTall.height).toBeCloseTo(loadedTall.height, 1)
     if (android) expect(loadedTall.height).toBeCloseTo(64, 1)
+    // A smaller text size: the line shrinks, loading as loaded (a brand's 52 tile on Android holds its 52)
+    const loadingSmall = (await page.getByTestId("tiles-loading-small").boundingBox())!
+    const loadedSmall = (await page.getByTestId("tiles-loaded-small").boundingBox())!
+    expect(loadingSmall.height).toBeCloseTo(loadedSmall.height, 1)
+    expect(loadedSmall.height).toBeLessThan(android ? 54 - 1 : 72 - 1)
   })
 
   /**

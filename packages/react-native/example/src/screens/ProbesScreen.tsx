@@ -2721,6 +2721,17 @@ function ActionTilesProbe() {
           />
         </ThemeProvider>
       </ThemeProvider>
+      {/* A smaller text size under a brand's shorter Android tile (52): the label's line shrinks, loading or loaded */}
+      <ThemeProvider textScale={0.8} brand={{ tokens: { "--action-tiles-tile-height": "52px" } }}>
+        <ActionTiles testID="tiles-loading-small" loading items={["one", "two"].map((key) => ({ key, label: "" }))} />
+        <ActionTiles
+          testID="tiles-loaded-small"
+          items={[
+            { key: "message", label: "Chat", icon: <Chat /> },
+            { key: "call", label: "Call", icon: <Phone /> },
+          ]}
+        />
+      </ThemeProvider>
       <TilesMetricsLine />
       <Text testID="tiles-pressed">{pressed.join(" ")}</Text>
     </View>
