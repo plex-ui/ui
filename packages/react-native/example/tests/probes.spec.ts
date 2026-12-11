@@ -506,6 +506,11 @@ for (const platform of ["ios", "android"] as const) {
       else expect(place.width).toBeCloseTo(50, 0)
     }
     await expect(page.getByTestId("tiles-loading")).toHaveAttribute("aria-busy", "true")
+    // A loading row as tall as a loaded one: iOS's bar in the middle of the label's full line (50 + 6 + 16)
+    const loadingRow = (await page.getByTestId("tiles-loading").boundingBox())!
+    const loadedRow = (await page.getByTestId("tiles-rtl").boundingBox())!
+    expect(loadingRow.height).toBeCloseTo(loadedRow.height, 1)
+    if (!android) expect(loadingRow.height).toBeCloseTo(72, 1)
   })
 
   /**
@@ -7478,6 +7483,14 @@ for (const platform of ["ios", "android"] as const) {
     const success = page.getByTestId("field-note-success")
     expect(await success.locator("svg").count()).toBeGreaterThan(0)
     await expect(success).toContainText("4/6 photos added")
+    // A result in the note's type and line (iOS 13/16, Android 14/18), its check and color its own: the line keeps
+    // its height when the note turns into it; under a list's footer it keeps its own 15/20 on iOS
+    const result = await leafBox(page, "field-note-success", "4/6 photos added")
+    expect(result.height).toBeCloseTo(platform === "ios" ? 16 : 18, 0)
+    const size = (testID: string, words: string) => page.getByTestId(testID).getByText(words, { exact: true }).evaluate((node) => getComputedStyle(node).fontSize)
+    expect(await size("field-note-success", "4/6 photos added")).toBe(platform === "ios" ? "13px" : "14px")
+    expect(await size("foot-count-success", "Looks good")).toBe(platform === "ios" ? "15px" : "14px")
+    expect((await box(page, "field-note-success")).height).toBeCloseTo(platform === "ios" ? 8 + 16 : 11 + 18, 0)
   })
 }
 

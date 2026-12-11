@@ -7,6 +7,15 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.199.1 (2026-12-11)
+
+### Fixed
+
+- **[`ActionTiles`](/react-native/components/action-tiles) loading on iOS**: a loading row is now as tall as a loaded one (72 at 50pt buttons and a 16pt label line, not 68.8). The placeholder's label bar now stands in the middle of a box the full height of the label's line. Android's tiles already matched. Asked for by a teammate.
+- **[`FieldSuccess`](/react-native/components/field) in a [`FieldNote`](/react-native/components/field)**: it now takes the note's type and line (13/16 on iOS) and adds only its check and its color. A note that turns into its result keeps its height and the size of its words. Before, the result was set at its own 15/20, so a two-line note grew from 40 to 48. Under a field it keeps 15/20 and its `--field-success-*` tokens. Android was already 14/18 in both. Asked for by a teammate.
+
+---
+
 ## @plexui/react-native 0.199.0 (2026-12-11)
 
 ### Added

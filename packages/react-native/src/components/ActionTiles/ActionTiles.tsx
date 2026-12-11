@@ -320,7 +320,10 @@ function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
   )
 }
 
-/** A loading action's place in the tiles' shape: iOS's circle over its label's line, Android's tile. */
+/**
+ * A loading action's place in the tiles' shape: iOS's circle over its label's line (a bar in the middle of a box the
+ * label's full line, so the row stands as tall as it will when loaded), Android's tile.
+ */
 function Placeholder({ metrics }: { metrics: ActionTilesMetrics }) {
   if (metrics.shape === "tile") {
     return (
@@ -332,7 +335,7 @@ function Placeholder({ metrics }: { metrics: ActionTilesMetrics }) {
   return (
     <View style={[styles.tile, pitched(metrics), { minWidth: metrics.height }]}>
       <Skeleton circle width={metrics.height} height={metrics.height} />
-      <View style={{ marginTop: metrics.labelGap + metrics.labelLine * 0.2 }}>
+      <View style={{ marginTop: metrics.labelGap, height: metrics.labelLine, justifyContent: "center" }}>
         <Skeleton width={metrics.height} height={metrics.labelLine * 0.6} />
       </View>
     </View>

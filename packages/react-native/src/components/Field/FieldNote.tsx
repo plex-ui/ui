@@ -4,6 +4,7 @@ import { cssBox } from "../../internal/cssBox"
 import { FooterLine } from "../../internal/footerLine"
 import { androidGray, dangerText } from "../../theme/material"
 import { useTheme } from "../../theme/ThemeProvider"
+import { FieldSuccessLineContext } from "./FieldSuccess"
 
 export type FieldNoteProps = {
   /** What the line says: a note on how the content stands (`"4/6 photos added"`), or a FieldSuccess for its result. */
@@ -21,7 +22,8 @@ export type FieldNoteProps = {
 /**
  * A line under content that is not a field or a list's rows (a grid of photos, a section of chips), as List draws its
  * footer: iOS 13/16 in the secondary label 8 under the content (`--field-group-footer-*`), Android 14/18, 11 under it. A
- * FieldSuccess child is the content's result, `error` its error, and `action` a count at the line's end.
+ * FieldSuccess child is the content's result, in the note's type and line (its check and color its own, the line's
+ * height kept), `error` its error, and `action` a count at the line's end.
  */
 export function FieldNote({ children, error = false, action, style, nativeID, testID }: FieldNoteProps) {
   const theme = useTheme()
@@ -33,16 +35,18 @@ export function FieldNote({ children, error = false, action, style, nativeID, te
     ? dangerText(theme)
     : theme.color("--field-error-color", theme.color("--color-text-danger-outline", theme.color("--color-text-danger")))
   return (
-    <FooterLine
-      said={children}
-      error={error}
-      action={action}
-      type={type}
-      color={error ? danger : theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
-      actionColor={theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
-      style={[{ paddingTop: top }, style]}
-      nativeID={nativeID}
-      testID={testID}
-    />
+    <FieldSuccessLineContext.Provider value={type}>
+      <FooterLine
+        said={children}
+        error={error}
+        action={action}
+        type={type}
+        color={error ? danger : theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
+        actionColor={theme.isAndroid ? androidGray(theme, "footer") : theme.colors.labelSecondary}
+        style={[{ paddingTop: top }, style]}
+        nativeID={nativeID}
+        testID={testID}
+      />
+    </FieldSuccessLineContext.Provider>
   )
 }

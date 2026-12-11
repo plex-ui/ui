@@ -223,7 +223,7 @@ const [accepted, setAccepted] = useState(true)
 
 ### FieldNote
 
-A line under content that is not a field or a list's rows, such as a grid of photos or a section of chips. It is drawn as a `List` footer: iOS 13/16 in the secondary label, 8 under the content (`--field-group-footer-*`); Android 14/18, 11 under it. Its sides are yours (the content's text line, through `style`).
+A line under content that is not a field or a list's rows, such as a grid of photos or a section of chips. It is drawn as a `List` footer: iOS 13/16 in the secondary label, 8 under the content (`--field-group-footer-*`); Android 14/18, 11 under it. Its sides are yours (the content's text line, through `style`). A `FieldSuccess` in it takes the note's type and line and adds only its check and its color, so a note that turns into its result keeps its height.
 
 <PropsTable data={[
   { prop: "children", type: "ReactNode", description: "What the line says about the content (\"4/6 photos added\"), or a FieldSuccess for its result" },
