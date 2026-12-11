@@ -2538,11 +2538,13 @@ function ActionsSideLine({ testID }: { testID: string }) {
 
 /**
  * A sheet's hero under a brand's step (20 on each platform, past iOS's 4 and Android's 16): the description further
- * under the title's words than its own lines are apart; and the kit's, as it was.
+ * under the title's words than its own lines are apart; and the kit's, as it was. Under the same step, the hero's own
+ * in its place: 30, and 0 (the platform's gap again).
  */
 function HeroStepProbe() {
-  const [open, setOpen] = useState<false | "plain" | "step">(false)
-  const sheet = (which: "plain" | "step") => (
+  type Which = "plain" | "step" | "own" | "none"
+  const [open, setOpen] = useState<false | Which>(false)
+  const sheet = (which: Which) => (
     <BottomSheet
       open={open === which}
       onOpenChange={(next) => setOpen(next ? which : false)}
@@ -2552,16 +2554,26 @@ function HeroStepProbe() {
       <Text>Threads count their answers under each message.</Text>
     </BottomSheet>
   )
+  const step = { "--title-description-step": "20px", "--title-description-step-android": "20px" }
+  const hero = (px: string) => ({ ...step, "--bottom-sheet-hero-title-description-step": px, "--bottom-sheet-hero-title-description-step-android": px })
   return (
-    <View style={{ flexDirection: "row", gap: 8 }}>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
       <Button size="sm" color="secondary" variant="soft" onPress={() => setOpen("plain")} testID="open-hero-step-plain">
         Hero gap
       </Button>
       <Button size="sm" color="secondary" variant="soft" onPress={() => setOpen("step")} testID="open-hero-step">
         Hero step
       </Button>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setOpen("own")} testID="open-hero-step-own">
+        Hero's own
+      </Button>
+      <Button size="sm" color="secondary" variant="soft" onPress={() => setOpen("none")} testID="open-hero-step-none">
+        Hero's 0
+      </Button>
       {sheet("plain")}
-      <ThemeProvider brand={{ tokens: { "--title-description-step": "20px", "--title-description-step-android": "20px" } }}>{sheet("step")}</ThemeProvider>
+      <ThemeProvider brand={{ tokens: step }}>{sheet("step")}</ThemeProvider>
+      <ThemeProvider brand={{ tokens: hero("30px") }}>{sheet("own")}</ThemeProvider>
+      <ThemeProvider brand={{ tokens: hero("0px") }}>{sheet("none")}</ThemeProvider>
     </View>
   )
 }

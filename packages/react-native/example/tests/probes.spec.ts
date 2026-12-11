@@ -581,7 +581,7 @@ for (const platform of ["ios", "android"] as const) {
     expect(kitLineSm.gap).toBeCloseTo(gapSm({ fontSize: 40, lineHeight: 34 }), 1)
   })
 
-  test(`a sheet hero's description stands under its title by titleDescriptionGap, a brand's step past the platform's own (${platform})`, async ({ page }) => {
+  test(`a sheet hero's description stands under its title by titleDescriptionGap, a brand's step past the platform's own, the hero's own in its place (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     const gap = async (which: string, opener: string) => {
       await page.getByTestId(opener).scrollIntoViewIfNeeded()
@@ -603,6 +603,9 @@ for (const platform of ["ios", "android"] as const) {
     const third = (value: number) => Math.ceil(value * 3 - 1e-6) / 3
     const [title, description] = platform === "ios" ? [{ fontSize: 28, lineHeight: 34 }, { fontSize: 17, lineHeight: 22 }] : [{ fontSize: 24, lineHeight: 32 }, { fontSize: 14, lineHeight: 20 }]
     expect(await gap("hero-step-step", "open-hero-step")).toBeCloseTo(third(half(description) - half(title) + 20), 1)
+    // The hero's own step in the platform's place, under the same 20: 30 further, 0 the platform's gap again
+    expect(await gap("hero-step-own", "open-hero-step-own")).toBeCloseTo(third(half(description) - half(title) + 30), 1)
+    expect(await gap("hero-step-none", "open-hero-step-none")).toBeCloseTo(platform === "ios" ? 4 : 16, 1)
   })
 
   test(`a card's metrics give a screen the card's corner on the platform, a brand's when it sets one (${platform})`, async ({ page }) => {

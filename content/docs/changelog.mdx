@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.199.0 (2026-12-11)
+
+### Added
+
+- **[`BottomSheet`](/react-native/components/bottom-sheet)'s hero has a step of its own**: `--bottom-sheet-hero-title-description-step` on iOS and `--bottom-sheet-hero-title-description-step-android` on Android. It takes the platform's step's place (`--title-description-step`) between the hero's title and its description, and only there: a list row, a card and the sheet's content keep the page's step. It is unset by default, so the hero is as it was. Use it when the hero's title is on a line of the app's own, looser than the kit's, whose lines would otherwise stand further apart than its last line from the description. Asked for by a teammate.
+
+---
+
 ## @plexui/react-native 0.198.4 (2026-12-10)
 
 ### Fixed

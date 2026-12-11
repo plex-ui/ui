@@ -65,7 +65,11 @@ export type BottomSheetHero = {
   iconSize?: "platform" | "large"
   /** The sheet's title, large and centered under the symbol (at the start with `align="leading"`). */
   title: ReactNode
-  /** A line or two under the title. */
+  /**
+   * A line or two under the title (4pt on iOS, 16dp on Android), its words as far under the title's as its own lines
+   * are apart and further by the platform's step a brand sets (`--title-description-step`), or by the hero's own in
+   * its place (`--bottom-sheet-hero-title-description-step`, `-android`) for a title on a line of the app's own.
+   */
   description?: ReactNode
   /** The symbol's color. @default "accent" */
   tone?: BottomSheetHeroTone
@@ -2049,7 +2053,10 @@ function SheetHero({
   const mark = theme.length("--bottom-sheet-hero-media-icon-size")
   // The title's line (iOS `--bottom-sheet-hero-title-*`, 28/34; Material's headline small, 24/32) and the description's;
   // the description under it as the platform sets it (iOS 4, Android 16) and as far under the title's words as its own
-  // lines are apart at least, further by the platform's step a brand sets (titleDescriptionGap)
+  // lines are apart at least, further by the platform's step a brand sets (titleDescriptionGap), or by the hero's own
+  // in its place (`--bottom-sheet-hero-title-description-step`, `-android`), for a title the app sets on a looser line
+  // than the kit's, whose lines only the app knows stand further apart; the sheet's content keeps the page's step
+  const heroStep = theme.length(android ? "--bottom-sheet-hero-title-description-step-android" : "--bottom-sheet-hero-title-description-step", NaN)
   const titleLine = android
     ? { fontSize: 24, lineHeight: 32 }
     : { fontSize: theme.length("--bottom-sheet-hero-title-font-size", 28), lineHeight: theme.length("--bottom-sheet-hero-title-line-height", 34) }
@@ -2127,7 +2134,7 @@ function SheetHero({
         <Text
           align={align}
           color={android ? m.onSurfaceVariant : theme.colors.labelSecondary}
-          style={{ ...descriptionLine, marginTop: titleDescriptionGap(theme, titleLine, descriptionLine, android ? 16 : 4) }}
+          style={{ ...descriptionLine, marginTop: titleDescriptionGap(theme, titleLine, descriptionLine, android ? 16 : 4, Number.isNaN(heroStep) ? undefined : heroStep) }}
         >
           {hero.description}
         </Text>

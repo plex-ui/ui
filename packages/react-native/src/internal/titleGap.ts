@@ -33,11 +33,12 @@ export const titleStepToken = (theme: Theme) => (theme.isAndroid ? "--title-desc
  * as the content areas of a text range measure them), and further by the platform's step (`--title-description-step`,
  * `--title-description-step-android`, 0 on each) when a brand sets one. A larger title over a smaller description has
  * less room under its words than the description has between its lines, so a pair whose line boxes touch reads as one
- * block; any brand size the tokens set is held to it the same way.
+ * block; any brand size the tokens set is held to it the same way. `step` is a pair's own step in the platform's
+ * place (a sheet hero's, `--bottom-sheet-hero-title-description-step`).
  */
-export function titleDescriptionGap(theme: Theme, title: TextLine, description: TextLine, own?: number) {
+export function titleDescriptionGap(theme: Theme, title: TextLine, description: TextLine, own?: number, step?: number) {
   const gap = own ?? theme.length(titleGapToken(theme), 2)
-  return Math.max(gap, ceilThird(halfLeading(description) - halfLeading(title) + theme.length(titleStepToken(theme), 0)))
+  return Math.max(gap, ceilThird(halfLeading(description) - halfLeading(title) + (step ?? theme.length(titleStepToken(theme), 0))))
 }
 
 /**
