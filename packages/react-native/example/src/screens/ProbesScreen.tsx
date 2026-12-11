@@ -4,7 +4,7 @@ import anna from "../../assets/people/anna.jpg"
 import { setToastPlacement, useToastPlacement } from "../toastPlacement"
 import mia from "../../assets/people/mia.jpg"
 import Svg, { Circle } from "react-native-svg"
-import { PictureChoice, ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useSheetSide, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
+import { PictureChoice, TextLink, ActionSheet, ActionTiles, useActionTilesMetrics, useSheetScrim, robotoFonts, createTheme, Alert, Attachment, AttachmentGroup, CommentPin, ReactionChip, MentionList, Textarea, ImageViewer, IntroHeader, ProgressSteps, cardMetrics, ContextMenu, pageControlMetrics, Avatar, AvatarGroup, AvatarStrip, Badge, BottomActions, BottomSheet, Button, Card, useCardMetrics, Checkbox, RadioGroup, Chip, Composer, ConversationList, DatePicker, Dialog, ElasticScrollView, Field, InputGroup, EmojiKeyboard, EmptyMessage, FieldNote, FieldSuccess, IconButton, Input, List, ListItem, OTPInput, Pager, ListStack, Menu, Message, NavigationButton, OverlayRestore, PageControl, ScrollEdge, SegmentedControl, Spoiler, SectionHeading, Select, Skeleton, Slider, Switch, SystemKeyboard, TabBar, Text, ThemeProvider, Tip, Toolbar, Tooltip, useToolbarMetrics, useBottomActionsMetrics, usePageMetrics, useListMetrics, useChipMetrics, useComposerMetrics, SCROLL_EDGE, useTabBarMetrics, useKeyboardInset, useSheetBounds, useSheetInset, useSheetScroll, useSheetSide, useTipSpotlightScrim, useTheme, toast, FloatingLabelInput, TextField, LoadingIndicator, type DialogAccuracy, type DialogPermission } from "@plexui/react-native"
 import { SafeAreaInsetsContext } from "react-native-safe-area-context"
 import TablerFlameFilled from "@plexui/react-native/icons/tabler/FlameFilled"
 import { Bell, Bolt, Chat, MapPin, CheckCircle, Clip, DotsHorizontal, EditPencil, Filter, Folder, Heart, Home, Keyboard, Phone, RemoveTrash, Search, SettingsCog, Share, SimpleSmile, ThumbDown, ThumbUp, VerifiedFilled, VideoGrid } from "@plexui/react-native/icons"
@@ -90,6 +90,15 @@ function KeyboardProbe({ kind }: { kind: KeyProbeKind }) {
       {kind === "mirror-hidden" ? <SystemKeyboard mode="hidden" /> : null}
       <SystemKeyboard oneTimeCode={kind === "code" ? "482913" : undefined} mirror={mirror} rise={kind !== "standing"} />
     </View>
+  )
+}
+
+/** An inline link held down: its press layer behind the words while held, on the web too (react-native-web's Text). */
+function TextLinkPressProbe() {
+  return (
+    <Text testID="text-link-press-line">
+      Read the <TextLink onPress={() => {}} testID="text-link-press">community guidelines</TextLink> before you post.
+    </Text>
   )
 }
 
@@ -1551,6 +1560,7 @@ function LateProbes() {
   return (
     <>
       <ComposerSheetInsetProbe />
+      <TextLinkPressProbe />
       <FooterCountProbe />
       <ComposerAttachmentProbe />
       <AttachmentProbe />

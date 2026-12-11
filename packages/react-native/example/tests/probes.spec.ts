@@ -7449,6 +7449,29 @@ const showLateProbes = async (page: Page) => {
 }
 
 for (const platform of ["ios", "android"] as const) {
+  test(`an inline link held down on the web draws its press layer behind its words, gone when let go (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await showLateProbes(page)
+    const link = page.getByTestId("text-link-press")
+    await link.scrollIntoViewIfNeeded()
+    const fill = () => link.evaluate((node) => getComputedStyle(node).backgroundColor)
+    const clear = await fill()
+    const at = (await link.boundingBox())!
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(160)
+    const held = await fill()
+    expect(held).not.toBe(clear)
+    await page.mouse.up()
+    await expect.poll(fill).toBe(clear)
+    // Held and dragged off the words: the press ends
+    await page.mouse.down()
+    await expect.poll(fill).not.toBe(clear)
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height + 40)
+    await expect.poll(fill).toBe(clear)
+    await page.mouse.up()
+  })
+
   test(`a count stands at the end of the line under a section, what the section says at its start (${platform})`, async ({ page }) => {
     await openGallery(page, { platform, scheme: "light", screen: "probes" })
     await showLateProbes(page)

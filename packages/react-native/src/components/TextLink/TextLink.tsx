@@ -94,6 +94,21 @@ export function TextLink({ children, href, primary = false, underline = !primary
   const actionable = href != null || onPress != null
   // iOS's own Text highlights a press (as UITextView's links); elsewhere the press layer of a row
   const highlight = theme.isIOS && !web ? null : pressed ? { backgroundColor: controlHighlight(theme.scheme) } : null
+  // react-native-web's Text never calls onPressIn and onPressOut: the web holds the press by the pointer's own events,
+  // the main button's down, ended by its up, a cancel (a touch that scrolls) or the pointer leaving the words
+  const release = () => setPressed(false)
+  const held = !actionable
+    ? null
+    : web
+      ? ({
+          onPointerDown: (event: { button?: number }) => {
+            if ((event.button ?? 0) === 0) setPressed(true)
+          },
+          onPointerUp: release,
+          onPointerCancel: release,
+          onPointerLeave: release,
+        } as object)
+      : { onPressIn: () => setPressed(true), onPressOut: release }
   return (
     <RNText
       {...anchor}
@@ -101,8 +116,7 @@ export function TextLink({ children, href, primary = false, underline = !primary
       accessibilityLabel={accessibilityLabel}
       testID={testID}
       onPress={actionable ? press : undefined}
-      onPressIn={actionable ? () => setPressed(true) : undefined}
-      onPressOut={actionable ? () => setPressed(false) : undefined}
+      {...held}
       style={[
         primary ? { color: theme.color("--link-primary-text-color", theme.colors.textAccent) } : null,
         underline ? { textDecorationLine: "underline" } : null,

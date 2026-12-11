@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.199.5 (2026-12-11)
+
+### Fixed
+
+- **[`TextLink`](/react-native/components/text-link) in running text on the web**: a link held down now draws its press layer behind its words, as the page says. Before, it drew nothing. react-native-web's [`Text`](/react-native/components/text) never calls `onPressIn` and `onPressOut`, so on the web the link holds its press by the pointer's own events instead. The main button's down starts it. An up, a cancel (a touch that scrolls) or the pointer leaving the words ends it. On a phone nothing changes. Asked for by a teammate.
+
+---
+
 ## @plexui/react-native 0.199.4 (2026-12-11)
 
 ### Fixed
