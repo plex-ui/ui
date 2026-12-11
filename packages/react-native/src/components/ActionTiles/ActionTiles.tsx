@@ -326,13 +326,14 @@ function AndroidTile({ item, look }: { item: ActionTile; look: Look }) {
  * that wraps to two lines grows it then, its words not known while loading), Android's tile, as tall as a loaded one at the text size.
  */
 function Placeholder({ metrics }: { metrics: ActionTilesMetrics }) {
-  // The label's line as the label sets it, grown with the theme's text size (a tile grows by as much)
+  // The label's line as the label sets it, grown with the theme's text size
   const growth = useTheme().lineGrowth(metrics.labelLine)
   const line = metrics.labelLine + growth
   if (metrics.shape === "tile") {
     return (
       <View style={styles.shared}>
-        <Skeleton height={metrics.height + growth} style={{ borderRadius: metrics.radius }} />
+        {/* As a loaded tile: at least its height, Telegram's 54 growing with the label's line past it */}
+        <Skeleton height={Math.max(metrics.height, ANDROID_TILE.height + growth)} style={{ borderRadius: metrics.radius }} />
       </View>
     )
   }

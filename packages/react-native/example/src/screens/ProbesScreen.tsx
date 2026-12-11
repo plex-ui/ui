@@ -2709,6 +2709,17 @@ function ActionTilesProbe() {
             { key: "call", label: "Call", icon: <Phone /> },
           ]}
         />
+        {/* A brand's taller Android tile (64): its height takes the label's growth, loading or loaded */}
+        <ThemeProvider brand={{ tokens: { "--action-tiles-tile-height": "64px" } }}>
+          <ActionTiles testID="tiles-loading-tall" loading items={["one", "two"].map((key) => ({ key, label: "" }))} />
+          <ActionTiles
+            testID="tiles-loaded-tall"
+            items={[
+              { key: "message", label: "Chat", icon: <Chat /> },
+              { key: "call", label: "Call", icon: <Phone /> },
+            ]}
+          />
+        </ThemeProvider>
       </ThemeProvider>
       <TilesMetricsLine />
       <Text testID="tiles-pressed">{pressed.join(" ")}</Text>

@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.199.3 (2026-12-11)
+
+### Fixed
+
+- **[`ActionTiles`](/react-native/components/action-tiles) loading on Android with a brand's tile height**: the placeholder now follows a loaded tile's own rule. It is at least `--action-tiles-tile-height`, and Telegram's 54 grows with the label's line past it. A taller tile (64) at a larger text size stays 64 while loading, where 0.199.2 made it 71. Codex's review of 0.199.2.
+
+---
+
 ## @plexui/react-native 0.199.2 (2026-12-11)
 
 ### Fixed

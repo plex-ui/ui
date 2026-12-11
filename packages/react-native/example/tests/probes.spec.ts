@@ -516,6 +516,11 @@ for (const platform of ["ios", "android"] as const) {
     const loadedScaled = (await page.getByTestId("tiles-loaded-scaled").boundingBox())!
     expect(loadingScaled.height).toBeCloseTo(loadedScaled.height, 1)
     if (!android) expect(loadedScaled.height).toBeGreaterThan(72 + 2)
+    // A brand's taller Android tile takes the growth: 64 loading and loaded
+    const loadingTall = (await page.getByTestId("tiles-loading-tall").boundingBox())!
+    const loadedTall = (await page.getByTestId("tiles-loaded-tall").boundingBox())!
+    expect(loadingTall.height).toBeCloseTo(loadedTall.height, 1)
+    if (android) expect(loadedTall.height).toBeCloseTo(64, 1)
   })
 
   /**
