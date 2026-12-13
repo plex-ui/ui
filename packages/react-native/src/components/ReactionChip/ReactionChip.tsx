@@ -2,7 +2,7 @@ import { createContext, useContext, type ReactNode } from "react"
 import { Text as RNText, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native"
 import EmojiAdd from "../../icons/plex/EmojiAdd"
 import { useTheme } from "../../theme/ThemeProvider"
-import { Button, ButtonMetricsContext, buttonMetrics, type ButtonProps } from "../Button/Button"
+import { Button, ButtonMetricsContext, GrayOutlineContext, buttonMetrics, type ButtonProps } from "../Button/Button"
 import { formatReactionCount } from "../Message/reactions"
 import { Tooltip } from "../Tooltip/Tooltip"
 
@@ -53,9 +53,9 @@ function reachOf(theme: ReturnType<typeof useTheme>, height: number, gap: number
 
 /**
  * An emoji people answered with, once with how many gave it, as @plexui/ui's ReactionChip: the phone's small Button,
- * outlined (iOS's Gray button, as iOS has no outlined one), in the accent where one's own is among them. A press adds
- * one's own or takes it back; a long press shows who gave it, as a tooltip. In a `ReactionChip.Group` with an `Add`
- * at its end.
+ * outlined (on iOS a gray capsule, iOS's Gray button, as a reaction is there: GrayOutlineContext), in the accent where
+ * one's own is among them. A press adds one's own or takes it back; a long press shows who gave it, as a tooltip. In a
+ * `ReactionChip.Group` with an `Add` at its end.
  */
 export function ReactionChip({ emoji, count, pressed = false, onPressedChange, onPress, people, size, accessibilityLabel, ...rest }: ReactionChipProps) {
   const theme = useTheme()
@@ -79,26 +79,28 @@ export function ReactionChip({ emoji, count, pressed = false, onPressedChange, o
   return (
     // The measures round the tooltip: it hands its long press to the Button, its own child
     <ButtonMetricsContext.Provider value={telegram ? ANDROID_CHIP : null}>
-      <Tooltip content={names ?? null}>
-        <Button
-          hitSlop={reachOf(theme, metrics.height, group.gap)}
-          {...rest}
-          {...({ "aria-pressed": pressed } as object)}
-          color={pressed ? "accent" : "secondary"}
-          variant="outline"
-          pill
-          selected={pressed}
-          size={step}
-          accessibilityLabel={label}
-          onPress={(event: GestureResponderEvent) => {
-            onPress?.(event)
-            onPressedChange?.(!pressed)
-          }}
-        >
-          {mark}
-          {shown}
-        </Button>
-      </Tooltip>
+      <GrayOutlineContext.Provider value>
+        <Tooltip content={names ?? null}>
+          <Button
+            hitSlop={reachOf(theme, metrics.height, group.gap)}
+            {...rest}
+            {...({ "aria-pressed": pressed } as object)}
+            color={pressed ? "accent" : "secondary"}
+            variant="outline"
+            pill
+            selected={pressed}
+            size={step}
+            accessibilityLabel={label}
+            onPress={(event: GestureResponderEvent) => {
+              onPress?.(event)
+              onPressedChange?.(!pressed)
+            }}
+          >
+            {mark}
+            {shown}
+          </Button>
+        </Tooltip>
+      </GrayOutlineContext.Provider>
     </ButtonMetricsContext.Provider>
   )
 }
@@ -143,9 +145,11 @@ function Add({ size, children, accessibilityLabel = "Add reaction", ...rest }: R
   const height = telegram ? ANDROID_CHIP.height : buttonMetrics(theme, step).height
   return (
     <ButtonMetricsContext.Provider value={telegram ? ANDROID_CHIP : null}>
-      <Button hitSlop={reachOf(theme, height, group.gap)} {...rest} color="secondary" variant="outline" pill uniform size={step} accessibilityLabel={accessibilityLabel}>
-        {children ?? <EmojiAdd />}
-      </Button>
+      <GrayOutlineContext.Provider value>
+        <Button hitSlop={reachOf(theme, height, group.gap)} {...rest} color="secondary" variant="outline" pill uniform size={step} accessibilityLabel={accessibilityLabel}>
+          {children ?? <EmojiAdd />}
+        </Button>
+      </GrayOutlineContext.Provider>
     </ButtonMetricsContext.Provider>
   )
 }

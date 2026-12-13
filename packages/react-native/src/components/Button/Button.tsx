@@ -28,9 +28,9 @@ export type ButtonProps = Omit<PressableProps, "children" | "style"> & {
   /** @default "primary" */
   color?: ButtonColor
   /**
-   * iOS's styles are Filled (`solid`), Tinted or Gray (`soft`) and Plain (`ghost`); it has no outlined button, so on
-   * iOS `outline` is the Gray button (the neutral soft fill, the label in the button's color). Android draws the
-   * outline. @default "solid"
+   * iOS's styles are Filled (`solid`), Tinted or Gray (`soft`) and Plain (`ghost`). `outline` is a line in the
+   * button's color round a clear fill on iOS as on Android and the web (iOS has no outlined button of its own); its
+   * Gray button is `color="secondary" variant="soft"`. @default "solid"
    */
   variant?: ButtonVariant
   /**
@@ -193,10 +193,17 @@ export const ListActionContext = createContext<ListAction | null>(null)
 
 /**
  * iOS: buttons that stand on a surface of glass, as a popover tip's actions: a gray button there (a soft primary or
- * secondary one, or an outline one, which is iOS's Gray) takes the fill of an alert's actions (`--dialog-alert-fill`,
- * about 13% of the label color), see-through over the glass as the Dialog's alert sets it, not a screen's opaque gray.
+ * secondary one) takes the fill of an alert's actions (`--dialog-alert-fill`, about 13% of the label color),
+ * see-through over the glass as the Dialog's alert sets it, not a screen's opaque gray. An outline one keeps its line.
  */
 export const GlassSurfaceContext = createContext(false)
+
+/**
+ * Internal, not in the package's index: an outline Button that a part of the kit draws on iOS as iOS's Gray button,
+ * the neutral soft fill with the label in its outline color, as every outline Button was on iOS before 0.200.0. The
+ * reaction chips keep that look on iOS, a reaction's gray capsule; Android draws their outline either way.
+ */
+export const GrayOutlineContext = createContext(false)
 
 /** The control icon size a button size falls back to (Button.module.css). */
 const CONTROL_ICON: Record<ControlSize, string> = { "3xs": "xs", "2xs": "sm", xs: "sm", sm: "md", md: "md", lg: "md", xl: "md", "2xl": "lg", "3xl": "lg" }
@@ -269,7 +276,8 @@ function lighten(theme: Theme, color: string): string {
 
 /**
  * A button's press on iOS, as the phone CSS ports iOS 27.2: the label lightens; a solid fill lightens with it, a soft
- * or outline fill fades to 70%, and a ghost draws none. A glass button and a bar's keep their own (the caller).
+ * or outline fill fades to 70% (an outline's clear fill stays clear, its line kept, as the web's on a phone), and a
+ * ghost draws none. A glass button and a bar's keep their own (the caller).
  */
 function iosPress(theme: Theme, variant: ButtonVariant, colors: Colors): Colors {
   const pressed = variant === "solid" ? lighten(theme, colors.background) : variant === "ghost" ? colors.background : withAlpha(colors.background, 0.7)
@@ -324,8 +332,13 @@ function disabledLabel(theme: Theme) {
   return theme.color("--button-mobile-disabled-color", theme.colors.labelTertiary)
 }
 
-export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVariant, disabled: boolean, selected: boolean): Colors {
+/**
+ * A button's colors. `gray` (GrayOutlineContext): an outline button drawn on iOS as iOS's Gray button, as the reaction
+ * chips are; other variants and Android do not read it.
+ */
+export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVariant, disabled: boolean, selected: boolean, gray = false): Colors {
   const c = (name: string) => theme.color(`--color-${name}`)
+  const grayOutline = gray && theme.isIOS && variant === "outline"
   if (disabled) {
     if (theme.isAndroid) {
       // Material 3's disabled button: the container the on-surface color at 12% (a filled or a tonal one; none for a
@@ -337,15 +350,19 @@ export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVa
       return { background: flat ? "transparent" : veil, pressed: flat ? "transparent" : veil, text: withAlpha(onSurface, 0.38), border: variant === "outline" ? veil : undefined }
     }
     // The phone CSS: the tertiary label in every style (iOS 27's disabled content-area button), or a brand's own
-    // disabled label (`--button-mobile-disabled-color`); the fill of a gray button behind a solid or soft one
-    // An outline button is iOS's Gray (below): disabled, the gray fill as the others
+    // disabled label (`--button-mobile-disabled-color`); the fill of a gray button behind a solid or soft one, and an
+    // outline one its clear fill round the disabled line (`--color-border-disabled`), as the web's on a phone (a gray
+    // outline, GrayOutlineContext, the gray fill as the others)
+    if (variant === "outline" && !grayOutline) {
+      return { background: "transparent", pressed: "transparent", text: disabledLabel(theme), border: theme.color("--color-border-disabled") }
+    }
     return {
       background: variant === "ghost" ? "transparent" : theme.color("--button-mobile-disabled-background"),
       pressed: "transparent",
       text: disabledLabel(theme),
     }
   }
-  const colors = color === "accent" ? accentColors(theme, variant, selected) : ((): Colors => {
+  const colors = color === "accent" ? accentColors(theme, variant, selected, grayOutline) : ((): Colors => {
     switch (variant) {
       case "solid":
         return { background: c(`background-${color}-solid`), pressed: c(`background-${color}-solid-active`), text: c(`text-${color}-solid`) }
@@ -359,9 +376,10 @@ export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVa
             : // Material 3's tonal button: an opaque container, as its surfaces are tonal, not translucent
               { background: c(`background-${color}-soft`), pressed: c(`background-${color}-soft-active`), text: c(`text-${color}-soft`) }
       case "outline":
-        // iOS has no outlined button: its styles are Filled, Tinted, Gray and Plain. An outline button is the Gray
-        // one there, the neutral soft fill with the label in the button's color
-        if (theme.isIOS) {
+        // A line in the button's color round a clear fill, on iOS as on Android and the web (iOS has no outlined
+        // button of its own); a gray outline (GrayOutlineContext) the Gray button, the neutral soft fill with the
+        // label in the button's color
+        if (grayOutline) {
           return {
             background: selected ? c(`background-${color}-outline-active`) : c("background-secondary-soft-alpha"),
             pressed: c("background-secondary-soft-alpha-active"),
@@ -388,10 +406,11 @@ export function buttonColors(theme: Theme, color: ButtonColor, variant: ButtonVa
 /**
  * The accent's styles: the palette has the accent's solid fill, its soft fill and its text, so the presses and the
  * outline are drawn from them. Solid: the accent, its words `--color-text-accent-solid` (a brand's `onAccent`). Soft:
- * the accent's soft fill. Outline: iOS's Gray button with the words in the accent (iOS has no outlined button), a line
- * of the accent on Android. Ghost: the words alone. On Android the words take Material's primary text.
+ * the accent's soft fill. Outline: a line of the accent round a clear fill, the words in the accent (a gray outline,
+ * GrayOutlineContext, iOS's Gray button with the words in the accent). Ghost: the words alone. On Android the words
+ * take Material's primary text.
  */
-function accentColors(theme: Theme, variant: ButtonVariant, selected: boolean): Colors {
+function accentColors(theme: Theme, variant: ButtonVariant, selected: boolean, grayOutline: boolean): Colors {
   const accent = theme.color("--color-background-accent-solid", theme.colors.accent)
   const onAccent = theme.color("--color-text-accent-solid", "#FFFFFF")
   const ink = theme.isAndroid ? accentText(theme) : theme.color("--color-text-accent", accent)
@@ -403,7 +422,7 @@ function accentColors(theme: Theme, variant: ButtonVariant, selected: boolean): 
     case "soft":
       return selected ? solid : { background: theme.color("--color-background-accent-soft"), pressed: layer, text: ink }
     case "outline":
-      if (theme.isIOS) return { background: selected ? layer : theme.color("--color-background-secondary-soft-alpha"), pressed: theme.color("--color-background-secondary-soft-alpha-active"), text: ink }
+      if (grayOutline) return { background: selected ? layer : theme.color("--color-background-secondary-soft-alpha"), pressed: theme.color("--color-background-secondary-soft-alpha-active"), text: ink }
       return { background: selected ? layer : "transparent", pressed: layer, text: ink, border: accent }
     case "ghost":
       return { background: selected ? layer : "transparent", pressed: layer, text: ink }
@@ -708,6 +727,8 @@ function ButtonBody({
   const overrides = useThemeOverrides()
   const bar = useContext(BarItemContext)
   const onGlass = useContext(GlassSurfaceContext)
+  // A gray outline, the reaction chips' on iOS (GrayOutlineContext)
+  const grayOutline = useContext(GrayOutlineContext)
   const lineGrowth = useLineGrowth()
   // A pill, an icon button and a text button are round on Android; a button with a label and a fill square
   // Unset, an icon, a ghost or a pill is round and one with words takes the app's choice (ThemeProvider's `buttonShape`)
@@ -784,7 +805,7 @@ function ButtonBody({
   // iOS buttons show no selected state: a soft or ghost button in glass outside a bar keeps its label's color, and its
   // surface stays the same element as it is selected (a focused one keeps the focus)
   const inGlass = theme.isIOS && !bar && mobileMaterial === "glass" && (variant === "soft" || variant === "ghost")
-  const barred = barColors(theme, buttonColors(theme, color, variant, disabled, selected && !inGlass), { bar, prominent: accentAction, neutral, disabled, selected, flat: mobileMaterial === "flat" })
+  const barred = barColors(theme, buttonColors(theme, color, variant, disabled, selected && !inGlass, grayOutline), { bar, prominent: accentAction, neutral, disabled, selected, flat: mobileMaterial === "flat" })
   // Clear glass over a photo, a video or a color: the kit's #f5f5f5 label in both themes, on iOS clear glass and on
   // Android (no glass) a dark circle, black at 50% (60% pressed). A bar's circle or capsule takes it too (a close
   // over a glow, as the Camera's controls stand in clear glass), not an item in a group's capsule, which is the glass
@@ -814,9 +835,10 @@ function ButtonBody({
         ? theme.color("--color-background-accent-solid", theme.colors.accent)
         : theme.color(`--color-background-${color}-solid`)
       : null
-  // A gray button on a surface of glass (GlassSurfaceContext): the alert's fill, its press the fill at 70% as a soft one's
+  // A gray button on a surface of glass (GlassSurfaceContext): the alert's fill, its press the fill at 70% as a soft one's.
+  // An outline one keeps its line, unless it is a gray outline (GrayOutlineContext)
   const alertFill =
-    onGlass && theme.isIOS && !bar && !disabled && mobileMaterial == null && (variant === "outline" || (variant === "soft" && !selected && (color === "primary" || color === "secondary")))
+    onGlass && theme.isIOS && !bar && !disabled && mobileMaterial == null && ((variant === "outline" && grayOutline) || (variant === "soft" && !selected && (color === "primary" || color === "secondary")))
       ? theme.color("--dialog-alert-fill", theme.scheme === "dark" ? "rgba(255, 255, 255, 0.12)" : "rgba(0, 0, 0, 0.15)")
       : null
   const colors: typeof barred = alertFill

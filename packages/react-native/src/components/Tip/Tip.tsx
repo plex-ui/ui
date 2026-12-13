@@ -722,8 +722,8 @@ function HintBody({ title, description, icon, iconSize = "small", actions, onClo
 /**
  * An action as a capsule, its Button's own color and variant. On iOS TipKit's actions (TipView on iOS 26 and 27.2,
  * measured on the simulator): capsules side by side, 8 apart, 48 tall with a 17/22 label, two lines at most; TipKit's
- * own look is an accent one (`color="accent"`) beside iOS's Gray (`variant="outline"`, or `color="secondary"
- * variant="soft"` with the words in the text color). On a popover's glass a gray one takes the alert's fill. On Android
+ * own look is an accent one (`color="accent"`) beside iOS's Gray (`color="secondary" variant="soft"`, the words in
+ * the text color). On a popover's glass a gray one takes the alert's fill. On Android
  * a 40dp capsule across the tip. A Button that sets its own `size` keeps it (a compact action), and one with
  * `block={false}` its own width.
  */

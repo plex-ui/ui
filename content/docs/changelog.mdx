@@ -7,6 +7,14 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
+## @plexui/react-native 0.200.0 (2026-12-13)
+
+### Changed
+
+- **[`Button`](/react-native/components/button) `variant="outline"` on iOS is outlined**: a line in the button's color round a clear fill, as on Android and the web. Before, iOS drew it as iOS's Gray button, a gray fill with no line. Pressed, the fill stays clear and the label lightens, as the web's on a phone. Disabled, it keeps its clear fill inside the faint disabled line, with the tertiary label. On a glass surface (a popover tip's actions) it keeps its line and no longer takes the alert's gray fill. For iOS's Gray button use `color="secondary" variant="soft"`. [`ReactionChip`](/react-native/components/reaction-chip) keeps its gray capsule on iOS. Asked for by a teammate.
+
+---
+
 ## @plexui/react-native 0.199.5 (2026-12-11)
 
 ### Fixed
