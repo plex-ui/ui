@@ -12,6 +12,7 @@ import { ComponentSource } from '@/components/docs/ComponentSource';
 import { DesignTokens } from '@/components/docs/DesignTokens';
 import { PropsTable } from '@/components/docs/PropsTable';
 import { UsageBlock } from '@/components/docs/UsageBlock';
+import { H2, H3, H4, H5, H6 } from '@/components/docs/AnchorHeading';
 
 /**
  * Recursively walk a React node tree and concatenate the text content of
@@ -90,6 +91,11 @@ function PreCodeBlock({ children }: { children: ReactNode }) {
 export function getMDXComponents(components?: MDXComponents): MDXComponents {
   return {
     ...defaultMdxComponents,
+    h2: H2,
+    h3: H3,
+    h4: H4,
+    h5: H5,
+    h6: H6,
     a: MdxLink,
     pre: PreCodeBlock,
     Accordions,

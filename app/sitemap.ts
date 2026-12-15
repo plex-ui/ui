@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { source, componentsSource, iconsSource, vueComponentsSource, blog } from '@/lib/source';
 import { getDocsSectionRedirect } from '@/lib/docs-redirects';
+import { getChangelogLayout } from '@/lib/changelog';
 
 // Build-time stamp for routes that don't have a per-page lastModified
 // (the homepage, /compare/*, /blog index — these
@@ -43,8 +44,21 @@ export default function sitemap(): MetadataRoute.Sitemap {
         priority: 0.7,
       }));
 
+  // The changelog's month pages (lib/changelog.ts), dated by their newest release: a past month stays unchanged,
+  // so crawlers need not fetch it again
+  const changelog = source.getPage(['changelog']);
+  const changelogMonths: MetadataRoute.Sitemap = changelog
+    ? getChangelogLayout(changelog.data.toc ?? []).months.map((month) => ({
+        url: `${baseUrl}${month.url}`,
+        lastModified: month.lastDate,
+        changeFrequency: 'monthly' as const,
+        priority: 0.5,
+      }))
+    : [];
+
   const docsPages = [
     ...fromSource(source),
+    ...changelogMonths,
     ...fromSource(componentsSource),
     ...fromSource(vueComponentsSource),
     ...fromSource(iconsSource),

@@ -325,6 +325,26 @@ export type DocsSection = 'components' | 'docs' | 'icons';
  * Icons are sections of the top nav with sidebars of their own). Without
  * one, every slice in the order above.
  */
+function withoutDescription(item: PageTree.Item): PageTree.Item {
+  const page = { ...item };
+  delete page.description;
+  return page;
+}
+
+function withoutDescriptions(nodes: PageTree.Node[]): PageTree.Node[] {
+  return nodes.map((node) => {
+    if (node.type === 'page') return withoutDescription(node);
+    if (node.type === 'folder') {
+      return {
+        ...node,
+        index: node.index ? withoutDescription(node.index) : undefined,
+        children: withoutDescriptions(node.children),
+      };
+    }
+    return node;
+  });
+}
+
 function buildMergedTree(
   trees: {
     docs: PageTree.Root;
@@ -364,7 +384,9 @@ function buildMergedTree(
     // React, Vue and React Native pages.
     $id: section === 'docs' ? 'docs-guides' : section === 'icons' ? 'docs-icons' : 'docs',
     name: trees.docs.name,
-    children,
+    // The sidebar and the page arrows show names only. Each page's description went to the client with every page
+    // (~12 KB of HTML and RSC each), and on Vercel each byte of a prerendered page counts against the ISR reads.
+    children: withoutDescriptions(children),
   };
 }
 

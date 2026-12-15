@@ -4,6 +4,12 @@ import { getDocsSectionRedirect } from '@/lib/docs-redirects';
 import { findPath } from 'fumadocs-core/page-tree';
 import type { StructuredData } from 'fumadocs-core/mdx-plugins';
 import { createSearchAPI, type AdvancedIndex } from 'fumadocs-core/search/server';
+import {
+  CHANGELOG_URL,
+  changelogHeadingIds,
+  getChangelogLayout,
+  type ChangelogRelease,
+} from '@/lib/changelog';
 
 // Separate fumadocs sources (post-2026-04-26 URL split — see
 // .memory/decisions/0013-component-and-icon-pages-at-top-level.md)
@@ -62,8 +68,49 @@ function buildIndexes(
     });
 }
 
+/** The changelog is one page in the source but several on the site (lib/changelog.ts): index the latest releases
+ *  under /docs/changelog and each older one under its month's page, so a result opens the page that shows it. */
+function splitChangelogIndex(index: AdvancedIndex): AdvancedIndex[] {
+  const toc = source.getPage(['changelog'])?.data.toc ?? [];
+  const layout = getChangelogLayout(toc);
+  const recent = new Set(layout.recent.map((release) => release.id));
+  const part = (
+    url: string,
+    title: string,
+    releases: ChangelogRelease[],
+    intro: boolean,
+  ): AdvancedIndex => {
+    const ids = changelogHeadingIds(releases);
+    const has = (heading: string | undefined) => (heading ? ids.has(heading) : intro);
+    return {
+      ...index,
+      id: url,
+      url,
+      title,
+      structuredData: {
+        headings: index.structuredData.headings.filter((h) => ids.has(h.id)),
+        contents: index.structuredData.contents.filter((c) => has(c.heading)),
+      },
+    };
+  };
+  return [
+    part(CHANGELOG_URL, index.title, layout.recent, true),
+    ...layout.months.map((month) =>
+      part(
+        month.url,
+        `Changelog: ${month.label}`,
+        month.releases.filter((release) => !recent.has(release.id)),
+        false,
+      ),
+    ),
+  ];
+}
+
 const docsApi = createSearchAPI('advanced', {
-  indexes: () => buildIndexes(source, { skip: (slugs) => !!getDocsSectionRedirect(slugs) }),
+  indexes: () =>
+    buildIndexes(source, { skip: (slugs) => !!getDocsSectionRedirect(slugs) }).flatMap((index) =>
+      index.url === CHANGELOG_URL ? splitChangelogIndex(index) : [index],
+    ),
 });
 const componentsApi = createSearchAPI('advanced', {
   indexes: () => buildIndexes(componentsSource),

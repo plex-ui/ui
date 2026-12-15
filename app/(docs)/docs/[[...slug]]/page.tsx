@@ -17,6 +17,19 @@ import {
   shouldShowPageNav,
   shouldShowRightToc,
 } from '@/lib/docs-layout-rules';
+import Link from 'next/link';
+import {
+  CHANGELOG_RECENT_COUNT,
+  CHANGELOG_URL,
+  changelogToc,
+  getChangelogLayout,
+  pluralReleases,
+  type ChangelogLayout,
+  type ChangelogMonth,
+} from '@/lib/changelog';
+import { ChangelogContent, ChangelogMonthList } from '@/components/docs/ChangelogContent';
+import { H2 } from '@/components/docs/AnchorHeading';
+import { ChangelogHashRedirect } from '@/components/docs/ChangelogHashRedirect';
 
 function getCustomToc(slug?: string[]): TOCItemType[] {
   if (!slug || slug.length === 0) return [];
@@ -44,6 +57,74 @@ function getCustomToc(slug?: string[]): TOCItemType[] {
   return [];
 }
 
+/**
+ * `/docs/changelog` (the latest releases) and `/docs/changelog/<yyyy-mm>` (a month) both render
+ * content/docs/changelog.mdx; see lib/changelog.ts. Undefined for other pages, null for an unknown month.
+ */
+function getChangelogView(slug?: string[]) {
+  if (slug?.[0] !== 'changelog' || slug.length > 2) return undefined;
+  const page = source.getPage(['changelog']);
+  if (!page) return undefined;
+  const layout = getChangelogLayout(page.data.toc ?? []);
+  if (slug.length === 1) return { page, layout, month: undefined };
+  const month = layout.months.find((item) => item.slug === slug[1]);
+  return month ? { page, layout, month } : null;
+}
+
+function changelogMonthTitle(month: ChangelogMonth) {
+  return `Changelog: ${month.label}`;
+}
+
+function changelogMonthDescription(month: ChangelogMonth) {
+  return `Plex UI release notes from ${month.label}: ${pluralReleases(month.releases.length)} with new components, changes and fixes, newest first.`;
+}
+
+const OLDER_RELEASES_ID = 'older-releases';
+const ALL_MONTHS_ID = 'all-months';
+
+function ChangelogBody({
+  body,
+  layout,
+  month,
+}: {
+  body: Parameters<typeof ChangelogContent>[0]['body'];
+  layout: ChangelogLayout;
+  month?: ChangelogMonth;
+}) {
+  const monthSlugs = layout.months.map((item) => item.slug);
+  if (!month) {
+    return (
+      <>
+        <ChangelogContent body={body} releaseIds={new Set(layout.recent.map((r) => r.id))} intro />
+        <hr />
+        <H2 id={OLDER_RELEASES_ID}>Older releases</H2>
+        <p>
+          This page shows the latest {CHANGELOG_RECENT_COUNT} releases. Every release is also on the page of its
+          month:
+        </p>
+        <ChangelogMonthList months={layout.months} />
+        <ChangelogHashRedirect months={monthSlugs} />
+      </>
+    );
+  }
+  return (
+    <>
+      <p>
+        Every release from {month.label}, newest first. The latest releases are on the{' '}
+        <Link href={CHANGELOG_URL} prefetch={false}>
+          Changelog
+        </Link>{' '}
+        page.
+      </p>
+      <ChangelogContent body={body} releaseIds={new Set(month.releases.map((r) => r.id))} intro={false} />
+      <hr />
+      <H2 id={ALL_MONTHS_ID}>All months</H2>
+      <ChangelogMonthList months={layout.months} current={month.slug} />
+      <ChangelogHashRedirect months={monthSlugs} />
+    </>
+  );
+}
+
 export default async function Page(props: {
   params: Promise<{ slug?: string[] }>;
 }) {
@@ -53,11 +134,19 @@ export default async function Page(props: {
     redirect(sectionRedirect);
   }
 
-  const page = source.getPage(params.slug);
+  const changelog = getChangelogView(params.slug);
+  if (changelog === null) notFound();
+  const page = changelog ? changelog.page : source.getPage(params.slug);
   if (!page) notFound();
 
   const section = getSectionFromSlug(params.slug);
-  const customToc = getCustomToc(params.slug);
+  const customToc = changelog
+    ? changelog.month
+      ? changelogToc(changelog.month.releases, [{ title: 'All months', url: `#${ALL_MONTHS_ID}`, depth: 2 }])
+      : changelogToc(changelog.layout.recent, [
+          { title: 'Older releases', url: `#${OLDER_RELEASES_ID}`, depth: 2 },
+        ])
+    : getCustomToc(params.slug);
   const sourceToc =
     customToc.length > 0 ? customToc : (page.data.toc ?? []);
   const tocItems: TOCItemType[] | undefined = shouldShowRightToc(section, sourceToc)
@@ -76,16 +165,21 @@ export default async function Page(props: {
     .join(' ');
 
   const MDX = page.data.body;
-  const pageUrl = `https://plexui.com${page.url}`;
-  const dateModified = (page.data as { lastModified?: Date }).lastModified?.toISOString();
+  const changelogMonth = changelog?.month;
+  const title = changelogMonth ? changelogMonthTitle(changelogMonth) : page.data.title;
+  const description = changelogMonth ? changelogMonthDescription(changelogMonth) : page.data.description;
+  const pageUrl = `https://plexui.com${changelogMonth ? changelogMonth.url : page.url}`;
+  const dateModified = changelogMonth
+    ? changelogMonth.lastDate
+    : (page.data as { lastModified?: Date }).lastModified?.toISOString();
 
   const toc = showRightToc ? (tocItems ?? []) : [];
 
   const techArticleJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
-    headline: page.data.title,
-    description: page.data.description,
+    headline: title,
+    description,
     url: pageUrl,
     ...(dateModified && { dateModified }),
     publisher: { '@type': 'Organization', name: 'Plex UI', url: 'https://plexui.com' },
@@ -112,7 +206,7 @@ export default async function Page(props: {
     });
   }
   if (slugParts.length > 0) {
-    breadcrumbItems.push({ name: page.data.title, url: pageUrl });
+    breadcrumbItems.push({ name: title, url: pageUrl });
   }
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -146,14 +240,18 @@ export default async function Page(props: {
         showRightSidebar={showRightToc}
       />
       <div className="plex-docs-title-row">
-        <DocsTitle className="plex-docs-title">{page.data.title}</DocsTitle>
+        <DocsTitle className="plex-docs-title">{title}</DocsTitle>
         {showPageNav && <PageNav compact className="plex-docs-nav plex-docs-nav-top" />}
       </div>
       <DocsDescription className="plex-docs-description">
-        {page.data.description}
+        {description}
       </DocsDescription>
       <DocsBody className="plex-docs-body">
-        <MDX components={getMDXComponents()} />
+        {changelog ? (
+          <ChangelogBody body={MDX} layout={changelog.layout} month={changelogMonth} />
+        ) : (
+          <MDX components={getMDXComponents()} />
+        )}
       </DocsBody>
       {showPageNav && <PageNav className="plex-docs-nav plex-docs-nav-bottom" />}
     </DocsPageWithMobileTOC>
@@ -161,31 +259,43 @@ export default async function Page(props: {
 }
 
 export function generateStaticParams() {
-  return source.generateParams();
+  const changelog = source.getPage(['changelog']);
+  const months = changelog ? getChangelogLayout(changelog.data.toc ?? []).months : [];
+  return [
+    ...source.generateParams(),
+    ...months.map((month) => ({ slug: ['changelog', month.slug] })),
+  ];
 }
 
 export async function generateMetadata(props: {
   params: Promise<{ slug?: string[] }>;
 }): Promise<import('next').Metadata> {
   const params = await props.params;
-  const page = source.getPage(params.slug);
+  const changelog = getChangelogView(params.slug);
+  if (changelog === null) notFound();
+  const page = changelog ? changelog.page : source.getPage(params.slug);
   if (!page) notFound();
 
   const slug = params.slug;
+  const changelogMonth = changelog?.month;
+  const title = changelogMonth ? changelogMonthTitle(changelogMonth) : page.data.title;
+  const description = changelogMonth ? changelogMonthDescription(changelogMonth) : page.data.description;
   const canonicalPath = slug ? `/docs/${slug.join('/')}` : '/docs';
   const fullUrl = `https://plexui.com${canonicalPath}`;
   // OG titles bypass the layout's `%s — Plex UI` template, so brand
   // the title manually for shared links.
-  const brandedTitle = `${page.data.title} — Plex UI`;
-  const ogImageUrl = `https://plexui.com/api/og?type=docs${slug ? `&slug=${slug.join('/')}` : ''}`;
+  const brandedTitle = `${title} — Plex UI`;
+  // A month page shares the changelog's image
+  const ogSlug = changelog ? 'changelog' : slug?.join('/');
+  const ogImageUrl = `https://plexui.com/api/og?type=docs${ogSlug ? `&slug=${ogSlug}` : ''}`;
 
   return {
-    title: page.data.title,
-    description: page.data.description,
+    title,
+    description,
     alternates: { canonical: fullUrl },
     openGraph: {
       title: brandedTitle,
-      description: page.data.description,
+      description,
       url: fullUrl,
       siteName: 'Plex UI',
       type: 'article',
@@ -195,7 +305,7 @@ export async function generateMetadata(props: {
       card: 'summary_large_image',
       site: '@ui_plex',
       title: brandedTitle,
-      description: page.data.description,
+      description,
       images: [ogImageUrl],
     },
   };
