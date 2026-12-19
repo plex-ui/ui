@@ -20,7 +20,9 @@ import {
  * the close button on phones, where the panel opens 16px from the top.
  */
 export default function DocsSearchDialog(props: SharedProps) {
-  const { search, setSearch, query } = useDocsSearch({ type: 'fetch' });
+  // Search once typing pauses, not on every keystroke (fumadocs' default is
+  // 100ms, which fetched each prefix of a word typed at a normal pace)
+  const { search, setSearch, query } = useDocsSearch({ type: 'fetch', delayMs: 300 });
 
   return (
     <SearchDialog

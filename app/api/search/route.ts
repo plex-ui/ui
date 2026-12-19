@@ -122,6 +122,16 @@ const vueComponentsApi = createSearchAPI('advanced', {
   indexes: () => buildIndexes(vueComponentsSource, { crumbPrefix: ['Vue'] }),
 });
 
+/**
+ * The index is built once per deployment and a new deployment starts with
+ * a fresh CDN cache, so an answer never goes stale while it is cached: the
+ * CDN keeps it (one function call per query and region, not per keystroke
+ * of every visitor), and the browser keeps it for a few minutes. Short
+ * queries answer with hundreds of results (a single letter is over 1 MB),
+ * which made uncached search the site's largest origin transfer.
+ */
+const SEARCH_CACHE_CONTROL = 'public, max-age=300, s-maxage=31536000';
+
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const query = url.searchParams.get('query') ?? '';
@@ -131,5 +141,7 @@ export async function GET(request: Request) {
     vueComponentsApi.search(query),
     iconsApi.search(query),
   ]);
-  return Response.json([...docs, ...components, ...vueComponents, ...icons]);
+  return Response.json([...docs, ...components, ...vueComponents, ...icons], {
+    headers: { 'Cache-Control': SEARCH_CACHE_CONTROL },
+  });
 }
