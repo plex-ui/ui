@@ -205,7 +205,7 @@ export function OTPInputVerificationDemo({ initialChannel = 'email' }: { initial
                 setVerifying(true);
               }
             }}>
-            <div className="flex flex-col gap-2" data-verification-code>
+            <div className="flex flex-col gap-4 max-md:gap-3" data-verification-code>
               {mode === 'per-digit' ? (
                 <div className="flex justify-center">
                   <OTPInput value={otpValue} onChange={(value) => { editCode(value); setOtpValue(value); }}
@@ -218,12 +218,12 @@ export function OTPInputVerificationDemo({ initialChannel = 'email' }: { initial
                   errorMessage={error ? 'Incorrect code' : undefined} disabled={verifying}
                   onChange={(event) => { editCode(event.target.value); setCode(event.target.value); }} inputMode="numeric" />
               )}
-              <div data-verification-resend className="flex h-11 items-center justify-center">
+              <div data-verification-resend className="flex h-[var(--button-size-xl,2.5rem)] items-center justify-center">
               {mode === 'per-digit' && verifying ? (
                 <LoadingIndicator role="status" aria-label="Checking code" />
               ) : (
-              <Button type="button" color="secondary" variant="ghost" size="xl"
-                className="h-11 w-full font-normal" disabled={cooldown || verifying}
+              <Button type="button" color="secondary" variant="ghost" size="xl" pill
+                disabled={cooldown || verifying}
                 onClick={() => {
                   if (cooldown || verifying || attempt.isPending()) return;
                   attempt.reset();
