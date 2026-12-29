@@ -1,9 +1,13 @@
 .Root {
-  --button-size-3xl: var(--file-upload-height);
-
   position: relative;
   --field-error-padding-inline: 0;
   --field-error-margin-top: 0.25rem;
+}
+
+/* Over its list the button is a row of it. Without the list (`showFiles` off) it stands among other buttons, such as
+   Continue under it, and keeps their height on each platform. */
+.Root:where(:not([data-files-hidden])) {
+  --button-size-3xl: var(--file-upload-height);
 }
 
 .AreaTrigger {
@@ -186,7 +190,7 @@
 /* File cards use the phone's two-line list role. The remove target occupies
    its own space; the visible circle stays inside the 44px touch target. */
 @media (max-width: 767px) {
-  .Root {
+  .Root:where(:not([data-files-hidden])) {
     --button-size-3xl: var(--control-size-3xl);
   }
 

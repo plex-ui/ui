@@ -754,20 +754,69 @@ export function BillingDetails() {
 
 ## Upload file
 
-<ComponentPreview phonePresentation="screen" details={<>A document upload form with <code>FileUpload</code>. The file list grows dynamically as files are added. Button and file list share the same 52px pill shape.</>} code={`import { AuthFormStage } from './AuthFormStage';
+<ComponentPreview phonePresentation="screen" details={<>A step that asks for documents: the files under the title and two actions. The main action follows the files: Upload file is primary while there are none, then Continue is. On phones both stand in the bottom <code>Toolbar</code> of the Page or Sheet, as in the other forms here; desktop keeps them under the files. <code>showFiles</code> is off, so the files stand in <code>FileCardGroup</code>. Surface and dialog controls keep the chosen files.</>} code={`import { useRef, useState } from 'react';
+import { Button } from '@plexui/ui/components/Button';
+import { FileCard, FileCardGroup, FileUpload } from '@plexui/ui/components/FileUpload';
+import { useBreakpoint } from '@plexui/ui/hooks/useBreakpoints';
+import { AuthFormStage } from './AuthFormStage';
 import { ScreenPresentationControls, useScreenPresentation } from './ScreenPresentationControls';
 import { controlsTableStyle } from './ButtonDemos';
+import { removeFileWithFocus } from './fileRemovalFocus'; // the function from File Upload's File list, exported from a file of its own
 
-const presentation = useScreenPresentation();
-const [files, setFiles] = useState<File[]>([]);
+function UploadDocumentsForm() {
+  const presentation = useScreenPresentation();
+  const wide = useBreakpoint('md');
+  const list = useRef<HTMLDivElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const empty = files.length === 0;
 
-<>
-  <div data-demo-controls style={controlsTableStyle}><ScreenPresentationControls {...presentation} /></div>
-  <AuthFormStage title="Upload documents" dialog={presentation.dialog} surface={presentation.surface} onDialogChange={presentation.setDialog}>
-    <FileUpload accept=".pdf,.png" multiple maxFiles={5} value={files} onValueChange={setFiles} />
-    <Button color="primary" size="3xl" pill block>Continue</Button>
-  </AuthFormStage>
-</>`}>
+  const actions = (
+    <div className="flex w-full flex-col gap-2">
+      <FileUpload
+        accept=".pdf,.png,.jpg,.jpeg"
+        multiple
+        maxFiles={5}
+        maxSize={10 * 1024 * 1024}
+        value={files}
+        onValueChange={setFiles}
+        showFiles={false}
+        color={empty ? 'primary' : 'secondary'}
+      />
+      <Button color={empty ? 'secondary' : 'primary'} variant={empty ? 'soft' : 'solid'} size="3xl" pill block disabled={empty}>
+        Continue
+      </Button>
+    </div>
+  );
+
+  return (
+    <>
+      <div data-demo-controls style={controlsTableStyle}><ScreenPresentationControls {...presentation} /></div>
+      <AuthFormStage title="Upload documents" dialog={presentation.dialog} surface={presentation.surface} onDialogChange={presentation.setDialog} footer={actions}>
+        <div className="w-[360px]">
+          <div className="mb-6 text-center">
+            <h3 data-auth-title className="text-2xl font-semibold tracking-tight">Upload documents</h3>
+            <p data-auth-description className="text-secondary text-sm mt-1">PDF, PNG or JPG, up to 10 MB each.</p>
+          </div>
+          <div ref={list}>
+            {!empty && (
+              <FileCardGroup>
+                {files.map((file, index) => (
+                  <FileCard
+                    key={\`\${file.name}-\${file.size}-\${file.lastModified}\`}
+                    file={file}
+                    onRemove={() => removeFileWithFocus(list.current, index, () => setFiles((prev) => prev.filter((_, i) => i !== index)))}
+                  />
+                ))}
+              </FileCardGroup>
+            )}
+            <div role="status" tabIndex={-1} data-file-removal-status className="sr-only">{empty ? 'No documents yet' : ''}</div>
+          </div>
+          {wide && <div className={empty ? undefined : 'mt-6'}>{actions}</div>}
+        </div>
+      </AuthFormStage>
+    </>
+  );
+}`} previewMinHeight={560}>
   <FileUploadFormDemo />
 </ComponentPreview>
 

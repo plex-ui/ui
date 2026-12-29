@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { TAB_BAR_ROWS, tabBarArtwork, type TabBarRow } from '../tabBarData';
 
 /** An album: its square artwork, a field and a disc of two colors (tabBarData), over its title and detail */
-function Album({ album: [title, detail], index }: { album: TabBarRow; index: number }) {
+export function Album({ album: [title, detail], index }: { album: TabBarRow; index: number }) {
   const [field, disc] = tabBarArtwork(index);
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 6 }}>

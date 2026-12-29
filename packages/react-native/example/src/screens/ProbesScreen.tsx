@@ -895,6 +895,8 @@ export function ProbesScreen() {
         <TabBar.Item value="dot" label="Dot" icon={<Home />} badge testID="tab-own-dot" />
       </TabBar>
       <WheelProbes />
+      <DateRowProbe />
+      <LateFooterProbe />
       <BarMenusProbe />
       <RestoreProbe />
       <DisabledActionProbe />
@@ -4037,6 +4039,37 @@ const WHEELS_MIN = new Date(2005, 0, 1, 12, 0)
 /** A 12-hour time between 9:00 and 12:30: the 12 under 11 is noon, in range. */
 const NOON_MIN = new Date(2026, 10, 13, 9, 0)
 const NOON_MAX = new Date(2026, 10, 13, 12, 30)
+
+/** A sheet whose footer comes once something is typed, as a filter's Clear: the field keeps its own words and focus. */
+function LateFooterProbe() {
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState(false)
+  return (
+    <>
+      <Button size="sm" onPress={() => setOpen(true)} testID="open-late-footer">
+        A footer that comes later
+      </Button>
+      <BottomSheet open={open} onOpenChange={setOpen} title="Search">
+        <Input accessibilityLabel="Query" onChangeText={(text) => setTyped(text !== "")} testID="late-footer-input" />
+        {typed ? (
+          <BottomSheet.Footer>
+            <Button testID="late-footer-clear">Clear</Button>
+          </BottomSheet.Footer>
+        ) : null}
+      </BottomSheet>
+    </>
+  )
+}
+
+/** A time's field at the end of a row, as a filter's "Open at": on Android a press on the row opens it. */
+function DateRowProbe() {
+  const [time, setTime] = useState(() => new Date(2026, 10, 13, 10, 0))
+  return (
+    <List>
+      <ListItem label="Open at" action={<DatePicker mode="time" value={time} onChange={setTime} locale="en-US" hour12 testID="row-time" />} testID="time-row" />
+    </List>
+  )
+}
 
 /**
  * Wheels at their ends: a date at its latest (28 February 2006), a date in no range at a month's last day (31 January

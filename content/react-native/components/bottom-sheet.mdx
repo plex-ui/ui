@@ -13,9 +13,10 @@ import { Image } from "react-native"
   open={open}
   onOpenChange={setOpen}
   hero={{
-    // Edge to edge at the sheet's top, under Close, fading into the sheet
+    // Edge to edge at the sheet's top, under Close
     media: <Image source={picture} style={{ width: "100%", height: "100%" }} />,
     mediaAspectRatio: 4 / 3,
+    mediaEdge: "edge", // or "fade" (the default): its foot fades into the sheet
     title: "Replies",
     description: "A reply quotes the message it answers, and a thread counts its answers.",
   }}
@@ -89,24 +90,52 @@ export const scrollingCode = `const [open, setOpen] = useState(false)
   </BottomSheet.Footer>
 </BottomSheet>`
 
-export const filtersCode = `import { BottomSheet, Button, Chip, NavigationButton } from "@plexui/react-native"
+export const filtersCode = `import { BottomSheet, Button, Chip, DatePicker, List, ListItem, NavigationButton } from "@plexui/react-native"
 
-const changed = draft.join() !== applied.join()
+const changed = !same(draft, applied)
+// Opened again, the sheet starts from what is applied: Close drops the draft
+const show = (next: boolean) => {
+  if (next) setDraft(applied)
+  setOpen(next)
+}
 
 <BottomSheet
   open={open}
-  onOpenChange={setOpen}
-  title="All Amenities"
-  floating
+  onOpenChange={show}
+  title="Filters"
+  detent="large"
+  grouped // gray under the lists' white cards
   action={<NavigationButton action="confirm" accessibilityLabel="Apply" disabled={!changed} onPress={apply} />}
 >
-  <View style={styles.tagCard}>
-    {amenities.map((item) => <Chip key={item} selected={draft.includes(item)} onSelectedChange={toggle(item)}>{item}</Chip>)}
+  <View style={{ gap: 24 }}>
+    <List>
+      {places.map((item) => (
+        <ListItem key={item} label={item} checked={isOn(item)} onCheckedChange={turn(item)} />
+      ))}
+    </List>
+    <List header="Hours">
+      <ListItem label="Open now" checked={isOn("Open now")} onCheckedChange={turn("Open now")} />
+      <ListItem
+        label="Open at"
+        disabled={isOn("Open now")}
+        trailing={<DatePicker mode="time" value={at} onChange={setAt} disabled={isOn("Open now")} aria-label="Open at" />}
+      />
+    </List>
+    {/* Price is a card of the same chips */}
+    <List header="Amenities">
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, padding: 16 }}>
+        {amenities.map((item) => (
+          <Chip key={item} selected={isOn(item)} onSelectedChange={turn(item)}>
+            {item}
+          </Chip>
+        ))}
+      </View>
+    </List>
   </View>
-  {draft.length > 0 ? (
+  {chosen ? (
     <BottomSheet.Footer>
       <Button color="secondary" variant="soft" mobileMaterial="glass" block={false} style={{ alignSelf: "center" }} onPress={clear}>
-        Clear Filters
+        Clear filters
       </Button>
     </BottomSheet.Footer>
   ) : null}
@@ -145,7 +174,7 @@ const end = () => {
   field.current?.blur()
 }
 
-<BottomSheet open={open} onOpenChange={setOpen} detent="large" title="City">
+<BottomSheet open={open} onOpenChange={setOpen} detent="large" title="City" grouped>
   <List>
     {cities.filter((city) => city.includes(query)).map((city) => <ListItem key={city} label={city} />)}
   </List>
@@ -176,7 +205,7 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
   <p><code>title</code> stands in the sheet's bar: on iOS on one line in the 44pt row of Close, as a UINavigationBar sets an inline title: in the bar's middle when it fits, moved toward Close when it does not, as far as it must to end before the trailing action, and cut with an ellipsis only when the room between Close and the action is not enough either; on Android in Medium 20 at the start of the sheet's top. A sheet without a title takes an <code>aria-label</code>. <code>dismissible</code> (the default) lets a tap on the dim, a drag down, Close, Android's back and Escape close the sheet; with <code>dismissible={"{false}"}</code> none of them does and iOS draws no Close, so the content closes the sheet through <code>onOpenChange</code>, as Continue does here. <code>closeLabel</code> names what closes it for VoiceOver and TalkBack: Close on iOS, the dim above the sheet on Android.</p>
   <p><code>hero</code> puts a hero header at the top of the content instead of a title in the bar, as a setup or a what's-new sheet: <code>{"hero={{ icon, title, description, tone }}"}</code>. On iOS a 56pt symbol 12pt over a centered Title 1 bold (28/34) and a 17/22 secondary description, 24pt over the content, the bar keeping only Close; on Android Material's hero icon, 24dp in the secondary color, 16dp over a centered 24/32 headline and a 14/20 supporting text, Close in its bar's circle. <code>tone</code> colors the symbol (accent by default, or secondary, success, warning, danger); <code>icon</code> also takes a drawing of the app's own, at its own size. The description stands 4pt under the title on iOS and 16dp on Android, and further when a brand sets the platform's step (<code>--title-description-step</code>, <code>--title-description-step-android</code>): its words then stand that much further under the title's than its own lines are apart, as every title and description of the kit. The hero also takes a step of its own in the platform's place (<code>--bottom-sheet-hero-title-description-step</code>, <code>--bottom-sheet-hero-title-description-step-android</code>; unset, the platform's), for a title the app sets on a looser line than the kit's (<code>--bottom-sheet-hero-title-font-size</code>, <code>--bottom-sheet-hero-title-line-height</code>): its lines then stand further apart, and the step keeps the description further under it than they are, while the sheet's content keeps the page's step. The hero names the sheet. An Android sheet with no title keeps Close in its circle while it is <code>dismissible</code>, as iOS keeps it. <code>media</code> puts a picture or a video at the sheet&apos;s top, under the bar: see Hero media.</p>
   <p>The sheet is as tall as its content by default and rises over the keyboard while a field has focus. <code>detent</code> fixes its height, as a native sheet's detents do: <code>"medium"</code> half the screen, <code>"large"</code> a page sheet as tall as it can be, or a number of points; its content scrolls inside that height.</p>
-  <p>The sheet meets the screen&apos;s edges by default. <code>floating</code> floats it on iOS 26, as Pages&apos; and Preview&apos;s option sheets on an iPhone: 8pt in from the screen&apos;s sides and bottom, its top corners 36pt and its bottom ones the screen&apos;s less those 8, 44pt; <code>floating=&quot;auto&quot;</code> floats only a sheet short of the screen, so a <code>large</code> sheet, and one as tall as its content that reaches the top, meet the edges. Android keeps Material&apos;s sheet at the screen&apos;s edge either way.</p>
+  <p>The sheet meets the screen&apos;s edges by default. <code>floating</code> floats it on iOS 26, as Pages&apos; and Preview&apos;s option sheets on an iPhone: 8pt in from the screen&apos;s sides and bottom (<code>--bottom-sheet-floating-inset</code>), its top corners 36pt (<code>--bottom-sheet-floating-radius-top</code>) and its bottom ones the iPhone&apos;s screen&apos;s less 10, as iOS 27.2 draws them: 52pt on iPhone 17 Pro, 45pt on iPhone 16, 44pt in a window that is no iPhone&apos;s screen; two iPhones with one screen size take the rounder one&apos;s (<code>--bottom-sheet-floating-radius</code> sets one of your own); <code>floating=&quot;auto&quot;</code> floats only a sheet short of the screen, so a <code>large</code> sheet, and one as tall as its content that reaches the top, meet the edges. Android keeps Material&apos;s sheet at the screen&apos;s edge either way.</p>
 </>} code={overviewCode} previewMinHeight={168}>
   <RNExample demo="bottom-sheet/Overview" />
 </ComponentPreview>
@@ -184,8 +213,8 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
 ### Hero media
 
 <ComponentPreview details={<>
-  <p><code>hero.media</code> puts a picture or a video at the sheet&apos;s top, as a what&apos;s-new sheet opens on a picture of what it shows: edge to edge from the sheet&apos;s top edge, under its bar, Close standing over it with the bar clear (Android&apos;s band under its top bar the same). It fills a box the sheet&apos;s width at <code>mediaAspectRatio</code> (16 / 9 by default); give it <code>width: &quot;100%&quot;, height: &quot;100%&quot;</code>. Its lower 40% fades into the sheet&apos;s background on an eased curve, whole over its last 8%, so its foot is the sheet&apos;s own color in either scheme and its edge never shows. The title and the description stand under it, 12pt on iOS and 16dp on Android. When the reader asks for less motion, give a still frame of a video.</p>
-  <p>For a page sheet led by its media, <code>mediaEdge=&quot;edge&quot;</code> ends the picture on a distinct edge, whole to its last row, the title 20pt under it on iOS (<code>--bottom-sheet-hero-edge-gap</code>) and 16dp on Android. <code>align=&quot;leading&quot;</code> puts the symbol, the title and the description at the content&apos;s start instead of its middle, on its leading inset, the text aligned as the sheet&apos;s other text (on the right in a right-to-left layout). Both keep the sheet&apos;s own type and spacing. Put the page&apos;s action in <code>BottomSheet.Footer</code>, and give a page <code>detent=&quot;large&quot;</code>.</p>
+  <p><code>hero.media</code> puts a picture or a video at the sheet&apos;s top, as a what&apos;s-new sheet opens on a picture of what it shows: edge to edge from the sheet&apos;s top edge, under its bar, Close standing over it with the bar clear (Android&apos;s band under its top bar the same). It fills a box the sheet&apos;s width at <code>mediaAspectRatio</code> (16 / 9 by default); give it <code>width: &quot;100%&quot;, height: &quot;100%&quot;</code>. <code>mediaEdge=&quot;edge&quot;</code>, as here, ends the picture on a distinct edge, whole to its last row, the title 20pt under it on iOS (<code>--bottom-sheet-hero-edge-gap</code>) and 16dp on Android: for a picture with a ground of its own. <code>&quot;fade&quot;</code>, the default, is for a picture that should have no edge: its lower 40% fades into the sheet&apos;s background on an eased curve, whole over its last 8%, in either scheme, and the title stands 12pt under it on iOS and 16dp on Android. When the reader asks for less motion, give a still frame of a video.</p>
+  <p><code>align=&quot;leading&quot;</code> puts the symbol, the title and the description at the content&apos;s start instead of its middle, on its leading inset, the text aligned as the sheet&apos;s other text (on the right in a right-to-left layout). It keeps the sheet&apos;s own type and spacing. Put the page&apos;s action in <code>BottomSheet.Footer</code>, and give a page <code>detent=&quot;large&quot;</code>.</p>
   <p><code>textInset=&quot;actions&quot;</code> stands the symbol, the title and the description on the line of the footer&apos;s actions instead of the content&apos;s: 36pt from the screen&apos;s sides on iOS, concentric with its corners, and the footer&apos;s inset on Android, which is the content&apos;s. The media stays edge to edge. <code>mediaIcon</code> puts a mark over the middle of the media, above its fade, in a square of <code>--bottom-sheet-hero-media-icon-size</code> (72pt on iOS, 64dp on Android). An icon of the set takes that size in white. A drawing of your own keeps its colors and strokes, so a thin-lined mark is your own drawing, and it fills the square with <code>absoluteFill</code> or a size of 100%. The mark is decorative and hidden from assistive technology. <code>theme.length</code> reads <code>--bottom-sheet-hero-icon-size</code> (56pt on iOS, 24dp on Android) and the mark&apos;s size with no fallback. <code>iconSize=&quot;large&quot;</code> draws the symbol at iOS&apos;s 56 on both platforms (<code>--bottom-sheet-hero-icon-size-large</code>), for a sheet whose title keeps iOS&apos;s large type on Android, where the platform&apos;s symbol is Material&apos;s 24dp over its headline. <code>textInset=&quot;rows&quot;</code> stands them on the line of a grouped list&apos;s rows under them, as a sheet of choices: the card&apos;s side and the list&apos;s row inset (<code>useListMetrics().rowInset</code>), 40pt from the screen&apos;s sides on iOS and 32dp on Android.</p>
   <p><code>mediaPlacement=&quot;backdrop&quot;</code> lays the media behind the symbol, the title and the description, as a plan sheet&apos;s brand picture. It runs from the sheet&apos;s top under Close, edge to edge, down to the hero&apos;s foot, and fades into the sheet&apos;s background over its whole height, so its foot is the sheet&apos;s own color. It takes no room: the sheet is laid out exactly as a hero with only its symbol, so a small phone scrolls no more than with the symbol alone. The symbol is white (<code>--white</code>), or <code>mediaIcon</code> stands in its place at the mark&apos;s size when there is no <code>icon</code>. The title and the description keep the sheet&apos;s own colors. <code>mediaAspectRatio</code> and <code>mediaEdge</code> do not apply; give the media <code>width: &quot;100%&quot;, height: &quot;100%&quot;</code> and a cover fit.</p>
 </>} code={heroMediaCode} previewMinHeight={200}>
@@ -200,7 +229,10 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
 
 ### Filters
 
-<ComponentPreview details={<>A filter panel floats on iOS 26, as Maps&apos; filter panels: <code>floating</code> sets it 8pt in from the screen&apos;s sides and bottom (<code>--bottom-sheet-floating-inset</code>), its top corners 36pt (<code>--bottom-sheet-floating-radius-top</code>) and its bottom ones the screen&apos;s less the 8, 44pt (<code>--bottom-sheet-floating-radius</code>), with no grabber. Android keeps Material&apos;s sheet at the screen&apos;s edge. <code>action</code> puts a <code>NavigationButton action=&quot;confirm&quot;</code> at the bar&apos;s trailing end, across from Close: the bar&apos;s prominent action, gray while <code>disabled</code> (the draft is what is applied) and the accent once it differs, the same element. The tags stand in an inset card; Clear Filters, a glass capsule in <code>BottomSheet.Footer</code>, shows only while something is chosen, and the panel grows to take it.</>} code={filtersCode} previewMinHeight={168}>
+<ComponentPreview details={<>
+  <p>The filters of a search, as Maps&apos; Filters sheet on iOS: a <code>detent=&quot;large&quot;</code> sheet with <code>grouped</code>, which makes it gray under the white cards of its <a href="/react-native/components/list">Lists</a>. The switches come first, then the hours, then gray <a href="/react-native/components/chip">Chips</a> in cards of their own, the chosen ones in the accent. A card of tags needs the gray sheet under it: on a white sheet neither the card nor its place reads.</p>
+  <p><code>action</code> puts a <code>NavigationButton action=&quot;confirm&quot;</code> at the bar&apos;s trailing end, across from Close: the bar&apos;s prominent action, gray while <code>disabled</code> (the draft is what is applied) and the accent once it differs, the same element. Clear filters, a glass capsule in <code>BottomSheet.Footer</code>, stands over the cards at the foot and shows only while something is chosen.</p>
+</>} code={filtersCode} previewMinHeight={168}>
   <RNExample demo="bottom-sheet/Filters" />
 </ComponentPreview>
 
@@ -215,7 +247,7 @@ A choice of actions is an [Action Sheet](/react-native/components/action-sheet).
 
 ### Search at the foot
 
-<ComponentPreview details={<><code>BottomSheet.Toolbar</code> sets a search at the sheet&apos;s foot, as iOS 26 sets <code>.searchable</code> over a list in a sheet: a bottom <a href="/react-native/components/toolbar">Toolbar</a> over the content, which scrolls on under it into its soft edge and ends 7pt over the field (6.67 on iOS 27.2). The soft edge shows only while rows run on under the field: in a sheet whose rows end over it, as tall as its content or scrolled to its end, the last row stands whole. The capsule stands 28pt from the sheet&apos;s sides, and over the screen&apos;s edge as a bottom bar does. While the search is <code>active</code> (its field focused or holding a query) the sheet&apos;s bar goes, Close and the title with it, and the content rises into its room; over the keyboard the field stands 8pt from the sides and 7pt over it, an X 12pt after it ending the search. A sheet as tall as its content keeps the height it had at its fullest, so a query that leaves fewer rows does not move the field. On Android a sheet with a bar searches from it, as a screen&apos;s bar does (Telegram&apos;s location sheet): a magnifier in the bar&apos;s glass circle at its end, before an action; pressed, the bar&apos;s row turns into the search field, the bar&apos;s 46dp capsule with its words 18dp in and no magnifier of its own, which takes the focus, after the <code>Toolbar.Trailing</code> close in the place of the bar&apos;s Close; the close ends the search, the query cleared, and the list stays where it stands. The search stays open while it is <code>active</code>. A sheet with no bar sets the field at the top of its content. With <code>placement=&quot;top&quot;</code> it stands under the sheet&apos;s bar on iOS instead, as iOS 27.2 sets a search in a navigation bar&apos;s drawer: the field 44pt tall, 10pt under the bar&apos;s row and in line with Close, the content scrolling under both; while active the field rises into the bar&apos;s row, as the <a href="/react-native/components/emoji-picker">Emoji Picker</a> does.</>} code={searchCode} previewMinHeight={168}>
+<ComponentPreview details={<><code>BottomSheet.Toolbar</code> sets a search at the sheet&apos;s foot, as iOS 26 sets <code>.searchable</code> over a list in a sheet (<code>grouped</code>, so the list&apos;s white cards stand on gray): a bottom <a href="/react-native/components/toolbar">Toolbar</a> over the content, which scrolls on under it into its soft edge and ends 7pt over the field (6.67 on iOS 27.2). The soft edge shows only while rows run on under the field: in a sheet whose rows end over it, as tall as its content or scrolled to its end, the last row stands whole. The capsule stands 28pt from the sheet&apos;s sides, and over the screen&apos;s edge as a bottom bar does. While the search is <code>active</code> (its field focused or holding a query) the sheet&apos;s bar goes, Close and the title with it, and the content rises into its room; over the keyboard the field stands 8pt from the sides and 7pt over it, an X 12pt after it ending the search. A sheet as tall as its content keeps the height it had at its fullest, so a query that leaves fewer rows does not move the field. On Android a sheet with a bar searches from it, as a screen&apos;s bar does (Telegram&apos;s location sheet): a magnifier in the bar&apos;s glass circle at its end, before an action; pressed, the bar&apos;s row turns into the search field, the bar&apos;s 46dp capsule with its words 18dp in and no magnifier of its own, which takes the focus, after the <code>Toolbar.Trailing</code> close in the place of the bar&apos;s Close; the close ends the search, the query cleared, and the list stays where it stands. The search stays open while it is <code>active</code>. A sheet with no bar sets the field at the top of its content. With <code>placement=&quot;top&quot;</code> it stands under the sheet&apos;s bar on iOS instead, as iOS 27.2 sets a search in a navigation bar&apos;s drawer: the field 44pt tall, 10pt under the bar&apos;s row and in line with Close, the content scrolling under both; while active the field rises into the bar&apos;s row, as the <a href="/react-native/components/emoji-picker">Emoji Picker</a> does.</>} code={searchCode} previewMinHeight={168}>
   <RNExample demo="bottom-sheet/Search" />
 </ComponentPreview>
 
@@ -243,7 +275,7 @@ On iOS the content starts where the bar's soft edge ends, 32pt under the bar (42
   { prop: "title", type: "ReactNode", description: "A title in the sheet's bar: centered on iOS, at the start on Android" },
   { prop: "hero", type: '{ media?: ReactNode; mediaAspectRatio?: number; icon?: ReactNode; title: ReactNode; description?: ReactNode; tone?: "accent" | "secondary" | "success" | "warning" | "danger"; mediaEdge?: "fade" | "edge"; mediaPlacement?: "above" | "backdrop"; align?: "center" | "leading"; textInset?: "content" | "actions" | "rows"; iconSize?: "platform" | "large"; mediaIcon?: ReactNode }', description: "A hero header at the top of the content instead of a title in the bar: a picture or a video edge to edge at the sheet's top under the bar (media, at mediaAspectRatio, 16 / 9 by default, fading into the sheet, or ending on a distinct edge with mediaEdge=\"edge\"; behind the words, taking no room, with mediaPlacement=\"backdrop\"), a symbol, a large title, centered or at the start with align=\"leading\", on the content's sides, the actions' line or the rows' line (textInset), a mark over the media (mediaIcon); the bar keeps Close alone" },
   { prop: "children", type: "ReactNode", description: "The content; it scrolls when it is taller than the screen. BottomSheet.Footer pins actions under it; BottomSheet.Toolbar sets a search at its foot; BottomSheet.Page opens a page over it" },
-  { prop: "floating", type: 'boolean | "auto"', default: "false", description: "iOS 26: the sheet floats 8pt in from the sides and bottom, its top corners 36pt and its bottom ones 44pt; \"auto\" floats a sheet short of the screen only (large, and a content sheet that reaches the top, meet the edges); by default the sheet meets the edges; a bottom Toolbar inside reads the safe area less the 8, and useSheetFloatInset() gives the number (8 floating, else 0) to an app's own chrome on the safe area. Android keeps its sheet at the edge" },
+  { prop: "floating", type: 'boolean | "auto"', default: "false", description: "iOS 26: the sheet floats 8pt in from the sides and bottom, its top corners 36pt and its bottom ones the iPhone's screen's less 10 (52pt on iPhone 17 Pro); \"auto\" floats a sheet short of the screen only (large, and a content sheet that reaches the top, meet the edges); by default the sheet meets the edges; a bottom Toolbar inside reads the safe area less the 8, and useSheetFloatInset() gives the number (8 floating, else 0) to an app's own chrome on the safe area. Android keeps its sheet at the edge" },
   { prop: "action", type: "ReactNode", description: "The bar's trailing action across from Close: a NavigationButton action=\"confirm\", the bar's prominent action, gray while disabled; or a word that acts on the list under it, a Button variant=\"ghost\" (Select All, Edit): on iOS a glass capsule in the label color, on Android the bar's glass pill. The title stays in the bar's middle, Close's side taking the word's width" },
   { prop: "header", type: '"bar" | "title"', default: '"bar"', description: "Android: title is Telegram's titled sheet, for a picker that saves from its foot (its birthday picker): no bar and no Close (the dim, back and a drag close it), the title at the start, 22dp from the side and 12dp from the top, 20sp Medium in the text color, 4dp over the content; a BottomSheet.Footer's actions across the sheet 16dp from its sides, 15dp under the content, 4dp apart and 16dp over the foot, each 48dp tall, a filled one a pill (a Button's own size and shape win). iOS keeps its bar" },
   { prop: "grip", type: "boolean", default: "false", description: "Android: Telegram's grip, 36 by 4dp, 12dp under the sheet's top, as its attachment sheet draws it on a sheet that drags between two heights. A sheet of one height has none (Telegram's sheets of choices, its birthday picker; iOS shows no grabber on a sheet whose height does not change): set it for a sheet of the app's own that moves between heights. The room over the content stays either way. iOS draws no grabber" },

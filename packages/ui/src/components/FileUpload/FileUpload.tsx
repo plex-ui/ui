@@ -28,6 +28,17 @@ export type FileUploadProps = {
   pill?: boolean
   /** Stretches the compact button to the width of its container. @default true */
   block?: boolean
+  /**
+   * Color of the compact button: `secondary` is soft, `primary` is solid, for a screen whose next step is the upload.
+   * @default "secondary"
+   */
+  color?: "primary" | "secondary"
+  /**
+   * Shows the files under the button. Turn it off to draw them elsewhere with `FileCardGroup`, as on a screen whose
+   * button stands among the actions at its bottom.
+   * @default true
+   */
+  showFiles?: boolean
   accept?: string
   multiple?: boolean
   maxFiles?: number
@@ -151,6 +162,8 @@ export const FileUpload = (props: FileUploadProps) => {
     size = "3xl",
     pill = true,
     block = true,
+    color = "secondary",
+    showFiles = true,
     accept,
     multiple = false,
     maxFiles,
@@ -278,7 +291,7 @@ export const FileUpload = (props: FileUploadProps) => {
   const atLimit = multiple && !!maxFiles && files.length >= maxFiles
 
   return (
-    <div ref={rootRef} className={clsx(s.Root, className)} role="group" aria-describedby={ariaDescribedBy}>
+    <div ref={rootRef} className={clsx(s.Root, className)} data-files-hidden={showFiles ? undefined : ""} role="group" aria-describedby={ariaDescribedBy}>
       {variant === "area" ? (
         <button
           type="button"
@@ -295,8 +308,8 @@ export const FileUpload = (props: FileUploadProps) => {
         </button>
       ) : (
         <Button
-          color="secondary"
-          variant="soft"
+          color={color}
+          variant={color === "primary" ? "solid" : "soft"}
           size={size}
           pill={pill}
           block={block}
@@ -308,7 +321,7 @@ export const FileUpload = (props: FileUploadProps) => {
         </Button>
       )}
 
-      {files.length > 0 && (
+      {showFiles && files.length > 0 && (
         <ul
           ref={listRef}
           className={s.FileList}

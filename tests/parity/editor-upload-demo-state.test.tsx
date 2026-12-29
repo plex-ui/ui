@@ -152,7 +152,7 @@ describe.each(['React', 'Vue'])('%s editor and upload demo controls', (framework
     expect(view.container.querySelectorAll('[data-demo-stage]').length).toBe(1);
     await interact(() => fireEvent.click(errorControl));
     expect(input.getAttribute('aria-invalid')).toBe('true');
-    expect(describedText(input)).toContain('Please upload at least 2 documents.');
+    expect(describedText(input)).toContain('“notes.docx” isn’t a PDF, PNG or JPG.');
     await interact(() => fireEvent.click(page.getByRole('switch', { name: 'disabled' })));
     expect(input.disabled).toBe(true);
     expect(upload.disabled).toBe(true);

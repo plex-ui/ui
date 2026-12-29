@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react"
 import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native"
 import { Pressable } from "../../internal/Pressable"
 import { RowEndContext, RowHoldContext, rowHold } from "../../internal/row"
@@ -427,14 +427,18 @@ function Part({ shared, busyRef, kind, first }: { shared: Shared; busyRef: Busy;
   const hold = useContext(RowHoldContext)
   const [open, setOwnOpen] = useState(false)
   // Presses inside a picker's dialog or popover reach the row in React's tree: while one is open, and for the press
-  // that closes it, the row opens nothing
-  const setOpen = (next: boolean) => {
-    if (next) {
-      if (busyRef.current) return
-      busyRef.current = true
-    } else setTimeout(() => (busyRef.current = false), 0)
-    setOwnOpen(next)
-  }
+  // that closes it, the row opens nothing. One function for the part's life: a row on Android is handed it, and one made
+  // again on each render would be handed again, the row drawn again, without end
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (next) {
+        if (busyRef.current) return
+        busyRef.current = true
+      } else setTimeout(() => (busyRef.current = false), 0)
+      setOwnOpen(next)
+    },
+    [busyRef],
+  )
   const screen = useWindowDimensions().width
   const { value, disabled, locale, hour12, ariaLabel, testID } = shared
   // Disabled, an open picker closes, and the row takes presses again

@@ -7,21 +7,27 @@ metaDescription: "A React Native phone number field as iOS's Add Phone Number se
 import { RNExample } from "@/components/docs/react-native/RNExample"
 
 export const overviewCode = `import { useState } from "react"
-import { PhoneInput, type CountryCode } from "@plexui/react-native"
+import { BottomActions, Button, PhoneInput, type CountryCode } from "@plexui/react-native"
 
 const [phone, setPhone] = useState("")
 const [country, setCountry] = useState<CountryCode>("GB")
+const [valid, setValid] = useState(false)
 
 <PhoneInput
   value={phone}
   onChange={(value, { valid }) => {
     setPhone(value) // "+447400123456"
-    setCanContinue(valid)
+    setValid(valid)
   }}
   country={country}
   onCountryChange={setCountry}
   description="A verification code will be sent to this number."
-/>`
+/>
+<BottomActions floating>
+  <Button color="primary" variant="solid" disabled={!valid} onPress={() => sendCode(phone)}>
+    Continue
+  </Button>
+</BottomActions>`
 
 <UsageBlock>{`import { PhoneInput } from "@plexui/react-native"`}</UsageBlock>
 
@@ -30,10 +36,10 @@ const [country, setCountry] = useState<CountryCode>("GB")
 ### Overview
 
 <ComponentPreview details={<>
-  <p>PhoneInput asks for a phone number and gives it in E.164 (<code>+447400123456</code>), with the region it was typed in and whether it fits that region. On iOS it is Settings' Add Phone Number: one group of two rows, the region's code and name in the label color with a chevron, then the number alone, with no code repeated in it. The region's row opens the list of regions in a sheet: a search field (by name, ISO code or calling code), the picked and the device's regions first, then A to Z with the section index at the trailing edge, a checkmark on the picked one. On Android it is Material's region dropdown field over the number's outlined field, and the list is a full-screen dialog with a search field.</p>
+  <p>PhoneInput asks for a phone number and gives it in E.164 (<code>+447400123456</code>), with the region it was typed in and whether it fits that region (<code>valid</code>): in the example Continue waits for a number that does. On iOS it is Settings' Add Phone Number: one group of two rows, the region's code and name in the label color with a chevron, then the number alone, with no code repeated in it. The region's row opens the list of regions in a sheet: a search field (by name, ISO code or calling code), the picked and the device's regions first, then A to Z with the section index at the trailing edge, a checkmark on the picked one. On Android it is Material's region dropdown field over the number's outlined field, and the list is a full-screen dialog with a search field.</p>
   <p>The field reads what people paste or autofill: an international number (<code>+44 7700 900123</code>, <code>0044…</code>) picks its region by its code and leaves only the national number in the field; where regions share a code (+1, +7, +44) the picked one stays when the number fits it. A national trunk prefix (the UK's <code>0</code>, Russia's <code>8</code>) is kept as typed and dropped from the value. The field takes no more digits than the region's longest number. It knows each region's lengths and leading digits from Google's libphonenumber (<code>libphonenumber-js</code>, its compact metadata, about 37 kB gzipped).</p>
   <p><code>formatting</code> groups the digits as the region writes them (<code>07400 123456</code>, <code>(201) 555-0123</code>) while they are typed at the end; an edit inside the number keeps the text as it is until the field loses focus, so the caret does not jump. iOS shows the digits as typed, as Settings does (<code>false</code>); Android groups them (<code>true</code>). The number's field asks for the phone keypad and the phone number autofill (<code>textContentType="telephoneNumber"</code>, <code>autoComplete="tel"</code>). The region starts at <code>defaultCountry</code>, else the device's region; keep the picked one with <code>country</code> and <code>onCountryChange</code>. The regions' names follow <code>locale</code> where the engine has <code>Intl.DisplayNames</code>, and are English elsewhere (Hermes).</p>
-</>} code={overviewCode} previewMinHeight={360}>
+</>} code={overviewCode} previewMinHeight={420}>
   <RNExample demo="phone-input/Overview" />
 </ComponentPreview>
 

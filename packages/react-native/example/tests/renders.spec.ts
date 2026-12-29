@@ -116,3 +116,39 @@ test("glinting badges commit nothing while they glint (web)", async ({ page }) =
   const animations = await page.getByTestId("badge-glint").evaluate((badge) => badge.getAnimations({ subtree: true }).length)
   expect(animations).toBeGreaterThan(0)
 })
+
+/**
+ * A compact picker hands its opening to the row it ends, so a press on the row opens it. Handed anew on each render, it
+ * drew the row again, the row the picker, and so on without end (Android: "Maximum update depth exceeded").
+ */
+test("a time's field at the end of a row lets its row rest (android)", async ({ page }) => {
+  const loops: string[] = []
+  page.on("console", (message) => {
+    if (message.text().includes("Maximum update depth")) loops.push(message.text())
+  })
+  await page.addInitScript(installHook)
+  await openGallery(page, { platform: "android", scheme: "light", screen: "probes" })
+  await page.getByTestId("time-row").scrollIntoViewIfNeeded()
+  await page.waitForTimeout(600)
+  const commits = () => page.evaluate(() => (window as unknown as { __commits: number }).__commits)
+  const before = await commits()
+  await page.waitForTimeout(500)
+  expect((await commits()) - before).toBeLessThan(10)
+  expect(loops).toEqual([])
+})
+
+/** The content is the children as they came: a list left once the footer was taken out had other keys and mounted anew. */
+for (const platform of ["ios", "android"] as const)
+  test(`a sheet's footer that comes later leaves its content mounted (${platform})`, async ({ page }) => {
+    await openGallery(page, { platform, scheme: "light", screen: "probes" })
+    await page.getByTestId("open-late-footer").scrollIntoViewIfNeeded()
+    await page.getByTestId("open-late-footer").click()
+    const field = page.getByTestId("late-footer-input").locator("input")
+    await field.click()
+    await page.keyboard.type("coffee", { delay: 30 })
+    await expect(page.getByTestId("late-footer-clear")).toBeVisible()
+    await expect(field).toHaveValue("coffee")
+    await expect(field).toBeFocused()
+    await page.keyboard.press("Backspace")
+    await expect(field).toHaveValue("coffe")
+  })

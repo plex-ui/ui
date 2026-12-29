@@ -156,6 +156,17 @@ export const FileUpload = defineComponent({
     pill: { type: Boolean, default: true },
     /** Stretches the compact button to the width of its container. @default true */
     block: { type: Boolean, default: true },
+    /**
+     * Color of the compact button: `secondary` is soft, `primary` is solid, for a screen whose next step is the upload.
+     * @default "secondary"
+     */
+    color: { type: String as PropType<"primary" | "secondary">, default: "secondary" },
+    /**
+     * Shows the files under the button. Turn it off to draw them elsewhere with `FileCardGroup`, as on a screen whose
+     * button stands among the actions at its bottom.
+     * @default true
+     */
+    showFiles: { type: Boolean, default: true },
     /** Accepted file types (e.g. ".pdf,.png,image/*") */
     accept: String,
     /** Allow selecting multiple files. @default false */
@@ -289,7 +300,7 @@ export const FileUpload = defineComponent({
           .join(" ") || undefined
       const atLimit = props.multiple && !!maxFiles && files.length >= maxFiles
 
-      return h("div", { "ref": rootRef, "class": clsx(s.Root, attrs.class as string | undefined), "role": "group", "aria-describedby": ariaDescribedBy }, [
+      return h("div", { "ref": rootRef, "class": clsx(s.Root, attrs.class as string | undefined), "data-files-hidden": props.showFiles ? undefined : "", "role": "group", "aria-describedby": ariaDescribedBy }, [
         variant === "area"
           ? h(
               "button",
@@ -314,8 +325,8 @@ export const FileUpload = defineComponent({
           : h(
               Button,
               {
-                "color": "secondary",
-                "variant": "soft",
+                "color": props.color,
+                "variant": props.color === "primary" ? "solid" : "soft",
                 "size": props.size,
                 "pill": props.pill,
                 "block": props.block,
@@ -326,7 +337,7 @@ export const FileUpload = defineComponent({
               { default: () => [label || "Upload file"] },
             ),
 
-        files.length > 0
+        props.showFiles && files.length > 0
           ? h(
               "ul",
               { "ref": listRef, "class": s.FileList, "data-variant": variant, "aria-label": "Attached files" },

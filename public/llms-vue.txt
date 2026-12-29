@@ -230,6 +230,11 @@ Props:
   - variant ("compact" | "area") default: "compact" — Visual variant: compact button or larger tappable area
   - label (string) — Button label text
   - description (string) — Helper text below the icon (area variant only)
+  - color ("primary" | "secondary") default: "secondary" — Color of the compact button: secondary is soft, primary is solid, for a screen whose next step is the upload
+  - size (ControlSize) default: "3xl" — Size of the compact button
+  - pill (boolean) default: true — Rounds the compact button into a pill
+  - block (boolean) default: true — Stretches the compact button to the width of its container
+  - show-files (boolean) default: true — Shows the files under the button. Turn it off to draw them elsewhere with FileCardGroup
   - accept (string) — Accepted file types (e.g. ".pdf,.png,image/*")
   - multiple (boolean) default: false — Allow selecting multiple files. Without it, a new pick replaces the current file
   - max-files (number) — Maximum number of files. In multiple mode, the button disables at the limit. Single-file mode keeps the button available for replacement.

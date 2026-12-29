@@ -1377,6 +1377,11 @@ Props:
   - variant ("compact" | "area") default: "compact" — Visual variant: compact button or larger tappable area
   - label (string) — Button label text
   - description (string) — Helper text below the icon (area variant only)
+  - color ("primary" | "secondary") default: "secondary" — Color of the compact button: secondary is soft, primary is solid, for a screen whose next step is the upload
+  - size (ControlSize) default: "3xl" — Size of the compact button
+  - pill (boolean) default: true — Rounds the compact button into a pill
+  - block (boolean) default: true — Stretches the compact button to the width of its container
+  - show-files (boolean) default: true — Shows the files under the button. Turn it off to draw them elsewhere with FileCardGroup
   - accept (string) — Accepted file types (e.g. ".pdf,.png,image/*")
   - multiple (boolean) default: false — Allow selecting multiple files. Without it, a new pick replaces the current file
   - max-files (number) — Maximum number of files. In multiple mode, the button disables at the limit. Single-file mode keeps the button available for replacement.
@@ -1398,27 +1403,74 @@ Props:
     - class (string) — Additional CSS class
 
 ### Overview
-The example starts with three files: the list stands under the button, each file with a type icon, its name truncated in the middle, its size and a remove button. Toggle errorMessage and disabled while keeping the selected files. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply.
+A screen that asks for documents: its title, the files, and two actions at its bottom. The main action follows the files: Upload file is primary while there are none, then Continue is. show-files is off, so the button stands in PageFooter and the files in FileCardGroup above it. Remove the three files to see the empty state. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply.
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { FileUpload } from '@plexui/vue/components/FileUpload';
+import { Button } from '@plexui/vue/components/Button';
+import { EmptyMessage, EmptyMessageDescription, EmptyMessageTitle } from '@plexui/vue/components/EmptyMessage';
+import { FileCard, FileCardGroup, FileUpload } from '@plexui/vue/components/FileUpload';
+import { Page, PageBar, PageContent, PageDescription, PageFooter, PageHeader, PageTitle } from '@plexui/vue/components/Page';
+import { removeFileWithFocus } from './fileRemovalFocus'; // the function from File list below, exported from a file of its own
 
-const files = ref<File[]>(initialFiles);
+const files = ref<File[]>([]);
 const errorMessage = ref(false);
 const disabled = ref(false);
 </script>
 
 <template>
-  <FileUpload
-    v-model:value="files"
-    accept=".pdf,.png,.jpg,.jpeg"
-    multiple
-    :max-files="5"
-    :max-size="10 * 1024 * 1024"
-    :error-message="errorMessage ? 'Please upload at least 2 documents.' : undefined"
-    :disabled="disabled"
-  />
+<Page width="column" surface="grouped">
+  <PageHeader>
+    <PageBar>
+      <PageTitle>Upload documents</PageTitle>
+    </PageBar>
+    <PageDescription>PDF, PNG or JPG, up to 10 MB each.</PageDescription>
+  </PageHeader>
+  <PageContent :fill="files.length === 0">
+    <div ref="list" :class="files.length === 0 && 'flex flex-1 flex-col'">
+      <FileCardGroup v-if="files.length > 0">
+        <FileCard
+          v-for="(file, index) in files"
+          :key="file.name + '-' + file.size + '-' + file.lastModified"
+          :file="file"
+          :disabled="disabled"
+          @remove="removeFileWithFocus($refs.list, index, () => { files = files.filter((_, i) => i !== index) })"
+        />
+      </FileCardGroup>
+      <div role="status" tabindex="-1" data-file-removal-status :class="files.length === 0 && 'flex flex-1 flex-col'">
+        <EmptyMessage v-if="files.length === 0" size="sm">
+          <EmptyMessageTitle>No documents yet</EmptyMessageTitle>
+          <EmptyMessageDescription>Upload a file to continue.</EmptyMessageDescription>
+        </EmptyMessage>
+      </div>
+    </div>
+  </PageContent>
+  <PageFooter>
+    <div class="flex flex-col gap-2">
+      <FileUpload
+        v-model:value="files"
+        accept=".pdf,.png,.jpg,.jpeg"
+        multiple
+        :max-files="5"
+        :max-size="10 * 1024 * 1024"
+        :show-files="false"
+        :color="files.length === 0 ? 'primary' : 'secondary'"
+        :error-message="errorMessage ? '“notes.docx” isn’t a PDF, PNG or JPG.' : undefined"
+        :disabled="disabled"
+      />
+      <Button
+        :color="files.length === 0 ? 'secondary' : 'primary'"
+        :variant="files.length === 0 ? 'soft' : 'solid'"
+        size="3xl"
+        pill
+        block
+        :disabled="disabled || files.length === 0"
+      >
+        Continue
+      </Button>
+    </div>
+  </PageFooter>
+</Page>
 </template>
 ```
 

@@ -1,0 +1,23 @@
+/* Shared by the React example and its Vue template: a screen that fills the preview edge to edge. The frame bounds
+   its height, so the actions at the bottom stay in one place as files come and go. */
+.Stage {
+  --page-width-column: 360px;
+
+  width: 100%;
+}
+
+.Stage[data-demo-stage] {
+  padding: 0 !important;
+}
+
+.Frame {
+  width: 100%;
+  height: 520px;
+  overflow: hidden;
+}
+
+@media (max-width: 767px) {
+  .Frame {
+    height: 100dvh;
+  }
+}

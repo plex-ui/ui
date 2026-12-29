@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { BottomSheet, Button, Card, Chip, Input, List, ListItem, NavigationButton, Text, Toolbar } from '@plexui/react-native';
+import { BottomSheet, Button, Chip, DatePicker, Input, List, ListItem, NavigationButton, Text, Toolbar } from '@plexui/react-native';
 import { View } from 'react-native';
 import { Email, SearchSm, Sparkles } from '@plexui/react-native/icons';
 import { DemoControlBoolean, controlsTableStyle, Segments } from '../../ButtonDemos';
@@ -10,7 +10,7 @@ import { useNativePlatform } from '../platform';
 /** The sheet at the screen's edges (the default), floating, or floating while short of the screen */
 const FLOATING = ['false', 'true', 'auto'] as const;
 const HERO_ALIGN = ['center', 'leading'] as const;
-const MEDIA_EDGE = ['fade', 'edge'] as const;
+const MEDIA_EDGE = ['edge', 'fade'] as const;
 const TEXT_INSET = ['content', 'actions'] as const;
 const MEDIA_PLACEMENT = ['above', 'backdrop'] as const;
 
@@ -132,14 +132,14 @@ function HeroPicture() {
 }
 
 /**
- * A what's-new sheet whose hero opens on a picture: edge to edge at the sheet's top, under Close, fading into the
- * sheet; the title and the description under it. `mediaEdge="edge"` and `align="leading"` make it a page sheet led by
- * its media: a distinct edge, the words at the start; `mediaPlacement="backdrop"` lays the picture behind the words.
+ * A what's-new sheet whose hero opens on a picture: edge to edge at the sheet's top, under Close, ending on a distinct
+ * edge, the title and the description under it. `mediaEdge="fade"` (the component's default) fades its foot into the
+ * sheet; `align="leading"` puts the words at the start; `mediaPlacement="backdrop"` lays the picture behind the words.
  */
 export const HeroMedia = docsDemo(function HeroMedia() {
   const { open, setOpen, hideTrigger } = useSheetState();
   const [align, setAlign] = useState<(typeof HERO_ALIGN)[number]>('center');
-  const [mediaEdge, setMediaEdge] = useState<(typeof MEDIA_EDGE)[number]>('fade');
+  const [mediaEdge, setMediaEdge] = useState<(typeof MEDIA_EDGE)[number]>('edge');
   const [textInset, setTextInset] = useState<(typeof TEXT_INSET)[number]>('content');
   const [mediaIcon, setMediaIcon] = useState(false);
   const [mediaPlacement, setMediaPlacement] = useState<(typeof MEDIA_PLACEMENT)[number]>('above');
@@ -207,36 +207,54 @@ export const Scrolling = docsDemo(function Scrolling() {
   );
 });
 
-const AMENITIES = ['Wi-Fi', 'Outdoor Seating', 'Wheelchair Access', 'Parking', 'Takeout', 'Delivery', 'Kid Friendly', 'Pets Allowed'];
+const PLACE = ['Top rated', 'Takeout', 'Free Wi-Fi'];
+const OPEN_NOW = 'Open now';
+const PRICES = ['$', '$$', '$$$', '$$$$'];
+const AMENITIES = ['Outdoor seating', 'Wheelchair access', 'Parking', 'Delivery', 'Good for groups', 'Kid friendly', 'Pets allowed', 'Reservations'];
+
+type Filter = { on: string[]; at: number };
+const NO_FILTER: Filter = { on: [], at: new Date(2026, 0, 1, 10, 0).getTime() };
+const sameFilter = (a: Filter, b: Filter) => a.at === b.at && a.on.length === b.on.length && a.on.every((item) => b.on.includes(item));
 
 /**
- * A filter panel as Maps draws one on iOS 26: the sheet floats (`floating`) 8 in from the screen's sides and bottom
- * with every corner rounded; Close at the leading end, the title, and a confirm at the trailing end that turns from
- * the bar's gray to the accent once the draft differs from what is applied. The tags stand in an inset card; Clear
- * Filters, a glass capsule at the foot, shows only while something is chosen, and the panel grows to take it.
+ * The filters of a search, as Maps' Filters sheet (iOS 27.2): a `large` grouped sheet, gray under white cards. The
+ * switches come first, then the hours, then gray tag chips in cards of their own. The confirm in the bar turns from the
+ * bar's gray to the accent once the draft differs from what is applied; Clear filters, a glass capsule over the cards at
+ * the foot, shows only while something is chosen.
  */
 export const Filters = docsDemo(function Filters() {
   const { open, setOpen, hideTrigger } = useSheetState();
-  const [applied, setApplied] = useState<string[]>([]);
-  const [draft, setDraft] = useState<string[]>([]);
-  const changed = draft.length !== applied.length || draft.some((item) => !applied.includes(item));
+  const [applied, setApplied] = useState(NO_FILTER);
+  const [draft, setDraft] = useState(NO_FILTER);
   const show = (next: boolean) => {
     if (next) setDraft(applied);
     setOpen(next);
   };
+  const isOn = (item: string) => draft.on.includes(item);
+  const turn = (item: string) => (on: boolean) => setDraft((last) => ({ ...last, on: on ? [...last.on, item] : last.on.filter((other) => other !== item) }));
+  const tags = (items: string[]) => (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, padding: 16 }}>
+      {items.map((item) => (
+        <Chip key={item} selected={isOn(item)} onSelectedChange={turn(item)}>
+          {item}
+        </Chip>
+      ))}
+    </View>
+  );
   return (
     <RNScreen screen minHeight={520}>
-      <Trigger label="All Amenities" hidden={hideTrigger} onPress={() => show(true)} />
+      <Trigger label="Filters" hidden={hideTrigger} onPress={() => show(true)} />
       <BottomSheet
         open={open}
         onOpenChange={show}
-        title="All Amenities"
-        floating
+        title="Filters"
+        detent="large"
+        grouped
         action={
           <NavigationButton
             action="confirm"
             accessibilityLabel="Apply"
-            disabled={!changed}
+            disabled={sameFilter(draft, applied)}
             onPress={() => {
               setApplied(draft);
               setOpen(false);
@@ -244,11 +262,28 @@ export const Filters = docsDemo(function Filters() {
           />
         }
       >
-        <TagCard selected={draft} onChange={setDraft} />
-        {draft.length > 0 ? (
+        <View style={{ gap: 24 }}>
+          <List>
+            {PLACE.map((item) => (
+              <ListItem key={item} label={item} checked={isOn(item)} onCheckedChange={turn(item)} />
+            ))}
+          </List>
+          <List header="Hours">
+            <ListItem label={OPEN_NOW} checked={isOn(OPEN_NOW)} onCheckedChange={turn(OPEN_NOW)} />
+            {/* An hour of the reader's own, while the place need not be open now */}
+            <ListItem
+              label="Open at"
+              disabled={isOn(OPEN_NOW)}
+              trailing={<DatePicker mode="time" value={new Date(draft.at)} onChange={(at: Date) => setDraft((last) => ({ ...last, at: at.getTime() }))} disabled={isOn(OPEN_NOW)} aria-label="Open at" />}
+            />
+          </List>
+          <List header="Price">{tags(PRICES)}</List>
+          <List header="Amenities">{tags(AMENITIES)}</List>
+        </View>
+        {!sameFilter(draft, NO_FILTER) ? (
           <BottomSheet.Footer>
-            <Button color="secondary" variant="soft" mobileMaterial="glass" block={false} style={{ alignSelf: 'center' }} onPress={() => setDraft([])}>
-              Clear Filters
+            <Button color="secondary" variant="soft" mobileMaterial="glass" block={false} style={{ alignSelf: 'center' }} onPress={() => setDraft(NO_FILTER)}>
+              Clear filters
             </Button>
           </BottomSheet.Footer>
         ) : null}
@@ -294,31 +329,13 @@ export const Pages = docsDemo(function Pages() {
   );
 });
 
-/** The tags in an inset card of the sheet: Card's solid fill */
-function TagCard({ selected, onChange }: { selected: string[]; onChange: (next: string[]) => void }) {
-  return (
-    <Card variant="solid">
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {AMENITIES.map((item) => (
-          <Chip
-            key={item}
-            selected={selected.includes(item)}
-            onSelectedChange={(on: boolean) => onChange(on ? [...selected, item] : selected.filter((other) => other !== item))}
-          >
-            {item}
-          </Chip>
-        ))}
-      </View>
-    </Card>
-  );
-}
-
 const CITIES = ['Amsterdam', 'Athens', 'Barcelona', 'Berlin', 'Brussels', 'Budapest', 'Copenhagen', 'Dublin', 'Helsinki', 'Lisbon', 'London', 'Madrid', 'Milan', 'Oslo', 'Paris', 'Prague', 'Rome', 'Stockholm', 'Vienna', 'Warsaw'];
 
 /**
- * A search at the sheet's foot (`BottomSheet.Toolbar`), as iOS 27.2's .searchable in a sheet: the list of cities
- * scrolls on under the field, which filters it; while the search is active (focused or holding a query) the sheet's
- * bar goes and an X after the field ends it. Android sets the field at the top of the content, under the title.
+ * A search at the sheet's foot (`BottomSheet.Toolbar`), as iOS 27.2's .searchable in a sheet: `grouped`, since the
+ * list's white cards need the gray sheet; the cities scroll on under the field, which filters them. While the search is
+ * active (focused or holding a query) the sheet's bar goes and an X after the field ends it. Android sets the field at
+ * the top of the content, under the title.
  */
 export const Search = docsDemo(function Search() {
   const { open, setOpen, hideTrigger } = useSheetState();
@@ -337,7 +354,7 @@ export const Search = docsDemo(function Search() {
   return (
     <RNScreen screen minHeight={200}>
       <Trigger label="Choose a city" hidden={hideTrigger} onPress={() => setOpen(true)} />
-      <BottomSheet open={open} onOpenChange={(next: boolean) => { setOpen(next); if (!next) end(); }} detent="large" title="City">
+      <BottomSheet open={open} onOpenChange={(next: boolean) => { setOpen(next); if (!next) end(); }} detent="large" title="City" grouped>
         <List>
           {shown.map((city) => <ListItem key={city} label={city} disclosure={false} onPress={() => setOpen(false)} />)}
         </List>

@@ -17,22 +17,72 @@ import { fileRemovalFocusCode } from '@/components/docs/fileRemovalFocus'
 
 ### Overview
 
-<ComponentPreview details={<>The example starts with three files: the list stands under the button, each file with a type icon, its name truncated in the middle, its size and a remove button. Toggle <code>errorMessage</code> and <code>disabled</code> while keeping the selected files. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply.</>} code={`function Example({ errorMessage = false, disabled = false }) {
-  const [files, setFiles] = useState<File[]>(initialFiles);
+<ComponentPreview phonePresentation="screen" details={<>A screen that asks for documents: its title, the files, and two actions at its bottom. The main action follows the files: Upload file is primary while there are none, then Continue is. <code>showFiles</code> is off, so the button stands in <a href="/components/page"><code>Page.Footer</code></a> and the files in <code>FileCardGroup</code> above it. Remove the three files to see the empty state. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply.</>} code={`import { removeFileWithFocus } from './fileRemovalFocus'; // the function from File list below, exported from a file of its own
+
+function Example({ errorMessage = false, disabled = false }) {
+  const list = useRef<HTMLDivElement>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const empty = files.length === 0;
 
   return (
-    <div className="w-[360px]">
-      <FileUpload
-        accept=".pdf,.png,.jpg,.jpeg"
-        multiple
-        maxFiles={5}
-        maxSize={10 * 1024 * 1024}
-        value={files}
-        onValueChange={setFiles}
-        errorMessage={errorMessage ? "Please upload at least 2 documents." : undefined}
-        disabled={disabled}
-      />
-    </div>
+    <Page width="column" surface="grouped">
+      <Page.Header>
+        <Page.Bar>
+          <Page.Title>Upload documents</Page.Title>
+        </Page.Bar>
+        <Page.Description>PDF, PNG or JPG, up to 10 MB each.</Page.Description>
+      </Page.Header>
+      <Page.Content fill={empty}>
+        <div ref={list} className={empty ? "flex flex-1 flex-col" : undefined}>
+          {!empty && (
+            <FileCardGroup>
+              {files.map((file, index) => (
+                <FileCard
+                  key={\`\${file.name}-\${file.size}-\${file.lastModified}\`}
+                  file={file}
+                  disabled={disabled}
+                  onRemove={() => removeFileWithFocus(list.current, index, () => setFiles((prev) => prev.filter((_, i) => i !== index)))}
+                />
+              ))}
+            </FileCardGroup>
+          )}
+          <div role="status" tabIndex={-1} data-file-removal-status className={empty ? "flex flex-1 flex-col" : undefined}>
+            {empty && (
+              <EmptyMessage size="sm">
+                <EmptyMessage.Title>No documents yet</EmptyMessage.Title>
+                <EmptyMessage.Description>Upload a file to continue.</EmptyMessage.Description>
+              </EmptyMessage>
+            )}
+          </div>
+        </div>
+      </Page.Content>
+      <Page.Footer>
+        <div className="flex flex-col gap-2">
+          <FileUpload
+            accept=".pdf,.png,.jpg,.jpeg"
+            multiple
+            maxFiles={5}
+            maxSize={10 * 1024 * 1024}
+            value={files}
+            onValueChange={setFiles}
+            showFiles={false}
+            color={empty ? "primary" : "secondary"}
+            errorMessage={errorMessage ? "“notes.docx” isn’t a PDF, PNG or JPG." : undefined}
+            disabled={disabled}
+          />
+          <Button
+            color={empty ? "secondary" : "primary"}
+            variant={empty ? "soft" : "solid"}
+            size="3xl"
+            pill
+            block
+            disabled={disabled || empty}
+          >
+            Continue
+          </Button>
+        </div>
+      </Page.Footer>
+    </Page>
   );
 }`}>
   <FileUploadDemo />
@@ -81,6 +131,11 @@ function Example({ onRemove = true }) {
   { prop: "variant", type: '"compact" | "area"', default: '"compact"', description: "Visual variant: compact button or larger tappable area" },
   { prop: "label", type: "string", description: "Button label text" },
   { prop: "description", type: "string", description: "Helper text below the icon (area variant only)" },
+  { prop: "color", type: '"primary" | "secondary"', default: '"secondary"', description: "Color of the compact button: secondary is soft, primary is solid, for a screen whose next step is the upload" },
+  { prop: "size", type: "ControlSize", default: '"3xl"', description: "Size of the compact button" },
+  { prop: "pill", type: "boolean", default: "true", description: "Rounds the compact button into a pill" },
+  { prop: "block", type: "boolean", default: "true", description: "Stretches the compact button to the width of its container" },
+  { prop: "showFiles", type: "boolean", default: "true", description: "Shows the files under the button. Turn it off to draw them elsewhere with FileCardGroup" },
   { prop: "accept", type: "string", description: 'Accepted file types (e.g. ".pdf,.png,image/*")' },
   { prop: "multiple", type: "boolean", default: "false", description: "Allow selecting multiple files. Without it, a new pick replaces the current file" },
   { prop: "maxFiles", type: "number", description: "Maximum number of files. In multiple mode, the button disables at the limit. Single-file mode keeps the button available for replacement." },

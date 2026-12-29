@@ -93,6 +93,8 @@ const fileUploadCases: Array<[string, Props]> = [
   ["maxFiles 0 means no limit", { maxFiles: 0, value: [PDF] }],
   ["disabled with files disables remove buttons", { disabled: true, value: [PDF, PNG] }],
   ["value null falls back to the internal list", { value: null }],
+  ["the screen's main action", { color: "primary", value: [] }],
+  ["showFiles false leaves the files to the screen", { showFiles: false, value: [PDF, PNG] }],
   ["explicit aria-invalid reaches the compact file input", { "aria-invalid": true }],
   ["explicit aria-invalid false wins over the error", { "variant": "area", "id": "docs", "aria-invalid": false, "errorMessage": "Required" }],
   ["other attributes are dropped", { "data-testid": "upload", "style": { color: "red" }, "title": "t" }],
@@ -104,6 +106,27 @@ describe("FileUpload parity", () => {
       h(FileUpload, toVueFileUpload(props) as never),
     )
     expect(vue).toBe(react)
+  })
+
+  test("color paints the compact action, and showFiles false draws no files", async () => {
+    for (const framework of ["react", "vue"] as const) {
+      const mount = async (props: Props) => {
+        cleanup()
+        document.body.innerHTML = ""
+        if (framework === "react") render(createElement(RFileUpload, props as never))
+        else mountVue(() => h(FileUpload, toVueFileUpload(props) as never))
+        await interact(() => {})
+        const action = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Upload file"))
+        return { look: [action?.getAttribute("data-color"), action?.getAttribute("data-variant")], text: document.body.textContent }
+      }
+      expect((await mount({ value: [] })).look).toEqual(["secondary", "soft"])
+      expect((await mount({ value: [], color: "primary" })).look).toEqual(["primary", "solid"])
+      expect((await mount({ value: [PDF] })).text).toContain(PDF.name)
+      expect((await mount({ value: [PDF], showFiles: false })).text).not.toContain(PDF.name)
+      expect(document.querySelector("[data-files-hidden]")).not.toBeNull()
+    }
+    cleanup()
+    document.body.innerHTML = ""
   })
 
   test("the action announces the error while invalid belongs to the file input, in both variants", async () => {

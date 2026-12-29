@@ -2911,6 +2911,36 @@
           "description": "Helper text below the icon (area variant only)"
         },
         {
+          "name": "color",
+          "type": "\"primary\" | \"secondary\"",
+          "default": "\"secondary\"",
+          "description": "Color of the compact button: secondary is soft, primary is solid, for a screen whose next step is the upload"
+        },
+        {
+          "name": "size",
+          "type": "ControlSize",
+          "default": "\"3xl\"",
+          "description": "Size of the compact button"
+        },
+        {
+          "name": "pill",
+          "type": "boolean",
+          "default": "true",
+          "description": "Rounds the compact button into a pill"
+        },
+        {
+          "name": "block",
+          "type": "boolean",
+          "default": "true",
+          "description": "Stretches the compact button to the width of its container"
+        },
+        {
+          "name": "showFiles",
+          "type": "boolean",
+          "default": "true",
+          "description": "Shows the files under the button. Turn it off to draw them elsewhere with FileCardGroup"
+        },
+        {
           "name": "accept",
           "type": "string",
           "description": "Accepted file types (e.g. \".pdf,.png,image/*\")"
@@ -2977,8 +3007,8 @@
       "examples": [
         {
           "name": "Overview",
-          "code": "function Example({ errorMessage = false, disabled = false }) {\nconst [files, setFiles] = useState<File[]>(initialFiles);\n\nreturn (\n  <div className=\"w-[360px]\">\n    <FileUpload\n      accept=\".pdf,.png,.jpg,.jpeg\"\n      multiple\n      maxFiles={5}\n      maxSize={10 * 1024 * 1024}\n      value={files}\n      onValueChange={setFiles}\n      errorMessage={errorMessage ? \"Please upload at least 2 documents.\" : undefined}\n      disabled={disabled}\n    />\n  </div>\n);\n}",
-          "details": "The example starts with three files: the list stands under the button, each file with a type icon, its name truncated in the middle, its size and a remove button. Toggle errorMessage and disabled while keeping the selected files. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply."
+          "code": "import { removeFileWithFocus } from './fileRemovalFocus'; // the function from File list below, exported from a file of its own\n\nfunction Example({ errorMessage = false, disabled = false }) {\nconst list = useRef<HTMLDivElement>(null);\nconst [files, setFiles] = useState<File[]>([]);\nconst empty = files.length === 0;\n\nreturn (\n  <Page width=\"column\" surface=\"grouped\">\n    <Page.Header>\n      <Page.Bar>\n        <Page.Title>Upload documents</Page.Title>\n      </Page.Bar>\n      <Page.Description>PDF, PNG or JPG, up to 10 MB each.</Page.Description>\n    </Page.Header>\n    <Page.Content fill={empty}>\n      <div ref={list} className={empty ? \"flex flex-1 flex-col\" : undefined}>\n        {!empty && (\n          <FileCardGroup>\n            {files.map((file, index) => (\n              <FileCard\n                key={`${file.name}-${file.size}-${file.lastModified}`}\n                file={file}\n                disabled={disabled}\n                onRemove={() => removeFileWithFocus(list.current, index, () => setFiles((prev) => prev.filter((_, i) => i !== index)))}\n              />\n            ))}\n          </FileCardGroup>\n        )}\n        <div role=\"status\" tabIndex={-1} data-file-removal-status className={empty ? \"flex flex-1 flex-col\" : undefined}>\n          {empty && (\n            <EmptyMessage size=\"sm\">\n              <EmptyMessage.Title>No documents yet</EmptyMessage.Title>\n              <EmptyMessage.Description>Upload a file to continue.</EmptyMessage.Description>\n            </EmptyMessage>\n          )}\n        </div>\n      </div>\n    </Page.Content>\n    <Page.Footer>\n      <div className=\"flex flex-col gap-2\">\n        <FileUpload\n          accept=\".pdf,.png,.jpg,.jpeg\"\n          multiple\n          maxFiles={5}\n          maxSize={10 * 1024 * 1024}\n          value={files}\n          onValueChange={setFiles}\n          showFiles={false}\n          color={empty ? \"primary\" : \"secondary\"}\n          errorMessage={errorMessage ? \"“notes.docx” isn’t a PDF, PNG or JPG.\" : undefined}\n          disabled={disabled}\n        />\n        <Button\n          color={empty ? \"secondary\" : \"primary\"}\n          variant={empty ? \"soft\" : \"solid\"}\n          size=\"3xl\"\n          pill\n          block\n          disabled={disabled || empty}\n        >\n          Continue\n        </Button>\n      </div>\n    </Page.Footer>\n  </Page>\n);\n}",
+          "details": "A screen that asks for documents: its title, the files, and two actions at its bottom. The main action follows the files: Upload file is primary while there are none, then Continue is. showFiles is off, so the button stands in Page.Footer and the files in FileCardGroup above it. Remove the three files to see the empty state. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply."
         },
         {
           "name": "File list",
@@ -8257,5 +8287,5 @@
       "docsUrl": "https://plexui.com/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-10T08:40:09.753Z"
+  "generatedAt": "2026-12-29T10:39:17.105Z"
 }

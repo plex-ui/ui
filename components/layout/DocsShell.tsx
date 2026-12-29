@@ -7,6 +7,7 @@ import { DocsGlobalNav } from '@/components/layout/DocsGlobalNav';
 import { SidebarItemWithBadge } from '@/components/layout/SidebarItemWithBadge';
 import { SidebarNav } from '@/components/layout/SidebarNav';
 import { KeepLinkedSectionInView } from '@/components/layout/KeepLinkedSectionInView';
+import { KeepSidebarPosition } from '@/components/layout/KeepSidebarPosition';
 import { buildDocsTreeNavigation, type DocsSection } from '@/lib/docs-navigation';
 
 /**
@@ -76,6 +77,7 @@ export function DocsShell({
     >
       {children}
       <KeepLinkedSectionInView />
+      <KeepSidebarPosition section={section} />
     </DocsLayout>
   );
 }

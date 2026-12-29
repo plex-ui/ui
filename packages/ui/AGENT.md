@@ -482,7 +482,7 @@ Exports: `Animate`, `AnimateLayout`, `AnimateLayoutGroup`, `TransitionGroup`, `S
 | Accordion | `@plexui/ui/components/Accordion` | Radix Accordion props (`type`, `collapsible`); sub: `.Item`, `.Trigger`, `.Content` |
 | ButtonGroup | `@plexui/ui/components/ButtonGroup` | `orientation`; sub: `.Separator`, `.Text` |
 | Separator | `@plexui/ui/components/Separator` | `orientation`, `decorative` |
-| FileUpload | `@plexui/ui/components/FileUpload` | `value`, `onValueChange`, `accept`, `multiple`, `maxFiles`, `maxSize`, `variant` ("compact" \| "area"); also `FileCard`, `FileCardGroup` |
+| FileUpload | `@plexui/ui/components/FileUpload` | `value`, `onValueChange`, `accept`, `multiple`, `maxFiles`, `maxSize`, `variant` ("compact" \| "area"), `color` ("primary" \| "secondary"), `showFiles`; also `FileCard`, `FileCardGroup` |
 | Toast | `@plexui/ui/components/Toast` | `Toaster` (render once), `toast()` (from sonner) |
 | Image | `@plexui/ui/components/Image` | Standard img attributes; fades in once loaded, renders nothing if it fails |
 

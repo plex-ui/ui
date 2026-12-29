@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, Reveal, Text } from '@plexui/react-native';
+import { Button, Card, Reveal } from '@plexui/react-native';
 import { View } from 'react-native';
 import { controlsTableStyle, Segments } from '../../ButtonDemos';
 import { RNScreen, docsDemo } from '../RNScreen';
@@ -14,7 +14,8 @@ const ITEMS = [
 
 /**
  * The Overview: results coming in one after another on a grouped screen. `timing` one by one gives each 500 ms, the
- * next starting as the one before ends; `order` reversed brings the last first; Replay plays them again.
+ * next starting as the one before ends; `order` reversed brings the last first; Replay, on once the last is in
+ * (`onDone`), plays them again.
  */
 export const Overview = docsDemo(function Overview() {
   const [timing, setTiming] = useState<(typeof TIMINGS)[number]>('stagger');
@@ -25,8 +26,8 @@ export const Overview = docsDemo(function Overview() {
   return (
     <>
       <div data-demo-controls style={controlsTableStyle}>
-        <Segments name="timing" options={TIMINGS} value={timing} onChange={setTiming} />
-        <Segments name="order" options={ORDERS} value={order} onChange={setOrder} />
+        <Segments name="timing" options={TIMINGS} value={timing} onChange={(next) => { setDone(false); setTiming(next); }} />
+        <Segments name="order" options={ORDERS} value={order} onChange={(next) => { setDone(false); setOrder(next); }} />
       </div>
       <RNScreen grouped minHeight={420}>
         <View style={{ gap: 16 }}>
@@ -50,6 +51,7 @@ export const Overview = docsDemo(function Overview() {
           <Button
             color="secondary"
             variant="soft"
+            disabled={!done}
             onPress={() => {
               setDone(false);
               setRun((n) => n + 1);
@@ -57,9 +59,6 @@ export const Overview = docsDemo(function Overview() {
           >
             Replay
           </Button>
-          <Text variant="footnote" align="center" color="secondary">
-            {done ? 'All in' : 'Coming in…'}
-          </Text>
         </View>
       </RNScreen>
     </>

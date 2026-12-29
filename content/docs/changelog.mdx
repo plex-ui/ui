@@ -7,10 +7,21 @@ This changelog documents significant updates, bug fixes, and improvements to com
 
 ---
 
-## Unreleased
+## 0.73.0 (2026-12-29)
+
+### Added
+
+- **[`FileUpload`](/components/file-upload) `color` and `showFiles`** (React and Vue): `color="primary"` makes the compact button the screen's main action, solid; the default, `"secondary"`, is the soft button it was. `showFiles={false}` leaves the files to a list of your own, such as a [`FileCardGroup`](/components/file-upload) higher on the screen, and the button takes the height of a `3xl` [`Button`](/components/button) beside it
+
+### Changed
+
+- **A floating [`BottomSheet`](/react-native/components/bottom-sheet) on iOS follows the screen's corners** (React Native): its bottom corners are the iPhone's screen's less 10, as iOS 27.2 draws them: 52 on iPhone 17 Pro, 45 on iPhone 16, 37 on iPhone 16e, 19 on iPhone SE. Before, they were 44 on every iPhone and ran under the bezel of a rounder screen. `--bottom-sheet-floating-radius` still sets one of your own. In a window that is no iPhone's screen they stay 44
 
 ### Fixed
 
+- **[`DatePicker`](/react-native/components/date-picker) in a [`List`](/react-native/components/list) row on Android** (React Native): a compact picker at a row's end no longer draws its row again without end
+- **A [`BottomSheet`](/react-native/components/bottom-sheet) footer that comes later leaves the content alone** (React Native): a `BottomSheet.Footer`, a `BottomSheet.Toolbar` or a page shown only in some state (a filter's Clear) mounted the sheet's content anew as it came or went, so an open picker closed and a field lost its focus. The content now stays as it is
+- **Docs**: the sidebar keeps its place when you go from a React page to a Vue or React Native one. The [`FileUpload`](/components/file-upload) example is a whole screen: a title, the files, and two actions at the foot whose main one follows the files. The Upload file step of [Forms: Auth](/components/auth-forms#upload-file) stands the same way, its actions at a phone's bottom. The [`BottomSheet`](/react-native/components/bottom-sheet) page's Filters is built as the Filters sheet of Maps, its search stands on the grouped background, and its hero picture ends on a distinct edge. The [`ElasticScrollView`](/react-native/components/elastic-scroll-view) example is a page of shelves that run under both edges of the screen, with its stops and rates as settings; [`PhoneInput`](/react-native/components/phone-input) stands on a step with Continue, which waits for a valid number, in place of the values printed under it; [`SectionHeading`](/react-native/components/section-heading) stands over rows of albums; [`Reveal`](/react-native/components/reveal) gives Replay back once the last item is in
 - **OpenAI copyright notice in the licenses**: the `LICENSE` files of `@plexui/ui`, `@plexui/styles` and `@plexui/vue` now include the copyright and license notice of [OpenAI Apps SDK UI](https://github.com/openai/apps-sdk-ui) (MIT), which parts of the code are derived from
 
 ---

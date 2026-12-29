@@ -10,6 +10,7 @@ import { iosDim, OpenedOnce, Overlay, ANDROID_DIM, IOS_SHEET } from "../../inter
 import { isRTL } from "../../internal/direction"
 import { criticalSpringEasing } from "../../internal/motion"
 import { sameLook } from "../../internal/sameLook"
+import { floatCorner, screenCorner } from "../../internal/screenCorner"
 import { StillCopyContext } from "../../internal/stillCopy"
 import { nativeDriver } from "../../internal/transition"
 import { BarBackdrop, SoftBarBottomEdge, SoftBottomEdge } from "../../internal/BarBackdrop"
@@ -133,8 +134,9 @@ export type BottomSheetProps = {
   /**
    * iOS 26: the sheet floats, as Maps' filter panels: 8 from the screen's sides and bottom
    * (`--bottom-sheet-floating-inset`), its top corners 36 (`--bottom-sheet-floating-radius-top`) and its bottom ones
-   * the screen's less those 8, 44 (`--bottom-sheet-floating-radius`), no grabber. `"auto"` floats a sheet short of the
-   * screen's height only: a `large` sheet meets the edges, and so does one as tall as its content that reaches the top.
+   * the iPhone's screen's less 10 (52 on iPhone 17 Pro, 45 on iPhone 16; `--bottom-sheet-floating-radius` sets one of
+   * the app's own), no grabber. `"auto"` floats a sheet short of the screen's height only: a `large` sheet meets the
+   * edges, and so does one as tall as its content that reaches the top.
    * By default the sheet meets the screen's edges. Android keeps Material's sheet at the screen's edge.
    * @default false
    */
@@ -1447,9 +1449,8 @@ export function BottomSheetBase({
   const a11y = web
     ? { role: "dialog" as const, "aria-modal": true, "aria-labelledby": title != null || hero ? titleId : undefined, "aria-label": title != null || hero ? undefined : ariaLabel }
     : { accessibilityViewIsModal: true, "aria-label": ariaLabel }
-  // iOS 26's floating sheet: 8 in from the screen's sides and bottom, its top corners 36 and its bottom ones the
-  // screen's less the 8 (44), as Pages' and Preview's option sheets on an iPhone; the sheet meets the edges unless
-  // `floating` asks for it
+  // iOS 26's floating sheet: 8 in from the screen's sides and bottom, its top corners 36 and its bottom ones by the
+  // screen's, as Pages' and Preview's option sheets on an iPhone; the sheet meets the edges unless `floating` asks for it
   // "auto": a sheet as tall as its content that reaches the most a floating sheet takes meets the edges, as a large
   // one: iOS floats only a sheet short of the screen
   const inset = theme.length("--bottom-sheet-floating-inset", 8)
@@ -1468,7 +1469,7 @@ export function BottomSheetBase({
   const floating = !android && (floatingProp === "auto" ? detent !== "large" && !reachesTop : floatingProp === true)
   const floatInset = floating ? inset : 0
   const floatRadiusTop = theme.length("--bottom-sheet-floating-radius-top", 36)
-  const floatRadius = theme.length("--bottom-sheet-floating-radius", 44)
+  const floatRadius = theme.length("--bottom-sheet-floating-radius", floatCorner(screenCorner(width, screen)))
   const maxHeight = screen - insets.top - topGap - floatInset
   const bounds = useMemo(() => ({ top: insets.top + topGap, maxHeight }), [insets.top, topGap, maxHeight])
   // A detent holds the sheet's height whatever its content: half the screen, the most it takes, or a height
@@ -1496,8 +1497,10 @@ export function BottomSheetBase({
   const hasIosBar = !android && (dismissible || title != null || action != null)
   const footer = childrenOfType<BottomSheetFooterProps>(children, BottomSheetFooter)[0]
   const toolbar = childrenOfType<BottomSheetToolbarProps>(children, BottomSheetToolbar)[0]
-  const content =
-    footer || toolbar || pages.length > 0 ? flattenChildren(children).filter((child) => !isFooter(child) && !isToolbar(child) && !isPage(child)) : children
+  // The children as they came: a Footer, a Toolbar and a Page draw nothing where they stand, and a list without them
+  // has other keys, so one that comes once something is chosen would mount the content anew (an open picker closed, a
+  // field's words and focus lost)
+  const content = children
   // A sheet as tall as its content with a bar at the foot keeps the height it had at its fullest, so a query that
   // leaves fewer rows does not move the field (iOS 27.2's searchable sheet keeps its detent)
   const holdsHeight = detent === "content" && (toolbar != null || pages.some((page) => childrenOfType(page.props.children, BottomSheetToolbar).length > 0))
@@ -1898,8 +1901,7 @@ export function BottomSheetBase({
               const pageGrouped = page.props.grouped ?? grouped
               const pageFooter = childrenOfType<BottomSheetFooterProps>(page.props.children, BottomSheetFooter)[0]
               const pageToolbar = childrenOfType<BottomSheetToolbarProps>(page.props.children, BottomSheetToolbar)[0]
-              const pageContent =
-                pageFooter || pageToolbar ? flattenChildren(page.props.children).filter((child) => !isFooter(child) && !isToolbar(child)) : page.props.children
+              const pageContent = page.props.children
               // iOS: the screen under a moving page dims as the page comes over it
               const dim = !android && !reduced && move != null && move.top === id ? shift.interpolate({ inputRange: [0, 1], outputRange: [IOS_PAGE.dim, 0] }) : null
               return (
@@ -2299,9 +2301,6 @@ function iosActions(children: ReactNode) {
   })
 }
 
-const isFooter = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetFooter
-const isToolbar = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetToolbar
-const isPage = (child: ReactNode) => isValidElement(child) && child.type === BottomSheetPage
 /** A screen's own bar items while the layer over the moving screens shows them. */
 const ITEMS_AWAY = { leading: { opacity: 0 }, trailing: { opacity: 0 } }
 /** On the web a page takes focus as it comes in, without a ring (focused by the sheet, not by a person). */

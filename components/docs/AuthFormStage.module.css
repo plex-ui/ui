@@ -81,8 +81,9 @@
     height: 100dvh;
   }
 
-  /* An action under a notice or in a busy wrapper matches a bare action of the bottom toolbar. */
-  .PhoneFooter > * > button {
+  /* An action under a notice, in a busy wrapper or in FileUpload's group matches a bare action of the bottom toolbar. */
+  .PhoneFooter > * > button,
+  .PhoneFooter > * > [role="group"] > button {
     --button-size: var(--toolbar-item-size);
     --button-font-size: var(--toolbar-label-font-size);
     --button-line-height: var(--toolbar-label-line-height);

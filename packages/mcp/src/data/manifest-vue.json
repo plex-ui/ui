@@ -1172,6 +1172,36 @@
           "description": "Helper text below the icon (area variant only)"
         },
         {
+          "name": "color",
+          "type": "\"primary\" | \"secondary\"",
+          "default": "\"secondary\"",
+          "description": "Color of the compact button: secondary is soft, primary is solid, for a screen whose next step is the upload"
+        },
+        {
+          "name": "size",
+          "type": "ControlSize",
+          "default": "\"3xl\"",
+          "description": "Size of the compact button"
+        },
+        {
+          "name": "pill",
+          "type": "boolean",
+          "default": "true",
+          "description": "Rounds the compact button into a pill"
+        },
+        {
+          "name": "block",
+          "type": "boolean",
+          "default": "true",
+          "description": "Stretches the compact button to the width of its container"
+        },
+        {
+          "name": "show-files",
+          "type": "boolean",
+          "default": "true",
+          "description": "Shows the files under the button. Turn it off to draw them elsewhere with FileCardGroup"
+        },
+        {
           "name": "accept",
           "type": "string",
           "description": "Accepted file types (e.g. \".pdf,.png,image/*\")"
@@ -1233,8 +1263,8 @@
       "examples": [
         {
           "name": "Overview",
-          "code": "<script setup lang=\"ts\">\nimport { ref } from 'vue';\nimport { FileUpload } from '@plexui/vue/components/FileUpload';\n\nconst files = ref<File[]>(initialFiles);\nconst errorMessage = ref(false);\nconst disabled = ref(false);\n</script>\n\n<template>\n  <FileUpload\n    v-model:value=\"files\"\n    accept=\".pdf,.png,.jpg,.jpeg\"\n    multiple\n    :max-files=\"5\"\n    :max-size=\"10 * 1024 * 1024\"\n    :error-message=\"errorMessage ? 'Please upload at least 2 documents.' : undefined\"\n    :disabled=\"disabled\"\n  />\n</template>",
-          "details": "The example starts with three files: the list stands under the button, each file with a type icon, its name truncated in the middle, its size and a remove button. Toggle errorMessage and disabled while keeping the selected files. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply."
+          "code": "<script setup lang=\"ts\">\nimport { ref } from 'vue';\nimport { Button } from '@plexui/vue/components/Button';\nimport { EmptyMessage, EmptyMessageDescription, EmptyMessageTitle } from '@plexui/vue/components/EmptyMessage';\nimport { FileCard, FileCardGroup, FileUpload } from '@plexui/vue/components/FileUpload';\nimport { Page, PageBar, PageContent, PageDescription, PageFooter, PageHeader, PageTitle } from '@plexui/vue/components/Page';\nimport { removeFileWithFocus } from './fileRemovalFocus'; // the function from File list below, exported from a file of its own\n\nconst files = ref<File[]>([]);\nconst errorMessage = ref(false);\nconst disabled = ref(false);\n</script>\n\n<template>\n<Page width=\"column\" surface=\"grouped\">\n  <PageHeader>\n    <PageBar>\n      <PageTitle>Upload documents</PageTitle>\n    </PageBar>\n    <PageDescription>PDF, PNG or JPG, up to 10 MB each.</PageDescription>\n  </PageHeader>\n  <PageContent :fill=\"files.length === 0\">\n    <div ref=\"list\" :class=\"files.length === 0 && 'flex flex-1 flex-col'\">\n      <FileCardGroup v-if=\"files.length > 0\">\n        <FileCard\n          v-for=\"(file, index) in files\"\n          :key=\"file.name + '-' + file.size + '-' + file.lastModified\"\n          :file=\"file\"\n          :disabled=\"disabled\"\n          @remove=\"removeFileWithFocus($refs.list, index, () => { files = files.filter((_, i) => i !== index) })\"\n        />\n      </FileCardGroup>\n      <div role=\"status\" tabindex=\"-1\" data-file-removal-status :class=\"files.length === 0 && 'flex flex-1 flex-col'\">\n        <EmptyMessage v-if=\"files.length === 0\" size=\"sm\">\n          <EmptyMessageTitle>No documents yet</EmptyMessageTitle>\n          <EmptyMessageDescription>Upload a file to continue.</EmptyMessageDescription>\n        </EmptyMessage>\n      </div>\n    </div>\n  </PageContent>\n  <PageFooter>\n    <div class=\"flex flex-col gap-2\">\n      <FileUpload\n        v-model:value=\"files\"\n        accept=\".pdf,.png,.jpg,.jpeg\"\n        multiple\n        :max-files=\"5\"\n        :max-size=\"10 * 1024 * 1024\"\n        :show-files=\"false\"\n        :color=\"files.length === 0 ? 'primary' : 'secondary'\"\n        :error-message=\"errorMessage ? '“notes.docx” isn’t a PDF, PNG or JPG.' : undefined\"\n        :disabled=\"disabled\"\n      />\n      <Button\n        :color=\"files.length === 0 ? 'secondary' : 'primary'\"\n        :variant=\"files.length === 0 ? 'soft' : 'solid'\"\n        size=\"3xl\"\n        pill\n        block\n        :disabled=\"disabled || files.length === 0\"\n      >\n        Continue\n      </Button>\n    </div>\n  </PageFooter>\n</Page>\n</template>",
+          "details": "A screen that asks for documents: its title, the files, and two actions at its bottom. The main action follows the files: Upload file is primary while there are none, then Continue is. show-files is off, so the button stands in PageFooter and the files in FileCardGroup above it. Remove the three files to see the empty state. The error control demonstrates a supplied message; it does not validate the number of files. Accepted types and size limits still apply."
         },
         {
           "name": "File list",
@@ -8078,5 +8108,5 @@
       "docsUrl": "https://plexui.com/vue/components/unread-dot"
     }
   ],
-  "generatedAt": "2026-12-10T08:40:11.491Z"
+  "generatedAt": "2026-12-29T10:39:32.683Z"
 }

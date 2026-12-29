@@ -118,7 +118,7 @@ Import each component from its folder: `import { X } from "@plexui/ui/components
 | `OTPInput` | `length` (default 6), `value`, `onChange`, `onComplete` | One-time password input |
 | `DatePicker` | `value`, `onChange` (Luxon `DateTime`), `size`, `min`, `max` | Date selection |
 | `DateRangePicker` | `value` (`[DateTime, DateTime] \| null`), `onChange`, `shortcuts`, `size` | Date range selection |
-| `FileUpload` | `value`, `onValueChange`, `accept`, `multiple`, `variant` | File picker and drop zone |
+| `FileUpload` | `value`, `onValueChange`, `accept`, `multiple`, `variant`, `color`, `showFiles` | File picker and drop zone |
 | `MarkdownEditor` | `value`, `onChange`, `placeholder`, `variant` | Rich text editor with markdown in and out |
 
 ### Display

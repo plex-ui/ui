@@ -1,6 +1,6 @@
 ---
 title: Tab Bar
-description: "Two to five top-level sections at the bottom of a phone screen."
+description: "The bar alone: two to five top-level sections at the bottom of a screen, over screens the app shows itself."
 metaDescription: "The tab bar of a phone screen: two to five sections at the bottom, in a floating glass capsule on iOS 26 and a 56dp glass capsule on Android, with an optional search or prominent tab, badges, an accessory and a minimized state."
 ---
 
@@ -68,7 +68,7 @@ const [playing, setPlaying] = useState(false)
 
 <UsageBlock>{`import { TabBar, useTabBarMinimize } from "@plexui/react-native"`}</UsageBlock>
 
-Put a section's actions in a [Toolbar](/react-native/components/toolbar).
+For tabs that hold their screens, with the system's own bar on iOS, use [Tab View](/react-native/components/tab-view). Put a section's actions in a [Toolbar](/react-native/components/toolbar).
 
 ## Examples
 
